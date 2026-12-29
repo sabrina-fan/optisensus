@@ -1,0 +1,237 @@
+.page {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.page h1 {
+  font: 500 28px/1.3 var(--os-font-serif, serif);
+}
+.page h2 {
+  font-size: 19px;
+  line-height: 1.4;
+  scroll-margin-block: calc(var(--os-topbar-height) + 20px);
+}
+.page h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.head,
+.actions,
+.inlineForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.head {
+  justify-content: space-between;
+}
+.meta,
+.code,
+.counts,
+.table th {
+  color: var(--os-color-text-muted);
+  font-size: 14px;
+}
+.page p.meta {
+  margin-block: 4px 10px;
+}
+.inlineForm {
+  margin-block: 22px 32px;
+  align-items: flex-end;
+  gap: 10px;
+}
+.field {
+  font-weight: 600;
+}
+.inlineForm .field {
+  flex: 1;
+  min-width: 0;
+}
+.field :is(input, select) {
+  margin-top: 6px;
+  display: block;
+}
+.field input,
+.code {
+  font: 13px/1.6 var(--os-font-mono);
+}
+.inlineForm:has(+ [role='alert']) {
+  margin-bottom: 6px;
+}
+.page p[role='alert'],
+.failed {
+  color: var(--os-color-danger);
+}
+.page p[role='alert'] {
+  margin-bottom: 16px;
+}
+.split {
+  display: grid;
+  gap: 32px;
+}
+.split > section {
+  min-width: 0;
+}
+.state {
+  margin-right: auto;
+  color: var(--os-color-accent);
+  font-size: 14px;
+}
+.code {
+  display: block;
+  user-select: all;
+}
+.counts {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px 10px;
+  margin-top: 10px;
+}
+.counts span {
+  text-wrap: balance;
+}
+.actions {
+  justify-content: flex-end;
+}
+section > .actions {
+  justify-content: flex-start;
+  margin-block: 22px 12px;
+}
+.actions .field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.actions select {
+  width: auto;
+  margin: 0;
+}
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+.table th,
+.table td {
+  padding: 10px 6px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--os-color-border);
+}
+.table th {
+  font-weight: 500;
+  background: var(--os-color-surface-muted);
+}
+.table th:nth-child(2) {
+  width: 6em;
+}
+.table th:last-child {
+  width: 30%;
+}
+.table td:first-child {
+  font: 13px/1.65 var(--os-font-mono);
+}
+.record {
+  padding: 10px 0 18px;
+}
+.record + .record {
+  border-top: 1px solid var(--os-color-border);
+}
+.record .head {
+  gap: 2px 6px;
+}
+.record .counts {
+  font-size: 13px;
+}
+.record button {
+  color: var(--os-color-accent);
+  padding-inline: 6px;
+}
+.record button[aria-current='true'] {
+  background: var(--os-color-accent-soft);
+}
+.record span[data-state] {
+  color: var(--os-color-text-muted);
+}
+.record span[data-state='active'] {
+  color: var(--os-color-success);
+}
+.page .dangerButton {
+  color: var(--os-color-danger);
+  border-color: currentColor;
+}
+.page .dangerButton:hover {
+  background: var(--os-color-danger-bg);
+}
+.dialog {
+  max-width: min(480px, 92vw);
+  padding: clamp(18px, 4vw, 28px);
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  border: 0;
+  border-radius: var(--os-radius-md);
+  box-shadow: var(--os-shadow-card);
+}
+.dialog::backdrop {
+  background: var(--os-color-scrim);
+}
+.dialog p {
+  margin-block: 12px;
+}
+.dialog .actions {
+  margin-top: 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: openDialog var(--os-motion-fast) var(--os-ease);
+  }
+}
+@keyframes openDialog {
+  from {
+    transform: translateY(6px);
+  }
+}
+@container (min-width: 860px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr) 34%;
+  }
+  .split .record .counts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .split .records {
+    border-left: 1px solid var(--os-color-border);
+    padding-left: 22px;
+  }
+}
+@container (max-width: 580px) {
+  .counts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .head {
+    gap: 6px;
+  }
+  .head > :global(.os-button--ghost) {
+    padding-inline: 4px;
+  }
+  .head h2 {
+    font-size: 17px;
+  }
+  .page h1 {
+    font-size: 24px;
+  }
+  .table th:last-child {
+    width: 26%;
+  }
+  .inlineForm {
+    margin-block: 16px 24px;
+  }
+}

@@ -327,3 +327,77 @@ test('打开详情时授权已撤销，隐藏旧列表且不允许撤回', async
   await expect(page.getByText(release)).toHaveCount(0)
   await expect(page.getByLabel('批次摘要')).toHaveCount(0)
 })
+
+test('资料发布沿用工作台导航与主题，切换宽度不重发，键盘取消后回焦', async ({ page }, info) => {
+  const calls: string[] = []
+  const active = { ...sample, status: 'active' }
+  await open(page, (path, r) => {
+    calls.push(path)
+    if (path === '')
+      return r.fulfill({
+        json: { batches: [active, { ...sample, release: another, version: 2, status: 'withdrawn' }] },
+      })
+    if (path === '/' + release) return r.fulfill({ json: active })
+    if (path === '/preflight')
+      return r.fulfill({
+        json: { ...sample, rows: [{ ...sample.rows[0], key: 'clip-' + another }, ...sample.rows.slice(1)] },
+      })
+    return r.abort()
+  })
+  await check(page)
+  await expect(button(page, '发布')).toBeVisible()
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      await expect(page.getByRole('columnheader', { name: '原因' })).toBeInViewport({ ratio: 1 })
+      await expect(button(page, '退出登录')).toBeVisible()
+      await page.screenshot({ path: info.outputPath(width + '-' + colorScheme + '.png'), fullPage: true })
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    }
+  }
+  await expect(page.getByRole('link', { name: '返回平台管理' })).toHaveAttribute('href', '/admin/roles')
+  await expect(page.getByRole('heading', { name: '无限画布 · 版本 3', exact: true })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(button(page, '发布')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(button(page, '取消')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(button(page, '发布')).toBeFocused()
+  await button(page, '查看详情').first().press('Enter')
+  await expect(button(page, '撤回')).toBeInViewport()
+  expect(calls).toEqual(['', '/preflight', '/' + release])
+})
+
+test('读取失败可用键盘刷新，核对中禁止重复请求，历史版本只读', async ({ page }, info) => {
+  let reads = 0
+  const ready = gate()
+  const resume = gate()
+  const record = { ...sample, status: 'superseded' }
+  await open(page, async (path, r) => {
+    reads++
+    if (reads === 1) return r.fulfill({ status: 503, json: {} })
+    if (path === '/' + release) return r.fulfill({ json: record })
+    ready.resolve()
+    await resume.promise
+    return r.fulfill({ json: { batches: [record] } })
+  })
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('重试')
+  await page.screenshot({ path: info.outputPath('retry.png') })
+  const refresh = button(page, '刷新记录')
+  await refresh.press('Enter')
+  await ready.promise
+  try {
+    await expect(refresh).toBeDisabled()
+    await expect(page.getByRole('status')).toContainText('正在核对')
+    await page.keyboard.press('Enter')
+  } finally {
+    resume.resolve()
+  }
+  await button(page, '查看详情').press('Enter')
+  await expect(page.getByRole('table')).toBeVisible()
+  await expect(button(page, '撤回')).toHaveCount(0)
+  await expect(button(page, '发布')).toHaveCount(0)
+  expect(reads).toBe(3)
+})
