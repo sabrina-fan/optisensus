@@ -1,10 +1,10 @@
 import type { IcSelection } from './ic-source-identity.ts'
 import type { CanvasDocument } from '../canvas/index.ts'
-import type { WorkflowDefinition } from '../workflows/types.ts'
+import { retainIcWorkflowHistory } from './ic-workflow-history.ts'
 import type { AdapterContext } from './adapter-types.ts'
 import { safeErrorCode, target } from './adapter-util.ts'
 import { ownerNamespaceFor, type MigrationTarget } from './types.ts'
-import { deterministicId, digestJson, isRecord, sanitizeValue, sha256, text } from './util.ts'
+import { digestJson, isRecord, sanitizeValue, sha256, text } from './util.ts'
 
 type JsonObject = Record<string, unknown>
 type ParsedProjectRow = {
@@ -154,69 +154,7 @@ function assetDataSummary(source: IcSelection): {
   }
 }
 
-type LegacyRows = { targets: MigrationTarget[]; unmapped: string[] }
-function workflowDefinition(row: JsonObject, index: number, unmapped: string[]) {
-  let data: unknown = {}
-  try {
-    data = JSON.parse(sqlText(row.data) || '{}') as unknown
-  } catch {
-    unmapped.push('workflow_data_unparseable')
-  }
-  const sanitized = sanitizeValue(data)
-  unmapped.push(...sanitized.excludedFields.map((field) => `workflows[${index}].${field}`))
-
-  const legacy = isRecord(sanitized.value) ? sanitized.value : {}
-  return { kind: 'canvas-nodes', inputs: [], steps: [], legacy } satisfies WorkflowDefinition & {
-    legacy: JsonObject
-  }
-}
-
-async function importWorkflows(context: AdapterContext, source: IcSelection): Promise<LegacyRows> {
-  const store = context.deps.workflows
-  const rows = source.read('creative_workflows')
-  const targets: MigrationTarget[] = []
-  const unmapped: string[] = []
-  for (const [index, row] of rows.entries()) {
-    const definition = workflowDefinition(row, index, unmapped)
-    if (!store) continue
-    const workflowId = deterministicId(
-      'wfl',
-      digestJson({ id: row.id, name: row.name, owner: source.bindingKey || undefined }),
-      20,
-    )
-    const versionId = deterministicId('wfv', digestJson({ workflowId, definition }), 20)
-    try {
-      const scope = {
-        workspaceId: context.scope.workspaceId,
-        ownerNamespace: ownerNamespaceFor(context.scope, 'ic'),
-        projectId: deterministicId('prj', sha256('ic-workflows'), 20),
-        workbench: 'ic' as const,
-      }
-      const existing = await store.findWorkflow(scope, workflowId)
-      if (existing === null) {
-        await store.createWorkflow({
-          workflowId,
-          versionId,
-          scope,
-          kind: 'canvas-nodes',
-          name: text(row.name, `workflow-${index + 1}`),
-          userId: context.scope.userId,
-          definition,
-          definitionHash: digestJson(definition),
-          now: context.now,
-        })
-      }
-
-      unmapped.push(`workflows[${index}].legacy`)
-      targets.push(target('workflow', workflowId, existing === null ? 'created' : 'reused', 'retained'))
-    } catch (error) {
-      unmapped.push(`workflow_write_${safeErrorCode(error)}`)
-    }
-  }
-
-  return { targets, unmapped }
-}
-
+type LegacyRows = { count: number; targets: MigrationTarget[]; unmapped: string[] }
 function promptTags(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string')
   if (typeof value !== 'string' || value.length === 0) return []
@@ -282,7 +220,7 @@ async function importPrompts(context: AdapterContext, source: IcSelection): Prom
   const rows = source.read('prompts')
   const targets: MigrationTarget[] = []
   const unmapped: string[] = []
-  if (!store) return { targets, unmapped }
+  if (!store) return { count: rows.length, targets, unmapped }
   const scope = {
     workspaceId: context.scope.workspaceId,
     ownerNamespace: ownerNamespaceFor(context.scope, 'ic'),
@@ -315,12 +253,12 @@ async function importPrompts(context: AdapterContext, source: IcSelection): Prom
     }
   }
 
-  return { targets, unmapped }
+  return { count: rows.length, targets, unmapped }
 }
 
 export async function readAndImportIcRows(context: AdapterContext, source: IcSelection) {
   const rows = canvasRows(source)
-  const workflows = await importWorkflows(context, source)
+  const workflows = await retainIcWorkflowHistory(context, source)
   const prompts = await importPrompts(context, source)
   return { rows, workflows, prompts, assets: assetDataSummary(source), source }
 }
