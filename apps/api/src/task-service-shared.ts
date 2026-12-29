@@ -20,6 +20,8 @@ export const TASK_FAILURES: Readonly<Record<TaskError['code'], { status: number;
   BUDGET_LIMIT_BELOW_USED: { status: 409, message: '预算上限低于已占用或已结算额度' },
   BUDGET_ACCOUNT_INCONSISTENT: { status: 500, message: '预算账户状态不一致' },
   BUDGET_CONFLICT: { status: 409, message: '预算并发更新冲突' },
+  BUDGET_REVIEW_NOT_FOUND: { status: 404, message: '预算待核项不存在或无权访问' },
+  BUDGET_REVIEW_CONFLICT: { status: 409, message: '预算待核项当前状态不允许该操作' },
   RESERVATION_NOT_FOUND: { status: 404, message: '预算预留记录不存在' },
   RESERVATION_NOT_SETTLED: { status: 409, message: '仅已结算预留可冲正' },
   REVERSAL_EXCEEDS_SETTLED: { status: 409, message: '冲正金额超过可冲正结算额' },

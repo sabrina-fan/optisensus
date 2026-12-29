@@ -1,10 +1,88 @@
 import { receiptMetadata, type ModelReceipt } from './task-budget-call-policy.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction } from '@optisensus/database'
-import { unboundAttempts, updateCallAttempts } from './budget-access.js'
+import { openOrRefreshReviewCase, unboundAttempts, updateCallAttempts } from './budget-access.js'
 import { TaskError } from './task-policy.js'
 import { ledgerScope, toReservation, type BudgetReservationRecord } from './budget-records.js'
 import { budgetOps, requireScopedReservations, type ReservationScope } from './budget-lifecycle.js'
+import {
+  firstAttempt,
+  lostModelReceipt,
+  referenceMismatch,
+  speechTenant,
+  type ModelBinding,
+  type SpeechOrder,
+  type SpeechScope,
+} from './budget-reservation-policy.js'
+import { budgetReviewListResult, groupReviewCases } from './usage-review-queue.js'
+import type {
+  BudgetReviewDetailInput,
+  BudgetReviewListInput,
+  BudgetReviewListResult,
+  LedgerScope,
+} from './usage-store-types.js'
+
+export type { ModelBinding, SpeechOrder }
+
+export async function rowsForReview(
+  client: BusinessModels,
+  scope: LedgerScope,
+  projectId: string,
+  reviewId: string,
+): Promise<BudgetReservationRecord[]> {
+  return (
+    await client.budgetReservation.findMany({
+      where: {
+        reviewId,
+        workspaceId: scope.workspaceId,
+        ownerNamespace: scope.ownerNamespace,
+        workbench: scope.workbench,
+        projectId,
+      },
+      orderBy: [{ unit: 'asc' }, { accountId: 'asc' }],
+    })
+  ).map(toReservation)
+}
+
+export async function listBudgetReviews(
+  client: BusinessModels,
+  input: BudgetReviewListInput,
+): Promise<BudgetReviewListResult> {
+  const rows = (
+    await client.budgetReservation.findMany({
+      where: {
+        reviewId: { not: null },
+        workspaceId: input.workspaceId,
+        ownerNamespace: input.ownerNamespace,
+        workbench: input.workbench,
+        ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+        ...(input.taskId === undefined ? {} : { taskId: input.taskId }),
+        ...(input.userId === undefined ? {} : { userId: input.userId }),
+        ...(input.model === undefined ? {} : { model: input.model }),
+      },
+      orderBy: [{ unit: 'asc' }, { accountId: 'asc' }],
+    })
+  ).map(toReservation)
+  return budgetReviewListResult(input, groupReviewCases(rows))
+}
+
+export async function findReviewRows(
+  client: BusinessModels,
+  input: BudgetReviewDetailInput,
+): Promise<BudgetReservationRecord[]> {
+  if (input.projectId !== undefined) return rowsForReview(client, input, input.projectId, input.reviewId)
+  return (
+    await client.budgetReservation.findMany({
+      where: {
+        reviewId: input.reviewId,
+        workspaceId: input.workspaceId,
+        ownerNamespace: input.ownerNamespace,
+        workbench: input.workbench,
+      },
+      orderBy: [{ unit: 'asc' }, { accountId: 'asc' }],
+    })
+  ).map(toReservation)
+}
 
 export async function bindReservationReferences(
   client: BusinessModels,
@@ -41,16 +119,27 @@ export async function bindReservationReferences(
   return changed ? readCompatible() : reservations
 }
 
-function lostModelReceipt(reason: string) {
-  return (
-    reason === 'call_outcome_unknown:platform_unavailable' ||
-    reason === 'call_outcome_unknown:platform_response_invalid' ||
-    reason.startsWith('stream_interrupted')
-  )
+async function bindReviewReferences(
+  client: BusinessTransaction,
+  taskId: string,
+  scope: ReservationScope,
+  input: {
+    readonly executionId: string | null
+    readonly usageId: string | null
+    readonly now: Date
+  },
+): Promise<void> {
+  if (input.executionId === null && input.usageId === null) return
+  try {
+    await bindReservationReferences(client, taskId, scope, input)
+  } catch (error) {
+    // 引用冲突本身就是待核原因，不能阻止待核项和后续人工处置落库。
+    if (!(error instanceof TaskError) || error.code !== 'LEDGER_IDEMPOTENCY_CONFLICT') throw error
+  }
 }
 
 export async function markBudgetReview(
-  client: BusinessModels,
+  client: BusinessTransaction,
   taskId: string,
   scope: ReservationScope,
   reason: string,
@@ -60,13 +149,13 @@ export async function markBudgetReview(
     readonly now: Date
   },
 ): Promise<void> {
+  // 人工处置与自动待核共用任务级锁，避免状态字段和动作审计交叉覆盖。
+  await client.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`budget:${taskId}`})::bigint)::text)`
   const reservations = await requireScopedReservations(client, taskId, scope)
   if (reservations.length === 0) throw new TaskError('RESERVATION_NOT_FOUND', '预算预留记录不存在')
+  await bindReviewReferences(client, taskId, scope, input)
   for (const reservation of reservations) {
     if (reservation.status !== 'reserved') continue
-    if (input.executionId !== null || input.usageId !== null) {
-      await bindReservationReferences(client, taskId, scope, input)
-    }
     const key = `review:${reservation.id}:${reason}`
     const found = await client.ledgerEntry.findFirst({
       where: { accountId: reservation.accountId, idempotencyKey: key },
@@ -94,6 +183,7 @@ export async function markBudgetReview(
       },
     })
   }
+  await openOrRefreshReviewCase(client, reservations, reason, input.now)
 }
 
 export async function listReservationsByReference(
@@ -127,21 +217,6 @@ export async function listReservationsByReference(
   return rows.map(toReservation)
 }
 
-type SpeechScope = Required<ReservationScope>
-export type SpeechOrder = {
-  readonly scope: SpeechScope
-  readonly orderKey: string
-  readonly purpose: string
-  readonly usageId: string | null
-  readonly submittedTaskId?: string
-  readonly replayUserId?: string
-  readonly rejection?: { readonly model: string; readonly userId: string }
-}
-
-function speechTenant({ workspaceId, ownerNamespace, workbench }: SpeechScope) {
-  return { workspaceId, ownerNamespace, workbench }
-}
-
 // 单号和用量在同一命名空间只允许一组预留认领。事务和锁均不跨平台请求。
 async function lockSpeech(tx: BusinessTransaction, scope: SpeechScope) {
   await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${'speech:' + scope.ownerNamespace})::bigint)::text)`
@@ -153,14 +228,6 @@ async function legacySpeechTask(client: BusinessModels, input: SpeechOrder) {
   const taskId = rows[0]?.taskId
   if (rows.some((r) => r.taskId !== taskId || r.metadata?.speechOrder != null)) return
   return taskId
-}
-
-function referenceMismatch(row: BudgetReservationRecord, input: SpeechOrder) {
-  const order = row.metadata?.speechOrder
-  return (
-    (order != null && order !== input.orderKey) ||
-    (row.usageId !== null && input.usageId !== null && row.usageId !== input.usageId)
-  )
 }
 
 async function flagConflict(tx: BusinessTransaction, scope: SpeechScope, taskId: string) {
@@ -310,17 +377,6 @@ export async function bindModelReceipt(
   return requireScopedReservations(tx, taskId, scope)
 }
 
-export type ModelBinding = {
-  userId: string
-  attemptId: string
-  proof: {
-    modelRequestDigest: string
-    modelInputDigest: string
-    modelProfileKey: string
-    modelPriceVersion?: string
-  }
-}
-
 // 中台按命名空间和原键去重，业务 taskId 还包含用户、项目和用途。
 export async function otherModelOwner(
   client: BusinessModels,
@@ -370,9 +426,4 @@ export async function bindModelRequest(
     })
   }
   return true
-}
-
-function firstAttempt(row: BudgetReservationRecord, attemptId: string) {
-  const ids = row.metadata?.pendingSubmissions
-  return row.status === 'reserved' && Array.isArray(ids) && ids[0] === attemptId
 }

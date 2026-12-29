@@ -1,4 +1,5 @@
 import { budgetTargetAccess } from './support/qa-shared-budget-http.mts'
+import { checkBudgetReviewAccess } from './support/budget-review-permissions-http.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { createApiClient } from './support/identity-http-client.mts'
@@ -390,5 +391,7 @@ test('BASE-007 非管理成员只能汇总本人用量，保留同工作台按�
   }
   assert.deepEqual(snapshot(await u.summary(sc, '?userId=' + sc.group.account.userId)), before)
 })
+
+test('BPA-001 待核队列与处置复用工作台权限', () => checkBudgetReviewAccess(h, { usageAs, addMember }))
 
 test('QA-SHARED 四角色预算目标资格与重开开通绑定', () => budgetTargetAccess(h))

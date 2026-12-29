@@ -51,4 +51,25 @@ export class UsageController {
       this.usage.summary(routeOf(request), queryOf(request)),
     )
   }
+
+  @Get(`${base}/reviews`)
+  listReviews(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'usage.request_failed', () =>
+      this.usage.listReviews(routeOf(request), queryOf(request)),
+    )
+  }
+
+  @Get(`${base}/reviews/:reviewId`)
+  getReview(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'usage.request_failed', () =>
+      this.usage.getReview(routeOf(request), routeParam(request, 'reviewId'), queryOf(request)),
+    )
+  }
+
+  @Post(`${base}/reviews/:reviewId/actions`)
+  applyReviewAction(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'usage.request_failed', () =>
+      this.usage.applyReviewAction(routeOf(request), routeParam(request, 'reviewId'), request.body),
+    )
+  }
 }
