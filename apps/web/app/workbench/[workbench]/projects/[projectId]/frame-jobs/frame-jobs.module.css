@@ -68,7 +68,6 @@
 }
 
 .badge,
-.countBadge,
 .progressBadge {
   display: inline-flex;
   align-items: center;
