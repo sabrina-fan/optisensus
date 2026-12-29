@@ -22,6 +22,7 @@ import type {
   JmTask,
   JmTaskPrompts,
   NarrationNotice,
+  NarrationUpdatePayload,
 } from '../../../../../../lib/narration-types.ts'
 import {
   BACKUP_DELAY_MS,
@@ -60,11 +61,20 @@ export type NarrationDraftOptions = {
   setNotice: (notice: NarrationNotice | null) => void
 }
 
+type RestoredPrompts = {
+  taskId: string
+  version: number
+  roundKey: string
+  prompts: NarrationDraftPrompts
+  retry?: Pick<NarrationUpdatePayload, 'prompt_edits' | 'shooting_mode' | 'wardrobe'>
+}
+
 export type NarrationDraftController = {
   status: NarrationDraftState
   conflict: boolean
   openTask: (taskId: string) => Promise<void>
-  markDirty: () => void
+  markDirty: (restored?: RestoredPrompts) => void
+  retryPrompts: RestoredPrompts['retry']
   afterExplicitSave: (task: JmTask, hadDraft: boolean) => Promise<void>
   restoreConflict: () => void
   discardConflict: () => void
@@ -77,7 +87,7 @@ export type DraftRuntime = {
   pending: PendingDraft | null
   active: { taskId: string; roundKey: string } | null
   conflict: ParsedNarrationDraft | null
-  restoredPrompts: { taskId: string; prompts: NarrationDraftPrompts } | null
+  restoredPrompts: RestoredPrompts | null
   timer: ReturnType<typeof setTimeout> | null
   queue: Promise<void>
   lastEdited: number
@@ -191,10 +201,25 @@ export function applyDraftToEditor(
   options.setForm(draft.snapshot.form)
   options.segmentation.applyDraft(task.id, draft.snapshot.segments)
   runtime.restoredPrompts =
-    draft.snapshot.prompts === null ? null : { taskId: task.id, prompts: draft.snapshot.prompts }
+    draft.snapshot.prompts === null
+      ? null
+      : { taskId: task.id, version: task.version, roundKey: task.round_key, prompts: draft.snapshot.prompts }
   if (draft.snapshot.prompts) {
     options.promptsState.applyDraftSnapshot(task.id, task.version, draft.snapshot.prompts)
   }
+}
+
+export function pendingPrompts(runtime: DraftRuntime, task: JmTask | null) {
+  const restored = runtime.restoredPrompts
+  if (
+    restored &&
+    task &&
+    restored.taskId === task.id &&
+    restored.version === task.version &&
+    restored.roundKey === task.round_key
+  )
+    return restored
+  return null
 }
 
 function snapshotWithRestoredPrompts(
@@ -202,9 +227,7 @@ function snapshotWithRestoredPrompts(
   runtime: DraftRuntime,
   task: JmTask,
 ): NarrationDraftSnapshot {
-  const restored = runtime.restoredPrompts
-  const fallback = restored?.taskId === task.id ? restored.prompts : null
-  return snapshotForCurrent(options, task, fallback)
+  return snapshotForCurrent(options, task, pendingPrompts(runtime, task)?.prompts ?? null)
 }
 
 export type DraftLocalInput = {
