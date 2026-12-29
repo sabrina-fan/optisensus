@@ -1,4 +1,5 @@
 'use client'
+import styles from './roles.module.css'
 import { useState } from 'react'
 import { workflowBasePath } from '../../../lib/workflow-client.ts'
 import { PublishedWorkflows } from '../../workbench/PublishedWorkflows.tsx'
@@ -9,6 +10,7 @@ export function DefinitionTarget({ space, workbench }: { space: string; workbenc
     <>
       <p>输入本台项目编号维护工作流定义。平台权限不包含项目内容或运行记录。</p>
       <form
+        className={styles.form}
         onSubmit={(event) => {
           event.preventDefault()
           const data = new FormData(event.currentTarget)

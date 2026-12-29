@@ -49,7 +49,11 @@ function Assignment({ member, ...scope }: Target & { member?: Record<string, unk
       </div>
     )
   return (
-    <form action={update} data-user={account?.userId}>
+    <form
+      className={[styles.form, styles.assignment, account && styles.member].filter(Boolean).join(' ')}
+      action={update}
+      data-user={account?.userId}
+    >
       <Scope {...scope} />
       <input type="hidden" name="action" value="assign" />
       {account ? (
@@ -80,20 +84,22 @@ export function Opening({ row, platform, space, workbench }: Props) {
   const scope = { platform, space, workbench, entitlementId: row ? id(row.entitlementId) : '' }
   return (
     <section data-testid={'opening-' + workbench}>
-      <h2>
-        {workbenchNames[workbench]} · {workbench.toUpperCase()}
-      </h2>
-      {platform && (
-        <form action={update}>
-          <Scope {...scope} />
-          <input type="hidden" name="action" value="opening" />
-          <span>{row ? '已开通' : '未开通'}</span>
-          <Submit
-            label={row ? '关闭工作台' : '开通工作台'}
-            {...(row ? { warning: '关闭后所有成员失去本台访问权，重新开通也不会继承。确认关闭？' } : {})}
-          />
-        </form>
-      )}
+      <header>
+        <h2>
+          {workbenchNames[workbench]} · {workbench.toUpperCase()}
+        </h2>
+        {platform && (
+          <form className={styles.form + ' ' + styles.opening} action={update}>
+            <Scope {...scope} />
+            <input type="hidden" name="action" value="opening" />
+            <span>{row ? '已开通' : '未开通'}</span>
+            <Submit
+              label={row ? '关闭工作台' : '开通工作台'}
+              {...(row ? { warning: '关闭后所有成员失去本台访问权，重新开通也不会继承。确认关闭？' } : {})}
+            />
+          </form>
+        )}
+      </header>
       {row && (
         <>
           {platform && (
@@ -108,6 +114,7 @@ export function Opening({ row, platform, space, workbench }: Props) {
           ))}
           {!platform && (
             <a
+              className={styles.models}
               href={
                 '/workbench/settings/models?workspaceId=' +
                 encodeURIComponent(space) +
