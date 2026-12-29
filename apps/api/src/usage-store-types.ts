@@ -70,13 +70,18 @@ export type ReverseReservationResult = {
   readonly entry: LedgerEntryRecord
 }
 
-export type BudgetSummaryFilter = LedgerScope & {
-  readonly userId?: string
-  readonly model?: string
-  readonly unit?: UsageUnit
-  readonly taskId?: string
-  readonly projectId?: string
+type ProjectVisibility = {
+  readonly visibleProjectIds?: readonly string[]
 }
+
+export type BudgetSummaryFilter = LedgerScope &
+  ProjectVisibility & {
+    readonly userId?: string
+    readonly model?: string
+    readonly unit?: UsageUnit
+    readonly taskId?: string
+    readonly projectId?: string
+  }
 
 export type BudgetSummary = {
   readonly accounts: BudgetAccountRecord[]
@@ -84,9 +89,10 @@ export type BudgetSummary = {
   readonly ledgerEntries: LedgerEntryRecord[]
 }
 
-export type BudgetReviewListInput = LedgerScope & UsageReviewQuery
+export type BudgetReviewListInput = LedgerScope & ProjectVisibility & UsageReviewQuery
 
 export type BudgetReviewDetailInput = LedgerScope & {
+  readonly readerUserId?: string
   readonly projectId?: string
   readonly reviewId: string
 }

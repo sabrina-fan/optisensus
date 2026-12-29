@@ -14,6 +14,16 @@ export function sameReversal(
   )
 }
 
+export function projectWhere({
+  projectId,
+  visibleProjectIds,
+}: Pick<BudgetSummaryFilter, 'projectId' | 'visibleProjectIds'>) {
+  if (projectId === undefined)
+    return visibleProjectIds === undefined ? {} : { projectId: { in: [...visibleProjectIds] } }
+  if (visibleProjectIds && !visibleProjectIds.includes(projectId)) return { projectId: { in: [] } }
+  return { projectId }
+}
+
 export function summaryWhere(filter: BudgetSummaryFilter): Record<string, unknown> {
   return {
     workspaceId: filter.workspaceId,
@@ -22,7 +32,7 @@ export function summaryWhere(filter: BudgetSummaryFilter): Record<string, unknow
     ...(filter.userId === undefined ? {} : { userId: filter.userId }),
     ...(filter.model === undefined ? {} : { model: filter.model }),
     ...(filter.unit === undefined ? {} : { unit: filter.unit }),
-    ...(filter.projectId === undefined ? {} : { projectId: filter.projectId }),
+    ...projectWhere(filter),
     ...(filter.taskId === undefined ? {} : { taskId: filter.taskId }),
   }
 }
