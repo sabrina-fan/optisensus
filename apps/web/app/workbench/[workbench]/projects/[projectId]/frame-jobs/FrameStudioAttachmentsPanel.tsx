@@ -34,19 +34,22 @@ function AttachmentControls({
   return (
     <div className={styles.attachControls}>
       <label className={styles.field}>
-        <span>添加静态图片（PNG / JPEG / WebP）</span>
-        <input
-          ref={staticInputRef}
-          data-testid="studio-static-file"
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          onChange={(event) => {
-            const files = event.target.files
-            if (files && files.length > 0) onStaticFiles([...files])
-            event.target.value = ''
-          }}
-          disabled={disabled || currentSource === null}
-        />
+        <span>静态图片 · PNG / JPEG / WebP</span>
+        <span className={styles.pick}>
+          选择图片
+          <input
+            ref={staticInputRef}
+            data-testid="studio-static-file"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(event) => {
+              const files = event.target.files
+              if (files && files.length > 0) onStaticFiles([...files])
+              event.target.value = ''
+            }}
+            disabled={disabled || currentSource === null}
+          />
+        </span>
       </label>
       <div
         ref={pasteRef}
@@ -131,7 +134,7 @@ function AttachmentsSummary({
     <>
       {attachments.length === 0 ? (
         <p className={styles.note} data-testid="studio-attachment-empty">
-          尚未添加附图；先手选/粘贴静态图，再附当前帧可混排。
+          可以先添加参考图，再附上当前帧。
         </p>
       ) : null}
       {current ? (
@@ -140,7 +143,7 @@ function AttachmentsSummary({
         </p>
       ) : (
         <p className={styles.warning} data-testid="studio-current-missing">
-          尚未附上当前帧截图；发送前须由浏览器截图并核对。
+          提交前请附上当前帧。
         </p>
       )}
     </>
@@ -153,12 +156,8 @@ export function AttachmentsPanel(props: AttachmentsPanelProps) {
     <section className={styles.panel} data-testid="studio-attachments-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>本轮附图（与手选、粘贴共用最多 3 张）</p>
-          <h2>可移除定位截图</h2>
-          <p className={styles.note}>
-            每张 1～5,000,000 字节，静态 PNG/JPEG/WebP 且不超过 2400
-            万像素；当前帧截图由浏览器画布编码，服务端再核对实际 PTS、格式、尺寸、字节与摘要。
-          </p>
+          <h2>本轮附图</h2>
+          <p className={styles.note}>含当前帧最多 3 张，每张不超过 5 MB、2400 万像素。</p>
         </div>
         <strong
           data-testid="studio-attachment-count"

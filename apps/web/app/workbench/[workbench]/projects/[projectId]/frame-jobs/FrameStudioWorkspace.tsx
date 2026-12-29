@@ -10,6 +10,7 @@ import {
   type StudioWorkspaceEnv,
 } from './frame-studio-workspace-controller.ts'
 import {
+  StudioSourceSection,
   StudioEditorColumn,
   StudioNotices,
   StudioResultColumn,
@@ -40,6 +41,7 @@ export function FrameStudioWorkspace({
     <div className={styles.workspace} data-testid="frame-studio-workspace">
       <StudioNotices notice={parts.notice} />
       <div className={styles.grid}>
+        <StudioSourceSection {...view} />
         <StudioEditorColumn view={view} />
         <StudioResultColumn view={view} />
       </div>

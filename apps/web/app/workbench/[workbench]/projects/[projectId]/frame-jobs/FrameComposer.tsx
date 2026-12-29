@@ -258,11 +258,9 @@ function ComposerHeader() {
   return (
     <div className={styles.panelHead}>
       <div>
-        <p className={styles.eyebrow}>CY · 附上当前帧</p>
-        <h2>合成片源与请求核对</h2>
+        <h2>选择样片版本</h2>
         <p className={styles.note}>
-          CFR-A 合成样例 · 2 秒 25 fps · 请求点 750 ms 精确命中帧
-          18。项目工程修订来自服务端读取，提交时随请求核对。
+          CFR-A 合成样例 · 2 秒 25 fps · 请求点 750 ms 精确命中帧 18。提交前请核对版本。
         </p>
       </div>
       <span className={styles.badge} data-testid="frame-synthetic-badge">
@@ -277,7 +275,7 @@ function DraftSummary({ versionKey }: { versionKey: FrameVersionKey }) {
   return (
     <p className={styles.note} data-testid="frame-draft-version-summary">
       当前请求版本：{preset.source.versionId} · {versionKeyOf(preset.source.versionId) ?? 'unknown'} ·
-      业务号在点击提交时生成，连点与重试复用同一业务号。
+      重复提交会沿用原业务号。
     </p>
   )
 }

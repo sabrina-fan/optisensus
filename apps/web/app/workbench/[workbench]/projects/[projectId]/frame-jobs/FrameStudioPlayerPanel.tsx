@@ -16,7 +16,7 @@ import {
 } from '../../../../../../lib/frame-studio-rational.ts'
 import { FrameViewport, type FrameControls } from './FrameViewport.tsx'
 import styles from './frame-studio.module.css'
-import type { FrameObservation, FrameProofState, SourceSelection } from './frame-studio-workspace-model.ts'
+import type { FrameProofState, SourceSelection } from './frame-studio-workspace-model.ts'
 
 export type PlayerPanelProps = FrameControls & {
   selectedSource: SourceSelection | null
@@ -57,7 +57,19 @@ function PlayerVideoBox({ selectedSource, base, videoRef }: VideoBoxProps) {
         />
       ) : (
         <div className={styles.videoPlaceholder} data-testid="studio-player-placeholder">
-          请选择已登记版本或完成上传后探测
+          <svg
+            aria-hidden="true"
+            width="64"
+            height="48"
+            viewBox="0 0 64 48"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <rect x="3" y="4" width="58" height="40" rx="6" />
+            <path d="M27 16v16l13-8z" strokeLinejoin="round" />
+          </svg>
+          选择项目视频或上传新片源，即可预览画面
         </div>
       )}
     </div>
@@ -68,9 +80,7 @@ function VideoInfo({ selectedSource, sourceKindLabel, videoError }: PlayerPanelP
   return (
     <>
       <p className={styles.mono} data-testid="studio-player-source">
-        {selectedSource
-          ? `${selectedSource.versionId} · ${selectedSource.fileName} · ${sourceKindLabel}`
-          : '未选择视频版本'}
+        {selectedSource ? `${selectedSource.fileName} · ${sourceKindLabel}` : '未选择视频版本'}
       </p>
       {videoError ? (
         <p className={styles.errorText} role="alert" data-testid="studio-video-error">
@@ -115,9 +125,28 @@ function sourceFirstPtsOf(probe: StudioProbe | null, mapping: FrameMapping): num
   return probe?.firstPts ?? mapping.sourceFirstPts ?? 0
 }
 
+function PositionDetails(props: LocateControlsProps) {
+  const { point, mapping, probe, display } = props
+  if (!point || !mapping) return null
+  return (
+    <details className={styles.position}>
+      <summary>定位详情</summary>
+      <FramePosition point={point} mapping={mapping} sourceFirstPts={sourceFirstPtsOf(probe, mapping)} />
+      <p className={styles.note}>
+        requestVideoFrameCallback：{props.callbackSupported ? '可用' : '不可用'} · 最近报告 mediaTime=
+        {props.observation ? String(props.observation.mediaTime) : '未报告'}
+        {props.observation?.presentedFrames !== undefined
+          ? ` · presentedFrames=${props.observation.presentedFrames}`
+          : ''}
+      </p>
+      {display ? <ScreenshotSpec display={display} /> : null}
+    </details>
+  )
+}
+
 function LocateControls(props: LocateControlsProps) {
-  const { probe, display, pointInput, onPointInput, onLocate, busy, mapping, point, mappingError, proof } =
-    props
+  const { probe, display, pointInput, onPointInput, onLocate, busy, mappingError, proof } = props
+  const disabled = !pointInput || busy || probe === null || !display || mappingError.length > 0
   return (
     <div className={styles.locateBox}>
       <label className={styles.field}>
@@ -129,6 +158,9 @@ function LocateControls(props: LocateControlsProps) {
           placeholder="输入秒数定位"
           value={pointInput}
           onChange={(event) => onPointInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing && !disabled) onLocate()
+          }}
           disabled={probe === null}
         />
       </label>
@@ -136,30 +168,23 @@ function LocateControls(props: LocateControlsProps) {
         type="button"
         className={styles.primaryButton}
         data-testid="studio-locate"
-        disabled={!pointInput || busy || probe === null || !display || mappingError.length > 0}
+        disabled={disabled}
         onClick={onLocate}
       >
-        定位到精确时间并核对显示帧
+        定位画面
       </button>
       {mappingError ? (
         <p className={styles.errorText} role="alert" data-testid="studio-mapping-error">
           {mappingError}
         </p>
       ) : null}
-      {point && mapping ? (
-        <FramePosition point={point} mapping={mapping} sourceFirstPts={sourceFirstPtsOf(probe, mapping)} />
-      ) : null}
-      <BrowserProofBox
-        proof={proof}
-        observation={props.observation}
-        callbackSupported={props.callbackSupported}
-      />
+      <BrowserProofBox proof={proof} />
       <AttachRow
         canAttach={attachAllowed(props)}
         onAttachCurrent={props.onAttachCurrent}
         attachDisabledReason={props.attachDisabledReason}
       />
-      {display ? <ScreenshotSpec display={display} /> : null}
+      <PositionDetails {...props} />
     </div>
   )
 }
@@ -175,31 +200,14 @@ function isLocatable(readiness: StudioReadinessResponse | null): boolean {
   return readiness?.readiness.state === 'locatable'
 }
 
-function ProofMessage({
-  proof,
-  observation,
-  callbackSupported,
-}: {
-  proof: FrameProofState
-  observation: FrameObservation | null
-  callbackSupported: boolean
-}) {
+function ProofMessage({ proof }: { proof: FrameProofState }) {
   return (
     <>
-      <strong>浏览器实际显示帧证据</strong>
-      <p className={styles.note}>
-        requestVideoFrameCallback：{callbackSupported ? '可用' : '不可用'} · 最近报告 mediaTime=
-        {observation ? String(observation.mediaTime) : '未报告'}
-        {observation?.presentedFrames !== undefined
-          ? ` · presentedFrames=${observation.presentedFrames}`
-          : ''}
-      </p>
       {proof === null ? (
-        <p className={styles.note}>等待定位并核对浏览器实际显示帧；无法证明实际 PTS 时将阻止附图。</p>
+        <p className={styles.note}>等待核对画面，核对完成后可附图。</p>
       ) : proof.ok ? (
         <p className={styles.okText} data-testid="studio-browser-proof-message">
-          已证明当前显示帧落在命中区间：实际 PTS {proof.actualPts}（浏览器 mediaTime {String(proof.mediaTime)}
-          ）
+          画面已核对 · 实际 PTS {proof.actualPts}
         </p>
       ) : (
         <p className={styles.errorText} role="alert" data-testid="studio-browser-proof-message">
@@ -210,15 +218,7 @@ function ProofMessage({
   )
 }
 
-function BrowserProofBox({
-  proof,
-  observation,
-  callbackSupported,
-}: {
-  proof: FrameProofState
-  observation: FrameObservation | null
-  callbackSupported: boolean
-}) {
+function BrowserProofBox({ proof }: { proof: FrameProofState }) {
   return (
     <div
       className={proof?.ok === false ? styles.errorBox : styles.proofBox}
@@ -227,7 +227,7 @@ function BrowserProofBox({
       data-code={proof?.ok === false ? proof.code : ''}
       data-actual-pts={proof?.ok ? proof.actualPts : ''}
     >
-      <ProofMessage proof={proof} observation={observation} callbackSupported={callbackSupported} />
+      <ProofMessage proof={proof} />
     </div>
   )
 }
@@ -250,7 +250,7 @@ function AttachRow({
         disabled={!canAttach}
         onClick={onAttachCurrent}
       >
-        附上当前帧（JPEG 长边 1280 / 质量 88%）
+        附上当前帧
       </button>
       {attachDisabledReason ? (
         <p className={styles.warning} data-testid="studio-attach-blocked">
@@ -265,7 +265,7 @@ function ScreenshotSpec({ display }: { display: StudioDisplay }) {
   const dims = screenshotDimensions(display.displayWidth, display.displayHeight, 0)
   return (
     <p className={styles.note} data-testid="studio-screenshot-spec">
-      截图规格：{dims.width}×{dims.height} JPEG · 质量 0.88 · 通用附图后端归一化上限 1920 与此区分
+      截图规格：{dims.width}×{dims.height} JPEG · 质量 88%
     </p>
   )
 }
@@ -275,12 +275,8 @@ export function PlayerPanel(props: PlayerPanelProps) {
     <section className={styles.panel} data-testid="studio-player-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>浏览器定位与所见帧核对</p>
-          <h2>按真实 PTS 精确取帧，不吸附、不取整猜帧</h2>
-          <p className={styles.note}>
-            指定秒数会换算为整数时间基 PTS；浏览器 requestVideoFrameCallback
-            报告实际显示帧时间后，再核对是否落在映射帧区间。
-          </p>
+          <h2>逐帧预览</h2>
+          <p className={styles.note}>拖动时间轴或输入秒数定位，核对画面后附图。</p>
         </div>
       </div>
       <div className={styles.playerGrid}>

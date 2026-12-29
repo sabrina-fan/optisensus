@@ -165,9 +165,7 @@ async function completeUploadFlow(
     status: 'completed',
     message: `完成：版本 ${completed.version.versionId}`,
   })
-  deps.notice.setNoticeSafe(
-    `上传完成并登记一次：${completed.version.versionId} · ${completed.version.fileName}`,
-  )
+  deps.notice.setNoticeSafe(`已添加视频「${completed.version.fileName}」，请核对画面。`)
 }
 
 async function verifiedParts(upload: StudioUpload, file: File) {

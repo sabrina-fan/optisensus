@@ -17,7 +17,7 @@ function RecoveryForm({ busy, onRecover }: { busy: string | null; onRecover: (qu
       }}
     >
       <label className={styles.field}>
-        按业务号或 jobId 恢复原单
+        业务号或任务号
         <input
           data-testid="frame-recover-input"
           value={query}
@@ -29,9 +29,9 @@ function RecoveryForm({ busy, onRecover }: { busy: string | null; onRecover: (qu
         type="submit"
         className={styles.secondaryButton}
         data-testid="frame-recover-button"
-        disabled={busy !== null}
+        disabled={busy !== null || !query.trim()}
       >
-        {busy === 'load' ? '查单中…' : '按业务号查单'}
+        {busy === 'load' ? '查单中…' : '查找任务'}
       </button>
     </form>
   )
@@ -133,10 +133,8 @@ export function FrameJobHistory({
     <section className={styles.panel} data-testid="frame-history-panel">
       <div className={styles.panelHead}>
         <div>
-          <h2>恢复原单</h2>
-          <p className={styles.note}>
-            重启或重开页面后按 jobId 读取原单；也可用业务号（intentKey）或 jobId 查回，不会新建任务。
-          </p>
+          <h2>找回任务</h2>
+          <p className={styles.note}>选择最近的任务，或输入编号查找。</p>
         </div>
         <button
           type="button"

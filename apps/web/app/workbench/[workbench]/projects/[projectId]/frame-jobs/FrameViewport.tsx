@@ -1,4 +1,12 @@
-import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 import { deriveFrameTable } from '../../../../../../lib/frame-studio-frame-table.ts'
 import type { StudioProbe } from '../../../../../../lib/frame-studio-api.ts'
 import type { FrameObservation } from './frame-studio-workspace-model.ts'
@@ -119,11 +127,48 @@ function usePan() {
   return { onPointerDown: begin, onPointerMove: move }
 }
 
+function usePreviewModal(expanded: boolean) {
+  const viewport = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!expanded) return
+    // Keep the same video mounted so expansion preserves the verified frame.
+    const hidden: HTMLElement[] = []
+    let node: HTMLElement | null = viewport.current
+    while (node?.parentElement && node !== document.body) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling instanceof HTMLElement && sibling !== node && !sibling.inert) {
+          sibling.inert = true
+          hidden.push(sibling)
+        }
+      }
+      node = node.parentElement
+    }
+    return () => {
+      for (const sibling of hidden) sibling.inert = false
+    }
+  }, [expanded])
+  return viewport
+}
+
+function cycleFocus(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== 'Tab') return
+  const items = event.currentTarget.querySelectorAll<HTMLElement>(
+    'button:enabled, input:enabled, [tabindex="0"]',
+  )
+  const first = items[0]
+  const last = items[items.length - 1]
+  if (event.target === (event.shiftKey ? first : last)) {
+    event.preventDefault()
+    ;(event.shiftKey ? last : first)?.focus()
+  }
+}
+
 export function FrameViewport({ children, ...props }: FrameControls & { children: ReactNode }) {
   const [zoom, setZoom] = useState(100)
   const [expanded, setExpanded] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const pan = usePan()
+  const viewport = usePreviewModal(expanded)
   const size = useMemo(() => ({ width: zoom + '%' }), [zoom])
   function expand() {
     setExpanded(!expanded)
@@ -133,12 +178,18 @@ export function FrameViewport({ children, ...props }: FrameControls & { children
     <div
       className={styles.viewport}
       data-expanded={expanded}
-      onBlur={(event) => {
-        if (expanded && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
-          setExpanded(false)
-      }}
+      ref={viewport}
+      role={expanded ? 'dialog' : undefined}
+      aria-modal={expanded || undefined}
+      aria-label={expanded ? '视频预览' : undefined}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && expanded) expand()
+        if (!expanded) return
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          expand()
+        }
+        cycleFocus(event)
       }}
     >
       <div className={styles.row}>

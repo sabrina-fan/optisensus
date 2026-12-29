@@ -110,7 +110,6 @@ export function JobHeader({ job }: { job: StudioJobView }) {
         <div>
           <p className={styles.eyebrow}>任务与结果</p>
           <StatusHeading job={job} />
-          <MetaLine job={job} />
         </div>
         <span
           className={styles.badge}
@@ -124,9 +123,14 @@ export function JobHeader({ job }: { job: StudioJobView }) {
           进度 {job.progress}%
         </span>
       </div>
-      <p className={styles.note} data-testid="studio-job-status-desc">
+      <progress aria-hidden="true" value={job.progress} max={100} />
+      <p role="status" className={styles.note} data-testid="studio-job-status-desc">
         {jobStatusDescription(job)}
       </p>
+      <details>
+        <summary>任务与用量编号</summary>
+        <MetaLine job={job} />
+      </details>
       <AuthorizationLine job={job} />
       <JobErrorLine job={job} />
     </>
@@ -211,20 +215,20 @@ function RetryButton({
       disabled={busy !== null}
       onClick={onRetry}
     >
-      {busy === 'retry' ? '重试中…' : '手动重试（新单保留原证据）'}
+      {busy === 'retry' ? '重试中…' : '新建任务重试'}
     </button>
   )
 }
 
 function terminalNoteText(job: StudioJobView, frozen: boolean): string {
   if (job.status === 'succeeded') {
-    return '终态已确认：一次有效执行、一次登记与至多一次结算；终态后不重复执行。'
+    return '任务已完成，查看结果不会重复执行或扣费。'
   }
   if (job.status === 'cancelled') {
-    return '取消已确认：预留已释放，不产生扣费；终态后不重复执行。'
+    return '已取消，预留已释放，不产生扣费。'
   }
   if (frozen) return '终态冲突已冻结发布与结算，等待核对。'
-  return '当前状态无可用的续签、取消或重试操作。'
+  return '暂无可用操作，进度会自动更新。'
 }
 
 function LifecycleNotes({
@@ -252,7 +256,7 @@ function LifecycleNotes({
       ) : null}
       {job.status === 'failed' ? (
         <p className={styles.note} data-testid="studio-job-retry-note">
-          终态失败不会自动重跑；仅发起人可手动重试，新单使用新业务号并保留原失败证据。
+          仅发起人可重试。重试会创建新任务，原任务的失败记录会保留。
         </p>
       ) : null}
       {hasButtons ? null : (

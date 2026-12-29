@@ -48,14 +48,10 @@ function SourcePanelHead({
   return (
     <div className={styles.panelHead}>
       <div>
-        <p className={styles.eyebrow}>CY · Studio · 版本探测与就绪</p>
-        <h2>当前样片 / 预览 / 成片 / 输出是否可取帧</h2>
-        <p className={styles.note}>
-          已登记版本直接核对源对象；首次素材走通用分片上传，断传可续签续传同一上传，不重新发起另一上传。
-        </p>
+        <h2>视频来源</h2>
       </div>
       <label className={styles.fieldInline}>
-        <span>当前视频角色</span>
+        <span>视频类型</span>
         <select
           data-testid="studio-source-kind"
           value={sourceKind}
@@ -86,7 +82,7 @@ function SourceAssetPicker({
   return (
     <div className={styles.sourceRow}>
       <label className={styles.field}>
-        <span>项目内已登记视频素材</span>
+        <span>项目视频</span>
         <select
           data-testid="studio-asset-select"
           value={selectedAssetId}
@@ -109,7 +105,7 @@ function SourceAssetPicker({
         disabled={busy || !selectedAssetId}
         onClick={onCheckAsset}
       >
-        直接核对所选版本（无需重传）
+        核对版本
       </button>
     </div>
   )
@@ -142,15 +138,18 @@ function UploadControls({
   return (
     <div className={styles.uploadRow}>
       <label className={styles.field}>
-        <span>上传视频片源 / 恢复上传时重选同一文件</span>
-        <input
-          ref={fileInputRef}
-          data-testid="studio-source-file"
-          type="file"
-          accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
-          onChange={onFileSelected}
-          disabled={busy}
-        />
+        <span>本地视频 · 续传时请重选原文件</span>
+        <span className={styles.pick}>
+          选择视频文件
+          <input
+            ref={fileInputRef}
+            data-testid="studio-source-file"
+            type="file"
+            accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+            onChange={onFileSelected}
+            disabled={busy}
+          />
+        </span>
       </label>
       <label className={styles.checkbox}>
         <input
@@ -160,7 +159,7 @@ function UploadControls({
           onChange={(event) => onUploadAsNewVersion(event.target.checked)}
           disabled={busy || selectedAssetId.length === 0}
         />
-        <span>登记为所选素材的新版本（同名异内容另建版本）</span>
+        <span>作为所选素材的新版本</span>
       </label>
       <UploadActionRow
         pendingUpload={pendingUpload}
@@ -189,7 +188,7 @@ function UploadActionRow({
         disabled={busy || selectedFile === null || pendingUpload !== null}
         onClick={onStartUpload}
       >
-        发起分片上传
+        上传视频
       </button>
       {pendingUpload ? (
         <button
@@ -199,7 +198,7 @@ function UploadActionRow({
           disabled={busy || selectedFile === null}
           onClick={onResumeUpload}
         >
-          续传同一上传（同 uploadId）
+          继续上传
         </button>
       ) : null}
     </div>
@@ -213,7 +212,7 @@ function PendingUploadBox({ pendingUpload }: { pendingUpload: UploadFlowState })
       data-testid="studio-pending-upload"
       data-upload-id={pendingUpload.upload.uploadId}
     >
-      <strong>待续传上传</strong>
+      <strong>上传中断</strong>
       <span>
         uploadId <code>{pendingUpload.upload.uploadId}</code> · {uploadSummary(pendingUpload.upload)}
       </span>
@@ -229,21 +228,24 @@ function UploadStatusLine({ uploadFlow }: { uploadFlow: UploadFlowState | null }
   if (!uploadFlow) {
     return (
       <p className={styles.note} data-testid="studio-upload-status" data-status="idle">
-        上传状态：未开始
+        上传未开始
       </p>
     )
   }
   return (
     <p
       className={uploadFlow.status === 'failed' ? styles.errorText : styles.okText}
+      role="status"
       data-testid="studio-upload-status"
       data-status={uploadFlow.status}
       data-upload-id={uploadFlow.upload.uploadId}
       data-uploaded-parts={uploadFlow.upload.uploadedParts.length}
       data-part-count={uploadFlow.upload.partCount}
     >
-      上传状态：{uploadFlow.status} · {uploadSummary(uploadFlow.upload)}
-      {uploadFlow.message ? ` · ${uploadFlow.message}` : ''}
+      {uploadFlow.status === 'completed' ? '视频上传完成' : uploadFlow.message}
+      {uploadFlow.status !== 'completed'
+        ? ` · 已上传 ${uploadFlow.upload.uploadedParts.length}/${uploadFlow.upload.partCount} 片`
+        : ''}
     </p>
   )
 }

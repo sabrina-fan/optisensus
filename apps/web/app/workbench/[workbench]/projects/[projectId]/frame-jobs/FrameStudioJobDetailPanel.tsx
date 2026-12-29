@@ -30,10 +30,8 @@ function EmptyJobPanel() {
       <div className={styles.panelHead}>
         <div>
           <p className={styles.eyebrow}>任务与结果</p>
-          <h2>尚未提交取帧任务</h2>
-          <p className={styles.note}>
-            提交后显示任务号、实际 PTS、图片规格、登记版本、用量预留与事件；历史结果可重新鉴权预览。
-          </p>
+          <h2>等待提交</h2>
+          <p className={styles.note}>提交后在这里查看进度、用量和取帧结果。</p>
         </div>
       </div>
     </section>

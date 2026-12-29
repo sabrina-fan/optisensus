@@ -79,7 +79,7 @@ export class FrameRecoveryOps {
     core.patch({ history: listed.data.slice(0, 20) })
     const found = listed.data.find((entry) => entry.intentKey === value)
     if (!found) {
-      core.patch({ actionError: localError('未找到该业务号对应的原单，请确认业务号或 jobId。', 'NOT_FOUND') })
+      core.patch({ actionError: localError('未找到任务，请核对业务号或任务号。', 'NOT_FOUND') })
       return undefined
     }
     return found
@@ -88,7 +88,7 @@ export class FrameRecoveryOps {
   recover = async (query: string): Promise<void> => {
     const value = query.trim()
     if (value.length === 0) {
-      this.core.patch({ actionError: localError('请输入业务号或 jobId。', 'INVALID_INPUT') })
+      this.core.patch({ actionError: localError('请输入业务号或任务号。', 'INVALID_INPUT') })
       return
     }
     if (value.startsWith('tsk_')) {

@@ -1,0 +1,132 @@
+.main:global(.os-main) {
+  max-width: 1440px;
+  padding: clamp(12px, 1.6vw, 24px);
+}
+.shell:global(.detail-card) {
+  max-width: none;
+  min-width: 0;
+  padding: clamp(14px, 1.45vw, 22px);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.header,
+.actions,
+.meta,
+.meta > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.header {
+  justify-content: space-between;
+  gap: 14px;
+}
+.header h1 {
+  font-size: clamp(24px, 2.2vw, 32px);
+  margin: 0;
+}
+.header p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--os-color-text-muted);
+}
+.meta {
+  margin: 14px 0 0;
+  gap: 6px 22px;
+  font-size: 13px;
+}
+.meta dt {
+  color: var(--os-color-text-muted);
+}
+.meta dd {
+  margin: 0;
+  font-weight: 600;
+}
+.shell :is(button, summary, select, input, a):focus-visible {
+  outline: 3px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+.shell :is(button, summary, input, select) {
+  max-width: 100%;
+}
+.shell :is(summary, select, button:enabled) {
+  cursor: pointer;
+}
+.shell summary {
+  color: var(--os-color-accent);
+  font-weight: 650;
+  font-size: 14px;
+  padding-block: 6px;
+}
+.shell details[open] summary {
+  margin-bottom: 8px;
+}
+.shell :is(button:enabled, summary):hover {
+  border-color: var(--os-color-accent);
+}
+.shell summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.shell :is(h2, p, span, div, dd, li, label, section, form) {
+  min-width: 0;
+}
+.shell [role='progressbar'] {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell :is(button, summary, input, select) {
+    transition:
+      background-color var(--os-motion-fast) var(--os-ease),
+      border-color var(--os-motion-fast) var(--os-ease);
+  }
+  .shell :is(button:enabled, summary):active {
+    transform: translateY(1px);
+  }
+  .shell details[open] > :not(summary) {
+    animation: reveal var(--os-motion-fast) var(--os-ease);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+@media (max-width: 600px) {
+  .shell :is(button, input:not([type='checkbox']), summary, select) {
+    min-height: 40px;
+  }
+  .shell h2 {
+    font-size: 16px;
+  }
+}
+.shell progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--os-color-accent);
+  border: 0;
+}
+.shell section:target {
+  scroll-margin-top: 88px;
+  outline: 2px solid var(--os-color-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 720px) {
+  .shell > nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-padding-inline: 6px;
+    padding-inline: 5px;
+  }
+  .shell > nav a {
+    white-space: nowrap;
+  }
+  .meta {
+    display: flex;
+    gap: 6px 16px;
+  }
+}

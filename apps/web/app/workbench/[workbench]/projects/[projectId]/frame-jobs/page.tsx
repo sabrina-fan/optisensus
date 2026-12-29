@@ -10,11 +10,12 @@ import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
+import layout from './frame-layout.module.css'
 import { FrameJobsWorkspace } from './FrameJobsWorkspace.tsx'
 import { FrameStudioWorkspace } from './FrameStudioWorkspace.tsx'
 
 export const metadata: Metadata = {
-  title: '提交、断线查单与幂等恢复 · Optisensus',
+  title: '取帧与任务记录 · Optisensus',
   description: 'CY 用户附上当前帧后按业务号恢复进度，断网、重启或连点时找回原单并显示待核对。',
 }
 
@@ -159,7 +160,7 @@ function FrameJobsUnavailable({ message }: { message: string }) {
 
 function FrameJobsMeta({ detail, project }: { detail: WorkbenchDetail; project: FrameProject }) {
   return (
-    <dl className="meta">
+    <dl className={layout.meta}>
       <div>
         <dt>工作空间</dt>
         <dd data-testid="frame-jobs-workspace-name">{detail.workspace.name}</dd>
@@ -198,24 +199,23 @@ function FrameJobsHeader({
   const pageHref = `/workbench/cy/projects/${encodeURIComponent(project.id)}/frame-jobs?workspaceId=${workspace}`
   const studioHref = `${pageHref}&studio=1`
   return (
-    <div className="head">
+    <div className={layout.header}>
       <div>
-        <p className="eyebrow">
-          {studio ? 'CY · Studio · 版本探测、精确取帧与附图' : 'CY · 提交、断线查单与幂等恢复'}
-        </p>
-        <h1>{studio ? '取帧批注' : '附上当前帧并恢复原单'}</h1>
-        <p className="lede">
+        <h1>{studio ? '取帧批注' : '取帧任务'}</h1>
+        <p>
           {studio
-            ? `项目「${project.name}」：选择视频版本，逐帧核对后附图。切换版本会清空当前附图。`
-            : `项目「${project.name}」：按业务号提交取帧、核对素材版本与映射、断线后按 Last-Event-ID 补齐事件，连点、断网或重启后找回原单；无法确认时显示待核对，不重复扣费。`}
+            ? '逐帧核对画面，再附图提交。切换视频版本会清空本轮附图。'
+            : '断线后可用任务号或业务号找回进度，无需重新提交。'}
         </p>
       </div>
-      <div className="actionsRow" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        {!studio && (
-          <a className="os-button os-button--ghost" href={studioHref} data-testid="frame-studio-mode-toggle">
-            进入 Frame Studio（精确取帧）
-          </a>
-        )}
+      <div className={layout.actions}>
+        <a
+          className="os-button os-button--ghost"
+          href={studio ? '#frame-history' : studioHref}
+          data-testid={studio ? 'frame-history-mode-toggle' : 'frame-studio-mode-toggle'}
+        >
+          {studio ? '查看取帧记录' : '打开取帧批注'}
+        </a>
         <a
           className="os-button os-button--ghost back-link"
           href={workbenchHref}
@@ -245,9 +245,13 @@ function FrameJobsPageView({
 }) {
   const base = frameJobsBasePath(detail.workspace.id, project.id)
   return (
-    <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}>
+    <WorkbenchShell
+      mainClassName={layout.main}
+      navigation={navigation}
+      activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}
+    >
       <section
-        className="os-card workbench-card detail-card"
+        className={`os-card workbench-card detail-card ${layout.shell}`}
         data-testid="frame-jobs-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}

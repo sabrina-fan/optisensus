@@ -110,7 +110,7 @@ export class FrameStreamOps {
     }
     core.patch({
       streamStatus: 'reconnecting',
-      streamError: error instanceof Error ? error.message : '事件流连接中断，正在按 Last-Event-ID 补齐',
+      streamError: error instanceof Error ? error.message : '连接已中断，正在同步任务进度',
     })
     return 'retry'
   }

@@ -48,7 +48,7 @@ export function StudioNotices({ notice }: { notice: StudioNoticeState }) {
   )
 }
 
-function StudioSourceSection({ view }: { view: StudioWorkspaceView }) {
+export function StudioSourceSection(view: StudioWorkspaceView) {
   const { parts, derived, core, flow } = view
   return (
     <SourcePanel
@@ -141,7 +141,6 @@ function StudioAttachmentSection({ view }: { view: StudioWorkspaceView }) {
 export function StudioEditorColumn({ view }: { view: StudioWorkspaceView }) {
   return (
     <div className={styles.mainColumn}>
-      <StudioSourceSection view={view} />
       <StudioPlayerSection view={view} />
       <StudioAttachmentSection view={view} />
     </div>

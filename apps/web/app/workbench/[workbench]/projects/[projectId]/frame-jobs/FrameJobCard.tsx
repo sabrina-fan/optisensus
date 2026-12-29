@@ -20,9 +20,9 @@ const STREAM_LABELS: Readonly<Record<FrameStreamStatus, string>> = {
   idle: '未连接',
   connecting: '连接中',
   open: '实时连接中',
-  reconnecting: '断线重连 · 按 Last-Event-ID 补齐',
-  ended: '事件流已结束',
-  error: '事件流异常',
+  reconnecting: '正在重连并同步进度',
+  ended: '已同步完成',
+  error: '同步中断，请刷新进度',
 }
 
 function streamLabel(status: FrameStreamStatus): string {
@@ -45,7 +45,7 @@ function errorAttemptsText(error: FrameJobErrorInfo): string {
 
 function errorViaText(error: FrameJobErrorInfo): string {
   if (!error?.lookupVia) return ''
-  return `查单方式 ${error.lookupVia === 'execution' ? '按 executionId' : '按业务号'}`
+  return `查单方式 ${error.lookupVia === 'execution' ? '按执行号' : '按业务号'}`
 }
 
 function errorNextText(error: FrameJobErrorInfo): string {
@@ -85,7 +85,14 @@ function StatusHeader({ job, replayed }: { job: FrameJobView; replayed: boolean 
         </h2>
         <p className={styles.note}>{statusDescription(job.status)}</p>
       </div>
-      <span className={styles.progressBadge} data-testid="frame-progress" data-progress={job.progress}>
+      <span
+        className={styles.progressBadge}
+        role="progressbar"
+        aria-label="取帧进度"
+        aria-valuenow={job.progress}
+        data-testid="frame-progress"
+        data-progress={job.progress}
+      >
         {job.progress}%
       </span>
     </div>
@@ -96,19 +103,19 @@ function JobIdentity({ job }: { job: FrameJobView }) {
   return (
     <dl className={styles.meta} data-testid="frame-job-identity">
       <div>
-        <dt>jobId</dt>
+        <dt>任务号</dt>
         <dd>
           <code data-testid="frame-job-id">{job.jobId}</code>
         </dd>
       </div>
       <div>
-        <dt>业务号（intentKey）</dt>
+        <dt>业务号</dt>
         <dd>
           <code data-testid="frame-intent-key">{job.intentKey}</code>
         </dd>
       </div>
       <div>
-        <dt>executionId</dt>
+        <dt>执行号</dt>
         <dd>
           <code data-testid="frame-execution-id">{job.executionId ?? '未关联（未受理或未知）'}</code>
         </dd>
@@ -127,7 +134,7 @@ function JobIdentity({ job }: { job: FrameJobView }) {
         </dd>
       </div>
       <div>
-        <dt>usageId</dt>
+        <dt>用量编号</dt>
         <dd>
           <code data-testid="frame-job-usage-id">{job.usageId ?? '无'}</code>
         </dd>
@@ -210,9 +217,7 @@ export function FrameJobCard({
     return (
       <section className={styles.panel} data-testid="frame-job-empty">
         <h2>当前任务</h2>
-        <p className={styles.note}>
-          尚未找回取帧任务。可提交当前帧、在右侧按业务号或 jobId 查单，或从最近任务中选择。
-        </p>
+        <p className={styles.note}>提交当前帧或选择最近的任务后，可在这里查看结果。</p>
         <StreamState status={streamStatus} error={streamError} />
       </section>
     )
@@ -228,6 +233,7 @@ export function FrameJobCard({
       data-replayed={String(replayed)}
     >
       <StatusHeader job={job} replayed={replayed} />
+      <progress aria-hidden="true" value={job.progress} max={100} />
       <JobActions busy={busy} canWrite={canWrite} onReconcile={onReconcile} />
       <StreamState status={streamStatus} error={streamError} />
       <PendingVerification job={job} />

@@ -23,11 +23,8 @@ export function SubmitPanel({
     <section className={styles.panel} data-testid="studio-submit-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>提交本轮</p>
-          <h2>附上当前帧并提交 Studio 取帧任务</h2>
-          <p className={styles.note}>
-            提交时携带所看版本、工程修订、精确请求点、映射帧、附图序号与标记；提交前移除同步删标记并释放名额。
-          </p>
+          <h2>提交取帧</h2>
+          <p className={styles.note}>提交前请核对视频版本、帧位置和附图顺序。</p>
         </div>
         <button
           type="button"
@@ -36,7 +33,7 @@ export function SubmitPanel({
           disabled={submitDisabledReason.length > 0}
           onClick={onSubmit}
         >
-          {submitBusy ? '提交中…' : '提交 Studio 取帧任务'}
+          {submitBusy ? '提交中…' : '提交任务'}
         </button>
       </div>
       {submitDisabledReason ? (
@@ -45,7 +42,7 @@ export function SubmitPanel({
         </p>
       ) : (
         <p className={styles.okText} data-testid="studio-submit-ready">
-          条件齐备：源版本可定位、浏览器显示帧已证明、当前帧截图与附图校验通过。
+          画面和附图已核对，可以提交。
         </p>
       )}
       {attachmentValidation ? (

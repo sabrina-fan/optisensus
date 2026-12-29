@@ -26,9 +26,9 @@ function SubmitUnknown({
       <strong>提交结果待核对</strong>
       <p>
         业务号 <code data-testid="frame-attempt-intent-key">{attempt.intentKey}</code>：
-        {attempt.message ?? '响应丢失或服务不可用，无法确认是否已落库。'}
+        {attempt.message ?? '响应丢失或服务不可用，暂时无法确认是否已提交。'}
       </p>
-      <p>可重试提交原请求（复用同一业务号与请求体，不生成新意图），或按业务号在右侧找回原单。</p>
+      <p>可用上方业务号找回进度，或按原请求重试。重试不会新建任务。</p>
       <button
         type="button"
         className={styles.secondaryButton}
@@ -36,7 +36,7 @@ function SubmitUnknown({
         disabled={busy !== null}
         onClick={onRetry}
       >
-        重试同键提交
+        重试原请求
       </button>
     </section>
   )

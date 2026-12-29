@@ -519,3 +519,42 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.panelHead,
+.jobHead,
+.subHead {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.panelHead > div,
+.jobHead > div {
+  flex: 1 1 150px;
+}
+.panelHead button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.panel {
+  padding: clamp(12px, 1.4vw, 20px);
+}
+.panel .note,
+.panel .muted {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.panel :is(.primaryButton, .secondaryButton, .linkButton) {
+  min-height: 38px;
+  font-size: 14px;
+}
+.panel :is(.primaryButton, .secondaryButton):enabled:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.historyItem:hover {
+  border-color: var(--os-color-accent);
+}
+@media (min-width: 921px) {
+  .grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
+  }
+}

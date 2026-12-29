@@ -38,10 +38,10 @@ function ReadinessHeader({ view, readinessError }: Pick<ReadinessBoxProps, 'view
     <>
       <div className={styles.readinessHead}>
         <strong>
-          就绪状态：
+          视频状态：
           <span data-testid="studio-readiness-state">{readinessStateText(view)}</span>
         </strong>
-        {view ? <code data-testid="studio-readiness-reason">{view.reason ?? 'LOCATABLE'}</code> : null}
+        {view?.reason ? <code data-testid="studio-readiness-reason">{view.reason}</code> : null}
       </div>
       {readinessError ? (
         <p className={styles.errorText} role="alert" data-testid="studio-readiness-error">
@@ -139,6 +139,10 @@ function ReadinessProbeMeta({
   )
 }
 
+function versionIdOf(source: StudioSource | undefined, selected: SourceSelection | null) {
+  return source?.versionId ?? selected?.versionId ?? ''
+}
+
 export function ReadinessBox({
   view,
   probe,
@@ -155,15 +159,20 @@ export function ReadinessBox({
       data-testid="studio-readiness"
       data-state={view?.state ?? 'none'}
       data-reason={view?.reason ?? ''}
-      data-version-id={source?.versionId ?? selectedSource?.versionId ?? ''}
+      data-version-id={versionIdOf(source, selectedSource)}
     >
       <ReadinessHeader view={view} readinessError={readinessError} />
-      <ReadinessSourceMeta
-        source={source}
-        selectedSource={selectedSource}
-        sourceKindLabel={sourceKindLabel}
-      />
-      <ReadinessProbeMeta probe={probe} display={display} mapping={readiness?.mapping} />
+      {selectedSource ? (
+        <details>
+          <summary>版本与视频参数</summary>
+          <ReadinessSourceMeta
+            source={source}
+            selectedSource={selectedSource}
+            sourceKindLabel={sourceKindLabel}
+          />
+          <ReadinessProbeMeta probe={probe} display={display} mapping={readiness?.mapping} />
+        </details>
+      ) : null}
     </div>
   )
 }

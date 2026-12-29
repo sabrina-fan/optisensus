@@ -78,7 +78,7 @@ function HistoryItem({
         disabled={busy}
         onClick={() => onOpen(job.jobId)}
       >
-        打开原单并重新鉴权
+        验证权限并查看
       </button>
     </li>
   )
@@ -86,12 +86,11 @@ function HistoryItem({
 
 export function HistoryPanel({ jobs, activeJobId, busy, onRefresh, onOpen }: HistoryPanelProps) {
   return (
-    <section className={styles.panel} data-testid="studio-history-panel">
+    <section id="frame-history" tabIndex={-1} className={styles.panel} data-testid="studio-history-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>历史原单</p>
-          <h2>按版本保留历史结果与重新鉴权入口</h2>
-          <p className={styles.note}>历史结果只归原版本原单，不贴入换片后的当前编辑上下文。</p>
+          <h2>取帧记录</h2>
+          <p className={styles.note}>查看历史结果不会更改当前附图。</p>
         </div>
         <button
           type="button"
