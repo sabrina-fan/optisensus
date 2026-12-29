@@ -1,3 +1,4 @@
+import { ShotPlayer } from './ui-ux-remake-timeline.tsx'
 import { useState } from 'react'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { bundleClient } from '../../../lib/bundles.ts'
@@ -7,7 +8,15 @@ import css from './ui-ux-remake-import.module.css'
 
 type State = ReturnType<typeof useImport>
 
-export function Preview({ project, workspaceId }: { project: Project; workspaceId: string }) {
+export function Preview({
+  project,
+  workspaceId,
+  state,
+}: {
+  project: Project
+  workspaceId: string
+  state: State
+}) {
   const { row, review } = project
   const labels = asRecord(row.payload.labels)
   const videos = row.media.filter((m) => m.contentType === 'video/mp4')
@@ -16,68 +25,46 @@ export function Preview({ project, workspaceId }: { project: Project; workspaceI
   const selected = videos.find((m) => m.key === key)
   const label = (id: string) => (typeof labels?.[id] === 'string' ? labels[id] : id)
   return (
-    <div className={css.preview}>
-      {selected ? (
-        <video
+    <div className={css.columns}>
+      <div className={css.preview}>
+        <ShotPlayer
           key={key}
-          controls
-          playsInline
-          preload="metadata"
-          aria-label="工程视频预览"
-          src={bundleClient(workspaceId, 'ic').mediaURL(row.id, key)}
+          project={project}
+          state={state}
+          reviewed={!!selected && selected === original}
+          src={selected ? bundleClient(workspaceId, 'ic').mediaURL(row.id, key) : undefined}
         />
-      ) : (
-        <p>暂无匹配的复核成片</p>
-      )}
-      {videos.length > 0 && (
-        <label>
-          预览素材
-          <select value={key} onChange={(e) => setKey(e.target.value)}>
-            {!original && <option value="">选择素材</option>}
-            {videos.map((v) => (
-              <option key={v.key} value={v.key}>
-                {v === original ? '复核成片 · ' : ''}
-                {label(v.key)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <p>预览来自原包，编辑文案不会重新生成视频。</p>
-      {typeof row.payload.referenceStatus === 'string' && (
-        <p className={css.notice}>{row.payload.referenceStatus}</p>
-      )}
+      </div>
+      <div>
+        <Shots project={project} state={state} />
+        {videos.length > 0 && (
+          <label>
+            预览素材
+            <select value={key} onChange={(e) => setKey(e.target.value)}>
+              {!original && <option value="">选择素材</option>}
+              {videos.map((v) => (
+                <option key={v.key} value={v.key}>
+                  {v === original ? '复核成片 · ' : ''}
+                  {label(v.key)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <p>
+          {selected === original
+            ? '原包预览 · 修改文案不会重新生成视频。'
+            : '仅供对照 · 此素材不联动工程时间轴。'}
+        </p>
+        {typeof row.payload.referenceStatus === 'string' && (
+          <p className={css.notice}>{row.payload.referenceStatus}</p>
+        )}
+      </div>
     </div>
   )
 }
 
-export function ShotPicker({ state, project }: { state: State; project: Project }) {
-  const { index, setIndex } = state
-  return (
-    <nav aria-label="切换镜头">
-      <div className={css.tabs}>
-        <button disabled={!index} onClick={() => setIndex(index - 1)}>
-          上一镜
-        </button>
-        <span>
-          第 {index + 1} 镜 / {project.scenes.length}
-        </span>
-        <button disabled={index >= project.scenes.length - 1} onClick={() => setIndex(index + 1)}>
-          下一镜
-        </button>
-      </div>
-      <div className={css.tabs}>
-        {project.scenes.map((s, i) => (
-          <button key={i} aria-pressed={index === i} onClick={() => setIndex(i)}>
-            {String(i + 1).padStart(2, '0')} · {s.heading || '未命名'}
-          </button>
-        ))}
-      </div>
-    </nav>
-  )
-}
-
-export function Shots({ state, project }: { state: State; project: Project }) {
+function Shots({ state, project }: { state: State; project: Project }) {
   const { index } = state
   const shot = project.scenes[index]!
   const readOnly = project.row.visibility !== 'copy' || !state.allowed
