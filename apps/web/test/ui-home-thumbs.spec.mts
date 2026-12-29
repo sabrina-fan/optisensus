@@ -1,3 +1,5 @@
+import { checkHomeScreens } from './support/ui-home-screens.mts'
+import { canvasFixtureDocument } from '../../api/test/support/canvas-http-fixture.mts'
 import { expect, test } from '@playwright/test'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -63,6 +65,56 @@ async function deliver(path: string, cookie: string, bytes: Buffer, kind: string
   expect(response.status).toBe(201)
   expect(response.body.archive).toMatchObject({ status: 'complete' })
 }
+
+test('UI-UX-ALL 最近三幅画布只读一次几何，直接重开选中作品', async ({ page }) => {
+  const space = data.workspaces.multi
+  const path = '/v1/workbench/workspaces/' + space + '/workbenches/ic/canvases'
+  const ids: string[] = []
+  const names = ['晨光片头', '海岸分镜', '旁白节奏']
+  for (const [index, name] of names.entries()) {
+    const document = canvasFixtureDocument()
+    document.nodes.forEach((node, i) => {
+      node.position = {
+        x: (i % (index + 2)) * 560,
+        y: Math.floor(i / (index + 2)) * 400 + (index === 2 ? (i % 2) * 280 : 0),
+      }
+    })
+    const result = await permissionApiRequest(services.apiBase, path, {
+      method: 'POST',
+      cookie: data.accounts.multi.cookie,
+      body: { name, document },
+    })
+    expect(result.status).toBe(201)
+    ids.push((result.body.canvas as { id: string }).id)
+  }
+  const calls: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/api/ic/canvas/'))
+      calls.push(request.method() + ' ' + url.pathname + url.search)
+  })
+  await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
+  const recent = page.getByRole('region', { name: '最近画布' })
+  const links = recent.getByRole('link')
+  await expect(links).toHaveCount(3)
+  await expect(links).toContainText(['旁白节奏', '海岸分镜', '晨光片头'])
+  for (const link of await links.all()) {
+    await expect(link.locator('svg rect')).toHaveCount(canvasFixtureDocument().nodes.length)
+    await expect(link.locator('svg line')).toHaveCount(2)
+  }
+  await expect(page.getByText('加载预览')).toHaveCount(0)
+  await checkHomeScreens(page, 'layout', async () => {
+    await expect(links.last()).toBeInViewport({ ratio: 0.9 })
+    expect((await links.first().locator('svg').boundingBox())!.width).toBeGreaterThanOrEqual(90)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+  expect(calls).toEqual(['GET /api/ic/canvas/' + space + '/canvases'])
+  const middle = recent.getByRole('link', { name: '海岸分镜' })
+  await middle.press('Enter')
+  await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', ids[1]!)
+  await page.goBack()
+  await expect(middle).toBeFocused()
+})
 
 test('首页只显示当前项目授权成品图，隔离不同台及空间，不为成片签发整片读取', async ({ page }) => {
   const { apiBase, webBase, assets } = services
