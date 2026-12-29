@@ -30,13 +30,14 @@ function chunk(kind: string, bytes: Buffer) {
   return Buffer.concat([size, data, crc])
 }
 
-function pngFrame() {
+function pngFrame(width = 1280, height = 720, extra = 0) {
   const header = Buffer.alloc(13)
-  header.writeUInt32BE(1280)
-  header.writeUInt32BE(720, 4)
+  header.writeUInt32BE(width)
+  header.writeUInt32BE(height, 4)
   header.set([8, 6], 8)
-  const pixels = Buffer.alloc(720 * (1280 * 4 + 1))
-  for (let y = 0; y < 720; y++) pixels[y * (1280 * 4 + 1)] = 1
+  const stride = width * 4 + 1
+  const pixels = Buffer.alloc(height * stride + extra)
+  for (let y = 0; y < height; y++) pixels[y * stride] = 1
   return Buffer.concat([
     Buffer.from('89504e470d0a1a0a', 'hex'),
     chunk('IHDR', header),
@@ -54,7 +55,8 @@ const camera = {
   transform: { position: [0, 1, 5], rotation: [0, 0, 0] },
 }
 
-function shotDocument() {
+function shotDocument(width = 1280, height = 720, aspectRatio = '16:9', frame = png) {
+  const source = { ...camera, aspectRatio }
   const doc = createEmptyCanvasDocument()
   doc.autoTitlePending = false
   doc.nodes.push({
@@ -74,7 +76,7 @@ function shotDocument() {
         scene: { backgroundColor: '#101b2d', groundHeight: 0, showGrid: true },
         assets: [],
         objects: [],
-        cameras: [camera],
+        cameras: [source],
         activeCameraId: camera.id,
       },
     },
@@ -88,26 +90,26 @@ function shotDocument() {
       storageKey: 'director:shot-1',
       path: 'director/shots/director-shot-1.png',
       mimeType: 'image/png',
-      bytes: png.length,
-      sha256: sha256Hex(png),
+      bytes: frame.length,
+      sha256: sha256Hex(frame),
     },
-    capture: { captureId: 'cap-1', projectRevision: 1, cameraId: camera.id, width: 1280, height: 720 },
+    capture: { captureId: 'cap-1', projectRevision: 1, cameraId: camera.id, width, height },
   })
   Object.assign(node.metadata, {
-    sourceCamera: camera,
-    sha256: sha256Hex(png),
-    dataUrl: 'data:image/png;base64,' + png.toString('base64'),
+    sourceCamera: source,
+    sha256: sha256Hex(frame),
+    dataUrl: 'data:image/png;base64,' + frame.toString('base64'),
   })
   return document
 }
 
-function verifyPng(archive: Buffer) {
+function verifyPng(archive: Buffer, expected = png) {
   const parsed = parseImportArchive(archive, { workbench: 'ic', fileName: 'director.zip' })
   assert.equal(parsed.report.ready, true, JSON.stringify(parsed.report.findings))
   const file = parsed.projects[0]!.media[0]!
   assert.equal(file.archiveMember, 'director/shots/director-shot-1.png')
-  assert.equal(file.sha256, sha256Hex(png))
-  assert.deepEqual(file.data, png)
+  assert.equal(file.sha256, sha256Hex(expected))
+  assert.deepEqual(file.data, expected)
 }
 
 test(
@@ -253,6 +255,33 @@ for (const [name, edit] of Object.entries(invalidShots)) {
     assert.ok(!result.ok && result.kind === 'conflict')
     assert.equal(result.issues.length, 1)
     assert.doesNotMatch(JSON.stringify(result), /base64|example\.invalid/u)
+  })
+}
+
+test('IC-005 归档保留 1908×802 取景原图，机位调整后仍可导出', async () => {
+  const frame = pngFrame(1908, 802)
+  const doc = shotDocument(1908, 802, '1908:802', frame)
+  const original = await exportFresh(doc)
+  assert.ok(original.ok)
+  verifyPng(original.archive, frame)
+  const project = doc.nodes[0]!.metadata.directorProject as CanvasJsonObject
+  project.revision = 2
+  project.cameras = [camera]
+  const later = await exportFresh(doc)
+  assert.ok(later.ok)
+  verifyPng(later.archive, frame)
+})
+
+for (const [width, height, ratio, extra] of [
+  [1907, 802, '1908:802', 0],
+  [1908, 803, '1908:802', 0],
+  [1908, 802, '16:9', 0],
+  [1908, 802, '1908:802', 1],
+] as const) {
+  test(`IC-005 归档拒绝超限取景 ${width}×${height} 机位 ${ratio} 额外字节 ${extra}`, async () => {
+    const result = await exportFresh(shotDocument(width, height, ratio, pngFrame(width, height, extra)))
+    assert.ok(!result.ok && result.kind === 'conflict')
+    assert.equal(result.issues.length, 1)
   })
 }
 

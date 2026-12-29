@@ -109,11 +109,15 @@ function decode(dataUrl: unknown, bytes: number) {
   return data.length === bytes && data.toString('base64') === encoded ? data : undefined
 }
 
+function validShotSize(w: number, h: number, aspectRatio: unknown) {
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1) return false
+  // The wide preset is the only IC-005 capture above the legacy pixel budget.
+  return w * h <= 1280 * 960 || (w === 1908 && h === 802 && aspectRatio === '1908:802')
+}
+
 function pixels(meta: CanvasJsonObject, bytes: number) {
   const { naturalWidth: w, naturalHeight: h } = meta
-  if (typeof w !== 'number' || typeof h !== 'number' || !Number.isInteger(w) || !Number.isInteger(h)) return
-  // The largest IC-005 presets are 1280 x 960 and 960 x 1280.
-  if (w < 1 || h < 1 || w * h > 1280 * 960) return
+  if (typeof w !== 'number' || typeof h !== 'number' || !validShotSize(w, h, meta.cameraAspectRatio)) return
   const data = decode(meta.dataUrl, bytes)
   return data && validPixels(data, w, h) ? data : undefined
 }
