@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import type { RemakeProbe, RemakeReference } from '../../../lib/remake-types.ts'
 import { DetailCell } from './RemakeDetailCell.tsx'
 import type { BusyKind, StatusLine } from './remake-workspace-model.ts'
+import contentStyles from './RemakeContent.module.css'
 import styles from './Remake.module.css'
 
 type ReferenceActionProps = {
@@ -75,7 +76,7 @@ function ReferenceProbeCells({ probe }: { probe: RemakeProbe }) {
 
 function ReferenceDetailCells({ reference }: { reference: RemakeReference }) {
   return (
-    <dl className={styles.detailGrid}>
+    <dl className={contentStyles.detailGrid}>
       <ReferenceSourceCells reference={reference} />
       <ReferenceProbeCells probe={reference.probe} />
     </dl>
@@ -239,7 +240,7 @@ function ReferenceDetailBody({
           源版本已锁定
         </span>
       </div>
-      <details className={styles.metadata}>
+      <details className={contentStyles.metadata}>
         <summary>源版本与视频参数</summary>
         <ReferenceDetailCells reference={reference} />
       </details>

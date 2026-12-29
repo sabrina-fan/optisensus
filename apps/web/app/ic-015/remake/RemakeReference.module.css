@@ -1,0 +1,96 @@
+.itemList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.itemButton {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 10px 11px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--os-color-text);
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.itemButton:hover {
+  border-color: var(--os-color-accent);
+  background: var(--os-color-accent-soft);
+}
+
+.itemButtonActive {
+  border-color: var(--os-color-accent);
+  background: var(--os-color-accent-soft);
+}
+
+.itemButton:disabled {
+  cursor: not-allowed;
+  color: var(--os-color-text-muted);
+  background: var(--os-color-surface-muted);
+  border-color: var(--os-color-border);
+}
+
+.itemName {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.itemMeta {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--os-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--os-color-border);
+  padding-bottom: 6px;
+}
+
+.shortcuts a {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  color: var(--os-color-accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.shortcuts a:hover {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+}
+
+@media (max-width: 600px) {
+  .shortcuts {
+    justify-content: space-between;
+  }
+  .shortcuts a {
+    padding-inline: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shortcuts a,
+  .itemButton {
+    transition:
+      background-color 150ms,
+      border-color 150ms;
+  }
+}

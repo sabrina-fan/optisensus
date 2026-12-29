@@ -3,6 +3,8 @@
 import type { ChangeEvent, RefObject } from 'react'
 import type { RemakeReference } from '../../../lib/remake-types.ts'
 import type { BusyKind, StatusLine } from './remake-workspace-model.ts'
+import fileStyles from './RemakeFileControl.module.css'
+import referenceStyles from './RemakeReference.module.css'
 import styles from './Remake.module.css'
 
 function importDisabled(canWrite: boolean, busy: BusyKind, projectId: string): boolean {
@@ -48,7 +50,7 @@ function ReferenceImportControls({
   const disabled = importDisabled(canWrite, busy, projectId)
   return (
     <div className={styles.importControls}>
-      <label className={styles.picker}>
+      <label className={fileStyles.picker}>
         <VideoIcon />
         选择参考片
         <input
@@ -168,7 +170,11 @@ function ReferenceListItem({
     <li>
       <button
         type="button"
-        className={selected ? `${styles.itemButton} ${styles.itemButtonActive}` : styles.itemButton}
+        className={
+          selected
+            ? `${referenceStyles.itemButton} ${referenceStyles.itemButtonActive}`
+            : referenceStyles.itemButton
+        }
         data-testid="remake-reference-item"
         data-reference-id={reference.id}
         data-source-version-id={reference.sourceVersionId}
@@ -179,11 +185,13 @@ function ReferenceListItem({
         onClick={() => onSelect(reference.id)}
         disabled={busy !== null}
       >
-        <span className={styles.itemName}>{reference.fileName}</span>
-        <span className={styles.itemMeta}>
+        <span className={referenceStyles.itemName}>{reference.fileName}</span>
+        <span className={referenceStyles.itemMeta}>
           {`${reference.probe.width}×${reference.probe.height} · ${reference.durationSeconds ?? '—'} 秒`}
         </span>
-        <span className={`${styles.itemMeta} ${styles.mono}`}>{`源版本 ${reference.sourceVersionId}`}</span>
+        <span
+          className={`${referenceStyles.itemMeta} ${styles.mono}`}
+        >{`源版本 ${reference.sourceVersionId}`}</span>
       </button>
     </li>
   )
@@ -226,7 +234,7 @@ function ReferenceListBody({
     )
   }
   return (
-    <ul className={styles.itemList}>
+    <ul className={referenceStyles.itemList}>
       {references.map((reference) => (
         <ReferenceListItem
           key={reference.id}

@@ -26,7 +26,7 @@ export function RemakeDepthPanel(props: {
         </p>
       ) : (
         <DepthJobPanel
-          key={reference.id}
+          key={`${workspaceId}:${projectId}:${reference.id}`}
           testId="remake-depth-job-panel"
           heading="深度视频与相机轨迹"
           hint="使用已锁定的参考片计算轨迹和深度视频。结果仅在这里查看，不回写画布。"

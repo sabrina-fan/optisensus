@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import type { RemakePlanShot } from '../../../lib/remake-plan-types.ts'
+import contentStyles from './RemakeContent.module.css'
+import replicaStyles from './RemakeReplica.module.css'
 import styles from './Remake.module.css'
 
 const CAMERAS = ['follow', 'fixed', 'push', 'pull', 'left', 'right', 'up', 'down'] as const
@@ -10,19 +12,22 @@ const DIRECTIONS = ['left', 'right', 'up', 'down'] as const
 
 function reviewBadgeMeta(shot: RemakePlanShot): { className: string; label: string } {
   if (shot.review.status === 'approved') {
-    return { className: styles.statusReady ?? '', label: `已复核 v${shot.review.confirmedVersion ?? ''}` }
+    return {
+      className: contentStyles.statusReady ?? '',
+      label: `已复核 v${shot.review.confirmedVersion ?? ''}`,
+    }
   }
   if (shot.review.status === 'flagged') {
-    return { className: styles.statusRejected ?? '', label: '已标记问题' }
+    return { className: contentStyles.statusRejected ?? '', label: '已标记问题' }
   }
-  return { className: styles.statusPending ?? '', label: '待复核' }
+  return { className: contentStyles.statusPending ?? '', label: '待复核' }
 }
 
 function ShotHeader({ shot }: { shot: RemakePlanShot }) {
   const isReplaced = shot.replacement !== null
   const badge = reviewBadgeMeta(shot)
   return (
-    <div className={styles.frameHeader}>
+    <div className={contentStyles.frameHeader}>
       <strong>{`镜头 ${shot.index + 1} · [${shot.startFrame}, ${shot.endFrame}) · ${shot.frames} 帧`}</strong>
       <span
         className={isReplaced ? styles.lockBadge : styles.toolbarTag}
@@ -160,12 +165,14 @@ function ShotControls({
 
 function ShotReplaceAndSave({
   index,
-  disabled,
+  replaceDisabled,
+  saveDisabled,
   onSave,
   onReplaceFile,
 }: {
   index: number
-  disabled: boolean
+  replaceDisabled: boolean
+  saveDisabled: boolean
   onSave: () => void
   onReplaceFile: (file: File) => void
 }) {
@@ -177,7 +184,7 @@ function ShotReplaceAndSave({
           type="file"
           accept="image/*,video/*"
           data-testid={`replica-shot-replace-input-${index}`}
-          disabled={disabled}
+          disabled={replaceDisabled}
           onChange={(event) => {
             const file = event.target.files?.[0]
             if (file) onReplaceFile(file)
@@ -188,7 +195,7 @@ function ShotReplaceAndSave({
         type="button"
         className={styles.button}
         data-testid={`replica-shot-save-${index}`}
-        disabled={disabled}
+        disabled={saveDisabled}
         onClick={onSave}
       >
         保存本镜修改
@@ -245,7 +252,9 @@ function ShotReviewControls({
 
 function ShotActions({
   shot,
-  disabled,
+  saveDisabled,
+  replaceDisabled,
+  reviewDisabled,
   note,
   onNote,
   onSave,
@@ -253,7 +262,9 @@ function ShotActions({
   onReview,
 }: {
   shot: RemakePlanShot
-  disabled: boolean
+  saveDisabled: boolean
+  replaceDisabled: boolean
+  reviewDisabled: boolean
   note: string
   onNote: (value: string) => void
   onSave: () => void
@@ -261,16 +272,17 @@ function ShotActions({
   onReview: (status: 'pending' | 'approved' | 'flagged', note: string) => void
 }) {
   return (
-    <div className={styles.replicaRow}>
+    <div className={replicaStyles.replicaRow}>
       <ShotReplaceAndSave
         index={shot.index}
-        disabled={disabled}
+        replaceDisabled={replaceDisabled}
+        saveDisabled={saveDisabled}
         onSave={onSave}
         onReplaceFile={onReplaceFile}
       />
       <ShotReviewControls
         index={shot.index}
-        disabled={disabled}
+        disabled={reviewDisabled}
         note={note}
         onNote={onNote}
         onReview={onReview}
@@ -291,6 +303,7 @@ function ShotCard({
   shot,
   canWrite,
   busy,
+  blockReplaceAndReview,
   onChange,
   onSave,
   onReplaceFile,
@@ -299,6 +312,7 @@ function ShotCard({
   shot: RemakePlanShot
   canWrite: boolean
   busy: string | null
+  blockReplaceAndReview: boolean
   onChange: (patch: Partial<RemakePlanShot>) => void
   onSave: () => void
   onReplaceFile: (file: File) => void
@@ -306,9 +320,10 @@ function ShotCard({
 }) {
   const [note, setNote] = useState(shot.review.note ?? '')
   const disabled = !canWrite || busy !== null
+  const replaceDisabled = disabled || blockReplaceAndReview
   return (
     <li
-      className={styles.frameItem}
+      className={contentStyles.frameItem}
       data-testid="replica-shot-item"
       data-shot-index={String(shot.index)}
       data-replaced={String(shot.replacement !== null)}
@@ -321,7 +336,9 @@ function ShotCard({
       <ShotOcrNote shot={shot} />
       <ShotActions
         shot={shot}
-        disabled={disabled}
+        saveDisabled={disabled}
+        replaceDisabled={replaceDisabled}
+        reviewDisabled={replaceDisabled}
         note={note}
         onNote={setNote}
         onSave={onSave}
@@ -333,17 +350,21 @@ function ShotCard({
 }
 
 export function RemakeReplicaShots({
+  planId,
   shots,
   canWrite,
   busy,
+  blockReplaceAndReview,
   onChange,
   onSave,
   onReplaceFile,
   onReview,
 }: {
+  planId: string
   shots: readonly RemakePlanShot[]
   canWrite: boolean
   busy: string | null
+  blockReplaceAndReview: boolean
   onChange: (index: number, patch: Partial<RemakePlanShot>) => void
   onSave: (index: number) => void
   onReplaceFile: (index: number, file: File) => void
@@ -352,13 +373,14 @@ export function RemakeReplicaShots({
   return (
     <div className={styles.extractBox}>
       <h3>逐镜分镜与素材替换</h3>
-      <ul className={styles.frameList}>
+      <ul className={contentStyles.frameList}>
         {shots.map((shot) => (
           <ShotCard
-            key={`${shot.index}-${shot.review.confirmedVersion ?? 'p'}-${shot.replacement?.versionId ?? 'orig'}`}
+            key={`${planId}-${shot.index}-${shot.review.confirmedVersion ?? 'p'}-${shot.replacement?.versionId ?? 'orig'}`}
             shot={shot}
             canWrite={canWrite}
             busy={busy}
+            blockReplaceAndReview={blockReplaceAndReview}
             onChange={(patch) => onChange(shot.index, patch)}
             onSave={() => onSave(shot.index)}
             onReplaceFile={(file) => onReplaceFile(shot.index, file)}

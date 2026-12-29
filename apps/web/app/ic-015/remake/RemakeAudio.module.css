@@ -1,0 +1,15 @@
+.dub {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dub input,
+.dub select {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.dub .hint {
+  margin: 0;
+}

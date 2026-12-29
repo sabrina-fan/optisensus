@@ -9,26 +9,47 @@ import {
 import { useRemakeFrameActions } from './use-remake-frame-actions.ts'
 import { useRemakeImportActions } from './use-remake-import-actions.ts'
 import { useRemakeRefreshAction } from './use-remake-refresh.ts'
-import { useRemakeState, type RemakeWorkspaceBindings } from './use-remake-state.ts'
+import { useRemakeWorkspaceGuards, type RemakeWorkspaceGuards } from './use-remake-workspace-guards.ts'
+import { IDLE_STATUS } from './remake-workspace-model.ts'
+import {
+  clearFrameScope,
+  useRemakeState,
+  type RemakeWorkspaceBindings,
+  type RemakeWorkspaceState,
+} from './use-remake-state.ts'
 
 export type RemakeWorkspaceController = ReturnType<typeof useRemakeWorkspace>
 
-export function useRemakeWorkspace(options: {
-  workspaceId: string
-  workspaces: readonly RemakeWorkspaceOption[]
+function resetProjectScope(state: RemakeWorkspaceState): void {
+  state.setReferences([])
+  state.setReferencesError(null)
+  state.setReferencesLoading(true)
+  state.setSelectedReferenceId(null)
+  clearFrameScope(state)
+  state.setActionStatus(IDLE_STATUS)
+  state.setImportStatus(IDLE_STATUS)
+  state.setSelectedFile(null)
+  if (state.fileInputRef.current) state.fileInputRef.current.value = ''
+}
+
+type WorkspaceActions = {
+  setProjectId: (nextProjectId: string) => void
+  handleWorkspaceChange: (nextWorkspaceId: string) => void
+  importActions: ReturnType<typeof useRemakeImportActions>
+  frameActions: ReturnType<typeof useRemakeFrameActions>
+  handleRefresh: () => void
+}
+
+function buildWorkspaceView(input: {
+  activeWorkspace: RemakeWorkspaceOption | undefined
+  canWrite: boolean
+  state: RemakeWorkspaceState
+  guards: RemakeWorkspaceGuards
+  actions: WorkspaceActions
 }) {
-  const { workspaceId, workspaces } = options
-  const activeWorkspace = workspaces.find((item) => item.id === workspaceId)
-  const state = useRemakeState()
-  useRemakeProjectsEffect(workspaceId, state)
-  useRemakeReferencesEffect(workspaceId, state.projectId, state)
-  useRemakeFramesEffect(workspaceId, state.projectId, state.selectedReferenceId, state)
-  const canWrite = activeWorkspace?.canWrite === true && state.projectsCanWrite !== false
+  const { activeWorkspace, canWrite, state, guards, actions } = input
+  const { importActions, frameActions } = actions
   const selectedReference = state.references.find((item) => item.id === state.selectedReferenceId) ?? null
-  const bindings: RemakeWorkspaceBindings = { workspaceId, canWrite, state }
-  const importActions = useRemakeImportActions(bindings)
-  const frameActions = useRemakeFrameActions(bindings)
-  const handleRefresh = useRemakeRefreshAction(bindings)
   return {
     activeWorkspace,
     canWrite,
@@ -37,7 +58,10 @@ export function useRemakeWorkspace(options: {
     projectsLoading: state.projectsLoading,
     projectsError: state.projectsError,
     projectId: state.projectId,
-    setProjectId: state.setProjectId,
+    setProjectId: actions.setProjectId,
+    handleWorkspaceChange: actions.handleWorkspaceChange,
+    setReplicaDraft: guards.setReplicaDraft,
+    lockWrite: guards.lockWrite,
     references: state.references,
     referencesLoading: state.referencesLoading,
     referencesError: state.referencesError,
@@ -56,6 +80,61 @@ export function useRemakeWorkspace(options: {
     handleSelectReference: importActions.handleSelectReference,
     handleExtract: frameActions.handleExtract,
     handleReconcile: frameActions.handleReconcile,
-    handleRefresh,
+    handleRefresh: actions.handleRefresh,
   }
+}
+
+export function useRemakeWorkspace(options: {
+  workspaceId: string
+  workspaces: readonly RemakeWorkspaceOption[]
+  onWorkspaceChange: (workspaceId: string) => void
+}) {
+  const { workspaceId, workspaces, onWorkspaceChange } = options
+  const activeWorkspace = workspaces.find((item) => item.id === workspaceId)
+  const state = useRemakeState()
+  const canWrite = activeWorkspace?.canWrite === true && state.projectsCanWrite === true
+  const guards = useRemakeWorkspaceGuards(
+    workspaceId,
+    state.projectId,
+    state.selectedReferenceId,
+    canWrite,
+    state.setProjectsCanWrite,
+  )
+  const { isScopeCurrent, canWriteNow, lockWrite, confirmDraftChange } = guards
+  useRemakeProjectsEffect(workspaceId, state)
+  useRemakeReferencesEffect(workspaceId, state.projectId, state, lockWrite)
+  useRemakeFramesEffect(workspaceId, state.projectId, state.selectedReferenceId, state, lockWrite)
+  const bindings: RemakeWorkspaceBindings = {
+    workspaceId,
+    canWrite,
+    state,
+    scope: { workspaceId, projectId: state.projectId, referenceId: state.selectedReferenceId },
+    isScopeCurrent,
+    canWriteNow,
+    confirmDraftChange,
+    lockWrite,
+  }
+  const importActions = useRemakeImportActions(bindings)
+  const frameActions = useRemakeFrameActions(bindings)
+  const handleRefresh = useRemakeRefreshAction(bindings)
+  function setProjectId(nextProjectId: string) {
+    if (nextProjectId === state.projectId || state.busyRef.current !== null || !confirmDraftChange()) {
+      return
+    }
+    resetProjectScope(state)
+    state.setProjectId(nextProjectId)
+  }
+  function handleWorkspaceChange(nextWorkspaceId: string) {
+    if (nextWorkspaceId === workspaceId || state.busyRef.current !== null || !confirmDraftChange()) {
+      return
+    }
+    onWorkspaceChange(nextWorkspaceId)
+  }
+  return buildWorkspaceView({
+    activeWorkspace,
+    canWrite,
+    state,
+    guards,
+    actions: { setProjectId, handleWorkspaceChange, importActions, frameActions, handleRefresh },
+  })
 }

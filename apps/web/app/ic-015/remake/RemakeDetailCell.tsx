@@ -1,5 +1,6 @@
 'use client'
 
+import contentStyles from './RemakeContent.module.css'
 import styles from './Remake.module.css'
 
 export function DetailCell({
@@ -14,7 +15,7 @@ export function DetailCell({
   mono?: boolean
 }) {
   return (
-    <div className={styles.detailCell}>
+    <div className={contentStyles.detailCell}>
       <dt>{label}</dt>
       <dd className={mono ? styles.mono : undefined} data-testid={testId}>
         {value}

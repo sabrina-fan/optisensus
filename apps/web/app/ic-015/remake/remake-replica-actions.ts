@@ -19,12 +19,30 @@ export type ReplicaCreateForm = {
   ocrProfileKey: string
 }
 
-function replicaRequestKey(prefix: string): string {
-  const rand =
-    typeof globalThis.crypto?.randomUUID === 'function'
-      ? globalThis.crypto.randomUUID().slice(0, 8)
-      : String(Date.now())
-  return `${prefix}-${rand}`
+type ReplicaCreatePayload = {
+  referenceId: string
+  name: string
+  cuts?: number[]
+  speechProfileKey?: string
+  ocrProfileKey?: string
+}
+
+export function replicaCreatePayload(
+  reference: RemakeReference,
+  input: ReplicaCreateForm,
+): ReplicaCreatePayload {
+  const cuts = input.cutsText
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => /^\d+$/u.test(part))
+    .map(Number)
+  return {
+    referenceId: reference.id,
+    name: input.name.trim() || `${reference.fileName} 复刻`,
+    ...(cuts.length > 0 ? { cuts } : {}),
+    ...(input.speechProfileKey.trim().length > 0 ? { speechProfileKey: input.speechProfileKey.trim() } : {}),
+    ...(input.ocrProfileKey.trim().length > 0 ? { ocrProfileKey: input.ocrProfileKey.trim() } : {}),
+  }
 }
 
 export function submitCreatePlan(
@@ -32,19 +50,11 @@ export function submitCreatePlan(
   projectId: string,
   reference: RemakeReference,
   input: ReplicaCreateForm,
+  requestKey: string,
 ) {
-  const cuts = input.cutsText
-    .split(',')
-    .map((part) => part.trim())
-    .filter((part) => /^\d+$/u.test(part))
-    .map(Number)
   return createRemakePlan(workspaceId, projectId, {
-    requestKey: replicaRequestKey('rmp'),
-    referenceId: reference.id,
-    name: input.name.trim() || `${reference.fileName} 复刻`,
-    ...(cuts.length > 0 ? { cuts } : {}),
-    ...(input.speechProfileKey.trim().length > 0 ? { speechProfileKey: input.speechProfileKey.trim() } : {}),
-    ...(input.ocrProfileKey.trim().length > 0 ? { ocrProfileKey: input.ocrProfileKey.trim() } : {}),
+    requestKey,
+    ...replicaCreatePayload(reference, input),
   })
 }
 
@@ -128,17 +138,18 @@ export function submitAnalysisAction(
     : cancelRemakeAnalysis(workspaceId, projectId, planId)
 }
 
-export function submitTriggerRun(
-  workspaceId: string,
-  projectId: string,
-  detail: RemakePlanDetail,
-  kind: 'preview' | 'export',
-  engine: 'self' | 'internal-popost',
-) {
-  return runRemakePreviewOrExport(workspaceId, projectId, detail.plan.planId, kind, {
-    requestKey: replicaRequestKey(kind === 'preview' ? 'prev' : 'exp'),
-    engine,
-    version: detail.plan.latestVersion,
+export function submitTriggerRun(input: {
+  workspaceId: string
+  projectId: string
+  detail: RemakePlanDetail
+  kind: 'preview' | 'export'
+  engine: 'self' | 'internal-popost'
+  requestKey: string
+}) {
+  return runRemakePreviewOrExport(input.workspaceId, input.projectId, input.detail.plan.planId, input.kind, {
+    requestKey: input.requestKey,
+    engine: input.engine,
+    version: input.detail.plan.latestVersion,
   })
 }
 

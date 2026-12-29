@@ -21,7 +21,7 @@ export function RemakeWorkspace({
   workspaceId: string
   onWorkspaceChange: (workspaceId: string) => void
 }) {
-  const state = useRemakeWorkspace({ workspaceId, workspaces })
+  const state = useRemakeWorkspace({ workspaceId, workspaces, onWorkspaceChange })
   return (
     <main
       className={styles.page}
@@ -39,7 +39,7 @@ export function RemakeWorkspace({
             <RemakeToolbar
               workspaces={workspaces}
               workspaceId={workspaceId}
-              onWorkspaceChange={onWorkspaceChange}
+              onWorkspaceChange={state.handleWorkspaceChange}
               projects={state.projects}
               projectId={state.projectId}
               onProjectChange={state.setProjectId}
@@ -47,7 +47,7 @@ export function RemakeWorkspace({
               canWrite={state.canWrite}
               activeWorkspace={state.activeWorkspace}
               busy={state.busy}
-              onRefresh={() => void state.handleRefresh()}
+              onRefresh={() => state.handleRefresh()}
             />
             <RemakeWorkspaceNotices
               projectsLoading={state.projectsLoading}

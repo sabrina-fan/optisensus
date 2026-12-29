@@ -7,6 +7,8 @@ import type {
   RemakePlanEngine,
   RemakePlanRun,
 } from '../../../lib/remake-plan-types.ts'
+import contentStyles from './RemakeContent.module.css'
+import replicaStyles from './RemakeReplica.module.css'
 import styles from './Remake.module.css'
 
 function RunsHeader({
@@ -33,6 +35,7 @@ function RunsHeader({
           aria-label="预览与导出引擎"
           data-testid="replica-engine-select"
           value={selectedEngine}
+          disabled={disabled}
           onChange={(event) => onSelectEngine(event.target.value as 'self' | 'internal-popost')}
         >
           {engines.map((item) => (
@@ -67,14 +70,19 @@ function RunsHeader({
 function RunActionButtons({
   run,
   canWrite,
+  busy,
+  blockRunActions,
   onAction,
 }: {
   run: RemakePlanRun
   canWrite: boolean
+  busy: boolean
+  blockRunActions: boolean
   onAction: (action: 'cancel' | 'recover' | 'grant') => void
 }) {
   const cancellable = canWrite && (run.status === 'queued' || run.status === 'running')
   const recoverable = canWrite && (run.status === 'interrupted' || run.status === 'failed')
+  const guarded = busy || blockRunActions
   return (
     <>
       {cancellable ? (
@@ -82,6 +90,7 @@ function RunActionButtons({
           type="button"
           className={styles.button}
           data-testid={`replica-run-cancel-${run.runId}`}
+          disabled={guarded}
           onClick={() => onAction('cancel')}
         >
           取消
@@ -92,6 +101,7 @@ function RunActionButtons({
           type="button"
           className={styles.button}
           data-testid={`replica-run-recover-${run.runId}`}
+          disabled={guarded}
           onClick={() => onAction('recover')}
         >
           中断恢复
@@ -102,6 +112,7 @@ function RunActionButtons({
           type="button"
           className={styles.button}
           data-testid={`replica-run-grant-${run.runId}`}
+          disabled={busy}
           onClick={() => onAction('grant')}
         >
           下载授权
@@ -115,18 +126,24 @@ function RunRow({
   run,
   active,
   canWrite,
+  busy,
+  blockRunActions,
   onSelect,
   onAction,
 }: {
   run: RemakePlanRun
   active: boolean
   canWrite: boolean
+  busy: boolean
+  blockRunActions: boolean
   onSelect: () => void
   onAction: (action: 'cancel' | 'recover' | 'grant') => void
 }) {
   return (
     <li
-      className={active ? `${styles.frameItem} ${styles.frameItemActive}` : styles.frameItem}
+      className={
+        active ? `${contentStyles.frameItem} ${contentStyles.frameItemActive}` : contentStyles.frameItem
+      }
       data-testid="replica-run-item"
       data-run-id={run.runId}
       data-kind={run.kind}
@@ -135,7 +152,7 @@ function RunRow({
       data-attempt={String(run.attempt)}
       data-output-sha={run.outputSha256 ?? ''}
     >
-      <div className={styles.frameHeader}>
+      <div className={contentStyles.frameHeader}>
         <button type="button" className={styles.button} onClick={onSelect}>
           {`${run.kind === 'preview' ? '预览' : '导出'} v${run.version} · ${run.status}`}
         </button>
@@ -143,7 +160,13 @@ function RunRow({
         {run.outputSha256 ? (
           <span className={styles.mono}>{`sha ${run.outputSha256.slice(0, 12)}`}</span>
         ) : null}
-        <RunActionButtons run={run} canWrite={canWrite} onAction={onAction} />
+        <RunActionButtons
+          run={run}
+          canWrite={canWrite}
+          busy={busy}
+          blockRunActions={blockRunActions}
+          onAction={onAction}
+        />
       </div>
       {run.errorMessage ? <p className={styles.errorText}>{run.errorMessage}</p> : null}
     </li>
@@ -173,12 +196,12 @@ function RunOutcome({
         <img
           src={activeRun.playback!.url}
           alt="复刻预览图"
-          className={styles.replicaPreview}
+          className={replicaStyles.replicaPreview}
           data-testid="replica-preview-image"
         />
       ) : null}
       {review ? (
-        <div className={styles.basisBox} data-testid="replica-review-report">
+        <div className={contentStyles.basisBox} data-testid="replica-review-report">
           <h4>成片核对报告</h4>
           <p className={styles.muted}>{formatReviewSummary(review)}</p>
           {review.dubbing && (
@@ -212,6 +235,7 @@ export function RemakeReplicaRuns(props: {
   selectedEngine: 'self' | 'internal-popost'
   onSelectEngine: (engine: 'self' | 'internal-popost') => void
   blockRender: boolean
+  blockRunActions: boolean
   detail: RemakePlanDetail
   selectedRunId: string | null
   onSelectRun: (runId: string) => void
@@ -234,13 +258,15 @@ export function RemakeReplicaRuns(props: {
         onPreview={props.onPreview}
         onExport={props.onExport}
       />
-      <ul className={styles.frameList}>
+      <ul className={contentStyles.frameList}>
         {props.detail.runs.map((run) => (
           <RunRow
             key={run.runId}
             run={run}
             active={run.runId === activeRun?.runId}
             canWrite={props.canWrite}
+            busy={props.busy !== null}
+            blockRunActions={props.blockRunActions}
             onSelect={() => props.onSelectRun(run.runId)}
             onAction={(action) => props.onRunAction(run.runId, action)}
           />

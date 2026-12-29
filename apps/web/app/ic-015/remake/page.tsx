@@ -20,7 +20,7 @@ function RemakeNotice({ testId, title, message }: { testId: string; title: strin
   return (
     <main className={styles.page} data-testid={testId}>
       <header className={styles.header}>
-        <p className={styles.eyebrow}>IC-015 · 视频复刻</p>
+        <p>IC-015 · 视频复刻</p>
         <h1>{title}</h1>
         <p className={styles.lede}>{message}</p>
       </header>

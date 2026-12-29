@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   availableProfiles,
   automaticCount,
@@ -13,6 +13,9 @@ import { modelSettingsBase, fetchModelCapabilities } from '../../../lib/model-se
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import type { DubSettings, PopostVoice } from '../../../lib/popost-types.ts'
 import { uploadAssetMedia } from '../../../lib/remake-upload.ts'
+import { isWriteDenied } from './remake-request-control.ts'
+import audioStyles from './RemakeAudio.module.css'
+import fileStyles from './RemakeFileControl.module.css'
 import styles from './Remake.module.css'
 
 type Scope = { workspaceId: string; projectId: string }
@@ -108,52 +111,80 @@ export function useDubOptions(workspaceId: string, draft: Draft | null, hasAudio
   }
 }
 
-export function DubUpload({
-  scope,
-  label,
-  disabled,
-  onChange,
-  onBusy,
-  reference = false,
-}: {
+type DubUploadProps = {
   scope: Scope
   label: string
   disabled: boolean
+  revoked?: boolean
   onChange: (id: string) => void
-  onBusy: (busy: boolean) => void
+  onBusy: (busy: boolean) => boolean | void
+  onWriteDenied?: (() => void) | undefined
   reference?: boolean
-}) {
+}
+
+function uploadFileKind(file: File, reference: boolean): 'audio' | 'video' | null {
+  if (file.type.startsWith('audio/')) return 'audio'
+  if (reference && file.type.startsWith('video/')) return 'video'
+  return null
+}
+
+function useDubUpload({
+  scope,
+  revoked,
+  onChange,
+  onBusy,
+  onWriteDenied,
+  reference,
+}: Omit<DubUploadProps, 'label' | 'disabled'>) {
   const [message, setMessage] = useState('')
+  const scopeKey = JSON.stringify([scope.workspaceId, scope.projectId])
+  const latest = useRef({ scopeKey, revoked })
+  latest.current = { scopeKey, revoked }
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   async function upload(file: File) {
-    const kind = file.type.startsWith('audio/')
-      ? 'audio'
-      : reference && file.type.startsWith('video/')
-        ? 'video'
-        : null
+    const kind = uploadFileKind(file, reference ?? false)
     if (!kind) return setMessage('文件类型不支持，请重新选择。')
-    onBusy(true)
+    if (onBusy(true) === false) return
+    const activeScope = scopeKey
+    const stillCurrent = () =>
+      mounted.current && latest.current.scopeKey === activeScope && !latest.current.revoked
     setMessage('上传中…')
     try {
       const result = await uploadAssetMedia(scope.workspaceId, scope.projectId, file, kind)
-      if (!result.ok) return setMessage(result.error.message)
+      if (!stillCurrent()) return
+      if (!result.ok) {
+        if (isWriteDenied(result.error)) onWriteDenied?.()
+        return setMessage(result.error.message)
+      }
       onChange(result.value.versionId)
       setMessage('')
     } catch {
-      setMessage('上传失败，请检查网络与素材格式。')
+      if (stillCurrent()) setMessage('上传失败，请检查网络与素材格式。')
     } finally {
       onBusy(false)
     }
   }
+  return { message, upload }
+}
+
+export function DubUpload(props: DubUploadProps) {
+  const { message, upload } = useDubUpload(props)
   return (
     <label className={styles.field}>
-      {label}
-      <span className={styles.dubUpload}>
+      {props.label}
+      <span className={fileStyles.dubUpload}>
         选择文件
         <input
           type="file"
-          aria-label={label}
-          accept={reference ? 'video/*,audio/*' : 'audio/*'}
-          disabled={disabled}
+          aria-label={props.label}
+          accept={props.reference ? 'video/*,audio/*' : 'audio/*'}
+          disabled={props.disabled}
           onChange={(event) => {
             const file = event.target.files?.[0]
             event.target.value = ''
@@ -367,7 +398,7 @@ export function DubFields(props: FieldProps) {
         <Narration {...props} />
       </div>
       {options.required.length > 0 && <Profiles {...props} />}
-      <p className={styles.hint}>
+      <p className={`${styles.hint} ${audioStyles.hint}`}>
         {mixHint(hasAudio, props.draft)} 实录优先并保持原速，超出镜头时长需缩短。自动旁白仅补未录音的镜头。
       </p>
       <p className={styles.muted}>预览与导出均按已保存版本执行。{feeMessage(options.fees)}</p>
