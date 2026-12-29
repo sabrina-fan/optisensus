@@ -5,7 +5,7 @@ import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
 import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
 import { BundleAnimation } from './BundleAnimation.tsx'
 
-import projectStyles from '../../../../cy-start/project.module.css'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { FormMessage, ResizablePanel } from '@optisensus/ui'
 import { animationBasePath, animationTemplatesBasePath } from '../../../../../../lib/animation-client.ts'
 import { previewBasePath } from '../../../../../../lib/preview-client.ts'
@@ -214,10 +214,13 @@ export function AnimationWorkspace({ workspaceId, projectId, canWrite }: Workspa
           正在加载动画配方、模板、素材与快照…
         </p>
       ) : null}
-      <div className={projectStyles.desk}>
+      <WorkspaceLayout
+        variant="editor"
+        label="动画舞台"
+        tools={{ label: '动画编辑工具', placement: 'after', children: <SnapshotTools {...desk} /> }}
+      >
         <SnapshotStage {...desk} sound={sounds.shortcut} />
-        <SnapshotTools {...desk} />
-      </div>
+      </WorkspaceLayout>
       <AnimationSpoken key={base} workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} />
       <AnimationRecipePanel recipes={state.recipes} />
       <BundleAnimation {...{ workspaceId, projectId, state, selection, canWrite }} />
