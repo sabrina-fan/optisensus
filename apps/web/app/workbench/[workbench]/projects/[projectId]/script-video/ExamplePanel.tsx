@@ -31,17 +31,20 @@ function ExampleCopyBox({
   }
   return (
     <div className={styles.copyBox} data-testid="script-video-example-copy-box">
-      <h3>另存为个人副本</h3>
-      <p className={styles.small}>示例始终只读；先另存个人副本，再在副本上修改、预览与导出。</p>
+      <label className={styles.label} htmlFor="copy-name">
+        个人副本名称
+      </label>
+
       <div className={styles.inlineForm}>
         <input
+          id="copy-name"
           className={styles.input}
           data-testid="script-video-example-copy-name"
           value={copyName}
           maxLength={60}
           disabled={disabled}
           onChange={(event) => setCopyName(event.target.value)}
-          aria-label="个人副本名称"
+
           placeholder="输入个人副本名称"
         />
         <button
@@ -59,7 +62,7 @@ function ExampleCopyBox({
   )
 }
 
-function ExampleDetail({
+export function ExampleDetail({
   controller,
   canWrite,
 }: {
@@ -72,61 +75,55 @@ function ExampleDetail({
   return (
     <div
       className={styles.exampleDetail}
+      id="script-example"
+      tabIndex={-1}
       data-testid="script-video-example-detail"
       data-example-id={example.exampleId}
       data-readonly="true"
     >
-      <div className={styles.detailHead}>
-        <div>
+      <div className={styles.stack}>
+        <div className={styles.detailHead}>
           <h2>{example.title}</h2>
-          <p className={styles.note}>{example.description}</p>
+          <span className={styles.badgeMuted} data-testid="script-video-example-readonly-badge">
+            只读示例
+          </span>
         </div>
-        <span className={styles.badgeMuted} data-testid="script-video-example-readonly-badge">
-          只读示例 · 不可修改
-        </span>
-      </div>
-      <p className={styles.small}>
-        示例摘要 {shortDigest(example.digest, 16)} · {example.rows.length} 条文案
-      </p>
-      <label className={styles.field}>
-        <span className={styles.label}>示例原文案（只读）</span>
-        <textarea
-          className={styles.readonlyTextarea}
-          data-testid="script-video-example-scripts"
-          value={example.scriptsText}
-          readOnly
-          rows={12}
+        <p className={styles.note}>{example.description}</p>
+        <ExampleCopyBox
+          exampleId={example.exampleId}
+          exampleTitle={example.title}
+          canWrite={canWrite}
+          busy={busy}
+          controller={controller}
         />
-      </label>
+        <label className={styles.field}>
+          <span className={styles.label}>示例原文案（只读）</span>
+          <textarea
+            className={styles.readonlyTextarea}
+            data-testid="script-video-example-scripts"
+            value={example.scriptsText}
+            readOnly
+            rows={7}
+          />
+        </label>
+        <p className={styles.small}>示例摘要 {shortDigest(example.digest, 16)}</p>
+      </div>
       <GraphPreview graph={example.preview} testId="script-video-example-graph" title="示例预览" />
-      <ExampleCopyBox
-        exampleId={example.exampleId}
-        exampleTitle={example.title}
-        canWrite={canWrite}
-        busy={busy}
-        controller={controller}
-      />
     </div>
   )
 }
 
-export function ExamplePanel({
-  controller,
-  canWrite,
-}: {
-  controller: ScriptVideoWorkspaceController
-  canWrite: boolean
-}) {
+export function ExamplePanel({ controller }: { controller: ScriptVideoWorkspaceController }) {
   const state = controller.state
   return (
     <section className={styles.panel} data-testid="script-video-examples">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>随包示例</p>
-          <h2>只读示例工程</h2>
+          <h2>示例工程</h2>
         </div>
-        <span className={styles.badgeMuted}>示例只读</span>
+        <span className={styles.badgeMuted}>只读</span>
       </div>
+      {!state.examples.length && <p className={styles.empty}>暂无示例。可从个人副本继续创作。</p>}
       <div className={styles.exampleList}>
         {state.examples.map((example) => {
           const selected = example.exampleId === state.selectedExampleId
@@ -137,6 +134,8 @@ export function ExamplePanel({
               className={selected ? styles.exampleItemActive : styles.exampleItem}
               data-testid="script-video-example-item"
               data-example-id={example.exampleId}
+              aria-pressed={selected}
+              disabled={state.exampleLoading}
               data-selected={String(selected)}
               onClick={() => void controller.selectExample(example.exampleId)}
             >
@@ -153,7 +152,6 @@ export function ExamplePanel({
           正在加载示例详情…
         </p>
       ) : null}
-      <ExampleDetail controller={controller} canWrite={canWrite} />
     </section>
   )
 }

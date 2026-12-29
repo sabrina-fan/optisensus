@@ -1,14 +1,33 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { scriptVideoBasePath } from '../../../../../../lib/script-video-client.ts'
 import { CopyEditorPanel } from './CopyEditorPanel.tsx'
 import { CopyListPanel } from './CopyListPanel.tsx'
-import { ExamplePanel } from './ExamplePanel.tsx'
+import { ExamplePanel, ExampleDetail } from './ExamplePanel.tsx'
 import { RendersPanel } from './RendersPanel.tsx'
 import { ScriptVideoMessages } from './ScriptVideoMessages.tsx'
 import { TasksPanel } from './TasksPanel.tsx'
 import { useScriptVideoWorkspace } from './use-script-video-workspace.ts'
 import styles from './script-video.module.css'
+
+function useWorkspaceFocus(state: ReturnType<typeof useScriptVideoWorkspace>['state']) {
+  const launched = useRef(false)
+  const copyId = state.detail?.copy.copyId
+  const wasSelecting = useRef(false)
+  useEffect(() => {
+    if (wasSelecting.current && state.exampleDetail) document.getElementById('script-example')?.focus()
+    wasSelecting.current = state.exampleLoading
+  }, [state.exampleLoading, state.exampleDetail])
+  useEffect(() => {
+    if (state.loading) return
+    if (launched.current && copyId) document.getElementById('script-editor')?.focus()
+    launched.current = true
+  }, [copyId, state.loading])
+  useEffect(() => {
+    if (state.error) document.getElementById('script-feedback')?.focus()
+  }, [state.error])
+}
 
 export function ScriptVideoWorkspace({
   workspaceId,
@@ -22,6 +41,7 @@ export function ScriptVideoWorkspace({
   const base = scriptVideoBasePath(workspaceId, projectId)
   const controller = useScriptVideoWorkspace(base)
   const state = controller.state
+  useWorkspaceFocus(state)
   return (
     <div className={styles.page} data-testid="script-video-workspace" data-can-write={String(canWrite)}>
       <ScriptVideoMessages controller={controller} canWrite={canWrite} />
@@ -30,15 +50,24 @@ export function ScriptVideoWorkspace({
           正在加载只读示例、个人副本、模型配置与渲染记录…
         </p>
       ) : null}
-      {!state.loading || state.exampleDetail || state.detail ? (
+      {(!state.loading && !state.loadError) || state.exampleDetail || state.detail ? (
         <>
           <div className={styles.topGrid}>
-            <ExamplePanel controller={controller} canWrite={canWrite} />
+            <ExamplePanel controller={controller} />
             <CopyListPanel controller={controller} />
           </div>
+          {state.detail && (
+            <nav className={styles.links} aria-label="脚本视频分区">
+              {state.exampleDetail && <a href="#script-example">示例</a>}
+              <a href="#script-editor">编辑副本</a>
+              <a href="#script-tasks">生成任务</a>
+              <a href="#script-renders">渲染与下载</a>
+            </nav>
+          )}
           <CopyEditorPanel controller={controller} canWrite={canWrite} />
           <TasksPanel controller={controller} canWrite={canWrite} />
           <RendersPanel controller={controller} canWrite={canWrite} />
+          <ExampleDetail controller={controller} canWrite={canWrite} />
         </>
       ) : null}
     </div>

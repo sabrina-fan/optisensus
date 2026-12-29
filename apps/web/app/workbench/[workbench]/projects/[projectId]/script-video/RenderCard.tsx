@@ -142,7 +142,8 @@ function ArchiveHeader({ archive }: { archive: ScriptArchive }) {
   return (
     <div className={detailStyles.archiveHead}>
       <strong>
-        {archiveStatusLabel(archive.status)} · {archive.id}
+        {archiveStatusLabel(archive.status)}
+        <span className={styles.small}> · {archive.id}</span>
       </strong>
       <span className={styles.small}>
         已上传 {archive.uploadedCount}/{archive.itemCount} · 清单 sha{' '}
@@ -268,6 +269,8 @@ function PlaybackBlock({ render }: { render: ScriptRenderView }) {
   return (
     <div className={detailStyles.playerBox}>
       <video
+        playsInline
+        aria-label={render.title}
         className={detailStyles.player}
         data-testid="script-video-player"
         data-render-id={render.renderId}
