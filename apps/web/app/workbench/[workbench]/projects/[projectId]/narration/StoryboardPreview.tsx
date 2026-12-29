@@ -29,6 +29,10 @@ function useReading(props: Props) {
         .filter(Boolean)
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
+  useEffect(() => {
+    setPlaying(false)
+    if (!props.script.trim()) setIndex(0)
+  }, [props.script, props.tour])
   const active = index < lines.length ? index : 0
   const text = lines[active] ?? ''
   const duration = planned ? Number(props.drafts[active]?.duration) : 0
@@ -59,10 +63,12 @@ function Frame({ reading, tour }: { reading: ReturnType<typeof useReading>; tour
           {text || '空白台词'}
         </p>
         <footer>
-          <span>{lines.length ? active + 1 + ' / ' + lines.length : '未分段'}</span>
+          <span>
+            第 {active + 1} 段 · 共 {lines.length} 段
+          </span>
           {lines.length > 0 && (
             <button type="button" onClick={toggle} aria-label={playing ? '暂停分镜台词' : '播放分镜台词'}>
-              {playing ? '暂停' : '按时长试读'}
+              <span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span> {playing ? '暂停试读' : '按时长试读'}
             </button>
           )}
         </footer>
@@ -130,7 +136,7 @@ export function StoryboardPreview(props: Props) {
             {planned && <ToolButton tool="segments">编辑分段与时长</ToolButton>}
             {planned ? (
               <ToolButton tool="generation" index={active + 1}>
-                第 {active + 1} 段回执
+                第 {active + 1} 段回执与重做
               </ToolButton>
             ) : null}
           </div>

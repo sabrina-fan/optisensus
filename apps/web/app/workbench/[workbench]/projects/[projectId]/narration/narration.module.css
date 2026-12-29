@@ -308,9 +308,11 @@
 .budgetAmounts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: 6px 14px;
   color: var(--os-color-text-muted);
-  font-size: 12.5px;
+  font: 400 13px/1.6 var(--os-font-sans);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .budgetTotals span {
@@ -671,4 +673,11 @@
   border-color: var(--os-color-warning-border);
   background: var(--os-color-warning-bg);
   color: var(--os-color-text);
+}
+
+.segmentRow[aria-current='true'] [data-testid^='narration-generation-remake-preview-'] {
+  font-weight: 600;
+  color: var(--os-color-accent-soft-text);
+  background: var(--os-color-accent-soft);
+  min-height: 40px;
 }

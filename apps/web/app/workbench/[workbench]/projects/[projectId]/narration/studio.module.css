@@ -67,8 +67,9 @@
   font-weight: 600;
 }
 .links a {
-  min-height: 22px;
-  padding: 0 4px;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 13px;
   background: none;
   border: none;
 }
@@ -317,6 +318,7 @@
 @container (max-width:710px) {
   .desk {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
   }
   .column,
   .cast,
@@ -324,7 +326,7 @@
     padding: 12px;
   }
   .cast {
-    grid-area: 4/1;
+    grid-area: 6/1;
   }
   .name {
     flex-basis: 160px;
@@ -366,15 +368,15 @@
     gap: 2px;
     align-items: start;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
   }
   .metadata {
     gap: 3px 8px;
   }
   .links {
-    flex-direction: column;
-    gap: 2px;
-    align-items: end;
+    grid-column: 1/-1;
+    justify-content: space-between;
+    gap: 4px;
   }
   .column {
     gap: 6px;
@@ -447,9 +449,39 @@
     padding: 6px;
   }
   .desk[data-new='true'] .script {
-    height: clamp(154px, 26dvh, 220px);
+    height: clamp(144px, 20dvh, 200px);
   }
   .desk button[aria-haspopup] {
     min-height: 40px;
   }
+}
+
+.run [data-testid='jm-cost-summary'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.run [data-testid='jm-cost-summary'] span {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+@container (max-width:710px) {
+  .run {
+    grid-area: 5/1;
+  }
+}
+
+.viewer {
+  padding: 24px 0 28px;
+}
+.viewer h2 {
+  font: 600 20px/1.45 var(--os-font-sans);
+  margin: 0 0 6px;
+}
+.viewer p {
+  font: 400 14px/1.7 var(--os-font-sans);
+  color: var(--os-color-text-muted);
+  margin: 0;
 }

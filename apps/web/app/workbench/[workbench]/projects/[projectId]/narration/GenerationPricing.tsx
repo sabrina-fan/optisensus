@@ -79,8 +79,8 @@ function priceIssue(budget: BudgetView | null, generation: NarrationGenerationSt
 function CostItems({ items }: { items: string[] }) {
   return items.map((item, index) => (
     <span key={index} style={{ display: 'inline-block', maxWidth: '100%' }}>
-      {index > 0 && ' · '}
       {item}
+      {index < items.length - 1 && ' · '}
     </span>
   ))
 }
@@ -151,20 +151,17 @@ export function CostSummary({ task }: { task: JmTask | null }) {
 }
 
 function CnySummary({ task, budget }: { task: JmTask; budget: BudgetView | null }) {
+  const items = budget
+    ? [
+        '预计 ' + yuan(budget.estimated_total_cny),
+        '预留 ' + yuan(budget.reserved_total_cny),
+        '任务可用 ' + yuan(budget.available_amount_cny),
+      ]
+    : ['待核价']
+  items.push(task.libraryName ?? '未套用人物与音色')
   return (
     <small data-testid="jm-cost-summary">
-      {!budget ? (
-        '待核价'
-      ) : (
-        <CostItems
-          items={[
-            '预计 ' + yuan(budget.estimated_total_cny),
-            '预留 ' + yuan(budget.reserved_total_cny),
-            '任务可用 ' + yuan(budget.available_amount_cny),
-          ]}
-        />
-      )}{' '}
-      · {task.libraryName ?? '未套用人物与音色'}
+      <CostItems items={items} />
     </small>
   )
 }

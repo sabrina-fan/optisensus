@@ -155,9 +155,25 @@ type ContentProps = {
   editor: EditorState
   recycle: RecycleState
 }
+function ViewerStart({ data }: { data: NarrationDataState }) {
+  if (data.loading || data.error) return null
+  const available = data.tasks.length > 0
+  return (
+    <section className={studio.viewer}>
+      <h2>{available ? '选择任务查看作品' : '项目里还没有任务'}</h2>
+      <p>
+        {available
+          ? '从任务列表打开口播或带看，查看分镜、成片和历史版本。'
+          : '当前为只读。可以返回工作台切换项目，或联系项目管理员申请编辑权限。'}
+      </p>
+    </section>
+  )
+}
+
 function WorkspaceContent(props: ContentProps) {
   const { workspaceId, projectId, canWrite, notice, setNotice, data, editor } = props
   const models = data.models?.models ?? emptyModels
+  const browsing = !canWrite && !editor.currentTask
   return (
     <div className={styles.page} data-testid="narration-workspace">
       <div className={styles.layout}>
@@ -166,15 +182,18 @@ function WorkspaceContent(props: ContentProps) {
           {props.children}
           <NoticeBar notice={notice} />
           <WorkspaceStatus {...data} />
-          <NarrationEditorPanel
-            workspaceId={workspaceId}
-            projectId={projectId}
-            models={models}
-            libraries={data.libraries}
-            canWrite={canWrite}
-            editor={editor}
-            setNotice={setNotice}
-          />
+          {browsing && <ViewerStart data={data} />}
+          <div hidden={browsing}>
+            <NarrationEditorPanel
+              workspaceId={workspaceId}
+              projectId={projectId}
+              models={models}
+              libraries={data.libraries}
+              canWrite={canWrite}
+              editor={editor}
+              setNotice={setNotice}
+            />
+          </div>
           <section id="jm-models" tabIndex={-1}>
             <NarrationModelsPanel models={data.models} onRefresh={data.reloadModels} setNotice={setNotice} />
           </section>

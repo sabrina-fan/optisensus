@@ -218,7 +218,7 @@
     padding: 5px;
   }
 }
-.creation {
+.creation:not([hidden]) {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
@@ -240,4 +240,15 @@
   .title h1 {
     font-size: 15px;
   }
+}
+.extra:has(> [data-testid='narration-readonly-note']:only-child) {
+  background: none;
+  padding: 0;
+}
+.extra [data-testid='narration-readonly-note']:only-child {
+  background: none;
+  border: none;
+  padding: 0 6px;
+  color: #ddc9ac;
+  font-size: 12px;
 }
