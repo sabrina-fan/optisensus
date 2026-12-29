@@ -324,18 +324,18 @@ async function confirmCost(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: '确认生成', exact: true }).click()
 }
 
-test('CY 项目直接进入视频创作，取消确认不提交，再次确认后归档', async ({ page }) => {
+test('CY 项目不展示 AI 视频创作入口，旧链接仍可取消确认、提交和归档', async ({ page }) => {
   const id = await prepareCyProject(runtime)
   await blockLocal(page, runtime)
   await loginBrowserAccount(page, runtime.services.webBase, IC008_OWNER_EMAIL)
   const { webBase, modelSimulator } = runtime.services
   await page.goto(webBase + '/workbench/cy?workspaceId=' + runtime.workspaceId)
-  const link = page.getByTestId('detail-cy-video-link')
-  await expect(link).toHaveAttribute(
-    'href',
-    '/workbench/cy/projects/' + id + '/video?workspaceId=' + runtime.workspaceId,
-  )
-  await link.click()
+  const project = page.getByTestId('detail-project-item').filter({ hasText: '合成 CY 视频项目' })
+  await expect(project.getByRole('link', { name: '图书工作室' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'AI 视频创作', includeHidden: true })).toHaveCount(0)
+  await expect(page.locator('a[href*="/' + id + '/video?"]')).toHaveCount(0)
+  await captureIc008Screenshot(page, '16-cy-projects.png')
+  await page.goto(webBase + '/workbench/cy/projects/' + id + '/video?workspaceId=' + runtime.workspaceId)
   await expect(page.getByTestId('video-page')).toHaveAttribute('data-workbench', 'cy')
   const before = modelSimulator.operations.length
   await selectModel(page, IC008_MODELS.full)

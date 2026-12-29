@@ -15,7 +15,6 @@ const actions = {
     ['library', '素材库', 'library'],
     ['frame-jobs', '取帧任务', 'frame-jobs'],
     ['books', '图书工作室', 'book-studio'],
-    ['video', 'AI 视频创作', 'cy-video'],
   ],
   jm: [['narration', '口播任务', 'jm-narration']],
 } as const
