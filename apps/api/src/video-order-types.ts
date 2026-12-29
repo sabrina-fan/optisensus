@@ -37,6 +37,7 @@ export type VideoOrder = VideoProof & {
   providerRequestId?: string
   usageId?: string
   invocationStatus?: string
+  statusReason?: 'JIMENG_NEED_LOGIN'
   gross: number | null
   refunded: number
   overBudget?: boolean

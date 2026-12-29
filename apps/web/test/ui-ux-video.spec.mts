@@ -210,6 +210,7 @@ async function checkAmounts(page: Page, row: Locator) {
 
 test('OPT-JIMENG 单机通道展示登录和未知回执，只允许查原单', async ({ page }) => {
   const { profile, tasks } = jimengFixture()
+  let phase = 'login'
   await page.route('**/models/generate/video/orders', (route) =>
     route.fulfill({
       json: {
@@ -220,7 +221,8 @@ test('OPT-JIMENG 单机通道展示登录和未知回执，只允许查原单', 
             model: profile.modelId,
             idempotencyKey: 'local-pending',
             invocationId: 'inv_pending',
-            invocationStatus: 'pending',
+            invocationStatus: phase === 'login' ? 'pending' : phase,
+            ...(phase === 'login' ? { statusReason: 'JIMENG_NEED_LOGIN' } : {}),
             cancellable: false,
             fee: {
               source: 'unknown',
@@ -255,7 +257,15 @@ test('OPT-JIMENG 单机通道展示登录和未知回执，只允许查原单', 
   await expect(page.getByTestId('video-submit')).toBeDisabled()
   await expect(page.getByText('本机即梦通道不支持撤销，提交后不可取消。')).toBeVisible()
   await expect(page.getByRole('button', { name: '取消生成' })).toHaveCount(0)
+  const billRow = page.locator('article').filter({ hasText: '本机即梦通道不支持撤销' })
+  await expect(billRow.locator('strong')).toContainText('等待登录')
   await page.screenshot({ path: '../../.cache/jimeng.png', fullPage: true })
+  phase = 'running'
+  await page.getByText('刷新账单').click()
+  await expect(billRow.locator('strong')).toContainText('生成中')
+  phase = 'unknown'
+  await page.getByText('刷新账单').click()
+  await expect(billRow).toContainText('需人工确认')
 })
 
 import { fullCapabilities, invocation, submitResult } from './support/video-generation-fixtures.mts'

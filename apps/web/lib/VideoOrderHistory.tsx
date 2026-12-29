@@ -137,7 +137,7 @@ function History({ path, workspaceId, projectId, workbench, onReceipt }: Props &
       {rows.map((row) => (
         <article key={row.taskId}>
           <strong>
-            {row.model} · {statuses[row.status] ?? '待核'}
+            {row.model} · {orderStatus(row)}
           </strong>
           <p>{row.status === 'rejected' ? '未受理，预留已撤销' : <VideoFeeLine fee={row.fee} />}</p>
           <OrderDetails key={row.invocationId ?? row.taskId} row={row} />
@@ -160,4 +160,10 @@ function History({ path, workspaceId, projectId, workbench, onReceipt }: Props &
       ))}
     </details>
   )
+}
+
+function orderStatus(row: Entry) {
+  if (row.waitingLogin) return '等待登录'
+  if (!row.cancellable && ['interrupted', 'unknown'].includes(row.status)) return '待人工确认'
+  return statuses[row.status] ?? '待核'
 }

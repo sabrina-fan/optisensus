@@ -207,6 +207,13 @@ async function settleUnits(
   }
 }
 function advanceStatus(order: VideoOrder, i: ModelInvocationView) {
-  if (!order.invocationStatus || ['running', 'pending'].includes(order.invocationStatus))
-    order.invocationStatus = i.status
+  if (order.invocationStatus && !['running', 'pending'].includes(order.invocationStatus)) return
+  order.invocationStatus = i.status
+  if (
+    i.provider === 'jimeng' &&
+    ['pending', 'running'].includes(i.status) &&
+    i.error?.code === 'JIMENG_NEED_LOGIN'
+  )
+    order.statusReason = 'JIMENG_NEED_LOGIN'
+  else delete order.statusReason
 }

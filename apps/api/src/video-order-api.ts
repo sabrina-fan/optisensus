@@ -70,6 +70,9 @@ function historyView(order: VideoOrder) {
     state,
     invocationStatus,
     ...(order.provider === 'jimeng' ? { cancellable: false } : {}),
+    ...(order.provider === 'jimeng' && order.statusReason === 'JIMENG_NEED_LOGIN'
+      ? { statusReason: 'JIMENG_NEED_LOGIN' }
+      : {}),
     fee: videoFee(order),
   }
 }
