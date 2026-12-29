@@ -3,7 +3,7 @@
 import { StateView } from '@optisensus/ui'
 
 import { buildShellNavigation, overviewNavigationKey } from '../../lib/shell-navigation.ts'
-import { type WorkspaceEntry } from '../../lib/workbench-model.ts'
+import type { WorkspaceEntry } from '../../lib/workbench-model.ts'
 import { WorkbenchShell } from './WorkbenchShell.tsx'
 
 import { ConnectionDiagnostics } from './ConnectionDiagnostics.tsx'
@@ -73,9 +73,14 @@ function WorkspaceDirectory({ workspaces }: { workspaces: WorkspaceEntry[] }) {
       ) : (
         <div className={styles.spaces}>
           {workspaces.length > 1 && (
-            <span className={styles.count} data-testid="workspace-count">
-              {workspaces.length} 个空间
-            </span>
+            <nav aria-label="定位工作空间" className={styles.directory}>
+              <span data-testid="workspace-count">{workspaces.length} 个空间</span>
+              {workspaces.map(({ id, name }) => (
+                <a key={id} href={'#space-' + encodeURIComponent(id)}>
+                  {name}
+                </a>
+              ))}
+            </nav>
           )}
           {workspaces.map((workspace) => (
             <WorkspaceSection key={workspace.id} workspace={workspace} />
@@ -89,9 +94,11 @@ function WorkspaceDirectory({ workspaces }: { workspaces: WorkspaceEntry[] }) {
 function WorkspaceSection({ workspace }: { workspace: WorkspaceEntry }) {
   const entries = orderedWorkbenches(workspace.workbenches)
   return (
-    <article className={styles.space} data-testid="workspace-item" data-workspace-id={workspace.id}>
+    <article data-testid="workspace-item" data-workspace-id={workspace.id}>
       <header className={styles.spaceHead}>
-        <h2 data-testid="workspace-name">{workspace.name}</h2>
+        <h2 id={'space-' + workspace.id} tabIndex={-1} data-testid="workspace-name">
+          {workspace.name}
+        </h2>
         <span data-testid="workspace-role">逐台授权</span>
         {workspace.workbenches.some((item) => item.canManageMembers) ? (
           <a

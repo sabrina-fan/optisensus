@@ -75,7 +75,7 @@ footer.heading {
 }
 .spaceHead,
 footer.heading,
-.count,
+.directory,
 .destination,
 .projects small,
 .continue,
@@ -95,6 +95,25 @@ footer.heading,
 }
 .spaceHead a {
   margin-left: auto;
+}
+.directory {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 20px;
+  margin-top: 12px;
+}
+.directory a {
+  padding-block: 8px;
+  color: var(--os-color-accent);
+  font-size: 14px;
+  text-underline-offset: 4px;
+}
+.spaceHead h2 {
+  scroll-margin-top: calc(var(--os-topbar-height) + 16px);
+}
+.spaceHead h2:target {
+  color: var(--os-color-accent);
 }
 .spaces {
   display: grid;
