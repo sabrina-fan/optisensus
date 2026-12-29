@@ -48,14 +48,9 @@ export function ModeFields({ form, disabled, kindLocked, onFieldChange }: Basics
 export function ScriptFields({ form, disabled, onFieldChange }: BasicsFieldProps) {
   return (
     <section className={studio.writing}>
-      <div className={studio.between}>
-        <h2>
-          <label htmlFor="jm-script">{form.kind === 'tour' ? '带看文案' : '口播文案'}</label>
-        </h2>
-        <small>{form.script.length} 字</small>
-      </div>
       <textarea
         id="jm-script"
+        aria-label={form.kind === 'tour' ? '带看文案' : '口播文案'}
         data-testid="narration-task-script"
         className={studio.script}
         rows={5}
@@ -68,6 +63,7 @@ export function ScriptFields({ form, disabled, onFieldChange }: BasicsFieldProps
       />
       <div className={studio.between}>
         <div className={studio.row}>
+          <small>{form.script.length} 字</small>
           <ToolButton tool="transcribe" />
           <ToolButton tool="segments" />
         </div>

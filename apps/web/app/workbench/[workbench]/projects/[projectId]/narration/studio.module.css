@@ -160,7 +160,7 @@
 .desk {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(324px, 35%);
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto auto 1fr;
   background: var(--os-color-surface);
   border-block: 1px solid var(--os-color-border);
 }
@@ -179,10 +179,10 @@
   gap: 14px;
 }
 .column {
-  grid-area: 1/1;
+  grid-area: 2/1;
 }
 .cast {
-  grid-area: 3/1;
+  grid-area: 4/1;
   border-top: 1px solid var(--os-color-border);
 }
 .cast > div {
@@ -326,7 +326,7 @@
     padding: 12px;
   }
   .cast {
-    grid-area: 6/1;
+    grid-area: 7/1;
   }
   .name {
     flex-basis: 160px;
@@ -408,15 +408,6 @@
 .work .row {
   order: 2;
 }
-.settings {
-  overflow: hidden;
-  max-height: 0;
-}
-.settings:focus-within,
-[role='dialog'] > .settings {
-  overflow: visible;
-  max-height: none;
-}
 .desk[data-new='true'] .script {
   height: clamp(200px, 28dvh, 330px);
 }
@@ -425,8 +416,7 @@
   opacity: 1;
 }
 .writing {
-  border-top: 1px solid var(--os-color-border);
-  padding: 16px 0 0;
+  padding: 0;
 }
 .run[data-new='true'] .check {
   background: none;
@@ -445,8 +435,12 @@
     width: 100%;
   }
   .work .tools button {
-    min-height: 40px;
-    padding: 6px;
+    min-height: 42px;
+    min-width: 40px;
+    padding: 5px;
+  }
+  .work .tools button[aria-haspopup] svg {
+    display: none;
   }
   .desk[data-new='true'] .script {
     height: clamp(144px, 20dvh, 200px);
@@ -469,7 +463,7 @@
 }
 @container (max-width:710px) {
   .run {
-    grid-area: 5/1;
+    grid-area: 6/1;
   }
 }
 

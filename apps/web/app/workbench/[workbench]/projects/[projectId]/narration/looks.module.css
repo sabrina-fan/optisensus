@@ -37,7 +37,7 @@
 
 @container (max-width:710px) {
   .looks {
-    grid-area: 4/1;
+    grid-area: 5/1;
     padding-inline: 12px;
   }
 }

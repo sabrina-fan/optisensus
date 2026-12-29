@@ -9,6 +9,7 @@ import { useNarrationPrompts, type NarrationPromptsState } from './use-narration
 import { useNarrationSegmentation, type NarrationSegmentationState } from './use-narration-segmentation.ts'
 
 export type NarrationEditorOptions = {
+  returnScope: string | null
   workspaceId: string
   projectId: string
   models: readonly ModelCapability[]

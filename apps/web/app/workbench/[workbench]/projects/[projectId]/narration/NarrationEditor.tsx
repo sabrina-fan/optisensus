@@ -22,7 +22,7 @@ import type {
 import { JmPresetLibrary } from './JmPresetLibrary.tsx'
 import { GenerationPricing, CostSummary } from './GenerationPricing.tsx'
 import { StudioLooks } from './StudioLooks.tsx'
-import { StudioTools, StudioTool, ToolButton } from './StudioTool.tsx'
+import { StudioShelf, StudioTools, StudioTool, ToolButton } from './StudioTool.tsx'
 import { ModeFields, ScriptFields, TaskSettings, SpeedField } from './NarrationBasicsFields.tsx'
 import { NarrationBudgetPanel } from './NarrationBudgetPanel.tsx'
 import { NarrationAuxiliaryPanels, NarrationPromptsSection } from './NarrationEditorSections.tsx'
@@ -87,6 +87,7 @@ function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: 
 }
 
 type NarrationEditorProps = {
+  modelPanel: React.ReactNode
   workspaceId: string
   projectId: string
   models: readonly ModelCapability[]
@@ -280,9 +281,7 @@ function EditorFields(props: EditorFieldsProps) {
   return (
     <>
       <StudioTool tool="settings">
-        <div className={studio.settings}>
-          <TaskSettings {...props} kindLocked={currentTask !== null} />
-        </div>
+        <TaskSettings {...props} kindLocked={currentTask !== null} />
       </StudioTool>
       <StudioTool tool="presets">
         <JmPresetLibrary
@@ -335,19 +334,22 @@ export function NarrationEditor(props: NarrationEditorProps) {
           <section className={studio.editor} data-testid="narration-editor">
             <EditorHeader props={props} disabled={disabled} />
             <StudioDesk props={props} disabled={disabled} />
-            <EditorFields {...props} disabled={disabled} />
-            <StudioTool tool="round">
-              <TaskRoundPanel
-                workspaceId={props.workspaceId}
-                projectId={props.projectId}
-                currentTask={props.currentTask}
-                canWrite={props.canWrite}
-                busy={props.busy}
-                setNotice={props.setNotice}
-                onRestarted={props.onRestartTask}
-                onTaskSynced={props.onSyncTaskTemplate}
-              />
-            </StudioTool>
+            <StudioShelf tour={props.form.kind === 'tour'}>
+              <EditorFields {...props} disabled={disabled} />
+              <StudioTool tool="round">
+                <TaskRoundPanel
+                  workspaceId={props.workspaceId}
+                  projectId={props.projectId}
+                  currentTask={props.currentTask}
+                  canWrite={props.canWrite}
+                  busy={props.busy}
+                  setNotice={props.setNotice}
+                  onRestarted={props.onRestartTask}
+                  onTaskSynced={props.onSyncTaskTemplate}
+                />
+              </StudioTool>
+              {props.modelPanel}
+            </StudioShelf>
           </section>
         </StudioTools>
       </FilmScreen>

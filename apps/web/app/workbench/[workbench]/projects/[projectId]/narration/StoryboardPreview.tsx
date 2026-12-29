@@ -119,6 +119,27 @@ export function StoryboardPreview(props: Props) {
   const { lines, active, planned } = reading
   return (
     <>
+      {planned && (
+        <div className={css.current}>
+          <label>
+            当前段
+            <select
+              value={active}
+              aria-label="当前分镜"
+              onChange={(e) => reading.select(Number(e.target.value))}
+            >
+              {lines.map((text, i) => (
+                <option key={i} value={i}>
+                  {i + 1} · {text.slice(0, 24)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ToolButton tool="generation" index={active + 1}>
+            第 {active + 1} 段回执与重做
+          </ToolButton>
+        </div>
+      )}
       <section className={css.sheet} hidden={!lines.length}>
         <header>
           <h2>
@@ -134,11 +155,6 @@ export function StoryboardPreview(props: Props) {
               </button>
             )}
             {planned && <ToolButton tool="segments">编辑分段与时长</ToolButton>}
-            {planned ? (
-              <ToolButton tool="generation" index={active + 1}>
-                第 {active + 1} 段回执与重做
-              </ToolButton>
-            ) : null}
           </div>
         </header>
         <Cues props={props} reading={reading} />

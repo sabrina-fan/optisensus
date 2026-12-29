@@ -1,5 +1,5 @@
 .sheet {
-  grid-area: 2/1;
+  grid-area: 3/1;
   padding: 0 20px 12px;
 }
 .sheet header,
@@ -87,7 +87,7 @@
   color: var(--os-color-accent-soft-text);
 }
 .inspector {
-  grid-area: 1/2/4/3;
+  grid-area: 1/2/5/3;
   border-left: 1px solid var(--os-color-border);
 }
 .stage {
@@ -157,11 +157,11 @@
     border: none;
   }
   .stage {
-    grid-area: 2/1;
+    grid-area: 3/1;
     margin: 0 12px;
   }
   .sheet {
-    grid-area: 3/1;
+    grid-area: 4/1;
     padding: 0 12px 12px;
   }
 }
@@ -219,5 +219,41 @@
   }
   .frame footer button {
     min-height: 40px;
+  }
+}
+.current {
+  grid-area: 1/1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  font-size: 13px;
+}
+.current label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  white-space: nowrap;
+}
+.current select {
+  flex: 1;
+  width: 0;
+  min-height: 40px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.current button {
+  flex: none;
+  font-weight: 600;
+}
+@container (max-width:710px) {
+  .current {
+    padding-inline: 10px;
   }
 }

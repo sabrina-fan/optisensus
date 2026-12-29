@@ -1,3 +1,4 @@
+import { createProject } from './support/permissions-web-api.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { loginNarration, waitNarrationPage } from './support/jm-001-narration-web-flow.mts'
 import { startNarrationWebServices } from './support/jm-001-narration-web-services.mts'
@@ -6,7 +7,13 @@ import { resolve } from 'node:path'
 import { bundleFixture } from '../../api/test/support/bundle-fixtures.mts'
 import { flowAdminRequest } from '../../api/test/support/platform-admin-http.mts'
 import { expect, test, type Page } from '@playwright/test'
-import { login, withAssistant } from './support/qa-ica-browser.mts'
+import { login, withAssistant, type Harness } from './support/qa-ica-browser.mts'
+
+async function studioUrl(page: Page, h: Harness, origin: string) {
+  const { group, project } = await h.scenario('jm-style', 'jm')
+  await login(page, origin, group.account.cookie)
+  return origin + '/workbench/jm/projects/' + project.id + '/narration?workspaceId=' + group.workspaceId
+}
 
 async function capture(page: Page, state: string, writing = true) {
   for (const width of [390, 820, 1440]) {
@@ -29,7 +36,17 @@ async function capture(page: Page, state: string, writing = true) {
         animations: 'disabled',
       })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
-      if (writing) await expect(page.getByTestId('narration-task-script')).toBeInViewport()
+      if (writing) {
+        await expect(page.getByTestId('narration-task-script')).toBeInViewport()
+        const shelf = page.getByRole('region', { name: '制作工具' })
+        await expect(shelf.getByText('全部制作工具', { exact: true })).toBeVisible()
+        expect(await shelf.evaluate((el) => el.scrollLeft)).toBe(0)
+      }
+      if (state === 'planned')
+        await expect
+          .soft(page.getByRole('button', { name: '第 2 段回执' }))
+          .toBeInViewport({ ratio: 1, timeout: 500 })
+
       const back = page.getByTestId('back-to-workbench')
       expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     }
@@ -38,10 +55,7 @@ async function capture(page: Page, state: string, writing = true) {
 
 test('JM 制作台 · 两种草稿直达与已保存任务互不覆盖', async ({ page }) => {
   await withAssistant(page, async (h, origin) => {
-    const sc = await h.scenario('jm-style', 'jm')
-    await login(page, origin, sc.group.account.cookie)
-    const url =
-      origin + '/workbench/jm/projects/' + sc.project.id + '/narration?workspaceId=' + sc.group.workspaceId
+    const url = await studioUrl(page, h, origin)
     const posts: string[] = []
     page.on('request', (request) => {
       if (request.method() === 'POST' && request.url().includes('/tasks')) posts.push(request.url())
@@ -222,4 +236,136 @@ test('JM 只读 · 空项目可返回，已有任务可直达，禁用创建不�
   } finally {
     await s.close()
   }
+})
+
+test('JM 带看 · 首屏分镜和重做，工具按需展开，方向键选机位并重开', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    const url = await studioUrl(page, h, origin)
+    await page.goto(url + '&kind=tour')
+    await expect(page.getByTestId('narration-loading')).toHaveCount(0)
+    const arrange = page.getByRole('button', { name: '行程安排', exact: true })
+    await arrange.press('Enter')
+    await capture(page, 'route', false)
+    const camera = page.getByRole('radio', { name: '跟随他拍', exact: true })
+    await expect(camera).toBeVisible()
+    await camera.press('ArrowRight')
+    await expect(page.getByRole('radio', { name: '手持自拍', exact: true })).toBeChecked()
+    await page.keyboard.press('Escape')
+    await expect(arrange).toBeFocused()
+    await page.getByTestId('narration-task-name').fill('海岸漫步与花园参观 · Coastal Studios 2026')
+    await page
+      .getByTestId('narration-task-script')
+      .fill('天刚亮，渔船就从码头出发了。沿岸的山上有很多树，穿过薄雾，我们来到小镇。'.repeat(3))
+    await page.getByRole('button', { name: '语速校准与均衡分段', exact: true }).click()
+    await page.getByTestId('narration-task-speed').fill('2')
+    await page.keyboard.press('Escape')
+    await page.getByTestId('narration-task-save').click()
+    await expect(page.getByTestId('narration-task-version')).toHaveText('v1')
+    const id = await page.getByTestId('narration-task-item').getAttribute('data-task-id')
+    await page.getByRole('button', { name: '语速校准与均衡分段', exact: true }).click()
+    await page.getByTestId('narration-plan').click()
+    await expect(page.getByTestId('narration-task-version')).toHaveText('v2')
+    await page.keyboard.press('Escape')
+    await page.goto(url + '&taskId=' + id)
+    await expect(page.getByRole('radio', { name: '手持自拍', exact: true })).toBeChecked()
+    await page.getByRole('button', { name: '预览第 2 段' }).press('Enter')
+    await capture(page, 'planned', false)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2 * 900)
+    expect(h.modelSimulator.requests.filter((r) => r.method === 'POST')).toEqual([])
+  })
+})
+
+test('JM 新稿离开保护 · 取消跨项目整页导航保留输入，不自动保存或派单', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    const url = await studioUrl(page, h, origin)
+    await page.goto(url)
+    const field = page.getByTestId('narration-task-script')
+    await field.pressSequentially('Sea Breeze')
+    const dialogs: string[] = []
+    page.on('dialog', async (d) => {
+      dialogs.push(d.type())
+      await d.dismiss()
+    })
+    const writes: string[] = []
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().includes('/jm/')) writes.push(r.url())
+    })
+    await page.evaluate(() => {
+      const other = new URL(location.href)
+      other.searchParams.set('projectId', 'other')
+      location.assign(other)
+    })
+    await expect.poll(() => dialogs.slice()).toEqual(['beforeunload'])
+    await expect(page).toHaveURL(url)
+    await expect(field).toHaveValue('Sea Breeze')
+    expect(writes).toEqual([])
+  })
+})
+
+test('JM 工具目录 · 空稿收起，按键打开设置后返回，抽屉沿用输入', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    const sc = await h.scenario('jm-coast-view-2026-summer-garden-trip', 'jm')
+    await login(page, origin, sc.group.account.cookie)
+    await page.goto(
+      origin + '/workbench/jm/projects/' + sc.project.id + '/narration?workspaceId=' + sc.group.workspaceId,
+    )
+    await expect(page.getByTestId('narration-loading')).toHaveCount(0)
+    const tools = page.getByRole('region', { name: '制作工具' })
+    const nav = page.getByRole('navigation', { name: '工具目录' })
+    await expect(nav).toBeHidden()
+    for (const width of [390, 820, 1440]) {
+      await page.setViewportSize({ width, height: 844 })
+      const toggle = tools.getByText('全部制作工具', { exact: true })
+      await toggle.press('Enter')
+      const link = nav.getByRole('link', { name: '作品设置' })
+      await link.press('Enter')
+      const scene = page.getByTestId('narration-task-scene')
+      await expect(scene).toBeInViewport()
+      await scene.fill('海边' + width)
+      await page.locator('#jm-settings').getByRole('link', { name: '工具目录', exact: true }).press('Enter')
+      await expect(link).toBeInViewport()
+      await toggle.press('Enter')
+      await expect(nav).toBeHidden()
+      await page.getByRole('button', { name: '作品设置', exact: true }).press('Enter')
+      await expect(scene).toHaveValue('海边' + width)
+      await page.keyboard.press('Escape')
+    }
+    expect(h.modelSimulator.requests.filter((r) => r.method === 'POST')).toEqual([])
+  })
+})
+
+test('JM 草稿返回 · 确认切项目后后退、工作台链接返回只恢复原项目，不自动创建', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    const { group, project } = await h.scenario('jm-style', 'jm')
+    const second = await createProject(h.base, group.account.cookie, group.workspaceId, 'jm', '海角')
+    await login(page, origin, group.account.cookie)
+    const url = (id: string) =>
+      origin + '/workbench/jm/projects/' + id + '/narration?workspaceId=' + group.workspaceId
+    await page.goto(url(project.id))
+    const field = page.getByTestId('narration-task-script')
+    const copy = '海岸线旁边，是清晨的码头'
+    await field.pressSequentially(copy)
+    const posts: string[] = []
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().includes('/jm/')) posts.push(r.url())
+    })
+    const dialogs: string[] = []
+    page.on('dialog', async (d) => {
+      dialogs.push(d.type())
+      await d.accept()
+    })
+    await page.evaluate((target) => location.assign(target), url(second.id))
+    await expect(page).toHaveURL(url(second.id))
+    await expect(field).toHaveValue('')
+    await page.goBack()
+    await expect(page).toHaveURL(url(project.id))
+    await expect(field).toHaveValue(copy)
+    await field.press('End')
+    await page.getByTestId('back-to-workbench').click()
+    await expect(page).toHaveURL(origin + '/workbench/jm?workspaceId=' + group.workspaceId)
+    await page.goBack()
+    await expect(field).toHaveValue(copy)
+    expect(dialogs).toEqual(['beforeunload', 'beforeunload'])
+    expect(posts).toEqual([])
+  })
 })

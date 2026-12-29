@@ -4,13 +4,15 @@ import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { EditorContext } from './use-editor-core.ts'
 import type { NarrationDataState } from './use-narration-data.ts'
 
-type Kind = NarrationForm['kind']
-type Draft = Pick<EditorContext['promptsState'], 'wardrobe' | 'shootingMode'> & { form: NarrationForm }
+import { useDraftExit, type Draft } from './use-draft-exit.ts'
 
-// 尚未取得任务 ID 时只留在当前项目的内存中，不能写入其他任务的备份。
+type Kind = NarrationForm['kind']
+
+// 不把新稿写入已有任务的备份。
 export function useNewDrafts(context: EditorContext, reset: () => void) {
   const drafts = useRef(new Map<Kind, Draft>())
   const { form, promptsState, currentTask } = context
+  useDraftExit(context, drafts)
   const restoring = useRef<Draft | undefined>(undefined)
   useEffect(() => {
     const draft = restoring.current

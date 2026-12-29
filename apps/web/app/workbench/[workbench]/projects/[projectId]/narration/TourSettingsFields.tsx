@@ -5,42 +5,13 @@ import {
   tourProductOptions,
   tourStyleOptions,
   tourThemeOptions,
-  type TourOption,
 } from '../../../../../../lib/narration-tour-form.ts'
 import type { TourCatalog, TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
+import { TourChoice, TourSelect } from './TourSelect.tsx'
+import ui from './tour-layout.module.css'
 import styles from './narration.module.css'
 
 type ChangeTourField = (field: TourSettingsField, value: string | boolean) => void
-
-type SettingsSelectProps = {
-  label: string
-  testId: string
-  value: string
-  options: readonly TourOption[]
-  disabled: boolean
-  onChange: (value: string) => void
-}
-
-function SettingsSelect({ label, testId, value, options, disabled, onChange }: SettingsSelectProps) {
-  return (
-    <label className={styles.field}>
-      <span>{label}</span>
-      <select
-        className={styles.select}
-        data-testid={testId}
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
 
 type SettingsFieldsProps = {
   form: NarrationForm
@@ -53,9 +24,9 @@ function StyleFields({ form, catalog, disabled, onTourFieldChange }: SettingsFie
   const settings = form.tourSettings
   const change = (field: TourSettingsField) => (value: string) => onTourFieldChange(field, value)
   return (
-    <div className={styles.formGrid}>
-      <div className={styles.twoColumns}>
-        <SettingsSelect
+    <div className={ui.group}>
+      <div className={ui.pair}>
+        <TourSelect
           label="主题场景"
           testId="tour-theme"
           value={settings.theme}
@@ -63,7 +34,7 @@ function StyleFields({ form, catalog, disabled, onTourFieldChange }: SettingsFie
           disabled={disabled}
           onChange={change('theme')}
         />
-        <SettingsSelect
+        <TourSelect
           label="视觉风格"
           testId="tour-style"
           value={settings.style}
@@ -72,8 +43,8 @@ function StyleFields({ form, catalog, disabled, onTourFieldChange }: SettingsFie
           onChange={change('style')}
         />
       </div>
-      <div className={styles.twoColumns}>
-        <SettingsSelect
+      <div className={ui.pair}>
+        <TourSelect
           label="行程路线"
           testId="tour-route"
           value={settings.route}
@@ -84,7 +55,7 @@ function StyleFields({ form, catalog, disabled, onTourFieldChange }: SettingsFie
           disabled={disabled}
           onChange={change('route')}
         />
-        <SettingsSelect
+        <TourChoice
           label="镜头动线"
           testId="tour-camera"
           value={settings.camera}
@@ -122,9 +93,9 @@ function PlanOptionFields({ form, catalog, disabled, onTourFieldChange }: Settin
   const settings = form.tourSettings
   const change = (field: TourSettingsField) => (value: string) => onTourFieldChange(field, value)
   return (
-    <div className={styles.formGrid}>
-      <div className={styles.twoColumns}>
-        <SettingsSelect
+    <div className={ui.group}>
+      <div className={ui.pair}>
+        <TourChoice
           label="服装策略"
           testId="tour-outfit-policy"
           value={settings.outfit_policy}
@@ -135,7 +106,7 @@ function PlanOptionFields({ form, catalog, disabled, onTourFieldChange }: Settin
           disabled={disabled}
           onChange={change('outfit_policy')}
         />
-        <SettingsSelect
+        <TourSelect
           label="产品类型"
           testId="tour-product"
           value={settings.product}
@@ -144,8 +115,8 @@ function PlanOptionFields({ form, catalog, disabled, onTourFieldChange }: Settin
           onChange={change('product')}
         />
       </div>
-      <div className={styles.twoColumns}>
-        <SettingsSelect
+      <div className={ui.pair}>
+        <TourChoice
           label="镜头节奏"
           testId="tour-rhythm"
           value={settings.rhythm}
@@ -157,7 +128,7 @@ function PlanOptionFields({ form, catalog, disabled, onTourFieldChange }: Settin
           disabled={disabled}
           onChange={change('rhythm')}
         />
-        <SettingsSelect
+        <TourSelect
           label="镜头密度"
           testId="tour-shot-pacing"
           value={settings.shot_pacing}
@@ -177,7 +148,7 @@ function PlanOptionFields({ form, catalog, disabled, onTourFieldChange }: Settin
 function SettingsTextFields({ form, disabled, onTourFieldChange }: SettingsFieldsProps) {
   const settings = form.tourSettings
   return (
-    <div className={styles.formGrid}>
+    <div className={ui.notes}>
       <label className={styles.field}>
         <span>产品说明</span>
         <textarea
@@ -246,13 +217,9 @@ export function TourSettingsFields({
 }: SettingsFieldsProps & { catalogError: string | null }) {
   const props = { form, catalog, disabled, onTourFieldChange }
   return (
-    <div className={styles.sectionBlock} data-testid="tour-settings-panel">
-      <div className={styles.subHead}>
-        <h3>场景带看设置</h3>
-        <span className={styles.badge}>场景带看</span>
-      </div>
-      <StyleSummary form={form} catalog={catalog} catalogError={catalogError} />
+    <div className={ui.settings} data-testid="tour-settings-panel">
       <StyleFields {...props} />
+      <StyleSummary form={form} catalog={catalog} catalogError={catalogError} />
       <PlanOptionFields {...props} />
       <SettingsTextFields {...props} />
     </div>

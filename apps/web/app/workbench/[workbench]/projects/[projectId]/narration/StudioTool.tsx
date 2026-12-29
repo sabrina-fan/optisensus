@@ -136,6 +136,11 @@ export function StudioTool({ tool, children }: { tool: Tool; children: ReactNode
       }}
     >
       <header className={css.bar}>
+        {!selected && (
+          <a href="#jm-index" className={css.back}>
+            工具目录
+          </a>
+        )}
         <strong id={'jm-title-' + tool}>{titles[tool]}</strong>
         <ToolButton tool={tool} inline>
           展开工具
@@ -174,4 +179,39 @@ export function useToolOpen(tool: Tool) {
 export function usePresetEntry() {
   const selection = useContext(Tools)?.selected
   return selection?.tool === 'presets' ? selection.group : undefined
+}
+
+// 在同一视口内切换工具。页内和抽屉共享控件、文件选择和授权请求。
+export function StudioShelf({ tour, children }: { tour: boolean; children: ReactNode }) {
+  return (
+    <section
+      aria-label="制作工具"
+      className={css.shelf}
+      onScroll={({ currentTarget }) =>
+        currentTarget.toggleAttribute(
+          'data-browsing',
+          currentTarget.scrollLeft > currentTarget.clientWidth / 2,
+        )
+      }
+    >
+      <details id="jm-index" tabIndex={-1}>
+        <summary>全部制作工具</summary>
+        <nav aria-label="工具目录" className={css.directory}>
+          {(Object.keys(titles) as Tool[])
+            .filter((tool) => tour || tool !== 'tour')
+            .map((tool) => (
+              <a key={tool} href={'#jm-' + tool}>
+                <StudioIcon name={tool} />
+                {titles[tool]}
+              </a>
+            ))}
+          <a href="#jm-models">
+            <StudioIcon name="model" />
+            授权与预算
+          </a>
+        </nav>
+      </details>
+      {children}
+    </section>
+  )
 }
