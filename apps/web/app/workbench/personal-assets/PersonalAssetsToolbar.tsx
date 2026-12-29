@@ -1,5 +1,6 @@
 'use client'
 
+import styles from './Library.module.css'
 import type { ChangeEvent } from 'react'
 
 type ToolbarProps = {
@@ -22,10 +23,10 @@ function ImportControl({ busy, onImport }: { busy: boolean; onImport: (file: Fil
     if (file) void onImport(file)
   }
   return (
-    <label className={`os-button personal-file-button${busy ? ' personal-disabled' : ''}`}>
+    <label className={`os-button ${styles.fileButton}`}>
       <span>{busy ? '导入中…' : '导入 ZIP'}</span>
       <input
-        className="personal-file-input"
+        className={styles.fileInput}
         type="file"
         accept=".zip,application/zip"
         data-testid="personal-import-input"
@@ -51,7 +52,7 @@ function WriteToolbarGroup({
 }) {
   const busy = busyKey !== undefined
   return (
-    <div className="personal-toolbar-group">
+    <div className={styles.toolbarGroup}>
       <button
         className="os-button os-button--ghost"
         type="button"
@@ -87,8 +88,8 @@ function WriteToolbarGroup({
 export function PersonalAssetsToolbar(props: ToolbarProps) {
   const busy = props.busyKey !== undefined
   return (
-    <div className="personal-toolbar" data-testid="personal-toolbar">
-      <div className="personal-toolbar-group">
+    <div className={styles.toolbar} data-testid="personal-toolbar">
+      <div className={styles.toolbarGroup}>
         {props.canWrite ? (
           <ImportControl busy={props.busyKey === 'import'} onImport={props.onImport} />
         ) : null}

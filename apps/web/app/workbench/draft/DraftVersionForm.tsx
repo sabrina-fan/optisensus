@@ -1,5 +1,6 @@
 'use client'
 
+import styles from './Draft.module.css'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   toggleAssetSelection,
@@ -62,7 +63,7 @@ export function DraftVersionForm({
 
   return (
     <form
-      className="draft-version-form"
+      className={styles.versionForm}
       data-testid="draft-version-form"
       onSubmit={(event) => void submit(event)}
     >

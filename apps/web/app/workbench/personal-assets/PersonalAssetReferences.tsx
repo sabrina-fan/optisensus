@@ -1,5 +1,6 @@
 'use client'
 
+import styles from './Library.module.css'
 import { useState, type FormEvent } from 'react'
 import type { PersonalAssetEntryView } from '../../../lib/personal-assets-model.ts'
 
@@ -17,11 +18,11 @@ function ReferenceList({
   onRemove: (entryId: string, referenceId: string) => Promise<void>
 }) {
   return (
-    <ul className="personal-reference-list">
+    <ul className={styles.referenceList}>
       {entry.references.map((reference, index) => (
         <li
           key={reference.id}
-          className="personal-reference-item"
+          className={styles.referenceItem}
           data-testid="personal-asset-reference"
           data-reference-id={reference.id}
           data-target={reference.target}
@@ -36,7 +37,7 @@ function ReferenceList({
           </details>
           {canWrite ? (
             <button
-              className="os-button os-button--ghost personal-mini-button"
+              className={`os-button os-button--ghost ${styles.miniButton}`}
               type="button"
               data-testid="personal-reference-remove"
               aria-label={`移除引用 ${index + 1}`}
@@ -70,7 +71,7 @@ function ReferenceForm({
   }
 
   return (
-    <form className="personal-reference-form" onSubmit={(event) => void submit(event)}>
+    <form className={styles.referenceForm} onSubmit={(event) => void submit(event)}>
       <input
         className="os-input"
         aria-label={`${entry.title} 的画布引用目标`}
@@ -108,7 +109,7 @@ export function PersonalAssetReferences({
 }) {
   if (!canWrite && !entry.references.length) return null
   return (
-    <div className="personal-references">
+    <div className={styles.references}>
       {entry.references.length > 0 ? (
         <ReferenceList entry={entry} canWrite={canWrite} busy={busy} onRemove={onRemove} />
       ) : null}

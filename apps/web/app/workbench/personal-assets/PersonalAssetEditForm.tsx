@@ -1,5 +1,6 @@
 'use client'
 
+import styles from './Library.module.css'
 import { useState, type FormEvent } from 'react'
 import { parseTagInput, type PersonalAssetEntryView } from '../../../lib/personal-assets-model.ts'
 import type { PersonalAssetsDraft } from '../../../lib/personal-assets-state.ts'
@@ -9,7 +10,7 @@ function EditContentField({ content, onContent }: { content: string; onContent: 
     <label className="os-field">
       <span>内容</span>
       <textarea
-        className="os-input personal-textarea"
+        className={`os-input ${styles.textarea}`}
         data-testid="personal-edit-content"
         value={content}
         rows={3}
@@ -105,7 +106,7 @@ export function PersonalAssetEditForm({
 
   return (
     <form
-      className="personal-edit-form"
+      className={styles.editForm}
       data-testid="personal-edit-form"
       onSubmit={(event) => void submit(event)}
     >
@@ -120,7 +121,7 @@ export function PersonalAssetEditForm({
         onTags={setTags}
         onCategory={setCategory}
       />
-      <div className="personal-form-actions">
+      <div className={styles.formActions}>
         <button className="os-button" type="submit" data-testid="personal-edit-save" disabled={busy}>
           {busy ? '保存中…' : '保存修改'}
         </button>

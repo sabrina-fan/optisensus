@@ -1,5 +1,7 @@
 'use client'
 
+import css from './styles.module.css'
+import parts from '../CatalogParts.module.css'
 import { useState } from 'react'
 import {
   AUTHORIZATION_LABELS,
@@ -16,38 +18,38 @@ import { useSelection } from '../../../lib/gallery-selection.ts'
 export function TemplateCard({ template }: { template: GalleryTemplateView }) {
   return (
     <li
-      className="gallery-template-card"
+      className={css.templateCard}
       data-testid="gallery-template"
       data-template-id={template.templateId}
       data-version={template.version}
       data-latest-version={template.latestVersion}
       data-status={template.status}
     >
-      <div className="gallery-card-head">
-        <strong className="gallery-card-title">{template.name}</strong>
-        <code className="gallery-code">{template.templateId}</code>
+      <div className={parts.cardHead}>
+        <strong className={parts.cardTitle}>{template.name}</strong>
+        <code className={parts.code}>{template.templateId}</code>
       </div>
-      <p className="gallery-version-line" data-testid="gallery-template-version">
+      <p className={css.versionLine} data-testid="gallery-template-version">
         版本 {template.version} · 最新版本 {template.latestVersion} · {templateStatusLabel(template.status)}
       </p>
-      <p className="gallery-meta" data-testid="gallery-template-style">
+      <p className={css.meta} data-testid="gallery-template-style">
         风格 {template.style.name} · {LIBRARY_LABELS[template.style.library]} ·{' '}
         {galleryKindLabel(template.style.kind)} · {template.style.family}
       </p>
-      <div className="gallery-media-row">
-        <span className="gallery-media-chip" data-testid="gallery-template-cover">
+      <div className={css.mediaRow}>
+        <span className={css.mediaChip} data-testid="gallery-template-cover">
           封面 · {template.cover.label}
         </span>
-        <span className="gallery-media-chip" data-testid="gallery-template-preview">
+        <span className={css.mediaChip} data-testid="gallery-template-preview">
           预览 · {template.preview?.label ?? '无预览样片'}
         </span>
       </div>
-      <p className="gallery-auth-line" data-testid="gallery-template-auth">
+      <p className={css.authLine} data-testid="gallery-template-auth">
         {AUTHORIZATION_LABELS[template.authorization.status]} · {template.authorization.scope} ·{' '}
         {template.authorization.licenseId ?? '无授权编号'} · {formatExpiry(template.authorization.expiresAt)}
       </p>
-      <p className="gallery-note">
-        冻结快照 <code className="gallery-code">{shortHash(template.snapshotHash)}</code> ·
+      <p className={css.note}>
+        冻结快照 <code className={parts.code}>{shortHash(template.snapshotHash)}</code> ·
         模板更新不会改变已有任务
       </p>
     </li>
@@ -73,7 +75,7 @@ function EntrySelect({
   onChange: (value: string) => void
 }) {
   return (
-    <label className="gallery-field">
+    <label className={parts.field}>
       <span>{label}</span>
       <select
         className="os-input"
@@ -105,7 +107,7 @@ function TemplateTargetSelect({
   onChange: (value: string) => void
 }) {
   return (
-    <label className="gallery-field">
+    <label className={parts.field}>
       <span>目标模板</span>
       <select
         className="os-input"
@@ -141,10 +143,10 @@ function TemplateCreateForm({
   const disabled = !canWrite || busyKey !== undefined
   const canCreate = !disabled && name.trim().length > 0 && entryId.length > 0
   return (
-    <div className="gallery-form-block">
+    <div className={css.formBlock}>
       <h4>新建授权风格模板</h4>
-      <div className="gallery-form-grid">
-        <label className="gallery-field">
+      <div className={css.formGrid}>
+        <label className={parts.field}>
           <span>模板名称</span>
           <input
             className="os-input"
@@ -195,7 +197,7 @@ function TemplateActionButtons({
   const actionsDisabled = locked || !selected || entryId.length === 0
   const retireDisabled = actionsDisabled || selected?.status === 'retired'
   return (
-    <div className="gallery-form-actions">
+    <div className={parts.formActions}>
       <button
         type="button"
         className="os-button os-button--secondary os-button--small"
@@ -242,9 +244,9 @@ function TemplateManageForm({
   const selected = templates.find((template) => template.templateId === templateId)
   const locked = !canWrite || busyKey !== undefined
   return (
-    <div className="gallery-form-block">
+    <div className={css.formBlock}>
       <h4>更新或停用模板</h4>
-      <div className="gallery-form-grid">
+      <div className={css.formGrid}>
         <TemplateTargetSelect
           templates={templates}
           templateId={templateId}
@@ -290,11 +292,11 @@ export function GalleryTemplates({
   onRetire: (templateId: string, expectedVersion: number) => Promise<void>
 }) {
   return (
-    <section className="gallery-section" data-testid="gallery-templates-section">
-      <div className="gallery-section-head">
+    <section className={css.section} data-testid="gallery-templates-section">
+      <div className={parts.sectionHead}>
         <div>
           <h3>授权风格模板</h3>
-          <p className="gallery-hint">模板带封面、预览、版本与授权信息；更新只产生新版本，历史任务不变。</p>
+          <p className={parts.hint}>模板带封面、预览、版本与授权信息；更新只产生新版本，历史任务不变。</p>
         </div>
         <span className="count-badge" data-testid="gallery-template-count">
           {templates.length} 个模板
@@ -310,11 +312,11 @@ export function GalleryTemplates({
         onRetire={onRetire}
       />
       {templates.length === 0 ? (
-        <p className="gallery-empty" data-testid="gallery-templates-empty">
+        <p className={parts.empty} data-testid="gallery-templates-empty">
           还没有授权风格模板，请从已授权条目新建模板。
         </p>
       ) : (
-        <ul className="gallery-card-list" data-testid="gallery-template-list">
+        <ul className={parts.cardList} data-testid="gallery-template-list">
           {templates.map((template) => (
             <TemplateCard key={template.templateId} template={template} />
           ))}

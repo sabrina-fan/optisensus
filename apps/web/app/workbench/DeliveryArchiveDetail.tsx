@@ -38,27 +38,27 @@ function DeliveryItemRow({
   const hint = itemGrantHint(item, grant)
   return (
     <li
-      className="delivery-item"
+      className={styles.item}
       data-testid="delivery-item"
       data-item-id={item.id}
       data-item-key={item.itemKey}
       data-kind={item.kind}
       data-status={item.status}
     >
-      <div className="delivery-item-main">
-        <span className="delivery-kind-chip">{item.kindLabel}</span>
-        <span className="delivery-item-name">{item.fileName}</span>
-        <span className="delivery-item-meta">
+      <div className={styles.itemMain}>
+        <span className={styles.kindChip}>{item.kindLabel}</span>
+        <span className={styles.itemName}>{item.fileName}</span>
+        <span className={styles.itemMeta}>
           {formatBytes(item.byteSize)} · {itemStatusLabel(item.status)} · 尝试 {item.attempts} 次
         </span>
-        <span className="delivery-item-sha" title={item.sha256}>
+        <span className={styles.itemSha} data-testid="delivery-item-sha" title={item.sha256}>
           SHA-256 {shortDigest(item.sha256)}
         </span>
-        {item.lastErrorCode ? <code className="delivery-error-code">{item.lastErrorCode}</code> : null}
+        {item.lastErrorCode ? <code className={styles.errorCode}>{item.lastErrorCode}</code> : null}
       </div>
-      <div className="delivery-item-actions">
+      <div className={styles.itemActions}>
         {hint ? (
-          <span className="delivery-grant-hint" data-testid="delivery-grant-hint">
+          <span className={styles.grantHint} data-testid="delivery-grant-hint">
             {hint}
           </span>
         ) : null}
@@ -71,7 +71,7 @@ function DeliveryItemRow({
         >
           {busyKey === `download:${item.id}` ? '正在获取授权…' : '浏览器下载'}
         </button>
-        {!canWrite && downloadable ? <span className="delivery-hint">只读角色可下载</span> : null}
+        {!canWrite && downloadable ? <span className={styles.hint}>只读角色可下载</span> : null}
       </div>
     </li>
   )
@@ -91,13 +91,13 @@ function DeliveryDetailHeader({
   onDownloadManifest: (archive: DeliveryArchiveView) => void
 }) {
   return (
-    <div className="section-head delivery-detail-head">
+    <div className={`section-head ${styles.detailHead}`}>
       <div>
         <h3>
           {archive.archiveDate} · {statusLabel(archive.status)}
         </h3>
       </div>
-      <div className="delivery-detail-actions">
+      <div className={styles.detailActions}>
         {archive.status === 'partial_failure' && canWrite ? (
           <button
             type="button"
@@ -129,14 +129,14 @@ function DeliveryManifestBanner({ archive }: { archive: DeliveryArchiveView }) {
   const manifest = archive.manifest
   if (manifest) {
     return (
-      <p className="delivery-manifest-summary" data-testid="delivery-manifest-summary">
+      <p className={styles.manifestSummary} data-testid="delivery-manifest-summary">
         清单 {manifest.schema} · 共 {manifest.items.length} 项 / {formatBytes(manifest.totalByteSize)} ·
         生成时间 {manifest.generatedAt}
       </p>
     )
   }
   return (
-    <p className="delivery-manifest-summary" data-testid="delivery-manifest-missing">
+    <p className={styles.manifestSummary} data-testid="delivery-manifest-missing">
       部分项目上传失败，清单尚未生成。补传只上传失败项，成功项不重复上传；清单生成后不会覆盖。
     </p>
   )
@@ -187,7 +187,7 @@ export function DeliveryArchiveDetail({
   onDownloadManifest: (archive: DeliveryArchiveView) => void
 }) {
   return (
-    <section className="delivery-detail" data-testid="delivery-archive-detail" data-archive-id={archive.id}>
+    <section className={styles.detail} data-testid="delivery-archive-detail" data-archive-id={archive.id}>
       <DeliveryDetailHeader
         archive={archive}
         canWrite={canWrite}
@@ -196,7 +196,7 @@ export function DeliveryArchiveDetail({
         onDownloadManifest={onDownloadManifest}
       />
 
-      <ul className="delivery-item-list">
+      <ul className={styles.itemList}>
         {archive.items.map((item) => (
           <DeliveryItemRow
             key={item.id}
@@ -211,7 +211,7 @@ export function DeliveryArchiveDetail({
       </ul>
       <DeliveryManifestBanner archive={archive} />
       {archive.archiveKey ? (
-        <p className="delivery-hint">
+        <p className={styles.hint}>
           归档标识 <code>{archive.archiveKey}</code>
         </p>
       ) : null}

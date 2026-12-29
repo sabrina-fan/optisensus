@@ -1,0 +1,36 @@
+:where(.codeScope) code {
+  padding: 3px 7px;
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  font-family: var(--os-font-mono);
+  font-size: 12.5px;
+}
+
+.notice {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.notice[data-tone='success'] {
+  border-color: var(--os-color-success-border);
+  background: var(--os-color-success-bg);
+  color: var(--os-color-success);
+}
+
+.notice[data-tone='info'] {
+  border-color: var(--os-color-info-border);
+  background: var(--os-color-info-bg);
+  color: var(--os-color-info);
+}
+
+.notice[data-tone='error'] {
+  border-color: var(--os-color-danger-border);
+  background: var(--os-color-danger-bg);
+  color: var(--os-color-danger);
+}

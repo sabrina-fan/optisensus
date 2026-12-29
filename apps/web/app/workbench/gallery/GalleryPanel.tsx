@@ -3,6 +3,7 @@ import { referencePreview } from './style-access.ts'
 import { CyBundlePicker } from './CyBundlePicker.tsx'
 import type { BundleResource } from '../../../lib/bundles.ts'
 import css from './styles.module.css'
+import parts from '../CatalogParts.module.css'
 import { saveStyle } from './cy-assets.ts'
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
@@ -22,7 +23,7 @@ function GalleryNoticeBar({ state }: { state: Pick<ReturnType<typeof useGalleryC
   if (!state.notice) return null
   return (
     <p
-      className={`gallery-notice gallery-notice--${state.notice.tone}`}
+      className={parts.notice}
       data-testid="gallery-notice"
       data-tone={state.notice.tone}
       role={state.notice.tone === 'error' ? 'alert' : 'status'}
@@ -42,8 +43,8 @@ function GalleryProjectSelect({
   onProjectChange: (projectId: string) => void
 }) {
   return (
-    <div className="gallery-project-bar">
-      <label className="os-field gallery-project-field">
+    <div className={`gallery-project-bar ${css.projectBar}`}>
+      <label className={`os-field ${css.projectField}`}>
         <span>图鉴所属项目</span>
         <select
           className="os-input"
@@ -190,7 +191,7 @@ function GalleryBody({ detail, projectId, target }: BodyProps) {
       ) : (
         target?.quick &&
         receipt && (
-          <ul aria-label="最近另存的图鉴模板" className="gallery-card-list">
+          <ul aria-label="最近另存的图鉴模板" className={parts.cardList}>
             <TemplateCard template={receipt} />
           </ul>
         )
@@ -225,15 +226,15 @@ function Management({
     <>
       <GalleryNoticeBar state={state} />
       {!canWrite ? (
-        <p className="gallery-readonly" data-testid="gallery-readonly-note">
+        <p className={`gallery-readonly ${parts.readonly}`} data-testid="gallery-readonly-note">
           当前项目为只读：可查看图鉴条目、模板、历史成片与任务回读，不能新建或修改模板、历史成片与任务。
         </p>
       ) : null}
-      <div className="gallery-layout">
-        <div className="gallery-column">
+      <div className={`gallery-layout ${css.layout}`}>
+        <div className={css.column}>
           <GalleryEntries entries={state.entries} loading={state.loading} />
         </div>
-        <div className="gallery-column">
+        <div className={css.column}>
           <GalleryTemplates
             entries={state.entries}
             templates={state.templates}
@@ -262,7 +263,7 @@ export function GalleryPanel({ detail, target }: PanelProps) {
       {detail.projects.length === 0 ? (
         <>
           <CyBundlePicker workspaceId={detail.workspace.id} kind="cy-style" />
-          <p className="gallery-empty" data-testid="gallery-no-projects">
+          <p className={parts.empty} data-testid="gallery-no-projects">
             该工作台暂无项目，创建项目后即可登记历史成片并创建风格任务。
           </p>
         </>

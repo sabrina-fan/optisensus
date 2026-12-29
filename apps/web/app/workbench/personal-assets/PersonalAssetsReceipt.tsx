@@ -1,12 +1,13 @@
 'use client'
 
+import styles from './Library.module.css'
 import type { ReactNode } from 'react'
 import { formatBytes, type PersonalAssetReceiptView } from '../../../lib/personal-assets-model.ts'
 import type { PersonalAssetsExportSummary } from '../../../lib/personal-assets-state.ts'
 
 function ReceiptField({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="personal-receipt-field">
+    <div className={styles.receiptField}>
       <span>{label}</span>
       {children}
     </div>
@@ -22,7 +23,7 @@ export function PersonalAssetsReceipt({
 }) {
   if (!receipt) {
     return (
-      <p className="personal-receipt personal-receipt--empty" data-testid="personal-receipt-empty">
+      <p className={styles.receipt} data-testid="personal-receipt-empty">
         保存回执加载中…
       </p>
     )
@@ -36,7 +37,7 @@ export function PersonalAssetsReceipt({
       data-entry-count={receipt.entryCount}
     >
       <summary>保存回执 · 修订 {receipt.revision}</summary>
-      <div className="personal-receipt">
+      <div className={styles.receipt}>
         <ReceiptField label="保存回执">
           <code data-testid="personal-receipt-id">{receipt.receiptId ?? '尚未保存'}</code>
         </ReceiptField>
@@ -46,7 +47,7 @@ export function PersonalAssetsReceipt({
         <ReceiptField label="条目数">
           <strong data-testid="personal-receipt-count">{receipt.entryCount}</strong>
         </ReceiptField>
-        <div className="personal-receipt-field personal-receipt-digest">
+        <div className={`${styles.receiptField} ${styles.receiptDigest}`}>
           <span>内容摘要（SHA-256）</span>
           <code data-testid="personal-receipt-digest">{receipt.digest}</code>
         </div>
@@ -57,7 +58,7 @@ export function PersonalAssetsReceipt({
         ) : null}
         {lastExport ? (
           <div
-            className="personal-receipt-field personal-export-summary"
+            className={`${styles.receiptField} ${styles.exportSummary}`}
             data-testid="personal-export-summary"
             data-export-sha={lastExport.sha256}
           >

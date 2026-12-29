@@ -1,5 +1,6 @@
 'use client'
 
+import styles from './Library.module.css'
 import { useMemo } from 'react'
 import type { PersonalAssetEntryView, PersonalAssetsFilter } from '../../../lib/personal-assets-model.ts'
 
@@ -35,7 +36,7 @@ function SelectFilter({
   onChange: (value: string) => void
 }) {
   return (
-    <label className="os-field personal-filter-field">
+    <label className={`os-field ${styles.filterField}`}>
       <span>{label}</span>
       <select
         className="os-input"
@@ -70,7 +71,7 @@ export function PersonalAssetsFilters({ entries, filter, onChange }: FilterProps
   )
   const tags = useMemo(() => uniqueSorted(entries.flatMap((entry) => entry.tags)).map(option), [entries])
   return (
-    <div className="personal-create-row">
+    <div className={styles.createRow}>
       <SelectFilter
         label="类型"
         testId="personal-kind-filter"

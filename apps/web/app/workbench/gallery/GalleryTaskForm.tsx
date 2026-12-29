@@ -1,5 +1,7 @@
 'use client'
 
+import css from './styles.module.css'
+import parts from '../CatalogParts.module.css'
 import { useEffect, useState } from 'react'
 import {
   BINDING_LABELS,
@@ -121,7 +123,7 @@ function TaskItemLabelField({
   onChange: (label: string) => void
 }) {
   return (
-    <label className="gallery-field">
+    <label className={parts.field}>
       <span>条目 {index + 1} 标签</span>
       <input
         className="os-input"
@@ -146,7 +148,7 @@ function TaskItemKindSelect({
   onChange: (kind: GalleryBindingKind) => void
 }) {
   return (
-    <label className="gallery-field">
+    <label className={parts.field}>
       <span>条目 {index + 1} 绑定方式</span>
       <select
         className="os-input"
@@ -181,7 +183,7 @@ function TaskItemSourceSelect({
   onChange: (sourceId: string) => void
 }) {
   return (
-    <label className="gallery-field">
+    <label className={parts.field}>
       <span>条目 {index + 1} 绑定来源</span>
       <select
         className="os-input"
@@ -221,7 +223,7 @@ function TaskItemRow({
   const changeKind = (kind: GalleryBindingKind) =>
     onChange(index, { ...item, kind, sourceId: defaultSourceId(kind, entries, clips) })
   return (
-    <div className="gallery-task-item-row" data-testid={`gallery-task-item-row-${index}`}>
+    <div className={css.taskItemRow} data-testid={`gallery-task-item-row-${index}`}>
       <TaskItemLabelField
         index={index}
         label={item.label}
@@ -251,7 +253,7 @@ function TaskTitleField({
   onChange: (title: string) => void
 }) {
   return (
-    <label className="gallery-field">
+    <label className={parts.field}>
       <span>任务标题</span>
       <input
         className="os-input"
@@ -278,8 +280,8 @@ function TemplateSelect({
 }) {
   const selected = templates.find((template) => template.templateId === templateId)
   return (
-    <div className="gallery-form-grid gallery-task-template-grid">
-      <label className="gallery-field">
+    <div className={`${css.formGrid} ${css.taskTemplateGrid}`}>
+      <label className={parts.field}>
         <span>任务模板</span>
         <select
           className="os-input"
@@ -296,7 +298,7 @@ function TemplateSelect({
           ))}
         </select>
       </label>
-      <p className="gallery-version-pill" data-testid="gallery-task-template-version">
+      <p className={css.versionPill} data-testid="gallery-task-template-version">
         模板版本 {selected ? selected.latestVersion : '—'}
       </p>
     </div>
@@ -317,7 +319,7 @@ function TaskItemsFieldset({
   onChange: (position: number, next: ItemDraft) => void
 }) {
   return (
-    <fieldset className="gallery-task-items">
+    <fieldset className={css.taskItems}>
       <legend>同批逐条绑定</legend>
       {items.map((item, index) => (
         <TaskItemRow
@@ -384,7 +386,7 @@ export function GalleryTaskForm({
     setItems((current) => current.map((entry, at) => (at === position ? next : entry)))
   }
   return (
-    <div className="gallery-form-block" data-testid="gallery-task-form">
+    <div className={css.formBlock} data-testid="gallery-task-form">
       <h4>创建同批风格任务</h4>
       <TaskTitleField title={title} disabled={disabled} onChange={setTitle} />
       <TemplateSelect

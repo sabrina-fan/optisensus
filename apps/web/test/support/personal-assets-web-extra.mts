@@ -72,6 +72,14 @@ async function createTextThroughUi(page: Page): Promise<string> {
 }
 
 async function verifyFilters(page: Page, entryId: string): Promise<void> {
+  const labels = await page
+    .getByTestId('personal-asset-kind')
+    .evaluateAll((nodes) =>
+      nodes.map((node) => [node.textContent, getComputedStyle(node).backgroundColor] as const),
+    )
+  const colors = new Map(labels)
+  expect(new Set(colors.keys())).toEqual(new Set(['文字', '图片', '视频']))
+  expect(new Set(colors.values()).size).toBe(colors.size)
   await page.getByTestId('personal-filter-toggle').click()
   await page.getByTestId('personal-kind-filter').selectOption('text')
   await expect(page.getByTestId('personal-asset-item')).toHaveCount(3)

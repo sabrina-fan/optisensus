@@ -1,5 +1,6 @@
 'use client'
 
+import styles from './DeliveryArchive.module.css'
 import { useEffect, useState } from 'react'
 import type { DeliveryWorkbenchConfig, DeliveryWorkbenchKind } from '../../lib/delivery-model.ts'
 import {
@@ -23,7 +24,7 @@ function DeliveryFormInputs({
   busy: boolean
 }) {
   return (
-    <div className="delivery-form-grid">
+    <div className={styles.formGrid}>
       <label className="os-field">
         <span>归档日期（UTC）</span>
         <input
@@ -48,7 +49,7 @@ function DeliveryFormInputs({
           disabled={disabled || busy}
         />
       </label>
-      <label className="os-field delivery-file-field">
+      <label className={`os-field ${styles.fileField}`}>
         <span>选择作品文件</span>
         <input
           className="os-input"
@@ -77,13 +78,13 @@ function FileKindRow({
   onRemove: (id: number) => void
 }) {
   return (
-    <li className="delivery-file-row" data-testid="delivery-file-row">
-      <span className="delivery-file-name">
+    <li className={styles.fileRow} data-testid="delivery-file-row">
+      <span className={styles.fileName}>
         {entry.file.name}
         <small>{Math.ceil(entry.file.size / 1024)} KB</small>
       </span>
       <select
-        className="os-input delivery-kind-select"
+        className={`os-input ${styles.kindSelect}`}
         aria-label={`文件 ${entry.file.name} 的交付类型`}
         data-testid={`delivery-kind-${index}`}
         value={entry.kind}
@@ -117,7 +118,7 @@ function DeliveryFileList({
 }) {
   if (selection.selected.length === 0) return null
   return (
-    <ul className="delivery-file-list" data-testid="delivery-file-list">
+    <ul className={styles.fileList} data-testid="delivery-file-list">
       {selection.selected.map((entry, index) => (
         <FileKindRow
           key={entry.id}
@@ -140,7 +141,7 @@ function DeliveryFormFooter({ error, disabled, busy }: { error: string; disabled
           {error}
         </p>
       ) : null}
-      <div className="delivery-form-actions">
+      <div className={styles.formActions}>
         <button
           type="submit"
           className="os-button os-button--primary"
@@ -181,7 +182,7 @@ export function DeliveryUploadForm({
     onCreated,
   })
   return (
-    <form className="delivery-form" data-testid="delivery-form" onSubmit={(event) => void submit(event)}>
+    <form className={styles.form} data-testid="delivery-form" onSubmit={(event) => void submit(event)}>
       <DeliveryFormInputs meta={meta} selection={selection} disabled={disabled || !ready} busy={busy} />
       <DeliveryFileList config={config} selection={selection} />
       <DeliveryFormFooter error={error} disabled={disabled || !ready} busy={busy} />

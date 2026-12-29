@@ -1,25 +1,26 @@
 'use client'
 
+import styles from './Draft.module.css'
 import { draftAuthorizationLabel, draftGrantExpiry, type DraftView } from '../../../lib/draft-model.ts'
 
 function GateNotes({ draft }: { draft: DraftView }) {
   if (draft.pendingReferenceCount > 0) {
     return (
-      <p className="draft-gate-note" data-testid="draft-pending-note" data-gate="pending">
+      <p className={styles.gateNote} data-testid="draft-pending-note" data-gate="pending">
         存在 {draft.pendingReferenceCount} 条待确认引用：请等待中台恢复后补登引用，未确认前不能发布或渲染。
       </p>
     )
   }
   if (draft.needsReselectCount > 0) {
     return (
-      <p className="draft-gate-note" data-testid="draft-reselect-note" data-gate="reselect">
+      <p className={styles.gateNote} data-testid="draft-reselect-note" data-gate="reselect">
         存在 {draft.needsReselectCount} 条需重新选择的引用：缺失素材不会进入渲染，请重新选择素材并保存新版本。
       </p>
     )
   }
   if (draft.authorization.state === 'expired') {
     return (
-      <p className="draft-gate-note" data-testid="draft-expired-note" data-gate="expired">
+      <p className={styles.gateNote} data-testid="draft-expired-note" data-gate="expired">
         授权已过期：播放、下载与发布已暂停，请重新授权后再操作。
       </p>
     )
@@ -31,12 +32,12 @@ function PauseBanners({ draft }: { draft: DraftView }) {
   return (
     <>
       {draft.authorization.playbackPaused ? (
-        <p className="draft-pause" data-testid="draft-playback-pause">
+        <p className={styles.pause} data-testid="draft-playback-pause">
           播放已暂停：授权已过期或缺失，请重新授权。
         </p>
       ) : null}
       {draft.authorization.downloadPaused ? (
-        <p className="draft-pause" data-testid="draft-download-pause">
+        <p className={styles.pause} data-testid="draft-download-pause">
           下载已暂停：授权已过期或缺失，请重新授权。
         </p>
       ) : null}
@@ -63,7 +64,7 @@ function ActionButtons({
 }) {
   const disabled = !canWrite || busyKey !== undefined
   return (
-    <div className="gallery-form-actions draft-action-row">
+    <div className={`${styles.formActions} ${styles.actionRow}`}>
       <button
         type="button"
         className="os-button os-button--secondary"
@@ -124,7 +125,7 @@ export function DraftAuthBar({
   const authorization = draft.authorization
   return (
     <section
-      className="draft-auth"
+      className={styles.auth}
       data-testid="draft-authorization"
       data-state={authorization.state}
       data-playback-paused={String(authorization.playbackPaused)}
@@ -134,7 +135,7 @@ export function DraftAuthBar({
       data-pending-count={draft.pendingReferenceCount}
       data-reselect-count={draft.needsReselectCount}
     >
-      <div className="draft-auth-line">
+      <div className={styles.authLine}>
         <strong data-testid="draft-auth-state" data-state={authorization.state}>
           {draftAuthorizationLabel(authorization)}
         </strong>

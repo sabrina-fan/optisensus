@@ -1,5 +1,6 @@
 'use client'
 
+import styles from './Library.module.css'
 import type { PersonalAssetEntryView } from '../../../lib/personal-assets-model.ts'
 import type { PersonalAssetPreviewMap } from '../../../lib/personal-assets-previews.ts'
 
@@ -20,7 +21,7 @@ function PreviewMedia({ entry, url }: MediaProps) {
       <video
         {...common}
         key={url}
-        className="personal-preview-media"
+        className={styles.previewMedia}
         controls
         muted
         playsInline
@@ -29,13 +30,13 @@ function PreviewMedia({ entry, url }: MediaProps) {
     )
   }
   if (entry.kind === 'audio') {
-    return <audio {...common} key={url} className="personal-preview-audio" controls preload="auto" />
+    return <audio {...common} key={url} className={styles.previewAudio} controls preload="auto" />
   }
   return (
     <img
       {...common}
       key={url}
-      className="personal-preview-image"
+      className={styles.previewImage}
       alt={entry.title}
       width={entry.file?.width ?? undefined}
       height={entry.file?.height ?? undefined}
@@ -65,14 +66,14 @@ export function PersonalAssetPreview({
   const preview = previews[entry.id]
   if (!preview) {
     return (
-      <p className="personal-preview-wait" data-testid="personal-preview-wait">
+      <p className={styles.previewWait} data-testid="personal-preview-wait">
         预览授权加载中…
       </p>
     )
   }
   if (!preview.ok) {
     return (
-      <p className="personal-preview-error" data-testid="personal-preview-error" role="alert">
+      <p className={styles.previewError} data-testid="personal-preview-error" role="alert">
         {preview.message}
       </p>
     )

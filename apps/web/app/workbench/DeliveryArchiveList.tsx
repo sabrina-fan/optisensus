@@ -1,5 +1,6 @@
 'use client'
 
+import styles from './DeliveryArchive.module.css'
 import { shortDigest, statusLabel, type DeliveryArchiveSummaryView } from '../../lib/delivery-model.ts'
 
 function groupByDate(
@@ -25,20 +26,20 @@ function ArchiveRow({
 }) {
   return (
     <li
-      className="delivery-archive-item"
+      className={styles.archiveItem}
       data-testid="delivery-archive-item"
       data-archive-id={archive.id}
       data-status={archive.status}
     >
-      <div className="delivery-archive-summary">
-        <span className="delivery-status-badge" data-status={archive.status}>
+      <div className={styles.archiveSummary}>
+        <span className={styles.statusBadge} data-status={archive.status}>
           {statusLabel(archive.status)}
         </span>
         <span>
           {archive.uploadedCount}/{archive.itemCount} 项已上传
         </span>
         {archive.archiveKey ? <code>{archive.archiveKey}</code> : null}
-        <span className="delivery-digest" title={archive.manifestSha256 ?? undefined}>
+        <span className={styles.archiveDigest} title={archive.manifestSha256 ?? undefined}>
           清单摘要 {shortDigest(archive.manifestSha256)}
         </span>
       </div>
@@ -66,20 +67,20 @@ export function DeliveryArchiveList({
 }) {
   if (archives.length === 0) {
     return (
-      <p className="delivery-empty" data-testid="delivery-archive-empty">
+      <p className={styles.empty} data-testid="delivery-archive-empty">
         当前项目还没有交付归档，可按日期创建第一份归档。
       </p>
     )
   }
   return (
-    <div className="delivery-archive-groups" data-testid="delivery-archive-list">
+    <div className={styles.archiveGroups} data-testid="delivery-archive-list">
       {groupByDate(archives).map((group) => (
-        <section className="delivery-archive-group" key={group.date} data-date={group.date}>
-          <h3 className="delivery-date-heading" data-testid="delivery-date-heading">
+        <section className={styles.archiveGroup} key={group.date} data-date={group.date}>
+          <h3 className={styles.dateHeading} data-testid="delivery-date-heading">
             {group.date}
             <small>{group.entries.length} 份归档</small>
           </h3>
-          <ul className="delivery-archive-items">
+          <ul className={styles.archiveItems}>
             {group.entries.map((archive) => (
               <ArchiveRow key={archive.id} archive={archive} selectedId={selectedId} onSelect={onSelect} />
             ))}

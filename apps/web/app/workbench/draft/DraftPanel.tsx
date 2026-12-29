@@ -2,6 +2,7 @@
 
 import { ArchiveProjectSelect, useArchiveProject } from '../DeliveryArchiveProject.tsx'
 import styles from './Draft.module.css'
+import parts from '../CatalogParts.module.css'
 import { createDraftActions } from '../../../lib/draft-actions.ts'
 import { draftAssetsPath, draftBasePath } from '../../../lib/draft-model.ts'
 import { useDraftLoad, useDraftStore } from '../../../lib/draft-store.ts'
@@ -14,7 +15,7 @@ function DraftNoticeBar({ notice }: { notice: ReturnType<typeof useDraftStore>['
   if (!notice) return null
   return (
     <p
-      className={`gallery-notice gallery-notice--${notice.tone}`}
+      className={parts.notice}
       data-testid="draft-notice"
       data-tone={notice.tone}
       role={notice.tone === 'error' ? 'alert' : 'status'}
@@ -48,7 +49,7 @@ function DraftWorkspaceColumns({
           }}
         />
         {store.loading && store.drafts.length === 0 ? (
-          <p className="gallery-empty" data-testid="draft-loading" role="status">
+          <p className={styles.empty} data-testid="draft-loading" role="status">
             正在读取草稿与项目素材…
           </p>
         ) : (
@@ -101,7 +102,7 @@ function DraftWorkspace({ detail, projectId }: { detail: WorkbenchDetail; projec
         </button>
       </div>
       {!canWrite ? (
-        <p className="gallery-readonly" data-testid="draft-readonly-note">
+        <p className={parts.readonly} data-testid="draft-readonly-note">
           当前项目为只读，可查看草稿、版本和引用。
         </p>
       ) : null}
@@ -121,7 +122,7 @@ export function DraftPanel({ detail }: { detail: WorkbenchDetail }) {
       aria-label="离线草稿"
     >
       {detail.projects.length === 0 ? (
-        <p className="gallery-empty" data-testid="draft-no-projects">
+        <p className={styles.empty} data-testid="draft-no-projects">
           该工作台暂无项目，创建项目后即可保存离线草稿。
         </p>
       ) : (

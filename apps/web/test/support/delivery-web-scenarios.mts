@@ -119,7 +119,7 @@ export async function verifyWorkbenchArchive(
   for (const [index, file] of entry.files.entries()) {
     const row = rows.nth(index)
     await expect(row).toHaveAttribute('data-status', 'uploaded')
-    await expect(row.locator('.delivery-item-sha')).toHaveAttribute('title', sha256Of(file.buffer))
+    await expect(row.getByTestId('delivery-item-sha')).toHaveAttribute('title', sha256Of(file.buffer))
   }
   const downloaded = await readJsonDownload(page, page.getByTestId('delivery-manifest-download'))
   assert.equal(downloaded.fileName, `${entry.date}-manifest.json`)
