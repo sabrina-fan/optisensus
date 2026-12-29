@@ -577,6 +577,17 @@
 }
 
 @media (max-width: 760px) {
+  .collection .panel {
+    padding-block: 8px;
+    gap: 8px;
+  }
+  .collection .importRow {
+    gap: 8px;
+  }
+  .collection .panel > :global(.os-form-message--success) {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
   .collection .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;

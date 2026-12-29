@@ -29,6 +29,34 @@ async function contrast(label: Locator) {
   })
 }
 
+async function checkOptions(page: Page, name: string, path: string) {
+  const panel = page.getByTestId(name + '-depth-panel')
+  const form = panel.getByTestId('depth-form')
+  await form.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await page.screenshot({ path: path.replace('.png', '-common.png'), animations: 'disabled' })
+  const advanced = form.locator('summary').filter({ hasText: '高级参数' })
+  const limit = form.getByTestId('depth-segment-frame-limit')
+  await expect(form.getByTestId('depth-frame-count')).toBeVisible()
+  expect.soft(await limit.isVisible()).toBe(false)
+  await expect.soft(advanced).toHaveCount(1, { timeout: 250 })
+  if (!(await advanced.count())) return
+  await advanced.press('Enter')
+  await advanced.press('Tab')
+  await expect(limit).toBeFocused()
+  const previous = await limit.inputValue()
+  await limit.fill('28')
+  await expect(form.getByTestId('depth-camera-motion')).toBeVisible()
+  await form.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await page.screenshot({ path: path.replace('.png', '-advanced.png'), animations: 'disabled' })
+  await advanced.press('Space')
+  await expect(limit).toBeHidden()
+  await expect(advanced).toBeFocused()
+  await advanced.press('Enter')
+  await expect(limit).toHaveValue('28')
+  await limit.fill(previous)
+  await advanced.press('Space')
+}
+
 async function inspect(page: Page, name: 'remake' | 'canvas') {
   const area = page.getByTestId(name === 'canvas' ? 'canvas-depth-panel' : 'remake-workbench')
   for (const width of [390, 820, 1440]) {
@@ -50,6 +78,7 @@ async function inspect(page: Page, name: 'remake' | 'canvas') {
         await page.getByTestId('remake-file-input').click({ trial: true })
         await area.screenshot({ path, animations: 'disabled' })
       }
+      await checkOptions(page, name, path)
       expect.soft(await area.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
       if (name === 'canvas') {
         const label = area.locator('label[for="canvas-depth-project-select"]')
@@ -136,6 +165,14 @@ async function depthFlow(page: Page, projectId: string) {
   await panel.getByRole('button', { name: 'MediaKit 逐帧校准' }).click()
   await expect(panel.getByTestId('depth-submit-button')).toHaveCount(0)
   await panel.getByRole('button', { name: '原参数 · 高级' }).click()
+  const advanced = panel.locator('summary').filter({ hasText: '高级参数' })
+  await advanced.press('Enter', { timeout: 1500 })
+  const limit = panel.getByTestId('depth-segment-frame-limit')
+  await limit.fill('1')
+  await advanced.press('Space')
+  await panel.getByTestId('depth-submit-button').click()
+  await expect(limit).toBeFocused()
+  await expect(panel.getByTestId('depth-job-item')).toHaveCount(0)
   await fillDepthForm(page, { profileKey: 'depth-missing', frameCount: 3 })
   await submitDepthForm(page)
   const jobId = await expectAction(page, { state: 'error', code: 'MODEL_DEPTH_FRAMES_INVALID' })

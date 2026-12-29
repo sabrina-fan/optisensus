@@ -35,6 +35,23 @@ async function inspect(page: Page, tool: string, prefix = tool) {
         animations: 'disabled',
         fullPage: true,
       })
+      const nav = page.getByRole('navigation', { name: '项目导航' })
+      expect.soft(await nav.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+      await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1)
+      expect
+        .soft(
+          await nav.getByRole('link').evaluateAll((links) =>
+            links.every((link) => {
+              const rect = link.getBoundingClientRect()
+              return (
+                rect.left >= 0 &&
+                rect.right <= innerWidth &&
+                link.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+              )
+            }),
+          ),
+        )
+        .toBe(true)
       expect.soft(await area.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
       expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     }

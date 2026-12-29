@@ -224,6 +224,7 @@ async function screenshots(page: Page, trigger: string) {
 test('不可用来源和跨域授权不显示替代画面，普通复刻保留原参数', async ({ page }) => {
   const { posts, blocked } = await intercept(page)
   await page.goto(origin + '/remake')
+  await page.locator('summary').filter({ hasText: '高级参数' }).click()
   await page.getByTestId('depth-parameters').fill('{"custom":1}')
   await page.getByRole('button', { name: 'MediaKit 逐帧校准' }).click()
   await page.getByLabel('深度档案').selectOption('kit')
@@ -321,6 +322,7 @@ async function pixel(page: Page) {
 test('本地原件摘要匹配后可以标定，提交时档案变更须阻断，切换节点清空旧参数', async ({ page }) => {
   const { posts, blocked } = await intercept(page)
   await page.goto(origin + '/canvas')
+  await page.locator('summary').filter({ hasText: '高级参数' }).click()
   await page.getByTestId('depth-parameters').fill('{"old":1}')
   await page.getByRole('button', { name: 'MediaKit 逐帧校准' }).click()
   await page.getByLabel('深度档案').selectOption('kit')

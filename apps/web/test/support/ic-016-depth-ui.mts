@@ -106,6 +106,9 @@ export async function fillDepthForm(page: Page, input: DepthFormInput): Promise<
   await form.getByTestId('depth-profile-key').fill(input.profileKey)
   await form.getByTestId('depth-frame-count').fill(String(input.frameCount))
   await form.getByTestId('depth-frame-interval-ms').fill(String(input.frameIntervalMs ?? 100))
+  if (!(await form.getByTestId('depth-segment-frame-limit').isVisible())) {
+    await form.locator('summary').filter({ hasText: '高级参数' }).click()
+  }
   await form.getByTestId('depth-segment-frame-limit').fill(String(input.segmentFrameLimit ?? 1000))
   await form.getByTestId('depth-segment-overlap-frames').fill(String(input.segmentOverlapFrames ?? 0))
   await form
