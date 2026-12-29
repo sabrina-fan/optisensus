@@ -20,6 +20,9 @@ export function LibraryWorkspace({ workspaceId, frameBase, base, canWrite, initi
   const data = useLibraryData(base)
   const controller = useSelectionController(base, initialBookId)
   const bookField = useRef<HTMLInputElement>(null)
+  const local = (
+    <LocalSelection base={base} options={data.options} canWrite={canWrite} onItemsChanged={data.refresh} />
+  )
   return (
     <div className={styles.page} data-testid="library-workspace">
       {data.loadError ? (
@@ -28,14 +31,9 @@ export function LibraryWorkspace({ workspaceId, frameBase, base, canWrite, initi
         </FormMessage>
       ) : null}
       {data.loading ? <p className={styles.panelNote}>正在加载项目素材集…</p> : null}
-      <MediaLinks count={data.items.length} />
+      <MediaLinks canWrite={canWrite} count={data.items.length} />
       <div className={styles.collection}>
-        <LocalSelection
-          base={base}
-          options={data.options}
-          canWrite={canWrite}
-          onItemsChanged={data.refresh}
-        />
+        {canWrite && local}
         <LibraryItems
           refresh={data.refresh}
           loading={data.loading}
@@ -57,6 +55,7 @@ export function LibraryWorkspace({ workspaceId, frameBase, base, canWrite, initi
             void data.remove(itemId)
           }}
         />
+        {!canWrite && local}
       </div>
       <SelectionPanel
         workspaceId={workspaceId}
@@ -70,12 +69,13 @@ export function LibraryWorkspace({ workspaceId, frameBase, base, canWrite, initi
   )
 }
 
-function MediaLinks({ count }: { count: number }) {
+function MediaLinks({ count, canWrite }: { count: number; canWrite: boolean }) {
   return (
     <nav aria-label="素材操作" className={styles.links}>
-      <a href="#import-media">导入素材</a>
+      {canWrite && <a href="#import-media">导入素材</a>}
       <a href="#library-items">项目素材（{count}）</a>
-      <a href="#auto-select">自动选镜</a>
+      {!canWrite && <a href="#import-media">本机比对</a>}
+      <a href="#auto-select">{canWrite ? '自动选镜' : '选镜资料'}</a>
     </nav>
   )
 }

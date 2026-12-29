@@ -62,7 +62,7 @@ function ParametersInput(props: { value: string; onChange: (value: string) => vo
   return (
     <TextInput
       id="depth-parameters"
-      label="参数（JSON）"
+      label="模型参数（JSON）"
       testId="depth-parameters"
       value={props.value}
       onChange={props.onChange}
@@ -72,11 +72,12 @@ function ParametersInput(props: { value: string; onChange: (value: string) => vo
   )
 }
 
-function NumericFields(props: {
+type FieldProps = {
   draft: DepthFormDraft
   disabled: boolean
   onPatch: (patch: DraftPatch) => void
-}) {
+}
+function SourceFields(props: FieldProps) {
   return (
     <>
       <TextInput
@@ -101,29 +102,53 @@ function NumericFields(props: {
         onChange={(value) => props.onPatch({ frameIntervalMs: value })}
         disabled={props.disabled}
       />
-      <TextInput
-        id="depth-segment-frame-limit"
-        label="分段帧数上限"
-        testId="depth-segment-frame-limit"
-        type="number"
-        min={2}
-        max={1000}
-        value={props.draft.segmentFrameLimit}
-        onChange={(value) => props.onPatch({ segmentFrameLimit: value })}
-        disabled={props.disabled}
-      />
-      <TextInput
-        id="depth-segment-overlap-frames"
-        label="分段重叠帧数"
-        testId="depth-segment-overlap-frames"
-        type="number"
-        min={0}
-        max={64}
-        value={props.draft.segmentOverlapFrames}
-        onChange={(value) => props.onPatch({ segmentOverlapFrames: value })}
-        disabled={props.disabled}
-      />
     </>
+  )
+}
+function AdvancedFields(props: FieldProps) {
+  const { draft, disabled, onPatch } = props
+  return (
+    <details className={styles.advanced}>
+      <summary>
+        高级参数 <span>分段、模型参数与相机运动</span>
+      </summary>
+      <div className={styles.segments}>
+        <TextInput
+          id="depth-segment-frame-limit"
+          label="分段帧数上限"
+          testId="depth-segment-frame-limit"
+          type="number"
+          min={2}
+          max={1000}
+          value={props.draft.segmentFrameLimit}
+          onChange={(value) => props.onPatch({ segmentFrameLimit: value })}
+          disabled={props.disabled}
+        />
+        <TextInput
+          id="depth-segment-overlap-frames"
+          label="分段重叠帧数"
+          testId="depth-segment-overlap-frames"
+          type="number"
+          min={0}
+          max={64}
+          value={props.draft.segmentOverlapFrames}
+          onChange={(value) => props.onPatch({ segmentOverlapFrames: value })}
+          disabled={props.disabled}
+        />
+      </div>
+      <div className={styles.custom}>
+        <ParametersInput
+          value={draft.parameters}
+          onChange={(value) => onPatch({ parameters: value })}
+          disabled={disabled}
+        />
+        <MotionInput
+          value={draft.cameraMotion}
+          onChange={(value) => onPatch({ cameraMotion: value })}
+          disabled={disabled}
+        />
+      </div>
+    </details>
   )
 }
 
@@ -170,15 +195,7 @@ function DepthHelp() {
   )
 }
 
-function RequestOptions({
-  draft,
-  disabled,
-  onPatch,
-}: {
-  draft: DepthFormDraft
-  disabled: boolean
-  onPatch: (patch: DraftPatch) => void
-}) {
+function RequestOptions({ draft, disabled, onPatch }: FieldProps) {
   return (
     <details className={styles.diagnostics}>
       <summary>请求标识</summary>
@@ -211,7 +228,15 @@ export function DepthJobForm(props: {
     if (!formDisabled) props.onSubmit()
   }
   return (
-    <form className={styles.form} onSubmit={handleSubmit} data-testid="depth-form">
+    <form
+      onInvalidCapture={(event) => {
+        const details = event.target instanceof Element && event.target.closest('details')
+        if (details) details.open = true
+      }}
+      className={styles.form}
+      onSubmit={handleSubmit}
+      data-testid="depth-form"
+    >
       <div className={styles.formGrid}>
         <TextInput
           id="depth-profile-key"
@@ -221,22 +246,12 @@ export function DepthJobForm(props: {
           onChange={(value) => onPatch({ profileKey: value })}
           disabled={formDisabled}
         />
-        <NumericFields draft={draft} disabled={formDisabled} onPatch={onPatch} />
-
-        <ParametersInput
-          value={draft.parameters}
-          onChange={(value) => onPatch({ parameters: value })}
-          disabled={formDisabled}
-        />
-        <MotionInput
-          value={draft.cameraMotion}
-          onChange={(value) => onPatch({ cameraMotion: value })}
-          disabled={formDisabled}
-        />
-        <div className={styles.options}>
-          <RequestOptions draft={draft} disabled={formDisabled} onPatch={onPatch} />
-          <DepthHelp />
-        </div>
+        <SourceFields draft={draft} disabled={formDisabled} onPatch={onPatch} />
+      </div>
+      <AdvancedFields draft={draft} disabled={formDisabled} onPatch={onPatch} />
+      <div className={styles.options}>
+        <RequestOptions draft={draft} disabled={formDisabled} onPatch={onPatch} />
+        <DepthHelp />
       </div>
       <FormActions
         disabled={formDisabled}

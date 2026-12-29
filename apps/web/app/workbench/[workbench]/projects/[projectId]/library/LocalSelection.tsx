@@ -113,13 +113,11 @@ function LocalFeedback({ error, notice }: { error: string; notice: string }) {
 }
 
 function UploadActions({
-  canWrite,
   disabled,
   uploading,
   selectedCount,
   onUpload,
 }: {
-  canWrite: boolean
   disabled: boolean
   uploading: boolean
   selectedCount: number
@@ -133,11 +131,39 @@ function UploadActions({
         testId="upload-selected"
         busy={uploading}
         busyLabel="正在上传…"
-        disabled={!canWrite || disabled || selectedCount === 0}
+        disabled={disabled || selectedCount === 0}
         onClick={onUpload}
       />
-      {canWrite ? null : <span className={styles.muted}>当前为只读权限，仅可查看与比对。</span>}
     </div>
+  )
+}
+
+function UploadControls({
+  state,
+  options,
+}: {
+  state: ReturnType<typeof useLocalSelection>
+  options: LibraryOptions
+}) {
+  const selectedCount = selectedCountOf(state.comparison, state.selected)
+  return (
+    <>
+      <UploadSettings
+        options={options}
+        purpose={state.purpose}
+        bookId={state.bookId}
+        onPurpose={state.setPurpose}
+        onBookId={state.setBookId}
+      />
+      <UploadActions
+        disabled={state.comparing || state.uploading}
+        uploading={state.uploading}
+        selectedCount={selectedCount}
+        onUpload={() => {
+          void state.uploadSelected()
+        }}
+      />
+    </>
   )
 }
 
@@ -153,37 +179,28 @@ export function LocalSelection({
   onItemsChanged: () => Promise<void>
 }) {
   const state = useLocalSelection(base, onItemsChanged)
-  const selectedCount = selectedCountOf(state.comparison, state.selected)
   const busy = state.comparing || state.uploading
   return (
     <section className={styles.panel} id="import-media" tabIndex={-1} data-testid="local-selection-panel">
+      {!canWrite && (
+        <div className={styles.panelHead}>
+          <h2>本机比对</h2>
+          <span className={styles.muted}>仅比对文件，不会上传。</span>
+        </div>
+      )}
       <div className={styles.importRow}>
         <LocalFilePickers
           onFiles={(files) => {
             void state.chooseFiles(files)
           }}
         />
-        <UploadSettings
-          options={options}
-          purpose={state.purpose}
-          bookId={state.bookId}
-          onPurpose={state.setPurpose}
-          onBookId={state.setBookId}
-        />
-        <UploadActions
-          canWrite={canWrite}
-          disabled={busy}
-          uploading={state.uploading}
-          selectedCount={selectedCount}
-          onUpload={() => {
-            void state.uploadSelected()
-          }}
-        />
+        {canWrite && <UploadControls state={state} options={options} />}
       </div>
       {state.comparing && <span role="status">正在比对…</span>}
       <LocalFeedback error={state.error} notice={state.notice} />
       {state.comparison ? (
         <ComparisonTable
+          canWrite={canWrite}
           comparison={state.comparison}
           options={options.categories}
           categories={state.categories}

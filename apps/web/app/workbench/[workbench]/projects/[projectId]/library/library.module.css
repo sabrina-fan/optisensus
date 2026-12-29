@@ -577,20 +577,53 @@
 }
 
 @media (max-width: 760px) {
-  .panel + .panel .fields {
+  .collection .panel {
+    padding-block: 8px;
+    gap: 8px;
+  }
+  .collection .importRow {
+    gap: 8px;
+  }
+  .collection .panel > :global(.os-form-message--success) {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  .collection .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
-  .panel + .panel .fields > :first-child {
+  .collection .filters > :first-child {
     grid-column: auto;
   }
-  .panel + .panel .field select {
+  .collection .filters .field select {
     padding-inline: 4px;
   }
 }
 
 @media (min-width: 761px) {
-  .panel + .panel .fields {
+  .collection .filters {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+
+.readTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  text-align: left;
+}
+.readTable :is(th, td) {
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--os-color-border);
+}
+.readTable :is(th, td):not(:first-child) {
+  white-space: nowrap;
+  padding-inline-start: 0.75rem;
+}
+.readTable td:first-child {
+  overflow-wrap: anywhere;
+}
+.readTable :is(td, th):last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }

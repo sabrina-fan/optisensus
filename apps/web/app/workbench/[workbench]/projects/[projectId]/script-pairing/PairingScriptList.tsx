@@ -103,13 +103,15 @@ function ScriptItem({
       <pre className={styles.preview} data-testid="pairing-script-content">
         {contentPreview(script.content)}
       </pre>
-      <ScriptRenameRow
-        script={script}
-        canWrite={canWrite}
-        busy={busy}
-        onRename={onRename}
-        onRemove={onRemove}
-      />
+      {canWrite && (
+        <ScriptRenameRow
+          script={script}
+          canWrite={canWrite}
+          busy={busy}
+          onRename={onRename}
+          onRemove={onRemove}
+        />
+      )}
     </article>
   )
 }

@@ -21,6 +21,7 @@ export type ScriptPairingModelState = {
   values: Record<string, string | boolean>
   selectProfile: (key: string) => void
   updateValue: (name: string, value: string | boolean) => void
+  inspect: () => void
   buildModel: () => ScriptSpeechModelResult
 }
 
@@ -47,7 +48,9 @@ function buildSpeechModel(
   }
 }
 
-export function useScriptPairingModel(workspaceId: string): ScriptPairingModelState {
+export function useScriptPairingModel(workspaceId: string, canWrite: boolean): ScriptPairingModelState {
+  const [inspectedWorkspace, setInspectedWorkspace] = useState<string | null>(null)
+  const enabled = canWrite || inspectedWorkspace === workspaceId
   const [capabilities, setCapabilities] = useState<ModelCapability[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -55,6 +58,7 @@ export function useScriptPairingModel(workspaceId: string): ScriptPairingModelSt
   const [values, setValues] = useState<Record<string, string | boolean>>({})
 
   useEffect(() => {
+    if (!enabled) return
     let active = true
     setLoading(true)
     setError(null)
@@ -77,7 +81,7 @@ export function useScriptPairingModel(workspaceId: string): ScriptPairingModelSt
     return () => {
       active = false
     }
-  }, [workspaceId])
+  }, [enabled, workspaceId])
 
   const selectProfile = (key: string): void => {
     setSelectedKey(key)
@@ -102,6 +106,7 @@ export function useScriptPairingModel(workspaceId: string): ScriptPairingModelSt
     values,
     selectProfile,
     updateValue,
+    inspect: () => setInspectedWorkspace(workspaceId),
     buildModel,
   }
 }

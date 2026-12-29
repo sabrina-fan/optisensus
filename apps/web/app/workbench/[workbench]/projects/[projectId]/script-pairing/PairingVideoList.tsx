@@ -57,6 +57,7 @@ function ChoiceRow({
     pending.current = null
     if (canWrite && select && document.activeElement === document.body) select.focus()
   }, [busy, canWrite])
+  if (!canWrite) return null
   const autoName = autoScriptName(video, scripts)
   return (
     <label className={styles.field}>
@@ -66,7 +67,7 @@ function ChoiceRow({
         data-testid="pairing-choice-select"
         aria-label={`文案选择 · ${video.fileName}`}
         value={choiceSelectValue(video)}
-        disabled={!canWrite || busy}
+        disabled={busy}
         onChange={(event) => {
           if (document.activeElement === event.currentTarget) pending.current = event.currentTarget
           onChoice(video.videoId, event.currentTarget.value)

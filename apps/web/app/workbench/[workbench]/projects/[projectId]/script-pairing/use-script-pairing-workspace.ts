@@ -253,10 +253,11 @@ function useScriptPairingActions({
 export function useScriptPairingWorkspace(
   workspaceId: string,
   projectId: string,
+  canWrite: boolean,
 ): ScriptPairingWorkspaceState {
   const base = `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/cy/projects/${encodeURIComponent(projectId)}/script-pairings`
   const { board, setBoard, loading, loadError } = useScriptPairingBoard(base)
-  const model = useScriptPairingModel(workspaceId)
+  const model = useScriptPairingModel(workspaceId, canWrite)
   const runner = useScriptPairingRunner({ base, setBoard })
   const uploads = useScriptPairingUploads({
     base,

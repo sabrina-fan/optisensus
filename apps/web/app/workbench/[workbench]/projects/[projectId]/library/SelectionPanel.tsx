@@ -124,33 +124,6 @@ function SelectionFeedback({ error, notice }: { error: string; notice: string })
   return null
 }
 
-function SelectionActionRow({
-  canWrite,
-  disabled,
-  preparing,
-  onPrepare,
-}: {
-  canWrite: boolean
-  disabled: boolean
-  preparing: boolean
-  onPrepare: () => void
-}) {
-  return (
-    <div className={styles.actions}>
-      <ActionButton
-        label="准备选镜"
-        variant="primary"
-        testId="selection-prepare"
-        busy={preparing}
-        busyLabel="正在计算选镜方案…"
-        disabled={!canWrite || disabled}
-        onClick={onPrepare}
-      />
-      {canWrite ? null : <span className={styles.muted}>当前为只读权限，仅可查看素材。</span>}
-    </div>
-  )
-}
-
 function JobList({
   jobs,
   items,
@@ -168,6 +141,7 @@ function JobList({
   onCancel: (jobId: string) => void
   onClear: () => void
 }) {
+  if (!jobs.length && !canWrite) return null
   if (jobs.length === 0) {
     return (
       <p className={styles.panelNote} data-testid="selection-jobs-empty">
@@ -218,22 +192,27 @@ export function SelectionPanel({
   function patch(next: Partial<SelectionFormState>): void {
     controller.setForm((previous) => ({ ...previous, ...next }))
   }
-  return (
-    <section className={styles.panel} id="auto-select" tabIndex={-1} data-testid="selection-panel">
-      <SelectionHeader />
-      <CyBundlePicker workspaceId={workspaceId} kind="cy-guide" />
+  const fields = (
+    <>
       <SelectionConfigFields bookField={bookField} form={controller.form} options={options} onPatch={patch} />
       <SelectionTimingFields form={controller.form} matched={matched} onPatch={patch} />
-      <SelectionSceneEditor scenes={controller.scenes} onChange={controller.setScenes} />
-      <SelectionFeedback error={controller.error} notice={controller.notice} />
-      <SelectionActionRow
-        canWrite={canWrite}
-        disabled={busy}
-        preparing={controller.preparing}
-        onPrepare={() => {
-          void controller.runPrepare()
-        }}
-      />
+    </>
+  )
+  return (
+    <section className={styles.panel} id="auto-select" tabIndex={-1} data-testid="selection-panel">
+      {canWrite ? <SelectionHeader /> : <h2>选镜资料</h2>}
+      <CyBundlePicker workspaceId={workspaceId} kind="cy-guide" />
+      {canWrite ? (
+        <>
+          {fields}
+          <SelectionActions controller={controller} disabled={busy} />
+        </>
+      ) : (
+        <details className={styles.panelNote}>
+          <summary>查看选镜范围和数量</summary>
+          {fields}
+        </details>
+      )}
       <JobList
         jobs={controller.jobs}
         items={items}
@@ -248,5 +227,31 @@ export function SelectionPanel({
         onClear={controller.clearFinished}
       />
     </section>
+  )
+}
+
+function SelectionActions({
+  controller,
+  disabled,
+}: {
+  controller: ReturnType<typeof useSelectionController>
+  disabled: boolean
+}) {
+  return (
+    <>
+      <SelectionSceneEditor scenes={controller.scenes} onChange={controller.setScenes} />
+      <SelectionFeedback error={controller.error} notice={controller.notice} />
+      <div className={styles.actions}>
+        <ActionButton
+          label="准备选镜"
+          variant="primary"
+          testId="selection-prepare"
+          busy={controller.preparing}
+          busyLabel="正在计算选镜方案…"
+          disabled={disabled}
+          onClick={() => void controller.runPrepare()}
+        />
+      </div>
+    </>
   )
 }

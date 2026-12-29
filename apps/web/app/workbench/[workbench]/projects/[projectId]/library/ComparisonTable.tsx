@@ -128,42 +128,33 @@ function ComparisonRow({ file, options, categories, selected, disabled, onToggle
   )
 }
 
-function ComparisonRows(props: {
-  comparison: LibraryComparison
-  options: readonly LibraryOption[]
-  categories: Readonly<Record<string, string>>
-  selected: ReadonlySet<string>
-  disabled: boolean
-  onToggle: (path: string) => void
-  onCategory: (path: string, value: string) => void
-}) {
-  const { comparison, options, categories, selected, disabled, onToggle, onCategory } = props
+type ComparisonProps = Omit<RowProps, 'file'> & { comparison: LibraryComparison; canWrite: boolean }
+function ComparisonRows({ comparison, canWrite, ...row }: ComparisonProps) {
   return (
     <div className={styles.tableWrap}>
-      <table className={styles.table}>
+      <table className={canWrite ? styles.table : styles.readTable}>
         <thead>
           <tr>
-            <th>选</th>
+            {canWrite && <th>选</th>}
             <th>本机相对路径</th>
             <th>比对</th>
             <th>大小</th>
-            <th>上传分类</th>
-            <th>说明</th>
+            {canWrite && (
+              <>
+                <th>上传分类</th>
+                <th>说明</th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody>
-          {comparison.files.map((file) => (
-            <ComparisonRow
-              key={file.relativePath}
-              file={file}
-              options={options}
-              categories={categories}
-              selected={selected}
-              disabled={disabled}
-              onToggle={onToggle}
-              onCategory={onCategory}
-            />
-          ))}
+          {comparison.files.map((file) =>
+            canWrite ? (
+              <ComparisonRow key={file.relativePath} file={file} {...row} />
+            ) : (
+              <ReadComparison key={file.relativePath} file={file} />
+            ),
+          )}
         </tbody>
       </table>
     </div>
@@ -184,15 +175,17 @@ function IgnoredRows({ comparison }: { comparison: LibraryComparison }) {
   )
 }
 
-export function ComparisonTable(props: {
-  comparison: LibraryComparison
-  options: readonly LibraryOption[]
-  categories: Readonly<Record<string, string>>
-  selected: ReadonlySet<string>
-  disabled: boolean
-  onToggle: (path: string) => void
-  onCategory: (path: string, value: string) => void
-}) {
+function ReadComparison({ file }: { file: ComparisonFileView }) {
+  const size = file.local?.size ?? file.remote?.size
+  return (
+    <tr data-testid="compare-row" data-path={file.relativePath} data-change={file.change}>
+      <td className={styles.pathCell}>{file.relativePath}</td>
+      <td>{changeLabel(file.change)}</td>
+      <td>{size === undefined ? '—' : formatBytes(size)}</td>
+    </tr>
+  )
+}
+export function ComparisonTable(props: ComparisonProps) {
   return (
     <>
       <details
