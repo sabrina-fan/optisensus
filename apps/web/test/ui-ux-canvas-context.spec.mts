@@ -165,11 +165,9 @@ test('UI-004 已保存画布修改属性尚未应用，取消离开保留输入�
   page.on('request', (req) => {
     if (req.method() === 'PUT') updates.push(req.url())
   })
-  await page
-    .getByTestId('board-node')
-    .first()
-    .getByRole('button', { name: '属性', exact: true })
-    .press('Enter')
+  const node = page.getByTestId('board-node').first()
+  await node.focus()
+  await node.getByRole('button', { name: '属性', exact: true }).press('Enter')
   const title = page.getByLabel('节点名称', { exact: true })
   await title.fill('尚未应用')
   await title.press('Control+s')
