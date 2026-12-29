@@ -68,10 +68,9 @@ function ProjectWorkspace({
             options={options}
             onBusy={setUploading}
           />
-          <div className={styles.output}>
-            <RenderPanel controller={controller} dirty={dirty} blocked={options.issues.length > 0} />
-            <ProjectPanel controller={controller} />
-          </div>
+
+          <RenderPanel controller={controller} dirty={dirty} blocked={options.issues.length > 0} />
+          <ProjectPanel controller={controller} />
         </>
       ) : null}
     </div>

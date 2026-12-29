@@ -1,5 +1,6 @@
 'use client'
 
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { VideoDub, type EditorProps } from './VideoDub.tsx'
 import { SceneNavigator } from './SceneNavigator.tsx'
 import { useState, useRef, useLayoutEffect, useCallback } from 'react'
@@ -89,6 +90,40 @@ function SceneToolbar({
   )
 }
 
+function useSceneList(active: number) {
+  const list = useRef<HTMLDivElement>(null)
+  const revealActive = useCallback(
+    (resized = false) => {
+      const container = list.current
+      const item = container?.children[active]
+      if (!container || !item) return
+      const field = document.activeElement
+      const editing = field && item.contains(field)
+      if (editing && !resized) return
+      // 换栏只滚动列表。编辑下方字段时给当前焦点留出空间。
+      const top = item.getBoundingClientRect().top
+      const bottom = editing ? field.getBoundingClientRect().bottom : top
+      container.scrollTop +=
+        Math.max(top, bottom - container.clientHeight + 6) - container.getBoundingClientRect().top
+    },
+    [active],
+  )
+  useLayoutEffect(() => {
+    const container = list.current
+    if (!container) return
+    revealActive()
+    let width = container.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (width === container.clientWidth) return
+      width = container.clientWidth
+      revealActive(true)
+    })
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [revealActive])
+  return { list, revealActive }
+}
+
 function SceneList({
   select,
   active,
@@ -102,14 +137,7 @@ function SceneList({
   select: (index: number) => void
   active: number
 }) {
-  const list = useRef<HTMLDivElement>(null)
-  const revealActive = useCallback(() => {
-    const container = list.current
-    const item = container?.children[active]
-    if (!container || !item || item.contains(document.activeElement)) return
-    container.scrollTop += item.getBoundingClientRect().top - container.getBoundingClientRect().top
-  }, [active])
-  useLayoutEffect(revealActive, [revealActive])
+  const { list, revealActive } = useSceneList(active)
   function navigate(index: number) {
     if (index === active) revealActive()
     else select(index)
@@ -210,18 +238,19 @@ function isReadOnlyExample({ canWrite, state }: PopostWorkspaceController) {
   return !canWrite && !state.detail && !state.transfer
 }
 
-export function SceneEditorPanel(props: EditorProps) {
+function SceneTools({
+  active,
+  select,
+  ...props
+}: EditorProps & { active: number; select: (index: number) => void }) {
   const { controller, options } = props
   const state = controller.state
   const disabled = state.busy || !controller.canWrite
   const spec = state.draft.spec
   const dub = spec.dub
   const badReference = invalidReference(dub)
-  const [selected, select] = useState(0)
-  const active = Math.min(selected, spec.scenes.length - 1)
   return (
-    <section className={styles.panel} data-testid="popost-editor-panel">
-      <SceneProof example={isReadOnlyExample(controller)} spec={spec} index={active} select={select} />
+    <>
       <div className={styles.edit}>
         <EditorHead controller={controller} workspace={props.scope.workspaceId} onLoad={() => select(0)} />
         <EditorNameField controller={controller} disabled={disabled} />
@@ -265,6 +294,25 @@ export function SceneEditorPanel(props: EditorProps) {
           {spec.voice.enabled ? '已开启，无上传配音的镜头按授权音色合成' : '未开启，无上传配音的镜头静音'}
         </p>
       </div>
+    </>
+  )
+}
+
+export function SceneEditorPanel(props: EditorProps) {
+  const { controller } = props
+  const spec = controller.state.draft.spec
+  const [selected, select] = useState(0)
+  const active = Math.min(selected, spec.scenes.length - 1)
+  const tools = {
+    label: '场景编辑工具',
+    placement: 'after' as const,
+    children: <SceneTools {...props} select={select} active={active} />,
+  }
+  return (
+    <section className={styles.editor} data-testid="popost-editor-panel">
+      <WorkspaceLayout variant="editor" label="当前场景" tools={tools}>
+        <SceneProof example={isReadOnlyExample(controller)} spec={spec} index={active} select={select} />
+      </WorkspaceLayout>
     </section>
   )
 }

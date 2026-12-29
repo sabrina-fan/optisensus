@@ -1,26 +1,24 @@
 .page {
-  margin-top: 22px;
+  margin-top: 16px;
   overflow-wrap: anywhere;
   display: grid;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
 .topGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  gap: 16px;
+  gap: 28px;
   align-items: start;
 }
 
 .panel {
-  padding: 18px 20px;
+  padding: 18px 0;
   display: grid;
   gap: 14px;
   min-width: 0;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md, 12px);
-  background: var(--os-color-surface-raised);
+  border-top: 1px solid var(--os-color-border);
 }
 
 .panelHead {
@@ -35,6 +33,8 @@
   min-width: 0;
 }
 
+.editor h2,
+.editor h3,
 .panel h2,
 .panel h3 {
   margin: 0 0 6px;
@@ -43,6 +43,7 @@
   overflow-wrap: anywhere;
 }
 
+.editor h3,
 .panel h3 {
   font-size: 15px;
 }
@@ -515,42 +516,32 @@
     transform: translateY(-3px);
   }
 }
-.page {
-  margin-top: 16px;
-  gap: 0;
+.editor {
+  --workspace-rail: 53%;
+  --workspace-gap: 22px;
+  padding-bottom: 18px;
 }
-.page .panel {
-  padding: 18px 0;
-  background: none;
-  border: 0;
-  border-top: 1px solid var(--os-color-border);
-  border-radius: 0;
-}
-.page .panel:has(> .proof) {
+.edit,
+.save,
+.proof {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(285px, 1fr);
-  gap: 16px 32px;
-  padding-top: 0;
-  border-top: 0;
-  align-items: start;
 }
 .edit {
-  display: grid;
   gap: 14px;
-  grid-area: 1/1;
 }
 .save {
-  grid-column: 1;
-  display: grid;
+  margin-top: 14px;
   gap: 8px;
 }
 .proof {
-  grid-area: 1 / 2 / 3 / 3;
-  display: grid;
   gap: 10px;
-  align-self: start;
-  position: sticky;
-  top: 78px;
+}
+@container workspace (width > 940px) {
+  .editor section:has(> .proof) {
+    position: sticky;
+    top: calc(var(--os-topbar-height) + 12px);
+    max-height: calc(100dvh - var(--os-topbar-height) - 24px);
+  }
 }
 .proof .sceneHead {
   font-size: 13px;
@@ -665,19 +656,11 @@
 .page .engineBlocked {
   color: var(--os-color-warning);
 }
-.page .topGrid {
-  gap: 28px;
-}
-@media (max-width: 760px) {
-  .page .panel:has(> .proof) {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
+@container workspace (width <= 940px) {
+  .page .sceneList {
+    max-height: min(44dvh, 17.5rem);
   }
   .proof {
-    position: static;
-    align-self: stretch;
     gap: 6px;
   }
   .stage {
@@ -685,12 +668,13 @@
     min-height: 0;
   }
   .sheet {
-    height: 172px;
+    height: clamp(138px, 17dvh, 172px);
+    min-height: 0;
     max-width: 100%;
     padding: 12px;
     gap: 6px;
     width: auto;
-    max-height: 172px;
+
     aspect-ratio: auto;
     justify-self: stretch;
   }
@@ -700,6 +684,8 @@
   .copy p {
     margin-bottom: 0;
   }
+}
+@media (max-width: 760px) {
   .edit .buttonRow button,
   .proof .smallButton,
   .edit .smallButton,
@@ -718,9 +704,15 @@
     padding-inline: 7px;
     font-size: 12px;
   }
-  .page .sceneList {
-    max-height: 420px;
+  .sceneToolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
   }
+  .sceneToolbar button {
+    grid-area: 1 / 2 / 3;
+  }
+
   .page .fieldGrid {
     gap: 8px;
   }

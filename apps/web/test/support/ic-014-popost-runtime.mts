@@ -28,7 +28,10 @@ import {
 export const IC014_EMAIL = 'web-ic-014-owner@example.test'
 const IC014_MEMBER_EMAIL = 'web-ic-014-member@example.test'
 export const IC014_VIEWER_EMAIL = 'web-ic-014-viewer@example.test'
-export const IC014_EVIDENCE_DIR = resolve(root, '.scratch/delivery/evidence/ic-014')
+export const IC014_EVIDENCE_DIR = resolve(
+  root,
+  process.env.IC014_EVIDENCE_DIR ?? '.scratch/delivery/evidence/ic-014',
+)
 
 const IC014_APPROVAL = JSON.stringify({
   'internal-popost': {
