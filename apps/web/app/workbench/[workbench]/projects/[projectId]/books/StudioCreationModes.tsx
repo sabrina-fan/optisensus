@@ -1,6 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import type { StudioBookDetail } from '../../../../../../lib/book-studio-client.ts'
+import { NativeStyleSample } from './NativeStyleSample.tsx'
+import { StyleCover, StyleFilm, useCovers, bookFilms } from './StyleCover.tsx'
+import { useState, useMemo, useId } from 'react'
 
 import type { CreationCatalog, CreationModeId } from '../../../../../../lib/book-studio-creation-client.ts'
 import { BillingCard, ModelSummary } from './StudioCreationBilling.tsx'
@@ -17,49 +20,60 @@ export function ModeTabs({
   disabled: boolean
   onChoose: (mode: CreationModeId) => void
 }) {
+  const hint = useId()
   return (
-    <div className={styles.creationModes} data-testid="creation-modes">
-      {catalog.modes.map((entry) => {
-        const active = entry.id === mode
-        return (
-          <button
-            key={entry.id}
-            type="button"
-            className={`${styles.creationMode} ${active ? styles.creationModeActive : ''}`}
-            data-testid={`creation-mode-${entry.id}`}
-            data-active={String(active)}
-            title={entry.description}
-            aria-pressed={active}
-            disabled={disabled}
-            onClick={() => onChoose(entry.id)}
-          >
-            <strong>{entry.label}</strong>
-          </button>
-        )
-      })}
-    </div>
+    <>
+      <div className={styles.creationModes} data-testid="creation-modes">
+        {catalog.modes.map((entry) => {
+          const active = entry.id === mode
+          return (
+            <button
+              key={entry.id}
+              type="button"
+              className={styles.creationMode}
+              data-testid={`creation-mode-${entry.id}`}
+              data-active={String(active)}
+              title={entry.description}
+              aria-describedby={active ? hint : undefined}
+              aria-pressed={active}
+              disabled={disabled}
+              onClick={() => onChoose(entry.id)}
+            >
+              <strong>{entry.label}</strong>
+            </button>
+          )
+        })}
+      </div>
+      <p id={hint} role="status" data-testid="creation-mode-hint" className={styles.hint}>
+        {catalog.modes.find((item) => item.id === mode)?.description}
+      </p>
+    </>
   )
 }
 
 function StyleOption({
   style,
-  checked,
+  position,
+  children,
   disabled,
   onToggle,
 }: {
   style: CreationCatalog['styles'][number]
-  checked: boolean
+  position: number
+  children: React.ReactNode
   disabled: boolean
   onToggle: (styleId: string) => void
 }) {
   return (
     <label
-      className={`${styles.styleOption} ${checked ? styles.styleOptionActive : ''}`}
+      className={styles.styleOption}
       data-testid={`creation-style-${style.id}`}
-      data-selected={String(checked)}
+      data-selected={String(position > 0)}
     >
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={() => onToggle(style.id)} />
+      <input type="checkbox" checked={position > 0} disabled={disabled} onChange={() => onToggle(style.id)} />
+      {children}
       <span>
+        {position > 0 && <small>第 {position} 款</small>}
         <strong title={style.id}>
           {style.id.startsWith('CY-') ? style.name : style.id + ' ' + style.name}
         </strong>
@@ -146,19 +160,76 @@ function StyleFilters({ filters, total }: { filters: ReturnType<typeof useStyleF
   )
 }
 
-export function StylePicker({
-  catalog,
-  selected,
-  disabled,
-  onToggle,
-  onToggleAll,
-}: {
+type StylePickerProps = {
   catalog: CreationCatalog
+  workspaceId: string
+  book: StudioBookDetail
   selected: string[]
   disabled: boolean
   onToggle: (styleId: string) => void
   onToggleAll: () => void
-}) {
+}
+
+function StyleList({
+  book,
+  workspaceId,
+  catalog,
+  selected,
+  disabled,
+  onToggle,
+  visible,
+}: Omit<StylePickerProps, 'onToggleAll'> & { visible: CreationCatalog['styles'] }) {
+  const covers = useCovers(workspaceId, catalog)
+  const films = useMemo(() => bookFilms(book), [book])
+  return (
+    <div className={styles.styleGrid}>
+      {visible.map((style) => {
+        const position = selected.indexOf(style.id) + 1
+        const row = covers?.get(style.id)
+        const film = films.get(style.id)
+        return (
+          <div key={style.id} className={styles.choice}>
+            <StyleOption
+              style={style}
+              position={position}
+              disabled={disabled || (selected.length >= catalog.maxStyles && !position)}
+              onToggle={onToggle}
+            >
+              {row?.mediaCount && row.title === style.name ? (
+                <StyleCover workspaceId={workspaceId} style={style} row={row} />
+              ) : (
+                <NativeStyleSample style={style} />
+              )}
+            </StyleOption>
+            {film && <StyleFilm key={film.id} film={film} style={style} />}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function SelectionOrder({ selected, catalog, disabled, onToggle }: StylePickerProps) {
+  return (
+    <ol className={styles.selectionOrder} aria-label="风格选择顺序">
+      {selected.map((id, index) => (
+        <li key={id}>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onToggle(id)}
+            aria-label={'取消第 ' + (index + 1) + ' 款 ' + id}
+          >
+            {index + 1}. {catalog.styles.find((s) => s.id === id)?.name ?? id} ×
+          </button>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+export function StylePicker(props: StylePickerProps) {
+  const { catalog, selected, disabled, onToggleAll } = props
   const filters = useStyleFilters(catalog)
   const limit = Math.min(catalog.styles.length, catalog.maxStyles)
   const allSelected = limit > 0 && selected.length === limit
@@ -180,24 +251,9 @@ export function StylePicker({
           {allSelected ? '清空已选' : `选择目录前 ${limit} 款`}
         </button>
       </div>
-      <p className={styles.hint}>可在视觉参考中套用随包风格，已授权的风格按本地版式排版。</p>
       <StyleFilters filters={filters} total={catalog.styles.length} />
-      {selected.length > 0 ? (
-        <p className={styles.hint}>
-          选择顺序为 {selected.map((id) => catalog.styles.find((s) => s.id === id)?.name ?? id).join(' → ')}
-        </p>
-      ) : null}
-      <div className={styles.styleGrid}>
-        {filters.visible.map((style) => (
-          <StyleOption
-            key={style.id}
-            style={style}
-            checked={selected.includes(style.id)}
-            disabled={disabled || (selected.length >= catalog.maxStyles && !selected.includes(style.id))}
-            onToggle={onToggle}
-          />
-        ))}
-      </div>
+      {selected.length > 0 ? <SelectionOrder {...props} /> : null}
+      <StyleList {...props} visible={filters.visible} />
     </div>
   )
 }
@@ -337,41 +393,5 @@ export function FreeSummary({ catalog, profileKey }: { catalog: CreationCatalog;
         自由创作提交后先进入待确认状态，不会立即调用模型或渲染；只有核对模型与计费条件并勾选确认后才在一次性沙箱中执行。
       </p>
     </div>
-  )
-}
-
-export function ModeHint({ mode }: { mode: CreationModeId }) {
-  if (mode === 'smart') {
-    return (
-      <p className={styles.hint} data-testid="creation-mode-hint">
-        智能匹配按图书内容与风格图鉴评分选择一款风格，规则可复现并保留原始请求。
-      </p>
-    )
-  }
-  if (mode === 'random') {
-    return (
-      <p className={styles.hint} data-testid="creation-mode-hint">
-        全库随机在整个风格图鉴中抽取一款，随机种子与原始请求可复现。
-      </p>
-    )
-  }
-  if (mode === 'pick') {
-    return (
-      <p className={styles.hint} data-testid="creation-mode-hint">
-        指定风格单条从所选集合匹配一款；批量按选择顺序轮换。
-      </p>
-    )
-  }
-  if (mode === 'follow') {
-    return (
-      <p className={styles.hint} data-testid="creation-mode-hint">
-        爆款延续只选择本书历史成片，沿用版式与切镜节奏，换新配音与新素材。
-      </p>
-    )
-  }
-  return (
-    <p className={styles.hint} data-testid="creation-mode-hint">
-      自由创作展示模型与计费条件，用户确认后才执行；只允许白名单 AST 纯片段。
-    </p>
   )
 }

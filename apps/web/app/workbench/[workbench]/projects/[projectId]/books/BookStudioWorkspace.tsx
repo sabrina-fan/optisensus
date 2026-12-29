@@ -91,6 +91,7 @@ function BookStudioContent({ base, canWrite, scope }: ContentProps) {
             run={run}
           />
           <StudioCreationPanel
+            workspaceId={scope.workspaceId}
             base={base}
             book={shelf.book}
             draft={form.draft}
