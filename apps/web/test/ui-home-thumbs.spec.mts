@@ -1,10 +1,14 @@
 import { checkHomeScreens } from './support/ui-home-screens.mts'
 import { canvasFixtureDocument } from '../../api/test/support/canvas-http-fixture.mts'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
   inviteMember,
+  createSessionAccount,
+  createWorkspace,
+  grantEntitlement,
+  listProjects,
   createProject,
   acceptInvitation,
   permissionApiRequest,
@@ -66,6 +70,34 @@ async function deliver(path: string, cookie: string, bytes: Buffer, kind: string
   expect(response.body.archive).toMatchObject({ status: 'complete' })
 }
 
+test.describe('UI-UX-ALL 首页触控与键盘', () => {
+  test.use({ hasTouch: true })
+  test('三台新建操作可辨认，触控打开后 Esc 回到对应按钮', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
+    const home = page.getByTestId('workbench-page')
+    await expect(home.getByText('加载预览')).toHaveCount(0)
+    await expect(home.getByText('正在读取画布…')).toHaveCount(0)
+    const studios = home.getByTestId('workbench-link')
+    await expect(studios).toHaveCount(3)
+    const names = ['无限画布', 'CY·Studio', '即梦工作台']
+    for (const [i, studio] of (await studios.all()).entries()) {
+      const create = studio.getByRole('button')
+      const manage = studio.getByRole('link', { name: '成员管理' })
+      for (const control of [create, manage]) {
+        const box = (await control.boundingBox())!
+        expect.soft(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+        await expect.soft(control).toHaveAccessibleDescription(new RegExp(names[i]!), { timeout: 700 })
+      }
+      await create.tap()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toContainText(names[i]!)
+      await page.keyboard.press('Escape')
+      await expect(create).toBeFocused()
+    }
+  })
+})
+
 test('UI-UX-ALL 最近三幅画布只读一次几何，直接重开选中作品', async ({ page }) => {
   const space = data.workspaces.multi
   const path = '/v1/workbench/workspaces/' + space + '/workbenches/ic/canvases'
@@ -104,6 +136,10 @@ test('UI-UX-ALL 最近三幅画布只读一次几何，直接重开选中作品'
   }
   await expect(page.getByText('加载预览')).toHaveCount(0)
   await checkHomeScreens(page, 'layout', async () => {
+    const dates = page.getByTestId('project-list').locator('time')
+    expect(await dates.evaluateAll((items) => items.map((item) => item.getClientRects().length))).toEqual([
+      1, 1, 1,
+    ])
     await expect(links.last()).toBeInViewport({ ratio: 0.9 })
     expect((await links.first().locator('svg').boundingBox())!.width).toBeGreaterThanOrEqual(90)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -234,3 +270,90 @@ test('窄屏卡片进入视口才取最新合格成品，排除草稿和其他�
   await expect(row).toBeInViewport()
   expect(requests.filter((url) => url.includes(data.projects.jm.id))).toHaveLength(1)
 })
+
+test('UI-UX-ALL 空态重试、字体回退、连续点击和撤权后的入口', async ({ page }) => {
+  const { apiBase, webBase } = services
+  const user = await createSessionAccount(apiBase, 'home-type@example.test', '合成创作者')
+  const space = await createWorkspace(apiBase, user.email, '北岸剪辑 Studio 2026')
+  await grantEntitlement(apiBase, user.cookie, space, 'ic')
+  await page.setViewportSize({ width: 390, height: 844 })
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    '**/api/ic/canvas/' + space + '/canvases',
+    async (route) => {
+      await gate
+      await route.fulfill({ status: 503, json: {} })
+    },
+    { times: 1 },
+  )
+  const home = page.getByTestId('workbench-page')
+  const shot = (state: string) => captureState(page, state)
+  try {
+    await loginBrowserAccount(page, webBase, user.email)
+    await expect(home.getByRole('status')).toContainText('正在读取画布')
+    await shot('loading')
+  } finally {
+    release()
+  }
+  await expect(home.getByRole('button', { name: '重试' })).toBeVisible()
+  await shot('error')
+  expect
+    .soft((await home.getByRole('button', { name: '重试' }).boundingBox())!.height)
+    .toBeGreaterThanOrEqual(44)
+  await home.getByRole('button', { name: '重试' }).press('Enter')
+  await expect(home.getByText('暂无画布')).toBeVisible()
+  await expect(home.getByTestId('project-empty')).toBeVisible()
+  await shot('empty')
+  const name = await createLongWorkflow(page, space, user.cookie)
+  await page.goBack()
+  await expect(home.getByTestId('project-item')).toHaveText(name)
+  await page.addStyleTag({
+    content: '[data-testid="workbench-page"] * {font-family: "Missing UI Font", sans-serif !important}',
+  })
+  await expect(home.getByText('加载预览')).toHaveCount(0)
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await shot('fallback')
+  await revokeEntitlement(apiBase, user.cookie, space, 'ic')
+  await page.reload()
+  await expect(page.getByTestId('workspace-empty')).toBeVisible()
+  await expect(home.getByTestId('workbench-link')).toHaveCount(0)
+  await expect(home.getByText(name)).toHaveCount(0)
+  await shot('revoked')
+})
+
+async function createLongWorkflow(page: Page, space: string, cookie: string) {
+  const { apiBase } = services
+  const name = '片头 24fps / ' + 'WestCoast'.repeat(18)
+  await page.getByRole('button', { name: '新建图片工作流' }).click()
+  await page.getByRole('textbox', { name: '项目名称' }).fill(name)
+  const writes: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/workbenches/ic/projects')) writes.push(r.url())
+  })
+  await page.getByRole('button', { name: '创建并打开' }).dblclick()
+  await expect(page).toHaveURL(/image-workflows/u)
+  expect(writes).toHaveLength(1)
+  expect((await listProjects(apiBase, cookie, space, 'ic')).projects).toHaveLength(1)
+  return name
+}
+
+async function captureState(page: Page, state: string) {
+  const path = '../../.cache/ux-home-1229/impeccable/after/' + state
+  if (state === 'fallback') {
+    await page.screenshot({ path: path + '.png', fullPage: true })
+    return
+  }
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.screenshot({ path: path + '-' + width + '-' + colorScheme + '.png' })
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import {
   roleLabel,
   permissionLabel,
@@ -17,6 +18,9 @@ export function StudioTools({ workspace, entry }: { workspace: WorkspaceEntry; e
   const { workbench, canWrite } = entry
   const workspaceId = workspace.id
   const query = encodeURIComponent(workspaceId)
+  const target = { workspaceId, workspaceName: workspace.name, workbench }
+  const studioId = useId()
+  const describedBy = 'space-' + workspaceId + ' ' + studioId
   return (
     <div
       className={styles.tools}
@@ -27,7 +31,7 @@ export function StudioTools({ workspace, entry }: { workspace: WorkspaceEntry; e
       <a className={styles.destination} href={`/workbench/${workbench}?workspaceId=${query}`}>
         <StudioMark kind={workbench} />
         <span className={styles.studioInfo}>
-          <strong>{workbenchNames[workbench]}</strong>
+          <strong id={studioId}>{workbenchNames[workbench]}</strong>
           <span
             className={entry.label === workbench.toUpperCase() + ' 工作台' ? styles.hidden : undefined}
             data-testid="workbench-link-label"
@@ -42,7 +46,6 @@ export function StudioTools({ workspace, entry }: { workspace: WorkspaceEntry; e
             {studioPermission(entry)}
           </span>
         </span>
-        <span aria-hidden="true">↗</span>
       </a>
       <div className={styles.actions}>
         {entry.canManageMembers && (
@@ -50,6 +53,7 @@ export function StudioTools({ workspace, entry }: { workspace: WorkspaceEntry; e
             className="os-button os-button--ghost"
             title="成员管理"
             aria-label="成员管理"
+            aria-describedby={describedBy}
             href={'/admin/roles?space=' + query + '&only=' + workbench}
           >
             <MembersIcon />
@@ -61,9 +65,7 @@ export function StudioTools({ workspace, entry }: { workspace: WorkspaceEntry; e
               画布库
             </a>
           )}
-          {canWrite && (
-            <NewProject workspaceId={workspaceId} workspaceName={workspace.name} workbench={workbench} />
-          )}
+          {canWrite && <NewProject {...target} describedBy={describedBy} />}
         </div>
       </div>
     </div>
