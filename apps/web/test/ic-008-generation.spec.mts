@@ -237,3 +237,23 @@ test('IC-008 预检尺寸冲突或非法时不创建订单', async ({ page }) =>
   }
   expect(blocked).toEqual([])
 })
+
+test('IC-008 一次选择项目素材，保留参考角色和分项计数，不触发计费', async ({ page }) => {
+  const { checks, quotes, posts, blocked } = await setup(page)
+  const quick = page.getByRole('combobox', { name: '从项目素材添加' })
+  await expect(quick).toBeVisible()
+  await quick.selectOption('a0')
+  await quick.selectOption('a1')
+  const rows = page.getByTestId('video-reference-row')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toHaveAttribute('data-role', 'reference')
+  await expect(rows.last()).toHaveAttribute('data-role', 'video_reference')
+  await expect(rows.last()).toHaveAttribute('data-asset-id', 'a1')
+  await expect(page.getByTestId('video-reference-section')).toContainText('图片 1 · 视频 1 · 音频 0')
+  await expect(quick).toBeDisabled()
+  await page.getByTestId('video-reference-remove').last().click()
+  await expect(quick).toBeEnabled()
+  await page.getByTestId('video-reference-role').selectOption('first_frame')
+  await expect(quick).toBeDisabled()
+  expect([...checks, ...quotes, ...posts, ...blocked]).toEqual([])
+})

@@ -1,5 +1,6 @@
 'use client'
 
+import { ProjectReferences } from './ProjectReferences.tsx'
 import { CameraFields } from '../../../../../ic-004/panorama-lab/CameraFields.tsx'
 import type { ModelParameterField } from '../../../../../../lib/model-settings-model.ts'
 import type {
@@ -232,11 +233,18 @@ function ReferenceSection({
           className={styles.ghostButton}
           data-testid="video-reference-add"
           disabled={disabled || !canAdd}
-          onClick={callbacks.addReference}
+          onClick={() => callbacks.addReference()}
         >
           添加参考输入
         </button>
       </div>
+      <ProjectReferences
+        assets={assets}
+        policy={policy}
+        references={draft.references}
+        disabled={disabled || !canAdd}
+        onAdd={callbacks.addReference}
+      />
       <ReferenceRows
         policy={policy}
         draft={draft}

@@ -60,8 +60,8 @@ export function useVideoForm(catalog: VideoCatalog, session: VideoSession): Vide
     (value: number) => setDraft((current) => draftWithCount(current, value)),
     [setDraft],
   )
-  const addReference = useCallback(
-    () => setDraft((current) => draftWithAddedReference(current, selectedPolicy)),
+  const addReference = useCallback<VideoWorkspaceController['addReference']>(
+    (choice) => setDraft((current) => draftWithAddedReference(current, selectedPolicy, choice)),
     [selectedPolicy, setDraft],
   )
   const setReferenceRole = useCallback(

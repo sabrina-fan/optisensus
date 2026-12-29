@@ -1,3 +1,4 @@
+import type { ProjectReference } from './video-workspace-types.ts'
 import { initialVideoDraft, nextVideoReferenceDraft } from '../../../../../../lib/video-generation-model.ts'
 import type {
   VideoFormDraft,
@@ -46,13 +47,18 @@ export function draftWithCount(current: VideoFormDraft | null, value: number): V
 export function draftWithAddedReference(
   current: VideoFormDraft | null,
   policy: VideoModelPolicy | undefined,
+  choice?: ProjectReference,
 ): VideoFormDraft | null {
   if (current === null || policy === undefined) return current
   if (policy.roles.length === 0 || current.references.length >= policy.maxReferences) return current
+  if (choice && !policy.roles.includes(choice.role)) return current
   const id = `ref-${globalThis.crypto.randomUUID()}`
   return {
     ...current,
-    references: [...current.references, nextVideoReferenceDraft(policy, current.references, id)],
+    references: [
+      ...current.references,
+      choice ? { ...choice, id } : nextVideoReferenceDraft(policy, current.references, id),
+    ],
   }
 }
 
