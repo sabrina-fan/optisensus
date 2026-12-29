@@ -2,7 +2,8 @@
 
 import { ActionButton } from '@optisensus/ui'
 import type { WorkflowSample } from '../../../../../../lib/workflow-types.ts'
-import styles from './workflows.module.css'
+import styles from './SamplePanel.module.css'
+import sharedStyles from './workflows.module.css'
 
 type SampleStep = WorkflowSample['definition']['steps'][number]
 
@@ -100,7 +101,7 @@ function SampleAccess({ canWrite, canCreate }: { canWrite: boolean; canCreate: b
         </p>
       )}
       {!canWrite ? (
-        <p className={styles.readonlyNote} data-testid="workflow-readonly-note">
+        <p className={sharedStyles.readonlyNote} data-testid="workflow-readonly-note">
           当前为只读成员：可以查看样例与运行状态，不能创建、推进、审批或恢复运行。
         </p>
       ) : null}
@@ -129,15 +130,15 @@ export function SamplePanel({
     <section
       id="workflow-sample"
       tabIndex={-1}
-      className={styles.panel}
+      className={sharedStyles.panel}
       data-testid="workflow-sample"
       data-kind={sample.kind}
     >
-      <div className={styles.panelHead}>
+      <div className={sharedStyles.panelHead}>
         <div>
           <h2 data-testid="workflow-sample-title">{sample.title}</h2>
         </div>
-        <span className={styles.kindBadge} data-testid="workflow-sample-kind">
+        <span className={sharedStyles.kindBadge} data-testid="workflow-sample-kind">
           {sample.definition.steps.length} 步
         </span>
       </div>
@@ -164,17 +165,17 @@ export function SamplePanel({
 
 function SampleDefinition({ sample }: { sample: WorkflowSample }) {
   return (
-    <details className={styles.definition}>
+    <details className={sharedStyles.definition}>
       <summary>编排与依赖</summary>
 
-      <p className={styles.panelNote}>{sample.description}</p>
+      <p className={sharedStyles.panelNote}>{sample.description}</p>
       <DefinitionSteps steps={sample.definition.steps} />
       <details>
         <summary>字段与动作标识</summary>
-        <p className={styles.panelNote}>{sample.label} · 样例编排</p>
-        <p className={styles.panelNote}>输入字段 · {inputSummary(sample) || '无'}</p>
+        <p className={sharedStyles.panelNote}>{sample.label} · 样例编排</p>
+        <p className={sharedStyles.panelNote}>输入字段 · {inputSummary(sample) || '无'}</p>
         {sample.definition.steps.map((step) => (
-          <p key={step.id} className={styles.panelNote}>
+          <p key={step.id} className={sharedStyles.panelNote}>
             {step.title} · {step.id} · {step.action}
           </p>
         ))}

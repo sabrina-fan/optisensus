@@ -1,0 +1,101 @@
+.empty {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.empty h2 {
+  font-size: 16px;
+  margin: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.runIdLine {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+
+.runIdLine details {
+  min-width: 0;
+  flex: 1 1 150px;
+}
+
+.runIdLine summary {
+  cursor: pointer;
+  color: var(--os-color-accent);
+  font-weight: 600;
+  min-height: 26px;
+}
+
+.runIdLine input {
+  width: 100%;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-surface);
+  color: inherit;
+  font: 13px var(--os-font-mono);
+  padding: 8px;
+}
+
+.failureBanner,
+.successBanner,
+.gateBanner,
+.waitingBanner {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--os-radius-sm);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.failureBanner {
+  border: 1px solid var(--os-color-danger-border);
+  background: var(--os-color-danger-bg);
+  color: var(--os-color-danger);
+}
+
+.successBanner {
+  border: 1px solid var(--os-color-success-border);
+  background: var(--os-color-success-bg);
+  color: var(--os-color-success);
+}
+
+.gateBanner {
+  border: 1px solid var(--os-color-warning-border);
+  background: var(--os-color-warning-bg);
+  color: var(--os-color-warning);
+}
+
+.waitingBanner {
+  border: 1px solid var(--os-color-info-border);
+  background: var(--os-color-info-bg);
+  color: var(--os-color-info);
+}
+
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.progressChip {
+  font-size: 12px;
+}
+
+.progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--os-color-success);
+}

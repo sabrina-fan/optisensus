@@ -3,9 +3,12 @@
 import { useEffect, useRef } from 'react'
 import { ActionButton } from '@optisensus/ui'
 import type { WorkflowRun, WorkflowStep } from '../../../../../../lib/workflow-types.ts'
-import styles from './workflows.module.css'
+import styles from './RunPanel.module.css'
 import { StepCard } from './StepCard.tsx'
+import stepStyles from './StepCard.module.css'
+import { WorkflowStatusPill } from './WorkflowStatusPill.tsx'
 import { progressItems, runStatusLabel, timeText } from './workflow-format.ts'
+import sharedStyles from './workflows.module.css'
 
 function recoveryHint(steps: WorkflowStep[]) {
   const codes = new Set(
@@ -26,7 +29,11 @@ function recoveryHint(steps: WorkflowStep[]) {
 function RunBanners({ run }: { run: WorkflowRun }) {
   if (run.status === 'failed') {
     return (
-      <div className={styles.failureBanner} data-testid="workflow-failure-banner" role="status">
+      <div
+        className={`${styles.failureBanner} ${sharedStyles.reveal}`}
+        data-testid="workflow-failure-banner"
+        role="status"
+      >
         <strong>
           下一步 · 检查「{run.steps.find((step) => step.status === 'failed')?.title ?? '失败步骤'}」
         </strong>
@@ -36,7 +43,11 @@ function RunBanners({ run }: { run: WorkflowRun }) {
   }
   if (run.status === 'succeeded') {
     return (
-      <div className={styles.successBanner} data-testid="workflow-success-banner" role="status">
+      <div
+        className={`${styles.successBanner} ${sharedStyles.reveal}`}
+        data-testid="workflow-success-banner"
+        role="status"
+      >
         <strong>运行已完成</strong>
         <span>
           全部 {run.progress.total} 个步骤成功，完成于 {timeText(run.completedAt)}。
@@ -46,7 +57,11 @@ function RunBanners({ run }: { run: WorkflowRun }) {
   }
   if (run.status === 'waiting_confirmation') {
     return (
-      <div className={styles.gateBanner} data-testid="workflow-gate-banner" role="status">
+      <div
+        className={`${styles.gateBanner} ${sharedStyles.reveal}`}
+        data-testid="workflow-gate-banner"
+        role="status"
+      >
         <strong>
           下一步 · {run.steps.find((step) => step.status === 'waiting_confirmation')?.title ?? '等待人工确认'}
         </strong>
@@ -55,7 +70,11 @@ function RunBanners({ run }: { run: WorkflowRun }) {
     )
   }
   return (
-    <div className={styles.waitingBanner} data-testid="workflow-waiting-banner" role="status">
+    <div
+      className={`${styles.waitingBanner} ${sharedStyles.reveal}`}
+      data-testid="workflow-waiting-banner"
+      role="status"
+    >
       <strong>下一步 · 等待任务完成</strong>
       <span>任务完成后，点击「刷新推进」查看结果并启动下一步。</span>
     </div>
@@ -123,14 +142,16 @@ function RunToolbar({
           onClick={onResume}
         />
       ) : null}
-      {!canWrite ? <span className={styles.readonlyInline}>只读成员不可推进、恢复或审批运行</span> : null}
+      {!canWrite ? (
+        <span className={sharedStyles.readonlyInline}>只读成员不可推进、恢复或审批运行</span>
+      ) : null}
     </div>
   )
 }
 
 function RunHeader({ run }: { run: WorkflowRun }) {
   return (
-    <div className={styles.panelHead}>
+    <div className={sharedStyles.panelHead}>
       <div>
         <h2>{run.name}</h2>
         <div className={styles.runIdLine}>
@@ -147,13 +168,11 @@ function RunHeader({ run }: { run: WorkflowRun }) {
           </details>
         </div>
       </div>
-      <span
-        className={`${styles.statusPill} ${styles[`status_${run.status}`]}`}
-        data-testid="workflow-run-status"
-        data-status={run.status}
-      >
-        {runStatusLabel(run.status)}
-      </span>
+      <WorkflowStatusPill
+        status={run.status}
+        label={runStatusLabel(run.status)}
+        testId="workflow-run-status"
+      />
     </div>
   )
 }
@@ -171,7 +190,7 @@ export function RunSteps({
 }) {
   const names = new Map(steps.map((step) => [step.stepId, step.title]))
   return (
-    <ol className={styles.steps} data-testid="workflow-steps">
+    <ol className={stepStyles.steps} data-testid="workflow-steps">
       {steps.map((step) => (
         <StepCard
           key={step.stepId}
@@ -192,7 +211,7 @@ function EmptyRun({ canCreate, canWrite }: { canCreate: boolean; canWrite: boole
   return (
     <section id="workflow-current" tabIndex={-1} className={styles.empty} data-testid="workflow-run-empty">
       <h2>当前运行</h2>
-      <p className={styles.panelNote}>
+      <p className={sharedStyles.panelNote}>
         还没有运行记录。
         {!canWrite
           ? '工作流启动后，可在这里查看进度。'
@@ -231,7 +250,7 @@ export function RunPanel({
   if (!run) return <EmptyRun canCreate={canCreate} canWrite={canWrite} />
   return (
     <section
-      className={styles.panel}
+      className={sharedStyles.panel}
       id="workflow-current"
       ref={panel}
       tabIndex={-1}

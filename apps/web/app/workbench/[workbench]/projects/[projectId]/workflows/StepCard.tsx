@@ -3,8 +3,10 @@
 import { useId, useRef } from 'react'
 import { ActionButton } from '@optisensus/ui'
 import type { StepAttempt, WorkflowStep } from '../../../../../../lib/workflow-types.ts'
-import styles from './workflows.module.css'
+import styles from './StepCard.module.css'
+import { WorkflowStatusPill, workflowStatusClass } from './WorkflowStatusPill.tsx'
 import { errorText, outputSummary, stepStatusLabel, timeText } from './workflow-format.ts'
+import sharedStyles from './workflows.module.css'
 
 type DecideHandler = (decision: 'approve' | 'reject') => void
 
@@ -118,8 +120,8 @@ function StepDetails({ step }: { step: WorkflowStep }) {
       >
         步骤详情{step.attempt > 0 ? ` · ${step.attempt} 次尝试` : ''}
       </button>
-      <dialog ref={dialog} aria-labelledby={title} className={styles.dialog}>
-        <div className={styles.panelHead}>
+      <dialog ref={dialog} aria-labelledby={title} className={`${styles.dialog} ${sharedStyles.reveal}`}>
+        <div className={sharedStyles.panelHead}>
           <h2 id={title}>{step.title}</h2>
           <button
             type="button"
@@ -146,13 +148,11 @@ function StepHeader({ step, dependencies }: { step: WorkflowStep; dependencies: 
           {step.type === 'confirm' ? '人工确认' : '执行任务'} · 依赖 {dependencies || '无'}
         </small>
       </div>
-      <span
-        className={`${styles.statusPill} ${styles[`status_${step.status}`]}`}
-        data-testid={`workflow-step-status-${step.stepId}`}
-        data-status={step.status}
-      >
-        {stepStatusLabel(step.status)}
-      </span>
+      <WorkflowStatusPill
+        status={step.status}
+        label={stepStatusLabel(step.status)}
+        testId={`workflow-step-status-${step.stepId}`}
+      />
     </div>
   )
 }
@@ -170,9 +170,10 @@ export function StepCard({
   busy: string | null
   onDecide: DecideHandler
 }) {
+  const statusClass = workflowStatusClass(step.status)
   return (
     <li
-      className={styles.stepCard}
+      className={statusClass ? `${styles.stepCard} ${statusClass}` : styles.stepCard}
       id={'workflow-step-' + step.stepId}
       tabIndex={-1}
       data-testid={`workflow-step-${step.stepId}`}
