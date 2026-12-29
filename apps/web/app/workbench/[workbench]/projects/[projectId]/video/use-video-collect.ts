@@ -158,7 +158,7 @@ function useAutoCollect(session: VideoSession, catalog: VideoCatalog, store: Vid
   const { reloadAssets } = catalog
   const { beginTaskRequest, replaceTask, tasks, tasksLoaded } = store
   useEffect(() => {
-    if (!tasksLoaded) return
+    if (session.suspended || !tasksLoaded) return
     const pending = pollingVideoTasks(tasks)
     if (pending.length === 0) return
     const controller = new AbortController()
@@ -192,6 +192,7 @@ function useAutoCollect(session: VideoSession, catalog: VideoCatalog, store: Vid
     setNotice,
     tasks,
     tasksLoaded,
+    session.suspended,
     workbench,
     workspaceId,
   ])

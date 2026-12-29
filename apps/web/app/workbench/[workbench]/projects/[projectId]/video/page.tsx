@@ -61,6 +61,7 @@ export default async function VideoPage({ params, searchParams }: ProjectPagePro
       workspaceId={detail.workspace.id}
       workbench={detail.workbench}
       entitlementId={detail.entitlementId}
+      role={detail.role}
       projectId={project.id}
       canWrite={project.canWrite}
     >

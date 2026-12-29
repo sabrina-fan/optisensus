@@ -211,11 +211,14 @@ async function executeSubmission(
   if (prepared.kind !== 'ready') return prepared
   input.setFormErrors([])
   input.session.setNotice(null)
+  const approval = input.session.approvalSignal(signal)
   try {
-    const confirmation = await confirmSubmission(input, prepared.prepared, signal)
+    const confirmation = await confirmSubmission(input, prepared.prepared, approval)
+    throwIfAborted(approval)
     if (!input.session.isCurrent(input.session.actionScope)) return { kind: 'idle' }
     return await dispatchSubmission(input, prepared.prepared, confirmation, signal)
   } catch (caught) {
+    if (approval.aborted) return { kind: 'idle' }
     return submissionFailure(caught, signal, null, null)
   }
 }
@@ -263,6 +266,7 @@ export function useVideoSubmit(
   const ic = useIcGenerationPrompt(session.workbench === 'ic' ? session.workspaceId : '', 'video')
   const system = session.workbench === 'ic' ? ic : { ...ic, value: '', verify: async () => {} }
   const wire = wirePreview(draft, selectedPolicy, system)
+  if (session.suspended) wire.ready = false
   const input: SubmitContext = {
     session,
     addTask: store.addTask,
