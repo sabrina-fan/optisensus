@@ -39,6 +39,16 @@ import {
   verifySucceededJob,
   verifyVideoDownload,
 } from './support/ic-016-depth-assertions.mts'
+import { captureClientActionLayouts } from './support/client-action-lifecycle-evidence.mts'
+
+async function applyTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
+  await page.evaluate((nextTheme) => {
+    window.localStorage.setItem('optisensus.theme', nextTheme)
+    document.documentElement.dataset.theme = nextTheme
+    document.documentElement.style.colorScheme = nextTheme
+  }, theme)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+}
 
 let runtime: DepthRuntime
 
@@ -383,5 +393,10 @@ test('复刻页异步深度：完整轨迹、相机运动、视频下载且不�
   await verifyVideoDownload(page, job)
   expect(await canvasVersionMap(runtime)).toEqual(versionsBefore)
   await captureScreenshot(page, '08-remake-async-success.png')
+  await captureClientActionLayouts(page, {
+    targetTestId: 'remake-depth-job-panel',
+    filenamePrefix: 'remake-depth-job-panel',
+    applyTheme,
+  })
   expect(blocked).toEqual([])
 })
