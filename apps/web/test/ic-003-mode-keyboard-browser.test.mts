@@ -90,3 +90,60 @@ test(
     }
   },
 )
+
+test('媒体六种模式在变宽与换肤时保留焦点、选区和本机预览', { timeout: 90000 }, async () => {
+  const active = activeHarness()
+  const { page, context, blocked } = await active.openPage()
+  try {
+    await waitAttr(page, 'video-panel', 'ready', 'true')
+    await waitAttr(page, 'waveform-panel', 'state', 'ready')
+    await switchMode(page, 'video')
+    const preview = page.getByTestId('video-preview')
+    const original = await preview.elementHandle()
+    await page.getByTestId('video-start-input').fill('0.50')
+    await page.getByTestId('video-end-input').fill('1.50')
+    const modes = {
+      graph: '节点与连线',
+      waveform: '音频波形试听',
+      mask: '蒙版画布',
+      audio: '音频选区裁剪',
+      video: '视频选区裁剪',
+      timing: '时间轴对照',
+    } as const
+    for (const [key, label] of Object.entries(modes)) {
+      const tab = page.getByTestId('media-mode-' + key)
+      await tab.click()
+      const panel = page.getByTestId('media-panel-' + key)
+      assert.equal(await panel.getByRole('region', { name: label, exact: true }).isVisible(), true, label)
+      await captureMode(page, key)
+      assert.equal(await tab.evaluate((el) => el === document.activeElement), true)
+    }
+    assert.equal(await preview.evaluate((el, previous) => el === previous, original), true)
+    assert.equal(await attr(page, 'timing-panel', 'start'), '0.50')
+    assert.equal(await attr(page, 'timing-panel', 'end'), '1.50')
+    assert.deepEqual(blocked, [])
+  } finally {
+    await context.close()
+  }
+})
+async function captureMode(page: Page, mode: string) {
+  const active = activeHarness()
+  for (const width of [390, 820, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({
+        colorScheme,
+        reducedMotion: colorScheme === 'dark' ? 'reduce' : 'no-preference',
+      })
+      await page.waitForFunction((theme) => document.documentElement.dataset.theme === theme, colorScheme, {
+        timeout: 3000,
+      })
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.screenshot({
+        path: active.screenshotPath(mode + '-' + width + '-' + colorScheme + '.png'),
+        animations: 'disabled',
+      })
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, mode)
+    }
+  }
+}

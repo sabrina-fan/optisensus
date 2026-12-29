@@ -1,5 +1,5 @@
 .lab {
-  composes: root from "../../lab-warm.module.css";
+  composes: root from '../../lab-warm.module.css';
 }
 
 .lab [hidden] {
@@ -25,7 +25,7 @@
 
 .title {
   margin: 0;
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC", "Noto Serif SC", serif;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Songti SC', 'Noto Serif SC', serif;
   font-size: 30px;
   font-weight: 600;
   line-height: 1.15;
@@ -653,14 +653,6 @@
   border-radius: var(--os-radius-sm);
 }
 
-.videoWorkspace {
-  display: grid;
-  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
-  gap: 16px 24px;
-  align-items: start;
-  margin-top: 10px;
-}
-
 .videoStage {
   display: grid;
   gap: 8px;
@@ -725,14 +717,6 @@
 
 .subtitleList li::marker {
   color: var(--os-color-text-muted);
-}
-
-.timingLayout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
-  gap: 16px 24px;
-  align-items: start;
-  margin-top: 10px;
 }
 
 .timingMetrics {
@@ -831,18 +815,12 @@
   }
 
   .columns,
-  .videoWorkspace,
-  .maskLayout,
-  .timingLayout {
+  .maskLayout {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .columns {
     gap: 18px;
-  }
-
-  .videoWorkspace {
-    gap: 12px;
   }
 
   .videoStage {
