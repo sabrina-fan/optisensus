@@ -185,6 +185,20 @@ export async function loadWorkbenchAccess(
   workbenchValue: string,
   workspaceIdValue: string | undefined,
 ): Promise<WorkbenchDetailResult> {
+  const result = await loadWorkbenchContext(baseUrl, cookie, workbenchValue, workspaceIdValue)
+  return result.kind === 'data' ? { kind: 'data', data: result.data } : result
+}
+
+type WorkbenchContextResult =
+  | Exclude<WorkbenchDetailResult, { kind: 'data' }>
+  | { kind: 'data'; data: WorkbenchDetail; workspaces: WorkspaceEntry[]; selected: WorkspaceEntry }
+
+export async function loadWorkbenchContext(
+  baseUrl: string,
+  cookie: string,
+  workbenchValue: string,
+  workspaceIdValue: string | undefined,
+): Promise<WorkbenchContextResult> {
   if (!isWorkbenchKind(workbenchValue)) return { kind: 'denied' }
   const listed = await loadWorkspaceList(baseUrl, cookie)
   if (listed.kind !== 'data') return listed
@@ -198,5 +212,7 @@ export async function loadWorkbenchAccess(
   if (outcome.failed) return { kind: 'unavailable', message: unavailableMessage }
   if (outcome.status === 403 || outcome.status === 400) return { kind: 'denied' }
   const detail = outcome.status === 200 ? parseWorkbenchDetail(outcome.payload) : undefined
-  return detail ? { kind: 'data', data: detail } : { kind: 'unavailable', message: genericUnavailable }
+  return detail
+    ? { kind: 'data', data: detail, workspaces: listed.data, selected }
+    : { kind: 'unavailable', message: genericUnavailable }
 }

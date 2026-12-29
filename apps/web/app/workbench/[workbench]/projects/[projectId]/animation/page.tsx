@@ -1,13 +1,12 @@
 import { CyProjectHeader } from '../../../../cy-start/CyProjectHeader.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
-import { cookies } from 'next/headers.js'
-import { redirect } from 'next/navigation.js'
-import { readSessionCookie, resolveBusinessApiBase } from '../../../../../../lib/api-base.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
-import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
-import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
-import type { WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
+import {
+  loadProjectPage,
+  type ProjectPageContext,
+  type ProjectPageProps,
+} from '../../../../../../lib/project-page-access.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { AnimationWorkspace } from './AnimationWorkspace.tsx'
 import styles from '../../../../cy-start/entry.module.css'
@@ -20,61 +19,11 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic'
 
-type PageProps = {
-  params: Promise<{ workbench: string; projectId: string }>
-  searchParams: Promise<{ workspaceId?: string | string[] }>
-}
-
-type LoadedAnimationPage =
-  | { kind: 'redirect'; to: string }
-  | { kind: 'unavailable'; message: string }
-  | { kind: 'denied' }
-  | {
-      kind: 'ready'
-      detail: WorkbenchDetail
-      project: { id: string; name: string; canWrite: boolean }
-      navigation: ReturnType<typeof buildShellNavigation>
-    }
-
-function queryString(value: string | string[] | undefined): string | undefined {
-  return typeof value === 'string' ? value : undefined
-}
-
-async function resolveAnimationPage(
-  params: { workbench: string; projectId: string },
-  query: { workspaceId?: string | string[] },
-): Promise<LoadedAnimationPage> {
-  const cookie = readSessionCookie(await cookies())
-  if (!cookie) return { kind: 'redirect', to: '/login' }
-  const baseUrl = resolveBusinessApiBase()
-  if (!baseUrl) return { kind: 'unavailable', message: '业务服务配置错误，请稍后重试' }
-  const access = await loadWorkbenchAccess(baseUrl, cookie, params.workbench, queryString(query.workspaceId))
-  if (access.kind === 'redirect' || access.kind === 'unavailable' || access.kind === 'denied') {
-    return access
-  }
-  if (access.data.workbench !== 'cy') return { kind: 'denied' }
-  const project = access.data.projects.find((entry) => entry.id === params.projectId)
-  if (!project) return { kind: 'denied' }
-  const listed = await loadWorkspaceList(baseUrl, cookie)
-  if (listed.kind === 'redirect') return listed
-  const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
-  return {
-    kind: 'ready',
-    detail: access.data,
-    project: { id: project.id, name: project.name, canWrite: project.canWrite },
-    navigation,
-  }
-}
-
-export default async function AnimationPage({ params, searchParams }: PageProps) {
-  const loaded = await resolveAnimationPage(await params, await searchParams)
-  if (loaded.kind === 'redirect') {
-    redirect(loaded.to)
-    return null
-  }
+export default async function AnimationPage({ params, searchParams }: ProjectPageProps) {
+  const loaded = await loadProjectPage(await params, (await searchParams).workspaceId, 'cy')
   if (loaded.kind === 'denied') return <AnimationDenied />
   if (loaded.kind === 'unavailable') return <AnimationUnavailable message={loaded.message} />
-  return <AnimationPageView detail={loaded.detail} project={loaded.project} navigation={loaded.navigation} />
+  return <AnimationPageView {...loaded.context} />
 }
 
 function AnimationDenied() {
@@ -111,17 +60,9 @@ function AnimationUnavailable({ message }: { message: string }) {
   )
 }
 
-function AnimationPageView({
-  detail,
-  project,
-  navigation,
-}: {
-  detail: WorkbenchDetail
-  project: { id: string; name: string; canWrite: boolean }
-  navigation: ReturnType<typeof buildShellNavigation>
-}) {
+function AnimationPageView({ detail, project, navigation, activeKey }: ProjectPageContext) {
   return (
-    <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}>
+    <WorkbenchShell navigation={navigation} activeKey={activeKey}>
       <section
         className={styles.entry}
         data-testid="animation-page"
