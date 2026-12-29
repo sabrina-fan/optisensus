@@ -105,7 +105,7 @@ function RuleCards() {
 
 export function SandboxPolicySection() {
   return (
-    <section id="sandbox" className={styles.panel} data-testid="render-sandbox-section">
+    <section tabIndex={-1} id="sandbox" className={styles.panel} data-testid="render-sandbox-section">
       <div className={styles.panelHeader}>
         <div>
           <h2>无网无凭据 Linux 沙箱策略与清理边界</h2>

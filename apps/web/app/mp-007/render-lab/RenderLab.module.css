@@ -38,9 +38,8 @@
   text-underline-offset: 4px;
 }
 .workbench {
-  display: grid;
-  grid-template-columns: minmax(210px, 24%) minmax(0, 1fr);
-  gap: clamp(16px, 3vw, 48px);
+  --workspace-rail: clamp(210px, 24%, 320px);
+  --workspace-gap: clamp(16px, 3vw, 48px);
   margin-block: 24px;
 }
 .scenarioGrid {
@@ -120,6 +119,10 @@
   margin-top: 26px;
   scroll-margin-top: 8px;
 }
+.panel:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 4px;
+}
 .panel h2 {
   font-size: 1.125rem;
 }
@@ -176,9 +179,18 @@
 .diagnosticList li {
   margin-bottom: 8px;
 }
+@container workspace (max-width: 940px) {
+  .scenarioGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .workbench .result {
+    border-inline-start: 0;
+    border-top: 1px solid var(--os-color-border);
+    padding: 16px 0 0;
+  }
+}
 @media (max-width: 720px) {
   .workbench {
-    grid-template-columns: minmax(0, 1fr);
     margin-top: 10px;
   }
   .scenarioGrid {
@@ -187,11 +199,6 @@
   .scenarioGrid button {
     font-size: 0.8125rem;
     padding: 6px 8px;
-  }
-  .workbench .result {
-    border-inline-start: 0;
-    border-top: 1px solid var(--os-color-border);
-    padding: 16px 0 0;
   }
   .output {
     gap: 10px 20px;

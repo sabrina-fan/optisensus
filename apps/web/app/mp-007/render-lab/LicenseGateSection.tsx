@@ -74,7 +74,7 @@ export function LicenseGateSection({ approvals, injected, onToggle }: LicenseGat
   const remotionRuntime = remotion?.runtime.executable ?? false
   const remotionCode = remotion?.blockedCode ?? 'none'
   return (
-    <section id="license" className={styles.panel} data-testid="render-license-section">
+    <section tabIndex={-1} id="license" className={styles.panel} data-testid="render-license-section">
       <div className={styles.panelHeader}>
         <div>
           <h2>引擎许可门禁与可注入批准配置</h2>

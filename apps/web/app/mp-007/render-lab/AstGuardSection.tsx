@@ -70,7 +70,7 @@ export function AstGuardSection() {
     if (sample !== undefined) applySource(sample.source)
   }
   return (
-    <section id="ast" className={styles.panel} data-testid="render-ast-section">
+    <section tabIndex={-1} id="ast" className={styles.panel} data-testid="render-ast-section">
       <div className={styles.panelHeader}>
         <div>
           <h2>片段 AST / 路径 / 外联白名单拒绝</h2>
