@@ -7,6 +7,7 @@ import { usePreviewAssets } from './use-preview-assets.ts'
 import styles from './preview.module.css'
 import { PreviewControls, PreviewMappingPanel, PreviewSource } from './PreviewControlsPanel.tsx'
 import { PreviewCleanupPanel, PreviewLeasePanel } from './PreviewLeaseCleanupPanels.tsx'
+import { OriginalMedia } from './OriginalMedia.tsx'
 import { PreviewPlayer } from './PreviewPlayerPanel.tsx'
 import { usePreviewWorkspace } from './use-preview-workspace.ts'
 
@@ -53,7 +54,7 @@ function PreviewNotice({
     )
   return (
     <div className={styles.empty} data-testid="preview-empty">
-      <p>{versionId ? '此页为只读，可核对原片和版本。' : '项目中暂无可预览的视频。'}</p>
+      <p>{versionId ? '暂时无法读取该素材。' : '项目中暂无可预览的视频。'}</p>
       <LibraryLink canWrite={canWrite} />
     </div>
   )
@@ -90,9 +91,7 @@ function PreviewSession({
         ) : (
           <PreviewNotice state={state} canWrite={canWrite} versionId={versionId} />
         )}
-        <p className={styles.guarantee} data-testid="preview-export-guarantee">
-          正式导出只读取原版本，代理仅用于浏览器预览。
-        </p>
+        <ExportNote />
       </div>
       {versionId && (canWrite || state.preview) && <PreviewSidePanels state={state} canWrite={canWrite} />}
     </>
@@ -147,6 +146,7 @@ export function PreviewWorkspace({
     initialAssetId,
     initialVersionId,
   )
+  const selected = assets.find((asset) => asset.id === assetId)
   return (
     <div className={styles.page} data-testid="preview-workspace">
       {loadError && (
@@ -156,14 +156,36 @@ export function PreviewWorkspace({
       )}
       <div className={styles.layout}>
         <PreviewSource assets={assets} assetId={assetId} versionId={versionId} onSelect={selectAsset} />
-        <PreviewSession
-          key={JSON.stringify([base, assetId, versionId])}
-          base={base}
-          canWrite={canWrite}
-          assetId={assetId}
-          versionId={versionId}
-        />
+        {!canWrite && selected && versionId ? (
+          <div className={styles.stage} data-testid="preview-status" data-state="idle">
+            <OriginalMedia
+              key={JSON.stringify([base, assetId, versionId])}
+              base={base}
+              asset={selected}
+              versionId={versionId}
+            >
+              <LibraryLink canWrite={false} />
+            </OriginalMedia>
+            <ExportNote />
+          </div>
+        ) : (
+          <PreviewSession
+            key={JSON.stringify([base, assetId, versionId])}
+            base={base}
+            canWrite={canWrite}
+            assetId={assetId}
+            versionId={versionId}
+          />
+        )}
       </div>
     </div>
+  )
+}
+
+function ExportNote() {
+  return (
+    <p className={styles.guarantee} data-testid="preview-export-guarantee">
+      正式导出只读取原版本，代理仅用于浏览器预览。
+    </p>
   )
 }

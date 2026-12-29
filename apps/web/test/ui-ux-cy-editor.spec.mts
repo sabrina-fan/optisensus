@@ -1,4 +1,4 @@
-import { checkEmptyViewer } from './support/ui-ux-cy-viewer.mts'
+import { checkEmptyViewer, checkOriginal } from './support/ui-ux-cy-viewer.mts'
 import { checkInterrupt } from './support/ui-005-evidence.mts'
 import { startDeliveryWebServices } from './support/editor-delivery-web-services.mts'
 import {
@@ -340,6 +340,7 @@ async function checkViewer(page: Page, s: EditorWebServices, editor: string) {
   await expect(page.getByTestId('preview-asset-select')).toBeEnabled()
   for (const id of ['preview-ensure', 'preview-cleanup']) await expect(page.getByTestId(id)).toHaveCount(0)
   await capture(page, 'viewer-preview')
+  await checkOriginal(page, s, capture)
   await checkEmptyViewer(page, editor.replace(s.projectId, blank.id), capture)
 }
 

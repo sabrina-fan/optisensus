@@ -36,7 +36,9 @@ export function PreviewSource({
         </select>
       </label>
       <details className={styles.note} data-testid="preview-version-info">
-        <summary>{current && current.versionId === versionId ? current.fileName : '素材版本'} </summary>
+        <summary>
+          素材版本{current && current.versionId === versionId ? ' · ' + current.fileName : ''}
+        </summary>
         <span>{versionId || '无可用版本'}</span>
       </details>
     </div>
