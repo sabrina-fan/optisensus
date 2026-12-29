@@ -1,4 +1,5 @@
 'use client'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { VideoOrderHistory } from '../../../../../../lib/VideoOrderHistory.tsx'
 
 import { useEffect, useRef } from 'react'
@@ -80,6 +81,15 @@ export function Studio(project: Project) {
   const state = useStudio(project)
   usePastedVideo(project.canWrite, state.requestSource)
   const locked = state.busy || state.taskPending || Boolean(state.pendingReplace) || !project.canWrite
+  const tools = {
+    label: '参考片与素材',
+    children: (
+      <div className={styles.source}>
+        <HypitPreview state={state} project={project} disabled={locked} />
+        <SourcePanel state={state} disabled={locked} canWrite={project.canWrite} />
+      </div>
+    ),
+  }
   return (
     <div className={styles.studio}>
       <p role="status" className={styles.status}>
@@ -88,17 +98,15 @@ export function Studio(project: Project) {
       <ReplacementConfirm state={state} />
       <AnalysisProgress state={state} />
       <fieldset className={styles.studioFields} disabled={locked}>
-        <div className={styles.source}>
-          <HypitPreview state={state} project={project} disabled={locked} />
-          <SourcePanel state={state} disabled={locked} canWrite={project.canWrite} />
-        </div>
-        <AnalysisPanel state={state} />
-        {state.draft.plan ? (
-          <>
-            <PlanPanel state={state} />
-            <GenerationPanel state={state} />
-          </>
-        ) : null}
+        <WorkspaceLayout variant="editor" label="复刻分析与生成" tools={tools}>
+          <AnalysisPanel state={state} />
+          {state.draft.plan ? (
+            <>
+              <PlanPanel state={state} />
+              <GenerationPanel state={state} />
+            </>
+          ) : null}
+        </WorkspaceLayout>
       </fieldset>
       {state.draft.plan ? <GenerationActions state={state} canWrite={project.canWrite} /> : null}
       {project.canWrite && (
