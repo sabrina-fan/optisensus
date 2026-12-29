@@ -180,8 +180,7 @@
 }
 
 .videoList,
-.scriptList,
-.draftList {
+.scriptList {
   display: grid;
   gap: 12px;
 }
@@ -205,12 +204,6 @@
 .fileName {
   font-size: 14px;
   font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.mono {
-  font-family: var(--os-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 12px;
   overflow-wrap: anywhere;
 }
 

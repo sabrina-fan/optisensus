@@ -265,10 +265,6 @@
   gap: 10px;
 }
 
-.message {
-  margin: 0;
-}
-
 .itemGrid {
   display: grid;
   gap: 8px;
@@ -375,8 +371,7 @@
   background: var(--os-color-success-bg);
 }
 
-.statusCancelled,
-.statusExpired {
+.statusCancelled {
   color: var(--os-color-text-muted);
   background: var(--os-color-surface-muted);
 }
