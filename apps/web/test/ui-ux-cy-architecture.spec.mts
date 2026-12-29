@@ -1,3 +1,5 @@
+import { startAnimationWebServices } from './support/animation-web-services.mts'
+import { openAnimation, createSnapshotOne } from './support/cy-003-animation-flow.mts'
 import { expect, test, type Page, type Locator } from '@playwright/test'
 import { studioPdf } from '../../api/test/support/book-studio-fixture.mts'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -172,6 +174,54 @@ test('CY-001 逐帧定位后进入交付并返回不导出、不重置播放头'
       await expect(slider).toHaveValue('58')
       await expect(page.getByTestId('editor-preview-revision')).toHaveAttribute('data-revision', '0')
     }
+    expect(changes).toEqual([])
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+test('CY-003 快照附近打开音效并返回，保留编辑值与画面', async ({ page }) => {
+  const s = await startAnimationWebServices()
+  const blocked: string[] = []
+  try {
+    await blockExternal(page, new URL(s.webBase).origin, blocked, [new URL(s.platform.url).origin])
+    await openAnimation(page, s)
+    const { digest } = await createSnapshotOne(page, s)
+    const stage = page.getByTestId('animation-snapshot-detail')
+    const frames = page.getByTestId('animation-frames')
+    await frames.fill('4')
+    const changes = writes(page)
+    const sound = page.getByTestId('cy-sound')
+    const summary = sound.locator('summary').first()
+    const recipe = page.getByTestId('animation-recipe-panel')
+    await expect.soft(recipe.locator('dl')).toHaveCount(0, { timeout: 500 })
+    await recipe.locator('summary').press('Enter')
+    await expect(recipe.locator('dl')).toBeVisible()
+    await recipe.locator('summary').press('Enter')
+    await expect.soft(recipe.locator('dl')).toHaveCount(0, { timeout: 500 })
+
+    await summary.press('Enter')
+    await expect(sound.getByRole('link', { name: '进入本项目混音' })).toBeVisible()
+    await views(page, 'sound', sound)
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
+    await expect.soft(summary).toBeFocused({ timeout: 750 })
+    await expect.soft(sound).not.toHaveAttribute('open', '', { timeout: 750 })
+    await views(page, 'stage', stage)
+    const shortcut = stage.getByRole('button', { name: '随包声音' })
+    await expect(shortcut).toBeInViewport({ ratio: 1 })
+    await shortcut.press('Enter')
+    await expect(summary).toBeFocused()
+    await expect(summary).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+    await expect(shortcut).toBeFocused()
+    await expect(sound).not.toHaveAttribute('open', '')
+    await expect.soft(page.getByTestId('animation-snapshot-timeline')).toBeInViewport({ timeout: 750 })
+    await views(page, 'return', stage)
+    await expect(frames).toHaveValue('4')
+    await expect(stage).toHaveAttribute('data-snapshot-digest', digest)
+    await expect(page.getByTestId('animation-snapshot-timeline')).toContainText('2 帧')
+    await expect(page.getByTestId('animation-snapshot-item')).toHaveCount(1)
     expect(changes).toEqual([])
     expect(blocked).toEqual([])
   } finally {

@@ -1,5 +1,6 @@
 'use client'
 
+import { TechnicalDetails } from '@optisensus/ui'
 import { formatByteSize } from '../../../../../../lib/animation-model.ts'
 import type { AnimationRecipeView } from '../../../../../../lib/animation-types.ts'
 import styles from './animation.module.css'
@@ -84,10 +85,9 @@ export function AnimationRecipePanel({ recipes }: { recipes: readonly AnimationR
               </code>
             </div>
             <p className={styles.note}>{recipe.description}</p>
-            <details>
-              <summary>查看配方与时间线限制</summary>
+            <TechnicalDetails summary="查看配方与时间线限制">
               <RecipeFacts recipe={recipe} />
-            </details>
+            </TechnicalDetails>
           </article>
         ))}
       </div>

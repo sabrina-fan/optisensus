@@ -155,7 +155,9 @@
   min-width: 0;
 }
 
-.listBlock {
+.listBlock,
+.pauseCutsBlock,
+.pauseEvidence {
   display: grid;
   gap: 10px;
   min-width: 0;
@@ -180,7 +182,8 @@
   font-size: 12.5px;
 }
 
-.rows {
+.rows,
+.pauseCuts {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -814,13 +817,6 @@
   color: var(--os-color-danger);
 }
 
-.pauseCutsBlock,
-.pauseEvidence {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-
 .pauseEvidence {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   padding: 10px 12px;
@@ -852,14 +848,6 @@
   font-size: 12px;
   line-height: 1.6;
   align-self: start;
-}
-
-.pauseCuts {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 8px;
 }
 
 .pauseCut {

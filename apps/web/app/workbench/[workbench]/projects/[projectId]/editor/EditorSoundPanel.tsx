@@ -12,18 +12,12 @@ import { EditorSoundExports } from './EditorSoundExports.tsx'
 import { EditorSoundExternal } from './EditorSoundExternal.tsx'
 import { EditorSoundPlan } from './EditorSoundPlan.tsx'
 import type { EditorSoundState } from './use-editor-sound.ts'
+import { EditorPanelHeader } from './EditorPanelHeader.tsx'
 import styles from './editor.module.css'
 
 function SoundPanelHead({ state }: { state: EditorSoundState }) {
   return (
-    <div className={styles.panelHead}>
-      <div>
-        <a href="#cut" className={styles.eyebrow}>
-          ↑ 返回剪辑台
-        </a>
-        <h2>音效与配乐</h2>
-        <p className={styles.note}>关闭动作音效仍保留口播和配乐。</p>
-      </div>
+    <EditorPanelHeader title="音效与配乐" note="关闭动作音效仍保留口播和配乐。">
       <div className={styles.headActions}>
         <button
           type="button"
@@ -35,7 +29,7 @@ function SoundPanelHead({ state }: { state: EditorSoundState }) {
           刷新
         </button>
       </div>
-    </div>
+    </EditorPanelHeader>
   )
 }
 
