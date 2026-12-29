@@ -43,6 +43,7 @@ export type TourEditorState = {
   planRows: TourPlanRow[]
   lastResult: TourLastResult | null
   setPlanField: (index: number, field: TourPlanField, value: string) => void
+  acceptSavedPlan: (task: JmTask, tour: JmTourDetail) => void
   savePlan: () => void
   optimize: () => void
 }
@@ -340,6 +341,7 @@ export function useTourState(options: TourStateOptions): TourEditorState {
         return next
       })
     },
+    acceptSavedPlan: (task, tour) => applyLoadedTour(state, tour, `${task.id}:${task.version}`),
     savePlan,
     optimize,
   }

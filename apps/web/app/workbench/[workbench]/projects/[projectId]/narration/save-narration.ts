@@ -126,8 +126,24 @@ async function updateDraft(
     try {
       return await update(saved.task.version)
     } catch (error) {
-      context.setCurrentTask(saved.task)
+      tour.acceptSavedPlan(saved.task, saved.tour)
+      restorePending(context, saved.task, payload)
       throw new Error('路线已保存，任务其他修改未保存。' + errorMessageOf(error))
     }
   })
+}
+
+// 路线已改变版本，仅恢复用户实际修改的提示词，其余段使用新路线生成的内容。
+function restorePending(context: EditorContext, task: JmTask, payload: NarrationUpdatePayload) {
+  const { segmentation, promptsState } = context
+  if (payload.segments) segmentation.applyDraft(task.id, segmentation.segmentDrafts)
+  const promptDrafts: Record<number, string> = {}
+  for (const edit of payload.prompt_edits ?? []) promptDrafts[edit.index] = edit.text
+  promptsState.applyDraftSnapshot(task.id, task.version, {
+    shootingMode: promptsState.shootingMode,
+    wardrobe: promptsState.wardrobe,
+    promptDrafts,
+  })
+  context.setCurrentTask(task)
+  context.draft.markDirty()
 }
