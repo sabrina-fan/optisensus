@@ -1,26 +1,52 @@
-import { startAnimationWebServices } from './support/animation-web-services.mts'
+import { startAnimationWebServices, type AnimationWebServices } from './support/animation-web-services.mts'
 import { openAnimation, createSnapshotOne } from './support/cy-003-animation-flow.mts'
 import { expect, test, type Page, type Locator } from '@playwright/test'
 import { studioPdf } from '../../api/test/support/book-studio-fixture.mts'
 import { blockExternal } from './support/identity-web-support.mts'
-import { openStudio, startStudioWebServices } from './support/cy-011-book-studio-flow.mts'
+import {
+  openStudio,
+  startStudioWebServices,
+  type StudioWebServices,
+} from './support/cy-011-book-studio-flow.mts'
 import { prepareDraft } from './support/cy-015-book-studio-batch-flow.mts'
-import { startEditorWebServices } from './support/editor-web-services.mts'
+import { startEditorWebServices, type EditorWebServices } from './support/editor-web-services.mts'
 import { openEditor, initializeRevisionZero, waitReadyPreview } from './support/cy-001-editor-flow.mts'
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
 
+type Services = AnimationWebServices | StudioWebServices | EditorWebServices
+
+async function withProject<T extends Services>(page: Page, service: T, check: (s: T) => Promise<void>) {
+  const blocked: string[] = []
+  try {
+    const origins =
+      'allowedOrigins' in service ? service.allowedOrigins : [new URL(service.platform.url).origin]
+    if ('simulator' in service) origins.push(new URL(service.simulator.url).origin)
+    await blockExternal(page, new URL(service.webBase).origin, blocked, origins)
+    await check(service)
+    expect(blocked).toEqual([])
+  } finally {
+    await service.close()
+  }
+}
+
+const viewports = [
+  { width: 1440, height: 960, reducedMotion: 'no-preference' },
+  { width: 820, height: 960, reducedMotion: 'no-preference' },
+  { width: 390, height: 844, reducedMotion: 'reduce' },
+] as const
+
 async function views(page: Page, name: string, anchor: Locator) {
-  for (const width of [1440, 820, 390]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
+  const theme = page.locator('html')
+  for (const { width, height, reducedMotion } of viewports) {
+    await page.setViewportSize({ width, height })
     for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme, reducedMotion: width === 390 ? 'reduce' : 'no-preference' })
-      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      await page.emulateMedia({ colorScheme, reducedMotion })
+      await expect(theme).toHaveAttribute('data-theme', colorScheme)
       await anchor.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
-      await page.screenshot({
-        path: test.info().outputPath(name + '-' + width + '-' + colorScheme + '.png'),
-        animations: 'disabled',
-      })
+      await expect.soft(anchor).toBeInViewport()
+      const path = test.info().outputPath([name, width, colorScheme].join('-') + '.png')
+      await page.screenshot({ path, animations: 'disabled' })
       expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     }
   }
@@ -98,10 +124,7 @@ async function checkBookWarnings(page: Page, title: string) {
 }
 
 test('CY-015 长书名与批量移除、清空后键盘留在队列', async ({ page }) => {
-  const s = await startStudioWebServices()
-  const blocked: string[] = []
-  try {
-    await blockExternal(page, new URL(s.webBase).origin, blocked, s.allowedOrigins)
+  await withProject(page, await startStudioWebServices(), async (s) => {
     await openStudio(page, s)
     const by = (name: string) => page.getByTestId(name)
     const book = '第七章·试读' + 'Typography2026'.repeat(5)
@@ -136,22 +159,11 @@ test('CY-015 长书名与批量移除、清空后键盘留在队列', async ({ p
     await views(page, 'cleared', by('creation-batch'))
     expect(changes).toEqual([])
     await checkBookWarnings(page, book)
-    expect(blocked).toEqual([])
-  } finally {
-    await s.close()
-  }
+  })
 })
 
 test('CY-001 逐帧定位后进入交付并返回不导出、不重置播放头', async ({ page }) => {
-  const s = await startEditorWebServices()
-  const blocked: string[] = []
-  try {
-    await blockExternal(
-      page,
-      s.webBase,
-      blocked,
-      [s.platform.url, s.simulator.url].map((url) => new URL(url).origin),
-    )
+  await withProject(page, await startEditorWebServices(), async (s) => {
     await openEditor(page, s)
     await initializeRevisionZero(page)
     await waitReadyPreview(page)
@@ -175,16 +187,10 @@ test('CY-001 逐帧定位后进入交付并返回不导出、不重置播放头'
       await expect(page.getByTestId('editor-preview-revision')).toHaveAttribute('data-revision', '0')
     }
     expect(changes).toEqual([])
-    expect(blocked).toEqual([])
-  } finally {
-    await s.close()
-  }
+  })
 })
 test('CY-003 快照附近打开音效并返回，保留编辑值与画面', async ({ page }) => {
-  const s = await startAnimationWebServices()
-  const blocked: string[] = []
-  try {
-    await blockExternal(page, new URL(s.webBase).origin, blocked, [new URL(s.platform.url).origin])
+  await withProject(page, await startAnimationWebServices(), async (s) => {
     await openAnimation(page, s)
     const { digest } = await createSnapshotOne(page, s)
     const stage = page.getByTestId('animation-snapshot-detail')
@@ -223,8 +229,5 @@ test('CY-003 快照附近打开音效并返回，保留编辑值与画面', asyn
     await expect(page.getByTestId('animation-snapshot-timeline')).toContainText('2 帧')
     await expect(page.getByTestId('animation-snapshot-item')).toHaveCount(1)
     expect(changes).toEqual([])
-    expect(blocked).toEqual([])
-  } finally {
-    await s.close()
-  }
+  })
 })
