@@ -190,7 +190,7 @@ function RunSteps({
 
 function EmptyRun({ canCreate, canWrite }: { canCreate: boolean; canWrite: boolean }) {
   return (
-    <section id="workflow-current" tabIndex={-1} className={styles.panel} data-testid="workflow-run-empty">
+    <section id="workflow-current" tabIndex={-1} className={styles.empty} data-testid="workflow-run-empty">
       <h2>当前运行</h2>
       <p className={styles.panelNote}>
         还没有运行记录。

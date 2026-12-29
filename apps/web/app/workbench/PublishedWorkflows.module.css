@@ -7,20 +7,57 @@
   gap: 10px;
 }
 .panel {
-  border: 1px solid var(--os-color-border);
-  border-radius: 14px;
-  padding: 16px;
+  container-type: inline-size;
+  font-size: 13px;
+}
+.heading,
+.heading label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.heading label {
+  flex: 1 1 220px;
+}
+.heading select {
+  flex: 1;
+  min-height: 40px;
+}
+.heading span {
+  color: var(--os-color-text-muted);
+}
+.editors {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.editors form {
+  align-content: start;
+}
+.editors button {
+  justify-self: start;
+  white-space: normal;
+  min-height: 42px;
+}
+@container (min-width: 520px) {
+  .editors:has(> form + form) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .editors:has(> form + form) textarea {
+    min-height: 180px;
+  }
 }
 .panel h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 16px;
 }
 .panel :is(select, input, textarea, pre) {
   min-width: 0;
   max-width: 100%;
-  background: var(--os-color-surface-muted);
+  background: var(--os-color-surface);
   border: 1px solid var(--os-color-border);
-  border-radius: 8px;
+  border-radius: var(--os-radius-xs);
   padding: 10px;
   color: inherit;
   overflow: auto;

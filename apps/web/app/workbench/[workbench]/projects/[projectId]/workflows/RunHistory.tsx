@@ -18,7 +18,6 @@ export function RunHistory({
       <div className={styles.panelHead}>
         <div>
           <h2>运行历史</h2>
-          <p className={styles.panelNote}>选择记录，查看当时的版本和每次尝试。</p>
         </div>
         <span className={styles.kindBadge}>{runs.length} 条</span>
       </div>
