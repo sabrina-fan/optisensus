@@ -1,10 +1,14 @@
 'use client'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { BudgetReviewPanel } from './BudgetReviewPanel.tsx'
 import { displayAccount } from '../../../lib/usage-units.ts'
 import { feeUnit, usageText, usageUnit, type UsageAmount } from '../../../lib/usage-amount.ts'
 
-import { fetchAdminUsageSummary } from '../../../lib/admin-console-client.ts'
+import { AdminUsageTotals } from './AdminUsageTotals.tsx'
+import { manager, issueOf, type Scope } from './budget-review.ts'
+import { useClientActionLifecycle } from '../../../lib/client-action-lifecycle.ts'
+import type { AdminUsagePage } from '../../../lib/admin-usage-page.ts'
+import { adminAccessDenied, fetchAdminUsageSummary } from '../../../lib/admin-console-client.ts'
 import type { UsageLedgerEntry, UsageReservation, UsageSummary } from '../../../lib/integration-types.ts'
 import amount from '../AmountTable.module.css'
 import styles from '../settings/models/SettingsPrimitives.module.css'
@@ -109,7 +113,7 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
           </tr>
         </thead>
         <tbody>
-          {entries.slice(0, 20).map((entry) => (
+          {entries.map((entry) => (
             <tr
               key={entry.id}
               data-testid="admin-usage-ledger-row"
@@ -132,11 +136,15 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
   )
 }
 
-function UsageBody({ summary }: { summary: UsageSummary }) {
-  const accounts = summary.accounts.map(displayAccount)
+function UsageBody({ summary }: { summary: AdminUsagePage }) {
+  const accounts = useMemo(() => summary.accounts.map(displayAccount), [summary.accounts])
   return (
     <>
-      <BudgetUnitTotals showCny accounts={accounts} testPrefix="admin-usage" />
+      {summary.totalsByUnit ? (
+        <AdminUsageTotals groups={summary.totalsByUnit} />
+      ) : (
+        <BudgetUnitTotals showCny accounts={accounts} testPrefix="admin-usage" />
+      )}
       <p className={styles.metaText} data-testid="admin-usage-counts">
         预算账户 {summary.counts.accounts} · 预占 {summary.counts.reservations} · 账本{' '}
         {summary.counts.ledgerEntries}
@@ -156,8 +164,47 @@ export function AdminUsageSection(props: UsageProps) {
   )
 }
 
-function visibleSummary(state: { loading: boolean; error: string | null; data: UsageSummary | undefined }) {
-  return state.loading || state.error ? undefined : state.data
+function UsageDetails({
+  initial,
+  workspaceId,
+  workbench,
+  onDenied,
+}: Scope & {
+  initial: AdminUsagePage
+  onDenied: () => void
+}) {
+  const [summary, setSummary] = useState(initial)
+  const task = useClientActionLifecycle<string, 'load', string>(workspaceId + ':' + workbench)
+  function load() {
+    void task.run({
+      execute: async (signal) => {
+        await manager({ workspaceId, workbench }, signal)
+        return fetchAdminUsageSummary(workspaceId, workbench, summary, signal)
+      },
+      onSuccess: setSummary,
+      failureOf: (error) => (issueOf(error) === 'denied' || adminAccessDenied(error) ? 'denied' : 'failed'),
+      onFailure: (error) => {
+        if (error === 'denied') onDenied()
+      },
+    })
+  }
+  return (
+    <>
+      <UsageBody summary={summary} />
+      {summary.nextCursor && (
+        <div className={styles.actions}>
+          <button type="button" className={styles.button} disabled={task.busy} onClick={load}>
+            {task.busy ? '正在加载明细…' : '加载更多明细'}
+          </button>
+          <span role="status">
+            已显示账户 {summary.accounts.length} · 预占 {summary.reservations.length} · 流水{' '}
+            {summary.ledgerEntries.length}
+          </span>
+          {task.error && <span role="alert">加载失败，请重试或刷新管理页。</span>}
+        </div>
+      )}
+    </>
+  )
 }
 
 function hasUsage({ counts }: UsageSummary) {
@@ -185,10 +232,10 @@ function ScopedUsage({ workspaceId, workbench, refreshToken }: UsageProps) {
     () =>
       workbench
         ? fetchAdminUsageSummary(workspaceId, workbench)
-        : Promise.resolve<UsageSummary | undefined>(undefined),
+        : Promise.resolve<AdminUsagePage | undefined>(undefined),
     [workspaceId, workbench, refreshToken],
   )
-  const summary = visibleSummary(state)
+  const summary = state.loading || state.error ? undefined : state.data
   if (denied)
     return (
       <p role="alert" className={styles.noticeError}>
@@ -227,7 +274,12 @@ function ScopedUsage({ workspaceId, workbench, refreshToken }: UsageProps) {
               }}
             />
           )}
-          <UsageBody summary={summary} />
+          <UsageDetails
+            initial={summary}
+            workspaceId={workspaceId}
+            workbench={workbench}
+            onDenied={() => setDenied(true)}
+          />
         </>
       ) : null}
     </section>
