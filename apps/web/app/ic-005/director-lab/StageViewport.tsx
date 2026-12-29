@@ -1,7 +1,7 @@
 'use client'
 
 import { pointerSelection } from './viewport-pick.ts'
-import { useExpandedViewport, ViewTools } from './ViewTools.tsx'
+import { Axis, useExpandedViewport, ViewTools } from './ViewTools.tsx'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { beginGesture, gesturePatch, orbitPoint, wheelPatch, type CameraGesture } from './camera-controls.ts'
 import { cameraTarget } from './camera-target.ts'
@@ -194,12 +194,13 @@ type FrameProps = {
   overview: boolean
 }
 function frameStyle(width: number, height: number) {
-  return { '--frame-aspect': width / height, '--preview-width': width + 'px' } as CSSProperties
+  return { '--frame-aspect': width / height } as CSSProperties
 }
 
 function ViewportFrame(props: FrameProps) {
   const { controller, width, height, plan, overview, thirds } = props
   const { project, runtime, setRenderError } = controller
+  const active = project.cameras.find((c) => c.id === project.activeCameraId)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const dragging = useViewportControls(canvasRef, controller)
 
@@ -243,6 +244,7 @@ function ViewportFrame(props: FrameProps) {
           title={overview ? '拖动可切到当前机位取景' : '拖动旋转 · Shift 或右键拖动平移 · 滚轮缩放'}
         />
       </div>
+      {active && <Axis camera={active} />}
       <span className={styles.frameTag} data-testid="director-stage-badge">
         {overview ? '导演台视角' : '机位取景'}
       </span>

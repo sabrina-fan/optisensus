@@ -5,6 +5,7 @@ import type { PersistentDocument } from './use-persistent-document.ts'
 import type { DirectorProject, LabDocument } from './model.ts'
 import type { PanoramaSourceContext, PanoramaPixels } from './panorama-source.ts'
 import type { RuntimeTable } from './capture.ts'
+import { writeBlocks } from './director-save.ts'
 import { errorMessage } from './capture.ts'
 import { stageShots, writeShots, type PendingShot, type ShotCount } from './staged-shots.ts'
 
@@ -89,6 +90,26 @@ export function useShotTray(options: CaptureOptions, controls: Controls) {
       setShots((prior) => prior.filter((shot) => !chosen.has(shot.id)))
       return '已写回 ' + selected.length + ' 张截图'
     })
+  function requestClose(close: () => void, blockedReason: string | null) {
+    if (controls.busy.current) return
+    if (shots.length && blockedReason !== writeBlocks[403]) {
+      if (
+        !window.confirm(`还有 ${shots.length} 张截图未写回。退出将清空暂存，已写回的图片会保留。确认退出？`)
+      )
+        return
+    }
+    close()
+    // 独立实验室关闭舞台后仍保留控制器。画布则由外层处理未保存确认和卸载。
+    if (!persistent.documentRef.current.directorId) setShots([])
+  }
   const remove = (id?: string) => setShots((prior) => (id ? prior.filter((s) => s.id !== id) : []))
-  return { shots, write, stage, remove, canCancel: !!current.current, cancel: () => current.current?.abort() }
+  return {
+    shots,
+    requestClose,
+    write,
+    stage,
+    remove,
+    canCancel: !!current.current,
+    cancel: () => current.current?.abort(),
+  }
 }

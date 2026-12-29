@@ -1,5 +1,5 @@
 .lab {
-  composes: root from "../../lab-warm.module.css";
+  composes: root from '../../lab-warm.module.css';
 }
 
 .header {
@@ -159,8 +159,6 @@
 .primaryButton,
 .secondaryButton,
 .dangerButton,
-.captureButton,
-.fileButton,
 .tab,
 .tabActive,
 .fileButton {
@@ -182,12 +180,12 @@
 .primaryButton {
   margin-top: 8px;
   color: var(--os-color-on-accent);
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
+  background: var(--os-color-accent);
+  border: 1px solid var(--os-color-accent);
 }
 
 .primaryButton:hover {
-  background: var(--os-color-surface-muted);
+  background: var(--os-color-accent-hover);
 }
 
 .secondaryButton {
@@ -203,7 +201,6 @@
 .secondaryButton[aria-disabled='true'],
 .secondaryButton:disabled,
 .dangerButton:disabled,
-.captureButton:disabled,
 .fileButton:has(input:disabled) {
   cursor: not-allowed;
   opacity: 0.55;
@@ -308,56 +305,6 @@
   color: var(--os-color-accent-soft-text);
 }
 
-.overlay::backdrop {
-  background: rgba(7, 13, 24, 0.74);
-}
-.overlay[open] {
-  box-sizing: border-box;
-  margin: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  border: none;
-  overscroll-behavior: contain;
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 20px 14px 32px;
-  overflow-y: auto;
-  background: transparent;
-}
-
-.dialog {
-  width: min(1240px, 100%);
-  box-sizing: border-box;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--os-color-accent-soft-text);
-  padding: 16px 18px 20px;
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 12px;
-  box-shadow: 0 18px 48px rgba(3, 9, 20, 0.38);
-}
-
-.dialogHeader {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 16px;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.dialogTitle {
-  margin: 0;
-  font-size: 20px;
-}
-
 .dialogActions {
   display: flex;
   flex-wrap: wrap;
@@ -371,82 +318,59 @@
   color: var(--os-color-accent-soft-text);
 }
 
-.stageLayout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(330px, 1fr);
-  gap: 14px;
-  align-items: start;
-}
-
-.stageMain,
-.stageSide {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
 .viewportPanel {
-  padding: 10px;
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 10px;
+  grid-area: preview;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  position: relative;
+  background: #0a101b;
+  min-height: 0;
+  min-width: 0;
+  color: #eff6ff;
 }
-
-.viewportBar {
+.viewportBar,
+.viewTools {
   display: flex;
-  flex-wrap: wrap;
+  gap: 8px;
   justify-content: space-between;
-  gap: 6px 12px;
   align-items: center;
-  margin-bottom: 8px;
+  padding: 6px 10px;
+  background: #142339;
 }
-
 .tabs {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 999px;
+  display: flex;
+  flex: none;
+  gap: 3px;
 }
-
 .tab,
-.tabActive {
-  padding: 5px 12px;
-  font-size: 12px;
-  color: var(--os-color-accent-soft-text);
+.tabActive,
+.viewTools button {
   background: transparent;
-  border: none;
-  border-radius: 999px;
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  min-height: 32px;
+  padding: 4px 9px;
+  font-weight: 500;
+  cursor: pointer;
 }
-
-.tabActive {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-surface-muted);
-}
-
 .viewSpec {
   font-size: 12px;
-  color: var(--os-color-accent-soft-text);
+  color: #cedeef;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-
 .canvasFrame {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 280px;
+  display: grid;
+  place-items: center;
+  container-type: size;
   overflow: hidden;
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 8px;
 }
-
 .frameMask {
-  width: min(100%, var(--preview-width), calc(var(--frame-aspect) * 480px));
-  box-shadow: 0 0 0 1px #8da6c3, 0 0 0 200vmax rgb(0 0 0 / 70%);
+  width: min(100cqw, calc(var(--frame-aspect) * 100cqh));
+  box-shadow: 0 0 0 1px #8da6c3;
 }
 
 .stageCanvas {
@@ -459,23 +383,23 @@
 .frameTag,
 .frameTagRight {
   position: absolute;
-  top: 9px;
-  padding: 3px 8px;
+  bottom: 6px;
+  padding: 2px 6px;
   font-size: 11px;
-  font-weight: 600;
-  color: var(--os-color-on-accent);
-  background: rgba(7, 13, 24, 0.72);
-  border: 1px solid rgba(143, 183, 232, 0.32);
-  border-radius: 999px;
+  background: rgb(7 13 24 / 75%);
+  border-radius: 4px;
+  color: white;
   pointer-events: none;
 }
-
 .frameTag {
-  left: 9px;
+  left: 8px;
 }
-
 .frameTagRight {
-  right: 9px;
+  right: 8px;
+  max-width: 68%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .loadingOverlay {
@@ -485,18 +409,13 @@
   align-items: center;
   justify-content: center;
   font-size: 13px;
-  color: var(--os-color-accent-soft-text);
+  color: white;
   background: rgba(8, 16, 28, 0.7);
 }
 
-.assetPanel,
 .sidePanel {
-  padding: 13px 14px;
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 10px;
+  min-width: 0;
 }
-
 .sectionHead {
   display: flex;
   flex-wrap: wrap;
@@ -529,6 +448,9 @@
   border-radius: 7px;
 }
 
+.loadStatusBox[data-state='idle'] {
+  display: none;
+}
 .loadStatusBox strong {
   font-size: 12px;
   color: var(--os-color-accent-soft-text);
@@ -547,9 +469,9 @@
 }
 
 .loadStatusBox[data-state='loading'] {
-  color: var(--os-color-danger);
+  color: var(--os-color-warning);
   background: var(--os-color-warning-bg);
-  border-color: var(--os-color-danger-border);
+  border-color: var(--os-color-warning-border);
 }
 
 .buttonRow {
@@ -594,7 +516,7 @@
 
 .assetColumns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 12px;
   margin-top: 10px;
 }
@@ -606,16 +528,26 @@
   gap: 6px;
 }
 
+.objectList {
+  grid-row: 3;
+  max-height: 35dvh;
+  overflow: auto;
+}
 .assetRow,
 .objectRow {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 7px 9px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--os-color-border);
+  gap: 3px;
   font-size: 13px;
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 7px;
+}
+.objectRow:has([aria-pressed='true']) {
+  background: var(--os-color-accent-soft);
+}
+.objectList .objectRow button[aria-pressed='true'] {
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
 }
 
 .badge {
@@ -693,7 +625,7 @@
 }
 
 .vecTitle {
-  min-width: 74px;
+  flex-basis: 100%;
   font-size: 12px;
   font-weight: 600;
   color: var(--os-color-accent-soft-text);
@@ -707,16 +639,19 @@
 }
 
 .numberField {
+  max-width: 100%;
+  min-width: 0;
   display: inline-flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 11px;
-  color: var(--os-color-accent-soft-text);
+  font-size: 12px;
+  color: var(--os-color-text-muted);
 }
 
 .numberField input,
 .numberField select {
   width: 74px;
+  min-height: 32px;
   padding: 4px 6px;
   font: inherit;
   font-size: 12px;
@@ -727,7 +662,9 @@
 }
 
 .numberField select {
-  width: 88px;
+  width: auto;
+  max-width: 100%;
+  min-width: 88px;
 }
 
 .guardBlocked,
@@ -749,18 +686,6 @@
   color: var(--os-color-success);
   background: var(--os-color-success-bg);
   border: 1px solid var(--os-color-success-border);
-}
-
-.captureButton {
-  width: 100%;
-  padding: 9px 12px;
-  color: var(--os-color-on-accent);
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
-}
-
-.captureButton:hover:not(:disabled) {
-  background: var(--os-color-surface-muted);
 }
 
 .captureStatus {
@@ -787,9 +712,9 @@
 }
 
 .captureStatus[data-state='working'] {
-  color: var(--os-color-danger);
+  color: var(--os-color-warning);
   background: var(--os-color-warning-bg);
-  border-color: var(--os-color-danger-border);
+  border-color: var(--os-color-warning-border);
 }
 
 .lastCapture {
@@ -810,8 +735,7 @@
 }
 
 @media (max-width: 980px) {
-  .columns,
-  .stageLayout {
+  .columns {
     grid-template-columns: 1fr;
   }
 }
@@ -820,55 +744,6 @@
   .shotCard {
     grid-template-columns: 1fr;
   }
-}
-
-.dialog :is(.tabActive, .primaryButton, .captureButton) {
-  background: var(--os-color-surface-muted);
-}
-.dialog :is(.muted, .numberField, .empty) {
-  color: var(--os-color-accent-soft-text);
-}
-.dialog :focus-visible {
-  outline: 3px solid var(--os-color-focus, var(--os-color-accent-soft));
-  outline-offset: 2px;
-}
-:global([data-theme='dark']) .dialog {
-  color-scheme: dark;
-  color: var(--os-color-on-accent);
-  background: var(--os-color-surface-muted);
-  border-color: var(--os-color-accent-soft);
-}
-:global([data-theme='dark'])
-  .dialog
-  :is(
-    .assetPanel,
-    .sidePanel,
-    .empty,
-    .assetRow,
-    .objectRow,
-    .cameraItem,
-    .numberField input,
-    .numberField select,
-    .loadStatusBox[data-state='idle'],
-    .captureStatus[data-state='idle']
-  ) {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-surface-muted);
-  border-color: var(--os-color-accent-soft);
-}
-:global([data-theme='dark']) .dialog :is(.secondaryButton, .fileButton, .cameraActive) {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-surface-muted);
-  border-color: var(--os-color-accent-soft);
-}
-:global([data-theme='dark']) .dialog :is(.secondaryButton, .fileButton):hover {
-  background: var(--os-color-surface-muted);
-}
-:global([data-theme='dark']) .dialog :is(.meta, .eyebrow, .hint, .muted, .subTitle, .vecTitle, .numberField) {
-  color: var(--os-color-accent-soft-text);
-}
-.dialog .loadStatusBox strong {
-  color: inherit;
 }
 
 .jointRow {
@@ -914,60 +789,64 @@
   outline-offset: 3px;
 }
 
-.viewTools,
 .viewTools > div {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-.viewTools {
-  justify-content: space-between;
-  margin-top: 6px;
+  gap: 2px;
 }
 .viewTools button {
-  color: var(--os-color-on-accent);
-  border: 1px solid var(--os-color-accent-soft);
-  background: var(--os-color-surface-muted);
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 13px;
   min-width: 32px;
-  cursor: pointer;
+  padding: 3px 6px;
+  font-size: 13px;
 }
-.viewTools button:hover,
-.viewTools button[aria-pressed='true'] {
-  background: var(--os-color-surface-muted);
-  border-color: var(--os-color-accent-soft);
+.axis {
+  position: absolute;
+  right: 10px;
+  top: 6px;
+  pointer-events: none;
+  z-index: 1;
+}
+.viewportPanel button:enabled:hover,
+.viewTools button[aria-pressed='true'],
+.tabActive {
+  background: #304e70;
+  border-color: #7195ba;
+  color: white;
+}
+.viewportPanel button:focus-visible {
+  outline-color: #ffcf93;
 }
 .viewTools button:disabled {
-  opacity: 0.6;
+  opacity: 0.65;
   cursor: default;
 }
 .viewportPanel[data-expanded='true'] {
   position: fixed;
   inset: 0;
+  z-index: 10;
   width: 100%;
   height: 100%;
-  z-index: 10;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  box-sizing: border-box;
-  overflow: auto;
 }
-.viewportPanel[data-expanded='true'] .canvasFrame {
-  container-type: size;
-  min-height: 0;
+@media (max-width: 1100px) {
+  .viewTools {
+    padding: 3px 5px;
+    gap: 2px;
+    overflow-x: auto;
+  }
+  .viewTools button {
+    white-space: nowrap;
+    min-height: 40px;
+  }
+  .viewSpec {
+    display: none;
+  }
+  .viewportBar {
+    justify-content: center;
+    padding: 4px;
+  }
 }
-.viewportPanel[data-expanded='true'] .frameMask {
-  width: min(100cqw, calc(var(--frame-aspect) * 100cqh));
-}
+
 .stageCanvas {
   touch-action: none;
-}
-.frameTag,
-.frameTagRight {
-  pointer-events: none;
 }
 
 .tray {
@@ -978,7 +857,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 8px;
-  max-height: 360px;
+  max-height: min(360px, 40dvh);
   overflow: auto;
   margin: 8px 0;
 }
@@ -1011,6 +890,8 @@
   border-radius: 5px;
 }
 .shotList label {
+  min-height: 34px;
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -1034,95 +915,87 @@
 }
 
 /* Shared warm lab primitives */
-.header { composes: header from "../../lab-warm.module.css"; }
-.eyebrow { composes: eyebrow from "../../lab-warm.module.css"; }
-.title { composes: title from "../../lab-warm.module.css"; }
-.lede { composes: lede from "../../lab-warm.module.css"; }
-.panel { composes: surface panelPad from "../../lab-warm.module.css"; }
-.card { composes: surface from "../../lab-warm.module.css"; }
-.footer { composes: footer from "../../lab-warm.module.css"; }
-.muted { composes: muted from "../../lab-warm.module.css"; }
-.hint { composes: hint from "../../lab-warm.module.css"; }
-.meta { composes: muted from "../../lab-warm.module.css"; }
-.summary { composes: muted from "../../lab-warm.module.css"; }
-.badge { composes: badge from "../../lab-warm.module.css"; }
-.versionBar { composes: versionBar from "../../lab-warm.module.css"; }
-.panelTitle { composes: heading from "../../lab-warm.module.css"; }
-.subTitle { composes: heading from "../../lab-warm.module.css"; }
-.primaryButton { composes: primaryButton from "../../lab-warm.module.css"; }
-.dangerButton { composes: dangerButton from "../../lab-warm.module.css"; }
-.secondaryButton { composes: secondaryButton from "../../lab-warm.module.css"; }
-.badgeOk { composes: ok from "../../lab-warm.module.css"; }
-.guardClear { composes: ok from "../../lab-warm.module.css"; }
-.badgeError { composes: fail from "../../lab-warm.module.css"; }
-.guardBlocked { composes: fail from "../../lab-warm.module.css"; }
-.failureBox { composes: fail from "../../lab-warm.module.css"; }
-.warning { composes: fail from "../../lab-warm.module.css"; }
-.badgeWait { composes: warn from "../../lab-warm.module.css"; }
-
-/* Lab theme deltas */
-.lab .tabActive,
-.lab .captureButton {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-accent);
-  border-color: var(--os-color-accent);
+.header {
+  composes: header from '../../lab-warm.module.css';
 }
-.lab .tabActive:hover,
-.lab .captureButton:hover {
-  background: var(--os-color-accent-hover);
-  border-color: var(--os-color-accent-hover);
+.eyebrow {
+  composes: eyebrow from '../../lab-warm.module.css';
+}
+.title {
+  composes: title from '../../lab-warm.module.css';
+}
+.lede {
+  composes: lede from '../../lab-warm.module.css';
+}
+.panel {
+  composes: surface panelPad from '../../lab-warm.module.css';
+}
+.card {
+  composes: surface from '../../lab-warm.module.css';
+}
+.footer {
+  composes: footer from '../../lab-warm.module.css';
+}
+.muted {
+  composes: muted from '../../lab-warm.module.css';
+}
+.hint {
+  composes: hint from '../../lab-warm.module.css';
+}
+.meta {
+  composes: muted from '../../lab-warm.module.css';
+}
+.summary {
+  composes: muted from '../../lab-warm.module.css';
+}
+.badge {
+  composes: badge from '../../lab-warm.module.css';
+}
+.versionBar {
+  composes: versionBar from '../../lab-warm.module.css';
+}
+.panelTitle {
+  composes: heading from '../../lab-warm.module.css';
+}
+.subTitle {
+  composes: heading from '../../lab-warm.module.css';
+}
+.primaryButton {
+  composes: primaryButton from '../../lab-warm.module.css';
+}
+.dangerButton {
+  composes: dangerButton from '../../lab-warm.module.css';
+}
+.secondaryButton {
+  composes: secondaryButton from '../../lab-warm.module.css';
+}
+.badgeOk {
+  composes: ok from '../../lab-warm.module.css';
+}
+.guardClear {
+  composes: ok from '../../lab-warm.module.css';
+}
+.badgeError {
+  composes: fail from '../../lab-warm.module.css';
+}
+.guardBlocked {
+  composes: fail from '../../lab-warm.module.css';
+}
+.failureBox {
+  composes: fail from '../../lab-warm.module.css';
+}
+.warning {
+  composes: fail from '../../lab-warm.module.css';
+}
+.badgeWait {
+  composes: warn from '../../lab-warm.module.css';
 }
 
 .lab .directorCard,
-.lab .stageMain,
-.lab .stageSide,
-.lab .sidePanel,
-.lab .viewportPanel,
 .lab .cardHead,
 .lab .shotCard,
-.lab .assetPanel {
+.fileButton {
   background: var(--os-color-surface);
   border-color: var(--os-color-border);
   color: var(--os-color-text);
-}
-.lab .viewportPanel {
-  background: var(--os-color-surface-muted);
-}
-.lab .tab {
-  color: var(--os-color-text-muted);
-  background: transparent;
-}
-.lab .tabActive {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-accent);
-}
-.lab .captureButton {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-accent);
-  border-color: var(--os-color-accent);
-}
-.lab .fileButton {
-  color: var(--os-color-text);
-  background: var(--os-color-surface-raised);
-  border-color: var(--os-color-border);
-}
-.lab .loadingOverlay,
-.lab .overlay {
-  background: color-mix(in srgb, var(--os-color-bg) 78%, transparent);
-}
-.lab .dialog {
-  background: var(--os-color-surface);
-  border-color: var(--os-color-border);
-  color: var(--os-color-text);
-}
-.lab .frameMask {
-  background: color-mix(in srgb, var(--os-color-bg) 70%, transparent);
-}
-@media (max-width: 720px) {
-.lab .columns,
-.lab .viewTools,
-.lab .stageLayout,
-.lab .assetColumns {
-    grid-template-columns: minmax(0, 1fr) !important;
-}
 }

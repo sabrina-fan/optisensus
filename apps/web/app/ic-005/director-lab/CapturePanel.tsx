@@ -5,6 +5,7 @@ import { isCaptureNode } from './document.ts'
 import { readCaptureLineage } from './lineage.ts'
 import { cameraCapturePlan, selectedCameraIds } from './project.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
+import layout from './StageLayout.module.css'
 import styles from './DirectorLab.module.css'
 
 function CaptureGuard({ reason }: { reason: string | null }) {
@@ -60,14 +61,15 @@ function LatestCapture({ controller }: { controller: DirectorLabController }) {
   )
 }
 
+function captureDisabled(controller: DirectorLabController) {
+  return controller.captureBlockedReason !== null || controller.capturing || !controller.hydrated
+}
+
 export function CapturePanel({ controller }: { controller: DirectorLabController }) {
   const { project } = controller
   const active = project.cameras.find((camera) => camera.id === project.activeCameraId)
   const plan = active ? cameraCapturePlan(project, active.id) : null
-  const blocked = controller.captureBlockedReason !== null
-  const disabled = blocked || controller.capturing || !controller.hydrated
-  const selected = selectedCameraIds(project).length
-  const batchDisabled = disabled || !selected
+  const disabled = captureDisabled(controller)
   const specText = plan
     ? `输出：${plan.filename} · ${plan.width}×${plan.height} · ${plan.camera.name} · 工程 v${project.revision}`
     : '输出：无机位'
@@ -81,39 +83,58 @@ export function CapturePanel({ controller }: { controller: DirectorLabController
         {specText}
       </p>
       <ShotTray controller={controller} disabled={disabled} />
+      <LatestCapture controller={controller} />
+    </section>
+  )
+}
+
+export function CaptureActions({ controller }: { controller: DirectorLabController }) {
+  const disabled = captureDisabled(controller)
+  const selected = selectedCameraIds(controller.project).length
+  const batchDisabled = disabled || !selected
+  return (
+    <footer className={layout.capture}>
+      <div className={layout.feedback}>
+        <CaptureGuard reason={controller.captureBlockedReason} />
+        <CaptureStatus state={controller.captureState.state} text={controller.captureState.text} />
+      </div>
       {controller.document.directorId && (
         <button
           type="button"
           disabled={disabled}
+          aria-label="保存工程与机位"
           className={styles.secondaryButton}
           onClick={() => void controller.actions.capture('save')}
         >
-          保存工程与机位
+          <span>
+            保存<span className={layout.detail}>工程与机位</span>
+          </span>
         </button>
       )}
-      <CaptureGuard reason={controller.captureBlockedReason} />
       <button
         type="button"
-        className={styles.captureButton}
+        className={layout.shutter}
+        aria-label={controller.capturing ? '正在取景并校验 PNG…' : '截图当前机位并写回画布'}
         data-testid="director-capture"
         disabled={disabled}
         onClick={() => void controller.actions.capture()}
       >
-        {controller.capturing ? '正在取景并校验 PNG…' : '截图当前机位并写回画布'}
+        {controller.capturing ? '正在取景…' : '截图写回'}
       </button>
       {/* 保留对话框末端的焦点，模型就绪时只改变能否执行。 */}
       <button
         type="button"
         className={styles.secondaryButton}
         aria-disabled={batchDisabled}
+        aria-label={`批量截图并写回（${selected}）`}
         onClick={() => {
           if (!batchDisabled) void controller.actions.capture('batch')
         }}
       >
-        批量截图并写回（{selected}）
+        <span>
+          批量<span className={layout.detail}>截图并写回</span>（{selected}）
+        </span>
       </button>
-      <CaptureStatus state={controller.captureState.state} text={controller.captureState.text} />
-      <LatestCapture controller={controller} />
-    </section>
+    </footer>
   )
 }

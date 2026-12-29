@@ -4,7 +4,7 @@ import { ModelLibrary } from './ModelLibrary.tsx'
 import { shapes } from './primitives.ts'
 import { ObjectManager } from './ObjectManager.tsx'
 import { CrowdPanel } from './CrowdPanel.tsx'
-import { ObjectEditor } from './ObjectEditor.tsx'
+import layout from './StageLayout.module.css'
 import type { DirectorAsset } from './model.ts'
 import type { LoadStatus } from './use-model-load-actions.ts'
 import type { ControllerActions, DirectorLabController } from './use-director-lab.ts'
@@ -99,7 +99,7 @@ function LoadStatusBox({ status }: { status: LoadStatus }) {
 function LocalFileButton(props: { disabled: boolean; onFile: (file: File[]) => void }) {
   return (
     <label className={styles.fileButton}>
-      <span>导入 FBX / OBJ（连同 MTL、贴图，共 ≤512 KB）</span>
+      <span>导入 FBX / OBJ（含 MTL、贴图 ≤ 512 KB）</span>
       <input
         className={styles.fileInput}
         type="file"
@@ -138,16 +138,16 @@ function LoadButtons(props: { loading: boolean; actions: ControllerActions }) {
       >
         加载合成道具模型
       </button>
+      <LocalFileButton disabled={loading} onFile={(file) => void actions.importLocalFile(file)} />
       <button
         type="button"
-        className={styles.dangerButton}
+        className={layout.sample}
         data-testid="director-load-broken"
         disabled={loading}
         onClick={() => void actions.loadBroken()}
       >
         加载损坏样例（应失败）
       </button>
-      <LocalFileButton disabled={loading} onFile={(file) => void actions.importLocalFile(file)} />
     </div>
   )
 }
@@ -192,7 +192,6 @@ function AssetSummaryLists({ controller }: { controller: DirectorLabController }
           ))}
         </ul>
       </div>
-      <ObjectManager controller={controller} />
     </div>
   )
 }
@@ -200,31 +199,36 @@ function AssetSummaryLists({ controller }: { controller: DirectorLabController }
 export function AssetPanel({ controller }: { controller: DirectorLabController }) {
   const { project } = controller
   return (
-    <section className={styles.assetPanel} data-testid="director-asset-panel">
-      <div className={styles.sectionHead}>
-        <h3>角色与模型</h3>
-        <span className={styles.muted}>
-          {project.assets.length} 素材 · {project.objects.length} 场景对象
-        </span>
+    <aside className={layout.library} data-testid="director-asset-panel" aria-label="场景与素材">
+      <div id="stage-objects" tabIndex={-1}>
+        <ObjectManager controller={controller} />
       </div>
-      <LoadControls controller={controller} />
-      <ModelLibrary controller={controller} />
-      <div className={styles.buttonRow} role="group" aria-label="几何体">
-        {shapes.map(({ key, name }) => (
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            disabled={controller.loading || controller.capturing}
-            key={key}
-            onClick={() => controller.actions.addShape(key)}
-          >
-            添加{name}
-          </button>
-        ))}
-      </div>
-      <CrowdPanel controller={controller} />
-      <ObjectEditor controller={controller} />
-      <AssetSummaryLists controller={controller} />
-    </section>
+      <section id="stage-add" tabIndex={-1}>
+        <div className={styles.sectionHead}>
+          <h3>角色与模型</h3>
+          <span className={styles.muted}>
+            {project.assets.length} 素材 · {project.objects.length} 场景对象
+          </span>
+        </div>
+        <LoadControls controller={controller} />
+        <ModelLibrary controller={controller} />
+        <div className={styles.buttonRow} role="group" aria-label="几何体">
+          {shapes.map(({ key, name }) => (
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              disabled={controller.loading || controller.capturing}
+              key={key}
+              onClick={() => controller.actions.addShape(key)}
+            >
+              添加{name}
+            </button>
+          ))}
+        </div>
+        <CrowdPanel controller={controller} />
+
+        <AssetSummaryLists controller={controller} />
+      </section>
+    </aside>
   )
 }
