@@ -671,7 +671,7 @@
   margin: 0;
 }
 
-.page[data-layout='side'] :is(.panel:has(.formGrid), .formGrid, .sectionBlock) {
+.page[data-layout='side'] :is(.panel:has(.formGrid), .formGrid, .twoColumns, .sectionBlock) {
   gap: 8px;
 }
 .page[data-layout='side'] .sectionBlock {
@@ -684,9 +684,12 @@
 }
 .duration {
   display: grid;
-  grid-template-columns: minmax(68px, 2fr) minmax(48px, 3fr);
+  grid-template-columns: minmax(76px, 2fr) minmax(44px, 3fr);
   gap: 8px;
   align-items: center;
+}
+.duration .select {
+  padding-inline: 4px;
 }
 .duration .field {
   display: contents;
