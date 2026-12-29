@@ -4,7 +4,6 @@ import type { ProjectSummary } from '../../../lib/workbench-model.ts'
 import styles from './start.module.css'
 
 export function ProjectPicker({ projects, current }: { projects: ProjectSummary[]; current: string }) {
-  if (projects.length === 1) return <strong>当前项目</strong>
   return (
     <select
       aria-label="当前项目"
@@ -12,6 +11,7 @@ export function ProjectPicker({ projects, current }: { projects: ProjectSummary[
       value={current}
       onChange={(event) => {
         const url = new URL(window.location.href)
+        url.hash = ''
         url.searchParams.set('projectId', event.currentTarget.value)
         window.location.assign(url)
       }}

@@ -72,7 +72,7 @@ async function renderStudio(
     redirect(listed.to)
     return null
   }
-  const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
+  const navigation = buildShellNavigation(listed.kind === 'data' ? listed.data : [])
   const scope = JSON.stringify([session?.data.user.id, detail.workspace.id, detail.workbench])
   return <WorkbenchDetailView scope={scope} projectId={projectId} detail={detail} navigation={navigation} />
 }
@@ -122,17 +122,18 @@ function recentFirst(detail: WorkbenchDetail) {
   }
 }
 
-function DetailHeader({ detail }: { detail: WorkbenchDetail }) {
+function DetailHeader({ detail, compact }: { detail: WorkbenchDetail; compact: boolean }) {
   return (
     <header className={layout.heading}>
       <div>
         <div className={layout.context}>
+          {compact && <strong data-testid="detail-workbench">{workbenchNames[detail.workbench]}</strong>}
           <span data-testid="detail-workspace-name">{detail.workspace.name}</span>
           <span data-testid="detail-permission" data-can-write={String(detail.canWrite)}>
             {permissionLabel(detail.canWrite)}
           </span>
         </div>
-        <h1 data-testid="detail-workbench">{workbenchNames[detail.workbench]}</h1>
+        {!compact && <h1 data-testid="detail-workbench">{workbenchNames[detail.workbench]}</h1>}
       </div>
       <a href="/workbench" data-testid="back-to-overview">
         返回总览
@@ -165,6 +166,13 @@ function Settings({ detail }: { detail: WorkbenchDetail }) {
   )
 }
 
+function jmSelection(detail: WorkbenchDetail, projectId: string | undefined) {
+  if (detail.workbench !== 'jm') return {}
+  const selected =
+    projectId === undefined ? detail.projects[0] : detail.projects.find((project) => project.id === projectId)
+  return { selected, unavailable: projectId !== undefined && !selected, managementId: 'jm-projects' }
+}
+
 function WorkbenchDetailView({
   scope,
   projectId,
@@ -177,6 +185,7 @@ function WorkbenchDetailView({
   navigation: ReturnType<typeof buildShellNavigation>
 }) {
   const ordered = recentFirst(detail)
+  const { selected, unavailable, managementId } = jmSelection(ordered, projectId)
   return (
     <WorkbenchShell
       key={scope}
@@ -184,19 +193,20 @@ function WorkbenchDetailView({
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
       <section
-        className={detail.workbench === 'jm' ? undefined : layout.studio}
+        className={selected ? undefined : layout.studio}
         data-testid="workbench-detail"
         data-workspace-id={detail.workspace.id}
         data-workbench={detail.workbench}
         data-role={detail.role}
       >
         <StudioEntries>
-          {detail.workbench === 'jm' && <JmStart detail={ordered} projectId={projectId} />}
-          <div className={detail.workbench === 'jm' ? jm.management : undefined}>
-            <DetailHeader detail={detail} />
+          {selected && <JmStart detail={ordered} project={selected} />}
+          <div className={selected ? jm.management : undefined} id={managementId}>
+            <DetailHeader detail={detail} compact={!!selected} />
+            {unavailable && <p role="status">该项目不可用，请从项目列表重新选择。</p>}
             {detail.workbench === 'ic' && <IcStart detail={detail} />}
             {detail.workbench === 'cy' && <CyStart detail={ordered} />}
-            <StudioProjects detail={ordered} />
+            <StudioProjects detail={ordered} showCreate={!selected} />
             <Settings detail={detail} />
           </div>
         </StudioEntries>

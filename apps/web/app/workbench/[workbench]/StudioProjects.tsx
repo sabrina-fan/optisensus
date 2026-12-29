@@ -40,7 +40,11 @@ function ProjectLinks({ detail, project }: { detail: WorkbenchDetail; project: P
           key={path}
           aria-label={
             workbench === 'jm'
-              ? project.name + ' ' + (project.canWrite && detail.canWrite ? '打开制作台' : '只读查看')
+              ? label +
+                ' · ' +
+                project.name +
+                ' ' +
+                (project.canWrite && detail.canWrite ? '打开制作台' : '只读查看')
               : undefined
           }
           href={path === 'frame-jobs' ? cyProjectLink(workspace.id, projectId, path) : href(path)}
@@ -98,7 +102,7 @@ function ProjectRows({ detail, projects }: { detail: WorkbenchDetail; projects: 
 
 const titles = { jm: '项目管理', cy: '最近项目', ic: '图片工作流项目' }
 
-export function StudioProjects({ detail }: { detail: WorkbenchDetail }) {
+export function StudioProjects({ detail, showCreate }: { detail: WorkbenchDetail; showCreate: boolean }) {
   const { workbench, projects, workspace } = detail
   const collapse = workbench === 'cy' && projects.length > 1
   return (
@@ -107,7 +111,7 @@ export function StudioProjects({ detail }: { detail: WorkbenchDetail }) {
         <h2>
           {titles[workbench]} <small data-testid="detail-project-count">{projects.length} 个项目</small>
         </h2>
-        {detail.canWrite && (workbench !== 'jm' || projects.length === 0) && (
+        {detail.canWrite && showCreate && (
           <NewProject workspaceId={workspace.id} workspaceName={workspace.name} workbench={workbench} />
         )}
       </div>

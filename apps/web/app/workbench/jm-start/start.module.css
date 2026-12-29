@@ -1,51 +1,3 @@
-.open {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: inherit;
-  text-decoration: none;
-  font-size: 18px;
-  font-weight: 600;
-  padding-block: 8px;
-}
-.open small {
-  flex: none;
-  color: var(--os-color-success);
-  font-size: 14px;
-}
-.open:is(:hover, :focus-visible) span {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.navigation {
-  grid-column: 1/-1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-right: 32px;
-  font-size: 13px;
-}
-.navigation > button {
-  flex: none;
-  background: transparent;
-  border: 0;
-  color: var(--jm-light);
-  padding: 4px;
-  font-size: 13px;
-}
-.navigation > button:hover {
-  text-decoration: underline;
-}
-.picker {
-  flex: 1;
-  background: var(--jm-dark);
-  color: var(--jm-light);
-  border: 1px solid #ceb69580;
-  border-radius: 6px;
-  min-height: 34px;
-  padding-inline: 4px;
-}
 .editor {
   max-height: calc(100dvh - var(--os-topbar-height));
   overflow: auto;
@@ -53,9 +5,81 @@
 .editor :global(.os-panel) {
   top: 0;
 }
+.navigation,
+.tools,
+.open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.navigation {
+  grid-column: 1/-1;
+  padding-right: 32px;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+.navigation > button {
+  flex: none;
+  background: transparent;
+  border: 0;
+  color: var(--jm-light);
+  padding: 4px;
+  font-size: inherit;
+}
+.navigation :is(a, button, select):focus-visible {
+  outline-color: var(--jm-light);
+}
+.picker {
+  flex: 1;
+  background: var(--jm-dark);
+  color: var(--jm-light);
+  border: 1px solid color-mix(in srgb, var(--jm-light) 42%, transparent);
+  border-radius: var(--os-radius-sm);
+  min-height: 36px;
+  padding-inline: 4px;
+}
+.navigation a,
+.tools a {
+  min-height: 36px;
+  align-content: center;
+  color: inherit;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.navigation > button:hover,
+.navigation a:hover,
+.tools a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tools {
+  color: var(--os-color-text-muted);
+  gap: 16px;
+}
+.open {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.open span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  color: var(--os-color-text);
+}
+.open small {
+  color: var(--os-color-success);
+  font-size: inherit;
+}
 .management {
   container-type: inline-size;
   padding: 24px clamp(14px, 4vw, 64px);
   max-width: 1150px;
   margin: auto;
+  overflow-wrap: anywhere;
+  scroll-margin-top: var(--os-topbar-height);
 }
