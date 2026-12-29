@@ -19,7 +19,7 @@ import { useMediaChat } from './use-media-chat.ts'
 import { useRunExecution, type useRunPanelState } from './use-run-panel.ts'
 import styles from './AssistantLab.module.css'
 
-type Settings = ReturnType<typeof useRunPanelState>
+type Settings = ReturnType<typeof useRunPanelState> & { profileSwitch: number }
 type Execution = ReturnType<typeof useRunExecution>
 
 function ChatOptions(props: {
@@ -126,7 +126,7 @@ function EmbeddedConversation(props: AssistantRunProps & { settings: Settings })
         message={execution.message}
         running={execution.running}
         disabled={execution.disabled || waiting}
-        inputDisabled={execution.running || waiting}
+        inputDisabled={(execution.running && !execution.dialog.loading) || waiting}
         options={
           <ChatOptions
             state={execution}
@@ -247,8 +247,7 @@ function embeddedKey(props: AssistantRunProps, settings: Settings) {
     props.canvas?.version,
     settings.selectedGrantId,
     settings.grant?.revision,
-    settings.profileKey,
-    settings.profile?.configVersion,
+    settings.profileSwitch,
   ])
 }
 
@@ -263,8 +262,7 @@ export function EmbeddedPanel(props: AssistantRunProps & { settings: Settings })
           canvas.id,
           canvas.version,
           settings.media.id,
-          settings.profileKey,
-          settings.profile.configVersion,
+          settings.profileSwitch,
         ])}
         {...props}
         canvas={canvas}

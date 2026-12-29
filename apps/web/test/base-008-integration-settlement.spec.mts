@@ -193,6 +193,13 @@ test('BASE-008 成功后账本首次读取失败，保留同一任务预占并�
 
 test('UI-UX-ALL 联调账本、服务检查、状态预览与注册关闭的三宽键盘路径', async ({ page }) => {
   await withIntegration(page, async ({ result, url, posts }) => {
+    await expect(page.getByTestId('integration-page')).toHaveAttribute('data-state', 'ready')
+    await expect(page.locator('[data-layout="management"]')).toHaveAttribute('data-scroll', 'flow')
+    const main = page.getByRole('region', { name: '联调任务与结算' })
+    await expect(main.getByTestId('integration-asset-section')).toBeVisible()
+    await expect(main.getByTestId('integration-task-section')).toBeVisible()
+    await expect(main.getByTestId('integration-ledger')).toBeVisible()
+    await expect(main.locator('summary').filter({ hasText: '技术详情' })).toBeVisible()
     await auditAuxiliaryPages(page, result, url)
     expect(posts).toEqual(['tasks', 'reconcile', 'reconcile'])
   })

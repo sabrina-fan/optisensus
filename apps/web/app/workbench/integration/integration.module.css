@@ -2,14 +2,10 @@
   width: min(100%, 640px);
   margin-inline: auto;
 }
-.integration {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--os-space-4);
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
+.page {
+  min-width: 0;
 }
-.integration header,
+.head,
 .context,
 .current,
 .result,
@@ -21,14 +17,17 @@
   flex-wrap: wrap;
   gap: 4px 16px;
 }
-.integration h1,
+.head {
+  padding-inline: 5px;
+}
+.head h1,
 .current h2 {
   margin: 0;
 }
 .current h2 {
   font-size: 18px;
 }
-.integration header span,
+.head span,
 .result strong {
   color: var(--os-color-accent);
 }
@@ -36,7 +35,7 @@
 .current > span,
 .busy,
 .empty,
-.integration header span {
+.head span {
   font-size: 14px;
 }
 .context,
@@ -45,8 +44,16 @@
 .empty,
 .meta dt,
 .amounts dt,
-.integration th {
+.usage th {
   color: var(--os-color-text-muted);
+}
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--os-space-4);
+  overflow-wrap: anywhere;
+  font-size: var(--os-text-body);
+  font-variant-numeric: tabular-nums;
 }
 .versions summary,
 .technical summary {
