@@ -22,6 +22,7 @@ import type {
 } from '../../../lib/integration-types.ts'
 import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
 import type { ProjectSummary, WorkbenchEntry, WorkspaceEntry } from '../../../lib/workbench-model.ts'
+import { WorkspaceLayout } from '../layouts/WorkspaceLayout.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 import {
   AssetSection,
@@ -200,6 +201,15 @@ function useTaskFlow(selection: IntegrationSelection, detail: AssetPanelData['de
   return { task, usage, setUsage, usageError, setUsageError, busy, error, onCreate, onReconcile }
 }
 
+function IntegrationHeader({ ready }: { ready: boolean }) {
+  return (
+    <header className={styles.head}>
+      <h1>本地合成联调入口</h1>
+      <span>{ready ? '本机模拟 · 不计费' : '待准备'}</span>
+    </header>
+  )
+}
+
 function IntegrationBody({ selection, user }: { selection: IntegrationSelection; user: IntegrationUser }) {
   const router = useRouter()
   const assetState = useAssetState(selection, router)
@@ -265,32 +275,32 @@ export function IntegrationPanel({
       activeKey={activeKey}
       user={{ name: user.name, email: user.email }}
     >
-      <section
-        className={styles.integration}
-        data-testid="integration-page"
-        data-state={selection ? 'ready' : 'empty'}
-      >
-        <header>
-          <h1>本地合成联调入口</h1>
-          <span>{selection ? '本机模拟 · 不计费' : '待准备'}</span>
-        </header>
-        {selection ? (
-          <IntegrationBody
-            key={JSON.stringify([user.id, scopeOf(selection)])}
-            selection={selection}
-            user={user}
-          />
-        ) : (
-          <p className={styles.empty} data-testid="integration-empty">
-            {Object.keys(initial).length
-              ? '无法打开指定的工作空间、工作台或项目。'
-              : '当前账号暂无可用工作空间、工作台或项目。'}{' '}
-            <a className="os-button os-button--secondary" href="/workbench">
-              返回工作台
-            </a>
-          </p>
-        )}
-      </section>
+      <div className={styles.page} data-testid="integration-page" data-state={selection ? 'ready' : 'empty'}>
+        <WorkspaceLayout
+          variant="management"
+          label="联调任务与结算"
+          toolbar={<IntegrationHeader ready={selection !== undefined} />}
+        >
+          <div className={styles.body}>
+            {selection ? (
+              <IntegrationBody
+                key={JSON.stringify([user.id, scopeOf(selection)])}
+                selection={selection}
+                user={user}
+              />
+            ) : (
+              <p className={styles.empty} data-testid="integration-empty">
+                {Object.keys(initial).length
+                  ? '无法打开指定的工作空间、工作台或项目。'
+                  : '当前账号暂无可用工作空间、工作台或项目。'}{' '}
+                <a className="os-button os-button--secondary" href="/workbench">
+                  返回工作台
+                </a>
+              </p>
+            )}
+          </div>
+        </WorkspaceLayout>
+      </div>
     </WorkbenchShell>
   )
 }
