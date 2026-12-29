@@ -15,6 +15,7 @@ import type {
   ExportResolution,
 } from '../../../../../../lib/editor-delivery-types.ts'
 import type { EditorDeliveryState } from './use-editor-delivery.ts'
+import { EditorPanelHeader } from './EditorPanelHeader.tsx'
 import styles from './editor.module.css'
 
 function compactTime(iso: string): string {
@@ -204,20 +205,6 @@ function ExportHistory({ state, canWrite }: { state: EditorDeliveryState; canWri
   )
 }
 
-function ExportHeader() {
-  return (
-    <div className={styles.panelHead}>
-      <div>
-        <a href="#cut" className={styles.eyebrow}>
-          ↑ 返回剪辑台
-        </a>
-        <h2>成片与工程导出</h2>
-        <p className={styles.note}>MP4 按所选规格等比留边，SRT 单独下载，工程 ZIP 保留原素材。</p>
-      </div>
-    </div>
-  )
-}
-
 function downloadProject({ revision, snapshot }: EditorRevisionDetail) {
   const json = JSON.stringify(
     { revision, snapshot },
@@ -286,7 +273,10 @@ export function EditorExportPanel({
   const disabled = !canWrite || editorBusy || actions.busy || targetRevision === null
   return (
     <section className={styles.panel} id="export" tabIndex={-1} data-testid="editor-export-panel">
-      <ExportHeader />
+      <EditorPanelHeader
+        title="成片与工程导出"
+        note="MP4 按所选规格等比留边，SRT 单独下载，工程 ZIP 保留原素材。"
+      />
       {canWrite ? (
         <div className={styles.actions}>
           <ResolutionSelect viewed={viewed} value={resolution} onChange={setResolution} disabled={disabled} />

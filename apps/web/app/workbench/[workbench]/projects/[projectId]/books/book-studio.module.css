@@ -474,7 +474,10 @@
   gap: 12px;
 }
 
-.exportCard {
+.exportCard,
+.creationRun,
+.pairingRow,
+.batchItem {
   display: grid;
   gap: 0.75rem;
   min-width: 0;
@@ -657,7 +660,8 @@
   color: inherit;
 }
 
-.creationUnavailable {
+.creationUnavailable,
+.pairingWarning {
   padding: 10px 12px;
   border: 1px solid var(--os-color-warning-border);
   border-radius: var(--os-radius-sm);
@@ -667,7 +671,8 @@
   line-height: 1.55;
 }
 
-.creationUnavailable ul {
+.creationUnavailable ul,
+.pairingWarning ul {
   margin: 6px 0 0;
   padding-left: 18px;
 }
@@ -765,6 +770,17 @@
   overflow: auto;
 }
 
+.creationBatchQueue button {
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+  flex-shrink: 0;
+}
+
+.creationBatchQueue button:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: -3px;
+}
+
 .creationBatchQueue li {
   display: flex;
   align-items: center;
@@ -780,14 +796,6 @@
   display: grid;
   gap: 10px;
   min-width: 0;
-}
-
-.creationRun {
-  display: grid;
-  gap: 0.75rem;
-  min-width: 0;
-  padding-block: 1rem;
-  border-top: 1px solid var(--os-color-border);
 }
 
 .creationRunHead {
@@ -909,21 +917,6 @@
   background: var(--os-color-surface);
 }
 
-.pairingWarning {
-  padding: 10px 12px;
-  border: 1px solid var(--os-color-warning-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-warning-bg);
-  color: var(--os-color-warning);
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-.pairingWarning ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
-}
-
 .pairingList,
 .batchItems {
   margin: 0;
@@ -933,15 +926,6 @@
   gap: 8px;
   max-height: 420px;
   overflow: auto;
-}
-
-.pairingRow,
-.batchItem {
-  display: grid;
-  gap: 0.75rem;
-  min-width: 0;
-  padding-block: 1rem;
-  border-top: 1px solid var(--os-color-border);
 }
 
 .pairingRowHead {
@@ -1097,11 +1081,6 @@
 }
 .filters select {
   flex: 1 1 9rem;
-}
-.creationBatchQueue button {
-  min-height: 2.75rem;
-  font-size: 0.875rem;
-  flex-shrink: 0;
 }
 .batchMetrics span {
   display: block;

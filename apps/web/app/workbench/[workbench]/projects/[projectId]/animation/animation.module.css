@@ -169,7 +169,9 @@
   color: var(--os-color-text-muted);
 }
 
-.inlineMeta dd {
+.inlineMeta dd,
+.facts dd,
+.renderFacts dd {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -314,12 +316,6 @@
   font-weight: 600;
 }
 
-.facts dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .facts code,
 .renderFacts code,
 .compareLine code,
@@ -404,12 +400,6 @@
 
 .renderFacts dt {
   color: var(--os-color-text-muted);
-}
-
-.renderFacts dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .checkGrid {

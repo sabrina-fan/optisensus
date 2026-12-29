@@ -19,6 +19,7 @@ import type { ConsistencyState } from './use-animation-consistency.ts'
 import styles from './animation.module.css'
 
 type DetailProps = {
+  sound: React.ReactNode
   source: React.ReactNode
   detail: AnimationSnapshotDetail
   preview: AnimationRenderView | undefined
@@ -75,10 +76,12 @@ function SnapshotFields({ snapshot }: { snapshot: AnimationSnapshotView }) {
 }
 
 function DetailActions({
+  sound,
   busy,
   canWrite,
   onRender,
 }: {
+  sound: React.ReactNode
   busy: string | null
   canWrite: boolean
   onRender: (mode: 'preview' | 'final') => Promise<void>
@@ -104,6 +107,7 @@ function DetailActions({
       >
         {busy === 'final' ? '正式渲染中…' : '正式渲染'}
       </button>
+      {sound}
       <span className={styles.hint} data-testid="animation-render-hint">
         两种渲染使用同一快照，修改模板不影响旧结果。
       </span>
@@ -178,6 +182,7 @@ function detailAttrs(
 }
 
 export function AnimationSnapshotDetail({
+  sound,
   source,
   detail,
   preview,
@@ -205,25 +210,20 @@ export function AnimationSnapshotDetail({
       {source}
       <div className={styles.renderTools}>
         <DetailHead snapshot={snapshot} />
-        <DetailActions busy={busy} canWrite={canWrite} onRender={onRender} />
+        <DetailActions sound={sound} busy={busy} canWrite={canWrite} onRender={onRender} />
       </div>
       <div className={styles.renderGrid}>
-        <AnimationRenderPanel
-          mode="preview"
-          render={preview}
-          busy={busy}
-          canWrite={canWrite}
-          frozenTemplate={frozenTemplate}
-          onVerify={verify}
-        />
-        <AnimationRenderPanel
-          mode="final"
-          render={final}
-          busy={busy}
-          canWrite={canWrite}
-          frozenTemplate={frozenTemplate}
-          onVerify={verify}
-        />
+        {(['preview', 'final'] as const).map((mode) => (
+          <AnimationRenderPanel
+            key={mode}
+            mode={mode}
+            render={mode === 'preview' ? preview : final}
+            busy={busy}
+            canWrite={canWrite}
+            frozenTemplate={frozenTemplate}
+            onVerify={verify}
+          />
+        ))}
       </div>
       <AnimationConsistencyPanel
         consistency={consistency}

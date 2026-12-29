@@ -13,6 +13,7 @@ import {
 } from './editor-handoff-fields.tsx'
 import { HandoffHistory, HandoffResultNotice } from './EditorHandoffHistory.tsx'
 import type { EditorDeliveryState } from './use-editor-delivery.ts'
+import { EditorPanelHeader } from './EditorPanelHeader.tsx'
 import styles from './editor.module.css'
 
 function HandoffFormFields({
@@ -103,20 +104,6 @@ function HandoffForm({
   )
 }
 
-function HandoffPanelHead({ canWrite }: { canWrite: boolean }) {
-  return (
-    <div className={styles.panelHead}>
-      <div>
-        <a href="#cut" className={styles.eyebrow}>
-          ↑ 返回剪辑台
-        </a>
-        <h2>工程交接</h2>
-        {canWrite && <p className={styles.note}>自动剪辑或图书草稿将生成新工程，同一来源版本可复用。</p>}
-      </div>
-    </div>
-  )
-}
-
 export function EditorHandoffPanel({
   workspaceId,
   projectName,
@@ -147,7 +134,10 @@ export function EditorHandoffPanel({
   }
   return (
     <section className={styles.panel} id="handoff" tabIndex={-1} data-testid="editor-handoff-panel">
-      <HandoffPanelHead canWrite={canWrite} />
+      <EditorPanelHeader
+        title="工程交接"
+        note={canWrite ? '自动剪辑或图书草稿将生成新工程，同一来源版本可复用。' : undefined}
+      />
       {canWrite ? (
         <HandoffForm
           form={form}

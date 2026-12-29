@@ -1,4 +1,5 @@
 'use client'
+import { useEffect, useRef } from 'react'
 import { AssetPicture } from '../../../../cy-start/AssetPicture.tsx'
 import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
 import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
@@ -51,17 +52,20 @@ function WorkspaceMessages({
 }
 
 function WorkspaceDetail({
+  sound,
   source,
   state,
   canWrite,
 }: {
   state: ReturnType<typeof useAnimationWorkspace>
   canWrite: boolean
+  sound: React.ReactNode
   source: React.ReactNode
 }) {
   if (state.detail) {
     return (
       <AnimationSnapshotDetail
+        sound={sound}
         source={source}
         detail={state.detail}
         preview={state.preview}
@@ -130,7 +134,14 @@ type DeskProps = {
   library: string
 }
 
-function SnapshotStage({ state, selection, canWrite, assetsBase, library }: DeskProps) {
+function SnapshotStage({
+  state,
+  selection,
+  canWrite,
+  assetsBase,
+  library,
+  sound,
+}: DeskProps & { sound: React.ReactNode }) {
   const frozen = state.detail?.snapshot.input.asset
   const asset = frozen ?? selection.selectedAsset
   const showSource = canWrite || Boolean(asset)
@@ -143,7 +154,7 @@ function SnapshotStage({ state, selection, canWrite, assetsBase, library }: Desk
   return (
     <div className={styles.stack}>
       {!state.detail && showSource && source}
-      <WorkspaceDetail state={state} canWrite={canWrite} source={source} />
+      <WorkspaceDetail sound={sound} state={state} canWrite={canWrite} source={source} />
     </div>
   )
 }
@@ -193,6 +204,7 @@ export function AnimationWorkspace({ workspaceId, projectId, canWrite }: Workspa
   const state = useAnimationWorkspace(base, templatesBase, assetsBase)
   const selection = useAnimationSelection(state.templates, state.assets)
   const library = cyProjectLink(workspaceId, projectId, 'library')
+  const sounds = useSoundTool(workspaceId, projectId)
   const desk = { state, selection, canWrite, assetsBase, library }
   return (
     <div className={styles.page} data-testid="animation-workspace" data-can-write={String(canWrite)}>
@@ -203,13 +215,71 @@ export function AnimationWorkspace({ workspaceId, projectId, canWrite }: Workspa
         </p>
       ) : null}
       <div className={projectStyles.desk}>
-        <SnapshotStage {...desk} />
+        <SnapshotStage {...desk} sound={sounds.shortcut} />
         <SnapshotTools {...desk} />
       </div>
       <AnimationSpoken key={base} workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} />
       <AnimationRecipePanel recipes={state.recipes} />
       <BundleAnimation {...{ workspaceId, projectId, state, selection, canWrite }} />
-      <CyBundlePicker kind="cy-sound" workspaceId={workspaceId} projectId={projectId} />
+      {sounds.picker}
     </div>
   )
+}
+
+function useSoundTool(workspaceId: string, projectId: string) {
+  const host = useRef<HTMLDivElement>(null)
+  const origin = useRef<HTMLButtonElement | null>(null)
+  function show(button: HTMLButtonElement) {
+    const picker = host.current?.querySelector('details')
+    if (!picker) return
+    origin.current = button
+    picker.open = true
+    picker.querySelector('summary')?.focus()
+    picker.scrollIntoView({ block: 'start' })
+  }
+  function restore(picker: HTMLDetailsElement) {
+    const button = origin.current
+    origin.current = null
+    if (button?.isConnected) {
+      button.focus({ preventScroll: true })
+      button.scrollIntoView({ block: 'center' })
+    } else picker.querySelector('summary')?.focus()
+  }
+  useEffect(() => {
+    const picker = host.current?.querySelector('details')
+    if (!picker) return
+    function restoreOnClose() {
+      if (picker && !picker.open && origin.current) restore(picker)
+    }
+    picker.addEventListener('toggle', restoreOnClose)
+    return () => picker.removeEventListener('toggle', restoreOnClose)
+  }, [])
+  return {
+    shortcut: (
+      <button
+        type="button"
+        className="os-button os-button--ghost"
+        aria-controls="animation-sounds"
+        onClick={(event) => show(event.currentTarget)}
+      >
+        随包声音
+      </button>
+    ),
+    picker: (
+      <div
+        id="animation-sounds"
+        ref={host}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
+          const picker = event.currentTarget.querySelector('details')
+          if (!picker?.open) return
+          event.preventDefault()
+          picker.open = false
+          restore(picker)
+        }}
+      >
+        <CyBundlePicker kind="cy-sound" workspaceId={workspaceId} projectId={projectId} />
+      </div>
+    ),
+  }
 }
