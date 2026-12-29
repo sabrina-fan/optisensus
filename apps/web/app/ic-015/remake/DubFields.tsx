@@ -189,7 +189,7 @@ function BackgroundMix({ draft: { dub }, disabled, onChange }: FieldProps) {
           onChange={(e) => patch({ mode: e.target.value === 'separate' ? 'separate' : 'compatible' })}
         >
           <option value="compatible">原版兼容 · 压低原片人声</option>
-          <option value="separate">分离人声 · 只留背景</option>
+          <option value="separate">分离人声 · 保留背景</option>
         </select>
       </label>
       {dub.mode === 'separate' && (
@@ -332,7 +332,7 @@ function mixHint(hasAudio: boolean, { volume, dub }: Draft) {
   if (!volume) return '只用新配音。'
   return dub.mode === 'compatible'
     ? '压低人声时也会压低背景，可能残留原话。'
-    : '分离失败会停止，需手动改选兼容混音。'
+    : '与说话声重叠的短音效可能变弱或消失，建议先试听。分离失败会停止，可手动改选兼容混音。'
 }
 
 export function DubFields(props: FieldProps) {

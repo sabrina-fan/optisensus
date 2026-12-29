@@ -298,10 +298,20 @@ async function intercept(page: Page, state: MockState, { js, css }: Awaited<Retu
   })
 }
 
+const risk = '与说话声重叠的短音效可能变弱或消失'
+
 async function verifyPopost(page: Page, state: MockState, dir: string) {
   const { wav } = state
   await page.goto('http://localhost:4173/popost')
   await page.getByLabel('按参考片换配音').check()
+  const mode = page.getByLabel('混音方式')
+  await expect(mode).toHaveValue('compatible')
+  await expect(page.getByText(risk)).toHaveCount(0)
+  await mode.selectOption('separate')
+  await expect(page.getByText(risk)).toBeVisible()
+  await expect(page.getByLabel('背景音量（%）')).toHaveValue('100')
+  await mode.selectOption('compatible')
+  await expect(page.getByText(risk)).toHaveCount(0)
   await page.getByLabel('参考片版本 ID').fill('ref')
   await page.getByLabel('人声检测配置').selectOption('speech.vad')
   await page.getByLabel('旁白模型').selectOption('speech.synthesize')
@@ -339,6 +349,7 @@ async function verifyRemake(page: Page, state: MockState, dir: string) {
   assert.equal(state.audio.sound, 'dub')
   await page.reload()
   await expect(page.getByLabel('混音方式')).toHaveValue('separate')
+  await expect(page.getByText(risk)).toBeVisible()
   await expect(page.getByLabel('第 1 镜录音版本')).toHaveValue('take')
   await expect(page.getByTestId('replica-dub')).toContainText('旁白合成 1 镜')
   await page.getByTestId('replica-dub').screenshot({ path: resolve(dir, 'ic-015.png') })
@@ -361,6 +372,7 @@ async function verifyRemake(page: Page, state: MockState, dir: string) {
   await expect(page.getByTestId('replica-dub')).toContainText('暂无可用授权')
   await expect(page.getByTestId('replica-export-button')).toBeDisabled()
   await page.getByLabel('声音方式').selectOption('silent')
+  await expect(page.getByText(risk)).toHaveCount(0)
   await expect(page.getByTestId('replica-dub')).toContainText('不调用')
   await page.getByLabel('声音方式').selectOption('voice')
   await expect(page.getByLabel('混音方式')).toHaveCount(0)
