@@ -15,12 +15,11 @@ import type {
   ScriptDownloadGrant,
   ScriptRenderView,
 } from '../../../../../../lib/script-video-types.ts'
-import { useScriptVideoRunner, type OperationOutcome } from './use-script-video-runner.ts'
 import {
   loadArchivesFor,
-  type ScriptVideoPatch,
+  type ScriptVideoOperationOutcome,
   type ScriptVideoStateController,
-} from './use-script-video-state.ts'
+} from './use-script-video-state-model.ts'
 
 function replaceRender(renders: readonly ScriptRenderView[], next: ScriptRenderView): ScriptRenderView[] {
   const rest = renders.filter((entry) => entry.renderId !== next.renderId)
@@ -51,14 +50,52 @@ function withGrant(
   return { ...grants, [renderId]: grant }
 }
 
-async function reloadRendersFor(base: string, copyId: string, patch: ScriptVideoPatch): Promise<void> {
+function isCurrentCopy(controller: ScriptVideoStateController, scope: number, copyId: string): boolean {
+  return controller.isScopeCurrent(scope) && controller.read().selectedCopyId === copyId
+}
+
+function currentCopyScope(controller: ScriptVideoStateController): { scope: number; copyId: string } | null {
+  const detail = controller.read().detail
+  return detail ? { scope: controller.currentScope(), copyId: detail.copy.copyId } : null
+}
+
+async function reloadRendersFor(
+  controller: ScriptVideoStateController,
+  scope: number,
+  copyId: string,
+  expectedRenders: ScriptRenderView[],
+): Promise<void> {
   try {
-    const renders = await fetchScriptRenders(base, copyId)
-    const archives = await loadArchivesFor(base, copyId, renders)
-    patch((previous) => ({ ...previous, renders, archives: { ...previous.archives, ...archives } }))
+    const renders = await fetchScriptRenders(controller.base, copyId)
+    if (!isCurrentCopy(controller, scope, copyId) || controller.read().renders !== expectedRenders) return
+    const archives = await loadArchivesFor(controller.base, copyId, renders)
+    if (!isCurrentCopy(controller, scope, copyId) || controller.read().renders !== expectedRenders) return
+    controller.patch((previous) => ({
+      ...previous,
+      renders,
+      archives: { ...previous.archives, ...archives },
+    }))
   } catch {
     // 刷新失败时保留已有列表，错误由原操作提示。
   }
+}
+
+async function finishRenderOutcome(
+  controller: ScriptVideoStateController,
+  target: { scope: number; copyId: string },
+  outcome: ScriptVideoOperationOutcome<ScriptRenderView>,
+): Promise<boolean> {
+  if (!outcome.current || !controller.isScopeCurrent(target.scope)) return false
+  if (!isCurrentCopy(controller, target.scope, target.copyId)) return false
+  if (!outcome.ok) {
+    await reloadRendersFor(controller, target.scope, target.copyId, controller.read().renders)
+    return false
+  }
+  controller.patch((previous) => ({
+    ...previous,
+    renders: replaceRender(previous.renders, outcome.value),
+  }))
+  return true
 }
 
 function archiveNoticeOf(archive: ScriptArchive): string {
@@ -68,82 +105,52 @@ function archiveNoticeOf(archive: ScriptArchive): string {
   return `${archiveStatusLabel(archive.status)}：${archive.id}`
 }
 
-export type RenderActions = {
-  createRender: () => Promise<boolean>
-  retryRender: (renderId: string) => Promise<boolean>
-  createArchive: (renderId: string) => Promise<boolean>
-  retryArchive: (renderId: string) => Promise<boolean>
-  downloadGrant: (renderId: string) => Promise<boolean>
-}
-
-async function settleRenderOutcome(input: {
-  base: string
-  patch: ScriptVideoPatch
-  copyId: string
-  outcome: OperationOutcome<ScriptRenderView>
-}): Promise<boolean> {
-  const { base, patch, copyId, outcome } = input
-  if (!outcome.ok) {
-    await reloadRendersFor(base, copyId, patch)
-    return false
-  }
-  const next = outcome.value
-  patch((previous) => ({ ...previous, renders: replaceRender(previous.renders, next) }))
-  return true
-}
-
-function useCreateRenderAction(controller: ScriptVideoStateController): RenderActions['createRender'] {
-  const { state, patch, base } = controller
-  const run = useScriptVideoRunner(patch)
+function useCreateRenderAction(controller: ScriptVideoStateController) {
+  const { base, run } = controller
   return useCallback(async (): Promise<boolean> => {
-    const detail = state.detail
-    if (!detail) return false
-    const copyId = detail.copy.copyId
+    const target = currentCopyScope(controller)
+    if (!target) return false
     const requestKey = `render-${crypto.randomUUID()}`
     const outcome = await run({
       label: 'render',
       fallback: '隔离渲染失败',
       task: async () => {
-        const render = await createScriptRender(base, copyId, requestKey)
+        const render = await createScriptRender(base, target.copyId, requestKey)
         return { notice: `隔离渲染完成：${render.fileName ?? render.renderId}`, value: render }
       },
     })
-    return settleRenderOutcome({ base, patch, copyId, outcome })
-  }, [base, patch, run, state.detail])
+    return finishRenderOutcome(controller, target, outcome)
+  }, [base, controller, run])
 }
 
-function useRetryRenderAction(controller: ScriptVideoStateController): RenderActions['retryRender'] {
-  const { state, patch, base } = controller
-  const run = useScriptVideoRunner(patch)
+function useRetryRenderAction(controller: ScriptVideoStateController) {
+  const { base, run } = controller
   return useCallback(
     async (renderId: string): Promise<boolean> => {
-      const detail = state.detail
-      if (!detail) return false
-      const copyId = detail.copy.copyId
+      const target = currentCopyScope(controller)
+      if (!target) return false
       const outcome = await run({
         label: 'retry-render',
         fallback: '隔离渲染重试失败',
         task: async () => {
-          const render = await retryScriptRender(base, copyId, renderId)
+          const render = await retryScriptRender(base, target.copyId, renderId)
           return { notice: `第 ${render.attempt} 次渲染重试成功。`, value: render }
         },
       })
-      return settleRenderOutcome({ base, patch, copyId, outcome })
+      return finishRenderOutcome(controller, target, outcome)
     },
-    [base, patch, run, state.detail],
+    [base, controller, run],
   )
 }
 
-function useArchiveActions(
-  controller: ScriptVideoStateController,
-): Pick<RenderActions, 'createArchive' | 'retryArchive'> {
-  const { state, patch, base } = controller
-  const run = useScriptVideoRunner(patch)
+function useArchiveActions(controller: ScriptVideoStateController) {
+  const { base, run } = controller
   const archiveAction = useCallback(
     async (renderId: string, retry: boolean): Promise<boolean> => {
-      const detail = state.detail
+      const detail = controller.read().detail
       if (!detail) return false
       const copyId = detail.copy.copyId
+      const scope = controller.currentScope()
       const outcome = await run({
         label: retry ? 'retry-archive' : 'archive',
         fallback: retry ? '归档重试失败' : '作品归档失败',
@@ -154,29 +161,31 @@ function useArchiveActions(
           return { notice: archiveNoticeOf(archive), value: archive }
         },
       })
-      if (!outcome.ok) return false
+      if (!outcome.ok || !outcome.current) return false
+      if (!isCurrentCopy(controller, scope, copyId)) return false
       const archive = outcome.value
-      patch((previous) => ({
+      controller.patch((previous) => ({
         ...previous,
         archives: withArchive(previous.archives, renderId, archive),
         renders: withArchiveId(previous.renders, renderId, archive.id),
       }))
       return true
     },
-    [base, patch, run, state.detail],
+    [base, controller, run],
   )
   const createArchive = useCallback((renderId: string) => archiveAction(renderId, false), [archiveAction])
   const retryArchive = useCallback((renderId: string) => archiveAction(renderId, true), [archiveAction])
   return { createArchive, retryArchive }
 }
 
-function useDownloadGrantAction(controller: ScriptVideoStateController): RenderActions['downloadGrant'] {
-  const { state, patch, base } = controller
-  const run = useScriptVideoRunner(patch)
-  const copyId = state.detail?.copy.copyId ?? null
-  const download = useCallback(
+function useDownloadGrantAction(controller: ScriptVideoStateController) {
+  const { base, run } = controller
+  return useCallback(
     async (renderId: string): Promise<boolean> => {
-      if (copyId === null) return false
+      const detail = controller.read().detail
+      if (!detail) return false
+      const copyId = detail.copy.copyId
+      const scope = controller.currentScope()
       const outcome = await run({
         label: 'download-grant',
         fallback: '下载授权申请失败',
@@ -185,17 +194,19 @@ function useDownloadGrantAction(controller: ScriptVideoStateController): RenderA
           return { notice: `已签发下载授权，到期 ${value.expiresAt}。`, value }
         },
       })
-      if (!outcome.ok) return false
-      const grant = outcome.value
-      patch((previous) => ({ ...previous, grants: withGrant(previous.grants, renderId, grant) }))
+      if (!outcome.ok || !outcome.current) return false
+      if (!isCurrentCopy(controller, scope, copyId)) return false
+      controller.patch((previous) => ({
+        ...previous,
+        grants: withGrant(previous.grants, renderId, outcome.value),
+      }))
       return true
     },
-    [base, copyId, patch, run],
+    [base, controller, run],
   )
-  return download
 }
 
-export function useScriptVideoRenderActions(controller: ScriptVideoStateController): RenderActions {
+export function useScriptVideoRenderActions(controller: ScriptVideoStateController) {
   const createRender = useCreateRenderAction(controller)
   const retryRender = useRetryRenderAction(controller)
   const { createArchive, retryArchive } = useArchiveActions(controller)
