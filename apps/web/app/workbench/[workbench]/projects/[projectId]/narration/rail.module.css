@@ -173,7 +173,7 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
-@media (max-width: 999px) {
+@container workspace (max-width: 940px) {
   .sidebar {
     padding: 8px 12px;
     gap: 6px;
@@ -233,7 +233,7 @@
 .sidebar > :first-child:not(.title) {
   grid-column: 1/-1;
 }
-@media (max-width: 999px) {
+@container workspace (max-width: 940px) {
   .creation {
     margin-right: 32px;
   }

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
   applyExpiredThenAuthorized,
@@ -33,19 +33,22 @@ test.afterAll(async () => {
   await services?.close()
 })
 
-test('按平台身份查看授权模型、预算与撤权状态，编辑保存并重开可编辑口播任务', async ({ page }) => {
+async function openDraftPage(page: Page) {
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
   const traffic = recordNarrationTraffic(page)
   await loginNarration(page, services)
   await openNarrationFromDetail(page, services)
-  await assertModelsAndBudget(page)
-  await narrationWebScreenshot(page, '01-models-budget.png')
   const writes: string[] = []
   page.on('request', (request) => {
     if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/jm/tasks'))
       writes.push(request.method())
   })
+  return { blocked, traffic, writes }
+}
+
+test('零预算拒绝保存，再次进入同类新稿保留未保存输入', async ({ page }) => {
+  const { blocked, traffic, writes } = await openDraftPage(page)
   await page.getByTestId('narration-task-new').click()
   await page.getByTestId('narration-task-name').fill('口播预算校验')
   await page.getByTestId('narration-task-script').fill('清晨的公园刚刚开门。')
@@ -58,6 +61,18 @@ test('按平台身份查看授权模型、预算与撤权状态，编辑保存�
   expect(writes).toEqual([])
   await error.evaluate((node) => node.scrollIntoView({ block: 'start' }))
   await page.screenshot({ path: '../../.cache/qa-regression/jm-001-zero.png' })
+  await page.getByTestId('narration-task-new').click()
+  await expect(page.getByTestId('narration-task-name')).toHaveValue('口播预算校验')
+  await expect(page.getByTestId('narration-task-script')).toHaveValue('清晨的公园刚刚开门。')
+  expect(writes).toEqual([])
+  await assertNoSecretLeak(page, traffic, services)
+  expect(blocked).toEqual([])
+})
+
+test('按平台身份查看授权模型、预算与撤权状态，编辑保存并重开可编辑口播任务', async ({ page }) => {
+  const { blocked, traffic, writes } = await openDraftPage(page)
+  await assertModelsAndBudget(page)
+  await narrationWebScreenshot(page, '01-models-budget.png')
   const taskId = await createDraft(page)
   expect(writes).toEqual(['POST'])
   await assertGenerateBlockedWithoutMaterial(page)
