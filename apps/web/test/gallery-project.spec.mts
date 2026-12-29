@@ -204,7 +204,11 @@ test('CY-009 删除所选成片后须重选，工作台模板更新跨项目生�
         { binding: { kind: 'history-footage', clipId: 'prj-2-clip' } },
       ],
     })
-    await expect(field('notice').filter({ hasText: '合成任务被拒绝' })).toBeVisible()
+    const notice = field('notice').filter({ hasText: '合成任务被拒绝' })
+    await expect(notice).toBeVisible()
+    await expect(notice).toHaveCSS('margin-top', '12px')
+    await expect(notice).toHaveCSS('padding-top', '10px')
+    await expect(notice).toHaveCSS('font-size', '13px')
   })
 })
 

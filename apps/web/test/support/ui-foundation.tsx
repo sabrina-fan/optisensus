@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import {
   ActionButton,
+  FormMessage,
   StateView,
   TextField,
   SelectField,
@@ -120,8 +121,13 @@ function Fixture() {
         type="text"
         testId="name"
         autoComplete="off"
+        hint="可稍后补充"
       />
       <ActionButton label="继续编辑并核对当前工作空间中尚未完成的交付内容与全部授权记录" />
+      <ActionButton label="保存草稿" size="small" testId="small-action" />
+      <FormMessage kind="info" testId="info-notice">
+        权限已更新
+      </FormMessage>
       <Retry />
       <SelectField label="目标" error="缺少授权">
         <option>{id}</option>

@@ -1,8 +1,8 @@
 'use client'
 
+import { usePendingActions } from '@optisensus/ui'
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { AssetEntry as Entry, AssetView, AssetBrowserProps } from './types.ts'
-import { useAssetAction } from './useAssetAction.ts'
 import { AssetItem } from './AssetItem.tsx'
 import styles from './Browser.module.css'
 
@@ -42,7 +42,7 @@ function RetryLoad<T extends Entry>({
   options: AssetBrowserProps<T>
   onRetry: () => void
 }) {
-  const retry = useAssetAction()
+  const retry = usePendingActions()
   const error = options.error
   if (!error || options.loading) return null
   return (

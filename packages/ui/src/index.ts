@@ -16,9 +16,11 @@ export {
   type SelectFieldProps,
   type TextAreaFieldProps,
   type ActionButtonProps,
+  type FormMessageKind,
   type FormMessageProps,
   type TextFieldProps,
 } from './Form.tsx'
+export { usePendingActions, type PendingAction, type PendingActions } from './usePendingActions.ts'
 export { OfflineBanner, type OfflineCopy } from './OfflineBanner.tsx'
 export {
   StateView,

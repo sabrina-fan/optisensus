@@ -1,7 +1,8 @@
 'use client'
 
+import { ActionButton, FormMessage, TextField, usePendingActions } from '@optisensus/ui'
 import { useState, type FormEvent } from 'react'
-import { AuthField, AuthShell, AuthSubmit, FormMessage, useAuthBusy } from '../../lib/auth-ui.tsx'
+import { AuthShell } from '../../lib/auth-shell.tsx'
 import { readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
 
 export function ChangePasswordForm({
@@ -15,26 +16,26 @@ export function ChangePasswordForm({
   const [newPassword, setNewPassword] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
-  const { busy, start, stop } = useAuthBusy()
+  const { pending, run } = usePendingActions()
+  const busy = pending.size > 0
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!start()) return
-    setError('')
-    try {
-      const failure = await submitNewPassword(currentPassword, newPassword)
-      if (failure !== null) {
-        setError(failure)
-        return
+    await run('submit', async () => {
+      setError('')
+      try {
+        const failure = await submitNewPassword(currentPassword, newPassword)
+        if (failure !== null) {
+          setError(failure)
+          return
+        }
+        setCurrentPassword('')
+        setNewPassword('')
+        setSuccess(true)
+      } catch {
+        setError('业务服务暂不可用，请稍后重试')
       }
-      setCurrentPassword('')
-      setNewPassword('')
-      setSuccess(true)
-    } catch {
-      setError('业务服务暂不可用，请稍后重试')
-    } finally {
-      stop()
-    }
+    })
   }
 
   return (
@@ -111,33 +112,43 @@ function ChangePasswordFields({
 }) {
   return (
     <form
-      className="auth-form"
+      className="os-form"
       onSubmit={(event) => {
         void onSubmit(event)
       }}
     >
-      <AuthField
+      <TextField
         label="当前密码"
         testId="change-current-password"
         type="password"
         autoComplete="current-password"
         value={currentPassword}
         onChange={onCurrentChange}
+        required
       />
-      <AuthField
+      <TextField
         label="新密码"
         testId="change-new-password"
         type="password"
         autoComplete="new-password"
         value={newPassword}
         onChange={onNewChange}
+        required
       />
       {error ? (
         <FormMessage kind="error" testId="change-password-error">
           {error}
         </FormMessage>
       ) : null}
-      <AuthSubmit busy={busy} label="更新密码" busyLabel="正在更新…" testId="change-password-submit" />
+      <ActionButton
+        type="submit"
+        variant="primary"
+        fullWidth
+        busy={busy}
+        label="更新密码"
+        busyLabel="正在更新…"
+        testId="change-password-submit"
+      />
     </form>
   )
 }

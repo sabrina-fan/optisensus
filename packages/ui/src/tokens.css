@@ -32,6 +32,7 @@
   --os-color-text-subtle: #6e5e4b;
   --os-color-border: #e0d4c1;
   --os-color-border-strong: #957f64;
+  --os-color-accent-border: #e0d4c1;
   --os-color-accent: #895321;
   --os-color-accent-hover: #6f431a;
   --os-color-on-accent: #fffbf4;
@@ -73,6 +74,7 @@
   --os-color-text-subtle: #b6a58e;
   --os-color-border: #433a31;
   --os-color-border-strong: #887967;
+  --os-color-accent-border: #433a31;
   --os-color-accent: #e7c18a;
   --os-color-accent-hover: #f1d2a4;
   --os-color-on-accent: #241a10;

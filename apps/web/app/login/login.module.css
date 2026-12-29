@@ -49,7 +49,7 @@
   margin: 10px 0 6px;
 }
 
-.login :global(.auth-form) {
+.login :global(.os-form) {
   margin-top: 18px;
   gap: 14px;
 }
