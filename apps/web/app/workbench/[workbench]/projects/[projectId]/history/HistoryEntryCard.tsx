@@ -1,5 +1,7 @@
 'use client'
 
+import { TechnicalDetails } from '@optisensus/ui'
+import { CopyValue } from '../../../../asset-browser/index.ts'
 import {
   historyDigestShort,
   historyEntryStateLabel,
@@ -62,7 +64,6 @@ function EntryHeader({
 function EntryFacts({ entry }: { entry: ProjectHistoryEntry }) {
   return (
     <>
-      {' '}
       <dl className={styles.facts}>
         <div>
           <dt>成片</dt>
@@ -81,29 +82,16 @@ function EntryFacts({ entry }: { entry: ProjectHistoryEntry }) {
           </dd>
         </div>
       </dl>
-      <details className={styles.info}>
-        <summary>来源与摘要 · {historyDigestShort(entry.outputSha256)}</summary>
-        <dl className={styles.facts}>
-          <div>
-            <dt>原片摘要</dt>
-            <dd>{entry.outputSha256}</dd>
-          </div>
-          <div>
-            <dt>确认记录</dt>
-            <dd>{entry.sourceApprovalId ?? '—'}</dd>
-          </div>
-          <div>
-            <dt>来源流程</dt>
-            <dd>
-              {entry.sourceEditId} · v{entry.sourceFlowVersion}
-            </dd>
-          </div>
-          <div>
-            <dt>渲染</dt>
-            <dd>{entry.renderId}</dd>
-          </div>
-        </dl>
-      </details>
+      <TechnicalDetails summary={'来源与摘要 · ' + historyDigestShort(entry.outputSha256)}>
+        <CopyValue label="原片摘要" value={entry.outputSha256} testId="history-source-digest" />
+        {entry.sourceApprovalId ? (
+          <CopyValue label="确认记录" value={entry.sourceApprovalId} />
+        ) : (
+          <p className={styles.note}>确认记录 —</p>
+        )}
+        <CopyValue label={'来源流程 · v' + entry.sourceFlowVersion} value={entry.sourceEditId} />
+        <CopyValue label="渲染" value={entry.renderId} />
+      </TechnicalDetails>
     </>
   )
 }

@@ -121,6 +121,7 @@ test('CY-008 · 版本筛选、回收确认与恢复下载保持焦点和版本�
       if (r.method() === 'POST') writes.push(new URL(r.url()).pathname.split('/').at(-1)!)
     })
     await capture(page, 'active')
+    await inspectSource(page)
     await tabs(page)
     await recycle(page)
     expect(writes).toEqual(['recycle', 'restore', 'access'])
@@ -149,4 +150,29 @@ async function inspectPreview(page: Page) {
   await disclosure.press('Space')
   await expect(url).toBeHidden()
   await expect(disclosure).toBeFocused()
+}
+
+async function inspectSource(page: Page) {
+  const entry = page.getByTestId('history-entry')
+  const summary = entry.locator('summary').filter({ hasText: '来源与摘要' })
+  const digest = entry.getByTestId('history-source-digest')
+  const requests: string[] = []
+  const track = (request: import('@playwright/test').Request) => {
+    if (request.url().includes('/history')) requests.push(request.url())
+  }
+  page.on('request', track)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(digest).toHaveCount(0)
+  await summary.press('Enter')
+  await expect(digest).toHaveText(/^[0-9a-f]{64}$/iu)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await entry.getByRole('button', { name: '复制原片摘要' }).press('Enter')
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(await digest.textContent())
+  await summary.press('Space')
+  await expect(summary).toBeFocused()
+  await expect(digest).toHaveCount(0)
+  page.off('request', track)
+  expect(requests).toEqual([])
 }
