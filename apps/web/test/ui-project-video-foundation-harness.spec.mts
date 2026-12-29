@@ -1,6 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test'
 import { resolve } from 'node:path'
-import { parseVideoTasks, serializeVideoTasks, videoTasksStorageKey } from '../lib/video-generation-tasks.ts'
+import { parseVideoTasks, serializeVideoTasks, videoAccountTasksKey } from '../lib/video-generation-tasks.ts'
 import type { VideoTaskRecord } from '../lib/video-generation-types.ts'
 import {
   assetsPayload,
@@ -165,7 +165,7 @@ export async function seedTasks(
   projectId: string,
   tasks: VideoTaskRecord[],
 ) {
-  const key = videoTasksStorageKey(workspaceId, projectId)
+  const key = videoAccountTasksKey('account-a', workspaceId, 'ic', projectId)
   await page.addInitScript(({ storageKey, value }) => localStorage.setItem(storageKey, value), {
     storageKey: key,
     value: serializeVideoTasks(tasks),
@@ -175,7 +175,7 @@ export async function seedTasks(
 export async function storedTasks(page: Page, workspaceId: string, projectId: string) {
   const raw = await page.evaluate(
     (key) => localStorage.getItem(key),
-    videoTasksStorageKey(workspaceId, projectId),
+    videoAccountTasksKey('account-a', workspaceId, 'ic', projectId),
   )
   return parseVideoTasks(raw)
 }

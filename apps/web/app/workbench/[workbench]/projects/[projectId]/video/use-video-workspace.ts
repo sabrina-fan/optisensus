@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 import {
   applyVideoCollectResult,
   videoTasksStorageKey,
+  videoAccountTasksKey,
 } from '../../../../../../lib/video-generation-tasks.ts'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
 import { collectResultNotice, nowIso, receiptWouldRegress } from './video-workspace-outcomes.ts'
@@ -16,20 +17,29 @@ import { useVideoSession } from './use-video-session.ts'
 import { useVideoSubmit } from './use-video-submit.ts'
 import { useVideoTaskStore } from './use-video-task-store.ts'
 
-export function useVideoWorkspace(
-  workspaceId: string,
-  projectId: string,
-  canWrite: boolean,
-  workbench: 'ic' | 'cy',
-  storageScope: string,
-): VideoWorkspaceController {
+export type WorkspaceProps = {
+  workspaceId: string
+  projectId: string
+  canWrite: boolean
+  workbench: 'ic' | 'cy'
+  storageScope: string
+  legacyScope?: string | undefined
+}
+
+function taskKeys({ workspaceId, projectId, workbench, storageScope, legacyScope }: WorkspaceProps) {
+  return {
+    legacyKey: (workbench === 'cy' ? 'cy:' : '') + videoTasksStorageKey(workspaceId, projectId),
+    accountKey: videoAccountTasksKey(storageScope, workspaceId, workbench, projectId),
+    // 旧格式使用冒号拼接，含分隔符时无法确认项目归属。
+    legacyScope: workspaceId.includes(':') || projectId.includes(':') ? undefined : legacyScope,
+  }
+}
+
+export function useVideoWorkspace(props: WorkspaceProps): VideoWorkspaceController {
+  const { workspaceId, projectId, canWrite, workbench } = props
   const session = useVideoSession(workspaceId, projectId, canWrite, workbench)
   const catalog = useVideoCatalog(workspaceId, projectId, workbench)
-  const store = useVideoTaskStore(
-    (workbench === 'cy' ? 'cy:' : '') + videoTasksStorageKey(workspaceId, projectId),
-    storageScope,
-    catalog.models,
-  )
+  const store = useVideoTaskStore(taskKeys(props), catalog.models)
   const form = useVideoForm(catalog, session)
   const submit = useVideoSubmit(session, catalog, form, store)
   const recover = useVideoRecover(session, catalog, store)

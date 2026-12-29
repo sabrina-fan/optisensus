@@ -5,7 +5,7 @@ import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { VideoOrderHistory } from '../../../../../../lib/VideoOrderHistory.tsx'
 import { PreviewPanel } from './VideoTaskResultParts.tsx'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
-import { useVideoWorkspace } from './use-video-workspace.ts'
+import { useVideoWorkspace, type WorkspaceProps } from './use-video-workspace.ts'
 import { VideoTaskPanel } from './VideoTaskPanel.tsx'
 import { videoPanelSlots } from './VideoModelPanel.tsx'
 import {
@@ -16,14 +16,6 @@ import {
   type VideoLayout,
 } from './VideoWorkspaceChrome.tsx'
 import styles from './video.module.css'
-
-type WorkspaceProps = {
-  workspaceId: string
-  projectId: string
-  canWrite: boolean
-  workbench: 'ic' | 'cy'
-  storageScope?: string
-}
 
 function useVideoFocus(state: VideoWorkspaceController) {
   const trigger = useRef<HTMLButtonElement | null>(null)
@@ -45,20 +37,13 @@ function useVideoFocus(state: VideoWorkspaceController) {
   return { trigger, playback, player }
 }
 
-type ContentProps = Omit<WorkspaceProps, 'storageScope'> & {
-  storageScope: string
+type ContentProps = WorkspaceProps & {
   picker: { layout: VideoLayout; change: (layout: VideoLayout) => void }
 }
 
-function VideoWorkspaceContent({
-  workspaceId,
-  projectId,
-  canWrite,
-  workbench,
-  storageScope,
-  picker,
-}: ContentProps) {
-  const state = useVideoWorkspace(workspaceId, projectId, canWrite, workbench, storageScope)
+function VideoWorkspaceContent(props: ContentProps) {
+  const { workspaceId, projectId, canWrite, workbench, picker } = props
+  const state = useVideoWorkspace(props)
   const { trigger, playback, player } = useVideoFocus(state)
   return (
     <div
@@ -111,24 +96,9 @@ function VideoWorkspaceContent({
   )
 }
 
-export function VideoWorkspace({
-  workspaceId,
-  projectId,
-  canWrite,
-  workbench,
-  storageScope = 'browser',
-}: WorkspaceProps) {
+export function VideoWorkspace(props: WorkspaceProps) {
   const picker = useVideoLayout()
+  const { workbench, workspaceId, projectId, storageScope } = props
   const workspaceKey = JSON.stringify([workbench, workspaceId, projectId, storageScope])
-  return (
-    <VideoWorkspaceContent
-      key={workspaceKey}
-      workspaceId={workspaceId}
-      projectId={projectId}
-      canWrite={canWrite}
-      workbench={workbench}
-      storageScope={storageScope}
-      picker={picker}
-    />
-  )
+  return <VideoWorkspaceContent key={workspaceKey} {...props} picker={picker} />
 }

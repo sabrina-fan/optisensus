@@ -208,6 +208,24 @@ async function checkAmounts(page: Page, row: Locator) {
   }
 }
 
+async function seedLocalOrders(
+  page: Page,
+  targetUrl: string,
+  tasks: ReturnType<typeof jimengFixture>['tasks'],
+) {
+  const url = new URL(targetUrl)
+  const identity = await page.request.get(services.webBase + '/api/workbench')
+  expect(identity.ok()).toBe(true)
+  const { user } = (await identity.json()) as { user: { id: string } }
+  const key = videoAccountTasksKey(
+    user.id,
+    url.searchParams.get('workspaceId')!,
+    'ic',
+    url.pathname.split('/').at(-2)!,
+  )
+  await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [key, serializeVideoTasks(tasks)])
+}
+
 test('OPT-JIMENG 单机通道展示登录和未知回执，只允许查原单', async ({ page }) => {
   const { profile, tasks } = jimengFixture()
   let phase = 'login'
@@ -244,9 +262,7 @@ test('OPT-JIMENG 单机通道展示登录和未知回执，只允许查原单', 
   await page.route(services.webBase + '/api/workbench/**/models/capabilities?*', (route) =>
     route.fulfill({ json: { status: 'ok', profiles: [profile] } }),
   )
-  const url = new URL(target.url)
-  const key = videoTasksStorageKey(url.searchParams.get('workspaceId')!, url.pathname.split('/').at(-2)!)
-  await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [key, serializeVideoTasks(tasks)])
+  await seedLocalOrders(page, target.url, tasks)
   await page.setViewportSize({ width: 1440, height: 1080 })
   await page.goto(target.url)
   await expect(page.getByText(/单机通道，非高可用.*不可取消/u)).toBeVisible()
@@ -273,7 +289,7 @@ import {
   createSubmittingTask,
   applyVideoSubmitResult,
   serializeVideoTasks,
-  videoTasksStorageKey,
+  videoAccountTasksKey,
 } from '../lib/video-generation-tasks.ts'
 const localProfile = {
   ...fullCapabilities({
