@@ -65,7 +65,8 @@ export type FrameStudioWebServices = {
   close: () => Promise<void>
 }
 
-const screenshotDir = resolve(root, '.scratch/delivery/evidence/frame-03')
+const evidence = process.env.CY_FRAME_EVIDENCE_DIR
+const screenshotDir = resolve(root, evidence ?? '.scratch/delivery/evidence/frame-03')
 
 function databaseName(): string {
   return `optisensus_test_${randomUUID().replaceAll('-', '').slice(0, 12)}`
@@ -408,7 +409,6 @@ export type FrameStudioWebServicesOptions = {
 export async function startFrameStudioWebServices(
   options: FrameStudioWebServicesOptions = {},
 ): Promise<FrameStudioWebServices> {
-  await mkdir(screenshotDir, { recursive: true })
   const res: StudioResources = { additionalClips: options.additionalClips ?? [] }
   try {
     const clips = await generateClips()

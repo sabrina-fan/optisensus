@@ -204,3 +204,16 @@ export function executionsForKey(services: FrameWebServices, intentKey: string):
     .filter((entry) => entry.idempotencyKey === intentKey)
     .map((entry) => ({ executionId: entry.executionId }))
 }
+
+// 首次列表读取时页面会暂时锁定提交。等待本项目响应后再验证同一事件中的连点。
+export async function openAfterHistory(page: Page, services: FrameWebServices, projectId: string) {
+  const loaded = page.waitForResponse(
+    (r) =>
+      r.request().method() === 'GET' &&
+      r.url().includes('/api/cy/frame-jobs/') &&
+      r.url().endsWith('/' + projectId + '/frame-jobs'),
+    { timeout: 17000 },
+  )
+  await openFrameJobs(page, services, projectId)
+  expect((await loaded).status()).toBe(200)
+}

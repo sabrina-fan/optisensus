@@ -85,7 +85,7 @@ function observedIndex(observation: FrameObservation | null, mapping: FrameMappi
   return Number.isSafeInteger(index) ? index : undefined
 }
 
-function FrameSteps({ probe, mapping, busy, onFrame, observation }: FrameControls) {
+export function FrameSteps({ probe, mapping, busy, onFrame, observation }: FrameControls) {
   const table = useMemo(() => (probe ? deriveFrameTable(probe) : undefined), [probe])
   if (!table || !mapping) return null
   const { timeBaseNumerator, timeBaseDenominator, frames } = table
@@ -163,9 +163,14 @@ function cycleFocus(event: KeyboardEvent<HTMLDivElement>) {
   }
 }
 
-export function FrameViewport({ children, ...props }: FrameControls & { children: ReactNode }) {
+type ViewportProps = FrameControls & {
+  children: ReactNode
+  expanded: boolean
+  setExpanded: (next: boolean) => void
+}
+
+export function FrameViewport({ children, expanded, setExpanded, ...props }: ViewportProps) {
   const [zoom, setZoom] = useState(100)
-  const [expanded, setExpanded] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const pan = usePan()
   const viewport = usePreviewModal(expanded)
@@ -216,7 +221,7 @@ export function FrameViewport({ children, ...props }: FrameControls & { children
       >
         <div style={size}>{children}</div>
       </div>
-      <FrameSteps {...props} />
+      {expanded && <FrameSteps {...props} />}
     </div>
   )
 }

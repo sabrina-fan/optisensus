@@ -1,5 +1,6 @@
 'use client'
 
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import type { FrameVersionKey } from '../../../../../../lib/frame-jobs-model.ts'
 import { FrameComposer } from './FrameComposer.tsx'
 import { FrameEventLog } from './FrameEventLog.tsx'
@@ -157,15 +158,26 @@ export function FrameJobsWorkspace({
     initialJobId,
     initialVersion,
   })
+  const alerts = <WorkspaceAlerts error={controller.actionError} notice={controller.notice} />
+  const recovery = <RecoveryColumn controller={controller} canWrite={canWrite} />
+  const current = (
+    <ComposerColumn controller={controller} projectRevision={projectRevision} canWrite={canWrite} />
+  )
+  const tools = { label: '当前任务与附图', children: current }
   return (
     <div className={styles.page} data-testid="frame-jobs-workspace">
-      <WorkspaceAlerts error={controller.actionError} notice={controller.notice} />
-      <div className={!canWrite && !controller.job ? styles.column : styles.grid}>
-        {(canWrite || controller.job) && (
-          <ComposerColumn controller={controller} projectRevision={projectRevision} canWrite={canWrite} />
-        )}
-        <RecoveryColumn controller={controller} canWrite={canWrite} />
-      </div>
+      {canWrite ? (
+        <WorkspaceLayout variant="editor" label="取帧记录与恢复" toolbar={alerts} tools={tools}>
+          {recovery}
+        </WorkspaceLayout>
+      ) : (
+        <WorkspaceLayout variant="browser" label="取帧记录与恢复" toolbar={alerts}>
+          <div className={styles.column}>
+            {controller.job && current}
+            {recovery}
+          </div>
+        </WorkspaceLayout>
+      )}
     </div>
   )
 }

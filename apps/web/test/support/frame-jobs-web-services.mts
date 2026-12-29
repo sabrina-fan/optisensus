@@ -62,7 +62,8 @@ export type FrameWebServices = {
   close: () => Promise<void>
 }
 
-const screenshotDir = resolve(root, '.scratch/delivery/evidence/frame-04')
+const evidence = process.env.CY_FRAME_EVIDENCE_DIR
+const screenshotDir = resolve(root, evidence ?? '.scratch/delivery/evidence/frame-04')
 
 function databaseName(): string {
   return `optisensus_test_${randomUUID().replaceAll('-', '').slice(0, 12)}`
@@ -289,7 +290,6 @@ async function prepare(
 }
 
 export async function startFrameWebServices(): Promise<FrameWebServices> {
-  await mkdir(screenshotDir, { recursive: true })
   const simulator = await startMp003Simulator()
   const container = await startTestPostgres()
   try {

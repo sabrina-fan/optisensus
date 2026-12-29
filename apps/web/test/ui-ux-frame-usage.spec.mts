@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { startFrameWebServices, type FrameWebServices } from './support/frame-jobs-web-services.mts'
-import { fetchJob, openFrameJobs, watchFrameJobs } from './support/frame-jobs-web-fixtures.mts'
+import { fetchJob, openAfterHistory, watchFrameJobs } from './support/frame-jobs-web-fixtures.mts'
 import {
   clickReconcile,
   expectJobStatus,
@@ -56,15 +56,7 @@ test('CY-007 已完成、失败和待核对均直接显示用量，展开账本�
     const watch = watchFrameJobs(page)
     for (const status of ['已结算', '已释放', '待核对']) {
       const project = await s.createProject('取帧用量 ' + status)
-      const loaded = page.waitForResponse(
-        (r) =>
-          r.request().method() === 'GET' &&
-          r.url().includes('/api/cy/frame-jobs/') &&
-          r.url().endsWith('/' + project.id + '/frame-jobs'),
-        { timeout: 17000 },
-      )
-      await openFrameJobs(page, s, project.id)
-      expect((await loaded).status()).toBe(200)
+      await openAfterHistory(page, s, project.id)
       if (status === '待核对') await pending(page, s, project.id)
       else {
         await page.getByTestId('frame-attach-submit').press('Enter')
