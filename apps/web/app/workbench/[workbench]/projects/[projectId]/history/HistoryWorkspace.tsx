@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { FormMessage } from '@optisensus/ui'
 import { projectHistoryBasePath } from '../../../../../../lib/project-history-client.ts'
 import type { ProjectHistoryList } from '../../../../../../lib/project-history-types.ts'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
 import { HistoryDeleteDialog } from './HistoryDeleteDialog.tsx'
 import { HistoryDetailPanel } from './HistoryDetailPanel.tsx'
@@ -162,9 +163,12 @@ function HistoryListPanel({
   )
 }
 
-function buildHandlers(state: HistoryWorkspaceState): HistoryEntryHandlers {
+function buildHandlers(
+  state: HistoryWorkspaceState,
+  onSelect: HistoryEntryHandlers['onSelect'],
+): HistoryEntryHandlers {
   return {
-    onSelect: (historyId) => void state.select(historyId),
+    onSelect,
     onCreateAccess: (historyId, purpose) => void state.createAccess(historyId, purpose),
     onAddReference: (historyId) => void state.addReference(historyId),
     onRequestDelete: state.requestDelete,
@@ -193,52 +197,112 @@ function ProjectLinks({ workspaceId, projectId, canWrite }: HistoryProject) {
   )
 }
 
-export function HistoryWorkspace({ workspaceId, projectId, canWrite }: HistoryProject) {
-  const base = projectHistoryBasePath(workspaceId, projectId)
-  const state = useHistoryWorkspace(base)
-  const now = new Date()
-  const handlers = buildHandlers(state)
-  const previous = useRef(state.busy)
+function useHistoryInspector(state: HistoryWorkspaceState) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const selectedTitle = useRef<HTMLButtonElement>(null)
   const results = useRef<HTMLDivElement>(null)
+  const previous = useRef(state.busy)
   useEffect(() => {
     const finished = previous.current
     previous.current = state.busy
     if (!finished || state.busy || state.deleteTarget || document.activeElement !== document.body) return
     if (/^(delete|restore):/u.test(finished)) results.current?.focus()
   }, [state.busy, state.deleteTarget])
+
+  // 标题回调只传版本 ID。记录激活按钮，兼容点击时不主动聚焦按钮的浏览器。
+  function rememberTitle({ target }: MouseEvent<HTMLDivElement>) {
+    if (target instanceof HTMLButtonElement && target.dataset.selected !== undefined)
+      selectedTitle.current = target
+  }
+  function select(id: string) {
+    void state.select(id)
+    const trigger = triggerRef.current
+    if (!trigger?.getClientRects().length) return
+    setOpen(true)
+    trigger.focus({ preventScroll: true })
+    trigger.scrollIntoView({ block: 'center' })
+  }
+  function onOpenChange(next: boolean) {
+    setOpen(next)
+    if (next || !state.selectedId) return
+    const title = selectedTitle.current
+    if (title?.isConnected) title.focus()
+    else results.current?.focus()
+  }
+  return { results, rememberTitle, select, open, onOpenChange, triggerRef }
+}
+
+// 折叠详情后页尾变短，仅补滚刚出现在可视区下沿的预览。
+function revealPreview({ target }: React.SyntheticEvent<HTMLDivElement>) {
+  if (!(target instanceof HTMLVideoElement)) return
+  const { top, bottom } = target.getBoundingClientRect()
+  if (top >= 0 && top < window.innerHeight && bottom > window.innerHeight)
+    target.scrollIntoView({ block: 'nearest' })
+}
+
+function HistoryToolbar({ state, project }: { state: HistoryWorkspaceState; project: HistoryProject }) {
   return (
-    <div className={styles.page} data-testid="history-workspace" data-can-write={String(canWrite)}>
-      <WorkspaceMessages state={state} canWrite={canWrite} />
-      <ProjectLinks workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} />
+    <>
+      <WorkspaceMessages state={state} canWrite={project.canWrite} />
+      <ProjectLinks {...project} />
       <HistorySearchBar
-        canWrite={canWrite}
+        canWrite={project.canWrite}
         list={state.list}
         applied={{ query: state.query.query, version: state.query.version, deleted: state.query.deleted }}
         busy={state.busy !== null}
         onSearch={state.search}
         onDeleted={state.setDeleted}
       />
-      <div
-        ref={results}
-        className={styles.columns}
-        role="tabpanel"
-        id="history-results"
-        tabIndex={0}
-        aria-busy={state.loadingList}
-        aria-labelledby={state.query.deleted ? 'history-filter-deleted' : 'history-filter-active'}
+    </>
+  )
+}
+
+export function HistoryWorkspace(project: HistoryProject) {
+  const { workspaceId, projectId, canWrite } = project
+  const state = useHistoryWorkspace(projectHistoryBasePath(workspaceId, projectId))
+  const now = new Date()
+  const { results, rememberTitle, select, open, onOpenChange, triggerRef } = useHistoryInspector(state)
+  const handlers = buildHandlers(state, select)
+  const inspector = {
+    label: '版本详情与引用',
+    open,
+    onOpenChange,
+    triggerRef,
+    children: (
+      <HistoryDetailPanel
+        detail={state.detail}
+        loading={state.loadingDetail}
+        now={now}
+        busy={state.busy}
+        canWrite={canWrite}
+        onRelease={(referenceId) => {
+          if (state.detail) void state.releaseReference(state.detail.historyId, referenceId)
+        }}
+      />
+    ),
+  }
+  return (
+    <div className={styles.page} data-testid="history-workspace" data-can-write={String(canWrite)}>
+      <WorkspaceLayout
+        variant="browser"
+        label="成片版本"
+        toolbar={<HistoryToolbar state={state} project={project} />}
+        inspector={inspector}
       >
-        <HistoryListPanel state={state} now={now} canWrite={canWrite} handlers={handlers} />
-        <HistoryDetailPanel
-          detail={state.detail}
-          loading={state.loadingDetail}
-          now={now}
-          busy={state.busy}
-          canWrite={canWrite}
-          onRelease={(referenceId) => {
-            if (state.detail) void state.releaseReference(state.detail.historyId, referenceId)
-          }}
-        />
-      </div>
+        <div
+          ref={results}
+          onClickCapture={rememberTitle}
+          onLoadedMetadataCapture={revealPreview}
+          role="tabpanel"
+          id="history-results"
+          tabIndex={0}
+          aria-busy={state.loadingList}
+          aria-labelledby={state.query.deleted ? 'history-filter-deleted' : 'history-filter-active'}
+        >
+          <HistoryListPanel state={state} now={now} canWrite={canWrite} handlers={handlers} />
+        </div>
+      </WorkspaceLayout>
       {state.deleteTarget ? (
         <HistoryDeleteDialog
           error={state.error}

@@ -1,19 +1,11 @@
-.card {
+.card:global(.detail-card) {
   max-width: 1280px;
 }
 
 .page {
   margin-top: 22px;
-  display: grid;
-  gap: 16px;
   min-width: 0;
-}
-
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr);
-  gap: 18px;
-  align-items: start;
+  --workspace-rail: max(320px, 37.5%);
 }
 
 .stack {
@@ -311,6 +303,7 @@
 }
 
 .video {
+  scroll-margin-block-end: 1rem;
   display: block;
   width: 100%;
   max-height: 360px;
@@ -364,8 +357,14 @@
   font-size: 18px;
 }
 
+/* 共享主栏最大 1060px，给浏览布局的双栏留出实际内容宽度。 */
+@media (min-width: 1024px) {
+  .card:global(.detail-card) {
+    padding-inline: 24px;
+  }
+}
+
 @media (max-width: 960px) {
-  .columns,
   .fieldGrid {
     grid-template-columns: minmax(0, 1fr);
   }

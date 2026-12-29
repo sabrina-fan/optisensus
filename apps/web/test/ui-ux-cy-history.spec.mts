@@ -122,6 +122,7 @@ test('CY-008 · 版本筛选、回收确认与恢复下载保持焦点和版本�
     })
     await capture(page, 'active')
     await inspectSource(page)
+    await inspectVersion(page)
     await tabs(page)
     await recycle(page)
     expect(writes).toEqual(['recycle', 'restore', 'access'])
@@ -175,4 +176,45 @@ async function inspectSource(page: Page) {
   await expect(digest).toHaveCount(0)
   page.off('request', track)
   expect(requests).toEqual([])
+}
+
+async function inspectVersion(page: Page) {
+  const title = page.getByTestId('history-select-entry')
+  const toggle = page.getByRole('button', { name: '版本详情与引用', exact: true })
+  const detail = page.getByTestId('history-detail-panel')
+  const search = page.getByTestId('history-search-input')
+  const url = page.url()
+  const calls: string[] = []
+  const track = (request: import('@playwright/test').Request) => {
+    const path = new URL(request.url()).pathname
+    if (path.includes('/history')) calls.push(request.method() + ' ' + path)
+  }
+  page.on('request', track)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await search.fill('未提交的筛选')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(detail).toBeHidden()
+  await title.press('Enter')
+  await expect(page.getByTestId('history-detail-reference-count')).toBeVisible()
+  await expect(toggle).toBeFocused()
+  await expect(detail).toBeInViewport()
+  await toggle.press('Escape')
+  await expect(title).toBeFocused()
+  await expect(title).toHaveAttribute('data-selected', 'true')
+  await page.setViewportSize({ width: 820, height: 960 })
+  await expect(detail).toBeHidden()
+  await toggle.press('Space')
+  await expect(detail).toBeVisible()
+  await toggle.press('Escape')
+  await expect(title).toBeFocused()
+  await expect(detail).toBeHidden()
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await expect(toggle).toBeHidden()
+  await expect(detail).toBeVisible()
+  await expect(title).toBeFocused()
+  await expect(search).toHaveValue('未提交的筛选')
+  await expect(page).toHaveURL(url)
+  page.off('request', track)
+  expect(calls).toEqual([expect.stringMatching(/^GET .*\/history\/[^/]+$/u)])
+  await page.setViewportSize({ width: 390, height: 844 })
 }
