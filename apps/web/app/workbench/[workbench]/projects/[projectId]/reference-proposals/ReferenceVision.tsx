@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { asRecord } from '../../../../../../lib/identity-client.ts'
 import { visionRequest } from '../../../../../../lib/reference-proposal-client.ts'
 import { referenceAssetKey, referenceSecondsLabel } from '../../../../../../lib/reference-proposal-model.ts'
@@ -145,15 +146,7 @@ function Inputs({ assets, state }: { assets: ReferenceVideoAsset[]; state: Visio
   )
 }
 
-export function ReferenceVision({
-  base,
-  assetsBase,
-  state,
-  openGallery,
-  choice,
-  assets,
-  canWrite,
-}: {
+type VisionProps = {
   base: string
   assetsBase: string
   state: VisionState
@@ -161,9 +154,31 @@ export function ReferenceVision({
   choice: string
   assets: ReferenceVideoAsset[]
   canWrite: boolean
-}) {
+}
+
+function StudyPreview({ base, assetsBase, state, assets, canWrite }: VisionProps) {
   return (
-    <section className={styles.panel} data-testid="reference-vision">
+    <div className={styles.visionEvidence}>
+      {!canWrite && !assets.length && !state.selected ? (
+        <p className={styles.note}>暂无双片研究记录。</p>
+      ) : (
+        <ReferenceMonitor
+          canWrite={canWrite}
+          base={assetsBase}
+          assets={assets}
+          video={state.draft.video}
+          reference={state.draft.reference}
+        />
+      )}
+      {state.selected && <Evidence session={state.selected} base={base} />}
+    </div>
+  )
+}
+
+export function ReferenceVision(props: VisionProps) {
+  const { state, openGallery, choice, assets, canWrite } = props
+  const toolbar = (
+    <>
       <VisionHeader state={state} openGallery={openGallery} canWrite={canWrite} />
       {choice && (
         <p role="status" className={styles.choice}>
@@ -176,23 +191,27 @@ export function ReferenceVision({
           {state.selected ? '。下方保留上次结果。' : ''}
         </p>
       ) : null}
-      <div className={canWrite ? styles.visionGrid : styles.stack}>
-        <div className={styles.visionEvidence}>
-          {!canWrite && !assets.length && !state.selected ? (
-            <p className={styles.note}>暂无双片研究记录。</p>
-          ) : (
-            <ReferenceMonitor
-              canWrite={canWrite}
-              base={assetsBase}
-              assets={assets}
-              video={state.draft.video}
-              reference={state.draft.reference}
-            />
-          )}
-          {state.selected && <Evidence session={state.selected} base={base} />}
-        </div>
-        <StudyContext canWrite={canWrite} state={state} assets={assets} />
-      </div>
+    </>
+  )
+  const preview = <StudyPreview {...props} />
+  const context = <StudyContext canWrite={canWrite} state={state} assets={assets} />
+  return (
+    <section className={styles.panel} data-testid="reference-vision">
+      <WorkspaceLayout
+        variant="editor"
+        label={canWrite ? '双片研究设置' : '双片研究记录'}
+        toolbar={toolbar}
+        player={canWrite && preview}
+      >
+        {canWrite ? (
+          context
+        ) : (
+          <div className={styles.stack}>
+            {preview}
+            {context}
+          </div>
+        )}
+      </WorkspaceLayout>
     </section>
   )
 }

@@ -101,6 +101,7 @@ test('CY-006 普通与工作室首屏可以直接选版并回到项目导航', a
     await create.click()
     const layouts = page.getByTestId('edit-layout-preview')
     await expect(layouts).toHaveCount(3)
+    await inspectFlows(page)
     await matrix(page, 'layouts')
     await expect.soft(layouts.first()).toBeInViewport({ ratio: 1, timeout: 1000 })
     await expect
@@ -151,7 +152,7 @@ test('CY-005 参考片首屏可选视频，项目导航支持键盘', async ({ p
     await expect.poll(() => preview.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBe(640)
     await expect.poll(() => preview.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(2)
     await playFrame(preview)
-    await matrix(page, 'research')
+    await verifyResearchLayout(page, preview)
     await expect.soft(video).toBeInViewport({ ratio: 1, timeout: 1000 })
     await navigation(page, preview)
     await expect(video).toHaveValue(clip.assetId + ':' + clip.versionId)
@@ -206,4 +207,67 @@ async function studioClip(s: Awaited<ReturnType<typeof startReferenceWebServices
     category: 'video',
     purpose: 'source',
   })
+}
+
+async function inspectFlows(page: Page) {
+  const review = page.getByRole('region', { name: '审批画面与确认' })
+  await expect(review.getByTestId('edit-layout-preview')).toHaveCount(3)
+  const flows = page.getByRole('button', { name: '审批流程', exact: true })
+  const list = page.getByTestId('edit-flow-list')
+  await expect(list).toBeVisible()
+  const selected = list.getByRole('button', { pressed: true })
+  const id = await selected.getAttribute('data-edit-id')
+  const calls: string[] = []
+  page.on('request', record)
+  function record(r: import('@playwright/test').Request) {
+    if (['xhr', 'fetch'].includes(r.resourceType())) calls.push(r.method() + ' ' + r.url())
+  }
+  await flows.press('Enter')
+  await expect(list).toBeHidden()
+  await review.getByRole('link', { name: '切换流程' }).press('Enter')
+  await expect(list).toBeFocused()
+  const remove = list.getByRole('button', { name: '移除任务' })
+  await remove.press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(remove).toBeFocused()
+  await expect(list).toBeVisible()
+  await selected.press('Escape')
+  await expect(flows).toBeFocused()
+  await expect(list).toBeHidden()
+  await flows.press('Space')
+  await expect(selected).toHaveAttribute('data-edit-id', id!)
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await expect(list).toBeVisible()
+  await expect(flows).toBeHidden()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(selected).toHaveAttribute('data-edit-id', id!)
+  page.off('request', record)
+  expect(calls).toEqual([])
+}
+
+async function verifyResearchLayout(page: Page, preview: Locator) {
+  const research = page.getByRole('region', { name: '双片研究设置' })
+  const player = page.getByRole('region', { name: '播放器', exact: true })
+  await expect(player.locator('video')).toBeVisible()
+  const script = research.getByLabel('口播文案（选填）')
+  const text = '第一次试拍｜保留手写草稿与选区'
+  await script.fill(text)
+  await script.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(4, 10))
+  const frame = await preview.elementHandle()
+  const pausedAt = await preview.evaluate((v: HTMLVideoElement) => v.currentTime)
+  const requests: string[] = []
+  function watch(r: import('@playwright/test').Request) {
+    if (['xhr', 'fetch'].includes(r.resourceType())) requests.push(r.url())
+  }
+  page.on('request', watch)
+  await matrix(page, 'research')
+  page.off('request', watch)
+  expect(requests).toEqual([])
+  await expect(script).toHaveValue(text)
+  expect(await script.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([
+    4, 10,
+  ])
+  await expect(research.getByRole('checkbox')).not.toBeChecked()
+  expect(await preview.evaluate((v, old) => v === old, frame)).toBe(true)
+  expect(await preview.evaluate((v: HTMLVideoElement) => v.currentTime)).toBe(pausedAt)
 }
