@@ -1,0 +1,88 @@
+.scope {
+  display: contents;
+}
+
+.scope :global(.os-topbar .os-user) {
+  cursor: pointer;
+  max-width: min(220px, 28vw);
+}
+
+.scope :global(.os-topbar .os-user:hover) {
+  border-color: var(--os-color-border-strong);
+}
+
+.accountPopover {
+  position: fixed;
+  z-index: 40;
+  width: min(360px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-md);
+  background: var(--os-color-surface-raised);
+  box-shadow: var(--os-shadow-soft);
+  color: var(--os-color-text);
+}
+
+.accountEyebrow {
+  margin: 0 0 10px;
+  color: var(--os-color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.accountDetails {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.accountDetails > div {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+}
+
+.accountDetails dt {
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.accountDetails dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--os-color-text);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 620px) {
+  .scope :global(.os-topbar .os-user) {
+    display: flex;
+    flex-shrink: 0;
+    max-width: none;
+    padding: 3px;
+    gap: 0;
+  }
+
+  .scope :global(.os-topbar .os-user-text) {
+    display: none;
+  }
+}
+
+@media (min-width: 621px) and (max-width: 899px) {
+  .scope :global(.os-topbar .os-user) {
+    max-width: 190px;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .scope :global(.os-topbar .os-user) {
+    max-width: none;
+  }
+}
