@@ -3,21 +3,13 @@
 import { StateView } from '@optisensus/ui'
 
 import { buildShellNavigation, overviewNavigationKey } from '../../lib/shell-navigation.ts'
-import {
-  roleLabel,
-  permissionLabel,
-  type WorkbenchEntry,
-  type WorkspaceEntry,
-} from '../../lib/workbench-model.ts'
+import { type WorkspaceEntry } from '../../lib/workbench-model.ts'
 import { WorkbenchShell } from './WorkbenchShell.tsx'
 
 import { ConnectionDiagnostics } from './ConnectionDiagnostics.tsx'
-import { NewProject } from './NewProject.tsx'
-import { RecentCanvases } from './ic-start/RecentCanvases.tsx'
-import { ProjectThumbnail } from './ProjectThumbnail.tsx'
-import { StudioMark, StudioPoster } from './StudioPoster.tsx'
-import { orderedWorkbenches, workbenchNames } from '../../lib/workbench-names.ts'
-import { projectHref } from './project-links.ts'
+import { StudioTools } from './StudioTools.tsx'
+import { RecentWorks } from './RecentWorks.tsx'
+import { orderedWorkbenches } from '../../lib/workbench-names.ts'
 import { useProjectReturn } from './use-project-return.ts'
 import styles from './home.module.css'
 
@@ -41,10 +33,7 @@ export function WorkbenchView({
     >
       <section ref={projectList} className={styles.home} data-testid="workbench-page">
         <header className={styles.heading}>
-          <div>
-            <p className={styles.eyebrow}>OPTISENSUS　/　STUDIO</p>
-            <h1>创作空间</h1>
-          </div>
+          <h1>创作空间</h1>
           {user.platformAdmin && (
             <a className="os-button os-button--secondary" href="/admin/roles">
               平台权限管理
@@ -89,7 +78,7 @@ function WorkspaceDirectory({ workspaces }: { workspaces: WorkspaceEntry[] }) {
             </span>
           )}
           {workspaces.map((workspace) => (
-            <WorkspaceCard key={workspace.id} workspace={workspace} />
+            <WorkspaceSection key={workspace.id} workspace={workspace} />
           ))}
         </div>
       )}
@@ -97,7 +86,7 @@ function WorkspaceDirectory({ workspaces }: { workspaces: WorkspaceEntry[] }) {
   )
 }
 
-function WorkspaceCard({ workspace }: { workspace: WorkspaceEntry }) {
+function WorkspaceSection({ workspace }: { workspace: WorkspaceEntry }) {
   const entries = orderedWorkbenches(workspace.workbenches)
   return (
     <article className={styles.space} data-testid="workspace-item" data-workspace-id={workspace.id}>
@@ -128,116 +117,12 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceEntry }) {
         <>
           <div className={styles.grid}>
             {entries.map((entry) => (
-              <WorkbenchLinkCard key={entry.workbench} workspace={workspace} entry={entry} />
+              <StudioTools key={entry.workbench} workspace={workspace} entry={entry} />
             ))}
           </div>
-          <section className={styles.recent} aria-label="继续创作">
-            <header>
-              <h3>继续创作</h3>
-              <span>最近项目</span>
-            </header>
-            {entries.some((entry) => entry.workbench === 'ic') && (
-              <RecentCanvases workspaceId={workspace.id} />
-            )}
-            {entries.map((entry) => (
-              <Projects key={entry.workbench} workspaceId={workspace.id} entry={entry} />
-            ))}
-          </section>
+          <RecentWorks workspaceId={workspace.id} entries={entries} />
         </>
       )}
     </article>
-  )
-}
-
-function WorkbenchLinkCard({ workspace, entry }: { workspace: WorkspaceEntry; entry: WorkbenchEntry }) {
-  const { workbench, canWrite } = entry
-  const workspaceId = workspace.id
-  const query = encodeURIComponent(workspaceId)
-  return (
-    <div
-      className={styles.tile}
-      data-testid="workbench-link"
-      data-workbench={workbench}
-      data-workspace-id={workspaceId}
-    >
-      <a className={styles.destination} href={`/workbench/${workbench}?workspaceId=${query}`}>
-        <StudioPoster kind={workbench} />
-        <StudioMark kind={workbench} />
-        <span className={styles.studioInfo}>
-          <strong>{workbenchNames[workbench]}</strong>
-          <span className={styles.meta} data-testid="workbench-link-label">
-            {entry.label}
-          </span>
-          <span data-testid="workbench-permission" data-can-write={String(canWrite)}>
-            {entry.entitlementId ? roleLabel(entry) + ' · ' : ''}
-            {permissionLabel(canWrite)}
-          </span>
-        </span>
-        <span aria-hidden="true">↗</span>
-      </a>
-      <div className={styles.actions}>
-        {entry.canManageMembers && (
-          <a
-            className="os-button os-button--secondary"
-            href={'/admin/roles?space=' + query + '&only=' + workbench}
-          >
-            成员管理
-          </a>
-        )}
-        <div className={styles.creation}>
-          {workbench === 'ic' && (
-            <a className="os-button os-button--secondary" href={'/ic-001/canvas?workspaceId=' + query}>
-              画布库
-            </a>
-          )}
-          {canWrite && (
-            <NewProject workspaceId={workspaceId} workspaceName={workspace.name} workbench={workbench} />
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function Projects({ workspaceId, entry }: { workspaceId: string; entry: WorkbenchEntry }) {
-  const ordered = [...entry.projects].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-  const kind = { ic: '图片工作流', cy: '工程剪辑', jm: '口播与带看' }[entry.workbench]
-  return (
-    <ul
-      className={styles.projects}
-      aria-label={kind}
-      data-testid="project-list"
-      data-workbench={entry.workbench}
-      data-workspace-id={workspaceId}
-    >
-      {ordered.length === 0 && <li data-testid="project-empty">{kind} · 暂无项目</li>}
-      {ordered.map((project) => {
-        const action = project.canWrite && entry.canWrite ? '继续创作' : '查看作品'
-        return (
-          <li key={project.id}>
-            <a data-resume-project href={projectHref(entry.workbench, workspaceId, project.id)}>
-              <span className={styles.continue}>
-                {action}
-                <span className={styles.separator}> · </span>
-              </span>
-              <span className={styles.projectInfo}>
-                <strong
-                  data-testid="project-item"
-                  data-project-id={project.id}
-                  data-can-write={String(project.canWrite)}
-                >
-                  {project.name}
-                </strong>
-                <small>
-                  {kind} · <time dateTime={project.updatedAt}>{project.updatedAt.slice(0, 10)}</time>
-                </small>
-              </span>
-              <ProjectThumbnail workspaceId={workspaceId} kind={entry.workbench} project={project} />
-              <span aria-hidden="true">↗</span>
-            </a>
-          </li>
-        )
-      })}
-    </ul>
   )
 }

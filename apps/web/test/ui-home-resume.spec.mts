@@ -41,6 +41,37 @@ test.afterEach(() => {
   expect(services.blocked).toEqual([])
 })
 
+test('UI-UX-ALL 三宽双主题作品封面优先，调整布局不重复读取画布或写入', async ({ page }) => {
+  const calls: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/ic/canvas/') || path.startsWith('/api/workbench/'))
+      calls.push(request.method() + ' ' + path)
+  })
+  await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
+  const home = page.getByTestId('workbench-page')
+  await expect(home.getByRole('link', { name: '海岸影像合成画布' })).toBeVisible()
+  await expect(home.getByText('加载预览')).toHaveCount(0)
+  const cover = home.getByTestId('project-list').first().locator('svg,img').first()
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      await page.screenshot({ path: '../../.cache/ux-home-1229/home-' + width + '-' + colorScheme + '.png' })
+      await expect.soft(cover).toBeInViewport({ ratio: 0.5 })
+      expect.soft((await cover.boundingBox())!.width).toBeGreaterThan(140)
+    }
+  }
+  expect(calls.filter((call) => call.endsWith('/canvases'))).toEqual([
+    'GET /api/ic/canvas/' + data.workspaces.multi + '/canvases',
+  ])
+  const covers = calls.filter((call) => call.endsWith('/cover'))
+  expect(covers).toHaveLength(3)
+  expect(new Set(covers).size).toBe(3)
+  expect(calls.filter((call) => !call.startsWith('GET '))).toEqual([])
+})
+
 test('UI-003 从创作空间续开实际画布，普通图片工作流仍可单独打开', async ({ page }) => {
   await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
   const recent = page.getByRole('region', { name: '最近画布' })

@@ -1,35 +1,26 @@
-.recent {
+.recent,
+.recent a {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  color: var(--os-color-text-muted);
   font-size: 13px;
+}
+.recent {
+  flex-wrap: wrap;
+  column-gap: 18px;
+  color: var(--os-color-text-muted);
 }
 .recent strong {
   color: var(--os-color-text);
-  font-size: 12px;
-  margin-right: 4px;
 }
 .recent a {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
   min-height: 36px;
-  min-width: 0;
-  padding: 6px 12px;
-  border-radius: var(--os-radius-md);
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-border);
   text-decoration: none;
   color: var(--os-color-accent);
   overflow-wrap: anywhere;
   text-underline-offset: 3px;
 }
 .recent a:hover {
-  color: var(--os-color-accent-hover);
-  border-color: currentColor;
   text-decoration: underline;
 }
