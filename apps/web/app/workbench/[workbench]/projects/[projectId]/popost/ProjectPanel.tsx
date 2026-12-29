@@ -103,7 +103,7 @@ function ProjectList({ controller }: { controller: PopostWorkspaceController }) 
 function ProjectsPanel({ controller }: { controller: PopostWorkspaceController }) {
   const state = controller.state
   return (
-    <section className={styles.panel} data-testid="popost-projects-panel">
+    <section className={styles.panel} id="popost-projects" tabIndex={-1} data-testid="popost-projects-panel">
       <div className={styles.panelHead}>
         <div>
           <h2>我的场景工程</h2>

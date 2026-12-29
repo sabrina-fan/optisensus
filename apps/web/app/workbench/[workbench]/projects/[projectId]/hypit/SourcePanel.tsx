@@ -100,14 +100,24 @@ export function SourcePanel({ state, disabled }: { state: StudioController; disa
     <section className={styles.panel} aria-labelledby="hypit-source-title">
       <h2 id="hypit-source-title">参考原片</h2>
       <SourceBrief state={state} disabled={disabled} />
+      <SourceTools state={state} disabled={disabled} />
+    </section>
+  )
+}
+
+function SourceTools({ state, disabled }: { state: StudioController; disabled: boolean }) {
+  return (
+    <>
+      {' '}
       <div className={styles.sources}>
-        <SourceUpload state={state} disabled={disabled} />
         <PopostAction state={state} disabled={disabled} />
+        <SourceUpload state={state} disabled={disabled} />
+        <a href="#hypit-analysis-title">分析设置</a>
       </div>
       <div className={styles.linkRow}>
         <SourceLink state={state} disabled={disabled} />
       </div>
       <ProjectAssets state={state} disabled={disabled} />
-    </section>
+    </>
   )
 }

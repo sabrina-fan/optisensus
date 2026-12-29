@@ -166,6 +166,7 @@ export function HypitPreview({
   const sourceName = state.items.assets.find((asset) => asset.id === source?.assetId)?.name
   return (
     <section className={styles.preview} aria-label="视频预览">
+      <PreviewStage project={project} source={source} result={result} comparing={comparing} />
       <div className={styles.previewHead}>
         <div>
           <strong>{sourceName || '参考原片'}</strong>
@@ -180,7 +181,6 @@ export function HypitPreview({
           onRemove={state.removeSource}
         />
       </div>
-      <PreviewStage project={project} source={source} result={result} comparing={comparing} />
     </section>
   )
 }

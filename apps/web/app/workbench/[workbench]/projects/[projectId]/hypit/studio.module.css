@@ -162,11 +162,6 @@
   gap: 14px;
   flex-wrap: wrap;
 }
-.previewHead > div:first-child {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
 .previewHead span {
   color: var(--os-color-text-muted);
   font-size: 13px;
@@ -356,7 +351,8 @@
   margin: 0;
   line-height: 1.35;
 }
-.bar a {
+.bar a,
+.sources a {
   color: var(--os-color-accent);
   text-underline-offset: 4px;
   padding-block: 4px;
@@ -423,6 +419,7 @@
   overflow: hidden;
 }
 .previewHead > div:first-child {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
