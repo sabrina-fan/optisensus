@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { resumeDraft } from '../../../ic-005/director-lab/director-draft.ts'
 import type { DirectorStatusAction } from '../../../ic-005/director-lab/DirectorStatusPage.tsx'
 
@@ -13,19 +13,23 @@ export function atCanvasAddress() {
 export function useDraftResume() {
   const [entry, setEntry] = useState<DraftEntry>()
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let live = true
     let release: (() => void) | undefined
     setLoading(true)
+    setFailed(false)
     void resumeDraft()
       .then((result) => {
         if (!live) return result?.draft.release()
         release = result?.draft.release
         setEntry(result)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (live) setFailed(true)
+      })
       .finally(() => {
         if (live) setLoading(false)
       })
@@ -37,15 +41,32 @@ export function useDraftResume() {
 
   const resume = useCallback(() => {
     setEntry(undefined)
+    setFailed(false)
     setAttempt((value) => value + 1)
   }, [])
 
   const clear = useCallback(() => {
     entry?.draft.release()
     setEntry(undefined)
+    setFailed(false)
   }, [entry])
 
-  return { entry, loading, resume, clear }
+  return { entry, loading, failed, resume, clear }
+}
+
+export function useStatusFocusRestore(loading: boolean, entry: DraftEntry | undefined) {
+  const restore = useRef(false)
+  useEffect(() => {
+    if (loading || !restore.current) return
+    restore.current = false
+    if (!entry)
+      document.querySelector<HTMLElement>('[data-testid="director-offline-retry"]')?.focus({
+        preventScroll: true,
+      })
+  }, [entry, loading])
+  return useCallback(() => {
+    restore.current = true
+  }, [])
 }
 
 export function useRecoveryEnvironment() {
@@ -92,7 +113,7 @@ export function useSkipLinkFocus() {
   }, [])
 }
 
-export type RecoveryActionOptions = {
+type RecoveryActionOptions = {
   online: boolean | null
   canvasAddress: boolean
   returnHref: string
