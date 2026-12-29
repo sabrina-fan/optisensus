@@ -17,33 +17,33 @@ import {
   type StudioWorkspaceView,
 } from './FrameStudioWorkspaceSections.tsx'
 
-export function FrameStudioWorkspace({
-  base,
-  workspaceId,
-  projectId,
-  projectRevision,
-  canWrite,
-}: {
-  base: string
-  workspaceId: string
-  projectId: string
-  projectRevision: number
-  canWrite: boolean
-}) {
-  const env: StudioWorkspaceEnv = { base, workspaceId, projectId, projectRevision, canWrite }
+function useStudioView(env: StudioWorkspaceEnv): StudioWorkspaceView {
+  const { base, canWrite } = env
   const parts = useStudioStateParts()
   const derived = useStudioDerived(parts, canWrite)
   const core = useStudioCoreActions(parts, env)
   const flow = useStudioFlowActions(parts, derived, env, core)
   useStudioEffects(parts, derived, core, flow)
-  const view: StudioWorkspaceView = { parts, derived, core, flow, base, canWrite }
+  return { parts, derived, core, flow, base, canWrite }
+}
+
+export function FrameStudioWorkspace(env: StudioWorkspaceEnv) {
+  const { workspaceId, canWrite } = env
+  const view = useStudioView(env)
+  const { parts, derived } = view
   return (
     <div className={styles.workspace} data-testid="frame-studio-workspace">
       <StudioNotices notice={parts.notice} />
-      <div className={styles.grid}>
+      {!canWrite && (
+        <a className={styles.linkButton} href={'?workspaceId=' + encodeURIComponent(workspaceId)}>
+          返回取帧任务
+        </a>
+      )}
+      <div className={canWrite ? styles.grid : styles.reader}>
+        {!canWrite && <StudioResultColumn view={view} />}
         <StudioSourceSection {...view} />
-        <StudioEditorColumn view={view} />
-        <StudioResultColumn view={view} />
+        {(canWrite || derived.currentSource) && <StudioEditorColumn view={view} />}
+        {canWrite && <StudioResultColumn view={view} />}
       </div>
     </div>
   )

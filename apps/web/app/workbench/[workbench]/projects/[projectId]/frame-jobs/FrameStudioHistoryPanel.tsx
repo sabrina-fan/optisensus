@@ -5,6 +5,7 @@ import styles from './frame-studio.module.css'
 import { jobStatusLabel } from './frame-studio-workspace-model.ts'
 
 export type HistoryPanelProps = {
+  canWrite: boolean
   jobs: readonly StudioJobView[]
   activeJobId: string
   busy: boolean
@@ -63,12 +64,17 @@ function HistoryItem({
     >
       <div>
         <strong>
-          {job.jobId} · {jobStatusLabel(job)}
+          {meta.displayName} · {jobStatusLabel(job)}
         </strong>
         <span className={styles.mono}>
-          版本 {job.source.versionId} · {meta.displayName} · 请求 {meta.requestPts} · 附{' '}
-          {meta.attachmentCount} 张
+          请求 PTS {meta.requestPts} · 附图 {meta.attachmentCount} 张
         </span>
+        <details>
+          <summary>任务号与版本</summary>
+          <p className={styles.mono}>
+            {job.jobId} · 版本 {job.source.versionId}
+          </p>
+        </details>
       </div>
       <button
         type="button"
@@ -84,13 +90,15 @@ function HistoryItem({
   )
 }
 
-export function HistoryPanel({ jobs, activeJobId, busy, onRefresh, onOpen }: HistoryPanelProps) {
+export function HistoryPanel({ canWrite, jobs, activeJobId, busy, onRefresh, onOpen }: HistoryPanelProps) {
   return (
     <section id="frame-history" tabIndex={-1} className={styles.panel} data-testid="studio-history-panel">
       <div className={styles.panelHead}>
         <div>
           <h2>取帧记录</h2>
-          <p className={styles.note}>查看历史结果不会更改当前附图。</p>
+          <p className={styles.note}>
+            {canWrite ? '查看历史结果不会更改当前附图。' : '只读 · 选择一条记录查看进度、用量和结果。'}
+          </p>
         </div>
         <button
           type="button"

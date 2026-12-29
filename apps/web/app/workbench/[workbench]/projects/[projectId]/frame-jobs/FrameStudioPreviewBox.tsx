@@ -48,7 +48,7 @@ function PreviewActions({
         disabled={previewBusy || !previewAllowed}
         onClick={onRefreshPreview}
       >
-        刷新链接（不重新执行）
+        刷新链接
       </button>
       <button
         type="button"
@@ -57,7 +57,7 @@ function PreviewActions({
         disabled={previewBusy || !hasPreview}
         onClick={onReloadPreview}
       >
-        重新读取当前链接
+        重读当前链接
       </button>
       <button
         type="button"
@@ -66,7 +66,7 @@ function PreviewActions({
         disabled={previewBusy || !previewAllowed}
         onClick={onRevokePreview}
       >
-        撤销预览链接
+        撤销链接
       </button>
     </div>
   )
@@ -115,7 +115,6 @@ function PreviewMeta({ preview }: { preview: PreviewView }) {
       data-revoked-at={preview.revokedAt}
       data-status={preview.status ?? ''}
     >
-      <PreviewMessages preview={preview} />
       {preview.blobUrl ? (
         <img
           data-testid="studio-preview-image"
@@ -124,6 +123,7 @@ function PreviewMeta({ preview }: { preview: PreviewView }) {
           alt="取帧结果重鉴权预览"
         />
       ) : null}
+      <PreviewMessages preview={preview} />
     </div>
   )
 }
@@ -131,7 +131,7 @@ function PreviewMeta({ preview }: { preview: PreviewView }) {
 export function PreviewBox(props: PreviewBoxProps) {
   return (
     <div className={styles.previewBox} data-testid="studio-preview-panel">
-      <h3>结果预览（需重新鉴权，历史结果不串版本）</h3>
+      <h3>结果预览</h3>
       <PreviewActions
         previewBusy={props.previewBusy}
         previewAllowed={props.previewAllowed}
@@ -145,7 +145,7 @@ export function PreviewBox(props: PreviewBoxProps) {
         <PreviewMeta preview={props.preview} />
       ) : (
         <p className={styles.note} data-testid="studio-preview-empty">
-          尚未签发预览链接；历史任务可按原单权限重新签发并核对版本。
+          按原单权限签发，刷新链接不会重新执行任务。
         </p>
       )}
     </div>

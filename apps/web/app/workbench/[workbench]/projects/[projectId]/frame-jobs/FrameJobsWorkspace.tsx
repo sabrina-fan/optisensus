@@ -84,24 +84,6 @@ function ComposerColumn({
 }) {
   return (
     <div className={styles.column}>
-      <FrameComposer
-        draft={controller.draft}
-        dispatchDraft={controller.dispatchDraft}
-        projectRevision={projectRevision}
-        canWrite={canWrite}
-        busy={controller.busy}
-        blockedReason={controller.attachReason}
-        blockedMessage={controller.attachMessage}
-        attempt={controller.attempt}
-        onSubmit={() => void controller.submit()}
-      />
-      {controller.attempt?.state === 'unknown' ? (
-        <SubmitUnknown
-          attempt={controller.attempt}
-          busy={controller.busy}
-          onRetry={() => void controller.submit()}
-        />
-      ) : null}
       <FrameJobCard
         job={controller.job}
         replayed={controller.replayed}
@@ -111,14 +93,35 @@ function ComposerColumn({
         canWrite={canWrite}
         onReconcile={() => void controller.reconcile()}
       />
+      {canWrite && (
+        <FrameComposer
+          draft={controller.draft}
+          dispatchDraft={controller.dispatchDraft}
+          projectRevision={projectRevision}
+          canWrite={canWrite}
+          busy={controller.busy}
+          blockedReason={controller.attachReason}
+          blockedMessage={controller.attachMessage}
+          attempt={controller.attempt}
+          onSubmit={() => void controller.submit()}
+        />
+      )}
+      {canWrite && controller.attempt?.state === 'unknown' ? (
+        <SubmitUnknown
+          attempt={controller.attempt}
+          busy={controller.busy}
+          onRetry={() => void controller.submit()}
+        />
+      ) : null}
     </div>
   )
 }
 
-function RecoveryColumn({ controller }: { controller: FrameController }) {
+function RecoveryColumn({ controller, canWrite }: { controller: FrameController; canWrite: boolean }) {
   return (
     <div className={styles.column}>
       <FrameJobHistory
+        canWrite={canWrite}
         history={controller.history}
         activeJobId={controller.job?.jobId ?? ''}
         busy={controller.busy}
@@ -126,7 +129,7 @@ function RecoveryColumn({ controller }: { controller: FrameController }) {
         onRecover={(query) => void controller.recover(query)}
         onRefresh={() => void controller.loadHistory()}
       />
-      <FrameEventLog events={controller.events} />
+      {controller.job && <FrameEventLog events={controller.events} />}
     </div>
   )
 }
@@ -157,9 +160,11 @@ export function FrameJobsWorkspace({
   return (
     <div className={styles.page} data-testid="frame-jobs-workspace">
       <WorkspaceAlerts error={controller.actionError} notice={controller.notice} />
-      <div className={styles.grid}>
-        <ComposerColumn controller={controller} projectRevision={projectRevision} canWrite={canWrite} />
-        <RecoveryColumn controller={controller} />
+      <div className={!canWrite && !controller.job ? styles.column : styles.grid}>
+        {(canWrite || controller.job) && (
+          <ComposerColumn controller={controller} projectRevision={projectRevision} canWrite={canWrite} />
+        )}
+        <RecoveryColumn controller={controller} canWrite={canWrite} />
       </div>
     </div>
   )

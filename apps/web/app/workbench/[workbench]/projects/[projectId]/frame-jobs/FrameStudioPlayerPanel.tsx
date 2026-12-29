@@ -19,6 +19,8 @@ import styles from './frame-studio.module.css'
 import type { FrameProofState, SourceSelection } from './frame-studio-workspace-model.ts'
 
 export type PlayerPanelProps = FrameControls & {
+  children?: React.ReactNode
+  canWrite: boolean
   selectedSource: SourceSelection | null
   base: string
   videoRef: RefObject<HTMLVideoElement | null>
@@ -166,7 +168,7 @@ function LocateControls(props: LocateControlsProps) {
       </label>
       <button
         type="button"
-        className={styles.primaryButton}
+        className={styles.secondaryButton}
         data-testid="studio-locate"
         disabled={disabled}
         onClick={onLocate}
@@ -179,11 +181,13 @@ function LocateControls(props: LocateControlsProps) {
         </p>
       ) : null}
       <BrowserProofBox proof={proof} />
-      <AttachRow
-        canAttach={attachAllowed(props)}
-        onAttachCurrent={props.onAttachCurrent}
-        attachDisabledReason={props.attachDisabledReason}
-      />
+      {props.canWrite && (
+        <AttachRow
+          canAttach={attachAllowed(props)}
+          onAttachCurrent={props.onAttachCurrent}
+          attachDisabledReason={props.attachDisabledReason}
+        />
+      )}
       <PositionDetails {...props} />
     </div>
   )
@@ -276,7 +280,9 @@ export function PlayerPanel(props: PlayerPanelProps) {
       <div className={styles.panelHead}>
         <div>
           <h2>逐帧预览</h2>
-          <p className={styles.note}>拖动时间轴或输入秒数定位，核对画面后附图。</p>
+          <p className={styles.note}>
+            {props.canWrite ? '拖动时间轴或输入秒数定位，核对画面后附图。' : '拖动时间轴或输入秒数核对画面。'}
+          </p>
         </div>
       </div>
       <div className={styles.playerGrid}>
@@ -298,6 +304,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
           <VideoInfo {...props} />
         </div>
         <LocateControls {...props} />
+        {props.children}
       </div>
     </section>
   )

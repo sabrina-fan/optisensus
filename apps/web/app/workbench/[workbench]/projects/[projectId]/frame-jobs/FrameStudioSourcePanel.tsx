@@ -290,19 +290,21 @@ export function SourcePanel(props: SourcePanelProps) {
         onCheckAsset={props.onCheckAsset}
         busy={props.busy}
       />
-      <SourceUploadBox
-        fileInputRef={props.fileInputRef}
-        onFileSelected={props.onFileSelected}
-        uploadAsNewVersion={props.uploadAsNewVersion}
-        onUploadAsNewVersion={props.onUploadAsNewVersion}
-        selectedAssetId={props.selectedAssetId}
-        selectedFile={props.selectedFile}
-        onStartUpload={props.onStartUpload}
-        pendingUpload={props.pendingUpload}
-        onResumeUpload={props.onResumeUpload}
-        uploadFlow={props.uploadFlow}
-        busy={props.busy || !props.canWrite}
-      />
+      {props.canWrite && (
+        <SourceUploadBox
+          fileInputRef={props.fileInputRef}
+          onFileSelected={props.onFileSelected}
+          uploadAsNewVersion={props.uploadAsNewVersion}
+          onUploadAsNewVersion={props.onUploadAsNewVersion}
+          selectedAssetId={props.selectedAssetId}
+          selectedFile={props.selectedFile}
+          onStartUpload={props.onStartUpload}
+          pendingUpload={props.pendingUpload}
+          onResumeUpload={props.onResumeUpload}
+          uploadFlow={props.uploadFlow}
+          busy={props.busy}
+        />
+      )}
       <ReadinessBox
         view={view}
         probe={probe}

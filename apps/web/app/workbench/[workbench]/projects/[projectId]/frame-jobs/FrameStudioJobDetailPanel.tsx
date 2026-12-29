@@ -226,6 +226,8 @@ export function JobDetailPanel(props: JobDetailPanelProps) {
   return (
     <section
       className={styles.panel}
+      id="frame-current-job"
+      tabIndex={-1}
       data-testid="studio-job-panel"
       data-job-id={job.jobId}
       data-status={job.status}
@@ -240,9 +242,6 @@ export function JobDetailPanel(props: JobDetailPanelProps) {
         onCancel={props.onCancel}
         onRetry={props.onRetry}
       />
-      <JobIntent job={job} />
-      {job.output ? <OutputBox output={job.output} /> : null}
-      <Reservations job={job} />
       <PreviewBox
         preview={props.preview}
         previewBusy={props.previewBusy}
@@ -252,7 +251,16 @@ export function JobDetailPanel(props: JobDetailPanelProps) {
         onReloadPreview={props.onReloadPreview}
         onRevokePreview={props.onRevokePreview}
       />
-      <EventsBox events={props.events} />
+      <details className={styles.jobDetails}>
+        <summary>取帧参数与输出登记</summary>
+        {job.output ? <OutputBox output={job.output} /> : null}
+        <JobIntent job={job} />
+      </details>
+      <details className={styles.jobDetails}>
+        <summary>用量与任务动态</summary>
+        <Reservations job={job} />
+        <EventsBox events={props.events} />
+      </details>
     </section>
   )
 }
