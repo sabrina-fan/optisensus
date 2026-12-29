@@ -35,7 +35,7 @@ test.afterEach(() => {
 
 async function open(page: Page, path: string) {
   await blockExternal(page, services.webBase, services.blocked)
-  const account = path === canvas ? owner : admin
+  const account = path === bundles ? admin : owner
   await login(page, services.webBase, account.cookie)
   let reads = 0
   page.on('request', (request) => {
@@ -145,34 +145,40 @@ for (const path of [canvas, bundles]) {
   })
 }
 
-for (const path of [canvas, bundles]) {
+for (const path of [canvas, bundles, '/workbench']) {
   test(path + ' 复核中切号时迟到结果不能恢复旧账号', async ({ page }) => {
     const reads = await open(page, path)
     const held = barrier()
     const sent = barrier()
-    await page.route(
-      '**/api/workbench',
-      async (route) => {
-        const response = await route.fetch()
-        sent.resolve()
-        await held.promise
-        await route.fulfill({ response })
-      },
-      { times: 1 },
-    )
+    // 同一个处理器接住前后两次请求，避免解除一次性路由时与外联拦截器争用第二次请求。
+    let first = true
+    await page.context().route(services.webBase + '/api/workbench', async (route) => {
+      if (!first) return route.continue()
+      first = false
+      const response = await route.fetch()
+      sent.resolve()
+      await held.promise
+      await route.fulfill({ response })
+    })
     await page.locator('.os-user').press('Enter')
     await resume(page, false)
     try {
       await sent.promise
       await expect(page.locator('.os-user')).toBeHidden()
       await expect(page.getByTestId('workbench-account-details')).toBeHidden()
-      await login(page, services.webBase, path === canvas ? admin.cookie : owner.cookie)
+      await login(page, services.webBase, path === bundles ? owner.cookie : admin.cookie)
       await resume(page, true)
+      await resume(page, false)
     } finally {
       held.resolve()
     }
-    await expect(page.locator('main [role=alert]')).toBeVisible()
-    await expect(page.locator('.os-user')).toHaveCount(0)
+    if (path === '/workbench') {
+      await page.locator('.os-user').press('Enter')
+      await expect(page.getByTestId('workbench-account-email')).toHaveText(admin.email)
+    } else {
+      await expect(page.locator('main [role=alert]')).toBeVisible()
+      await expect(page.locator('.os-user')).toHaveCount(0)
+    }
     expect(reads()).toBe(2)
   })
 }
@@ -190,6 +196,95 @@ test('同一账号失去平台角色后不显示发布内容', async ({ page }) 
   await resume(page, false)
   await expect(page.locator('.os-user')).toHaveCount(0)
   await expect(page.getByLabel('批次摘要', { exact: true })).toHaveCount(0)
+  expect(reads()).toBe(1)
+})
+
+for (const path of [canvas, bundles]) {
+  test(path + ' 慢复核保留输入和焦点，仅隐藏身份', async ({ page }, info) => {
+    await page.addInitScript(() => {
+      Reflect.set(window, '__initialBrowserFetch', window.fetch)
+    })
+    const reads = await open(page, path)
+    expect(await page.evaluate(() => window.fetch === Reflect.get(window, '__initialBrowserFetch'))).toBe(
+      true,
+    )
+    if (path === canvas) {
+      await page.getByRole('button', { name: '新建空白画布' }).click()
+      await page.getByRole('button', { name: '添加文本', exact: true }).click()
+      await page.getByTestId('board-node').press('Enter')
+    }
+    const field = page.getByLabel(path === canvas ? '节点名称' : '批次摘要', { exact: true })
+    const draft = path === canvas ? '海岸未保存草稿' : 'a'.repeat(64)
+    await field.fill(draft)
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (request.method() !== 'GET') writes.push(request.method())
+    })
+    const held = barrier()
+    await page.route(
+      '**/api/workbench',
+      async (route) => {
+        await held.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    const started = page.waitForRequest('**/api/workbench', { timeout: 5000 })
+    await resume(page, false)
+    try {
+      await started
+      await expect(page.locator('.os-user')).toBeHidden()
+      await page.screenshot({ path: info.outputPath('pending.png') })
+      await expect(field).toBeVisible({ timeout: 1000 })
+      await expect(field).toBeFocused()
+    } finally {
+      held.resolve()
+    }
+    await expect(page.locator('.os-user')).toBeVisible()
+    await expect(field).toBeFocused()
+    expect(reads()).toBe(1)
+    if (path === canvas) {
+      await page.route('**/api/workbench', (route) => route.abort('failed'), { times: 1 })
+      await resume(page, false)
+      await expect(page.locator('main [role=alert]')).toContainText('暂时无法核对')
+      await expect(field).toBeHidden()
+      await resume(page, true)
+      await expect(field).toBeVisible()
+      await expect(field).toBeFocused()
+      expect(reads()).toBe(3)
+    }
+    await expect(field).toHaveValue(draft)
+    expect(writes).toEqual([])
+    await page.screenshot({ path: info.outputPath('restored.png') })
+  })
+}
+
+test('拖动节点中回焦复核不重置落点或键盘焦点', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const reads = await open(page, canvas)
+  await page.getByRole('button', { name: '新建空白画布' }).click()
+  await page.getByRole('button', { name: '添加文本', exact: true }).click()
+  const node = page.getByTestId('board-node')
+  await expect(node).toBeFocused()
+  const start = (await node.boundingBox())!
+  const x = start.x + start.width / 2
+  const y = start.y + start.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 24, y + 12, { steps: 4 })
+  const verified = page.waitForResponse('**/workbenches/ic/projects', { timeout: 5000 })
+  await resume(page, false)
+  expect((await verified).status()).toBe(200)
+  await expect(page.locator('.os-user')).toBeVisible()
+  await page.mouse.move(x + 64, y + 32, { steps: 6 })
+  await page.mouse.up()
+  await expect(node).toBeFocused()
+  const end = (await node.boundingBox())!
+  expect(end.x - start.x).toBeCloseTo(64, 0)
+  expect(end.y - start.y).toBeCloseTo(32, 0)
+  await page.keyboard.press('Control+z')
+  await expect(node).toBeFocused()
+  expect((await node.boundingBox())!.x).toBeCloseTo(start.x, 0)
   expect(reads()).toBe(1)
 })
 

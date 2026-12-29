@@ -1,31 +1,24 @@
 'use client'
 
 import type { ShellWorkspaceGroup } from '@optisensus/ui'
-import { useEffect, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { asRecord, readJsonRecord } from '../../../lib/identity-client.ts'
 import {
   WorkbenchSessionProvider,
+  useSessionAccess,
   type WorkbenchSessionUser,
 } from '../../workbench/WorkbenchSessionProvider.tsx'
+import type { ScopeCheck, Access } from '../../workbench/use-session-revalidation.ts'
 import type { CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import { CanvasArchiveWorkspace } from './CanvasArchiveWorkspace.tsx'
 
 export type { CanvasWorkspaceOption } from './canvas-archive-model.ts'
 
 const ready = { display: 'contents' }
-const pending = { display: 'contents', visibility: 'hidden' } as const
 
-type Access = 'active' | 'changed' | 'offline'
-
-async function checkCanvas(actor: string, workspace: CanvasWorkspaceOption): Promise<Access> {
-  const init = { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000) } as const
-  // Provider 合并同一事件中的会话读取，画布还需核对当前空间的 IC 授权。
-  const session = await fetch('/api/workbench', init)
-  if (session.status >= 500) return 'offline'
-  const account = session.ok ? await readJsonRecord(session) : undefined
-  if (account?.status !== 'ok' || asRecord(account.user)?.id !== actor) return 'changed'
+async function checkCanvas(workspace: CanvasWorkspaceOption, signal: AbortSignal): Promise<Access> {
   const url = '/api/workbench/workspaces/' + encodeURIComponent(workspace.id) + '/workbenches/ic/projects'
-  const response = await fetch(url, init)
+  const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal })
   if (response.status >= 500) return 'offline'
   const scope = response.ok ? await readJsonRecord(response) : undefined
   return sameGrant(workspace, scope) ? 'active' : 'changed'
@@ -45,69 +38,37 @@ function sameGrant(workspace: CanvasWorkspaceOption, scope: Record<string, unkno
   return fields.every((field) => scope[field] === detail[field])
 }
 
-function useCanvasAccess(actor: string, workspace: CanvasWorkspaceOption) {
-  const [access, setAccess] = useState<Access>('active')
-  const [checking, setChecking] = useState(false)
-  useEffect(() => {
-    let revision = 0
-    let scheduled = false
-    let running = false
-    const check = () => {
-      if (scheduled) return
-      scheduled = true
-      queueMicrotask(() => {
-        scheduled = false
-      })
-      revision++
-      if (running) return
-      running = true
-      setChecking(true)
-      const current = revision
-      void checkCanvas(actor, workspace)
-        .catch((): Access => 'offline')
-        .then((result) => {
-          running = false
-          if (revision < 0) return
-          if (current !== revision) return check()
-          setAccess(result)
-          setChecking(false)
-        })
-    }
-    const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) check()
-    }
-    const visible = () => {
-      if (document.visibilityState === 'visible') check()
-    }
-    window.addEventListener('focus', check)
-    window.addEventListener('pageshow', restore)
-    document.addEventListener('visibilitychange', visible)
-    return () => {
-      revision = -1
-      window.removeEventListener('focus', check)
-      window.removeEventListener('pageshow', restore)
-      document.removeEventListener('visibilitychange', visible)
-    }
-  }, [actor, workspace])
-  return { access, checking }
-}
-
-export function CanvasArchiveWorkbench({
-  workspaces,
-  navigation,
-  canvasId,
-  user,
-}: {
+type CanvasProps = {
   navigation?: readonly ShellWorkspaceGroup[] | undefined
   canvasId?: string | undefined
   workspaces: readonly CanvasWorkspaceOption[]
   user: WorkbenchSessionUser
-}) {
+}
+export function CanvasArchiveWorkbench(props: CanvasProps) {
+  return (
+    <WorkbenchSessionProvider initialUser={props.user}>
+      <CanvasAccess {...props} />
+    </WorkbenchSessionProvider>
+  )
+}
+
+function CanvasAccess({ workspaces, navigation, canvasId, user }: CanvasProps) {
   const [workspaceId, select] = useState(workspaces[0]!.id)
   const workspace = workspaces.find((item) => item.id === workspaceId) ?? workspaces[0]!
-  const { access, checking } = useCanvasAccess(user.id, workspace)
+
+  const check = useCallback<ScopeCheck>(
+    (account, signal) => (account.id === user.id ? checkCanvas(workspace, signal) : 'changed'),
+    [user.id, workspace],
+  )
+  const access = useSessionAccess(check)
+  const lastFocus = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    if (access === 'active' && lastFocus.current?.isConnected)
+      lastFocus.current.focus({ preventScroll: true })
+    if (access !== 'offline') lastFocus.current = null
+  }, [access])
   return (
-    <WorkbenchSessionProvider initialUser={access === 'active' ? user : null}>
+    <>
       {access !== 'active' && (
         <main>
           <p role="alert">
@@ -121,7 +82,10 @@ export function CanvasArchiveWorkbench({
       {access !== 'changed' && (
         <div
           hidden={access === 'offline'}
-          style={access === 'offline' ? undefined : checking ? pending : ready}
+          style={access === 'offline' ? undefined : ready}
+          onFocusCapture={(event) => {
+            lastFocus.current = event.target
+          }}
         >
           <CanvasArchiveWorkspace
             key={workspace.id}
@@ -133,6 +97,6 @@ export function CanvasArchiveWorkbench({
           />
         </div>
       )}
-    </WorkbenchSessionProvider>
+    </>
   )
 }
