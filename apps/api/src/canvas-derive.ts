@@ -1,3 +1,4 @@
+import { cancelledWrite, reconcileCancelledWrite } from './canvas-derive-abandon.js'
 import type { DeriveInput, DeriveResult } from './canvas-derive-types.js'
 import { AccessError, accessFail } from './access-policy.js'
 import { CanvasError, type CanvasProject } from './canvas/index.js'
@@ -11,7 +12,6 @@ import {
   ensureTask,
   withDeriveLease,
   type DeriveLease,
-  type DeriveUsage,
 } from './canvas-derive-task.js'
 import { TaskError } from './task-policy.js'
 import { TASK_FAILURES } from './task-service-shared.js'
@@ -52,7 +52,8 @@ function replayFailure(task: TaskRecord): never {
   return failed(code)
 }
 
-async function terminate(lease: DeriveLease, reason: string, usage?: DeriveUsage): Promise<never> {
+async function terminate(context: Delivery, reason: string): Promise<never> {
+  const { input, lease, usage } = context
   const code = ['cancelled', 'NO_AUDIO_STREAM', 'NO_VIDEO_STREAM', 'stale', 'source'].includes(reason)
     ? reason
     : 'failed'
@@ -62,9 +63,11 @@ async function terminate(lease: DeriveLease, reason: string, usage?: DeriveUsage
       submissionUnknown: false,
       terminalAt: new Date(),
       errorJson: { code },
+      ...(code === 'cancelled' ? cancelledWrite(context) : {}),
     },
     usage,
   )
+  await reconcileCancelledWrite(input, lease)
   return replayFailure(lease.task)
 }
 
@@ -94,6 +97,7 @@ async function run(input: DeriveInput, lease: DeriveLease, link?: VersionLinkRec
   const canvas = await open(input)
   const saved = await delivered(input, canvas, task)
   if (task.status === 'succeeded') return saved ?? stale()
+  if (task.status === 'cancelled' && !saved) await reconcileCancelledWrite(input, lease)
   if (['cancelled', 'failed'].includes(task.status)) return replayFailure(task)
   const stop = saved ? undefined : await stopReason(input, canvas, task, link)
   const runtime = { ...frameMediaRuntime(input), body: input.body }
@@ -116,9 +120,9 @@ async function finish(
     await settleDelivery(lease, usage)
     return saved
   }
-  if (stop) return terminate(lease, stop, usage)
-  if (execution.status === 'cancelled' || task.cancelRequested) return terminate(lease, 'cancelled', usage)
-  if (execution.status === 'failed') return terminate(lease, execution.error?.code ?? 'failed', usage)
+  if (stop) return terminate(context, stop)
+  if (execution.status === 'cancelled' || task.cancelRequested) return terminate(context, 'cancelled')
+  if (execution.status === 'failed') return terminate(context, execution.error?.code ?? 'failed')
   return saveResult(context)
 }
 
@@ -128,7 +132,7 @@ async function saveResult(context: Delivery) {
     return await deliver(context)
   } catch (error) {
     if (error instanceof CanvasError && error.code === 'CANVAS_VERSION_CONFLICT')
-      return terminate(lease, 'stale', usage)
+      return terminate(context, 'stale')
     // 计算已完成，持有或保存被明确拒绝时仍按原执行核算，不能再次投递。
     if (error instanceof AccessError && [401, 403, 409].includes(error.status)) {
       await lease.update(

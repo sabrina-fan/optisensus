@@ -1,3 +1,4 @@
+import { registerWriteAbandonTests } from './support/canvas-derive-abandon.mts'
 import { createEmptyCanvasDocument } from '../src/canvas/index.ts'
 import {
   archiveSource,
@@ -421,3 +422,4 @@ async function restart() {
 }
 
 registerDeriveUsageTests({ environment: () => env, source, request, post, restart })
+registerWriteAbandonTests()
