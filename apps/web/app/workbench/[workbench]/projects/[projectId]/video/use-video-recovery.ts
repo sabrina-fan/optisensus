@@ -58,19 +58,22 @@ async function resume(session: VideoSession, task: VideoTaskRecord, signal: Abor
   const { workspaceId, projectId, workbench } = session
   const path = videoPath(workspaceId, projectId, workbench)
   const request = task.request
+  const approval = session.approvalSignal(signal)
   try {
     return await awaitWithSignal(recoverVideoGeneration(path, request), signal)
   } catch (caught) {
     if (signal.aborted) throw caught
     if (!request.expectedModel || videoFailureInfoOf(caught).code !== 'VIDEO_ORDER_NOT_FOUND') throw caught
     // 本地没有受理意图时才允许用户再次核价确认。服务端还会按原键查中台。
+    throwIfAborted(approval)
     const plan = await awaitWithSignal(
       preflightVideoGeneration(workspaceId, projectId, request, workbench),
-      signal,
+      approval,
     )
-    throwIfAborted(signal)
+    throwIfAborted(approval)
     assertPreflightMatches(plan, request, request.expectedModel.configVersion)
-    const confirmation = await quoteAndConfirmVideo(path, request, signal)
+    const confirmation = await quoteAndConfirmVideo(path, request, approval)
+    throwIfAborted(approval)
     return await awaitWithSignal(submitVideoGeneration(path, request, confirmation), signal)
   }
 }
@@ -243,14 +246,15 @@ async function executeRetry(
   if (!retryAllowed(context, task)) return { kind: 'idle' }
   context.session.inFlightRef.current.add(task.id)
   context.session.setNotice(null)
+  const approval = context.session.approvalSignal(signal)
   try {
     const retried = prepareRetry(task, context.policies)
-    const confirmation = await confirmRetry(context, retried, signal)
-    throwIfAborted(signal)
+    const confirmation = await confirmRetry(context, retried, approval)
+    throwIfAborted(approval)
     if (!context.session.isCurrent(context.session.actionScope)) return { kind: 'idle' }
     return await dispatchRetry(context, retried, confirmation, signal)
   } catch (caught) {
-    if (signal.aborted) throw caught
+    if (approval.aborted) return { kind: 'idle' }
     return { kind: 'failed', taskId: null, token: null, failure: videoFailureInfoOf(caught) }
   } finally {
     context.session.inFlightRef.current.delete(task.id)

@@ -1,10 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   useClientActionLifecycle,
   type ClientActionRunner,
 } from '../../../../../../lib/client-action-lifecycle.ts'
+import { useWorkbenchSession } from '../../../../WorkbenchSessionProvider.tsx'
 import type { VideoFailureInfo } from '../../../../../../lib/video-generation-tasks.ts'
 import type { VideoNotice } from '../../../../../../lib/video-generation-types.ts'
 
@@ -23,6 +24,8 @@ export type VideoSession = {
   isActive: () => boolean
   isScopeCurrent: (expected: string) => boolean
   isCurrent: (expected: string) => boolean
+  suspended: boolean
+  approvalSignal: (signal: AbortSignal) => AbortSignal
   canWriteCurrent: () => boolean
 }
 
@@ -32,6 +35,8 @@ export function useVideoSession(
   canWrite: boolean,
   workbench: 'ic' | 'cy',
 ): VideoSession {
+  const suspended = useWorkbenchSession()?.user === null
+  const approvalSignal = useApprovalSignal(canWrite && !suspended)
   const [notice, setNotice] = useState<VideoNotice | null>(null)
   const scopeKey = JSON.stringify([workbench, workspaceId, projectId])
   const actionScope = JSON.stringify([workbench, workspaceId, projectId, canWrite])
@@ -40,8 +45,8 @@ export function useVideoSession(
   const currentRef = useRef({ active: true, scopeKey, actionScope, canWrite })
   currentRef.current.scopeKey = scopeKey
   currentRef.current.actionScope = actionScope
-  currentRef.current.canWrite = canWrite
-  useEffect(() => {
+  currentRef.current.canWrite = canWrite && !suspended
+  useLayoutEffect(() => {
     const current = currentRef.current
     current.active = true
     return () => {
@@ -73,6 +78,27 @@ export function useVideoSession(
     isActive,
     isScopeCurrent,
     isCurrent,
+    suspended,
+    approvalSignal,
     canWriteCurrent,
   }
+}
+
+// 复核只终止尚未获准的生成。已发出的请求仍沿原操作接收回执。
+function useApprovalSignal(enabled: boolean) {
+  const current = useRef<AbortController | null>(null)
+  useLayoutEffect(() => {
+    if (!enabled) return
+    const controller = new AbortController()
+    current.current = controller
+    return () => {
+      current.current = null
+      controller.abort()
+    }
+  }, [enabled])
+  return useCallback(
+    (signal: AbortSignal) =>
+      current.current ? AbortSignal.any([signal, current.current.signal]) : AbortSignal.abort(),
+    [],
+  )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { asRecord, readJsonRecord } from '../../../../../../lib/identity-client.ts'
 import { useSessionAccess, useWorkbenchSession } from '../../../../WorkbenchSessionProvider.tsx'
 import type { ScopeCheck } from '../../../../use-session-revalidation.ts'
@@ -10,6 +10,7 @@ type VideoAccessProps = {
   workspaceId: string
   workbench: string
   projectId: string
+  role: string
   entitlementId: string
   canWrite: boolean
   children: ReactNode
@@ -25,7 +26,7 @@ function matchesProject(
     entitlementId,
     projectId,
     canWrite,
-  }: Omit<VideoAccessProps, 'accountId' | 'children'>,
+  }: Omit<VideoAccessProps, 'accountId' | 'children' | 'role'>,
 ) {
   if (
     detail?.status !== 'ok' ||
@@ -48,6 +49,7 @@ export function VideoProjectAccess({
   workbench,
   projectId,
   entitlementId,
+  role,
   canWrite,
   children,
 }: VideoAccessProps) {
@@ -64,25 +66,57 @@ export function VideoProjectAccess({
       const response = await fetch(path, { cache: 'no-store', redirect: 'error', signal })
       if (response.status >= 500) return 'offline'
       const detail = response.ok ? await readJsonRecord(response) : undefined
-      return matchesProject(detail, { workspaceId, workbench, entitlementId, projectId, canWrite })
+      return detail?.role === role &&
+        matchesProject(detail, { workspaceId, workbench, entitlementId, projectId, canWrite })
         ? 'active'
         : 'changed'
     },
-    [accountId, workspaceId, workbench, projectId, entitlementId, canWrite],
+    [accountId, workspaceId, workbench, projectId, entitlementId, canWrite, role],
   )
   const access = useSessionAccess(check)
-  if (access !== 'active' || (session?.user && session.user.id !== accountId))
+  if (access === 'changed' || (session?.user && session.user.id !== accountId))
     return (
       <p role="alert">
-        {access === 'offline'
-          ? '暂时无法核对视频项目权限，请恢复网络后刷新。'
-          : '账号或项目权限已变化，请重新进入项目。'}{' '}
-        <a href="/workbench">返回工作空间总览</a>
+        账号或项目权限已变化，请重新进入项目。 <a href="/workbench">返回工作空间总览</a>
       </p>
     )
   return (
-    <div hidden={!session?.user} style={session?.user ? visible : undefined}>
+    <VideoAccessContent pending={!session?.user} offline={access === 'offline'}>
       {children}
-    </div>
+    </VideoAccessContent>
+  )
+}
+
+function VideoAccessContent({
+  pending,
+  offline,
+  children,
+}: {
+  pending: boolean
+  offline: boolean
+  children: ReactNode
+}) {
+  const suspended = pending || offline
+  const focus = useRef<HTMLElement | null>(null)
+  const [started, setStarted] = useState(!suspended)
+  useLayoutEffect(() => {
+    if (suspended) return
+    setStarted(true)
+    if (focus.current?.isConnected) focus.current.focus({ preventScroll: true })
+  }, [suspended])
+  return (
+    <>
+      {offline && <p role="alert">暂时无法核对视频项目权限，请恢复网络后切回此窗口。</p>}
+      <div
+        hidden={suspended}
+        inert={suspended}
+        style={suspended ? undefined : visible}
+        onFocusCapture={(event) => {
+          focus.current = event.target
+        }}
+      >
+        {(!suspended || started) && children}
+      </div>
+    </>
   )
 }
