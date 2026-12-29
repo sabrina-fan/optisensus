@@ -20,11 +20,8 @@ function SoundPanelHead({ state }: { state: EditorSoundState }) {
         <a href="#cut" className={styles.eyebrow}>
           ↑ 返回剪辑台
         </a>
-        <p className={styles.eyebrow}>CY · Studio 声音</p>
-        <h2>动作音效与配乐混音</h2>
-        <p className={styles.note}>
-          保留自动、轻柔、关闭三种模式；可选已授权项目音频替换配乐，短音轨循环至画面结束，动作音效按动作帧定位；关闭后完整口播保留，未授权素材不得入片。
-        </p>
+        <h2>音效与配乐</h2>
+        <p className={styles.note}>仅可使用已授权音频。短配乐循环至片尾，关闭音效仍保留口播。</p>
       </div>
       <div className={styles.headActions}>
         <span className={styles.badge} data-testid="editor-sound-exporter">

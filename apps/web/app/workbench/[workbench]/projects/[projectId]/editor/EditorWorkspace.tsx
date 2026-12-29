@@ -1,5 +1,6 @@
 'use client'
 
+import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
 import room from './room.module.css'
 import { FormMessage, ResizablePanel } from '@optisensus/ui'
 import { useMemo } from 'react'
@@ -77,7 +78,13 @@ function WorkspaceMessages({
 function EditorStatusBar({ revision }: { revision: number | null }) {
   return (
     <span data-testid="editor-current-revision" data-revision={revision ?? ''}>
-      最新修订 <strong>{revision ?? '—'}</strong>
+      {revision === null ? (
+        '新工程'
+      ) : (
+        <>
+          最新修订 <strong>{revision}</strong>
+        </>
+      )}
     </span>
   )
 }
@@ -117,21 +124,20 @@ function EditorReadyContent({
   const viewed = state.viewDetail ?? latest
   return (
     <>
-      <div className={room.desk}>
-        <EditorPreviewPanel
-          tools={timelineTools(
-            state,
-            assetOptions,
-            canWrite,
-            viewed.revision === (state.copyRevision ?? latest.revision),
-          )}
-          assetsBase={assetsBase}
-          detail={viewed}
-          latestRevision={state.editor?.currentRevision ?? null}
-          canWrite={canWrite}
-          busy={state.busy}
-          onViewLatest={state.viewLatest}
-        />
+      <EditorPreviewPanel
+        tools={timelineTools(
+          state,
+          assetOptions,
+          canWrite,
+          viewed.revision === (state.copyRevision ?? latest.revision),
+        )}
+        assetsBase={assetsBase}
+        detail={viewed}
+        latestRevision={state.editor?.currentRevision ?? null}
+        canWrite={canWrite}
+        busy={state.busy}
+        onViewLatest={state.viewLatest}
+      >
         <ResizablePanel title="剪辑参数与修订" side="right" defaultWidth={268} minWidth={228} maxWidth={360}>
           <EditorDraftPanel
             state={state}
@@ -148,7 +154,7 @@ function EditorReadyContent({
             onSelect={state.selectRevision}
           />
         </ResizablePanel>
-      </div>
+      </EditorPreviewPanel>
       <EditorInspection detail={viewed} />
       <EditorSoundPanel
         workspaceId={workspaceId}
@@ -186,7 +192,15 @@ function EditorContent({
         </p>
       )
     }
-    return <EditorSetupPanel assets={assetOptions} busy={state.busy} onInitialize={state.initialize} />
+    return (
+      <EditorSetupPanel
+        library={cyProjectLink(workspaceId, projectId, 'library')}
+        assetsBase={assetsBase}
+        assets={assetOptions}
+        busy={state.busy}
+        onInitialize={state.initialize}
+      />
+    )
   }
   const latest = editor.active
   if (!latest || !(state.viewDetail ?? latest)) return null

@@ -117,7 +117,7 @@ export function ReplacementEditor({ rows, assets, busy, onAdd, onChange, onRemov
   return (
     <div className={styles.listBlock}>
       <div className={styles.listHead}>
-        <span className={styles.fieldLabel}>素材替换片段（帧范围不得重叠）</span>
+        <span className={styles.fieldLabel}>替换范围不可重叠</span>
         <button
           type="button"
           className="os-button os-button--ghost"
@@ -130,7 +130,7 @@ export function ReplacementEditor({ rows, assets, busy, onAdd, onChange, onRemov
       </div>
       {rows.length === 0 ? (
         <p className={styles.emptyNote} data-testid="editor-replacements-empty">
-          尚未添加替换片段；保存修订时保留完整源素材。
+          未替换，保留原片。
         </p>
       ) : (
         <ul className={styles.rows} data-testid="editor-replacement-list">

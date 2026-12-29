@@ -3,9 +3,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
-  padding: 0.6rem;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
+  padding-block: 0.25rem;
   background: var(--os-color-surface);
   color: var(--os-color-text);
   font: 13px/1.5 var(--os-font-sans);
@@ -43,10 +41,18 @@
   outline: 2px solid var(--os-color-focus);
   outline-offset: 2px;
 }
-.assets small {
-  width: 100%;
+.tracks {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+}
+.labels {
+  display: grid;
+  gap: 4px;
+  grid-template-rows: repeat(3, 26px);
+  padding-top: 34px;
+  font-size: 0.78rem;
+  align-items: center;
   color: var(--os-color-text-muted);
-  font-size: 12px;
 }
 .assets button {
   cursor: grab;
@@ -72,13 +78,23 @@
 .audio {
   position: relative;
   overflow: hidden;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: repeating-linear-gradient(90deg, #3e3125 0 calc(10% - 1px), #241b13 calc(10% - 1px) 10%);
-  color: #fff;
+  height: 26px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 26px;
+  font-size: 0.76rem;
+  border-radius: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--os-color-surface-muted) 0 calc(10% - 1px),
+    var(--os-color-border) calc(10% - 1px) 10%
+  );
+  color: var(--os-color-text);
 }
 .audio {
-  background: #245850;
+  color: var(--os-color-success);
+  background: var(--os-color-success-bg);
+  border-block: 1px solid var(--os-color-success-border);
 }
 .track span {
   position: absolute;
@@ -86,21 +102,25 @@
   pointer-events: none;
   overflow: hidden;
   white-space: nowrap;
-  background: #6b4350;
-  border-inline: 1px solid #e4a4b0;
+  background: color-mix(in srgb, var(--os-color-focus) 22%, var(--os-color-surface));
+  border-inline: 1px solid var(--os-color-focus);
   text-align: center;
-  line-height: 28px;
+  line-height: 26px;
+  text-overflow: ellipsis;
+  padding-inline: 4px;
 }
 .track[data-track] span {
-  background: #814f36;
-  border-color: #e6b788;
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
+  border-color: var(--os-color-border);
 }
 .cursor,
 .target {
   position: absolute;
   top: 22px;
   bottom: 0;
-  background: #ffce85;
+  background: var(--os-color-text);
+  box-shadow: 0 0 0 1px var(--os-color-surface);
   width: 2px;
   pointer-events: none;
 }
@@ -110,23 +130,60 @@
   text-indent: 6px;
 }
 
-.assets button {
-  width: 100%;
-  padding: 0.35rem;
-  font-size: 0.78rem;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-raised);
+.assets,
+.shots {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.assets {
+  margin-top: 0.7rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--os-color-border);
+}
+.assets button,
+.shots button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  background: transparent;
   color: var(--os-color-text);
-  line-height: 1.7;
+  font: 0.8rem/1.45 var(--os-font-sans);
   text-align: left;
-  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: var(--os-radius-sm);
+  padding: 0.35rem;
 }
-.assets button:hover {
-  border-color: var(--os-color-accent);
+.assets button > span:first-child {
+  width: 40%;
+  flex: none;
+  aspect-ratio: 1.3;
 }
-.assets button:focus-visible {
-  outline: 3px solid var(--os-color-focus);
+.assets button > span:last-child,
+.shots strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  max-width: 100%;
+}
+.shots button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  cursor: pointer;
+}
+.shots span {
+  font: 0.72rem var(--os-font-mono);
+  color: var(--os-color-text-muted);
+}
+.shots button[aria-current],
+.assets button:hover,
+.shots button:hover {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
 }
 @media (prefers-reduced-motion: no-preference) {
   .assets button,
@@ -148,52 +205,38 @@
   }
 }
 
-.assets button > span:last-child {
-  display: block;
-  padding: 0.3rem 0.2rem 0;
-}
 @container (max-width:880px) {
-  .assets {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(108px, 100%), 1fr));
-    gap: 4px;
-  }
-  .assets small {
-    grid-column: 1/-1;
-  }
-  .assets button {
+  .assets,
+  .shots {
     display: flex;
-    align-items: center;
     gap: 4px;
-    padding: 4px;
-    line-height: 1.25;
-    font-size: 0.75rem;
+    flex: none;
+  }
+  .assets {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .assets button,
+  .shots button {
+    width: 7.25rem;
+    flex: none;
+    padding: 0.25rem;
   }
   .assets button > span:first-child {
-    width: 42%;
-    flex: none;
     aspect-ratio: 1;
-    max-width: 3.25rem;
   }
-  .assets button > span:last-child {
-    padding: 0;
+  .tracks {
+    grid-template-columns: 2.8rem minmax(0, 1fr);
   }
   .timeline {
-    padding: 0.35rem;
+    padding: 0;
     gap: 0;
-  }
-  .track,
-  .audio {
-    padding-block: 2px;
-  }
-  .track span {
-    line-height: 24px;
   }
   .bar {
     gap: 4px;
   }
 }
-
 .bar {
   font-size: 0.75rem;
 }
@@ -202,4 +245,52 @@
   align-items: center;
   gap: 0.32rem;
   margin-left: auto;
+}
+.timeline .play {
+  display: grid;
+  place-items: center;
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
+  width: 32px;
+  height: 32px;
+  border: none;
+}
+.timeline .play:hover:not(:disabled) {
+  background: var(--os-color-accent-hover);
+}
+@container (max-width:530px) {
+  .assets,
+  .shots {
+    overflow-x: auto;
+    min-width: 0;
+    scrollbar-width: thin;
+  }
+  .shots button,
+  .assets button {
+    width: calc(50% - 2px);
+    min-height: 40px;
+    white-space: nowrap;
+    gap: 0.2rem;
+    font-size: 0.72rem;
+  }
+  .shots span {
+    font-size: 0.67rem;
+  }
+  .assets button > span:first-child {
+    width: 2rem;
+  }
+  .bar {
+    justify-content: space-between;
+  }
+  .bar output {
+    width: calc(100% - 88px);
+    text-align: right;
+  }
+  .bar strong {
+    order: -1;
+  }
+  .bar button {
+    min-width: 36px;
+    min-height: 36px;
+  }
 }

@@ -84,7 +84,7 @@ export function EditorSubtitleList({
   return (
     <div className={styles.listBlock}>
       <div className={styles.listHead}>
-        <span className={styles.fieldLabel}>字幕（帧范围与文本）</span>
+        <span className={styles.fieldLabel}>字幕</span>
         <button
           type="button"
           className="os-button os-button--ghost"

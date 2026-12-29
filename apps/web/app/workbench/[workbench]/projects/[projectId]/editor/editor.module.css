@@ -17,15 +17,16 @@
 }
 
 .panel {
-  padding: 18px 20px;
+  padding-block: 1rem;
   display: grid;
   gap: 14px;
   min-width: 0;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
-  background: var(--os-color-surface-raised);
+  border-top: 1px solid var(--os-color-border);
+  scroll-margin-top: 4rem;
 }
-
+.panel h2 {
+  font-size: 1rem;
+}
 .panelHead {
   display: flex;
   align-items: flex-start;
@@ -39,7 +40,7 @@
 
 .panel h2 {
   margin: 0 0 6px;
-  font-size: 18px;
+  font-size: 16px;
   letter-spacing: -0.01em;
 }
 
@@ -191,13 +192,42 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--os-color-border);
+}
+.row .compactField {
+  flex: 1;
+  min-width: 4rem;
+}
+.row .grow {
+  flex: 1 1 100%;
+}
+.row[data-subtitle-id] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+.row[data-subtitle-id] .grow {
+  grid-column: 1/-1;
+  grid-row: 2;
+}
+.row[data-subtitle-id] button {
+  grid-column: 3;
+  grid-row: 1;
+}
+.row[data-subtitle-id] .compactField {
+  min-width: 0;
 }
 
+.row .compactField input,
+.row .compactField select {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--os-color-border-strong);
+  background: transparent;
+  padding: 0.4rem 0.25rem;
+  width: 100%;
+}
 .compactField {
   display: grid;
   gap: 4px;
@@ -305,7 +335,7 @@
   right: 8px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: rgba(21, 72, 173, 0.9);
+  background: rgba(0, 0, 0, 0.72);
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;
@@ -432,16 +462,12 @@
 }
 
 .historyItem {
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+  border-top: 1px solid var(--os-color-border);
 }
-
 .historyItemActive {
-  border-color: var(--os-color-accent);
-  box-shadow: 0 0 0 1px var(--os-color-accent);
+  border-inline-start: 3px solid var(--os-color-accent);
+  background: var(--os-color-accent-soft);
 }
-
 .historyButton {
   width: 100%;
   display: grid;
@@ -562,6 +588,16 @@
   gap: 8px;
 }
 
+.deliveryForm :is(input, select) {
+  max-width: 100%;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0;
+}
+.deliveryForm .field {
+  min-width: 0;
+}
 .deliveryForm {
   display: grid;
   gap: 12px;
@@ -590,6 +626,15 @@
   gap: 10px;
 }
 
+.noticeRow a:global(.os-button--primary) {
+  color: var(--os-color-on-accent);
+  max-width: 100%;
+  white-space: normal;
+}
+.handoffLinks a {
+  color: var(--os-color-accent);
+  text-underline-offset: 4px;
+}
 .listTitle {
   margin: 0;
   font-size: 14px;
@@ -692,10 +737,8 @@
 .pausePanel {
   display: grid;
   gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+  padding-block: 12px;
+  border-top: 1px solid var(--os-color-border);
   min-width: 0;
 }
 

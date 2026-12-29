@@ -34,11 +34,6 @@ function HandoffFormFields({
         <HandoffMetaFields form={form} onPatch={onPatch} />
       </div>
       <HandoffSizeFields form={form} onPatch={onPatch} />
-      {videos.length === 0 ? (
-        <p className={styles.warning} data-testid="editor-handoff-no-video">
-          项目中没有可用的视频素材，请先上传源成片后再交接。
-        </p>
-      ) : null}
     </>
   )
 }
@@ -78,6 +73,12 @@ function HandoffForm({
   onSubmit: () => void
   busy: boolean
 }) {
+  if (!videos.length)
+    return (
+      <p className={styles.note} data-testid="editor-handoff-no-video">
+        请先在素材库上传源成片。
+      </p>
+    )
   return (
     <form
       className={styles.deliveryForm}
@@ -109,14 +110,9 @@ function HandoffPanelHead() {
         <a href="#cut" className={styles.eyebrow}>
           ↑ 返回剪辑台
         </a>
-        <p className={styles.eyebrow}>任务交接</p>
-        <h2>自动剪辑 / 图书草稿交接为可编辑工程</h2>
-        <p className={styles.note}>
-          保留来源任务标识、版本、源素材与图书元数据，生成可继续编辑的新工程并保存修订
-          0；同版来源重复交接会复用已有工程。
-        </p>
+        <h2>工程交接</h2>
+        <p className={styles.note}>自动剪辑或图书草稿将生成新工程，同一来源版本可复用。</p>
       </div>
-      <span className={styles.badge}>原任务保持可查</span>
     </div>
   )
 }

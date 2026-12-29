@@ -1,5 +1,7 @@
 'use client'
 
+import { AssetPicture } from '../../../../cy-start/AssetPicture.tsx'
+import room from './room.module.css'
 import type { EditorAssetOption } from '../../../../../../lib/editor-model.ts'
 import type { InitEditorForm } from '../../../../../../lib/editor-types.ts'
 import { EditorSubtitleList } from './EditorSubtitleList.tsx'
@@ -51,13 +53,6 @@ function SourceField({
   busy: boolean
   onSelect: (id: string) => void
 }) {
-  if (videos.length === 0) {
-    return (
-      <p className={styles.warning} data-testid="editor-no-video-assets">
-        项目中没有可用的视频素材，请先在素材库上传视频后再初始化时间线。
-      </p>
-    )
-  }
   return (
     <label className={styles.field}>
       源视频素材
@@ -78,10 +73,14 @@ function SourceField({
 }
 
 export function EditorSetupPanel({
+  library,
+  assetsBase,
   assets,
   busy,
   onInitialize,
 }: {
+  library: string
+  assetsBase: string
   assets: readonly EditorAssetOption[]
   busy: boolean
   onInitialize: (form: InitEditorForm, source: { id: string; versionId: string }) => Promise<boolean>
@@ -91,41 +90,56 @@ export function EditorSetupPanel({
     if (!init.source) return
     void onInitialize(init.form, { id: init.source.id, versionId: init.source.versionId })
   }
+  if (!init.source) return <EmptyProject library={library} />
   return (
-    <section className={styles.panel} data-testid="editor-setup-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>CY · 工程剪辑</p>
-          <h2>初始化版本化时间线</h2>
-          <p className={styles.note}>
-            选择项目源视频，设定画幅、帧率、总帧数与初始字幕；生成不可覆盖的初版修订 0 并保留原音轨。
-          </p>
+    <section className={room.setup} data-testid="editor-setup-panel">
+      <div className={room.source}>
+        <AssetPicture
+          base={assetsBase}
+          assetId={init.source.id}
+          versionId={init.source.versionId}
+          kind="video"
+          name={init.source.name}
+        />
+      </div>
+      <div className={room.settings}>
+        <h2>新建时间线</h2>
+        <SourceField videos={init.videos} sourceId={init.sourceId} busy={busy} onSelect={init.setSourceId} />
+        <InitFields form={init.form} busy={busy} onChange={init.patch} />
+        <EditorSubtitleList
+          rows={init.form.subtitles}
+          prefix="editor-init-subtitle"
+          busy={busy}
+          addLabel="新增初始字幕"
+          onAdd={init.addSubtitle}
+          onChange={init.changeSubtitle}
+          onRemove={init.removeSubtitle}
+        />
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className="os-button os-button--primary"
+            disabled={busy || init.source === undefined}
+            data-testid="editor-init-submit"
+            onClick={submit}
+          >
+            {busy ? '初始化中…' : '初始化版本 0'}
+          </button>
+          <span className={styles.hint}>保留源视频原音轨。</span>
         </div>
-        <span className={styles.badge}>初版</span>
       </div>
-      <SourceField videos={init.videos} sourceId={init.sourceId} busy={busy} onSelect={init.setSourceId} />
-      <InitFields form={init.form} busy={busy} onChange={init.patch} />
-      <EditorSubtitleList
-        rows={init.form.subtitles}
-        prefix="editor-init-subtitle"
-        busy={busy}
-        addLabel="新增初始字幕"
-        onAdd={init.addSubtitle}
-        onChange={init.changeSubtitle}
-        onRemove={init.removeSubtitle}
-      />
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className="os-button os-button--primary"
-          disabled={busy || init.source === undefined}
-          data-testid="editor-init-submit"
-          onClick={submit}
-        >
-          {busy ? '初始化中…' : '初始化版本 0'}
-        </button>
-        <span className={styles.hint}>原音轨始终保留并绑定源视频版本。</span>
-      </div>
+    </section>
+  )
+}
+
+function EmptyProject({ library }: { library: string }) {
+  return (
+    <section data-testid="editor-setup-panel" className={room.empty}>
+      <h2>添加第一段视频</h2>
+      <p data-testid="editor-no-video-assets">项目中没有可用的视频素材。上传后即可创建时间线。</p>
+      <a className="os-button os-button--primary" href={library}>
+        前往素材库
+      </a>
     </section>
   )
 }

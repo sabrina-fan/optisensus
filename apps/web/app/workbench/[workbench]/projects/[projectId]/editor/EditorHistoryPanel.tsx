@@ -75,9 +75,7 @@ export function EditorHistoryPanel({
     <section className={styles.panel} data-testid="editor-history-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>版本历史</p>
-          <h2>修订摘要与旧版保留</h2>
-          <p className={styles.note}>每个修订保存独立快照与摘要，旧版保持只读且可继续核对预览。</p>
+          <h2>修订历史</h2>
         </div>
         <span className={styles.badge} data-testid="editor-history-count">
           {revisions.length} 个修订
