@@ -10,6 +10,7 @@ import {
   useImageWorkflowWorkspace,
   type ImageWorkflowController,
 } from './image-workflow-state.ts'
+import { WorkspaceColumns } from '../../../../blocks/WorkspaceBlocks.tsx'
 import styles from './image-workflows.module.css'
 
 function Feedback({ wf }: { wf: ImageWorkflowController }) {
@@ -76,20 +77,23 @@ export function ImageWorkflowWorkspace({
         </p>
       )}
       {wf.state.loading ? null : (
-        <div className={styles.layout} data-bound={Boolean(binding && canWrite)}>
-          <div className={styles.column}>
-            <BindingPanel wf={wf} canWrite={canWrite && canConfigure} />
-            <RunHistory
-              runs={wf.state.runs}
-              activeRunId={run?.runId ?? null}
-              busy={busy}
-              onSelect={wf.selectRun}
-            />
-          </div>
-          <div className={styles.column}>
-            <RunComposer wf={wf} canWrite={canWrite} binding={binding} />
-            <RunDetail wf={wf} run={run} canWrite={canWrite} />
-          </div>
+        <div className={binding && canWrite ? styles.bound : undefined}>
+          <WorkspaceColumns
+            tools={<BindingPanel wf={wf} canWrite={canWrite && canConfigure} />}
+            history={
+              <RunHistory
+                runs={wf.state.runs}
+                activeRunId={run?.runId ?? null}
+                busy={busy}
+                onSelect={wf.selectRun}
+              />
+            }
+          >
+            <div className={styles.column}>
+              <RunComposer wf={wf} canWrite={canWrite} binding={binding} />
+              <RunDetail wf={wf} run={run} canWrite={canWrite} />
+            </div>
+          </WorkspaceColumns>
         </div>
       )}
     </div>

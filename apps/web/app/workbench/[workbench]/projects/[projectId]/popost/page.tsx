@@ -1,3 +1,5 @@
+import { ProjectToolbar, ProjectContext } from '../../../../blocks/WorkspaceBlocks.tsx'
+import blocks from '../../../../blocks/WorkspaceBlocks.module.css'
 import { hypitSessionKey } from '../../../../../../lib/hypit-session.ts'
 import { loginFingerprint, type Transfer } from './handoff-access.ts'
 import type { Metadata } from 'next'
@@ -142,24 +144,6 @@ function PopostUnavailable({ message }: { message: string }) {
   )
 }
 
-function PopostPageMeta({ detail, project }: { detail: WorkbenchDetail; project: PopostProject }) {
-  const rows = [
-    { label: '工作空间', text: detail.workspace.name, testId: 'popost-workspace-name' },
-    { label: '项目', text: project.name, testId: 'popost-project-name' },
-    { label: '操作权限', text: permissionLabel(project.canWrite), testId: 'popost-permission' },
-  ]
-  return (
-    <dl className={styles.scope}>
-      {rows.map((row) => (
-        <div key={row.label}>
-          <dt>{row.label}</dt>
-          <dd data-testid={row.testId}>{row.text}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
 function PopostPageView({
   handoff,
   detail,
@@ -173,25 +157,37 @@ function PopostPageView({
 }) {
   const shellKey = workbenchNavigationKey(detail.workspace.id, 'ic')
   const backHref = `/workbench/ic?workspaceId=${encodeURIComponent(detail.workspace.id)}`
+  const permission = { canWrite: project.canWrite, label: permissionLabel(project.canWrite) }
   return (
     <WorkbenchShell navigation={navigation} activeKey={shellKey}>
       <section
-        className={styles.surface}
+        className={blocks.workspace + ' ' + styles.surface}
         data-testid="popost-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-can-write={String(project.canWrite)}
       >
-        <header className={styles.bar}>
-          <h1>Popost 创作</h1>
-          <PopostPageMeta detail={detail} project={project} />
-          <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(detail.workspace.id) + '#ic-data'}>
-            浏览随包创作资料
-          </a>
-          <a href={backHref} data-testid="back-to-workbench">
-            返回工作台
-          </a>
-        </header>
+        <ProjectToolbar
+          title="Popost 创作"
+          context={
+            <ProjectContext
+              prefix="popost"
+              workspace={detail.workspace.name}
+              project={project.name}
+              permission={permission}
+            />
+          }
+          actions={
+            <>
+              <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(detail.workspace.id) + '#ic-data'}>
+                浏览随包创作资料
+              </a>
+              <a href={backHref} data-testid="back-to-workbench">
+                返回工作台
+              </a>
+            </>
+          }
+        />
         <PopostWorkspace
           handoff={handoff}
           workspaceId={detail.workspace.id}

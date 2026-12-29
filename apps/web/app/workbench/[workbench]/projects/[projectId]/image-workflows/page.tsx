@@ -1,3 +1,5 @@
+import { ProjectToolbar, ProjectContext } from '../../../../blocks/WorkspaceBlocks.tsx'
+import blocks from '../../../../blocks/WorkspaceBlocks.module.css'
 import styles from './image-workflows.module.css'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
@@ -122,33 +124,6 @@ function ImageWorkflowsUnavailable({ message }: { message: string }) {
   )
 }
 
-function ImageWorkflowsPageMeta({
-  detail,
-  project,
-}: {
-  detail: WorkbenchDetail
-  project: { id: string; name: string; canWrite: boolean }
-}) {
-  return (
-    <dl className={styles.scope}>
-      <div>
-        <dt>工作空间</dt>
-        <dd data-testid="image-workflows-workspace-name">{detail.workspace.name}</dd>
-      </div>
-      <div>
-        <dt>项目</dt>
-        <dd data-testid="image-workflows-project-name">{project.name}</dd>
-      </div>
-      <div>
-        <dt>操作权限</dt>
-        <dd data-testid="image-workflows-permission" data-can-write={String(project.canWrite)}>
-          {permissionLabel(project.canWrite)}
-        </dd>
-      </div>
-    </dl>
-  )
-}
-
 function ImageWorkflowsPageView({
   detail,
   project,
@@ -161,29 +136,41 @@ function ImageWorkflowsPageView({
   const base = imageWorkflowBasePath(detail.workspace.id, detail.workbench, project.id)
   const templatesBase = workbenchTemplatesBasePath(detail.workspace.id, detail.workbench)
   const canvasesBase = workbenchCanvasesBasePath(detail.workspace.id, detail.workbench)
+  const permission = { canWrite: project.canWrite, label: permissionLabel(project.canWrite) }
   return (
     <WorkbenchShell
       navigation={navigation}
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
       <section
-        className={styles.surface}
+        className={blocks.workspace + ' ' + styles.surface}
         data-testid="image-workflows-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-workbench={detail.workbench}
         data-can-write={String(project.canWrite)}
       >
-        <header className={styles.bar}>
-          <h1>图片工作流</h1>
-          <ImageWorkflowsPageMeta detail={detail} project={project} />
-          <a
-            href={`/workbench/${detail.workbench}?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
-            data-testid="back-to-workbench"
-          >
-            返回工作台
-          </a>
-        </header>
+        <ProjectToolbar
+          title="图片工作流"
+          context={
+            <ProjectContext
+              prefix="image-workflows"
+              workspace={detail.workspace.name}
+              project={project.name}
+              permission={permission}
+            />
+          }
+          actions={
+            <>
+              <a
+                href={`/workbench/${detail.workbench}?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
+                data-testid="back-to-workbench"
+              >
+                返回工作台
+              </a>
+            </>
+          }
+        />
         <ImageWorkflowWorkspace
           key={base}
           base={base}

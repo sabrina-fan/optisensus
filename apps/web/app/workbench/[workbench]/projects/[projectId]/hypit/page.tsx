@@ -1,3 +1,6 @@
+import { ProjectToolbar, ProjectContext } from '../../../../blocks/WorkspaceBlocks.tsx'
+import blocks from '../../../../blocks/WorkspaceBlocks.module.css'
+import { permissionLabel } from '../../../../../../lib/workbench-model.ts'
 import styles from './studio.module.css'
 import { hypitSessionKey } from '../../../../../../lib/hypit-session.ts'
 import { cookies } from 'next/headers.js'
@@ -30,17 +33,29 @@ export default async function HypitPage(props: Props) {
   const list = await loadWorkspaceList(base, cookie)
   const navigation = list.kind === 'data' ? buildShellNavigation(list.data) : EMPTY_NAVIGATION
   const key = hypitSessionKey(cookie, workspaceId, projectId)
+  const permission = { canWrite: project.canWrite, label: permissionLabel(project.canWrite) }
   return (
     <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(workspaceId, 'ic')}>
-      <section className={styles.surface}>
-        <header className={styles.bar}>
-          <h1>Hypit 视频复刻</h1>
-          <span>{project.name}</span>
-          <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(workspaceId) + '#ic-data'}>
-            浏览随包创作资料
-          </a>
-          <a href={'/workbench/ic?workspaceId=' + encodeURIComponent(workspaceId)}>返回工作台</a>
-        </header>
+      <section className={blocks.workspace + ' ' + styles.surface}>
+        <ProjectToolbar
+          title="Hypit 视频复刻"
+          context={
+            <ProjectContext
+              prefix="hypit"
+              workspace={access.data.workspace.name}
+              project={project.name}
+              permission={permission}
+            />
+          }
+          actions={
+            <>
+              <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(workspaceId) + '#ic-data'}>
+                浏览随包创作资料
+              </a>
+              <a href={'/workbench/ic?workspaceId=' + encodeURIComponent(workspaceId)}>返回工作台</a>
+            </>
+          }
+        />
         <Studio
           key={key}
           storageKey={key}
