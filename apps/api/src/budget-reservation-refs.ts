@@ -85,16 +85,35 @@ export async function findReviewRows(
   ).map(toReservation)
 }
 
+type ReceiptReferences = {
+  readonly executionId: string | null
+  readonly usageId: string | null
+  readonly now: Date
+}
+
+async function refreshEvidence(client: BusinessModels, rows: BudgetReservationRecord[], now: Date) {
+  const reason = rows[0]?.reviewReason
+  if (reason) await openOrRefreshReviewCase(client, rows, reason, now, true)
+}
+
 export async function bindReservationReferences(
   client: BusinessModels,
   taskId: string,
   scope: ReservationScope,
-  input: {
-    readonly executionId: string | null
-    readonly usageId: string | null
-    readonly now: Date
-  },
-): Promise<BudgetReservationRecord[]> {
+  input: ReceiptReferences,
+) {
+  const { rows, changed } = await bindReferences(client, taskId, scope, input)
+  if (!changed || !rows[0]?.reviewId) return rows
+  await refreshEvidence(client, rows, input.now)
+  return requireScopedReservations(client, taskId, scope)
+}
+
+async function bindReferences(
+  client: BusinessModels,
+  taskId: string,
+  scope: ReservationScope,
+  input: ReceiptReferences,
+) {
   // 结算待核对时，缺失的执行号可能以空串传回。
   const fields = (['executionId', 'usageId'] as const).filter((field) => input[field])
   async function readCompatible() {
@@ -117,25 +136,22 @@ export async function bindReservationReferences(
     })
     changed = true
   }
-  return changed ? readCompatible() : reservations
+  return { rows: changed ? await readCompatible() : reservations, changed }
 }
 
 async function bindReviewReferences(
   client: BusinessTransaction,
   taskId: string,
   scope: ReservationScope,
-  input: {
-    readonly executionId: string | null
-    readonly usageId: string | null
-    readonly now: Date
-  },
-): Promise<void> {
-  if (input.executionId === null && input.usageId === null) return
+  input: ReceiptReferences,
+): Promise<boolean> {
+  if (!input.executionId && !input.usageId) return false
   try {
-    await bindReservationReferences(client, taskId, scope, input)
+    return (await bindReferences(client, taskId, scope, input)).changed
   } catch (error) {
     // 引用冲突本身就是待核原因，不能阻止待核项和后续人工处置落库。
     if (!(error instanceof TaskError) || error.code !== 'LEDGER_IDEMPOTENCY_CONFLICT') throw error
+    return false
   }
 }
 
@@ -154,7 +170,7 @@ export async function markBudgetReview(
   await client.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`budget:${taskId}`})::bigint)::text)`
   const reservations = await requireScopedReservations(client, taskId, scope)
   if (reservations.length === 0) throw new TaskError('RESERVATION_NOT_FOUND', '预算预留记录不存在')
-  await bindReviewReferences(client, taskId, scope, input)
+  const changed = await bindReviewReferences(client, taskId, scope, input)
   for (const reservation of reservations) {
     if (reservation.status !== 'reserved') continue
     const key = `review:${reservation.id}:${reason}`
@@ -184,7 +200,7 @@ export async function markBudgetReview(
       },
     })
   }
-  await openOrRefreshReviewCase(client, reservations, reason, input.now)
+  await openOrRefreshReviewCase(client, reservations, reason, input.now, changed)
 }
 
 export async function listReservationsByReference(
@@ -291,6 +307,8 @@ async function bindSubmittedSpeech(
     (await unboundAttempts(tx, rows))?.length === 1,
   )
   await persistSpeechOrder(tx, rows, orderKey, rejected)
+  if (!rejected && rows.some((row) => row.metadata?.speechOrder !== orderKey))
+    await refreshEvidence(tx, rows, new Date())
   if (!rejected) return rows
   const released = await budgetOps(tx).releaseBudget(
     submittedTaskId,
@@ -362,19 +380,26 @@ export async function bindModelReceipt(
   input: ModelReceipt,
 ) {
   const rows = await requireScopedReservations(tx, taskId, scope)
+  let changed = false
   for (const row of rows) {
     const metadata = receiptMetadata(row, input)
     if (row.status !== 'reserved') continue
+    const executionId = row.executionId ?? input.executionId
+    const usageId = row.usageId ?? input.usageId
+    if (
+      executionId === row.executionId &&
+      usageId === row.usageId &&
+      metadata.modelInvocationId === row.metadata?.modelInvocationId &&
+      metadata.modelRequestDigest === row.metadata?.modelRequestDigest
+    )
+      continue
     await tx.budgetReservation.updateMany({
       where: { id: row.id, status: 'reserved' },
-      data: {
-        metadata,
-        executionId: row.executionId ?? input.executionId,
-        usageId: row.usageId ?? input.usageId,
-        updatedAt: input.now,
-      },
+      data: { metadata, executionId, usageId, updatedAt: input.now },
     })
+    changed = true
   }
+  if (changed) await refreshEvidence(tx, rows, input.now)
   return requireScopedReservations(tx, taskId, scope)
 }
 

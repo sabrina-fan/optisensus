@@ -396,16 +396,4 @@ export async function lockReviewCase(
     await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`jm_budget:${jmTaskId}`})::bigint)::text)`
   }
   await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`budget:${taskId}`})::bigint)::text)`
-  // Match automatic settlement/release ordering to avoid lock inversions across units.
-  const rows = await tx.budgetReservation.findMany({
-    where: { taskId },
-    orderBy: [{ unit: 'asc' }, { accountId: 'asc' }, { id: 'asc' }],
-    select: { id: true },
-  })
-  for (const row of rows) {
-    await tx.budgetReservation.updateMany({
-      where: { id: row.id },
-      data: { version: { increment: 0 } },
-    })
-  }
 }

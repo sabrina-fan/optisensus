@@ -71,18 +71,18 @@ function isClosedBudgetReview(status: BudgetReviewStatus | null): boolean {
   return status === 'released' || status === 'settled' || status === 'reversed'
 }
 
-// Automatic evidence only reopens a case when a new reason appears. Replaying the
-// same evidence must not undo a manual review or create duplicate audit effects.
+// 原因或凭据变化需重新核对。相同证据重放不能撤销人工核对。
 function automaticBudgetReviewTransition(
   currentStatus: BudgetReviewStatus | null,
   currentReason: string | null,
   nextReason: string,
+  evidenceChanged: boolean,
 ): BudgetReviewOpenTransition | null {
   if (currentStatus === null) {
     return { status: 'review_required', reason: nextReason, changed: true }
   }
   if (isClosedBudgetReview(currentStatus)) return null
-  if (currentReason === nextReason) {
+  if (!evidenceChanged && currentReason === nextReason) {
     return { status: currentStatus, reason: currentReason, changed: false }
   }
   return { status: 'review_required', reason: nextReason, changed: true }
@@ -212,13 +212,6 @@ function openReviewFields(
   }
 }
 
-function automaticTransitionFor(
-  current: BudgetReviewState | null,
-  reason: string,
-): BudgetReviewOpenTransition | null {
-  return automaticBudgetReviewTransition(current?.status ?? null, current?.reason ?? null, reason)
-}
-
 function reviewVersionOf(current: BudgetReviewState | null): number {
   return current?.version ?? 0
 }
@@ -227,12 +220,18 @@ export function budgetReviewOpenPlan(
   rows: readonly BudgetReviewReservation[],
   reason: string,
   now: Date,
+  evidenceChanged = false,
 ): BudgetReviewOpenPlan | null {
   const activeIds = rows.filter((row) => row.status === 'reserved').map((row) => row.id)
   if (activeIds.length === 0) return null
   if (!reviewReasonValid(reason)) throw new TaskError('INVALID_INPUT', '待核原因不合法')
   const current = consistentReviewState(rows)
-  const transition = automaticTransitionFor(current, reason)
+  const transition = automaticBudgetReviewTransition(
+    current?.status ?? null,
+    current?.reason ?? null,
+    reason,
+    evidenceChanged,
+  )
   if (transition === null || !transition.changed) return null
   const reviewId = plannedReviewId(rows, current)
   return {

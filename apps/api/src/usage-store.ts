@@ -219,10 +219,33 @@ export async function reverseReservationInTransaction(
   if (!meetsReversalCurrency(reservation, input)) throw new TaskError('INVALID_INPUT', '冲正单位不匹配')
   const replayed = await reversedEntryOf(client, reservation, input)
   const result = replayed !== null ? replayed : await applyReversal(client, reservation, input)
-  if (input.syncReview !== false) {
-    await closeReviewCase(client, reservation.taskId, 'reversed', input.now)
+  if (input.syncReview !== false && replayed === null && reservation.reviewId) {
+    await closeReviewCase(client, reservation.taskId, 'reversed', input.now, { forceVersion: true })
   }
   return result
+}
+
+// 人工待核与旧冲正入口先取同一任务锁，避免重放时用空更新改写预留时间。
+async function lockReversal(tx: BusinessTransaction, input: ReverseReservationInput) {
+  const { workspaceId, ownerNamespace, workbench, reservationId, projectId } = input
+  const where = {
+    id: reservationId,
+    workspaceId,
+    ownerNamespace,
+    workbench,
+    ...(projectId === undefined ? {} : { projectId }),
+  }
+  const row = await tx.budgetReservation.findFirst({ where, select: { reviewId: true, projectId: true } })
+  if (typeof row?.reviewId === 'string' && typeof row.projectId === 'string') {
+    return lockReviewCase(tx, {
+      workspaceId,
+      ownerNamespace,
+      workbench,
+      projectId: row.projectId,
+      reviewId: row.reviewId,
+    })
+  }
+  await tx.budgetReservation.updateMany({ where, data: { version: { increment: 0 } } })
 }
 
 export async function reverseReservation(
@@ -233,18 +256,7 @@ export async function reverseReservation(
     try {
       return await run(
         input,
-        // 同一开通内先锁住预留，版本由实际冲正递增。
-        (tx) =>
-          tx.budgetReservation.updateMany({
-            where: {
-              id: input.reservationId,
-              workspaceId: input.workspaceId,
-              ownerNamespace: input.ownerNamespace,
-              workbench: input.workbench,
-              ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
-            },
-            data: { version: { increment: 0 } },
-          }),
+        (tx) => lockReversal(tx, input),
         (tx) => reverseReservationInTransaction(tx, input),
       )
     } catch (error) {
@@ -339,7 +351,12 @@ async function markReviewed(
   input: { readonly taskId: string; readonly reviewId: string; readonly version: number; readonly now: Date },
 ): Promise<number> {
   const changed = await tx.budgetReservation.updateMany({
-    where: { taskId: input.taskId, reviewId: input.reviewId, reviewVersion: input.version },
+    where: {
+      taskId: input.taskId,
+      reviewId: input.reviewId,
+      reviewVersion: input.version,
+      status: 'reserved',
+    },
     data: {
       reviewStatus: 'reviewed',
       reviewVersion: { increment: 1 },

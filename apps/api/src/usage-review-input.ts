@@ -17,7 +17,16 @@ import type {
 
 const LIST_KEYS = ['projectId', 'taskId', 'userId', 'model', 'status', 'limit']
 const DETAIL_KEYS = ['projectId']
-const ACTION_KEYS = ['entitlementId', 'projectId', 'action', 'reason', 'basis', 'idempotencyKey', 'amounts']
+const ACTION_KEYS = [
+  'expectedVersion',
+  'entitlementId',
+  'projectId',
+  'action',
+  'reason',
+  'basis',
+  'idempotencyKey',
+  'amounts',
+]
 const AMOUNT_KEYS = ['reservationId', 'amount', 'amountCny', 'measuredQuantity']
 const REVERSE_AMOUNT_KEYS = ['reservationId', 'amount', 'amountCny']
 
@@ -114,11 +123,18 @@ function actionOf(value: unknown): BudgetReviewAction {
 }
 
 export function parseUsageReviewActionBody(body: unknown): UsageReviewActionInput {
-  const fields = exactFields(body, ACTION_KEYS, ['action', 'reason', 'basis', 'idempotencyKey'])
+  const fields = exactFields(body, ACTION_KEYS, [
+    'expectedVersion',
+    'action',
+    'reason',
+    'basis',
+    'idempotencyKey',
+  ])
   const action = actionOf(fields.action)
   return {
     ...(fields.entitlementId === undefined ? {} : { entitlementId: identifierOf(fields.entitlementId) }),
     ...(fields.projectId === undefined ? {} : { projectId: projectScopeOf(fields.projectId) }),
+    expectedVersion: integerOf(fields.expectedVersion, 1),
     action,
     reason: auditTextOf(fields.reason, 256),
     basis: auditTextOf(fields.basis, 1000),

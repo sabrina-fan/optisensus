@@ -28,6 +28,7 @@ export function normalizedReviewDigest(input: ApplyBudgetReviewActionInput): str
     projectId: input.projectId,
     reviewId: input.reviewId,
     actorUserId: input.actorUserId,
+    expectedVersion: input.expectedVersion,
     action: input.action,
     reason: input.reason,
     basis: input.basis,

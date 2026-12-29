@@ -102,6 +102,7 @@ export type ApplyBudgetReviewActionInput = LedgerScope & {
   readonly entitlementId?: string
   readonly projectId: string
   readonly reviewId: string
+  readonly expectedVersion: number
   readonly action: BudgetReviewAction
   readonly reason: string
   readonly basis: string

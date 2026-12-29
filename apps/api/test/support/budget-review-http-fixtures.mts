@@ -122,10 +122,12 @@ export function reviewActionBody(
   action: 'review' | 'release' | 'settle' | 'reverse',
   idempotencyKey: string,
   amounts?: readonly Record<string, unknown>[],
+  expectedVersion = 1,
 ) {
   return {
     entitlementId: openingIdFor(sc.group.namespace),
     projectId,
+    expectedVersion,
     action,
     reason: `synthetic_${action}_reason`,
     basis: `synthetic_${action}_basis`,
