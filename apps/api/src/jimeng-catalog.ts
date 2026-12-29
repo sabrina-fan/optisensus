@@ -50,7 +50,7 @@ function approved(grant: Record<string, unknown>, p: ModelCapabilityView) {
     grant.profileKey === p.profileKey &&
     grant.modelId === p.modelId &&
     grant.configVersion === p.configVersion &&
-    verified.has(p.modelId) &&
+    isJimengModel(p.modelId) &&
     authorized(p) &&
     supported(p)
   )
@@ -87,4 +87,8 @@ function validOptions(fields: ModelCapabilityView['parameters'], resolutions: re
     fields.durationSec?.type === 'integer' &&
     Object.keys(fields).every((k) => k === 'prompt' || k === 'durationSec')
   )
+}
+
+export function isJimengModel(modelId: string) {
+  return verified.has(modelId)
 }

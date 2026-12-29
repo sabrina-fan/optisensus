@@ -48,6 +48,9 @@ export async function checkJimengPreflight() {
     types = ['image/png'],
   ) => preflightGeneration(profile, { ...body, ...patch }, types).ok
   assert.ok(check({}))
+  assert.equal(preflightGeneration({ ...profile, modelId: 'seedance2.5' }, body, ['image/png']).ok, false)
+  assert.equal(check({ references: [{ ...ref, role: 'mask' }] }), false)
+  assert.equal(check({ references: [{ ...ref, realPerson: true, assetUri: 'asset://authorized' }] }), false)
   assert.equal(check({ references: [] }, []), false)
   assert.equal(check({ references: [{ ...ref, role: 'first_frame' }] }), false)
   assert.ok(
@@ -140,7 +143,16 @@ export async function checkJimengPlan() {
       },
     ],
   }
-  assert.deepEqual(generationParameters(task, model, plan), { prompt: '合成', durationSec: 6 })
+  const parameters = generationParameters(task, model, plan)
+  assert.deepEqual(parameters, { prompt: '合成', durationSec: 6 })
+  const { invocationInputOf } = (await import(
+    new URL('../../dist/jm/generation-invocation.js', import.meta.url).href
+  )) as typeof import('../../src/jm/generation-invocation.ts')
+  const order = invocationInputOf({ ...model, ...plan, parameters, modelIdempotencyKey: 'synthetic' })
+  assert.deepEqual(order.expectedModel, { modelId: 'seedance2.0mini', configVersion: 1 })
+  assert.equal(order.purpose, 'video.generate')
+  assert.equal(order.idempotencyKey, 'synthetic')
+  assert.deepEqual(order.parameters, { prompt: '合成', durationSec: 6 })
   assert.throws(() => generationParameters(task, model, { ...plan, durationSec: 8 }))
   assert.throws(() => generationParameters(task, model, { ...plan, resolution: '480p', mode: 'draft' }))
   assert.throws(() =>

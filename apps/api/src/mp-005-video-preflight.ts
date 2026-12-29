@@ -1,3 +1,4 @@
+import { isJimengModel } from './jimeng-catalog.ts'
 import type { ModelGenerationSubmission } from './mp-005-contract.js'
 import type { ModelCapabilityView } from './mp-005-views.js'
 
@@ -96,6 +97,7 @@ function publishedScene(
   media: readonly string[],
   prompt: unknown,
 ) {
+  if (!isJimengModel(profile.modelId)) return false
   const mode = modeOf(refs)
   if (!mode || !profile.generation?.modes?.includes(mode) || media.some((m) => !formats.has(m))) return false
   if (!validPrompt(prompt)) return false

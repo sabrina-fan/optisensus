@@ -56,6 +56,9 @@ export function invocationMatches(record: JmGenerationRecord, invocation: ModelI
   if (invocation.configVersion !== record.configVersion) return false
   if ((record.provider ?? invocation.provider) !== invocation.provider) return false
   if (invocation.modelId !== record.modelId) return false
+  return sameInvocationIds(record, invocation)
+}
+function sameInvocationIds(record: JmGenerationRecord, invocation: ModelInvocationView) {
   if (record.invocationId !== null && invocation.invocationId !== record.invocationId) return false
   return (
     record.providerRequestId === null ||
