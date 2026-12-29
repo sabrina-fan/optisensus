@@ -11,7 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { hasPythonWorkers } from './api-python-workers.mts'
 
 const root = process.cwd()
@@ -324,7 +324,11 @@ async function build(id: string) {
       assert(artifact.validate(artifact.active), `缺少 ${artifact.key} 构建产物`)
     }
     const head = (await execute('git', ['rev-parse', 'HEAD'])).trim()
-    const dirty = (await execute('git', ['status', '--porcelain'])).trim().length > 0
+    // 旧产物暂存在未忽略的相邻目录。只排除这次实际移走的目录，其他变更仍须标记。
+    const excluded = artifacts
+      .filter(({ key }) => moved[key])
+      .map(({ key }) => `:(exclude,literal)${relative(root, backups[key]).split(sep).join('/')}`)
+    const dirty = (await execute('git', ['status', '--porcelain', '--', '.', ...excluded])).trim().length > 0
     const record: Manifest = {
       releaseId: id,
       createdAt: new Date().toISOString(),

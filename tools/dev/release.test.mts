@@ -342,6 +342,40 @@ test.each([
   }
 })
 
+test('构建时只排除本次移动的活动产物，仍能发现其他未提交改动', () => {
+  const root = workspace()
+  try {
+    const env = fakePnpm(root)
+    rmSync(join(root, 'bin/git'))
+    const git = (...args: string[]) => {
+      const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 5000 })
+      expect(result.status, result.stderr).toBe(0)
+      return result.stdout.trim()
+    }
+    git('init', '-q')
+    write(join(root, '.gitignore'), 'dist/\n.next/\n.cache/\nbin/\n')
+    git('add', '.gitignore')
+    git('-c', 'user.name=QA', '-c', 'user.email=qa@example.test', 'commit', '-qm', 'base')
+    writeActive(root, 'v1')
+    const check = (id: string, dirty: boolean) => {
+      const result = run(root, ['build', id], env)
+      expect(result.status, result.stderr).toBe(0)
+      const path = join(snapshotRoot(root, id), 'manifest.json')
+      expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({ head: git('rev-parse', 'HEAD'), dirty })
+      expectActive(root, 'v1')
+    }
+    expect(git('status', '--porcelain')).toBe('')
+    check('clean', false)
+    write(join(root, 'apps/web/.next.release-build-other/edited'), 'pending')
+    check('untracked', true)
+    rmSync(join(root, 'apps/web/.next.release-build-other'), { recursive: true })
+    write(join(root, '.gitignore'), 'dist/\n.next/\n.cache/\nbin/\nextra/\n')
+    check('modified', true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('构建复制阶段失败不留下半成品快照，同版本可重试', () => {
   const root = workspace()
   try {
