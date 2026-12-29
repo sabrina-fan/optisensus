@@ -1,3 +1,4 @@
+import { videoBill } from './support/jm-cny-gateway.mts'
 import assert from 'node:assert/strict'
 import { expect, test } from '@playwright/test'
 import { configureSegmentReviewBudgets } from './support/jm-001-narration-web-fixtures.mts'
@@ -37,7 +38,7 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
-    budgetProtocol: 'legacy',
+    bill: videoBill(),
     screenshotDir: JM011_SCREENSHOT_DIR,
     label: 'JM-011 恢复、停止与单段重做 Web',
     batch: 'jm011web',

@@ -1,5 +1,4 @@
 import { useGenerationProgress } from './use-generation-progress.ts'
-import { useJmCny } from './JmMoney.tsx'
 import { useAuthoringScope } from './use-authoring-scope.ts'
 import { useLatestResource } from './use-latest-request.ts'
 import type { AuthoringTarget } from './authoring-scope.ts'
@@ -94,7 +93,6 @@ function useGenerationActions(
   const local = useGenerationLocalState(taskId, roundKey, dataState.data?.taskVersion)
   const keysRef = useRef(new Map<string, string>())
   const deps: GenerationActionDeps = {
-    cny: useJmCny(),
     options,
     dataState: {
       data: dataState.data?.taskId === taskId ? dataState.data : null,

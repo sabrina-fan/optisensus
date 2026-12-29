@@ -67,15 +67,28 @@ export async function assertModelsAndBudget(page: Page): Promise<void> {
   await expect(page.getByTestId('narration-model-status-video-expired')).toContainText('模型授权已过期')
   await expect(page.getByTestId('narration-budget-account')).toHaveCount(2)
   const budget = page.getByTestId('narration-budget')
-  await expect(budget).toContainText('5,000,000')
-  await expect(budget).toContainText('120,000')
-  await expect(budget).toContainText('供应商费用（微元）')
-  await expect(budget).toContainText('算力（毫秒）')
-  await expect(budget).not.toContainText('5,120,000')
+  const accounts = budget.getByTestId('narration-budget-account')
+  await expect(accounts.getByText('总额 5.000000 元', { exact: true })).toHaveCount(1)
+  await expect(accounts.getByText('总额 120,000', { exact: true })).toHaveCount(1)
+  await expect(accounts.getByText('供应商费用（人民币元）', { exact: true })).toHaveCount(1)
+  await expect(accounts.getByText('算力（毫秒）', { exact: true })).toHaveCount(1)
+  await expect(budget).not.toContainText('5.120000 元')
   const totals = budget.getByTestId('budget-unit-total')
   await expect(totals).toHaveCount(2)
-  await expect(totals.filter({ hasText: '供应商费用（微元）' })).toContainText('5,000,000')
-  await expect(totals.filter({ hasText: '算力（毫秒）' })).toContainText('120,000')
+  await expect(totals.filter({ hasText: '供应商费用（人民币元）' }).locator('dd')).toHaveText([
+    '5.000000 元',
+    '0.000000 元',
+    '0.000000 元',
+    '0.000000 元',
+    '5.000000 元',
+  ])
+  await expect(totals.filter({ hasText: '算力（毫秒）' }).locator('dd')).toHaveText([
+    '120,000',
+    '0',
+    '0',
+    '0',
+    '120,000',
+  ])
 }
 
 export async function expectNotice(page: Page, tone: 'ok' | 'error', fragment: string): Promise<void> {

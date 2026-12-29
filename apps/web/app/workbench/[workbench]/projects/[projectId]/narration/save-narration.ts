@@ -63,7 +63,7 @@ export async function saveAction(context: EditorContext, tour: TourEditorState):
   const taskBefore = context.currentTask
   const form = {
     ...context.form,
-    budgetCny: context.cny ? (context.form.budgetCny ?? (taskBefore ? '' : '100')) : undefined,
+    budgetCny: context.form.budgetCny ?? (taskBefore ? '' : '100'),
   }
   const hadDraft = context.draft.hasDraft()
   const tourFields = context.form.kind === 'tour' ? { tour_settings: context.form.tourSettings } : {}

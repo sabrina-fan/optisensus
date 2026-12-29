@@ -1,5 +1,4 @@
 import { yuan } from '../../../../../../lib/jm-cny.ts'
-import { useJmCny } from './JmMoney.tsx'
 import type { JmRoundDownload, JmRoundHistory } from '../../../../../../lib/narration-round-types.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import styles from './narration.module.css'
@@ -36,7 +35,6 @@ function RoundDownloads(props: {
 }
 
 function RoundSegments({ round }: { round: JmRoundHistory }) {
-  const cny = useJmCny()
   if (round.segments.length === 0) {
     return <p className={styles.metaText}>本轮无计划分段</p>
   }
@@ -44,8 +42,7 @@ function RoundSegments({ round }: { round: JmRoundHistory }) {
     <ol className={styles.compactList} data-testid="narration-round-segments">
       {round.segments.map((segment) => (
         <li key={segment.index} data-testid={`narration-round-segment-${segment.index}`}>
-          第{segment.index}段 · {segment.duration}秒 · {segment.text} · {segment.status} · 花费{' '}
-          {cny ? '待核对' : segment.cost}
+          第{segment.index}段 · {segment.duration}秒 · {segment.text} · {segment.status} · 花费 待核对
           {segment.file ? ` · ${segment.file}` : ''}
         </li>
       ))}
@@ -58,7 +55,6 @@ function RoundItem(props: {
   working: boolean
   onDownload: (round: JmRoundHistory, download: JmRoundDownload) => void
 }) {
-  const cny = useJmCny()
   const { round, working, onDownload } = props
   return (
     <li
@@ -79,8 +75,8 @@ function RoundItem(props: {
         <span className={styles.badge}>{round.authorized ? '已授权计费' : '未授权计费'}</span>
       </div>
       <p className={styles.metaText}>
-        归档于 {round.archivedAt} · 预算 {cny ? yuan(round.budget_cny) : round.budget} · 支出{' '}
-        {cny ? yuan(round.spent_cny) : round.spent} · {round.authorized ? '已授权计费' : '未授权计费'}
+        归档于 {round.archivedAt} · 预算 {yuan(round.budget_cny)} · 支出 {yuan(round.spent_cny)} ·{' '}
+        {round.authorized ? '已授权计费' : '未授权计费'}
       </p>
       <p className={styles.metaText} data-testid="narration-round-output">
         {round.output

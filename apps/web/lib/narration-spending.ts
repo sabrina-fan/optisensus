@@ -54,15 +54,3 @@ export function roundSpending(spent: number, budget: Totals) {
     paid: subtractWhole(spent, reserved),
   }
 }
-
-export function spendingItems(budget: BudgetView | null): string[] {
-  if (!budget?.spending) return ['费用待核对']
-  const { used, carried, paid } = budget.spending
-  return [
-    `本轮占用 ${used} 微元`,
-    `已预留 ${formatAmount(budget.reserved_total)} 微元`,
-    `账本净实耗 ${formatAmount(budget.actual_spent_total)} 微元`,
-    `旧支出 ${carried} 微元`,
-    `累计已花费 ${paid} 微元`,
-  ]
-}

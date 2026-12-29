@@ -1,5 +1,4 @@
 import type { WorkbenchDetail, ProjectSummary } from '../../../lib/workbench-model.ts'
-import { JmMoney } from '../[workbench]/projects/[projectId]/narration/JmMoney.tsx'
 import { NarrationWorkspace } from '../[workbench]/projects/[projectId]/narration/NarrationWorkspace.tsx'
 import studio from '../[workbench]/projects/[projectId]/narration/studio.module.css'
 import { NewProject } from '../NewProject.tsx'
@@ -29,27 +28,25 @@ export function JmStart({ detail, project }: { detail: WorkbenchDetail; project:
   return (
     <section className={studio.studio} aria-label="即梦创作区">
       <div className={styles.editor}>
-        <JmMoney cny={process.env.OPTISENSUS_JM_BUDGET_PROTOCOL !== 'legacy'}>
-          <NarrationWorkspace
-            key={project.id}
-            workspaceId={workspace.id}
-            projectId={project.id}
-            canWrite={canWrite}
-            projectNavigation={<ProjectNavigation detail={detail} current={project.id} />}
-          >
-            <div className={styles.tools}>
-              <a
-                className={styles.open}
-                data-testid="jm-start-project"
-                href={projectHref('jm', workspace.id, project.id)}
-              >
-                <span>{project.name}</span>
-                <small>{canWrite ? '打开制作台' : '只读查看'}</small>
-              </a>
-              {detail.projects.length > 1 && <a href="#jm-projects">项目管理</a>}
-            </div>
-          </NarrationWorkspace>
-        </JmMoney>
+        <NarrationWorkspace
+          key={project.id}
+          workspaceId={workspace.id}
+          projectId={project.id}
+          canWrite={canWrite}
+          projectNavigation={<ProjectNavigation detail={detail} current={project.id} />}
+        >
+          <div className={styles.tools}>
+            <a
+              className={styles.open}
+              data-testid="jm-start-project"
+              href={projectHref('jm', workspace.id, project.id)}
+            >
+              <span>{project.name}</span>
+              <small>{canWrite ? '打开制作台' : '只读查看'}</small>
+            </a>
+            {detail.projects.length > 1 && <a href="#jm-projects">项目管理</a>}
+          </div>
+        </NarrationWorkspace>
       </div>
     </section>
   )

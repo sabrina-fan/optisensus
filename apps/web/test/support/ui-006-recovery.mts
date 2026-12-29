@@ -20,7 +20,7 @@ type Lookup = { request: IncomingMessage; response: ServerResponse }
 
 // 只拦截本套件本次新提交的异步原单。模拟器在同一请求的同步入口消费 failNext，
 // 避免让授权列表、其他任务或后台下一轮扫描提前耗掉一次性失败。
-function holdReceipt({ simulator, namespace }: NarrationWebServices) {
+export function holdReceipt({ simulator, namespace }: NarrationWebServices) {
   const port = Number(new URL(simulator.url).port)
   const offset = simulator.operations.length
   const requests = channel('http.server.request.start')
@@ -99,15 +99,15 @@ async function verifyPendingAccess(page: Page, services: NarrationWebServices) {
   try {
     await refresh.click()
     await expect(price).toContainText('已撤销')
-    await expect(price).not.toContainText('微元')
+    await expect(price).not.toContainText(/微元|\d+(?:\.\d+)? 元/u)
     await expect(submit).toBeDisabled()
     await price.screenshot({ path: services.screenshotDir + '/recovery-revoked.png' })
   } finally {
     services.simulator.setAuthorization(services.namespace, WEB_GEN_ASYNC_PROFILE, 'active', null)
   }
   await refresh.click()
-  await expect(price).toContainText('预计 500 微元')
-  await expect(price).toContainText('供应商实扣未知')
+  await expect(price.getByText('渠道报价 · 预计 0.000500 元', { exact: true })).toHaveCount(1)
+  await expect(price.getByText('供应商实扣 未知', { exact: true })).toHaveCount(1)
   await expect(submit).toBeDisabled()
 }
 
@@ -155,14 +155,14 @@ async function verifyPendingPrice(
   screenshot: string,
   order: 'manual' | 'automatic',
 ) {
-  await expect(price).toContainText('预计 500 微元')
-  await expect(price).toContainText('本段费用待核对')
-  await expect(price).toContainText('供应商实扣未知')
+  await expect(price.getByText('渠道报价 · 预计 0.000500 元', { exact: true })).toHaveCount(1)
+  await expect(price).toHaveText(/^费用待对账，暂停提交 · 任务可用 0\.004500 元渠道报价/u)
+  await expect(price.getByText('供应商实扣 未知', { exact: true })).toHaveCount(1)
   await price.screenshot({ path: screenshot + '-pending-price.png' })
-  await expect(price).toContainText('本轮占用 500 微元')
-  await expect(price).toContainText('已预留 500 微元')
-  await expect(price).toContainText('净实耗 0 微元')
-  await expect(price).toContainText('已花费 0 微元')
+  await expect(page.getByTestId('narration-budget-reserved-total')).toHaveText('已预留 0.000500 元')
+  await expect(price.getByText('预留 0.000500 元', { exact: true })).toHaveCount(1)
+  await expect(price.getByText('账本净额 0.000000 元', { exact: true })).toHaveCount(1)
+  await expect(page.getByTestId('narration-budget-actual-total')).toHaveText('账本净额 0.000000 元')
   if (order === 'manual') {
     const original = page.viewportSize()!
     await page.setViewportSize({ width: 390, height: 844 })
@@ -209,10 +209,10 @@ export async function verifyRecovery(
     expect(manualRequests).toBe(order === 'manual' ? 1 : 0)
     expect(submitOperationCount(services)).toBe(before)
     await verifySettlement(services, scenario)
-    await expect(segment).toContainText('已花费 80 微元')
-    await expect(price).toContainText('已预留 0 微元')
-    await expect(price).toContainText('净实耗 80 微元')
-    await expect(price).not.toContainText('供应商实扣未知')
+    await expect(price.getByText('供应商实扣 0.000080 元', { exact: true })).toHaveCount(1)
+    await expect(price.getByText('预留 0.000000 元', { exact: true })).toHaveCount(1)
+    await expect(price.getByText('账本净额 0.000080 元', { exact: true })).toHaveCount(1)
+    await expect(price).not.toContainText(/供应商实扣\s*未知/u)
     await price.screenshot({ path: screenshot + '-settled-price.png' })
     await segment.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
     await segment.screenshot({ path: screenshot + '.png', animations: 'disabled' })

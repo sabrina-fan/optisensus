@@ -12,7 +12,7 @@ async function createTask(services: NarrationWebServices, name: string, script: 
     script,
     scene: name + '场景',
     speed: 4,
-    budget: 1200,
+    budget_cny: { currency: 'CNY', amount: '0.001200' },
     segments: [{ text: script, duration: 5 }],
     modelProfileKey: WEB_GEN_PROFILE,
     modelParameters: { prompt: '合成默认提示', durationSec: 5 },
@@ -60,7 +60,7 @@ export async function verifyTaskDraftIsolation(page: Page, services: NarrationWe
   await expect(page.getByTestId('narration-task-media')).toContainText('人物参考.mp4')
   await name.fill('隔离任务甲草稿')
   await script.fill('甲任务草稿正文。\n甲任务草稿第二段。')
-  await budget.fill('4321')
+  await budget.fill('0.004321')
   await library.selectOption('')
   await expect(draft).toHaveAttribute('data-state', 'backed_up')
   await page.getByTestId('narration-task-new').click()
@@ -70,10 +70,10 @@ export async function verifyTaskDraftIsolation(page: Page, services: NarrationWe
   await expect(script).toHaveValue('乙任务原始正文。')
   await expect(library).toHaveValue('')
   await expect(page.getByTestId('narration-task-media')).toContainText('尚未套用人物与音色')
-  await expect(budget).toHaveValue('1200')
+  await expect(budget).toHaveValue('0.0012')
   await name.fill('隔离任务乙草稿')
   await script.fill('乙任务草稿正文。')
-  await budget.fill('2300')
+  await budget.fill('0.0023')
   await library.selectOption(services.authorizedLibraryId)
   await expect(draft).toHaveAttribute('data-state', 'backed_up')
   await reloadWorkspace(page)
@@ -81,7 +81,7 @@ export async function verifyTaskDraftIsolation(page: Page, services: NarrationWe
   await expect(draft).toHaveAttribute('data-state', 'restored')
   await expect(name).toHaveValue('隔离任务乙草稿')
   await expect(script).toHaveValue('乙任务草稿正文。')
-  await expect(budget).toHaveValue('2300')
+  await expect(budget).toHaveValue('0.0023')
   await expect(library).toHaveValue(services.authorizedLibraryId)
   await expect(page.getByTestId('narration-task-media')).toContainText('尚未套用人物与音色')
   await expect(page.getByTestId('narration-task-version')).toHaveText('v1')
@@ -89,7 +89,7 @@ export async function verifyTaskDraftIsolation(page: Page, services: NarrationWe
   await expect(draft).toHaveAttribute('data-state', 'restored')
   await expect(name).toHaveValue('隔离任务甲草稿')
   await expect(script).toHaveValue('甲任务草稿正文。\n甲任务草稿第二段。')
-  await expect(budget).toHaveValue('4321')
+  await expect(budget).toHaveValue('0.004321')
   await expect(library).toHaveValue('')
   await expect(page.getByTestId('narration-task-library')).toContainText(services.authorizedLibraryName)
   await expect(page.getByTestId('narration-task-media')).toContainText('人物参考.mp4')

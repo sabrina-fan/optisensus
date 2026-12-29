@@ -37,7 +37,6 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
-    budgetProtocol: 'legacy',
     screenshotDir: '.scratch/delivery/evidence/JM-008',
     label: 'JM-008',
     batch: 'jm008web',
@@ -73,7 +72,7 @@ test('人物/产品/服装参考上传、裁切裁短、替换只失效受影响
   expect(numberArray(productHistory[1]?.stale_segment_indexes)).toEqual([0, 1, 2])
   const task = await getNarrationTaskApi(services, taskId)
   expect(task.version).toBe(7)
-  expect(task.budget).toBe(300)
+  expect(task.budget).toBe(300_000_000)
   expect(task.spent).toBe(0)
 
   await assertNoSecretLeak(page, traffic, services)
@@ -244,7 +243,12 @@ test('JM-008 口播仅有花费也锁定全部参考，不提供带看换装入�
   await page.route(
     `${services.webBase}/api/workbench/workspaces/${services.workspaceId}/workbenches/jm/projects/${services.projectId}/jm/tasks/${taskId}`,
     async (route) => {
-      await route.fulfill({ json: { status: 'ok', task: { ...task, spent: 1 } } })
+      await route.fulfill({
+        json: {
+          status: 'ok',
+          task: { ...task, spent: 1, spent_cny: { currency: 'CNY', amount: '0.000001' } },
+        },
+      })
     },
   )
   await clickTaskItem(page, taskId)

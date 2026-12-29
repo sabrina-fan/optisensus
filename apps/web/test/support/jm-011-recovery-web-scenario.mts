@@ -1,3 +1,4 @@
+import { holdReceipt } from './ui-006-recovery.mts'
 import assert from 'node:assert/strict'
 import { expect, type Page } from '@playwright/test'
 import { blockExternal } from './identity-web-support.mts'
@@ -39,7 +40,7 @@ async function prepareUncertainRecovery(services: NarrationWebServices): Promise
   assert.equal(pending.status, 'pending')
   assert.ok(pending.invocationId && pending.providerRequestId)
   assert.equal(pending.reservedAmount, 500)
-  services.simulator.failNext(403, 'MODEL_AUTHORIZATION_REVOKED')
+
   const { attempt: failed } = await refreshGenerationViaApi(services, taskId, {
     attemptId: pending.attemptId,
   })
@@ -211,11 +212,17 @@ export async function runRecoveryWebScenario(page: Page, services: NarrationWebS
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked, [services.assetsBase])
   const traffic = recordNarrationTraffic(page)
-  const scenario = await prepareUncertainRecovery(services)
-  await assertUncertainUi(page, services, scenario)
-  await assertReloadStillUncertain(page, services, scenario)
-  const attempt = await refreshViaUiAndAssertSucceeded(page, services, scenario)
-  await stopViaUiAndAssertPersisted(page, services, scenario.taskId)
-  await assertDownloadedSegment(page, services, attempt)
-  await finishWebAudit(page, traffic, services, blocked)
+  const gate = holdReceipt(services)
+  try {
+    const scenario = await prepareUncertainRecovery(services)
+    await assertUncertainUi(page, services, scenario)
+    await assertReloadStillUncertain(page, services, scenario)
+    gate.release()
+    const attempt = await refreshViaUiAndAssertSucceeded(page, services, scenario)
+    await stopViaUiAndAssertPersisted(page, services, scenario.taskId)
+    await assertDownloadedSegment(page, services, attempt)
+    await finishWebAudit(page, traffic, services, blocked)
+  } finally {
+    gate.close()
+  }
 }

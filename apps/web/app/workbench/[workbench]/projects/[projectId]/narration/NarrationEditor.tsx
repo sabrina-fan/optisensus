@@ -1,6 +1,5 @@
 'use client'
 import { yuan } from '../../../../../../lib/jm-cny.ts'
-import { useJmCny } from './JmMoney.tsx'
 
 import { EditorHeader } from './EditorHeader.tsx'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
@@ -43,12 +42,8 @@ import { StoryboardPreview } from './StoryboardPreview.tsx'
 
 type FieldChange = (field: keyof NarrationForm, value: string) => void
 
-function budgetLabel({ currentTask, form }: NarrationEditorProps, cny: boolean) {
-  if (cny)
-    return 'API 预算 ' + (currentTask ? yuan(currentTask.budget_cny) : (form.budgetCny ?? '100') + ' 元')
-  const points = currentTask ? currentTask.credit_budget : form.creditBudget
-  const prefix = points ? points + ' 积分 · ' : ''
-  return prefix + '预算 ' + (currentTask?.budget ?? form.budget) + ' 微元'
+function budgetLabel({ currentTask, form }: NarrationEditorProps) {
+  return 'API 预算 ' + (currentTask ? yuan(currentTask.budget_cny) : (form.budgetCny ?? '100') + ' 元')
 }
 
 function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
@@ -59,7 +54,7 @@ function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: 
         <h2>生成费用</h2>
       </div>
       <div className={studio.row}>
-        <ToolButton tool={task ? 'budget' : 'settings'}>{budgetLabel(props, useJmCny())}</ToolButton>
+        <ToolButton tool={task ? 'budget' : 'settings'}>{budgetLabel(props)}</ToolButton>
         <ToolButton tool="model">
           {selectedModelOf(props.models, props.form.modelProfileKey)?.displayName ?? '选择模型'}
         </ToolButton>

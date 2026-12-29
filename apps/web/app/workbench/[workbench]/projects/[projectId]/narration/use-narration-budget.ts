@@ -1,4 +1,3 @@
-import { useJmCny } from './JmMoney.tsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { runAuthoringTask, type AuthoringScope } from './authoring-scope.ts'
 import { useLatestRequest } from './use-latest-request.ts'
@@ -260,7 +259,7 @@ export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetS
   const { budget, budgetLoading, loadBudget, conflict, acceptQuote } = useBudgetQuote(options, capEdit)
   useEffect(() => setCapEdit(null), [currentTask?.id])
   const fields = budgetFields(currentTask)
-  const saved = { ...fields, budgetCny: useJmCny() ? (fields.budgetCny ?? '') : undefined }
+  const saved = { ...fields, budgetCny: fields.budgetCny ?? '' }
   const budgetCapDraft = capEdit ?? saved
   const ctx: MutationCtx = {
     ...options,

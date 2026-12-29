@@ -1,14 +1,12 @@
 'use client'
 import { cnyIssue, SegmentCosts } from './JmCosts.tsx'
 import { yuan } from '../../../../../../lib/jm-cny.ts'
-import { useJmCny } from './JmMoney.tsx'
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { plannedCredits, segmentIssue } from '../../../../../../lib/narration-segment-budget.ts'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
-import { spendingItems, type BudgetView } from '../../../../../../lib/narration-spending.ts'
+import type { BudgetView } from '../../../../../../lib/narration-spending.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
-import { formatAmount, modelStatusText } from '../../../../../../lib/narration-format.ts'
+import { modelStatusText } from '../../../../../../lib/narration-format.ts'
 import type { NarrationGenerationState } from './use-narration-generation.ts'
 
 type Pricing = { budget: BudgetView | null; reason: string | null }
@@ -97,65 +95,23 @@ export function useSegmentPrice(
   index: number,
   generation: NarrationGenerationState,
 ): SegmentPrice {
-  const cny = useJmCny()
   const { budget, reason } = useContext(PricingContext)
   const issue = reason ?? priceIssue(budget, generation, task)
   if (issue) return { ready: false, authorized: false, message: issue }
   const row = budget?.rows.find((entry) => entry.index === index)
   if (!budget || !row) return { ready: false, authorized: true, message: '暂无本段报价，请刷新费用估算。' }
-  if (cny) {
-    return cnyPrice(budget, row)
-  }
-  return segmentPrice(task, budget, row)
-}
-
-function segmentPrice(task: JmTask, budget: BudgetView, row: BudgetView['rows'][number]) {
-  const reviewing = row.pause_reason === 'REVIEW_REQUIRED' || row.state === 'review_required'
-  const pending = '本段费用待核对，供应商实扣未知'
-  if (reviewing && (row.pricing_status !== 'configured' || row.estimated_amount === null))
-    return { ready: false, authorized: false, message: pending }
-  if (row.estimated_amount === null)
-    return { ready: false, authorized: true, message: '暂无本段报价，请刷新费用估算。' }
-  const blocked = segmentIssue(budget, row)
-  if (blocked && !reviewing) return { ready: false, authorized: false, message: blocked }
-  const items = [
-    plannedCredits(budget, row.index),
-    `第 ${row.index} 段预计 ${formatAmount(row.estimated_amount)} 微元`,
-    `任务预算 ${formatAmount(task.budget)} 微元`,
-    ...spendingItems(budget),
-  ]
-  if (reviewing) items.unshift(pending)
-  return { ready: !reviewing, authorized: !reviewing, message: <CostItems items={items} /> }
+  return cnyPrice(budget, row)
 }
 
 export function CostSummary({ task }: { task: JmTask | null }) {
-  const cny = useJmCny()
   const { budget, reason } = useContext(PricingContext)
   if (!task) return null
-  if (cny) return <CnySummary task={task} budget={reason ? null : budget} />
-  const quote =
-    !reason && budget?.pricing_status === 'configured' && budget.rows.length > 0
-      ? budget.estimated_total
-      : null
-  return (
-    <small data-testid="jm-cost-summary">
-      <CostItems
-        items={[
-          ...spendingItems(budget),
-          quote == null ? '待核价' : '预计 ' + quote + ' 微元',
-          task.libraryName ?? '未套用人物与音色',
-        ]}
-      />
-    </small>
-  )
-}
-
-function CnySummary({ task, budget }: { task: JmTask; budget: BudgetView | null }) {
-  const items = budget
+  const current = reason ? null : budget
+  const items = current
     ? [
-        '预计 ' + yuan(budget.estimated_total_cny),
-        '预留 ' + yuan(budget.reserved_total_cny),
-        '任务可用 ' + yuan(budget.available_amount_cny),
+        '预计 ' + yuan(current.estimated_total_cny),
+        '预留 ' + yuan(current.reserved_total_cny),
+        '任务可用 ' + yuan(current.available_amount_cny),
       ]
     : ['待核价']
   items.push(task.libraryName ?? '未套用人物与音色')
@@ -168,9 +124,8 @@ function CnySummary({ task, budget }: { task: JmTask; budget: BudgetView | null 
 
 export function useAuthorizedBudget(budget: BudgetView | null) {
   const { reason } = useContext(PricingContext)
-  const cny = useJmCny()
   // 保留历史预留与对账事实，当前授权失效后不能继续展示或使用本次报价。
-  if (!budget || !cny || !reason) return budget
+  if (!budget || !reason) return budget
   return {
     ...budget,
     estimated_total_cny: null,

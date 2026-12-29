@@ -13,7 +13,6 @@ import type {
   JmRemakePlan,
   JmRemakeStaleSegment,
 } from './jm-generation-types.ts'
-import { formatAmount, unitLabel } from './narration-format.ts'
 
 export function generationStatusLabel(status: JmGenerationAttemptStatus | 'none'): string {
   switch (status) {
@@ -130,28 +129,25 @@ export function generationDurationOf(attempt: JmGenerationAttempt): string {
   return `${request} · 平台回执时长 ${receipt} ms。平台可能沿用请求值，实际片长和费用需另行核实。`
 }
 
-export function remakeCostText(cost: JmRemakeCost, cny = false): string {
-  if (cny && cost.currency === 'CNY' && cost.price_source === 'unknown')
+export function remakeCostText(cost: JmRemakeCost): string {
+  if (cost.currency === 'CNY' && cost.price_source === 'unknown')
     return '费用未知，可能超出预算，按原单核对实扣'
-  if (cost.additionalEstimatedAmount === null || (cny && cost.currency !== 'CNY'))
-    return '新增预计消耗：待核价'
-  if (cny) return '新增预计消耗：' + microsYuan(cost.additionalEstimatedAmount)
-  return `新增预计消耗：${formatAmount(cost.additionalEstimatedAmount)} ${unitLabel(cost.unit)}`
+  if (cost.additionalEstimatedAmount === null || cost.currency !== 'CNY') return '新增预计消耗：待核价'
+  return '新增预计消耗：' + microsYuan(cost.additionalEstimatedAmount)
 }
 
-export function remakeBudgetText(cost: JmRemakeCost, cny = false): string {
-  if (cny && cost.currency !== 'CNY') return '预算币种待核对'
-  const display = cny ? microsYuan : formatAmount
-  const after = cost.remainingAfter === null ? '待核价' : display(cost.remainingAfter)
+export function remakeBudgetText(cost: JmRemakeCost): string {
+  if (cost.currency !== 'CNY') return '预算币种待核对'
+  const after = cost.remainingAfter === null ? '待核价' : microsYuan(cost.remainingAfter)
   const account =
     cost.accountAvailableBefore === null
       ? ''
-      : ` · 平台账户可用 ${display(cost.accountAvailableBefore)} → ${
-          cost.accountAvailableAfter === null ? '待核价' : display(cost.accountAvailableAfter)
+      : ` · 平台账户可用 ${microsYuan(cost.accountAvailableBefore)} → ${
+          cost.accountAvailableAfter === null ? '待核价' : microsYuan(cost.accountAvailableAfter)
         }`
-  const budgetShortfall = cost.shortfall > 0 ? ` · 预算差额 ${display(cost.shortfall)}` : ''
-  const accountShortfall = cost.accountShortfall > 0 ? ` · 账户差额 ${display(cost.accountShortfall)}` : ''
-  return `任务预算 ${display(cost.taskBudget)} · 已占用 ${display(cost.committedAmount)} · 重做前剩余 ${display(cost.remainingBefore)} · 重做后剩余 ${after}${account}${budgetShortfall}${accountShortfall}`
+  const budgetShortfall = cost.shortfall > 0 ? ` · 预算差额 ${microsYuan(cost.shortfall)}` : ''
+  const accountShortfall = cost.accountShortfall > 0 ? ` · 账户差额 ${microsYuan(cost.accountShortfall)}` : ''
+  return `任务预算 ${microsYuan(cost.taskBudget)} · 已占用 ${microsYuan(cost.committedAmount)} · 重做前剩余 ${microsYuan(cost.remainingBefore)} · 重做后剩余 ${after}${account}${budgetShortfall}${accountShortfall}`
 }
 
 export function remakeStaleSegmentLine(stale: JmRemakeStaleSegment): string {

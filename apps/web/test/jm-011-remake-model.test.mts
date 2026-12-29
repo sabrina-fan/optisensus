@@ -226,22 +226,23 @@ test('JM-011 生成记录兼容可选预留金额 reservedAmount，拒绝非法�
 
 test('JM-012 展示重做消耗、预算与历史成片状态', () => {
   const preview = previewOf()
-  assert.equal(remakeCostText(preview.cost), '新增预计消耗：500 供应商费用（微元）')
+  const cost = { ...preview.cost, currency: 'CNY' as const }
+  assert.equal(remakeCostText(cost), '新增预计消耗：0.000500 元')
   assert.equal(
     remakeCostText({
-      ...preview.cost,
+      ...cost,
       additionalEstimatedAmount: null,
       pricingStatus: 'unverified',
     }),
     '新增预计消耗：待核价',
   )
   assert.equal(
-    remakeBudgetText(preview.cost),
-    '任务预算 5,000 · 已占用 0 · 重做前剩余 5,000 · 重做后剩余 4,500 · 平台账户可用 5,000,000 → 4,999,500',
+    remakeBudgetText(cost),
+    '任务预算 0.005000 元 · 已占用 0.000000 元 · 重做前剩余 0.005000 元 · 重做后剩余 0.004500 元 · 平台账户可用 5.000000 元 → 4.999500 元',
   )
   assert.match(
     remakeBudgetText({
-      ...preview.cost,
+      ...cost,
       committedAmount: 4600,
       remainingBefore: 400,
       remainingAfter: -100,
@@ -250,7 +251,7 @@ test('JM-012 展示重做消耗、预算与历史成片状态', () => {
       accountAvailableAfter: null,
       accountShortfall: 500,
     }),
-    /预算差额 100/u,
+    /预算差额 0\.000100 元/u,
   )
 })
 
@@ -304,8 +305,8 @@ test('JM-012 重做路径携带分段序号且对工作区、项目与任务编�
 
 test('JM-CNY 旧重做预览不推断币种，拒绝双字段金额冲突', () => {
   const legacy = costOf()
-  assert.equal(remakeCostText(legacy, true), '新增预计消耗：待核价')
-  assert.equal(remakeBudgetText(legacy, true), '预算币种待核对')
+  assert.equal(remakeCostText(legacy), '新增预计消耗：待核价')
+  assert.equal(remakeBudgetText(legacy), '预算币种待核对')
   const mismatch = { ...legacy, additional_estimated_amount_cny: { currency: 'CNY', amount: '1.000000' } }
   assert.equal(parsePreviewWith({ cost: mismatch }), undefined)
 })

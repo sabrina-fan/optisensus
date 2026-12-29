@@ -30,7 +30,6 @@ function generationActionDeps(scope: AuthoringScope, keys = new Map<string, stri
   let active = false
   let reloads = 0
   const deps: GenerationActionDeps = {
-    cny: false,
     options: {
       workspaceId: 'ws_test',
       projectId: 'prj_test',
