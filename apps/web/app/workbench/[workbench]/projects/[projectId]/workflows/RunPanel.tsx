@@ -132,9 +132,9 @@ function RunHeader({ run }: { run: WorkflowRun }) {
   return (
     <div className={styles.panelHead}>
       <div>
-        <p className={styles.eyebrow}>当前运行 · 定义 v{run.workflowVersion}</p>
         <h2>{run.name}</h2>
         <div className={styles.runIdLine}>
+          <span>当前运行 · 定义 v{run.workflowVersion}</span>
           <span>创建于 {timeText(run.createdAt)}</span>
           <details key={run.runId}>
             <summary>运行编号 · #{run.runId.slice(-8)}</summary>

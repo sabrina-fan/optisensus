@@ -60,6 +60,7 @@ function SampleActions({
     <div className={styles.sampleActions}>
       <ActionButton
         label="新建样例并运行"
+        variant={canWrite ? 'primary' : 'ghost'}
         testId="workflow-start-run"
         busy={busy === 'start'}
         disabled={locked}
@@ -165,11 +166,12 @@ function SampleDefinition({ sample }: { sample: WorkflowSample }) {
   return (
     <details className={styles.definition}>
       <summary>编排与依赖</summary>
-      <p className={styles.eyebrow}>{sample.label} · 样例编排</p>
+
       <p className={styles.panelNote}>{sample.description}</p>
       <DefinitionSteps steps={sample.definition.steps} />
       <details>
         <summary>字段与动作标识</summary>
+        <p className={styles.panelNote}>{sample.label} · 样例编排</p>
         <p className={styles.panelNote}>输入字段 · {inputSummary(sample) || '无'}</p>
         {sample.definition.steps.map((step) => (
           <p key={step.id} className={styles.panelNote}>
