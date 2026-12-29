@@ -68,3 +68,15 @@
 .panel [role='alert'] {
   color: var(--os-color-danger);
 }
+.editors summary {
+  cursor: pointer;
+  color: var(--os-color-text-muted);
+  padding-block: 8px;
+}
+.editors details {
+  min-width: 0;
+}
+.editors :is(input, summary, textarea):focus-visible {
+  outline: 2px solid var(--os-color-accent);
+  outline-offset: 2px;
+}

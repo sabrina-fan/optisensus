@@ -5,6 +5,9 @@ import { blockExternal } from './support/identity-web-support.mts'
 import { startWorkflowWebServices } from './support/sh-005-workflow-web-services.mts'
 import { login, openWorkflowPage } from './support/sh-005-workflow-web-flow.mts'
 
+import { publish, setup } from './sh-workflow-run-fixture.mts'
+import { assertPageHealthy } from './support/ui-001-layout-audit.mts'
+
 test.use({ hasTouch: true })
 
 async function resize(page: Page, field: Locator, action: Locator) {
@@ -17,25 +20,20 @@ async function resize(page: Page, field: Locator, action: Locator) {
   page.on('request', observe)
   await field.focus()
   const position = await field.evaluate((el: HTMLInputElement | HTMLTextAreaElement) => el.selectionStart)
-  for (const width of [1440, 820, 390]) {
-    await page.setViewportSize({ width, height: 844 })
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
-      await expect(field).toBeFocused()
-      expect(await field.evaluate((el: HTMLInputElement | HTMLTextAreaElement) => el.selectionStart)).toBe(
-        position,
-      )
-      await page.evaluate(() => window.scrollTo(0, 0))
-      await page.screenshot({
-        path: test.info().outputPath(width + '-' + colorScheme + '.png'),
-        animations: 'disabled',
-      })
-      await expect(field).toHaveValue(draft)
-      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      if (width === 1440) await expect.soft(field).toBeInViewport({ ratio: 1, timeout: 300 })
-      await expect.soft(action).toBeInViewport({ ratio: 1, timeout: 300 })
-    }
+  for await (const { width, colorScheme } of screenSizes(page)) {
+    await expect(field).toBeFocused()
+    expect(await field.evaluate((el: HTMLInputElement | HTMLTextAreaElement) => el.selectionStart)).toBe(
+      position,
+    )
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.screenshot({
+      path: test.info().outputPath(width + '-' + colorScheme + '.png'),
+      animations: 'disabled',
+    })
+    await expect(field).toHaveValue(draft)
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    if (width === 1440) await expect.soft(field).toBeInViewport({ ratio: 1, timeout: 300 })
+    await expect.soft(action).toBeInViewport({ ratio: 1, timeout: 300 })
   }
   page.off('request', observe)
   expect(requests).toEqual([])
@@ -89,3 +87,96 @@ test('编排切换宽度不重读或丢草稿，首屏可运行样例', async ({
     await s.close()
   }
 })
+
+test('只读工作流优先展示步骤名称，高级验证可展开但不可提交', async ({ page }) => {
+  const blocked: string[] = []
+  const services = await startWorkflowWebServices()
+  try {
+    await blockExternal(page, services.webBase, blocked)
+    await login(page, services, services.viewerEmail)
+    await openWorkflowPage(page, services, 'cy')
+    await page.getByText('编排与依赖', { exact: true }).press('Enter')
+    const steps = page.getByTestId('workflow-definition-steps')
+    await expect(steps).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('viewer.png') })
+    expect(await steps.innerText()).not.toContain('draft-preview')
+    const cycle = page.getByTestId('workflow-demo-cycle')
+    await expect(cycle).toBeHidden()
+    await page.getByText('高级验证', { exact: true }).press('Enter')
+    await expect(cycle).toBeVisible()
+    await expect(cycle).toBeDisabled()
+    await expect(page.getByTestId('workflow-demo-missing')).toBeDisabled()
+    expect(blocked).toEqual([])
+  } finally {
+    await services.close()
+  }
+})
+
+test('成员编辑媒体版本与原始参数双向同步，运行保留已发布版本', async ({ page }) => {
+  const s = await startWorkflowWebServices()
+  const blocked: string[] = []
+  try {
+    await blockExternal(page, s.webBase, blocked)
+    const ctx = await setup(s)
+    await publish(page, ctx, ctx.cy)
+    const version = page.getByLabel('媒体版本编号')
+    const raw = page.locator('textarea[name="inputs"]')
+    await expect(raw).toBeHidden()
+    await version.fill('av-edited')
+    await version.press('Enter')
+    await expect(page.getByTestId('workflow-run')).toHaveCount(0)
+    await page.getByText('原始参数（JSON）', { exact: true }).press('Enter')
+    const value: unknown = JSON.parse(await raw.inputValue())
+    if (
+      !value ||
+      typeof value !== 'object' ||
+      !('source' in value) ||
+      !value.source ||
+      typeof value.source !== 'object' ||
+      !('versionId' in value.source)
+    )
+      throw new Error('缺少样例版本')
+    expect(value.source.versionId).toBe('av-edited')
+    await raw.fill('{')
+    await expect(version).toBeDisabled()
+    await raw.fill(JSON.stringify({ ...value, source: { ...value.source, versionId: 'av-from-json' } }))
+    await expect(version).toHaveValue('av-from-json')
+    await page.getByText('原始参数（JSON）', { exact: true }).tap()
+    await version.fill('av-final')
+    expect(JSON.parse(await raw.inputValue())).toEqual({
+      ...value,
+      source: { ...value.source, versionId: 'av-final' },
+    })
+    await version.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: test.info().outputPath('member.png') })
+    await inspectWidths(page, '成员输入')
+    await page.getByRole('button', { name: '运行已发布版本' }).press('Enter')
+    await expect(page.getByTestId('workflow-run')).toContainText('定义 v2')
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
+async function inspectWidths(page: Page, label: string) {
+  for await (const { width, colorScheme } of screenSizes(page)) {
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.screenshot({
+      path: test.info().outputPath(label + width + colorScheme + '.png'),
+      fullPage: true,
+      animations: 'disabled',
+    })
+    await assertPageHealthy(page, label + width, colorScheme)
+  }
+}
+
+async function* screenSizes(page: Page) {
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      yield { width, colorScheme }
+    }
+  }
+}

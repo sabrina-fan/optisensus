@@ -180,6 +180,88 @@ function Definition({
     </>
   )
 }
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+function parseObject(raw: string) {
+  try {
+    const value: unknown = JSON.parse(raw)
+    return record(value) ? value : null
+  } catch {
+    return null
+  }
+}
+function runFields(definition: unknown) {
+  if (!record(definition) || !Array.isArray(definition.inputs)) return []
+  return definition.inputs.flatMap((item: unknown) => {
+    if (!record(item) || typeof item.name !== 'string') return []
+    if (item.type === 'text') return [{ name: item.name, media: false }]
+    if (item.type === 'media-source') return [{ name: item.name, media: true }]
+    return []
+  })
+}
+
+function mediaLabel(name: string) {
+  return name === 'source' ? '媒体版本编号' : name + ' · 媒体版本编号'
+}
+
+function inputValue(value: unknown, media: boolean) {
+  const source = media && record(value) ? value : null
+  const text = media ? source?.versionId : value
+  return { source, text: typeof text === 'string' ? text : '' }
+}
+function RunInputs({ definition, initial }: { definition: unknown; initial: WorkflowSample['inputs'] }) {
+  const [raw, setRaw] = useState(() => JSON.stringify(initial, null, 2))
+  const inputs = parseObject(raw)
+  const fields = runFields(definition)
+  return (
+    <>
+      {fields.map(({ name, media }) => {
+        const { source, text } = inputValue(inputs?.[name], media)
+        const label = media ? mediaLabel(name) : name
+        return (
+          <label key={name}>
+            {label}
+            <input
+              disabled={!inputs || (media && !source)}
+              value={text}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault()
+              }}
+              onChange={(event) => {
+                const next = event.target.value
+                setRaw(
+                  JSON.stringify(
+                    { ...inputs, [name]: source ? { ...source, versionId: next } : next },
+                    null,
+                    2,
+                  ),
+                )
+              }}
+            />
+            {inputs && media && !source && <span>请在原始参数中填写完整媒体引用。</span>}
+          </label>
+        )
+      })}
+      <details open={fields.length === 0}>
+        <summary>原始参数（JSON）</summary>
+        <label>
+          本次运行参数（JSON）
+          <textarea
+            required
+            name="inputs"
+            onInvalid={(event) => event.currentTarget.closest('details')?.setAttribute('open', '')}
+            rows={4}
+            value={raw}
+            onChange={(event) => setRaw(event.target.value)}
+          />
+        </label>
+      </details>
+      {!inputs && <span role="alert">请检查原始参数，需填写 JSON 对象。</span>}
+    </>
+  )
+}
+
 function Run({ editor, example, onRun, base }: Props & { editor: Editor; example: WorkflowSample }) {
   const { state, pending, submit, setNotice } = editor
   const { current } = state
@@ -198,15 +280,7 @@ function Run({ editor, example, onRun, base }: Props & { editor: Editor; example
             })
           }}
         >
-          <label>
-            本次运行参数（JSON）
-            <textarea
-              name="inputs"
-              required
-              rows={4}
-              defaultValue={JSON.stringify(example.inputs, null, 2)}
-            />
-          </label>
+          <RunInputs definition={current.definition} initial={example.inputs} />
           <button disabled={pending} className="os-button os-button--primary">
             运行已发布版本
           </button>
