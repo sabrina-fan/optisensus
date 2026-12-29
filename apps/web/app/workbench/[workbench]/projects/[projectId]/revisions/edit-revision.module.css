@@ -1,19 +1,19 @@
-.card {
-  max-width: 1280px;
+:global(.os-main):has(> .card) {
+  max-width: 1480px;
+  padding-top: 14px;
 }
-
+.card:global(.workbench-card) {
+  max-width: none;
+  padding: clamp(12px, 1.8vw, 26px);
+  border: 0;
+  border-radius: var(--os-radius-md);
+  box-shadow: none;
+}
 .page {
-  margin-top: 20px;
-  display: grid;
-  gap: 16px;
+  --workspace-rail: 31%;
+  --workspace-gap: clamp(14px, 1.8vw, 28px);
+  margin-top: 6px;
   min-width: 0;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
-  gap: 18px;
-  align-items: start;
 }
 
 .stack {
@@ -23,18 +23,32 @@
 }
 
 .panel {
-  padding: 18px 20px;
   display: grid;
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
-  background: var(--os-color-surface-raised);
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+@container workspace (width > 940px) {
+  .panel[id='cy-annotate'] {
+    border-inline-end: 1px solid var(--os-color-border);
+    padding-inline-end: 16px;
+  }
+}
+@container workspace (max-width: 940px) {
+  .panel[id='cy-preview'] {
+    border-block-start: 1px solid var(--os-color-border);
+    padding-block-start: 18px;
+  }
+  .panel[id='cy-versions'] {
+    padding: 5px;
+  }
 }
 
 .panelHead {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
 }
@@ -123,7 +137,8 @@
 
 .video {
   width: 100%;
-  max-height: 260px;
+  max-height: min(42dvh, 420px);
+  object-fit: contain;
   border-radius: 6px;
   background: var(--os-color-surface-muted);
 }
@@ -137,12 +152,13 @@
 }
 
 .item {
-  border: 1px solid var(--os-color-border);
-  border-radius: 8px;
-  padding: 12px;
   display: grid;
-  gap: 6px;
-  background: var(--os-color-surface);
+  gap: 10px;
+  padding-block: 8px;
+}
+.item + .item {
+  border-top: 1px solid var(--os-color-border);
+  padding-top: 16px;
 }
 
 .itemHead {
@@ -190,7 +206,11 @@
 
 .diffList {
   margin: 0;
-  padding-left: 18px;
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  padding: 12px 14px 12px 30px;
+  border-radius: var(--os-radius-sm);
+  line-height: 1.65;
   font-size: 13px;
   display: grid;
   gap: 4px;
@@ -203,8 +223,7 @@
   font-size: 12.5px;
 }
 
-@media (max-width: 960px) {
-  .grid,
+@container (max-width: 480px) {
   .row {
     grid-template-columns: 1fr;
   }
@@ -240,7 +259,7 @@
   flex-wrap: wrap;
   gap: 6px;
   border-bottom: 1px solid var(--os-color-border);
-  padding-bottom: 12px;
+  padding-bottom: 5px;
 }
 .steps a {
   display: inline-flex;
@@ -248,9 +267,8 @@
   align-items: center;
   min-height: 38px;
   padding-inline: 16px;
-  border-radius: var(--os-radius-pill);
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-accent-soft);
+  border-radius: var(--os-radius-sm);
+  color: var(--os-color-accent);
   text-decoration: none;
   font: 600 13px/1.5 var(--os-font-sans);
 }
@@ -261,11 +279,6 @@
 .card :is(summary, a, button, section, select, textarea, input):focus-visible {
   outline: 2px solid var(--os-color-focus);
   outline-offset: 3px;
-}
-.panel {
-  scroll-margin-block-start: 80px;
-  gap: 16px;
-  overflow-wrap: anywhere;
 }
 .panel h2,
 .panel h3 {
@@ -313,16 +326,6 @@
   line-height: 1.7;
   resize: vertical;
 }
-.item {
-  gap: 10px;
-}
-.diffList {
-  background: var(--os-color-accent-soft);
-  color: var(--os-color-accent-soft-text);
-  padding: 12px 14px 12px 30px;
-  border-radius: var(--os-radius-sm);
-  line-height: 1.65;
-}
 @media (prefers-reduced-motion: no-preference) {
   .steps a {
     transition:
@@ -340,15 +343,16 @@
   }
 }
 @media (max-width: 600px) {
+  .card > :global(.head) {
+    gap: 6px;
+  }
+  .stack,
+  .panel {
+    gap: 10px;
+  }
   .steps a {
     flex: 1;
     padding-inline: 5px;
-  }
-  .panel {
-    padding: 14px;
-  }
-  .panelHead {
-    flex-wrap: wrap;
   }
   .actions button {
     max-width: 100%;

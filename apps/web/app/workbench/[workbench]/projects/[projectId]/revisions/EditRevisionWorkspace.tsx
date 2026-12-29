@@ -1,8 +1,10 @@
 'use client'
 
+import { useState } from 'react'
 import { FormMessage } from '@optisensus/ui'
 import { editRevisionBasePath } from '../../../../../../lib/edit-revision-client.ts'
 import type { RevisionWorkspaceData } from '../../../../../../lib/edit-revision-types.ts'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { RevisionAnnotationsPanel } from './RevisionAnnotationsPanel.tsx'
 import { RevisionHistoryPanel } from './RevisionHistoryPanel.tsx'
 import { RevisionPatchPanel } from './RevisionPatchPanel.tsx'
@@ -11,55 +13,97 @@ import styles from './edit-revision.module.css'
 
 type WorkspaceState = ReturnType<typeof useEditRevisionWorkspace>
 
-function RevisionWorkspaceBody({
-  workspaceId,
-  projectId,
-  data,
-  canWrite,
-  state,
-}: {
+function RevisionSteps({ openHistory }: { openHistory: () => void }) {
+  return (
+    <nav aria-label="改片步骤" className={styles.steps}>
+      <a href="#cy-annotate">取帧批注</a>
+      <a href="#cy-preview">改片预览</a>
+      <a href="#cy-versions" onClick={openHistory}>
+        版本历史
+      </a>
+    </nav>
+  )
+}
+
+type RevisionBodyProps = {
   workspaceId: string
   projectId: string
   data: RevisionWorkspaceData
   canWrite: boolean
   state: WorkspaceState
-}) {
-  return (
-    <div className={styles.grid}>
-      <div className={styles.stack}>
-        <RevisionAnnotationsPanel
-          workspaceId={workspaceId}
-          projectId={projectId}
-          data={data}
-          canWrite={canWrite}
-          busy={state.busy}
-          conflictPrompt={state.conflictPrompt}
-          onSaveAnnotation={(input) => state.saveAnnotation(input)}
-          onRemoveSavedAttachment={(annId, attId) => void state.removeAttachment(annId, attId)}
-          onCancelConflict={() => state.setConflictPrompt(false)}
-          onNotice={state.setNotice}
-          onError={state.setError}
-        />
-        <RevisionPatchPanel
-          workspaceId={workspaceId}
-          projectId={projectId}
-          data={data}
-          canWrite={canWrite}
-          busy={state.busy}
-          onGenerate={(input) => state.generatePatch(input)}
-          onApply={(patchId, note) => void state.applyPatch(patchId, note)}
-          onReject={(patchId, reason) => void state.rejectPatch(patchId, reason)}
-          onNotice={state.setNotice}
-          onError={state.setError}
-        />
-      </div>
+}
+
+function RevisionWorkspaceBody({ workspaceId, projectId, data, canWrite, state }: RevisionBodyProps) {
+  const [historyOpen, setHistoryOpen] = useState(true)
+  const common = {
+    workspaceId,
+    projectId,
+    data,
+    canWrite,
+    busy: state.busy,
+    onNotice: state.setNotice,
+    onError: state.setError,
+  }
+  const tools = {
+    label: '画面与批注',
+    children: (
+      <RevisionAnnotationsPanel
+        {...common}
+        conflictPrompt={state.conflictPrompt}
+        onSaveAnnotation={state.saveAnnotation}
+        onRemoveSavedAttachment={(annotation, attachment) =>
+          void state.removeAttachment(annotation, attachment)
+        }
+        onCancelConflict={() => state.setConflictPrompt(false)}
+      />
+    ),
+  }
+  const inspector = {
+    label: '修订与审批记录',
+    open: historyOpen,
+    onOpenChange: setHistoryOpen,
+    children: (
       <RevisionHistoryPanel
         data={data}
         canWrite={canWrite}
         busy={state.busy}
         onUndo={(reason) => void state.undo(reason)}
       />
-    </div>
+    ),
+  }
+  return (
+    <WorkspaceLayout
+      variant="editor"
+      label="改片方案"
+      navigation={<RevisionSteps openHistory={() => setHistoryOpen(true)} />}
+      toolbar={<Feedback state={state} />}
+      tools={tools}
+      inspector={inspector}
+    >
+      <RevisionPatchPanel
+        {...common}
+        onGenerate={state.generatePatch}
+        onApply={(id, note) => void state.applyPatch(id, note)}
+        onReject={(id, reason) => void state.rejectPatch(id, reason)}
+      />
+    </WorkspaceLayout>
+  )
+}
+
+function Feedback({ state }: { state: WorkspaceState }) {
+  return (
+    <>
+      {state.error ? (
+        <FormMessage kind="error" testId="rev-error">
+          {state.error}
+        </FormMessage>
+      ) : null}
+      {state.notice ? (
+        <FormMessage kind="success" testId="rev-notice">
+          {state.notice}
+        </FormMessage>
+      ) : null}
+    </>
   )
 }
 
@@ -78,23 +122,7 @@ export function EditRevisionWorkspace({
   const state = useEditRevisionWorkspace(base)
   return (
     <div className={styles.page} data-testid="rev-workspace" data-can-write={String(canWrite)}>
-      {state.data && (
-        <nav aria-label="改片步骤" className={styles.steps}>
-          <a href="#cy-annotate">取帧批注</a>
-          <a href="#cy-preview">改片预览</a>
-          <a href="#cy-versions">版本历史</a>
-        </nav>
-      )}
-      {state.error ? (
-        <FormMessage kind="error" testId="rev-error">
-          {state.error}
-        </FormMessage>
-      ) : null}
-      {state.notice ? (
-        <FormMessage kind="success" testId="rev-notice">
-          {state.notice}
-        </FormMessage>
-      ) : null}
+      {!state.data && <Feedback state={state} />}
       {state.error && !state.data && !state.loading && (
         <div>
           <button
