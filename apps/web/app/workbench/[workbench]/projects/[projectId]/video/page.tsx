@@ -1,9 +1,11 @@
 import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
+import { createHash } from 'node:crypto'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
 import {
-  loadProjectPage,
+  loadProjectForSession,
+  requireProjectSession,
   type ProjectPageProps,
   type ProjectPageContext,
 } from '../../../../../../lib/project-page-access.ts'
@@ -22,8 +24,10 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic'
 
 export default async function VideoPage({ params, searchParams }: ProjectPageProps) {
+  const route = await params
   const query = await searchParams
-  const loaded = await loadProjectPage(await params, query.workspaceId, 'video')
+  const session = await requireProjectSession()
+  const loaded = await loadProjectForSession(session, route, query.workspaceId, 'video')
   if (loaded.kind === 'denied') return <VideoDenied />
   if (loaded.kind === 'unavailable')
     return (
@@ -34,7 +38,13 @@ export default async function VideoPage({ params, searchParams }: ProjectPagePro
         message={loaded.message}
       />
     )
-  return <VideoPageView {...loaded.context} />
+  return <VideoPageView {...loaded.context} storageScope={taskStorageScope(session.cookie)} />
+}
+
+function taskStorageScope(cookie: string): string {
+  return createHash('sha256')
+    .update('optisensus.video.tasks.v1:' + cookie)
+    .digest('hex')
 }
 
 function VideoDenied() {
@@ -54,7 +64,13 @@ function VideoDenied() {
   )
 }
 
-function VideoPageView({ detail, project, navigation, activeKey }: ProjectPageContext) {
+function VideoPageView({
+  detail,
+  project,
+  navigation,
+  activeKey,
+  storageScope,
+}: ProjectPageContext & { storageScope: string }) {
   const query = encodeURIComponent(detail.workspace.id)
   const wb = detail.workbench === 'cy' ? 'cy' : 'ic'
   const role = { value: detail.role, label: roleLabel(detail) }
@@ -89,6 +105,7 @@ function VideoPageView({ detail, project, navigation, activeKey }: ProjectPageCo
           workspaceId={detail.workspace.id}
           projectId={project.id}
           canWrite={project.canWrite}
+          storageScope={storageScope}
         />
       </section>
     </WorkbenchShell>

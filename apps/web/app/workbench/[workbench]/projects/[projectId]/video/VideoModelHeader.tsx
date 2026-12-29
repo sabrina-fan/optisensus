@@ -2,13 +2,14 @@
 
 import { videoModelStatusText } from '../../../../../../lib/video-generation-model.ts'
 import type { VideoFormDraft, VideoModelPolicy } from '../../../../../../lib/video-generation-types.ts'
-import styles from './video.module.css'
+import shared from './video.module.css'
+import styles from './video-model.module.css'
 
 export function NoModelsPanel() {
   return (
-    <section className={styles.panel} data-testid="video-model-panel">
+    <section className={shared.panel} data-testid="video-model-panel">
       <h2>视频生成模型</h2>
-      <p className={styles.readonlyNote} data-testid="video-no-models">
+      <p className={shared.readonlyNote} data-testid="video-no-models">
         暂无可用的视频模型。请联系管理员检查模型授权和视频参数配置。
       </p>
     </section>
@@ -17,7 +18,7 @@ export function NoModelsPanel() {
 
 export function ReadonlyNote() {
   return (
-    <p className={styles.readonlyNote} data-testid="video-readonly-note">
+    <p className={shared.readonlyNote} data-testid="video-readonly-note">
       当前角色只读，可查看模型与任务结果，不能调整参数、提交生成或恢复失败任务。
     </p>
   )
@@ -25,7 +26,7 @@ export function ReadonlyNote() {
 
 export function MissingModelNotice() {
   return (
-    <p className={styles.noticeError} data-testid="video-model-missing">
+    <p className={shared.noticeError} data-testid="video-model-missing">
       当前草稿引用的模型未在当前账号可见列表中。
     </p>
   )
@@ -43,7 +44,7 @@ export function ModelSelector({
   onSelectModel: (profileKey: string) => void
 }) {
   return (
-    <label className={styles.field}>
+    <label className={styles.field} data-video-field="">
       <span className={styles.fieldLabel}>
         视频生成模型 <small data-testid="video-model-count">{policies.length} 个模型</small>
       </span>
@@ -77,7 +78,7 @@ export function ReferenceTitle({ policy, draft }: { policy: VideoModelPolicy; dr
           {draft.references.length} / {policy.maxReferences}
         </small>
       </h3>
-      <p className={styles.metaText}>
+      <p className={shared.metaText}>
         {policy.resolutions &&
           policy.profile.provider !== 'jimeng' &&
           policy.roles.includes('first_frame') &&
@@ -98,13 +99,13 @@ export function FormErrors({ errors }: { errors: readonly string[] }) {
   if (errors.length === 0) return null
   if (errors.length === 1 && errors[0] === '已取消本次提交，未发起生成') {
     return (
-      <p role="status" className={styles.metaText}>
+      <p role="status" className={shared.metaText}>
         {errors[0]}
       </p>
     )
   }
   return (
-    <ul role="alert" className={styles.errorList} data-testid="video-form-errors">
+    <ul role="alert" className={styles.errorList} data-video-error-list="" data-testid="video-form-errors">
       {errors.map((message, index) => (
         <li key={`${index}-${message}`} data-testid="video-form-error">
           {message}

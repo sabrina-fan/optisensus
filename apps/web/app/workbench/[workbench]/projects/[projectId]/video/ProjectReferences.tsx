@@ -6,7 +6,8 @@ import {
   type VideoReferenceRole,
 } from '../../../../../../lib/video-generation-types.ts'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
-import styles from './video.module.css'
+import shared from './video.module.css'
+import styles from './video-model.module.css'
 
 function media(asset: VideoAsset) {
   return asset.contentType.split('/', 1)[0]?.trim().toLowerCase()
@@ -66,7 +67,7 @@ export function ProjectReferences({
         </select>
       )}
       {selected.some(Boolean) && (
-        <span className={styles.metaText} role="status">
+        <span className={shared.metaText} role="status">
           图片 {count('image')} · 视频 {count('video')} · 音频 {count('audio')}
         </span>
       )}
