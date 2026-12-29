@@ -392,71 +392,6 @@
   width: 100%;
   touch-action: none;
 }
-@media (max-width: 800px) {
-  .bar {
-    padding: 6px;
-    gap: 2px;
-  }
-  .bar :is(button, a, select) {
-    font-size: 12px;
-    padding: 6px;
-  }
-  .bar strong {
-    max-width: 15ch;
-  }
-
-  .legend {
-    inset: 8px 8px auto;
-    max-width: 100%;
-  }
-  .rail {
-    left: 6px;
-  }
-  .board .map {
-    width: 114px;
-    height: 76px;
-    bottom: 80px;
-  }
-  .zoom {
-    font-size: 12px;
-    bottom: 10px;
-  }
-  .zoom button {
-    padding: 5px 8px;
-  }
-}
-@media (max-width: 640px) {
-  .rail {
-    left: 50%;
-    top: auto;
-    bottom: 62px;
-    transform: translateX(-50%);
-    flex-direction: row;
-    max-width: calc(100% - 16px);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .rail::-webkit-scrollbar {
-    display: none;
-  }
-  .board .map {
-    bottom: 112px;
-  }
-  .hint {
-    bottom: 118px;
-    max-width: calc(100% - 16px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .board button,
-  .node {
-    transition:
-      background-color var(--os-motion-fast, 130ms),
-      box-shadow var(--os-motion-fast, 130ms);
-  }
-}
 .assistant {
   --assistant-card: var(--os-color-surface-muted);
   --assistant-card-border: var(--os-color-border);
@@ -501,7 +436,7 @@
 .assistant .assistantTitle {
   flex: none;
   margin: 0;
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC", "Noto Serif SC", serif;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Songti SC', 'Noto Serif SC', serif;
   font-size: 17px;
   font-weight: 600;
   line-height: 1.25;
@@ -532,7 +467,7 @@
 .assistant .assistantTab:hover {
   color: var(--os-color-text);
 }
-.assistant .assistantTab[aria-pressed="true"] {
+.assistant .assistantTab[aria-pressed='true'] {
   color: var(--os-color-on-accent);
   background: var(--os-color-accent);
   border-color: var(--os-color-accent);
@@ -617,11 +552,6 @@
 .assistant .assistantClose {
   border: 1px solid var(--os-color-border);
 }
-@media (max-width: 800px) {
-  .assistant {
-    top: 104px;
-  }
-}
 .palette button[data-kind]::before {
   display: inline-grid;
   place-items: center;
@@ -656,32 +586,6 @@
 .palette [data-kind='config'] {
   --chip: #764786;
 }
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes reveal {
-    from {
-      opacity: 0;
-      transform: translateY(-5px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  .menu,
-  .links,
-  .dialog[open],
-  .assistant,
-  .hover:focus-within {
-    animation: reveal var(--os-motion-normal, 180ms) var(--os-ease, ease-out);
-  }
-  .node:is(:hover, :focus-within) .hover {
-    animation: reveal var(--os-motion-fast, 120ms) ease-out;
-  }
-  .board button:active:not(:disabled) {
-    box-shadow: inset 0 0 0 2px var(--os-color-border-strong);
-  }
-}
-
 .node header {
   margin-bottom: 5px;
 }
@@ -758,17 +662,6 @@
   display: block;
   overflow: auto;
 }
-@media (max-width: 800px) {
-  .count {
-    display: none;
-  }
-  .bar strong {
-    margin-right: auto;
-  }
-  .legend button {
-    padding: 4px 5px;
-  }
-}
 .links > * {
   flex-shrink: 0;
 }
@@ -802,50 +695,6 @@
   width: 100%;
   max-height: 70svh;
   object-fit: contain;
-}
-@media (max-width: 480px) {
-  .zoom:has(.viewer) span {
-    display: none;
-  }
-
-  .bar strong {
-    max-width: 28vw;
-  }
-
-  .bar .primary {
-    margin-left: auto;
-  }
-}
-
-@media (max-width: 700px) {
-  .bar {
-    flex-wrap: nowrap;
-  }
-  .bar button:not(.primary) {
-    font-size: 0;
-    gap: 0;
-    width: 34px;
-    flex-shrink: 0;
-  }
-  .bar strong {
-    flex: 1;
-    min-width: 0;
-    font-size: 13px;
-  }
-  .legend button[data-kind] {
-    font-size: 0;
-    gap: 0;
-  }
-  .legend button[data-kind]::before {
-    margin: 0;
-  }
-  .legend {
-    left: auto;
-    max-width: calc(100% - 16px);
-  }
-  .legend button {
-    min-width: 29px;
-  }
 }
 .film {
   position: relative;
@@ -918,7 +767,149 @@ dialog.menu strong {
   padding: 6px 10px;
 }
 
-/* Short viewports include browser zoom. Keep both docks above the fold. */
+/* 仅在允许动效时启用 */
+@media (prefers-reduced-motion: no-preference) {
+  .board button,
+  .node {
+    transition:
+      background-color var(--os-motion-fast),
+      box-shadow var(--os-motion-fast);
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(-5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .menu,
+  .links,
+  .dialog[open],
+  .assistant,
+  .hover:focus-within {
+    animation: reveal var(--os-motion-normal) var(--os-ease);
+  }
+  .node:is(:hover, :focus-within) .hover {
+    animation: reveal var(--os-motion-fast) ease-out;
+  }
+  .board button:active:not(:disabled) {
+    box-shadow: inset 0 0 0 2px var(--os-color-border-strong);
+  }
+}
+
+/* 窄屏工具与浮层 */
+@media (max-width: 800px) {
+  .bar {
+    padding: 6px;
+    gap: 2px;
+  }
+  .bar select {
+    font-size: 12px;
+  }
+  .bar :is(button, select) {
+    padding: 6px;
+  }
+  .bar strong {
+    max-width: 15ch;
+    margin-right: auto;
+  }
+
+  .legend {
+    inset: 8px 8px auto;
+    max-width: 100%;
+  }
+  .rail {
+    left: 6px;
+  }
+  .board .map {
+    width: 114px;
+    height: 76px;
+    bottom: 80px;
+  }
+  .zoom {
+    bottom: 10px;
+  }
+  .count {
+    display: none;
+  }
+  .legend button {
+    padding: 4px 5px;
+  }
+  .assistant {
+    top: 104px;
+  }
+}
+@media (max-width: 700px) {
+  .bar {
+    flex-wrap: nowrap;
+  }
+  .bar button:not(.primary) {
+    font-size: 0;
+    gap: 0;
+    width: 34px;
+    flex-shrink: 0;
+  }
+  .bar strong {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .legend button[data-kind] {
+    font-size: 0;
+    gap: 0;
+  }
+  .legend button[data-kind]::before {
+    margin: 0;
+  }
+  .legend {
+    left: auto;
+    max-width: calc(100% - 16px);
+  }
+  .legend button {
+    min-width: 29px;
+  }
+}
+@media (max-width: 640px) {
+  .rail {
+    left: 50%;
+    top: auto;
+    bottom: 62px;
+    transform: translateX(-50%);
+    flex-direction: row;
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rail::-webkit-scrollbar {
+    display: none;
+  }
+  .board .map {
+    bottom: 112px;
+  }
+  .hint {
+    max-width: calc(100% - 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 480px) {
+  .zoom:has(.viewer) span {
+    display: none;
+  }
+
+  .bar strong {
+    max-width: 28vw;
+  }
+
+  .bar .primary {
+    margin-left: auto;
+  }
+}
+
+/* 短屏与浏览器放大时保持两组操作可见 */
 @media (max-height: 640px) {
   .surface {
     min-height: 0;
@@ -932,13 +923,13 @@ dialog.menu strong {
   .rail button {
     width: 32px;
     min-height: 30px;
-    padding: 4px;
+    padding: var(--os-space-1);
   }
   .surface:has(.map) .empty {
     inset: 54px 140px 102px 8px;
     display: grid;
     align-content: center;
-    gap: 4px;
+    gap: var(--os-space-1);
     line-height: 1.25;
   }
   .surface:has(.map) .empty strong {
