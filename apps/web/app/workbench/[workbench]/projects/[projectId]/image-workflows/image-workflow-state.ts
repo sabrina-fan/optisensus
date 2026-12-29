@@ -291,6 +291,8 @@ function itemAction(
 
 function useWorkspaceData(base: string, templatesBase: string, canvasesBase: string) {
   const [state, setState] = useState<ImageWorkflowUiState>(initialUiState)
+  const [attempt, setAttempt] = useState(0)
+  const [loadError, setLoadError] = useState<ImageWorkflowErrorView | null>(null)
   const patch = useCallback((next: Partial<ImageWorkflowUiState>) => {
     setState((current) => ({ ...current, ...next }))
   }, [])
@@ -314,23 +316,38 @@ function useWorkspaceData(base: string, templatesBase: string, canvasesBase: str
         const data = await loadInitialData(base, templatesBase, canvasesBase)
         if (!cancelled) setState(initialStateFrom(data))
       } catch (error) {
-        if (!cancelled) patch({ loading: false, error: errorOf(error) })
+        if (!cancelled) {
+          setLoadError(errorOf(error))
+          patch({ loading: false })
+        }
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [base, templatesBase, canvasesBase, patch])
-  return { state, patch, runTask }
+  }, [base, templatesBase, canvasesBase, patch, attempt])
+  function retryLoad() {
+    if (!loadError) return
+    setLoadError(null)
+    patch({ loading: true })
+    setAttempt(attempt + 1)
+  }
+  return { state, patch, runTask, loadError, retryLoad }
 }
 
 export function useImageWorkflowWorkspace(input: WorkspaceInput) {
-  const { state, patch, runTask } = useWorkspaceData(input.base, input.templatesBase, input.canvasesBase)
+  const { state, patch, runTask, loadError, retryLoad } = useWorkspaceData(
+    input.base,
+    input.templatesBase,
+    input.canvasesBase,
+  )
   const deps = { ...input, state, patch, runTask }
   const submission = useRunSubmission(deps, selectedBindingOf(state), runPatch)
   return {
     state,
     ...submission,
+    loadError,
+    retryLoad,
     base: input.base,
     templatesBase: input.templatesBase,
     runTask,

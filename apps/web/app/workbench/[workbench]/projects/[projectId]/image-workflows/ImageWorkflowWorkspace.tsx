@@ -1,5 +1,6 @@
 'use client'
 
+import { StateView } from '@optisensus/ui'
 import { BindingList } from './BindingList.tsx'
 import { BindingPanel } from './BindingPanel.tsx'
 import { RunComposer } from './RunComposer.tsx'
@@ -16,6 +17,21 @@ import styles from './image-workflows.module.css'
 
 function Feedback({ wf }: { wf: ImageWorkflowController }) {
   const { error, notice, loading } = wf.state
+  if (wf.loadError)
+    return (
+      <div data-testid="image-workflow-error" data-error-code={wf.loadError.code}>
+        <StateView
+          kind="error"
+          compact
+          headingLevel={2}
+          title="工作流加载失败"
+          description={wf.loadError.message}
+          details={wf.loadError.code}
+          onRetry={wf.retryLoad}
+          retryLabel="重新加载工作流"
+        />
+      </div>
+    )
   return (
     <>
       {error ? (
@@ -70,7 +86,9 @@ export function ImageWorkflowWorkspace({
       <Feedback wf={wf} />
       {!canWrite ? <ReadonlyNote /> : null}
       {canWrite && !canConfigure && <p className={styles.panelNote}>已绑定的模板可填写参数并运行。</p>}
-      {!wf.state.loading && <WorkflowContent wf={wf} canWrite={canWrite} canConfigure={canConfigure} />}
+      {!wf.state.loading && !wf.loadError && (
+        <WorkflowContent wf={wf} canWrite={canWrite} canConfigure={canConfigure} />
+      )}
     </div>
   )
 }
