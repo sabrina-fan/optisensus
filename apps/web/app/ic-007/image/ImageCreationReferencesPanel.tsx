@@ -13,26 +13,27 @@ function UploadControl({ controller, disabled }: { controller: ImageCreationCont
   }
   return (
     <div className={styles.uploadRow}>
-      <label className={styles.fieldLabel} htmlFor="image-reference-file">
-        上传本地参考图
+      <label className={styles.uploadButton} htmlFor="image-reference-file">
+        ＋ 上传图片
+        <input
+          id="image-reference-file"
+          className={styles.fileInput}
+          data-testid="image-reference-file-input"
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={onChange}
+          disabled={disabled || controller.upload.state === 'uploading'}
+        />
       </label>
-      <input
-        id="image-reference-file"
-        className={styles.fileInput}
-        data-testid="image-reference-file-input"
-        type="file"
-        accept="image/*"
-        multiple
-        onChange={onChange}
-        disabled={disabled || controller.upload.state === 'uploading'}
-      />
       <div
+        role="status"
         className={styles.uploadStatus}
         data-testid="image-upload-status"
         data-state={controller.upload.state}
         data-code={controller.upload.code}
       >
-        {controller.upload.message || '上传后自动选作本次参考图。'}
+        {controller.upload.message}
       </div>
     </div>
   )
@@ -139,7 +140,7 @@ function SelectedReferences({
   if (refs.length === 0) {
     return (
       <p className={styles.emptyInline} data-testid="image-selected-reference-empty">
-        未选择参考图，将根据提示词生成。
+        未选参考图
       </p>
     )
   }
@@ -160,14 +161,14 @@ function SelectedReferences({
 export function ImageCreationReferencesPanel({ controller }: { controller: ImageCreationController }) {
   const disabled = !controller.canWrite || controller.busy
   return (
-    <section id="references" tabIndex={-1} className={styles.panel}>
+    <section id="references" tabIndex={-1} className={styles.references}>
       <div className={styles.panelHeader}>
         <h2>参考图</h2>
+        <UploadControl controller={controller} disabled={disabled} />
         <span className={styles.toolbarTag} data-testid="image-reference-count">
           已选 {controller.draft.references.length}/8
         </span>
       </div>
-      <UploadControl controller={controller} disabled={disabled} />
       <SelectedReferences controller={controller} disabled={disabled} />
       <h3 className={styles.subHeading}>项目图片</h3>
       <AssetList controller={controller} disabled={disabled} />

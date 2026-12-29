@@ -86,7 +86,7 @@ export function PromptReferencePanel({ controller }: { controller: PromptControl
         </p>
       ) : references.length === 0 ? (
         <p className={styles.empty} data-testid="prompt-reference-empty">
-          尚无生成引用快照，选择提示词并保存生成参数后会出现在这里。
+          暂无快照
         </p>
       ) : (
         <ul className={styles.referenceList} data-testid="prompt-reference-list">
@@ -95,13 +95,15 @@ export function PromptReferencePanel({ controller }: { controller: PromptControl
           ))}
         </ul>
       )}
-      {readback ? (
-        <ReadbackDetail reference={readback} />
-      ) : (
-        <p className={styles.empty} data-testid="prompt-reference-readback-empty">
-          点击“读回快照”按引用编号重新读取已保存的文本与生成参数。
-        </p>
-      )}
+      {references.length > 0 || readback ? (
+        readback ? (
+          <ReadbackDetail reference={readback} />
+        ) : (
+          <p className={styles.empty} data-testid="prompt-reference-readback-empty">
+            选择快照查看原文和参数。
+          </p>
+        )
+      ) : null}
     </div>
   )
 }

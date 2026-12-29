@@ -29,7 +29,6 @@ function TaskDetailBody({
   return (
     <>
       <TaskError task={task} />
-      <ImageCreationTaskSnapshot task={task} />
       <ImageCreationTaskControls
         task={task}
         canWrite={controller.canWrite}
@@ -39,8 +38,12 @@ function TaskDetailBody({
         onRetry={controller.handleRetry}
       />
       {task.status === 'succeeded' ? <ImageCreationTaskResult controller={controller} task={task} /> : null}
-      <ImageCreationTaskInvocation task={task} />
       <ImageCreationTaskUsage task={task} />
+      <details className={styles.inspector}>
+        <summary>生成参数与请求记录</summary>
+        <ImageCreationTaskSnapshot task={task} />
+        <ImageCreationTaskInvocation task={task} />
+      </details>
     </>
   )
 }
@@ -50,15 +53,27 @@ export function ImageCreationTaskDetail({ controller }: { controller: ImageCreat
   if (!task) {
     return (
       <section className={styles.panel} data-testid="image-task-no-selection">
-        <div className={styles.preview}>
-          <svg viewBox="0 0 320 180" aria-hidden="true">
-            <circle cx="221" cy="56" r="27" fill="currentColor" opacity=".75" />
-            <path d="M0 113 77 52 132 99 168 70 255 129 320 104V180H0Z" fill="currentColor" opacity=".22" />
-            <path d="M0 141Q84 98 156 125T320 89V180H0Z" fill="currentColor" opacity=".36" />
-            <path d="M0 158Q89 128 182 149T320 123V180H0Z" fill="currentColor" opacity=".55" />
+        <div
+          className={styles.preview}
+          data-testid={controller.tasks.length ? undefined : 'image-task-empty'}
+        >
+          <svg
+            width="54"
+            height="54"
+            viewBox="0 0 48 48"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path
+              d="M30 7H10a4 4 0 0 0-4 4v26a4 4 0 0 0 4 4h28a4 4 0 0 0 4-4V19M6 33l12-12 12 12 6-6 6 6M38 3v12m-6-6h12"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            <circle cx="25" cy="15" r="3" />
           </svg>
-          <h2>图片预览</h2>
-          <p className={styles.emptyInline}>选择一条生成记录，查看图片和创作参数。</p>
+          <h2>{controller.tasks.length ? '选择一条记录查看图片' : '尚未生成图片'}</h2>
         </div>
       </section>
     )
@@ -73,7 +88,7 @@ export function ImageCreationTaskDetail({ controller }: { controller: ImageCreat
       data-replayed={String(task.replayed === true)}
     >
       <div className={styles.panelHeader}>
-        <h2>任务详情</h2>
+        <h2>当前作品</h2>
         <span className={styles.taskStatus} data-testid="image-task-status" data-status={task.status}>
           {taskStatusLabel(task.status)}
         </span>

@@ -1,11 +1,12 @@
 import styles from './ImageCreation.module.css'
 
-export function ImageCreationHeader() {
+export function ImageCreationHeader({ children }: { children: React.ReactNode }) {
   return (
     <header className={styles.header}>
-      <h1>AI 图片创作</h1>
+      <h1>图片创作</h1>
+      {children}
       <a className={styles.back} href="/workbench">
-        返回工作空间
+        工作空间总览
       </a>
     </header>
   )

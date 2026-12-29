@@ -9,7 +9,7 @@ function CategoryCreateForm({ controller }: { controller: PromptController }) {
   if (!controller.canWrite) {
     return (
       <p className={styles.readonlyNote} data-testid="prompt-readonly-note">
-        当前角色为只读：可检索分类与提示词、查看生成引用快照，不能创建或修改内容。
+        只读 · 可检索分类与提示词，查看快照。
       </p>
     )
   }
@@ -141,7 +141,7 @@ export function PromptCategoryBar({ controller }: { controller: PromptController
   return (
     <div className={styles.block} id="prompt-categories" tabIndex={-1} data-testid="prompt-category-bar">
       <div className={styles.blockHead}>
-        <h3>提示词分类</h3>
+        <h3>分类管理</h3>
         <span className={styles.countBadge}>{controller.categories.categories.length} 个分类</span>
       </div>
       <CategoryCreateForm controller={controller} />

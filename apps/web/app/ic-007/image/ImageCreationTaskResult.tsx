@@ -30,15 +30,18 @@ function ArchivedArtifact({
     >
       <div className={styles.artifactHeader}>
         <strong>{registration.assetName}</strong>
-        <span className={styles.archiveBadge}>已归档 · 产物版本 v{registration.versionNumber}</span>
+        <span className={styles.archiveBadge}>已归档 · v{registration.versionNumber}</span>
       </div>
       <p className={styles.artifactMeta}>
         {artifact.width}×{artifact.height} · {artifact.mediaType} · {formatFileSize(artifact.byteSize)}
       </p>
-      <p className={styles.artifactMeta}>
-        素材 {registration.assetId} · 版本 {registration.versionId}
-      </p>
-      <p className={styles.mono}>sha256 {artifact.digest}</p>
+      <details className={styles.archive}>
+        <summary>归档信息</summary>
+        <p className={styles.artifactMeta}>
+          素材 {registration.assetId} · 版本 {registration.versionId}
+        </p>
+        <p className={styles.mono}>sha256 {artifact.digest}</p>
+      </details>
     </article>
   )
 }
@@ -60,14 +63,13 @@ export function ImageCreationTaskResult({
   const expected = task.snapshot.count
   return (
     <section className={styles.detailBlock} data-testid="image-task-result">
-      <h3>生成结果与归档</h3>
       <div
         className={styles.countVerified}
         data-testid="image-result-count"
         data-expected={expected}
         data-actual={artifacts.length}
       >
-        实际 {artifacts.length} 张 · 请求 {expected} 张 · 张数、媒体类型与摘要核对通过
+        实际 {artifacts.length} 张 · 请求 {expected} 张 · 已核验
       </div>
       <div className={styles.artifactList}>
         {artifacts.map((artifact) => {
@@ -87,7 +89,7 @@ export function ImageCreationTaskResult({
               : {}),
           })
           return (
-            <div key={JSON.stringify(target)}>
+            <div className={styles.work} key={JSON.stringify(target)}>
               <ArchivedArtifact key={artifact.index} artifact={artifact} registration={registration} />
               <ImageEditPreview source={target} />
               <ImageCreationMask

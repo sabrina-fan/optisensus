@@ -47,7 +47,7 @@ function PickerList({ workspaceId, disabled, onSelect }: Props) {
   }, [])
   return (
     <div className={styles.block} data-testid="prompt-picker">
-      <p className={styles.hint}>填入会替换正文，其他设置不变。按 Esc 返回，不会自动生成。</p>
+      <p className={styles.hint}>只替换正文，不会生成 · Esc 返回</p>
       <div className={styles.inlineForm}>
         <input
           className={styles.input}
@@ -105,7 +105,7 @@ function PickerResults({
     <>
       {result.items.length === 0 && (
         <p className={styles.empty} role="status">
-          没有符合条件的提示词。可切换分类，或直接编写正文。
+          没有符合条件的提示词
         </p>
       )}
       {result.items.map((entry) => (

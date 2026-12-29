@@ -2,12 +2,15 @@ import { expect, test, type Page } from '@playwright/test'
 import { openIcCanvasTool } from './support/panel-navigation.mts'
 import {
   blockLocal,
+  toggleReference,
+  submitImageForm,
+  expectTaskStatus,
   fillImageForm,
   loginImageUser,
   openImageWorkbench,
   recordGenerationTraffic,
 } from './support/ic-007-image-flow.mts'
-import { IC007_PROFILES, setupImageCreationRuntime } from './support/ic-007-image-runtime.mts'
+import { IC007_REFS, IC007_PROFILES, setupImageCreationRuntime } from './support/ic-007-image-runtime.mts'
 
 async function capture(page: Page, stage: string) {
   for (const width of [390, 820, 1440])
@@ -121,6 +124,47 @@ test('图片草稿选词可退出、读取重试与筛选，填入正文不生�
     expect(runtime.services.modelSimulator.operations.filter((item) => item.kind === 'submit')).toHaveLength(
       0,
     )
+    expect(blocked).toEqual([])
+  } finally {
+    await runtime.close()
+  }
+})
+
+test('参考图生成后先看作品，按需核对参数与归档，预览不重复派单', async ({ page }) => {
+  const runtime = await setupImageCreationRuntime()
+  try {
+    const blocked = await blockLocal(page, runtime)
+    await loginImageUser(page, runtime)
+    await openImageWorkbench(page, runtime)
+    const traffic = recordGenerationTraffic(page)
+    const url = runtime.services.webBase + '/ic-003/fixtures/mask-sample.png'
+    await page.route('**/read-grants', (route) => {
+      const versionId = new URL(route.request().url()).pathname.split('/').at(-2)
+      return route.fulfill({
+        json: { status: 'ok', grant: { versionId, method: 'GET', purpose: 'transfer', url } },
+      })
+    })
+    await fillImageForm(page, {
+      prompt: '四色网格，按冷暖分区，线条等宽',
+      profileKey: IC007_PROFILES.standard,
+      aspectRatio: '4:3',
+    })
+    await toggleReference(page, IC007_REFS.a.assetId)
+    await submitImageForm(page)
+    await expectTaskStatus(page, 'succeeded')
+    await page.getByRole('button', { name: '查看成图' }).click()
+    await expect(page.getByLabel('已归档成图')).toBeVisible()
+    await capture(page, 'result')
+    const snapshot = page.getByTestId('image-task-snapshot')
+    await expect(snapshot).toBeHidden()
+    await page.getByText('生成参数与请求记录', { exact: true }).click()
+    await expect(snapshot).toBeVisible()
+    await expect(page.getByTestId('image-task-reference')).toHaveAttribute(
+      'data-asset-id',
+      IC007_REFS.a.assetId,
+    )
+    await expect(page.getByTestId('image-task-fee')).toContainText('80 micros')
+    expect(traffic.submits).toHaveLength(1)
     expect(blocked).toEqual([])
   } finally {
     await runtime.close()

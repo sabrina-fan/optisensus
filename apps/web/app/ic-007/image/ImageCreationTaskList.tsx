@@ -44,28 +44,23 @@ function TaskItem({
 
 export function ImageCreationTaskList({ controller }: { controller: ImageCreationController }) {
   const { tasks, selectedTask, setSelectedTaskId } = controller
+  if (tasks.length === 0) return null
   return (
     <section className={styles.panel} data-testid="image-task-list">
       <div className={styles.panelHeader}>
         <h2>生成记录</h2>
         <span className={styles.toolbarTag}>{tasks.length} 条</span>
       </div>
-      {tasks.length === 0 ? (
-        <p className={styles.emptyInline} data-testid="image-task-empty">
-          还没有生成记录。刷新后可继续查看任务进度和用量。
-        </p>
-      ) : (
-        <div className={styles.taskList}>
-          {tasks.map((task) => (
-            <TaskItem
-              key={task.id}
-              task={task}
-              selected={selectedTask?.id === task.id}
-              onSelect={setSelectedTaskId}
-            />
-          ))}
-        </div>
-      )}
+      <div className={styles.taskList}>
+        {tasks.map((task) => (
+          <TaskItem
+            key={task.id}
+            task={task}
+            selected={selectedTask?.id === task.id}
+            onSelect={setSelectedTaskId}
+          />
+        ))}
+      </div>
     </section>
   )
 }
