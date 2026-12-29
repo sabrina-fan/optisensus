@@ -71,12 +71,17 @@ function useProjectForm(target: Target) {
   return { ref, title, name, setName, submit, error, busy, reset }
 }
 
-export function NewProject(target: Target) {
+export function NewProject({ describedBy, ...target }: Target & { describedBy?: string }) {
   const { ref, title, name, setName, submit, error, busy, reset } = useProjectForm(target)
   const label = target.workbench === 'ic' ? '新建图片工作流' : '新建项目'
   return (
     <>
-      <button type="button" className="os-button os-button--primary" onClick={() => ref.current?.showModal()}>
+      <button
+        type="button"
+        aria-describedby={describedBy}
+        className="os-button os-button--primary"
+        onClick={() => ref.current?.showModal()}
+      >
         <span aria-hidden="true">＋</span>
         {label}
       </button>
@@ -89,11 +94,7 @@ export function NewProject(target: Target) {
         }}
         onClose={reset}
       >
-        <form
-          onSubmit={(event) => {
-            void submit(event)
-          }}
-        >
+        <form onSubmit={(event) => void submit(event)}>
           <h2 id={title}>{label}</h2>
           <p>
             {target.workspaceName} · {workbenchNames[target.workbench]}

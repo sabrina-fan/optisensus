@@ -78,7 +78,6 @@ footer.heading,
 .directory,
 .destination,
 .projects small,
-.continue,
 .projects li {
   color: var(--os-color-text-muted);
   font-size: 12px;
@@ -128,10 +127,10 @@ footer.heading,
 }
 .grid {
   border-block: 1px solid var(--os-color-border);
-  padding-block: 14px;
+  padding-block: 10px;
 }
 .tools {
-  align-content: space-between;
+  align-content: center;
   justify-content: space-between;
   gap: 6px;
 }
@@ -141,7 +140,7 @@ footer.heading,
   color: var(--os-color-text);
 }
 .destination {
-  min-height: 36px;
+  min-height: 44px;
   gap: 8px;
 }
 .studioInfo {
@@ -161,7 +160,8 @@ footer.heading,
   display: none;
 }
 .actions :global(.os-button) {
-  min-height: 34px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 5px 6px;
   gap: 4px;
   font-size: 13px;
@@ -196,9 +196,10 @@ footer.heading,
 .projects a {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
+  --project-gap: 12px;
   min-height: 64px;
   align-items: center;
-  gap: 12px;
+  gap: var(--project-gap);
 }
 .projectInfo {
   order: -1;
@@ -228,7 +229,7 @@ footer.heading,
 .thumb > span {
   position: absolute;
   bottom: 3px;
-  left: 44px;
+  inset-inline-start: calc(32px + var(--project-gap));
 }
 .projects a:not(:has(img)) {
   position: relative;
@@ -257,8 +258,48 @@ footer.heading,
   color: currentColor;
   text-decoration: underline;
 }
+.projects time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.continue {
+  color: var(--os-color-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.destination:is(:hover, :focus-visible) strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home a[data-resume-project]:active svg,
+  .destination:active svg {
+    transform: scale(0.96);
+  }
+  .home a[data-resume-project] svg,
+  .destination svg {
+    transition: transform var(--os-motion-fast) var(--os-ease);
+  }
+}
 .grid[data-common-permission] .tools {
   gap: 4px;
+}
+@container (width >= 1030px) {
+  .projects a:not(:has(img)) {
+    grid-template-columns: auto minmax(0, max-content) auto;
+    justify-content: start;
+  }
+  .tools + .tools {
+    position: relative;
+  }
+  .tools + .tools::before {
+    content: '';
+    position: absolute;
+    inset-block: 4px;
+    inset-inline-start: -10px;
+    width: 1px;
+    background: var(--os-color-border);
+  }
 }
 .grid[data-common-permission] .destination {
   gap: 6px;
@@ -279,14 +320,16 @@ footer.heading,
     margin-left: auto;
   }
 }
+@container (730px <= width < 1030px) {
+  .projects a {
+    --project-gap: 6px;
+  }
+}
 @container (width < 730px) {
   .gallery,
   .projects {
     grid-template-columns: 1fr;
     gap: 10px;
-  }
-  .grid {
-    padding-block: 10px;
   }
   .studioInfo {
     display: grid;
@@ -295,15 +338,12 @@ footer.heading,
   .destination {
     gap: 5px;
   }
-  .destination > span:last-child {
-    display: none;
-  }
+
   .actions,
   .creation {
     gap: 1px;
   }
   .actions :global(.os-button) {
-    font-size: 12px;
     padding-inline: 5px;
     gap: 2px;
   }
@@ -329,6 +369,10 @@ footer.heading,
 @container (width < 340px) {
   .destination > svg {
     display: none;
+  }
+  .actions :global(.os-button) {
+    padding-inline: 2px;
+    font-size: 12px;
   }
   .studioInfo strong {
     font-size: 14px;

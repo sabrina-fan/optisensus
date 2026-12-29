@@ -61,3 +61,17 @@
     display: none;
   }
 }
+.recent button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--os-color-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.recent button:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
