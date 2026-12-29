@@ -361,6 +361,32 @@
   pointer-events: none;
 }
 
+/* 竖片两侧有足够留白时，让替换信息避开片内时码。 */
+@container (min-width: 320px) and (min-aspect-ratio: 11/10) {
+  .stage[data-tall='true'] {
+    overflow: visible;
+    border-radius: 0;
+  }
+  .stage[data-tall='true'] .overlayBadge {
+    left: auto;
+    right: calc(100% + 8px);
+    width: min(12rem, calc(50cqw - 50% - 16px));
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #ede5db;
+    font-weight: 500;
+    line-height: 1.6;
+    text-align: left;
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}
+
 @container (max-height: 355px) {
   .subtitleOverlay {
     left: 4px;

@@ -92,6 +92,7 @@
   color: var(--os-color-text);
 }
 .audio {
+  padding-inline: 9px;
   color: var(--os-color-success);
   background: var(--os-color-success-bg);
   border-block: 1px solid var(--os-color-success-border);
@@ -107,7 +108,7 @@
   text-align: center;
   line-height: 26px;
   text-overflow: ellipsis;
-  padding-inline: 4px;
+  padding-inline: 7px;
 }
 .track[data-track] span {
   background: var(--os-color-accent);
@@ -187,6 +188,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .assets button,
+  .shots button,
   .timeline button {
     transition:
       background-color var(--os-motion-fast) var(--os-ease),
@@ -232,6 +234,10 @@
   .timeline {
     padding: 0;
     gap: 0;
+  }
+  .bar button {
+    min-width: 40px;
+    min-height: 40px;
   }
   .bar {
     gap: 4px;
@@ -283,14 +289,11 @@
     justify-content: space-between;
   }
   .bar output {
-    width: calc(100% - 88px);
+    order: -1;
+    width: calc(100% - 52px);
     text-align: right;
   }
   .bar strong {
     order: -1;
-  }
-  .bar button {
-    min-width: 36px;
-    min-height: 36px;
   }
 }

@@ -31,10 +31,49 @@ function capturePath(name: string, width: number, theme: string) {
   return `../../.cache/ux-cy-editor/${process.env.CY_CAPTURE ?? 'run'}/${name}-${width}-${theme}.png`
 }
 
+async function checkFirstFrame(page: Page, width: number) {
+  const stage = await page.getByTestId('editor-preview-stage').boundingBox()
+  const timeline = page.getByRole('region', { name: '工程时间轴' })
+  const label = await page.getByText('替换 0-30 帧 · 首秒替换图', { exact: true }).boundingBox()
+  if (!stage || !label) throw new Error('首帧缺少预览画面或替换信息')
+  expect.soft(label.x + label.width).toBeLessThanOrEqual(stage.x)
+  const inset = await timeline.getByText('source.mp4', { exact: true }).evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return range.getBoundingClientRect().left - el.getBoundingClientRect().left
+  })
+  console.log(width, stage, inset)
+  expect.soft(inset).toBeGreaterThanOrEqual(6)
+  if (width <= 820) {
+    expect.soft(stage.y).toBeLessThan(225)
+    expect.soft(stage.height).toBeGreaterThanOrEqual(width === 390 ? 270 : 380)
+  }
+}
+
+async function touchLocate(page: Page) {
+  for (const [width, height] of [
+    [390, 844],
+    [820, 960],
+    [1280, 720],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => window.scrollTo(0, 0))
+    const slider = page.getByRole('slider', { name: '工程播放头' })
+    await page.getByRole('button', { name: /定位镜头 2/u }).tap()
+    await expect(slider).toHaveValue('30')
+    await page.getByRole('button', { name: '下一帧', exact: true }).tap()
+    await expect(slider).toHaveValue('31')
+    await page.getByRole('button', { name: /定位镜头 1/u }).tap()
+    await expect(slider).toHaveValue('0')
+    await expect(page.getByTestId('editor-preview-stage')).toBeInViewport({ ratio: 0.98 })
+  }
+}
+
 async function capture(page: Page, name: string) {
   for (const [width, height] of [
     [390, 844],
     [820, 960],
+    [1280, 720],
     [1440, 960],
   ] as const) {
     await page.setViewportSize({ width, height })
@@ -43,6 +82,7 @@ async function capture(page: Page, name: string) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
       await page.evaluate(() => window.scrollTo(0, 0))
       if (name === 'editor' || name === 'studio') {
+        await checkFirstFrame(page, width)
         await expect.soft(page.getByTestId('editor-preview-stage')).toBeInViewport({ ratio: 0.98 })
         await expect.soft(page.getByRole('region', { name: '工程时间轴' })).toBeInViewport({ ratio: 0.98 })
         await expect.soft(page.getByRole('button', { name: /定位镜头 1/u })).toBeInViewport({ ratio: 0.95 })
@@ -64,6 +104,8 @@ async function isolate(page: Page, s: Pick<EditorWebServices, 'platform' | 'simu
   await blockExternal(page, s.webBase, blocked, origins)
   return blocked
 }
+
+test.use({ hasTouch: true })
 
 test('CY 工程剪辑与代理预览：切换素材后不显示上一条的代理', async ({ page }) => {
   const s = await startEditorWebServices()
@@ -133,6 +175,7 @@ async function checkEditing(page: Page, editor: string) {
   await page.goto(editor + '&studio=1')
   await waitReadyPreview(page)
   await capture(page, 'studio')
+  await touchLocate(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const slider = page.getByRole('slider', { name: '工程播放头' })
