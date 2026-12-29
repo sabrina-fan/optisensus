@@ -75,7 +75,13 @@ export function videoFeeText(fee: VideoFee) {
 }
 
 // 所有生成入口都必须在持久化提交状态前取得显式确认。令牌只保留在本次调用中。
-export function confirmVideo(quote: VideoQuote, profile: string, resolution?: string) {
+export async function confirmVideo(
+  quote: VideoQuote,
+  profile: string,
+  resolution?: string,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted()
   const dialog = document.createElement('dialog')
   dialog.setAttribute('aria-label', '确认视频费用')
   dialog.dataset.testid = 'video-cost-confirm'
@@ -105,14 +111,21 @@ export function confirmVideo(quote: VideoQuote, profile: string, resolution?: st
   submit.textContent = quote.estimate === null ? '知悉风险，继续生成' : '确认生成'
   dialog.append(title, model, price, hint, cancel, submit)
   document.body.append(dialog)
-  return new Promise<string>((resolve, reject) => {
-    cancel.onclick = () => dialog.close()
-    submit.onclick = () => dialog.close('confirmed')
-    dialog.onclose = () => {
-      dialog.remove()
-      if (dialog.returnValue === 'confirmed') resolve(quote.confirmation)
-      else reject(new Error('已取消本次提交，未发起生成'))
-    }
-    dialog.showModal()
-  })
+  const close = () => dialog.close()
+  cancel.onclick = close
+  submit.onclick = () => dialog.close('confirmed')
+  signal?.addEventListener('abort', close, { once: true })
+  try {
+    await new Promise<void>((resolve) => {
+      dialog.onclose = () => resolve()
+      dialog.showModal()
+    })
+    // close 事件异步派发，确认后到交付令牌前仍可能撤权。
+    signal?.throwIfAborted()
+    if (dialog.returnValue !== 'confirmed') throw new Error('已取消本次提交，未发起生成')
+    return quote.confirmation
+  } finally {
+    signal?.removeEventListener('abort', close)
+    dialog.remove()
+  }
 }

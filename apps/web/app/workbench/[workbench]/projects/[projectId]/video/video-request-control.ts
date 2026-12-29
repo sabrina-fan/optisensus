@@ -43,15 +43,6 @@ export function assertPreflightMatches(
     throw new Error('预检模型版本或提示词不匹配，请刷新')
 }
 
-function closeCreatedDialog(before: ReadonlySet<Element>): void {
-  const dialog = Array.from(
-    document.querySelectorAll<HTMLDialogElement>('dialog[data-testid="video-cost-confirm"]'),
-  ).find((entry) => !before.has(entry))
-  if (!dialog) return
-  if (dialog.open) dialog.close()
-  else dialog.remove()
-}
-
 export async function quoteAndConfirmVideo(
   path: string,
   body: VideoGenerationRequestBody,
@@ -63,14 +54,5 @@ export async function quoteAndConfirmVideo(
   throwIfAborted(signal)
 
   const quote = parseVideoQuote(payload.quote)
-  const before = new Set(document.querySelectorAll('dialog[data-testid="video-cost-confirm"]'))
-  const confirmation = confirmVideo(quote, body.profileKey, body.resolution)
-  const closeDialog = () => closeCreatedDialog(before)
-  signal.addEventListener('abort', closeDialog, { once: true })
-  try {
-    return await awaitWithSignal(confirmation, signal)
-  } finally {
-    signal.removeEventListener('abort', closeDialog)
-    if (signal.aborted) closeDialog()
-  }
+  return confirmVideo(quote, body.profileKey, body.resolution, signal)
 }
