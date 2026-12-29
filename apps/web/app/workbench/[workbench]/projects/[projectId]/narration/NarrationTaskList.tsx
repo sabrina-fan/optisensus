@@ -100,15 +100,21 @@ function TaskPanelHeader({ canWrite, busy, onNew, tasks }: NarrationTaskListProp
       <header className={studio.title}>
         <h1>即梦工作台</h1>
       </header>
-      <button
-        className={studio.create}
-        type="button"
-        data-testid="narration-task-new"
-        disabled={busy || !canWrite}
-        onClick={onNew}
-      >
-        <span aria-hidden="true">＋</span> 新建任务
-      </button>
+      <div className={studio.creation}>
+        {(['narration', 'tour'] as const).map((kind) => (
+          <button
+            key={kind}
+            className={studio.create}
+            type="button"
+            data-testid={kind === 'tour' ? 'narration-tour-new' : 'narration-task-new'}
+            disabled={busy || !canWrite}
+            onClick={() => onNew(kind)}
+          >
+            <span aria-hidden="true">＋</span>
+            {kind === 'tour' ? '新建带看' : '新建口播'}
+          </button>
+        ))}
+      </div>
       <div className={studio.count}>
         全部任务 <span>{tasks.length}</span>
       </div>
@@ -193,7 +199,7 @@ type NarrationTaskListProps = {
   busy: boolean
   trashOpen: boolean
   pending: RecyclePending | null
-  onNew: () => void
+  onNew: (kind: 'tour' | 'narration') => void
   onOpen: (taskId: string) => void
   onToggleTrash: () => void
   onRequestDelete: (task: JmTaskSummary) => void

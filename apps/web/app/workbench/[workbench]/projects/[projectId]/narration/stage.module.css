@@ -102,7 +102,7 @@
   display: grid;
   grid-template-rows: auto 1fr auto;
   padding: 14px 18px;
-  height: clamp(186px, 27dvh, 320px);
+  height: clamp(150px, 20dvh, 225px);
 }
 .frame small,
 .frame footer {
@@ -167,4 +167,11 @@
   .cue {
     transition: none;
   }
+}
+.frame[hidden],
+.stage:has(.frame[hidden]):has(.film:empty) {
+  display: none;
+}
+.stage:has(.frame[hidden]) .film:not(:has(button)) {
+  display: none;
 }

@@ -130,7 +130,7 @@
   box-shadow: none;
 }
 .tools {
-  gap: 2px;
+  gap: 3px;
 }
 .tools button {
   display: inline-flex;
@@ -138,7 +138,8 @@
   gap: 5px;
   background: none;
   border: none;
-  padding: 5px 9px;
+  min-height: 36px;
+  padding: 6px 9px;
   color: var(--os-color-text-muted);
   font: 500 12px/1.6 var(--os-font-sans);
   cursor: pointer;
@@ -147,7 +148,7 @@
 .tools button:hover {
   background: var(--os-color-accent-soft);
 }
-.work .between > div[data-state]:not([data-state='conflict']) {
+.work div[data-state]:not([data-state='conflict']) {
   color: var(--os-color-text-muted);
   padding: 0;
   border: 0;
@@ -250,10 +251,12 @@
 .script {
   resize: vertical;
   width: 100%;
-  font: 400 17px/1.85 var(--os-font-sans);
+  font: 400 18px/1.85 var(--os-font-sans);
   color: inherit;
-  padding: 10px 14px;
-  background: var(--os-color-surface-muted);
+  padding: 8px 0;
+  background: transparent;
+  caret-color: var(--os-color-accent);
+  border-radius: 0;
   border: none;
 
   height: clamp(120px, 18dvh, 220px);
@@ -327,12 +330,6 @@
     flex-basis: 160px;
     font-size: 17px;
   }
-  .tools {
-    gap: 0;
-  }
-  .tools button {
-    padding: 5px 7px;
-  }
 }
 @media (max-width: 999px) {
   .studio :global(.os-panel) {
@@ -385,17 +382,6 @@
   .work {
     padding-bottom: 4px;
   }
-  .tools {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    width: 100%;
-  }
-  .tools button {
-    flex-direction: column;
-    padding: 4px 0;
-    gap: 3px;
-    justify-content: center;
-  }
   .row {
     gap: 5px;
   }
@@ -415,5 +401,55 @@
   .run {
     padding: 10px 14px;
     gap: 5px;
+  }
+}
+.work .row {
+  order: 2;
+}
+.settings {
+  overflow: hidden;
+  max-height: 0;
+}
+.settings:focus-within,
+[role='dialog'] > .settings {
+  overflow: visible;
+  max-height: none;
+}
+.desk[data-new='true'] .script {
+  height: clamp(200px, 28dvh, 330px);
+}
+.script::placeholder {
+  color: var(--os-color-text-muted);
+  opacity: 1;
+}
+.writing {
+  border-top: 1px solid var(--os-color-border);
+  padding: 16px 0 0;
+}
+.run[data-new='true'] .check {
+  background: none;
+  color: var(--os-color-text-muted);
+  box-shadow: none;
+  text-align: left;
+  padding: 0;
+  min-height: 0;
+}
+.desk[data-empty='true'] .split {
+  display: none;
+}
+@container (max-width:710px) {
+  .work .tools {
+    order: 3;
+    width: 100%;
+  }
+  .work .tools button {
+    min-height: 40px;
+    padding: 6px;
+  }
+  .desk[data-new='true'] .script {
+    height: clamp(154px, 26dvh, 220px);
+  }
+  .desk button[aria-haspopup] {
+    min-height: 40px;
   }
 }

@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import type { Group } from './jm-presets.ts'
 import { StudioIcon } from './StudioIcon.tsx'
 import css from './tools.module.css'
 
@@ -29,7 +30,12 @@ const titles = {
   output: '合成与下载',
 }
 type Tool = keyof typeof titles
-type Selection = { tool: Tool; trigger: HTMLButtonElement; index?: number | undefined }
+type Selection = {
+  tool: Tool
+  trigger: HTMLButtonElement
+  group?: Group | undefined
+  index?: number | undefined
+}
 const Tools = createContext<{
   selected: Selection | null
   choose: (selection: Selection) => void
@@ -72,11 +78,13 @@ export function ToolButton({
   children,
   index,
   inline,
+  group,
 }: {
   tool: Tool
   children?: ReactNode
   index?: number
   inline?: boolean
+  group?: Group
 }) {
   const context = useContext(Tools)
   return (
@@ -87,9 +95,9 @@ export function ToolButton({
       aria-controls={'jm-' + tool}
       aria-haspopup="dialog"
       aria-expanded={context?.selected?.tool === tool}
-      onClick={(event) => context?.choose({ tool, trigger: event.currentTarget, index })}
+      onClick={(event) => context?.choose({ tool, trigger: event.currentTarget, index, group })}
     >
-      <StudioIcon name={tool} />
+      {!group && <StudioIcon name={tool} />}
       {children ?? titles[tool]}
     </button>
   )
@@ -161,4 +169,9 @@ export function useReceiptTarget(index: number) {
 
 export function useToolOpen(tool: Tool) {
   return useContext(Tools)?.selected?.tool === tool
+}
+
+export function usePresetEntry() {
+  const selection = useContext(Tools)?.selected
+  return selection?.tool === 'presets' ? selection.group : undefined
 }

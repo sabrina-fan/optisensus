@@ -1,5 +1,6 @@
 'use client'
 
+import { useStudioEntry } from './use-studio-entry.ts'
 import { useState } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import type { NarrationNotice } from '../../../../../../lib/narration-types.ts'
@@ -208,6 +209,9 @@ export function NarrationWorkspace({
     reloadTasks: data.reloadTasks,
     reloadModels: data.reloadModels,
   })
+  useStudioEntry(data, editor.openTask, () =>
+    setNotice({ tone: 'error', text: '当前项目找不到该任务，请从任务列表重新选择。' }),
+  )
   const recycle = useNarrationRecycle({
     workspaceId,
     projectId,

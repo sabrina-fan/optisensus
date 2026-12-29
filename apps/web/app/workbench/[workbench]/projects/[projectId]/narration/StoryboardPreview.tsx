@@ -53,10 +53,10 @@ function Frame({ reading, tour }: { reading: ReturnType<typeof useReading>; tour
   return (
     <section aria-label="分镜预览" className={css.stage}>
       <FilmSlot />
-      <div className={css.frame}>
+      <div className={css.frame} hidden={!lines.length}>
         <small>{tour ? '场景带看' : '连续口播'} · 台词预览</small>
         <p key={active} aria-live="polite" data-testid="jm-preview-line">
-          {text || (lines.length ? '空白台词' : '等待输入文案')}
+          {text || '空白台词'}
         </p>
         <footer>
           <span>{lines.length ? active + 1 + ' / ' + lines.length : '未分段'}</span>
@@ -113,7 +113,7 @@ export function StoryboardPreview(props: Props) {
   const { lines, active, planned } = reading
   return (
     <>
-      <section className={css.sheet}>
+      <section className={css.sheet} hidden={!lines.length}>
         <header>
           <h2>
             分镜{' '}
@@ -127,7 +127,7 @@ export function StoryboardPreview(props: Props) {
                 保存分镜
               </button>
             )}
-            <ToolButton tool="segments">编辑分段与时长</ToolButton>
+            {planned && <ToolButton tool="segments">编辑分段与时长</ToolButton>}
             {planned ? (
               <ToolButton tool="generation" index={active + 1}>
                 第 {active + 1} 段回执

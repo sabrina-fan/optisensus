@@ -271,7 +271,6 @@ function changeParameterAction(context: EditorContext, name: string, value: stri
 export function buildEditorHandlers(context: EditorContext, tour: TourEditorState) {
   return {
     startNew: () => startNewAction(context),
-    openTask: (taskId: string) => void context.draft.openTask(taskId),
     save: () => void saveAction(context, tour),
     applyLibrary: (measure = false) => void applyLibraryAction(context, measure),
     plan: () => {

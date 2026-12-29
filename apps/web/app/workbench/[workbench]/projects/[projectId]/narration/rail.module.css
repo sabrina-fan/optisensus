@@ -21,11 +21,12 @@
 .create {
   color: #261809;
   font-weight: 650;
-  font-size: 14px;
+  font-size: 13px;
   background: #ebba77;
   border: 0;
-  border-radius: 12px;
-  min-height: 38px;
+  border-radius: 8px;
+  min-height: 42px;
+  padding: 4px;
   cursor: pointer;
 }
 .create:hover {
@@ -72,7 +73,7 @@
   padding: 10px 28px 10px 6px;
   border-radius: 5px;
   border: 0;
-  border-left: 2px solid transparent;
+
   color: inherit;
   background: none;
   text-align: left;
@@ -86,7 +87,7 @@
 .item[aria-current] {
   background: #403224;
   color: #f7d4a2;
-  border-color: #edb76c;
+  font-weight: 600;
 }
 .item:hover,
 .tools > a:hover,
@@ -180,12 +181,7 @@
     grid-template-columns: 1fr auto;
     align-items: center;
   }
-  .title h1 {
-    font-size: 18px;
-  }
-  .create {
-    margin-right: 34px;
-  }
+
   .scroll,
   .tools,
   .extra,
@@ -220,5 +216,28 @@
   .tools > a,
   .tools > button {
     padding: 5px;
+  }
+}
+.creation {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.create + .create {
+  background: #493626;
+  color: #ffdaa6;
+}
+.create + .create:hover {
+  background: #5c442f;
+}
+.sidebar > :first-child:not(.title) {
+  grid-column: 1/-1;
+}
+@media (max-width: 999px) {
+  .creation {
+    margin-right: 32px;
+  }
+  .title h1 {
+    font-size: 15px;
   }
 }
