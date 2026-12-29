@@ -3,6 +3,7 @@
 import type { RemakeBasis, RemakeFrame } from '../../../lib/remake-types.ts'
 import { DetailCell } from './RemakeDetailCell.tsx'
 import type { BusyKind } from './remake-workspace-model.ts'
+import contentStyles from './RemakeContent.module.css'
 import styles from './Remake.module.css'
 
 function frameStatusLabel(status: RemakeFrame['status']): string {
@@ -12,18 +13,21 @@ function frameStatusLabel(status: RemakeFrame['status']): string {
 }
 
 function frameStatusClass(status: RemakeFrame['status']): string {
-  if (status === 'ready') return styles.statusReady ?? ''
-  if (status === 'rejected') return styles.statusRejected ?? ''
-  return styles.statusPending ?? ''
+  if (status === 'ready') return contentStyles.statusReady ?? ''
+  if (status === 'rejected') return contentStyles.statusRejected ?? ''
+  return contentStyles.statusPending ?? ''
 }
 
 function FrameHeader({ frame }: { frame: RemakeFrame }) {
   return (
-    <div className={styles.frameHeader}>
-      <span className={`${styles.statusBadge} ${frameStatusClass(frame.status)}`} data-testid="frame-status">
+    <div className={contentStyles.frameHeader}>
+      <span
+        className={`${contentStyles.statusBadge} ${frameStatusClass(frame.status)}`}
+        data-testid="frame-status"
+      >
         {frameStatusLabel(frame.status)}
       </span>
-      <span className={`${styles.mono} ${styles.frameId}`} data-testid="frame-id">
+      <span className={`${styles.mono} ${contentStyles.frameId}`} data-testid="frame-id">
         {frame.id}
       </span>
     </div>
@@ -32,7 +36,7 @@ function FrameHeader({ frame }: { frame: RemakeFrame }) {
 
 function FrameMeta({ frame }: { frame: RemakeFrame }) {
   return (
-    <dl className={styles.frameMeta}>
+    <dl className={contentStyles.frameMeta}>
       <div>
         <dt>请求键</dt>
         <dd className={styles.mono} data-testid="frame-request-key">
@@ -127,7 +131,7 @@ function BasisOutputCells({ basis }: { basis: RemakeBasis }) {
 function BasisBlock({ frame, basis }: { frame: RemakeFrame; basis: RemakeBasis }) {
   return (
     <div
-      className={styles.basisBox}
+      className={contentStyles.basisBox}
       data-testid="frame-basis"
       data-source-version-id={basis.sourceVersionId}
       data-source-object-version={basis.sourceObjectVersion}
@@ -144,7 +148,7 @@ function BasisBlock({ frame, basis }: { frame: RemakeFrame; basis: RemakeBasis }
       data-output-content-type={basis.output.contentType}
     >
       <h4>帧依据 · {frame.id}</h4>
-      <dl className={styles.basisGrid}>
+      <dl className={contentStyles.basisGrid}>
         <BasisTimingCells basis={basis} />
         <BasisSourceCells basis={basis} />
         <BasisOutputCells basis={basis} />
@@ -156,7 +160,7 @@ function BasisBlock({ frame, basis }: { frame: RemakeFrame; basis: RemakeBasis }
 function FrameRejection({ frame }: { frame: RemakeFrame }) {
   return (
     <div
-      className={styles.errorBox}
+      className={contentStyles.errorBox}
       data-testid="frame-error"
       data-code={frame.error?.code ?? ''}
       data-reason={frame.error?.reason ?? ''}
@@ -182,7 +186,7 @@ function FramePending({
   onReconcile: (frameId: string) => void
 }) {
   return (
-    <div className={styles.pendingBox} data-testid="frame-pending">
+    <div className={contentStyles.pendingBox} data-testid="frame-pending">
       <span>取帧处理中，执行完成后点击刷新以核对实际显示帧与输出依据。</span>
       {canWrite ? (
         <button
@@ -214,7 +218,9 @@ function FrameItem({
 }) {
   return (
     <li
-      className={selected ? `${styles.frameItem} ${styles.frameItemActive}` : styles.frameItem}
+      className={
+        selected ? `${contentStyles.frameItem} ${contentStyles.frameItemActive}` : contentStyles.frameItem
+      }
       data-testid="remake-frame-item"
       data-frame-id={frame.id}
       data-reference-id={frame.referenceId}
@@ -272,7 +278,7 @@ export function FramesPanel({
           尚未取帧。提交时间点后，取帧完成会在此展示实际显示帧与输出依据。
         </p>
       ) : (
-        <ul className={styles.frameList}>
+        <ul className={contentStyles.frameList}>
           {frames.map((frame) => (
             <FrameItem
               key={frame.id}

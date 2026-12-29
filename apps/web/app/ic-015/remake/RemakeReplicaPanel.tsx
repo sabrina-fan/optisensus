@@ -99,42 +99,77 @@ function CreatePlanForm({
   )
 }
 
-function ReplicaDetailBody({
+type ReplicaState = ReturnType<typeof useRemakeReplica>
+
+function replicaDetailPermissions(state: ReplicaState, canWrite: boolean) {
+  const shotsDirty = state.shotsDirty
+  const soundDirty = state.sound.dirty
+  return {
+    analysisCanWrite: canWrite && !soundDirty && !shotsDirty,
+    shotsCanWrite: canWrite && !soundDirty,
+    audioDisabled: !canWrite || state.busy !== null || shotsDirty,
+    blockRender: soundDirty || shotsDirty || state.sound.invalid,
+    blockRunActions: soundDirty || shotsDirty,
+    shotsDirty,
+  }
+}
+
+function ReplicaAnalysisAndShots({
   state,
-  canWrite,
+  permissions,
 }: {
-  state: ReturnType<typeof useRemakeReplica>
-  canWrite: boolean
+  state: ReplicaState
+  permissions: ReturnType<typeof replicaDetailPermissions>
 }) {
   if (!state.detail) return null
-  const shotsDirty = state.draftShots.some((shot, i) => shot !== state.detail?.version.snapshot.shots[i])
-  const editing = state.sound.dirty || state.busy !== null
   return (
     <>
       <RemakeReplicaAnalysis
         detail={state.detail}
-        canWrite={canWrite && !state.sound.dirty}
+        canWrite={permissions.analysisCanWrite}
         busy={state.busy}
         onReconcile={() => void state.runAnalysisAction('reconcile')}
         onCancel={() => void state.runAnalysisAction('cancel')}
       />
       <RemakeReplicaShots
+        planId={state.detail.plan.planId}
         shots={state.draftShots}
-        canWrite={canWrite && !state.sound.dirty}
+        canWrite={permissions.shotsCanWrite}
         busy={state.busy}
+        blockReplaceAndReview={permissions.shotsDirty}
         onChange={state.updateShotDraft}
         onSave={(index) => void state.saveShotChanges(index)}
         onReplaceFile={(index, file) => void state.replaceShotFile(index, file)}
         onReview={(index, status, note) => void state.reviewShot(index, status, note)}
       />
-      {shotsDirty && <p className={styles.hint}>请先保存分镜修改，再编辑声音。</p>}
+      {permissions.shotsDirty && <p className={styles.hint}>请先保存分镜修改，再编辑声音。</p>}
+    </>
+  )
+}
+
+function ReplicaAudioAndRuns({
+  state,
+  canWrite,
+  onWriteDenied,
+  permissions,
+}: {
+  state: ReplicaState
+  canWrite: boolean
+  onWriteDenied?: (() => void) | undefined
+  permissions: ReturnType<typeof replicaDetailPermissions>
+}) {
+  if (!state.detail) return null
+  return (
+    <>
       <RemakeAudio
         scope={state.scope}
         form={state.sound}
         detail={state.detail}
-        disabled={!canWrite || state.busy !== null || shotsDirty}
+        canWrite={canWrite}
+        disabled={permissions.audioDisabled}
         onBusy={state.setUploading}
-        onSave={(p) => void state.saveAudio(p)}
+        onWriteDenied={onWriteDenied}
+        onSave={(patch) => void state.saveAudio(patch)}
       />
       <RemakeReplicaRuns
         engines={state.engines}
@@ -145,11 +180,36 @@ function ReplicaDetailBody({
         onSelectRun={state.setSelectedRunId}
         grant={state.grant}
         canWrite={canWrite}
-        blockRender={editing || state.sound.invalid}
+        blockRender={permissions.blockRender}
+        blockRunActions={permissions.blockRunActions}
         busy={state.busy}
         onPreview={() => void state.triggerRun('preview')}
         onExport={() => void state.triggerRun('export')}
         onRunAction={(runId, action) => void state.runAction(runId, action)}
+      />
+    </>
+  )
+}
+
+function ReplicaDetailBody({
+  state,
+  canWrite,
+  onWriteDenied,
+}: {
+  state: ReplicaState
+  canWrite: boolean
+  onWriteDenied?: (() => void) | undefined
+}) {
+  if (!state.detail) return null
+  const permissions = replicaDetailPermissions(state, canWrite)
+  return (
+    <>
+      <ReplicaAnalysisAndShots state={state} permissions={permissions} />
+      <ReplicaAudioAndRuns
+        state={state}
+        canWrite={canWrite}
+        onWriteDenied={onWriteDenied}
+        permissions={permissions}
       />
     </>
   )
@@ -183,10 +243,21 @@ function PlanSelector({
 }
 
 export function RemakeReplicaPanel(props: ReplicaProps) {
+  if (!props.reference) {
+    return (
+      <section className={styles.panel} data-testid="remake-replica-empty">
+        <div className={styles.panelHeader}>
+          <h2>分镜复刻</h2>
+        </div>
+        <p className={styles.empty}>导入或选择参考片后，可分析分镜与人声区间、替换单镜并预览导出。</p>
+      </section>
+    )
+  }
   return (
     <ReplicaSession
-      key={JSON.stringify([props.workspaceId, props.projectId, props.reference?.id])}
+      key={JSON.stringify([props.workspaceId, props.projectId, props.reference.id])}
       {...props}
+      reference={props.reference}
     />
   )
 }
@@ -205,18 +276,16 @@ function ReplicaStatus({ status }: { status: ReturnType<typeof useRemakeReplica>
   )
 }
 
-function ReplicaSession(props: ReplicaProps) {
+function createPlanDisabled(props: ReplicaProps, state: ReplicaState): boolean {
+  return !props.canWrite || state.busy !== null || state.sound.dirty || state.shotsDirty
+}
+
+function planSelectDisabled(state: ReplicaState): boolean {
+  return state.busy !== null || state.sound.dirty || state.shotsDirty
+}
+
+function ReplicaSession(props: ReplicaProps & { reference: NonNullable<ReplicaProps['reference']> }) {
   const state = useRemakeReplica(props)
-  if (!props.reference) {
-    return (
-      <section className={styles.panel} data-testid="remake-replica-empty">
-        <div className={styles.panelHeader}>
-          <h2>分镜复刻</h2>
-        </div>
-        <p className={styles.empty}>导入或选择参考片后，可分析分镜与人声区间、替换单镜并预览导出。</p>
-      </section>
-    )
-  }
   const latestVersion = state.detail?.plan.latestVersion
   return (
     <section
@@ -236,16 +305,16 @@ function ReplicaSession(props: ReplicaProps) {
       </div>
       <CreatePlanForm
         defaultName={`${props.reference.fileName} 复刻`}
-        disabled={!props.canWrite || state.busy !== null || state.sound.dirty}
+        disabled={createPlanDisabled(props, state)}
         onSubmit={(form) => void state.createPlan(form)}
       />
       <ReplicaStatus status={state.status} />
       <PlanSelector
-        disabled={!!state.busy || state.sound.dirty}
+        disabled={planSelectDisabled(state)}
         plans={state.plans}
         onSelect={(planId) => void state.selectPlan(planId)}
       />
-      <ReplicaDetailBody state={state} canWrite={props.canWrite} />
+      <ReplicaDetailBody state={state} canWrite={props.canWrite} onWriteDenied={props.onWriteDenied} />
     </section>
   )
 }

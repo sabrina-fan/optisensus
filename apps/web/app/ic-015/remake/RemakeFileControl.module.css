@@ -1,0 +1,75 @@
+.dubUpload {
+  position: relative;
+  display: block;
+  padding: 6px 9px;
+  font-size: 13px;
+  color: var(--os-color-accent);
+  background: var(--os-color-surface);
+  border: 1px dashed var(--os-color-border-strong);
+  border-radius: 5px;
+  text-align: center;
+}
+
+.dubUpload:focus-within {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+
+.picker:has(:disabled),
+.dubUpload:has(:disabled) {
+  color: var(--os-color-text-muted);
+  background: var(--os-color-surface-muted);
+  border-color: var(--os-color-border);
+}
+
+.picker input[type='file'],
+.dubUpload input[type='file'] {
+  max-width: 100%;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+.picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px 12px;
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  background: var(--os-color-surface);
+  color: var(--os-color-accent);
+  border: 1px dashed var(--os-color-border-strong);
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.picker + span {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+
+.picker:focus-within {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 3px;
+}
+
+.picker:hover:not(:has(:disabled)) {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .picker {
+    transition:
+      background-color 150ms,
+      border-color 150ms;
+  }
+}

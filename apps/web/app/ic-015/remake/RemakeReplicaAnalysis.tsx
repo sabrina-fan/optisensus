@@ -5,6 +5,7 @@ import type {
   RemakePlanDetail,
   RemakePlanVoiceAudit,
 } from '../../../lib/remake-plan-types.ts'
+import contentStyles from './RemakeContent.module.css'
 import styles from './Remake.module.css'
 
 function audioSummaryLabel(sound: RemakePlanAnalysis['sound']): string {
@@ -14,7 +15,7 @@ function audioSummaryLabel(sound: RemakePlanAnalysis['sound']): string {
 
 function AnalysisMeta({ analysis }: { analysis: RemakePlanAnalysis }) {
   return (
-    <dl className={styles.frameMeta}>
+    <dl className={contentStyles.frameMeta}>
       <div>
         <dt>时间线</dt>
         <dd data-testid="replica-timeline">{`${analysis.width}×${analysis.height} · ${analysis.frames} 帧 @ ${analysis.fps}fps`}</dd>
@@ -44,7 +45,7 @@ function VoiceAuditBox({ audit }: { audit: RemakePlanVoiceAudit }) {
   ].filter(Boolean)
   return (
     <div
-      className={audit.reviewRequired ? styles.notice : styles.basisBox}
+      className={audit.reviewRequired ? styles.notice : contentStyles.basisBox}
       data-testid="replica-voice-audit"
       data-short-voice-missed={String(audit.shortVoiceMissed)}
       data-music-false-positive={String(audit.musicFalsePositive)}

@@ -6,6 +6,7 @@ import { ReferenceDetailPanel } from './RemakeReferenceDetail.tsx'
 import { ReferenceImportPanel, ReferenceListPanel } from './RemakeReferencePanels.tsx'
 import { RemakeDepthPanel } from './RemakeDepthPanel.tsx'
 import { RemakeReplicaPanel } from './RemakeReplicaPanel.tsx'
+import referenceStyles from './RemakeReference.module.css'
 import styles from './Remake.module.css'
 
 export function RemakeWorkspaceNotices({
@@ -64,7 +65,7 @@ export function RemakeWorkspaceMain(props: { state: RemakeWorkspaceController; w
   return (
     <section className={styles.mainColumn}>
       {state.selectedReference && (
-        <nav className={styles.shortcuts} aria-label="参考片操作">
+        <nav className={referenceStyles.shortcuts} aria-label="参考片操作">
           <a href="#remake-plan">分镜复刻</a>
           <a href="#remake-frame">按时间取帧</a>
           <a href="#remake-depth">深度处理</a>
@@ -75,6 +76,8 @@ export function RemakeWorkspaceMain(props: { state: RemakeWorkspaceController; w
         projectId={state.projectId}
         canWrite={state.canWrite}
         reference={state.selectedReference}
+        onDraftChange={state.setReplicaDraft}
+        onWriteDenied={state.lockWrite}
       />
       <ReferenceDetailPanel
         key={state.selectedReference?.id ?? 'empty'}

@@ -134,18 +134,33 @@ function Window({ workspaceId, entry, close }: { workspaceId: string; entry: Ent
 
 export function ProjectImport({ workspaceId }: { workspaceId: string }) {
   const [entry, setEntry] = useState<Entry | null>(null)
+  const returnFocus = useRef<HTMLButtonElement | null>(null)
+  function open(next: Entry, button: HTMLButtonElement) {
+    returnFocus.current = button
+    setEntry(next)
+  }
+  function close() {
+    setEntry(null)
+    requestAnimationFrame(() => returnFocus.current?.focus())
+  }
   return (
     <div className={css.entry}>
       <strong>逐镜复刻</strong>
-      <button className={base.button} onClick={() => setEntry('shared')} aria-haspopup="dialog">
+      <button
+        className={base.button}
+        onClick={(event) => open('shared', event.currentTarget)}
+        aria-haspopup="dialog"
+      >
         导入工程
       </button>
-      <button className={base.button} onClick={() => setEntry('copy')} aria-haspopup="dialog">
+      <button
+        className={base.button}
+        onClick={(event) => open('copy', event.currentTarget)}
+        aria-haspopup="dialog"
+      >
         最近工程
       </button>
-      {entry && (
-        <Window key={workspaceId} entry={entry} workspaceId={workspaceId} close={() => setEntry(null)} />
-      )}
+      {entry && <Window key={workspaceId} entry={entry} workspaceId={workspaceId} close={close} />}
     </div>
   )
 }

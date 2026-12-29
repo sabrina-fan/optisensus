@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react'
 import { defaultDub, feeMessage, voiceForSave } from '../../../lib/ic-dub.ts'
 import type { ReplicaAudio, ReplicaDub, RemakePlanDetail } from '../../../lib/remake-plan-types.ts'
 import { DubFields, DubUpload, useDubOptions } from './DubFields.tsx'
+import audioStyles from './RemakeAudio.module.css'
 import styles from './Remake.module.css'
 
 type Text = { heading: string; body: string }
@@ -75,9 +76,53 @@ type AudioProps = {
   scope: { workspaceId: string; projectId: string }
   form: ReturnType<typeof useRemakeAudio>
   detail: RemakePlanDetail
+  canWrite: boolean
   disabled: boolean
-  onBusy: (v: boolean) => void
+  onBusy: (v: boolean) => boolean
+  onWriteDenied?: (() => void) | undefined
   onSave: (patch: SoundPatch) => void
+}
+
+function soundModeDraft(
+  value: string,
+  form: ReturnType<typeof useRemakeAudio>,
+  sourceVolume: number,
+): ReplicaAudio {
+  if (value === 'original' || value === 'silent') {
+    if (form.dub) form.rememberDub(form.dub)
+    return { sound: value, volume: sourceVolume }
+  }
+  return {
+    ...(form.dub ?? form.previousDub ?? newDub(100)),
+    volume: value === 'voice' ? 0 : sourceVolume,
+  }
+}
+
+function SourceVolumeField({
+  audio,
+  disabled,
+  onChange,
+}: {
+  audio: ReplicaAudio
+  disabled: boolean
+  onChange: (audio: ReplicaAudio) => void
+}) {
+  return (
+    <label className={styles.field}>
+      原声音量（%）
+      <input
+        className={styles.input}
+        type="number"
+        min={0}
+        max={100}
+        value={audio.volume}
+        disabled={disabled}
+        onChange={(e) =>
+          onChange({ ...audio, volume: Math.min(100, Math.max(0, Math.round(Number(e.target.value)))) })
+        }
+      />
+    </label>
+  )
 }
 
 function SoundMode({
@@ -88,16 +133,6 @@ function SoundMode({
 }: Pick<AudioProps, 'form' | 'disabled'> & { audio: ReplicaAudio; mode: string }) {
   const { dub, hasAudio, setDraft } = form
   const sourceVolume = audio.volume || 100
-  function select(value: string) {
-    if (value === 'original' || value === 'silent') {
-      if (dub) form.rememberDub(dub)
-      setDraft({ sound: value, volume: sourceVolume })
-    } else
-      setDraft({
-        ...(dub ?? form.previousDub ?? newDub(100)),
-        volume: value === 'voice' ? 0 : sourceVolume,
-      })
-  }
   return (
     <div className={styles.extractForm}>
       <label className={styles.field}>
@@ -106,7 +141,7 @@ function SoundMode({
           className={styles.select}
           disabled={disabled}
           value={mode}
-          onChange={(e) => select(e.target.value)}
+          onChange={(e) => setDraft(soundModeDraft(e.target.value, form, sourceVolume))}
         >
           <option value="original" disabled={!hasAudio}>
             保留原声
@@ -119,23 +154,12 @@ function SoundMode({
         </select>
       </label>
       {mode === 'original' && hasAudio && (
-        <label className={styles.field}>
-          原声音量（%）
-          <input
-            className={styles.input}
-            type="number"
-            min={0}
-            max={100}
-            value={audio.volume}
-            disabled={disabled}
-            onChange={(e) =>
-              setDraft({ ...audio, volume: Math.min(100, Math.max(0, Math.round(Number(e.target.value)))) })
-            }
-          />
-        </label>
+        <SourceVolumeField audio={audio} disabled={disabled} onChange={setDraft} />
       )}
       {!dub && (
-        <p className={styles.hint}>{!hasAudio ? '原片无音轨。' : ''}不调用人声检测、分离或旁白合成。</p>
+        <p className={`${styles.hint} ${audioStyles.hint}`}>
+          {!hasAudio ? '原片无音轨。' : ''}不调用人声检测、分离或旁白合成。
+        </p>
       )}
     </div>
   )
@@ -179,8 +203,10 @@ function NarrationText({
 function ShotRecordings({
   form,
   disabled,
+  canWrite,
   scope,
   onBusy,
+  onWriteDenied,
   detail,
   dub,
 }: Omit<AudioProps, 'onSave'> & { dub: ReplicaDub }) {
@@ -206,9 +232,11 @@ function ShotRecordings({
         <DubUpload
           scope={scope}
           label={'上传第 ' + (index + 1) + ' 镜实录'}
+          revoked={!canWrite}
           onChange={record}
           disabled={disabled}
           onBusy={onBusy}
+          onWriteDenied={onWriteDenied}
         />
         {dub.voice.enabled && !dub.recordings[index] && (
           <NarrationText text={text} disabled={disabled} edit={edit} />
@@ -253,13 +281,22 @@ function SaveAudio({
   )
 }
 
-export function RemakeAudio({ scope, form, detail, disabled, onBusy, onSave }: AudioProps) {
+export function RemakeAudio({
+  scope,
+  form,
+  detail,
+  canWrite,
+  disabled,
+  onBusy,
+  onWriteDenied,
+  onSave,
+}: AudioProps) {
   const { audio, dub, hasAudio, options, setDraft, texts } = form
   if (!audio) return null
   const mode = audio.sound === 'dub' && !audio.volume ? 'voice' : audio.sound
   const updates = Object.entries(texts).map(([index, text]) => ({ index: Number(index), ...text }))
   return (
-    <div className={styles.extractBox + ' ' + styles.dub} data-testid="replica-dub">
+    <div className={`${styles.extractBox} ${audioStyles.dub}`} data-testid="replica-dub">
       <div className={styles.panelHeader}>
         <h3>声音与配音</h3>
         <span className={styles.muted}>
@@ -277,10 +314,12 @@ export function RemakeAudio({ scope, form, detail, disabled, onBusy, onSave }: A
             disabled={disabled}
             onChange={(p) => setDraft({ ...dub, ...p })}
           />
-          <ShotRecordings {...{ form, disabled, scope, onBusy, detail, dub }} />
+          <ShotRecordings {...{ form, disabled, canWrite, scope, onBusy, onWriteDenied, detail, dub }} />
           {form.empty && <p className={styles.errorText}>请为没有录音的镜头填写标题或正文。</p>}
           {updates.length > 0 && (
-            <p className={styles.hint}>保存时会同步修改对应镜头的标题与正文，请重新复核。</p>
+            <p className={`${styles.hint} ${audioStyles.hint}`}>
+              保存时会同步修改对应镜头的标题与正文，请重新复核。
+            </p>
           )}
         </>
       )}
