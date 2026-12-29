@@ -157,7 +157,7 @@ async function request(url: string, signal: AbortSignal, body?: object) {
 }
 
 // 待核读接口也允许成员查询本人记录。展开前核对当前工作台，并绑定服务端签发的授权。
-async function manager(scope: Scope, signal: AbortSignal) {
+export async function manager(scope: Scope, signal: AbortSignal) {
   const data = await request('/api/workbench/workbenches', signal)
   requireValid(data.status === 'ok' && Array.isArray(data.workspaces))
   const space = data.workspaces.map(asRecord).find((w) => w?.id === scope.workspaceId)
