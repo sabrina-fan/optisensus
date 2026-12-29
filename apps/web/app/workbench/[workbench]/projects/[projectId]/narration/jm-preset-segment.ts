@@ -1,3 +1,4 @@
+import { cameraHint, cameraRow } from './tour-camera.ts'
 import type { BundleResource } from '../../../../../../lib/bundles.ts'
 import { JM_PROMPT_BUDGET } from '../../../../../../lib/narration-prompt-parse.ts'
 import { tourOutfitOptions } from '../../../../../../lib/narration-tour-form.ts'
@@ -35,8 +36,11 @@ function tourChange(editor: PresetEditor, row: BundleResource, position: number)
     }
   }
   if (row.kind === 'jm-camera') {
-    if (row.payload.mode !== 'selfie' || area === 'pool_edge') throw new Error('本段不支持该机位。')
-    return () => tour.setPlanField(position, 'camera', 'selfie')
+    const mode = String(row.payload.mode)
+    const reason = cameraHint(area, mode)
+    if (reason) throw new Error(reason)
+    if (Array.from(cameraRow(segment, mode).notes).length > 1000) throw new Error('请先精简本段补充要求。')
+    return () => tour.setPlanField(position, 'camera', mode)
   }
   const next = append(segment.notes, row)
   if (Array.from(next).length > 1000) throw new Error('追加场景后超过 1000 字，请先精简本段补充要求。')

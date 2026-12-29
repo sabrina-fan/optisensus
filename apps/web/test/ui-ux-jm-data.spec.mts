@@ -151,7 +151,101 @@ async function checkTour(page: Page) {
   await expect(page.getByTestId('tour-plan-camera-1')).toHaveValue('selfie')
   await expect(page.getByTestId('tour-plan-notes-1')).toHaveValue(/保留镜头备注.*第1版花园/su)
 }
+async function saveAll(page: Page) {
+  await page.getByRole('radio', { name: '场景带看' }).check()
+  await plan(page)
+  const notes = page.getByTestId('tour-plan-notes-1')
+  await notes.fill('第二段先经过门厅')
+  await page.getByTestId('narration-task-name').fill('改名并保存路线')
+  await page.getByTestId('narration-task-save').click()
+  await expect(page.getByTestId('narration-task-item').filter({ hasText: '改名并保存路线' })).toBeVisible()
+  await page.reload()
+  await page.getByTestId('narration-task-item').first().click()
+  await expect(notes).toHaveValue('第二段先经过门厅')
+}
+async function checkCamera(page: Page) {
+  await page.getByRole('radio', { name: '场景带看' }).check()
+  await page.getByTestId('tour-theme').selectOption('coast')
+  await plan(page)
+  await page.getByTestId('tour-plan-area-0').selectOption('cafe')
+  await page.getByTestId('tour-plan-ending-pose-0').selectOption('seated')
+  await page.getByTestId('tour-plan-area-1').selectOption('car_inside')
+  await page.getByTestId('tour-plan-notes-1').fill('保留车内备注')
+  const panel = page.getByTestId('jm-presets')
+  const btn = (name: string) => panel.getByRole('button', { name, exact: true })
+  await page.getByRole('button', { name: '选预设', exact: true }).click()
+  await btn('机位').click()
+  await expect(btn('车内侧面')).toBeVisible()
+  await btn('车内侧面').click()
+  await expect(btn('应用到本段')).toBeDisabled()
+  await expect(panel).toContainText('仅车内区域支持')
+  await panel.getByLabel('应用到分段').selectOption('1')
+  await btn('应用到本段').click()
+  const notes = page.getByTestId('tour-plan-notes-1')
+  await expect(notes).toHaveValue(/保留车内备注.*车内侧面/su)
+  await expect(page.getByTestId('tour-plan-camera-1')).toHaveValue('follow')
+  await expect(page.getByTestId('tour-plan-notes-0')).not.toHaveValue(/车内侧面/u)
+  await page.keyboard.press('Escape')
+  await clickAndAwait(page, page.getByTestId('tour-plan-save'), 'PUT', '/tour', 200)
+  await page.reload()
+  await page.getByTestId('narration-task-item').first().click()
+  await expect(notes).toHaveValue(/保留车内备注.*车内侧面/su)
+}
+async function pools(page: Page) {
+  await page.getByRole('radio', { name: '场景带看' }).check()
+  await page.getByTestId('tour-theme').selectOption('villa')
+  await plan(page)
+  await page.getByTestId('tour-plan-area-0').selectOption('pool_edge')
+  await page.getByTestId('tour-plan-area-1').selectOption('pool_inside')
+  const first = page.getByTestId('tour-plan-camera-0')
+  const second = page.getByTestId('tour-plan-camera-1')
+  await expect(first).toHaveValue('follow')
+  await expect(second).toHaveValue('selfie')
+  await expect(first).toBeDisabled()
+  await expect(second).toBeDisabled()
+  await page.getByRole('button', { name: '选预设', exact: true }).click()
+  const panel = page.getByTestId('jm-presets')
+  const btn = (name: string) => panel.getByRole('button', { name, exact: true })
+  await btn('机位').click()
+  await expect(btn('固定机位')).toHaveCount(0)
+  await btn('手持自拍').click()
+  await expect(btn('应用到本段')).toBeDisabled()
+  await expect(panel).toContainText('泳池边仅支持跟随他拍')
+  await panel.getByLabel('应用到分段').selectOption('1')
+  await expect(btn('应用到本段')).toBeEnabled()
+  await expect(panel).toContainText('泳池内仅支持手持自拍')
+  await page.keyboard.press('Escape')
+  await page.getByTestId('tour-plan-area-1').selectOption('pool_seated')
+  await second.selectOption('follow')
+  await expect(first).toHaveValue('follow')
+  await expect(second).toHaveValue('follow')
+}
+async function checkQuick(page: Page) {
+  await page.getByRole('button', { name: '选预设', exact: true }).click()
+  const panel = page.getByTestId('jm-presets')
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/bundles') && !r.url().includes('/media/')) requests.push(r.method())
+  })
+  const quick = panel.getByRole('button', { name: '直接选用花园' })
+  await expect(quick).toBeVisible()
+  await quick.press('Enter')
+  await expect(page.getByTestId('narration-task-scene')).toHaveValue('第1版花园')
+  const snapshot = requests.slice()
+  await pictures(page, 'quick')
+  expect(requests).toEqual(snapshot)
+  await expect(panel.getByRole('button', { name: '花园', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('narration-task-scene')).toHaveValue('第1版花园')
+}
 for (const [name, verify] of [
+  ['泳池内外跟随自拍按段约束', pools],
+  ['主保存同时保留改名和逐段路线', saveAll],
+  ['车内侧面仅作用于车内一段', checkCamera],
+  ['一键选款换宽和切主题保留选中且不重发', checkQuick],
   ['直接选用场景，单段套用服装、保存和重开不覆盖其他镜头或人物音色', checkNarration],
   ['带看仅换第二段服装、场景与自拍机位，路线保存重开不丢备注', checkTour],
 ] as const) {

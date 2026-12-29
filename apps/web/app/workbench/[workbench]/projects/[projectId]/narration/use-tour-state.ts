@@ -1,5 +1,6 @@
 'use client'
 
+import { cameraRow, fixedCamera } from './tour-camera.ts'
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
 import {
@@ -331,7 +332,13 @@ export function useTourState(options: TourStateOptions): TourEditorState {
     planRows,
     lastResult: state.lastResult,
     setPlanField: (index, field, value) => {
-      setPlanRows((previous) => setTourPlanField(previous, index, field, value))
+      setPlanRows((previous) => {
+        const next = setTourPlanField(previous, index, field, value)
+        const row = next[index]
+        if (row && (field === 'area' || field === 'camera'))
+          next[index] = cameraRow(row, fixedCamera(row.area) ?? row.camera)
+        return next
+      })
     },
     savePlan,
     optimize,

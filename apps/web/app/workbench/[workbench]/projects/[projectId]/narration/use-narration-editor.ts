@@ -2,20 +2,16 @@ import { useJmCny } from './JmMoney.tsx'
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
 import { budgetFields, formFromTask, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
-import {
-  buildEditorHandlers,
-  type EditorContext,
-  type NarrationEditorOptions,
-} from './narration-editor-actions.ts'
+import { buildEditorHandlers } from './narration-editor-actions.ts'
 import { useNarrationBudget, type NarrationBudgetState } from './use-narration-budget.ts'
 import type { NarrationPromptsState } from './use-narration-prompts.ts'
 import type { NarrationSegmentationState } from './use-narration-segmentation.ts'
-import { useEditorCore } from './use-editor-core.ts'
+import { useEditorCore, type EditorContext, type NarrationEditorOptions } from './use-editor-core.ts'
 import type { NarrationDraftController } from './use-narration-draft.ts'
 import { useReferenceState, type ReferenceEditorState } from './use-reference-state.ts'
 import { useTourState, type TourEditorState } from './use-tour-state.ts'
 
-export type { NarrationEditorOptions } from './narration-editor-actions.ts'
+export type { NarrationEditorOptions } from './use-editor-core.ts'
 
 export type NarrationEditorState = NarrationSegmentationState &
   NarrationPromptsState &
@@ -89,7 +85,7 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
     setCurrentTask: core.setCurrentTask,
     setBusy: core.setBusy,
   })
-  const contextHandlers = buildEditorHandlers(context, tour.catalog)
+  const contextHandlers = buildEditorHandlers(context, tour)
   const references = useReferenceState({
     workspaceId: options.workspaceId,
     projectId: options.projectId,

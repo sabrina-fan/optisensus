@@ -7,6 +7,7 @@ import {
   directory,
   groups,
   imageURL,
+  locked,
   sceneOf,
   type Group,
   type PresetEditor,
@@ -43,6 +44,10 @@ function SceneCamera({
     </div>
   )
 }
+function supportsCamera(editor: PresetEditor, row: BundleSummary, scene: BundleResource | undefined) {
+  if (editor.form.kind === 'tour') return row.key === 'camera-selfie' || row.key === 'camera-car-side'
+  return row.key !== 'camera-car-side' || scene?.payload.context === 'vehicle'
+}
 function matches({
   editor,
   group,
@@ -68,9 +73,7 @@ function matches({
     return { category, haystack: [caption(editor, row), data?.tags, category].join(' ') }
   }
   return directory(rows, group).filter((row) => {
-    if (group === 'jm-camera' && row.key === 'camera-car-side' && scene?.payload.context !== 'vehicle')
-      return false
-    if (group === 'jm-camera' && editor.form.kind === 'tour' && row.key !== 'camera-selfie') return false
+    if (group === 'jm-camera' && !supportsCamera(editor, row, scene)) return false
     const { category, haystack } = lookup(row)
     return (!filter || category === filter) && haystack.includes(query.trim())
   })
@@ -127,6 +130,12 @@ function Browser({ editor, group }: { editor: PresetEditor; group: Group }) {
     </>
   )
 }
+function quickApply(editor: PresetEditor, row: BundleSummary) {
+  return (
+    row.visibility === 'shared' &&
+    (editor.form.kind === 'narration' || row.kind === 'jm-tour' || row.kind === 'jm-wardrobe')
+  )
+}
 function Results({
   editor,
   view,
@@ -145,17 +154,28 @@ function Results({
     <>
       <div className={styles.grid} role="group" aria-label="预设缩略图">
         {available.map((row) => (
-          <button
-            type="button"
-            key={row.id}
-            data-preset={row.key}
-            disabled={view.busy}
-            aria-pressed={selected?.id === row.id}
-            onClick={() => void view.read(row)}
-          >
-            <img loading="lazy" alt="" src={imageURL(client, row)} />
-            {caption(editor, row)}
-          </button>
+          <div key={row.id} className={styles.tile}>
+            <button
+              type="button"
+              data-preset={row.key}
+              disabled={view.busy}
+              aria-pressed={selected?.id === row.id}
+              onClick={() => void view.read(row)}
+            >
+              <img loading="lazy" alt="" src={imageURL(client, row)} />
+              {caption(editor, row)}
+            </button>
+            {quickApply(editor, row) && (
+              <button
+                type="button"
+                aria-label={'直接选用' + caption(editor, row)}
+                disabled={view.busy || locked(editor)}
+                onClick={() => void view.read(row, true)}
+              >
+                选用
+              </button>
+            )}
+          </div>
         ))}
       </div>
       {(view.error || error) && <p role="alert">{view.error || error}</p>}

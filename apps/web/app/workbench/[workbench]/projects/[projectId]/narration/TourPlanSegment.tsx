@@ -1,5 +1,6 @@
 'use client'
 
+import { fixedCamera } from './tour-camera.ts'
 import {
   CAMERA_OPTIONS,
   CUT_POLICY_LABEL_MAP,
@@ -236,9 +237,9 @@ function LookEditFields({ index, row, catalog, disabled, onFieldChange }: Segmen
         <PlanSelect
           label="本段拍摄方式"
           testId={`tour-plan-camera-${index}`}
-          value={row.camera}
+          value={fixedCamera(row.area) ?? row.camera}
           options={ensureOption(CAMERA_OPTIONS, row.camera)}
-          disabled={disabled}
+          disabled={disabled || !!fixedCamera(row.area)}
           onChange={(value) => onFieldChange(index, 'camera', value)}
         />
       </div>

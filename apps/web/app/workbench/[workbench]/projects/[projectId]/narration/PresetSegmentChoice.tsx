@@ -1,3 +1,4 @@
+import { cameraHint } from './tour-camera.ts'
 import { useState } from 'react'
 import type { BundleResource } from '../../../../../../lib/bundles.ts'
 import { locked, tourInfo, type PresetEditor } from './jm-presets.ts'
@@ -29,8 +30,20 @@ function guidance(props: Props, position: number) {
   if (row.kind === 'jm-tour') return areaHint(props, position)
   if (row.kind === 'jm-wardrobe') return { disabled: false, hint: '替换本段服装，其他段保持原搭配。' }
   if (row.kind === 'jm-scene') return { disabled: false, hint: '追加至本段补充要求，保留路线与备注。' }
-  const restricted = editor.tour.planRows[position]?.area === 'pool_edge'
-  return { disabled: restricted, hint: restricted ? '泳池边仅支持跟随他拍。' : '本段改为手持自拍。' }
+  return cameraGuide(editor.tour.planRows[position]?.area ?? '', row.payload.mode)
+}
+function cameraGuide(area: string, mode: unknown) {
+  const reason = cameraHint(area, mode)
+  return {
+    disabled: !!reason,
+    hint:
+      reason ??
+      (area === 'pool_inside'
+        ? '泳池内仅支持手持自拍。'
+        : mode === 'car-side'
+          ? '跟随他拍，车内侧面构图写入本段补充要求。'
+          : '本段改为手持自拍。'),
+  }
 }
 
 export function SegmentChoice(props: Props) {
