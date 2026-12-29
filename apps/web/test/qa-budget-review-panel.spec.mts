@@ -99,6 +99,7 @@ const item = {
   status: 'review_required',
   reason: 'measured_usage_missing:compute_ms',
   reservationCount: 2,
+  units: ['provider_fee_micros', 'compute_ms'],
   version: 1,
 }
 function detail(settled: boolean) {
@@ -108,6 +109,14 @@ function detail(settled: boolean) {
     userId: item.userId,
     model: item.model,
     id: 'res_' + index,
+    accountId: 'account_' + index,
+    workspaceId: services.workspaceId,
+    workbench: 'ic',
+    ownerNamespace: services.namespaces.ic,
+    projectId: item.projectId,
+    reviewId: item.reviewId,
+    reviewVersion: item.version,
+    ...(index === 0 ? { feeCurrency: 'CNY' } : {}),
     unit,
     status: settled ? 'settled' : 'reserved',
     estimatedAmount: index ? 1000 : 300,
@@ -115,7 +124,19 @@ function detail(settled: boolean) {
     reversedAmount: 0,
     measuredQuantity: null,
   }))
-  return { review: { ...review, reservations }, reconciliation: { consistent: true } }
+  const accounts = reservations.map(
+    ({ accountId, workspaceId, workbench, ownerNamespace, model, userId, unit, feeCurrency }) => ({
+      id: accountId,
+      workspaceId,
+      workbench,
+      ownerNamespace,
+      model,
+      userId,
+      unit,
+      feeCurrency,
+    }),
+  )
+  return { accounts, review: { ...review, reservations }, reconciliation: { consistent: true } }
 }
 type Body = Record<string, unknown>
 type Scenario = 'settle' | 'lost' | 'conflict' | 'denied' | 'ok' | 'rejected' | 'mismatch'

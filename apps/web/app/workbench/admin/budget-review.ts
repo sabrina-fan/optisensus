@@ -1,5 +1,12 @@
 import { asRecord, readJsonRecord, type JsonRecord } from '../../../lib/identity-client.ts'
-import { reservationAmounts, feeUnit } from '../../../lib/usage-amount.ts'
+import {
+  rawQuantity,
+  reservationAmounts,
+  feeUnit,
+  usageUnit,
+  usageText,
+  type UsageAmount,
+} from '../../../lib/usage-amount.ts'
 import { parseCnyInput } from '../../../lib/cny.ts'
 
 export const decisions = {
@@ -43,7 +50,9 @@ function parseItem(value: unknown) {
   requireValid(typeof row.status === 'string' && Object.hasOwn(states, row.status))
   requireValid(typeof row.reservationCount === 'number' && row.reservationCount > 0)
   requireValid(typeof row.version === 'number' && Number.isSafeInteger(row.version))
+  requireValid(Array.isArray(row.units) && row.units.length === row.reservationCount)
   return {
+    units: row.units.map(id),
     version: row.version,
     reviewId: id(row.reviewId),
     taskId: id(row.taskId),
@@ -56,13 +65,66 @@ function parseItem(value: unknown) {
   }
 }
 export type Review = ReturnType<typeof parseItem>
-function parseReservation(value: unknown, item: Review) {
-  const row = asRecord(value)
-  requireValid(row && row.taskId === item.taskId && row.userId === item.userId && row.model === item.model)
-  requireValid(row.reviewId === undefined || row.reviewId === item.reviewId)
+function rawAmount(value: unknown) {
+  requireValid(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
+  return value
+}
+
+// 币种未登记的旧账仅有原始整数。不能从字段名推断人民币或换算汇率。
+function legacyAmounts(row: JsonRecord) {
+  return {
+    estimatedAmount: rawAmount(row.estimatedAmount),
+    settledAmount: rawAmount(row.settledAmount),
+    reversedAmount: rawAmount(row.reversedAmount),
+    measuredQuantity: row.measuredQuantity === null ? null : rawAmount(row.measuredQuantity),
+  }
+}
+function verifyAccount(row: JsonRecord, accounts: JsonRecord[], scope: Scope) {
+  const accountId = id(row.accountId)
+  const matches = accounts.filter((a) => a.id === accountId)
+  requireValid(matches.length === 1)
+  const account = matches[0]!
+  requireValid(row.workspaceId === scope.workspaceId && row.workbench === scope.workbench)
+  for (const key of [
+    'workspaceId',
+    'workbench',
+    'ownerNamespace',
+    'userId',
+    'model',
+    'unit',
+    'feeCurrency',
+  ]) {
+    requireValid(row[key] === account[key])
+  }
+  id(row.ownerNamespace)
+  if (row.unit === feeUnit) requireValid(row.feeCurrency === null || row.feeCurrency === 'CNY')
+  else requireValid(row.feeCurrency === undefined)
+}
+function checkedAmounts(row: JsonRecord, legacy: boolean) {
   const amounts = reservationAmounts(row)
   requireValid(amounts)
-  return { id: id(row.id), unit: id(row.unit), status: id(row.status), ...amounts }
+  if (legacy) return legacyAmounts(row)
+  for (const value of Object.values(amounts)) {
+    if (value !== null) rawAmount(Number(rawQuantity(value)))
+  }
+  return amounts
+}
+
+function parseReservation(value: unknown, item: Review, accounts: JsonRecord[], scope: Scope) {
+  const row = asRecord(value)
+  requireValid(row && row.taskId === item.taskId && row.userId === item.userId && row.model === item.model)
+  requireValid(
+    row.reviewId === item.reviewId && row.projectId === item.projectId && row.reviewVersion === item.version,
+  )
+  verifyAccount(row, accounts, scope)
+  const legacy = row.unit === feeUnit && row.feeCurrency === null
+  return {
+    id: id(row.id),
+    unit: id(row.unit),
+    status: id(row.status),
+    legacy,
+    ...checkedAmounts(row, legacy),
+  }
 }
 
 function path(scope: Scope) {
@@ -115,6 +177,19 @@ export async function listReviews(scope: Scope, all: boolean, signal: AbortSigna
 }
 export type Queue = Awaited<ReturnType<typeof listReviews>>
 
+function checkedRows(values: unknown, accounts: unknown, item: Review, scope: Scope) {
+  requireValid(Array.isArray(accounts) && Array.isArray(values) && values.length === item.count)
+  const owners = accounts.map((value) => {
+    const account = asRecord(value)
+    requireValid(account)
+    return account
+  })
+  const rows = values.map((r) => parseReservation(r, item, owners, scope))
+  requireValid(new Set(rows.map((r) => r.id)).size === rows.length)
+  requireValid(new Set(rows.map((r) => r.unit)).size === rows.length)
+  requireValid(rows.every((row) => item.units.includes(row.unit)))
+  return rows
+}
 export async function getReview(scope: Scope, item: Review, signal: AbortSignal) {
   const data = await request(
     path(scope) +
@@ -130,18 +205,31 @@ export async function getReview(scope: Scope, item: Review, signal: AbortSignal)
   )
   if (row.version !== item.version || row.status !== item.status || row.reason !== item.reason)
     throw new ReviewError('conflict')
-  requireValid(Array.isArray(row.reservations) && row.reservations.length === item.count)
-  const rows = row.reservations.map((r) => parseReservation(r, item))
-  requireValid(new Set(rows.map((r) => r.id)).size === rows.length)
+  requireValid(row.taskId === item.taskId && row.model === item.model)
+  const rows = checkedRows(row.reservations, data.accounts, item, scope)
   return { ...item, rows, consistent: asRecord(data.reconciliation)?.consistent === true }
 }
 export type Detail = Awaited<ReturnType<typeof getReview>>
 
+type ReviewLine = Detail['rows'][number]
+
+export function lineUnit(row: ReviewLine) {
+  return row.legacy ? '供应商费用（币种未知，原始单位 provider_fee_micros）' : usageUnit(row.unit)
+}
+export function lineText(row: ReviewLine, value: UsageAmount) {
+  if (value === null) return '未知'
+  return row.legacy && typeof value === 'number' ? String(value) : usageText(row.unit, value)
+}
+export function inYuan(row: ReviewLine) {
+  return row.unit === feeUnit && !row.legacy
+}
+
 function approval(row: Detail['rows'][number], raw: string, reverse: boolean) {
   const reservationId = row.id
-  if (row.unit === feeUnit) {
+  if (inYuan(row)) {
     const amountCny = parseCnyInput(raw)
     if (!amountCny || (reverse && amountCny.amount === '0.000000')) return
+    if (BigInt(amountCny.amount.replace('.', '')) > BigInt(Number.MAX_SAFE_INTEGER)) return
     return { reservationId, amountCny }
   }
   const amount = Number(raw)

@@ -1,6 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { usageText, usageUnit, feeUnit } from '../../../lib/usage-amount.ts'
-import { decisions, prepare, type Decision, type Detail, type Intent } from './budget-review.ts'
+import {
+  lineUnit,
+  lineText,
+  inYuan,
+  decisions,
+  prepare,
+  type Decision,
+  type Detail,
+  type Intent,
+} from './budget-review.ts'
 import styles from '../settings/models/SettingsPrimitives.module.css'
 import local from './BudgetReview.module.css'
 
@@ -25,14 +33,14 @@ function AmountFields({ detail, action }: { detail: Detail; action: Decision }) 
     <div className={local.columns}>
       {detail.rows.map((row) => (
         <label className={styles.field} key={row.id}>
-          {action === 'settle' ? '批准实扣' : '冲正数量'} · {usageUnit(row.unit)}
+          {action === 'settle' ? '批准实扣' : '冲正数量'} · {lineUnit(row)}
           <input
             className={styles.input}
             name={row.id}
             autoComplete="off"
-            inputMode={row.unit === feeUnit ? 'decimal' : 'numeric'}
+            inputMode={inYuan(row) ? 'decimal' : 'numeric'}
             required={action === 'settle'}
-            placeholder={row.unit === feeUnit ? '人民币元，最多六位小数' : '整数'}
+            placeholder={inYuan(row) ? '人民币元，最多六位小数' : '整数'}
           />
         </label>
       ))}
@@ -64,7 +72,7 @@ function Confirmation({
         const row = detail.rows.find((r) => r.id === entry.reservationId)!
         return (
           <div key={entry.reservationId}>
-            {usageUnit(row.unit)} · {usageText(row.unit, entry.amountCny ?? entry.amount)}
+            {lineUnit(row)} · {lineText(row, entry.amountCny ?? entry.amount)}
           </div>
         )
       })}
@@ -84,6 +92,8 @@ function Confirmation({
   )
 }
 
+const invalidInput =
+  '请填写原因和依据，检查单位和范围。人民币最多六位小数，原始数量须为安全整数，冲正至少填写一项正数。'
 export function BudgetReviewForm(props: Props) {
   const { detail, entitlementId } = props
   const [action, setAction] = useState<Decision>()
@@ -129,7 +139,7 @@ export function BudgetReviewForm(props: Props) {
         </label>
       </div>
       <div className={styles.metaText}>请填写可追溯的记录编号或说明，不要填写密钥、凭据或签名链接。</div>
-      {error && <div role="alert">请填写原因和依据，核对各单位的数量。冲正至少填写一项正数。</div>}
+      {error && <div role="alert">{invalidInput}</div>}
       <div className={styles.actions}>
         <button type="submit" className={styles.primaryButton}>
           核对提交内容
