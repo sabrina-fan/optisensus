@@ -1,4 +1,5 @@
 .page {
+  --workspace-rail: clamp(280px, 29%, 350px);
   max-width: 1240px;
   margin: 0 auto;
   padding: 24px 16px 56px;
@@ -149,19 +150,6 @@
   color: var(--os-color-warning);
   background: var(--os-color-warning-bg);
   border: 1px solid var(--os-color-warning-border);
-}
-
-.layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 350px) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-@media (max-width: 920px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .sidebar,

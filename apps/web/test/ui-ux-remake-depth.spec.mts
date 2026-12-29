@@ -111,6 +111,7 @@ test('参考片可由键盘选择，画布深度项目标签在明暗主题中�
     await (await picker).setFiles({ name: '雨夜.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(96) })
     await expect(page.getByTestId('remake-import-button')).toBeEnabled()
     await expect(file).toHaveAccessibleDescription('雨夜.mp4')
+    await preserveSelection(page)
     await navigate(page)
     await openCanvasWorkbench(page, runtime, canvas.id)
     await inspect(page, 'canvas')
@@ -220,4 +221,30 @@ async function recover(page: Page, panel: Locator, failedId: string) {
   await panel.locator('[data-testid="depth-job-item"][data-job-id="' + failedId + '"]').click()
   await expect(panel.getByTestId('depth-job-outcome')).toBeVisible()
   await expect(panel.getByTestId('depth-result')).toHaveCount(0)
+}
+
+async function preserveSelection(page: Page) {
+  const tools = page.getByRole('region', { name: '参考片导入与选择' })
+  const results = page.getByRole('region', { name: '复刻与处理结果' })
+  await expect(tools).toBeVisible()
+  const file = tools.getByTestId('remake-file-input')
+  const title = results.getByTestId('replica-name-input')
+  await title.fill('未提交的分镜')
+  const requests: string[] = []
+  page.on('request', record)
+  function record(request: import('@playwright/test').Request) {
+    if (request.url().includes('/api/')) requests.push(request.url())
+  }
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(title).toBeFocused()
+    await expect(title).toHaveValue('未提交的分镜')
+    await expect(file).toHaveAccessibleDescription('雨夜.mp4')
+    const left = (await tools.boundingBox())!
+    const main = (await results.boundingBox())!
+    if (width === 1440) expect(left.x + left.width).toBeLessThanOrEqual(main.x)
+    else expect(left.y + left.height).toBeLessThanOrEqual(main.y)
+  }
+  page.off('request', record)
+  expect(requests).toEqual([])
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
 import type { RemakeWorkspaceOption } from '../../../lib/remake-types.ts'
 import { ProjectImport } from './ui-ux-remake-import.tsx'
 import { RemakeHeader, RemakeToolbar } from './RemakeToolbar.tsx'
@@ -28,30 +29,37 @@ export function RemakeWorkspace({
       data-workspace-id={workspaceId}
       data-can-write={String(state.canWrite)}
     >
-      <RemakeHeader />
-      <ProjectImport workspaceId={workspaceId} />
-      <RemakeToolbar
-        workspaces={workspaces}
-        workspaceId={workspaceId}
-        onWorkspaceChange={onWorkspaceChange}
-        projects={state.projects}
-        projectId={state.projectId}
-        onProjectChange={state.setProjectId}
-        projectsLoading={state.projectsLoading}
-        canWrite={state.canWrite}
-        activeWorkspace={state.activeWorkspace}
-        busy={state.busy}
-        onRefresh={() => void state.handleRefresh()}
-      />
-      <RemakeWorkspaceNotices
-        projectsLoading={state.projectsLoading}
-        projectsError={state.projectsError}
-        projectCount={state.projects.length}
-      />
-      <div className={styles.layout}>
-        <RemakeWorkspaceSidebar state={state} />
+      <WorkspaceLayout
+        variant="editor"
+        label="复刻与处理结果"
+        toolbar={
+          <>
+            <RemakeHeader />
+            <ProjectImport workspaceId={workspaceId} />
+            <RemakeToolbar
+              workspaces={workspaces}
+              workspaceId={workspaceId}
+              onWorkspaceChange={onWorkspaceChange}
+              projects={state.projects}
+              projectId={state.projectId}
+              onProjectChange={state.setProjectId}
+              projectsLoading={state.projectsLoading}
+              canWrite={state.canWrite}
+              activeWorkspace={state.activeWorkspace}
+              busy={state.busy}
+              onRefresh={() => void state.handleRefresh()}
+            />
+            <RemakeWorkspaceNotices
+              projectsLoading={state.projectsLoading}
+              projectsError={state.projectsError}
+              projectCount={state.projects.length}
+            />
+          </>
+        }
+        tools={{ label: '参考片导入与选择', children: <RemakeWorkspaceSidebar state={state} /> }}
+      >
         <RemakeWorkspaceMain state={state} workspaceId={workspaceId} />
-      </div>
+      </WorkspaceLayout>
     </main>
   )
 }
