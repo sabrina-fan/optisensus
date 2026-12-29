@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { FIXTURES } from './document.ts'
 import { PanelHeader, PanelHint } from './PanelChrome.tsx'
 import { formatSeconds } from './timing.ts'
@@ -49,6 +49,20 @@ function seekTimeFromClick(rect: DOMRect, clientX: number, duration: number): nu
   return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * duration
 }
 
+function seekTimeFromKey(
+  key: string,
+  shiftKey: boolean,
+  currentTime: number,
+  duration: number,
+): number | null {
+  const step = shiftKey ? 0.5 : 0.1
+  if (key === 'ArrowRight' || key === 'ArrowUp') return Math.min(duration, currentTime + step)
+  if (key === 'ArrowLeft' || key === 'ArrowDown') return Math.max(0, currentTime - step)
+  if (key === 'Home') return 0
+  if (key === 'End') return duration
+  return null
+}
+
 function toggleAudioElement(audio: HTMLAudioElement, onError: (message: string) => void): void {
   if (!audio.paused) {
     audio.pause()
@@ -57,6 +71,30 @@ function toggleAudioElement(audio: HTMLAudioElement, onError: (message: string) 
   void audio.play().catch((error: unknown) => {
     onError(`播放失败：${error instanceof Error ? error.message : String(error)}`)
   })
+}
+
+function useWaveformSeek(
+  audioRef: RefObject<HTMLAudioElement | null>,
+  duration: number,
+  currentTime: number,
+  setCurrentTime: (time: number) => void,
+) {
+  const seekTo = (time: number): void => {
+    const audio = audioRef.current
+    if (audio) audio.currentTime = time
+    setCurrentTime(time)
+  }
+  const handleSeek = (event: MouseEvent<HTMLDivElement>): void => {
+    seekTo(seekTimeFromClick(event.currentTarget.getBoundingClientRect(), event.clientX, duration))
+  }
+  const handleSeekKey = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (duration <= 0) return
+    const next = seekTimeFromKey(event.key, event.shiftKey, currentTime, duration)
+    if (next === null) return
+    event.preventDefault()
+    seekTo(next)
+  }
+  return { handleSeek, handleSeekKey }
 }
 
 function useWaveformPanelState() {
@@ -78,14 +116,7 @@ function useWaveformPanelState() {
     setPlaying(false)
   }, [source])
 
-  const seekTo = (time: number): void => {
-    const audio = audioRef.current
-    if (audio) audio.currentTime = time
-    setCurrentTime(time)
-  }
-  const handleSeek = (event: MouseEvent<HTMLDivElement>): void => {
-    seekTo(seekTimeFromClick(event.currentTarget.getBoundingClientRect(), event.clientX, duration))
-  }
+  const { handleSeek, handleSeekKey } = useWaveformSeek(audioRef, duration, currentTime, setCurrentTime)
   const handleToggle = (): void => {
     const audio = audioRef.current
     if (audio) toggleAudioElement(audio, setMessage)
@@ -112,6 +143,7 @@ function useWaveformPanelState() {
     message,
     audioRef,
     handleSeek,
+    handleSeekKey,
     handleToggle,
     handleSwitch,
   }
@@ -120,10 +152,25 @@ function useWaveformPanelState() {
 function WaveformView(props: {
   peaks: readonly number[] | null
   progressPct: number
+  currentTime: number
+  duration: number
   onSeek: (event: MouseEvent<HTMLDivElement>) => void
+  onSeekKey: (event: KeyboardEvent<HTMLDivElement>) => void
 }) {
   return (
-    <div className={styles.waveformWrap} data-testid="waveform-canvas" onClick={props.onSeek}>
+    <div
+      className={styles.waveformWrap}
+      data-testid="waveform-canvas"
+      role="slider"
+      tabIndex={0}
+      aria-label="音频波形播放位置"
+      aria-valuemin={0}
+      aria-valuemax={Number(props.duration.toFixed(2))}
+      aria-valuenow={Number(props.currentTime.toFixed(2))}
+      aria-valuetext={`${formatSeconds(props.currentTime)} / ${formatSeconds(props.duration)}`}
+      onClick={props.onSeek}
+      onKeyDown={props.onSeekKey}
+    >
       <WaveformCanvas peaks={props.peaks} progressPct={props.progressPct} className={styles.waveformCanvas} />
     </div>
   )
@@ -213,6 +260,27 @@ function WaveformAudioElement(props: {
   )
 }
 
+type WaveformPanelState = ReturnType<typeof useWaveformPanelState>
+
+function WaveformHeader({ panel }: { panel: WaveformPanelState }) {
+  return (
+    <>
+      <PanelHeader
+        title="音频波形"
+        meta={
+          <>
+            当前：{panel.active.label} ·{' '}
+            <span data-testid="waveform-duration">{formatSeconds(panel.duration)}</span>
+          </>
+        }
+      />
+      <PanelHint>
+        浏览器本地解码合成音频，按采样峰值绘制 64 条波形柱；点击波形跳转播放位置，切换音源时立即清空旧峰值。
+      </PanelHint>
+    </>
+  )
+}
+
 export function WaveformPanel() {
   const panel = useWaveformPanelState()
   const barCount = panel.peaks?.length ?? 0
@@ -225,19 +293,15 @@ export function WaveformPanel() {
       data-peaks-checksum={panel.signature}
       data-current-time={panel.currentTime.toFixed(3)}
     >
-      <PanelHeader
-        title="2. 音频波形（合成 WAV）"
-        meta={
-          <>
-            当前：{panel.active.label} ·{' '}
-            <span data-testid="waveform-duration">{formatSeconds(panel.duration)}</span>
-          </>
-        }
+      <WaveformHeader panel={panel} />
+      <WaveformView
+        peaks={panel.peaks}
+        progressPct={panel.progressPct}
+        currentTime={panel.currentTime}
+        duration={panel.duration}
+        onSeek={panel.handleSeek}
+        onSeekKey={panel.handleSeekKey}
       />
-      <PanelHint>
-        浏览器本地解码合成音频，按采样峰值绘制 64 条波形柱；点击波形跳转播放位置，切换音源时立即清空旧峰值。
-      </PanelHint>
-      <WaveformView peaks={panel.peaks} progressPct={panel.progressPct} onSeek={panel.handleSeek} />
       <WaveformToolbar
         playing={panel.playing}
         ready={panel.waveform.status === 'ready'}

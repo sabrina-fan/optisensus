@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Page } from '@playwright/test'
-import { attr, dragBy, text, waitAttr, waitText } from './support/ic-003-media-lab-harness.mts'
+import { attr, dragBy, switchMode, text, waitAttr, waitText } from './support/ic-003-media-lab-harness.mts'
 import { installMediaLab } from './support/ic-003-media-lab-runner.mts'
 
 const activeHarness = installMediaLab()
@@ -114,7 +114,7 @@ async function verifyVideoFramesAndConfirm(page: Page): Promise<void> {
   assert.match(trimmedText, /原始视频 video-1 与 media:video:cfr30 保留/)
   assert.equal(await page.getByTestId('graph-node-video-trim-1').count(), 1)
   assert.equal(await page.getByTestId('graph-edge-edge-video-trim-1').count(), 1)
-  await page.getByTestId('graph-media-video:trim-1').waitFor()
+  await page.getByTestId('graph-media-video:trim-1').waitFor({ state: 'attached' })
   const trimNode = await text(page, 'graph-node-video-trim-1')
   assert.match(trimNode, /模拟裁剪/)
   assert.match(trimNode, /来源:video:cfr30/)
@@ -127,6 +127,7 @@ async function verifyVideoFramesAndConfirm(page: Page): Promise<void> {
 }
 
 async function verifyTiming(page: Page): Promise<void> {
+  await switchMode(page, 'timing')
   assert.equal(await attr(page, 'timing-panel', 'start'), '0.50')
   assert.equal(await attr(page, 'timing-panel', 'end'), '1.50')
   assert.equal(await attr(page, 'timing-frame-range', 'first'), '15')
@@ -154,13 +155,16 @@ test('视频裁剪、CFR30 逐帧核对、共享时间轴与音画偏移（本�
   const active = activeHarness()
   const { context, page, blocked } = await active.openPage()
   try {
+    await switchMode(page, 'video')
     await verifyVideoSelection(page)
     await verifyVideoPlayback(page)
     await verifyVideoFramesAndConfirm(page)
     await verifyTiming(page)
+    await switchMode(page, 'video')
     await page.getByTestId('video-panel').screenshot({
       path: active.screenshotPath('video-trim.png'),
     })
+    await switchMode(page, 'timing')
     await page.getByTestId('timing-panel').screenshot({
       path: active.screenshotPath('timing.png'),
     })
@@ -168,14 +172,18 @@ test('视频裁剪、CFR30 逐帧核对、共享时间轴与音画偏移（本�
       path: active.screenshotPath('media-lab-full.png'),
       fullPage: true,
     })
+    await switchMode(page, 'video')
     await page.getByTestId('video-trim-cancel').click()
     await waitText(page, 'video-status', '已重置选区')
     assert.equal(await page.getByTestId('graph-node-video-trim-1').count(), 1)
     assert.equal(await page.getByTestId('video-trim-confirm').isDisabled(), true)
+    await switchMode(page, 'graph')
     await page.getByTestId('graph-delete-video-trim-1').click()
     await waitAttr(page, 'graph-delete-result', 'state', 'ok')
     assert.equal(await page.getByTestId('video-trim-confirm').isEnabled(), true)
+    await switchMode(page, 'video')
     await page.getByTestId('video-trim-confirm').click()
+    await switchMode(page, 'graph')
     await page.getByTestId('graph-node-video-trim-1').waitFor({ timeout: 5000 })
     await page.reload()
     await page.getByTestId('graph-node-video-trim-1').waitFor({ timeout: 5000 })

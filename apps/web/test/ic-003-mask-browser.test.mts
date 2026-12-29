@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Locator, Page } from '@playwright/test'
-import { attr, waitAttr, waitText } from './support/ic-003-media-lab-harness.mts'
+import { attr, switchMode, waitAttr, waitText } from './support/ic-003-media-lab-harness.mts'
 import { installMediaLab } from './support/ic-003-media-lab-runner.mts'
 
 const activeHarness = installMediaLab()
@@ -164,6 +164,7 @@ test('蒙版：缩放绘制按原图像素、撤销擦除、读取像素、合�
   const active = activeHarness()
   const { context, page, blocked } = await active.openPage()
   try {
+    await switchMode(page, 'mask')
     const { paintedCount, maskPixel } = await verifyZoomAndPaint(page)
     await verifyComposite(page, maskPixel)
     await verifyUndoRedoAndErase(page, paintedCount)

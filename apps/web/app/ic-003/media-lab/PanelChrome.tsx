@@ -13,5 +13,10 @@ export function PanelHeader(props: { title: string; meta?: ReactNode }) {
 }
 
 export function PanelHint(props: { children: ReactNode }) {
-  return <p className={styles.hint}>{props.children}</p>
+  return (
+    <details className={styles.help}>
+      <summary>操作与规则</summary>
+      <p className={styles.hint}>{props.children}</p>
+    </details>
+  )
 }

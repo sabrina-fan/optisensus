@@ -9,7 +9,7 @@ import type { VerifyFeedback, VideoFeedback } from './use-video-trim.ts'
 import { safeVideoFrameSummary } from './video-trim-runtime.ts'
 import styles from './MediaLab.module.css'
 
-function VideoPreview(props: {
+export function VideoPreview(props: {
   videoRef: RefObject<HTMLVideoElement | null>
   ready: boolean
   duration: number
@@ -24,7 +24,7 @@ function VideoPreview(props: {
     if (video.readyState >= 2) props.onReady()
   }, [])
   return (
-    <div className={styles.row}>
+    <div className={styles.videoStage}>
       <video
         ref={props.videoRef}
         className={styles.videoPreview}
@@ -45,6 +45,25 @@ function VideoPreview(props: {
         {props.duration > 0 ? `${props.duration.toFixed(3)} s` : '--'}
       </span>
     </div>
+  )
+}
+
+export function VideoHeader(props: { duration: number }) {
+  return (
+    <>
+      <PanelHeader
+        title="视频裁剪"
+        meta={
+          <span data-testid="video-panel-duration">
+            {props.duration > 0 ? `${props.duration.toFixed(3)} s` : '等待元数据'}
+          </span>
+        }
+      />
+      <PanelHint>
+        拖动选区把手或输入精确时间；播放从选区起点开始并在终点停止。逐帧核对会真实解码合成视频中 15–44
+        帧的标记像素；确认裁剪仅在本机创建模拟元数据的派生节点，不重新编码视频、不访问外网。
+      </PanelHint>
+    </>
   )
 }
 
@@ -91,7 +110,7 @@ export function VideoInputs(props: {
   onEndChange: (value: string) => void
 }) {
   return (
-    <div className={styles.row}>
+    <div className={`${styles.row} ${styles.inputRow}`}>
       <label className={styles.field}>
         <span>开始（秒）</span>
         <input
@@ -136,10 +155,10 @@ export function VideoActions(props: {
   onCancel: () => void
 }) {
   return (
-    <div className={styles.row}>
+    <div className={`${styles.row} ${styles.actionRow}`}>
       <button
         type="button"
-        className={styles.primaryButton}
+        className={styles.button}
         data-testid="video-play"
         disabled={!props.ready}
         onClick={props.onPlay}
@@ -208,7 +227,7 @@ export function VideoFeedback(props: {
   return (
     <>
       <p
-        className={styles.mono}
+        className={`${styles.mono} ${styles.resultInfo}`}
         data-testid="video-trim-output-info"
         data-first={info.first}
         data-last={info.last}
@@ -230,44 +249,10 @@ export function VideoFeedback(props: {
       <p className={styles.status} data-testid="video-status" data-state={props.status.state}>
         {props.status.text}
       </p>
-      <p className={styles.muted} data-testid="video-original-note">
+      <p className={`${styles.muted} ${styles.noteText}`} data-testid="video-original-note">
         原始视频节点 video-1 与 media:video:cfr30 不会被修改；裁剪输出为 CFR30
         帧区间本机模拟元数据，不重新编码媒体文件。
       </p>
-    </>
-  )
-}
-
-export function VideoTrimIntro(props: {
-  videoRef: RefObject<HTMLVideoElement | null>
-  ready: boolean
-  duration: number
-  onDuration: (duration: number) => void
-  onReady: () => void
-  onEnded: () => void
-}) {
-  return (
-    <>
-      <PanelHeader
-        title="5. 视频裁剪与 CFR30 帧区间（本机模拟）"
-        meta={
-          <span data-testid="video-panel-duration">
-            {props.duration > 0 ? `${props.duration.toFixed(3)} s` : '等待元数据'}
-          </span>
-        }
-      />
-      <PanelHint>
-        拖动选区把手或输入精确时间；播放从选区起点开始并在终点停止。逐帧核对会真实解码合成视频中 15–44
-        帧的标记像素；确认裁剪仅在本机创建模拟元数据的派生节点，不重新编码视频、不访问外网。
-      </PanelHint>
-      <VideoPreview
-        videoRef={props.videoRef}
-        ready={props.ready}
-        duration={props.duration}
-        onDuration={props.onDuration}
-        onReady={props.onReady}
-        onEnded={props.onEnded}
-      />
     </>
   )
 }

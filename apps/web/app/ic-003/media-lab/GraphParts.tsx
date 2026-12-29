@@ -42,7 +42,7 @@ export function GraphConnectionForm(props: {
   onConnect: () => void
 }) {
   return (
-    <>
+    <div className={styles.connectBar}>
       <div className={styles.row}>
         <PortSelect
           label="起点输出"
@@ -72,7 +72,7 @@ export function GraphConnectionForm(props: {
       <p className={styles.status} data-testid="graph-connect-message" data-state={props.feedback.state}>
         {props.feedback.text}
       </p>
-    </>
+    </div>
   )
 }
 
@@ -124,7 +124,7 @@ export function GraphNodeList(props: {
 }) {
   return (
     <div>
-      <h3 className={styles.muted}>节点</h3>
+      <h3 className={styles.listHeading}>节点</h3>
       <ul className={styles.cardList}>
         {props.document.nodes.map((node) => (
           <NodeCard
@@ -167,7 +167,7 @@ function EdgeCard({ edge, onDisconnect }: { edge: LabEdge; onDisconnect: (id: st
 export function GraphEdgeMediaLists(props: { document: LabDocument; onDisconnect: (id: string) => void }) {
   return (
     <div>
-      <h3 className={styles.muted}>连线</h3>
+      <h3 className={styles.listHeading}>连线</h3>
       <ul className={styles.cardList}>
         {props.document.edges.length === 0 ? (
           <li className={styles.muted}>暂无连线</li>
@@ -177,7 +177,7 @@ export function GraphEdgeMediaLists(props: { document: LabDocument; onDisconnect
           ))
         )}
       </ul>
-      <h3 className={styles.muted}>媒体引用</h3>
+      <h3 className={styles.listHeading}>媒体引用</h3>
       <ul className={styles.cardList}>
         {props.document.media.map((entry) => (
           <li key={entry.storageKey} className={styles.card} data-testid={`graph-media-${entry.storageKey}`}>

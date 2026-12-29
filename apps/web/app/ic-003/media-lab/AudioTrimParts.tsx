@@ -65,7 +65,7 @@ function AudioTrimInputs(props: {
   onEndChange: (value: string) => void
 }) {
   return (
-    <div className={styles.row}>
+    <div className={`${styles.row} ${styles.inputRow}`}>
       <label className={styles.field}>
         <span>开始（秒）</span>
         <input
@@ -109,10 +109,10 @@ function AudioTrimActions(props: {
   onCancel: () => void
 }) {
   return (
-    <div className={styles.row}>
+    <div className={`${styles.row} ${styles.actionRow}`}>
       <button
         type="button"
-        className={styles.primaryButton}
+        className={styles.button}
         data-testid="audio-play"
         disabled={props.disabled}
         onClick={props.onPlay}
@@ -169,15 +169,15 @@ function AudioTrimOutputInfo(props: { output: AudioTrimOutputState }) {
 export function AudioTrimFeedback(props: { output: AudioTrimOutputState | null; status: PanelFeedback }) {
   return (
     <>
+      <p className={styles.status} data-testid="audio-trim-status" data-state={props.status.state}>
+        {props.status.text}
+      </p>
       {props.output === null ? null : (
         <div className={styles.outputBox} data-testid="audio-trim-output-box">
           <strong>本机裁剪输出</strong>
           <AudioTrimOutputInfo output={props.output} />
         </div>
       )}
-      <p className={styles.status} data-testid="audio-trim-status" data-state={props.status.state}>
-        {props.status.text}
-      </p>
     </>
   )
 }
