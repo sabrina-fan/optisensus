@@ -3,8 +3,8 @@ import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import { confirmChange, getChange, listChanges, rejectChange, undoChange } from './assistant-api.ts'
 import type { AssistantChange, AssistantChangeDetail } from './assistant-types.ts'
 
-export type ChangeNotice = { state: 'ok' | 'error'; message: string } | null
-export type ChangeAction = 'confirm' | 'reject' | 'undo'
+type ChangeNotice = { state: 'ok' | 'error'; message: string } | null
+type ChangeAction = 'confirm' | 'reject' | 'undo'
 
 type ActionContext = {
   workspaceId: string

@@ -37,8 +37,9 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-function requestInit(method: string, body: unknown): RequestInit {
+function requestInit(method: string, body: unknown, signal?: AbortSignal): RequestInit {
   const hasBody = body !== undefined
+  const timeout = AbortSignal.timeout(70_000)
   return {
     method,
     headers: {
@@ -48,7 +49,7 @@ function requestInit(method: string, body: unknown): RequestInit {
     ...(hasBody ? { body: JSON.stringify(body) } : {}),
     cache: 'no-store',
     credentials: 'same-origin',
-    signal: AbortSignal.timeout(70_000),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   }
 }
 
@@ -63,10 +64,11 @@ async function send<T>(
   method: string,
   body: unknown,
   pick: AssistantParser<T>,
+  signal?: AbortSignal,
 ): Promise<AssistantResult<T>> {
   let response: Response
   try {
-    response = await fetch(path, requestInit(method, body))
+    response = await fetch(path, requestInit(method, body, signal))
   } catch {
     return failure(0, 'ASSISTANT_UNAVAILABLE', '业务服务暂不可用，请稍后重试')
   }
@@ -146,12 +148,14 @@ export async function loadTextCapabilities(workspaceId: string): Promise<Assista
 export function listGrants(
   workspaceId: string,
   canvasId: string,
+  signal?: AbortSignal,
 ): Promise<AssistantResult<AssistantGrant[]>> {
   return send(
     assistantPath(workspaceId, canvasId, '/grants'),
     'GET',
     undefined,
     parseList('grants', parseGrant),
+    signal,
   )
 }
 
@@ -159,13 +163,20 @@ export function createGrant(
   workspaceId: string,
   canvasId: string,
   input: { allowedTools: string[]; allowedNodeIds: string[]; videoAnalysisVersion?: number },
+  signal?: AbortSignal,
 ): Promise<AssistantResult<{ grant: AssistantGrant; token: string | null }>> {
-  return send(assistantPath(workspaceId, canvasId, '/grants'), 'POST', input, (record) => {
-    const grant = parseGrant(record.grant)
-    if (grant && mediaGrant(grant.allowedTools)) return { grant, token: null }
-    const token = text(record.token)
-    return grant && token ? { grant, token } : undefined
-  })
+  return send(
+    assistantPath(workspaceId, canvasId, '/grants'),
+    'POST',
+    input,
+    (record) => {
+      const grant = parseGrant(record.grant)
+      if (grant && mediaGrant(grant.allowedTools)) return { grant, token: null }
+      const token = text(record.token)
+      return grant && token ? { grant, token } : undefined
+    },
+    signal,
+  )
 }
 
 export function revokeGrant(
@@ -173,12 +184,14 @@ export function revokeGrant(
   canvasId: string,
   grantId: string,
   expectedRevision: number,
+  signal?: AbortSignal,
 ): Promise<AssistantResult<AssistantGrant>> {
   return send(
     assistantPath(workspaceId, canvasId, `/grants/${encodeURIComponent(grantId)}/revoke`),
     'POST',
     { expectedRevision },
     (record) => parseGrant(record.grant),
+    signal,
   )
 }
 
@@ -204,19 +217,22 @@ export function runAssistant(
   workspaceId: string,
   canvasId: string,
   input: RunAssistantInput,
+  signal?: AbortSignal,
 ): Promise<AssistantResult<AssistantRunResponse>> {
-  return send(assistantPath(workspaceId, canvasId, '/run'), 'POST', input, parseRunResponse)
+  return send(assistantPath(workspaceId, canvasId, '/run'), 'POST', input, parseRunResponse, signal)
 }
 
 export function listChanges(
   workspaceId: string,
   canvasId: string,
+  signal?: AbortSignal,
 ): Promise<AssistantResult<AssistantChange[]>> {
   return send(
     assistantPath(workspaceId, canvasId, '/changes'),
     'GET',
     undefined,
     parseList('changes', parseChangeRecord),
+    signal,
   )
 }
 
@@ -224,12 +240,14 @@ export function getChange(
   workspaceId: string,
   canvasId: string,
   changeId: string,
+  signal?: AbortSignal,
 ): Promise<AssistantResult<AssistantChangeDetail>> {
   return send(
     assistantPath(workspaceId, canvasId, `/changes/${encodeURIComponent(changeId)}`),
     'GET',
     undefined,
     (record) => parseChangeDetail(record.change),
+    signal,
   )
 }
 
@@ -238,6 +256,7 @@ export function confirmChange(
   canvasId: string,
   changeId: string,
   adoptSuggestedTitle = false,
+  signal?: AbortSignal,
 ): Promise<AssistantResult<{ change: AssistantChange; canvas: CanvasProject }>> {
   return send(
     assistantPath(workspaceId, canvasId, `/changes/${encodeURIComponent(changeId)}/confirm`),
@@ -248,6 +267,7 @@ export function confirmChange(
       const canvas = parseCanvas(record.canvas)
       return change && canvas ? { change, canvas } : undefined
     },
+    signal,
   )
 }
 
@@ -255,12 +275,14 @@ export function rejectChange(
   workspaceId: string,
   canvasId: string,
   changeId: string,
+  signal?: AbortSignal,
 ): Promise<AssistantResult<AssistantChange>> {
   return send(
     assistantPath(workspaceId, canvasId, `/changes/${encodeURIComponent(changeId)}/reject`),
     'POST',
     {},
     (record) => parseChangeRecord(record.change),
+    signal,
   )
 }
 
@@ -268,6 +290,7 @@ export function undoChange(
   workspaceId: string,
   canvasId: string,
   changeId: string,
+  signal?: AbortSignal,
 ): Promise<AssistantResult<{ change: AssistantChange; canvas: CanvasProject }>> {
   return send(
     assistantPath(workspaceId, canvasId, `/changes/${encodeURIComponent(changeId)}/undo`),
@@ -278,15 +301,21 @@ export function undoChange(
       const canvas = parseCanvas(record.canvas)
       return change && canvas ? { change, canvas } : undefined
     },
+    signal,
   )
 }
 
-export function listAudit(workspaceId: string, canvasId: string): Promise<AssistantResult<AssistantAudit[]>> {
+export function listAudit(
+  workspaceId: string,
+  canvasId: string,
+  signal?: AbortSignal,
+): Promise<AssistantResult<AssistantAudit[]>> {
   return send(
     assistantPath(workspaceId, canvasId, '/audit'),
     'GET',
     undefined,
     parseList('audit', parseAudit),
+    signal,
   )
 }
 
@@ -295,12 +324,19 @@ export function mediaCommand(
   canvasId: string,
   action: 'confirm' | 'reject' | 'history',
   body: JsonRecord,
+  signal?: AbortSignal,
 ) {
-  return send(assistantPath(workspaceId, canvasId, '/media/' + action), 'POST', body, (record) => record)
+  return send(
+    assistantPath(workspaceId, canvasId, '/media/' + action),
+    'POST',
+    body,
+    (record) => record,
+    signal,
+  )
 }
 
-export function readDialog(workspaceId: string, canvasId: string, body: JsonRecord) {
-  return send(assistantPath(workspaceId, canvasId, '/history'), 'POST', body, (record) => record)
+export function readDialog(workspaceId: string, canvasId: string, body: JsonRecord, signal?: AbortSignal) {
+  return send(assistantPath(workspaceId, canvasId, '/history'), 'POST', body, (record) => record, signal)
 }
 
 export function generationProfiles(workspaceId: string, purpose: string) {

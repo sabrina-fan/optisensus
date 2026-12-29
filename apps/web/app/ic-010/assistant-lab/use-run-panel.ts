@@ -6,7 +6,10 @@ import { mediaGrant } from './media-tools.ts'
 import { useEffect, useState, useRef } from 'react'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import { loadTextCapabilities, runAssistant, type RunAssistantInput, type ToolMode } from './assistant-api.ts'
-import { type AssistantGrant, type AssistantRunResponse } from './assistant-types.ts'
+import { type AssistantGrant, type AssistantResult, type AssistantRunResponse } from './assistant-types.ts'
+import { useClientActionLifecycle } from '../../../lib/client-action-lifecycle.ts'
+import { runRequestScope } from './request-scope.ts'
+import type { AssistantRunProps } from './run-panel-types.ts'
 
 type RunError = { code: string; message: string } | null
 
@@ -78,29 +81,35 @@ async function requestKey(slot: string, payload: RunAssistantInput) {
   sessionStorage.setItem(slot + ':previous', payload.previousTurnKey ?? '')
   return key
 }
-function useSubmission(input: RunInput, dialog: ReturnType<typeof useDialog>) {
-  const [running, setRunning] = useState(false)
-  const busy = useRef(false)
+function useSubmission(input: RunInput, dialog: ReturnType<typeof useDialog>, scope: string) {
+  const action = useClientActionLifecycle<string, 'run', string>(scope)
   async function submit(payload: RunAssistantInput) {
-    if (busy.current) return
-    busy.current = true
-    setRunning(true)
-    try {
-      const key = await requestKey(dialog.slot, payload)
-      dialog.remember(key)
-      const response = await runAssistant(input.workspaceId, input.canvasId, {
-        ...payload,
-        idempotencyKey: key,
-      })
-      return { response, key }
-    } finally {
-      busy.current = false
-      setRunning(false)
-    }
+    let sent: { response: AssistantResult<AssistantRunResponse>; key: string } | undefined
+    const outcome = await action.run({
+      activity: 'run',
+      execute: async (signal) => {
+        const key = await requestKey(dialog.slot, payload)
+        dialog.remember(key)
+        const response = await runAssistant(
+          input.workspaceId,
+          input.canvasId,
+          {
+            ...payload,
+            idempotencyKey: key,
+          },
+          signal,
+        )
+        sent = { response, key }
+        return sent
+      },
+      failureOf: () => 'ASSISTANT_REQUEST_FAILED',
+    })
+    return outcome.status === 'success' ? sent : undefined
   }
   return {
-    running,
+    running: action.busy,
     submit,
+    cancel: action.cancel,
     clear: () => {
       sessionStorage.removeItem(dialog.slot + ':draft')
       sessionStorage.removeItem(dialog.slot + ':draft:key')
@@ -167,11 +176,31 @@ function dialogResponse(value: AssistantRunResponse, systemSkill: unknown) {
   return systemSkill ? { ...value, reply: '系统技能回复仅当次显示。' } : value
 }
 function useTurnRequest(input: RunInput, draft: TurnDraft, reasoning: Reasoning) {
-  const { scope, message, setError, reset, approval } = draft
+  const { scope, summary, message, setError, reset, approval } = draft
   const [result, setResult] = useState<AssistantRunResponse | null>(null)
   const [toolMode, setToolMode] = useState<ToolMode>(input.grant ? 'auto' : 'native')
+  const hadGrant = useRef(Boolean(input.grant))
+  useEffect(() => {
+    if (input.grant && !hadGrant.current) setToolMode('auto')
+    hadGrant.current = Boolean(input.grant)
+  }, [input.grant])
   const dialog = useDialog({ ...input, toolMode })
-  const { running, submit, clear } = useSubmission(input, dialog)
+  const requestScope = runRequestScope({
+    workspaceId: input.workspaceId,
+    canvasId: input.canvasId,
+    canvasVersion: input.canvasVersion,
+    profile: input.profile,
+    selectedGrantId: input.selectedGrantId,
+    grant: input.grant,
+    toolMode,
+    dialogSlot: dialog.slot,
+    dialogKey: dialog.key,
+    turnScope: scope.value,
+    selectedNodeIds: scope.selectedNodeIds,
+    approval,
+    summaryAccepted: summary.accepted,
+  })
+  const { running, submit, clear, cancel } = useSubmission(input, dialog, requestScope)
   const skill = useTurnSkill(input, draft, dialog)
   const { systemSkill, setSkill } = skill
   const busy = running || dialog.loading
@@ -184,6 +213,7 @@ function useTurnRequest(input: RunInput, draft: TurnDraft, reasoning: Reasoning)
   async function execute(answers?: number[]) {
     const question = submittedText(dialog.interaction.questions, answers, message)
     if (!question || !input.profile || busy || disabled) return
+    const sourceKey = dialog.key
     const fields = submissionFields(draft, answers)
     const turn = turnPayload(input.profile, input.selectedGrantId, question, fields.selectedNodeIds, {
       previousTurnKey: dialog.key,
@@ -209,7 +239,7 @@ function useTurnRequest(input: RunInput, draft: TurnDraft, reasoning: Reasoning)
     clear()
     reset()
     setSkill('')
-    dialog.append(key, question, dialogResponse(response.value, systemSkill))
+    dialog.append(key, question, dialogResponse(response.value, systemSkill), sourceKey)
     setResult(response.value)
     input.onMutated()
   }
@@ -220,6 +250,7 @@ function useTurnRequest(input: RunInput, draft: TurnDraft, reasoning: Reasoning)
     setToolMode,
     dialog,
     clear,
+    cancel,
     skill,
     busy,
     disabled,
@@ -231,7 +262,7 @@ export function useRunExecution(input: RunInput) {
   const [reasoning, setReasoning] = useState<Reasoning>('profile')
   const draft = useTurnDraft(input)
   const { scope, summary, message, error, setError, changeMessage, reset, approval, setApproval } = draft
-  const { result, setResult, toolMode, setToolMode, dialog, clear, skill, busy, disabled, execute } =
+  const { result, setResult, toolMode, setToolMode, dialog, clear, cancel, skill, busy, disabled, execute } =
     useTurnRequest(input, draft, reasoning)
   const { canSelectSkill, systemSkill, setSkill } = skill
   return {
@@ -273,6 +304,7 @@ export function useRunExecution(input: RunInput) {
     dialog,
     turns: dialog.turns,
     open: (key: string) => {
+      cancel()
       clear()
       reset()
       setResult(null)
@@ -319,15 +351,35 @@ function readableIds(canvas: PanelInput['canvas'], grant: AssistantGrant | undef
 export function useRunPanelState(props: PanelInput) {
   const canvasId = props.canvas?.id ?? ''
   const text = useTextCapabilities(props.workspaceId)
+  const { capabilities, setProfileKey: selectCapabilityProfile } = text
 
   const [selectedGrantId, selectGrant] = useState('')
+  const [profileSwitch, setProfileSwitch] = useState(0)
+  const [grantSwitch, setGrantSwitch] = useState(0)
+  const selectedGrantRef = useRef('')
+  const grantIdentityRef = useRef('')
   const storageKey = 'ica-choice:' + props.workspaceId + ':' + canvasId
   const loaded = useRef('')
-  const { capabilities, setProfileKey } = text
+  function activeGrant(id: string) {
+    return props.grants.find(
+      (grant) => grant.canvasId === canvasId && grant.id === id && grant.status === 'active',
+    )
+  }
+  function grantIdentity(grant: AssistantGrant | undefined) {
+    return grant ? grant.id + ':' + grant.revision : ''
+  }
+  function restoreGrant(id: string) {
+    selectedGrantRef.current = id
+    selectGrant(id)
+    grantIdentityRef.current = grantIdentity(activeGrant(id))
+  }
   function setSelectedGrantId(id: string) {
     const grant = props.grants.find((item) => item.id === id)
+    if (selectedGrantRef.current !== id) setGrantSwitch((value) => value + 1)
+    selectedGrantRef.current = id
+    grantIdentityRef.current = grantIdentity(activeGrant(id))
     selectGrant(id)
-    if (grant) {
+    if (grant && grant.status === 'active') {
       sessionStorage.setItem(storageKey, id)
       sessionStorage.setItem(storageKey + ':' + id, text.profileKey)
     } else sessionStorage.removeItem(storageKey)
@@ -343,27 +395,32 @@ export function useRunPanelState(props: PanelInput) {
       if (id && !props.grants.some((g) => g.canvasId === canvasId)) return
       loaded.current = storageKey
       const model = sessionStorage.getItem(storageKey + ':' + id)
-      if (model && capabilities.some((c) => c.profileKey === model)) setProfileKey(model)
-      selectGrant(id)
+      if (model && capabilities.some((c) => c.profileKey === model)) selectCapabilityProfile(model)
+      restoreGrant(activeGrant(id)?.id ?? '')
     }
-    selectGrant((previous) =>
-      props.grants.some(
-        (grant) => grant.canvasId === canvasId && grant.id === previous && grant.status === 'active',
-      )
-        ? previous
-        : '',
-    )
-  }, [props.grants, canvasId, storageKey, capabilities, setProfileKey])
+    const current = activeGrant(selectedGrantRef.current)
+    const nextIdentity = grantIdentity(current)
+    if (grantIdentityRef.current && grantIdentityRef.current !== nextIdentity)
+      setGrantSwitch((value) => value + 1)
+    if (!current && selectedGrantRef.current) {
+      selectedGrantRef.current = ''
+      selectGrant('')
+    }
+    grantIdentityRef.current = nextIdentity
+  }, [props.grants, canvasId, storageKey, capabilities, selectCapabilityProfile])
 
-  const profile = text.capabilities.find((item) => item.profileKey === text.profileKey)
+  const profile = capabilities.find((item) => item.profileKey === text.profileKey)
   const grant = activeGrants.find((item) => item.id === selectedGrantId)
   const media = grant && mediaGrant(grant.allowedTools) ? grant : undefined
   return {
     ...text,
     setProfileKey: (key: string) => {
+      if (key !== text.profileKey) setProfileSwitch((value) => value + 1)
       sessionStorage.setItem(storageKey + ':' + (grant?.id ?? ''), key)
-      setProfileKey(key)
+      selectCapabilityProfile(key)
     },
+    profileSwitch,
+    grantSwitch,
     profile,
     media,
     grant,
@@ -372,4 +429,23 @@ export function useRunPanelState(props: PanelInput) {
     setSelectedGrantId,
     readable: readableIds(props.canvas, grant),
   }
+}
+
+export function useAssistantConversationRun(
+  props: AssistantRunProps,
+  settings: ReturnType<typeof useRunPanelState>,
+) {
+  const { canvas } = props
+  return useRunExecution({
+    workspaceId: props.workspaceId,
+    canvasId: canvas?.id ?? '',
+    canvasVersion: canvas?.version ?? 0,
+    profile: settings.profile,
+    selectedGrantId: settings.selectedGrantId,
+    grant: settings.media ? undefined : settings.grant,
+    canWrite: props.canWrite,
+    canvas,
+    readable: settings.readable,
+    onMutated: props.onMutated,
+  })
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, useRef } from 'react'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { mediaCommand, runAssistant } from './assistant-api.ts'
+import { useClientActionLifecycle } from '../../../lib/client-action-lifecycle.ts'
 
 import type { AssistantToolResult } from './assistant-types.ts'
 
@@ -90,13 +91,19 @@ function useReceipt(input: Props) {
     [storage],
   )
   const restore = useCallback(
-    async (pointer: Cursor) => {
-      const response = await mediaCommand(workspaceId, canvasId, 'history', {
-        turnKey: pointer.key,
-        grantId,
-        profileKey,
-      })
-      if (!live.current) return
+    async (pointer: Cursor, signal?: AbortSignal) => {
+      const response = await mediaCommand(
+        workspaceId,
+        canvasId,
+        'history',
+        {
+          turnKey: pointer.key,
+          grantId,
+          profileKey,
+        },
+        signal,
+      )
+      if (!live.current || signal?.aborted) return
       if (!response.ok && response.error.code === 'ASSISTANT_CHANGE_STALE') {
         setCursor(undefined)
         setHistory(undefined)
@@ -122,12 +129,17 @@ function useReceipt(input: Props) {
   )
   useEffect(() => {
     live.current = true
+    const controller = new AbortController()
     const stored = cursorOf(storage)
     setCursor(stored)
-    if (stored) void restore(stored).finally(() => setBusy(false))
+    if (stored)
+      void restore(stored, controller.signal).finally(() => {
+        if (live.current) setBusy(false)
+      })
     else setBusy(false)
     return () => {
       live.current = false
+      controller.abort()
     }
   }, [storage, restore])
   return { history, cursor, error, busy, setBusy, setError, remember, restore, live }
@@ -142,8 +154,9 @@ export function useMediaChat(input: Props) {
   const { cursor, history, remember, restore, setError } = state
   const last = history?.turns.at(-1)
   const pending = asRecord(last?.tool?.result)?.status === 'awaiting_confirmation'
-  const perform = useTask(state)
-  async function ask() {
+  const scope = JSON.stringify([workspaceId, canvasId, grantId, profile.profileKey, profile.configVersion])
+  const task = useTask(scope, state.busy, setError)
+  async function ask(signal: AbortSignal) {
     if (pending || !message.trim()) return
     const pointer = cursor?.submitting
       ? cursor
@@ -154,14 +167,21 @@ export function useMediaChat(input: Props) {
     })
     if (payload instanceof Error) return setError(payload.message)
     remember(pointer)
-    const reply = await runAssistant(workspaceId, canvasId, { ...payload, idempotencyKey: pointer.key })
+    const reply = await runAssistant(
+      workspaceId,
+      canvasId,
+      { ...payload, idempotencyKey: pointer.key },
+      signal,
+    )
+    if (signal.aborted) return
     if (!reply.ok) {
       setError(reply.error.message + '。可用相同内容重试原轮。')
       return
     }
     setSelected([])
     setMessage('')
-    await restore(pointer)
+    await restore(pointer, signal)
+    if (signal.aborted) return
     input.onMutated()
   }
   const decide = mediaDecision(input, state, pending)
@@ -177,31 +197,26 @@ export function useMediaChat(input: Props) {
     pending,
     unavailable: !!cursor && !cursor.submitting && !history,
     error: state.error,
-    running: state.busy,
+    running: state.busy || task.busy,
     toggle: (id: string) =>
       setSelected((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])),
-    run: () => void perform(ask),
-    decide: (decision: Decision) => void perform(() => decide(decision)),
+    run: () => void task.perform(ask),
+    decide: (decision: Decision) => void task.perform((signal) => decide(decision, signal)),
   }
 }
-function useTask(state: ReturnType<typeof useReceipt>) {
-  const lock = useRef(false)
-  const { setError } = state
-  async function perform(task: () => Promise<void>) {
-    if (lock.current || state.busy) return
-    lock.current = true
-    state.setBusy(true)
-    setError('')
-    try {
-      await task()
-    } catch {
-      setError('无法保存或读取本轮状态，请检查浏览器存储和连接。')
-    } finally {
-      lock.current = false
-      state.setBusy(false)
-    }
+function useTask(scope: string, blocked: boolean, setError: (message: string) => void) {
+  const action = useClientActionLifecycle<string, 'media', string>(scope)
+  async function perform(task: (signal: AbortSignal) => Promise<void>) {
+    if (blocked) return
+    await action.run({
+      activity: 'media',
+      execute: task,
+      onStart: () => setError(''),
+      failureOf: () => '无法保存或读取本轮状态，请检查浏览器存储和连接。',
+      onFailure: setError,
+    })
   }
-  return perform
+  return { busy: action.busy, perform }
 }
 function recoveryDecision(decision: Decision): Decision {
   const { confirmation, ...body } = decision.body
@@ -212,14 +227,17 @@ async function videoDecision(
   { workspaceId, canvasId }: Props,
   decision: Decision,
   setError: (message: string) => void,
+  signal: AbortSignal,
 ) {
-  const preview = await mediaCommand(workspaceId, canvasId, 'confirm', decision.body)
+  const preview = await mediaCommand(workspaceId, canvasId, 'confirm', decision.body, signal)
+  if (signal.aborted) return
   if (!preview.ok) return setError(preview.error.message)
   try {
     const confirmation = await confirmVideo(
       parseVideoQuote(preview.value.quote),
       String(decision.body.profileKey),
     )
+    if (signal.aborted) return
     return { ...decision, body: { ...decision.body, generationMode: 'execute', confirmation } }
   } catch (error) {
     return setError(error instanceof Error ? error.message : '无法确认费用')
@@ -236,16 +254,17 @@ function resetDecision(error: { status: number; code?: string | undefined }, cur
 function mediaDecision(input: Props, state: ReturnType<typeof useReceipt>, pending: boolean) {
   const { workspaceId, canvasId } = input
   const { cursor, remember, restore, setError } = state
-  return async function decide(decision: Decision) {
+  return async function decide(decision: Decision, signal: AbortSignal) {
     if (!pending || !cursor) return
     if (decision.body.generationMode === 'quote') {
-      const confirmed = await videoDecision(input, decision, setError)
-      if (!confirmed) return
+      const confirmed = await videoDecision(input, decision, setError, signal)
+      if (!confirmed || signal.aborted) return
       decision = confirmed
     }
     const pointer = { ...cursor, decision: recoveryDecision(decision) }
     remember(pointer)
-    const response = await mediaCommand(workspaceId, canvasId, decision.action, decision.body)
+    const response = await mediaCommand(workspaceId, canvasId, decision.action, decision.body, signal)
+    if (signal.aborted) return
     if (!response.ok) {
       setError(
         response.error.status === 503
@@ -259,8 +278,8 @@ function mediaDecision(input: Props, state: ReturnType<typeof useReceipt>, pendi
       setError(pendingMessage(response.value.result))
       return
     }
-    await restore(pointer)
-    if (state.live.current) {
+    await restore(pointer, signal)
+    if (state.live.current && !signal.aborted) {
       input.onMutated()
       input.refresh()
     }

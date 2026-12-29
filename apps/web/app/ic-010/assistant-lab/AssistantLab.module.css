@@ -1,3 +1,7 @@
+.lede {
+  composes: lede from "../../lab-warm.module.css";
+}
+
 .lab {
   composes: root from "../../lab-warm.module.css";
   overflow-wrap: anywhere;
@@ -53,6 +57,7 @@
 }
 
 .panel {
+  composes: surface panelPad from "../../lab-warm.module.css";
   margin-top: 16px;
   padding: 16px;
   background: var(--os-color-surface);
@@ -70,11 +75,13 @@
 }
 
 .panelTitle {
+  composes: heading from "../../lab-warm.module.css";
   margin: 0;
   font-size: 18px;
 }
 
 .hint {
+  composes: hint from "../../lab-warm.module.css";
   margin: 0 0 10px;
   font-size: 13px;
   line-height: 1.55;
@@ -82,6 +89,7 @@
 }
 
 .muted {
+  composes: muted from "../../lab-warm.module.css";
   color: var(--os-color-accent-soft-text);
   font-size: 12px;
 }
@@ -118,6 +126,15 @@
   border-radius: 4px;
   cursor: pointer;
 }
+.button {
+  composes: button from "../../lab-warm.module.css";
+}
+.primaryButton {
+  composes: primaryButton from "../../lab-warm.module.css";
+}
+.dangerButton {
+  composes: dangerButton from "../../lab-warm.module.css";
+}
 
 .button:disabled,
 .primaryButton:disabled,
@@ -151,6 +168,7 @@
 }
 
 .badge {
+  composes: badge from "../../lab-warm.module.css";
   display: inline-block;
   padding: 1px 6px;
   font-size: 11px;
@@ -193,6 +211,7 @@
 }
 
 .card {
+  composes: surface from "../../lab-warm.module.css";
   padding: 10px 12px;
   font-size: 13px;
   line-height: 1.55;
@@ -256,6 +275,7 @@
 }
 
 .errorBanner {
+  composes: banner fail from "../../lab-warm.module.css";
   margin: 12px 0 0;
   padding: 8px 10px;
   font-size: 13px;
@@ -266,6 +286,7 @@
 }
 
 .footer {
+  composes: footer from "../../lab-warm.module.css";
   margin-top: 20px;
   font-size: 12px;
   line-height: 1.6;
@@ -348,6 +369,7 @@
 
 .grantRecord.card {
   min-width: 0;
+  color: var(--os-color-text);
   overflow-wrap: anywhere;
   background: var(--os-color-surface-muted);
   border-color: var(--os-color-border);
@@ -414,32 +436,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Shared warm lab primitives */
-.lede { composes: lede from "../../lab-warm.module.css"; }
-.panel { composes: surface panelPad from "../../lab-warm.module.css"; }
-.card { composes: surface from "../../lab-warm.module.css"; }
-.footer { composes: footer from "../../lab-warm.module.css"; }
-.muted { composes: muted from "../../lab-warm.module.css"; }
-.hint { composes: hint from "../../lab-warm.module.css"; }
-.badge { composes: badge from "../../lab-warm.module.css"; }
-.panelTitle { composes: heading from "../../lab-warm.module.css"; }
-.primaryButton { composes: primaryButton from "../../lab-warm.module.css"; }
-.dangerButton { composes: dangerButton from "../../lab-warm.module.css"; }
-.button { composes: button from "../../lab-warm.module.css"; }
-.errorBanner { composes: banner fail from "../../lab-warm.module.css"; }
-
 /* Lab theme deltas */
-.lab .noticePage {
-  background: var(--os-color-surface);
-  border-color: var(--os-color-border);
-  color: var(--os-color-text);
-}
 .lab .cardList,
 .lab .checkList,
 .lab .transcript,
-.lab .reply,
-.lab .tokenBox,
-.lab .grantRecord {
+.lab .tokenBox {
   color: var(--os-color-text);
   background: var(--os-color-surface-muted);
   border-color: var(--os-color-border);
@@ -492,6 +493,7 @@
   background: transparent;
 }
 .lab .reply {
+  color: var(--os-color-text);
   margin-top: var(--os-space-3);
   padding-top: var(--os-space-3);
   border-top: 1px solid var(--os-color-border);
