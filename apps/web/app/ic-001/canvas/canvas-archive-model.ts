@@ -55,6 +55,8 @@ export type CanvasGroupEntry = {
   members: string[]
 }
 
+export const IDLE_EXPORT_STATUS: ExportStatus = { state: 'idle', message: '' }
+
 export const IDLE_ACTION: ActionState = { state: 'idle', message: '' }
 
 export const BACKGROUND_OPTIONS: readonly CanvasBackgroundMode[] = ['dots', 'lines', 'blank']

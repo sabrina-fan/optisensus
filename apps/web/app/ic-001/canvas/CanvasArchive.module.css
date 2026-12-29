@@ -1,3 +1,4 @@
+/* Page shell and shared controls */
 .page {
   max-width: 1240px;
   margin: 0 auto;
@@ -172,6 +173,7 @@
   min-width: 0;
 }
 
+/* Archive sidebar, lists, import receipts and validation reports */
 .sidebar,
 .mainColumn {
   min-width: 0;
@@ -273,6 +275,20 @@
   overflow-wrap: anywhere;
 }
 
+.canvasItem time {
+  margin-left: auto;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.workspace .canvasItem time {
+  display: none;
+}
+.canvasItem:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: -2px;
+}
+
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
@@ -301,6 +317,9 @@
 
 .status[data-state='success'] {
   color: var(--os-color-success);
+}
+.status:empty {
+  display: none;
 }
 
 .report,
@@ -377,6 +396,16 @@
   font-weight: 600;
 }
 
+/* Detail summary, editor, export and inventory */
+.metadata {
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+.metadata summary {
+  padding: 6px 0;
+  cursor: pointer;
+}
+
 .metaLine {
   display: flex;
   flex-wrap: wrap;
@@ -424,6 +453,10 @@
 .inlineLabel {
   font-size: 12px;
   color: var(--os-color-text-muted);
+}
+.inlineControls > .inlineLabel + .select {
+  flex: 1;
+  min-width: 80px;
 }
 
 .exportRow {
@@ -548,8 +581,15 @@
   word-break: break-all;
 }
 
+/* Frame tools and confirmation dialogs */
 .frameDigest dd {
   font-size: 11px;
+}
+
+.panel
+  [data-testid='canvas-frame-panel']:has([data-testid='canvas-frame-no-video'])
+  > :is(.hint, .status[data-state='idle']) {
+  display: none;
 }
 
 .frameTag {
@@ -567,6 +607,8 @@
 .confirm::backdrop {
   background: rgb(0 0 0 / 35%);
 }
+
+/* Studio containment and responsive overrides */
 .shell.shell {
   padding: 0;
   max-width: none;
@@ -608,6 +650,7 @@
 }
 .workspace [data-studio-section] {
   outline-offset: -4px;
+  min-height: 100%;
 }
 .panel :is(input, textarea, select, button, label, fieldset, div, section, form, output),
 .toolbar :is(input, button, select) {
@@ -618,25 +661,12 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Keep component overrides after the broad containment reset. */
 .panel .input {
   min-width: min(92px, 100%);
 }
 .toolbarField .select {
   flex: 1;
-}
-.metadata {
-  color: var(--os-color-text-muted);
-  font-size: 12px;
-}
-.metadata summary {
-  padding: 6px 0;
-  cursor: pointer;
-}
-.status:empty {
-  display: none;
-}
-.workspace [data-studio-section] {
-  min-height: 100%;
 }
 .start {
   display: grid;
@@ -694,28 +724,7 @@
   }
 }
 
-.canvasItem time {
-  margin-left: auto;
-  color: var(--os-color-text-muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.workspace .canvasItem time {
-  display: none;
-}
-.canvasItem:focus-visible {
-  outline: 2px solid var(--os-color-focus);
-  outline-offset: -2px;
-}
-.inlineControls > .inlineLabel + .select {
-  flex: 1;
-  min-width: 80px;
-}
-.panel
-  [data-testid='canvas-frame-panel']:has([data-testid='canvas-frame-no-video'])
-  > :is(.hint, .status[data-state='idle']) {
-  display: none;
-}
+/* Catalogue mode must stay after the base .start grid and its narrow breakpoint. */
 .start[data-catalogue='true'] {
   max-width: 1024px;
   margin-inline: auto;

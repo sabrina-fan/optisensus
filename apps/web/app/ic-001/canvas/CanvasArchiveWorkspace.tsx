@@ -5,23 +5,25 @@ import { WORKBENCH_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.t
 import { WorkbenchShell } from '../../workbench/WorkbenchShell.tsx'
 import { workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
 import { DirectorEntry, type OpenDirector } from '../../ic-005/director-lab/CanvasDirectors.tsx'
-import { useEffect, useState, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef, type RefObject } from 'react'
 import { BoardDeriveScope } from './BoardDerive.tsx'
 import { CanvasStudio } from './CanvasStudio.tsx'
 import { CanvasSources } from './BoardTools.tsx'
 import { CanvasBoard } from './CanvasBoard.tsx'
-import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
-import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas-workspace.ts'
-import type { CanvasCollection } from './use-canvas-collection.ts'
+import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
+import type { CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import type { CanvasImport } from './use-canvas-import.ts'
+import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas-workspace.ts'
 import { CanvasArchiveHeader, CanvasToolbar } from './CanvasArchiveToolbar.tsx'
 import { CanvasManagement } from './CanvasManagement.tsx'
-import { ArchiveImportPanel, CanvasListPanel } from './CanvasArchiveSidebar.tsx'
+import { CanvasArchiveSidebar } from './CanvasArchiveSidebar.tsx'
+import { CanvasArchiveActionBoundary, useCanvasActionGate } from './CanvasArchiveControl.tsx'
 import { CanvasDetailArea } from './CanvasArchiveDetail.tsx'
+import { ShelfDirector } from './CanvasArchiveDirector.tsx'
 import { BundleShelf, useBundleCatalog } from './BundleShelf.tsx'
 import styles from './CanvasArchive.module.css'
 
-export type CanvasArchiveWorkspaceProps = {
+type CanvasArchiveWorkspaceProps = {
   workspaces: readonly CanvasWorkspaceOption[]
   workspaceId: string
   navigation?: readonly ShellWorkspaceGroup[] | undefined
@@ -29,34 +31,10 @@ export type CanvasArchiveWorkspaceProps = {
   onWorkspaceChange: (workspaceId: string) => void
 }
 
-function CanvasSidebar(props: {
-  canWrite: boolean
-  busy: BusyState
-  collection: CanvasCollection
-  imported: CanvasImport
+type WorkspaceBodyProps = CanvasArchiveWorkspaceProps & {
+  controller: CanvasWorkspaceController
+  libraryRef: RefObject<HTMLDivElement | null>
   onSelect: (canvasId: string) => void | Promise<void>
-}) {
-  const { canWrite, busy, collection, imported, onSelect } = props
-  return (
-    <aside className={styles.sidebar}>
-      <CanvasListPanel
-        canvases={collection.canvases}
-        selectedId={collection.selectedId}
-        listLoading={collection.listLoading}
-        busy={busy}
-        onSelect={onSelect}
-      />
-      <ArchiveImportPanel
-        canWrite={canWrite}
-        busy={busy}
-        selectedFile={imported.selectedFile}
-        fileInputRef={imported.fileInputRef}
-        importStatus={imported.importStatus}
-        onFileChange={imported.handleFileChange}
-        onImport={imported.handleImport}
-      />
-    </aside>
-  )
 }
 
 function CanvasMain({
@@ -98,8 +76,7 @@ function CanvasMain({
 const emptyProjects: readonly CanvasProjectOption[] = []
 
 function CanvasPanels(
-  props: CanvasArchiveWorkspaceProps & {
-    controller: CanvasWorkspaceController
+  props: WorkspaceBodyProps & {
     dirty: boolean
     browsing: boolean
     catalog: ReturnType<typeof useBundleCatalog>
@@ -128,15 +105,31 @@ function editingHref({ navigation, workspaceId }: CanvasArchiveWorkspaceProps) {
   return group?.workbenches.find((item) => item.key === workbenchNavigationKey(workspaceId, 'cy'))?.href
 }
 
-function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
-  const { workspaceId, controller } = props
-  const director = useRef<OpenDirector | null>(null)
-  const catalog = useBundleCatalog(workspaceId)
-  const [dirty, changed] = useState(false)
-  const active = controller.collection.canvas
-  const browsing = !active && controller.collection.canvases.length > 0
-  const [layers, setLayers] = useState<HTMLDivElement | null>(null)
-  const content = (
+function CanvasWorkspaceSurface({
+  props,
+  controller,
+  director,
+  catalog,
+  dirty,
+  changed,
+  layers,
+  setLayers,
+  active,
+  browsing,
+}: {
+  props: WorkspaceBodyProps
+  controller: CanvasWorkspaceController
+  director: RefObject<OpenDirector | null>
+  catalog: ReturnType<typeof useBundleCatalog>
+  dirty: boolean
+  changed: (dirty: boolean) => void
+  layers: HTMLDivElement | null
+  setLayers: (layers: HTMLDivElement | null) => void
+  active: CanvasProject | null
+  browsing: boolean
+}) {
+  const { workspaceId } = props
+  return (
     <div
       className={active ? styles.workspace : styles.start}
       data-testid="canvas-archive-workbench"
@@ -170,6 +163,30 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
       </BoardDeriveScope>
     </div>
   )
+}
+
+function CanvasWorkspaceBody(props: WorkspaceBodyProps) {
+  const { workspaceId, controller } = props
+  const director = useRef<OpenDirector | null>(null)
+  const catalog = useBundleCatalog(workspaceId)
+  const [dirty, changed] = useState(false)
+  const active = controller.collection.canvas
+  const browsing = !active && controller.collection.canvases.length > 0
+  const [layers, setLayers] = useState<HTMLDivElement | null>(null)
+  const content = (
+    <CanvasWorkspaceSurface
+      props={props}
+      controller={controller}
+      director={director}
+      catalog={catalog}
+      dirty={dirty}
+      changed={changed}
+      layers={layers}
+      setLayers={setLayers}
+      active={active}
+      browsing={browsing}
+    />
+  )
   if (props.navigation)
     return (
       <WorkbenchShell
@@ -189,10 +206,57 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
 }
 
 export function CanvasArchiveWorkspace(props: CanvasArchiveWorkspaceProps) {
+  return (
+    <CanvasArchiveActionBoundary>
+      <CanvasWorkspaceRuntime {...props} />
+    </CanvasArchiveActionBoundary>
+  )
+}
+
+function CanvasWorkspaceRuntime(props: CanvasArchiveWorkspaceProps) {
   const controller = useCanvasWorkspace(props)
+  const actionGate = useCanvasActionGate()
   const { canvas, canvases } = controller.collection
   const current = canvas?.id
   const first = canvases[0]?.id
+  const libraryRef = useRef<HTMLDivElement | null>(null)
+  const pendingScroll = useRef<{ canvasId: string; top: number } | null>(null)
+  const selecting = useRef<{ canvasId: string; token: number } | null>(null)
+  const selectedId = controller.collection.selectedId
+  const detailLoading = controller.collection.detailLoading
+
+  function handleSelect(canvasId: string) {
+    if (controller.busy !== null || (detailLoading && selectedId === canvasId)) return
+    if (selecting.current?.canvasId === canvasId) return
+    const token = actionGate.beginSelection()
+    if (token === null) return
+    selecting.current = { canvasId, token }
+    const scroller = libraryRef.current?.closest<HTMLElement>('[aria-label="画布浏览与工具"]')
+    if (scroller) pendingScroll.current = { canvasId, top: scroller.scrollTop }
+    return (async () => {
+      try {
+        await controller.handleSelect(canvasId)
+      } finally {
+        if (selecting.current?.token === token) selecting.current = null
+        actionGate.endSelection(token)
+      }
+    })()
+  }
+
+  useLayoutEffect(() => {
+    const pending = pendingScroll.current
+    if (!pending || detailLoading) return
+    if (selectedId !== pending.canvasId) {
+      pendingScroll.current = null
+      return
+    }
+    if (current === pending.canvasId) {
+      const scroller = libraryRef.current?.closest<HTMLElement>('[aria-label="画布浏览与工具"]')
+      if (scroller) scroller.scrollTop = pending.top
+    }
+    pendingScroll.current = null
+  }, [current, selectedId, detailLoading])
+
   useEffect(() => {
     // A legacy workspace URL opens its first draft. Preserve a deliberate switch on refresh.
     if (props.canvasId || !current) return
@@ -202,111 +266,21 @@ export function CanvasArchiveWorkspace(props: CanvasArchiveWorkspaceProps) {
     url.searchParams.set('canvasId', current)
     window.history.replaceState(window.history.state, '', url)
   }, [props.canvasId, current, first])
-  return <CanvasWorkspaceBody {...props} controller={controller} />
-}
-
-type DirectorProps = {
-  controller: CanvasWorkspaceController
-  focusAfterCreate: RefObject<boolean>
-}
-
-function ShelfDirector({
-  controller,
-  catalog,
-}: {
-  controller: CanvasWorkspaceController
-  catalog: ReturnType<typeof useBundleCatalog>
-}) {
-  const { focusAfterCreate, canWrite: allowed } = catalog
-  const { collection, canWrite, busy } = controller
-  const { canvases, listLoading, detailLoading, listError } = collection
-  if (!canWrite || !allowed) return <p>进入导演台需要画布编辑权限。</p>
-  if (listLoading || detailLoading || busy !== null) return <p role="status">正在准备画布…</p>
-  if (listError) return <p>画布列表加载失败，请先刷新列表。</p>
-  if (!collection.canvas && !canvases.length)
-    return <CreateForDirector controller={controller} focusAfterCreate={focusAfterCreate} />
-  const canvas = currentCanvas(collection)
-  if (!canvas) return <SelectForDirector />
-  return <DirectorLink controller={controller} canvas={canvas} focusAfterCreate={focusAfterCreate} />
-}
-
-function CreateForDirector({ controller, focusAfterCreate }: DirectorProps) {
-  const { collection } = controller
   return (
-    <div>
-      {collection.actionState.state === 'error' ? (
-        <p role="alert">{collection.actionState.message}</p>
-      ) : (
-        <p>新建画布后即可进入导演台。</p>
-      )}
-      <button
-        type="button"
-        className="os-button os-button--secondary"
-        onClick={() => {
-          focusAfterCreate.current = true
-          controller.manage({ kind: 'create' })
-        }}
-      >
-        新建空白画布
-      </button>
-    </div>
-  )
-}
-function SelectForDirector() {
-  return (
-    <div>
-      <p>请从作品列表选择可编辑的画布。</p>
-      <button
-        type="button"
-        className="os-button os-button--secondary"
-        onClick={(event) => {
-          const library = event.currentTarget.closest('#canvas-library')
-          library?.querySelector<HTMLButtonElement>('button[data-canvas-id]')?.focus()
-        }}
-      >
-        选择画布
-      </button>
-    </div>
-  )
-}
-function DirectorLink({
-  controller,
-  canvas,
-  focusAfterCreate,
-}: DirectorProps & { canvas: NonNullable<CanvasCollection['canvas']> }) {
-  const { editor, imported, collection } = controller
-  const keepDraft =
-    editor.nameDraft !== canvas.name ||
-    editor.backgroundDraft !== canvas.document.backgroundMode ||
-    editor.viewportKDraft !== String(canvas.document.viewport.k) ||
-    !!imported.selectedFile
-  const query = new URLSearchParams({ workspaceId: collection.workspaceId, canvasId: canvas.id })
-  return (
-    <div>
-      <p>当前画布「{canvas.name}」</p>
-      <a
-        className="os-button os-button--secondary"
-        ref={(el) => {
-          if (el && focusAfterCreate.current) {
-            focusAfterCreate.current = false
-            el.focus()
-          }
-        }}
-        href={'/ic-005/director-lab?' + query}
-        target={keepDraft ? '_blank' : undefined}
-        rel="noopener"
-      >
-        查看导演台{keepDraft ? '（新标签页）' : ''}
-      </a>
-    </div>
+    <CanvasWorkspaceBody {...props} controller={controller} libraryRef={libraryRef} onSelect={handleSelect} />
   )
 }
 
-function currentCanvas({ canvases, canvas, selectedId, actionState }: CanvasCollection) {
-  if (actionState.state === 'error' || !canvas || selectedId !== canvas.id) return
-  if (canvas.status !== 'active' || canvas.deletedAt !== null) return
-  const listed = canvases.find((item) => item.id === canvas.id)
-  return listed?.status === 'active' && listed.deletedAt === null ? canvas : undefined
+function useBundleCopy(imported: CanvasImport) {
+  const actionGate = useCanvasActionGate()
+  return async function copyBundle(load: () => Promise<File>) {
+    if (!actionGate.beginAction()) return
+    try {
+      await imported.copyBundle(load)
+    } finally {
+      actionGate.endAction()
+    }
+  }
 }
 
 function CanvasLibrary(
@@ -315,12 +289,18 @@ function CanvasLibrary(
     dirty: boolean
     catalog: ReturnType<typeof useBundleCatalog>
     projects: readonly CanvasProjectOption[]
+    libraryRef: RefObject<HTMLDivElement | null>
+    onSelect: (canvasId: string) => void | Promise<void>
   },
 ) {
-  const { workspaces, workspaceId, onWorkspaceChange, controller, dirty, projects } = props
+  const { workspaces, workspaceId, onWorkspaceChange, controller, dirty, projects, libraryRef, onSelect } =
+    props
   const { collection, imported } = controller
+  const copyBundle = useBundleCopy(imported)
+
   return (
     <div
+      ref={libraryRef}
       id="canvas-library"
       data-studio-section
       tabIndex={-1}
@@ -346,19 +326,19 @@ function CanvasLibrary(
         workspace={workspaceId}
         projects={projects}
         disabled={!controller.canWrite || controller.busy !== null}
-        copy={imported.copyBundle}
+        copy={copyBundle}
       />
       {collection.listError ? (
         <p className={styles.errorBanner} role="alert" data-testid="canvas-list-error">
           {collection.listError}
         </p>
       ) : null}
-      <CanvasSidebar
+      <CanvasArchiveSidebar
         canWrite={controller.canWrite}
         busy={controller.busy}
         collection={collection}
         imported={imported}
-        onSelect={controller.handleSelect}
+        onSelect={onSelect}
       />
     </div>
   )

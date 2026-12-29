@@ -1,10 +1,13 @@
 import type { ChangeEvent, RefObject } from 'react'
 import type { CanvasProjectSummary } from '../../../lib/canvas-archive-types.ts'
+import type { CanvasCollection } from './use-canvas-collection.ts'
+import type { CanvasImport } from './use-canvas-import.ts'
 import type { BusyState, ImportStatus } from './canvas-archive-model.ts'
+import { useCanvasActionButton } from './CanvasArchiveControl.tsx'
 import { ReportPanel, SuccessReportPanel } from './CanvasArchiveReport.tsx'
 import styles from './CanvasArchive.module.css'
 
-export function CanvasListPanel({
+function CanvasListPanel({
   canvases,
   selectedId,
   listLoading,
@@ -77,6 +80,8 @@ function ImportControls({
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
   onImport: () => void | Promise<void>
 }) {
+  const disabled = !canWrite || selectedFile === null || busy !== null
+  const importAction = useCanvasActionButton(onImport, disabled)
   return (
     <div className={styles.importControls}>
       <label className={styles.zipPicker}>
@@ -98,11 +103,12 @@ function ImportControls({
         </span>
       )}
       <button
+        ref={importAction.buttonRef}
         type="button"
         className={styles.primaryButton}
         data-testid="archive-import-button"
-        onClick={() => void onImport()}
-        disabled={!canWrite || selectedFile === null || busy !== null}
+        onClick={importAction.onClick}
+        disabled={disabled}
       >
         {busy === 'import' ? '正在导入…' : '导入归档'}
       </button>
@@ -126,7 +132,7 @@ function ImportStatusBlock({ canWrite, importStatus }: { canWrite: boolean; impo
   )
 }
 
-export function ArchiveImportPanel({
+function ArchiveImportPanel({
   canWrite,
   busy,
   selectedFile,
@@ -159,5 +165,40 @@ export function ArchiveImportPanel({
       />
       <ImportStatusBlock canWrite={canWrite} importStatus={importStatus} />
     </section>
+  )
+}
+
+export function CanvasArchiveSidebar({
+  canWrite,
+  busy,
+  collection,
+  imported,
+  onSelect,
+}: {
+  canWrite: boolean
+  busy: BusyState
+  collection: CanvasCollection
+  imported: CanvasImport
+  onSelect: (canvasId: string) => void | Promise<void>
+}) {
+  return (
+    <aside className={styles.sidebar}>
+      <CanvasListPanel
+        canvases={collection.canvases}
+        selectedId={collection.selectedId}
+        listLoading={collection.listLoading}
+        busy={busy}
+        onSelect={onSelect}
+      />
+      <ArchiveImportPanel
+        canWrite={canWrite}
+        busy={busy}
+        selectedFile={imported.selectedFile}
+        fileInputRef={imported.fileInputRef}
+        importStatus={imported.importStatus}
+        onFileChange={imported.handleFileChange}
+        onImport={imported.handleImport}
+      />
+    </aside>
   )
 }
