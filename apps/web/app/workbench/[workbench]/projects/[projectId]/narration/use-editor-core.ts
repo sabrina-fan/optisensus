@@ -1,11 +1,23 @@
 import { useRef, useState } from 'react'
 import { emptyNarrationForm, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
-import type { NarrationEditorOptions } from './narration-editor-actions.ts'
+import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
+import type { NarrationNotice } from '../../../../../../lib/narration-types.ts'
 import { useNarrationDraft, type NarrationDraftController } from './use-narration-draft.ts'
 import { useNarrationPrompts, type NarrationPromptsState } from './use-narration-prompts.ts'
 import { useNarrationSegmentation, type NarrationSegmentationState } from './use-narration-segmentation.ts'
 
+export type NarrationEditorOptions = {
+  workspaceId: string
+  projectId: string
+  models: readonly ModelCapability[]
+  canWrite: boolean
+  setNotice: (notice: NarrationNotice | null) => void
+  reloadTasks: () => Promise<void>
+  reloadModels?: () => Promise<unknown>
+}
+
+export type EditorContext = EditorCoreState & NarrationEditorOptions & { cny: boolean }
 export type EditorCoreState = {
   form: NarrationForm
   setForm: (update: NarrationForm | ((previous: NarrationForm) => NarrationForm)) => void

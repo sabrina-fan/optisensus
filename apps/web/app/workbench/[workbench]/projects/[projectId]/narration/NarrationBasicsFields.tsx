@@ -34,6 +34,7 @@ export function ModeFields({ form, disabled, kindLocked, onFieldChange }: Basics
         ))}
       </div>
       <div className={studio.row}>
+        <ToolButton tool="presets">选预设</ToolButton>
         <ToolButton tool="references" />
         {form.kind === 'tour' ? (
           <ToolButton tool="tour" />
