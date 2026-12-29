@@ -18,6 +18,28 @@ import {
 
 const MANIFEST = 'project/data.json'
 const CY_VERSION = 1
+const LEGACY_AUDIO = 'project/public/audio'
+
+export function redactCyLocalPaths(ctx: ImportContext): void {
+  for (const path of ctx.localPaths) path.value = '[REDACTED]'
+  for (const finding of ctx.findings) {
+    if (finding.code === 'LOCAL_PATH') finding.message = '包含本机绝对路径：[REDACTED]'
+  }
+}
+
+function audioMember(ctx: ImportContext, name: string, locator: string): string | null {
+  const named = 'project/public/' + name
+  if (!ctx.members.has(named) || named === LEGACY_AUDIO) return LEGACY_AUDIO
+  if (ctx.members.has(LEGACY_AUDIO)) {
+    addError(ctx, 'AMBIGUOUS_MEDIA', '同时存在清单音频和旧版音频成员', locator)
+    return null
+  }
+  if (!mimeForFileName(name).startsWith('audio/')) {
+    addUnparseableField(ctx, locator, '成员不是支持的音频类型')
+    return null
+  }
+  return named
+}
 
 function cyAudioUsage(ctx: ImportContext, raw: Record<string, unknown>): MediaUsage | null {
   const audio = raw.audio
@@ -26,18 +48,21 @@ function cyAudioUsage(ctx: ImportContext, raw: Record<string, unknown>): MediaUs
     addUnparseableField(ctx, locator, '音频文件名无效')
     return null
   }
-  const issue = relativePathIssue(audio)
+  const issue = relativePathIssue(audio) ?? (/[:?#]/u.test(audio) ? 'PATH_INVALID' : null)
   if (issue !== null) {
     addError(ctx, issue, '音频文件名路径越界或非法', locator)
     return null
   }
+  const name = basenameOf(audio)
+  const member = audioMember(ctx, name, locator)
+  if (member === null) return null
   return {
-    member: 'project/public/audio',
+    member,
     field: locator,
     purpose: 'reference',
     role: 'audio',
     referencedBy: 'audio',
-    displayName: basenameOf(audio),
+    displayName: name,
     mimeType: mimeForFileName(audio),
     category: 'audio',
   }
