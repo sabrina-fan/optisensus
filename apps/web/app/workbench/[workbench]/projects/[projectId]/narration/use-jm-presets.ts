@@ -1,3 +1,4 @@
+import { narrationPresetAccess } from '../../../../../../lib/narration-access.ts'
 import { segmentChange } from './jm-preset-segment.ts'
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { useLatestRequest } from './use-latest-request.ts'
@@ -40,6 +41,7 @@ export function useDirectory(editor: PresetEditor, group: Group) {
   const [epoch, reload] = useState(0)
   const requests = useLatestRequest()
   useEffect(() => {
+    const access = narrationPresetAccess(editor.workspaceId)
     const ticket = requests.begin()
     const current = () => requests.isCurrent(ticket)
     setRows([])
@@ -51,11 +53,15 @@ export function useDirectory(editor: PresetEditor, group: Group) {
       .then(async ({ items }) => {
         if (!current()) return
         const type = group === 'jm-camera' ? 'jm-scene' : group
-        if (type === 'jm-scene' || type === 'jm-wardrobe') {
-          const data = await metadata(client, directory(items, type), () => !current())
-          if (current()) setDetails(data)
-        }
-        if (current()) setRows(items)
+        const data =
+          type === 'jm-scene' || type === 'jm-wardrobe'
+            ? await metadata(client, directory(items, type), () => !current())
+            : []
+        if (!current()) return
+        await access?.verify()
+        if (!current()) return
+        setDetails(data)
+        setRows(items)
       })
       .catch((e) => {
         if (current()) setError(reason(e))
@@ -66,18 +72,26 @@ export function useDirectory(editor: PresetEditor, group: Group) {
     return () => {
       requests.invalidate()
     }
-  }, [client, group, epoch, requests])
+  }, [client, group, epoch, requests, editor.workspaceId])
   return { client, rows, details, loading, error, refresh: () => reload((x) => x + 1) }
 }
 
-async function preview(client: PresetClient, row: BundleSummary) {
+async function preview(
+  client: PresetClient,
+  row: BundleSummary,
+  access: ReturnType<typeof narrationPresetAccess>,
+) {
   const detail = await client.detail(row.id)
   if (!validPreview(detail)) throw new Error('缺少有效示意图，请联系管理员。')
   const image = new Image()
   image.src = imageURL(client, detail)
-  await image.decode().catch(() => {
-    throw new Error('示意图缺失或已下架。')
-  })
+  // 图片解码失败不提供 HTTP 状态。核对项目后再决定能否保留编辑器。
+  const decoded = await image.decode().then(
+    () => true,
+    () => false,
+  )
+  await access?.verify()
+  if (!decoded) throw new Error('示意图缺失或已下架。')
   return detail
 }
 export function usePreview(client: PresetClient, editor: PresetEditor) {
@@ -99,10 +113,11 @@ export function usePreview(client: PresetClient, editor: PresetEditor) {
   }
   async function read(row: BundleSummary, apply: boolean | number = false) {
     clear(apply !== false)
+    const access = narrationPresetAccess(editor.workspaceId)
     const request = requests.begin()
     setBusy(true)
     try {
-      const detail = await preview(client, row)
+      const detail = await preview(client, row, access)
       if (!requests.isCurrent(request)) return
       if (apply !== false) {
         requireCurrent(editor, latest.current, detail)
