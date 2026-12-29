@@ -1,0 +1,112 @@
+import type { Adapter, AdapterContext, AdapterResult, AdapterMapping } from './adapter-types.ts'
+import { fileOutcomes, manifestFile, preservedResult, rejectedResult, target } from './adapter-util.ts'
+import { personalSqlite, personalZip, type PersonalSource } from './ic-personal-source.ts'
+import { personalScope, persistPersonal, type PersonalStore } from './ic-personal-store.ts'
+import { deterministicId, digestJson, sha256 } from './util.ts'
+
+const kind = 'personal_asset'
+function summary(source: PersonalSource) {
+  return {
+    personal_items: source.items.length,
+    personal_split: Number(source.split),
+    personal_unmatched_files: source.unmatched,
+    personal_created: 0,
+    personal_reused: 0,
+    personal_duplicate: 0,
+    personal_missing: 0,
+    personal_oversize: 0,
+    personal_invalid: 0,
+    personal_failed: 0,
+  }
+}
+
+function disposition(failed: number, retained: number, targets: number) {
+  if (failed) return 'rejected'
+  return retained || !targets ? 'raw_preserved' : 'mapped'
+}
+
+function sourceValid(data: Buffer | null, file: ReturnType<typeof manifestFile>): data is Buffer {
+  return data !== null && data.length === file.bytes && sha256(data) === file.digest
+}
+
+async function migrate(
+  context: AdapterContext,
+  store: PersonalStore,
+  source: PersonalSource,
+): Promise<AdapterResult> {
+  const metrics = summary(source)
+  const scope = personalScope(context)
+  const reasons: string[] = []
+  const missing: string[] = []
+  const grouped = new Map<string, AdapterMapping>()
+  const { sourceKey } = manifestFile(context.unit)
+  for (const [i, item] of source.items.entries()) {
+    const ordinal = 'PERSONAL_ITEM_' + (i + 1)
+    if ('reason' in item) {
+      reasons.push(ordinal + '_' + item.reason)
+      if (item.reason === 'MISSING' && item.reference) {
+        metrics.personal_missing++
+        missing.push(item.reference)
+      } else if (item.reason === 'OVERSIZE') metrics.personal_oversize++
+      else metrics.personal_invalid++
+      continue
+    }
+    const id = deterministicId('cae', digestJson([scope, item.identity]), 40)
+    const prior = grouped.get(id)
+    if (prior) {
+      metrics.personal_duplicate++
+      grouped.set(id, { ...prior, reasonCodes: [...prior.reasonCodes, ordinal + '_DUPLICATE'] })
+      continue
+    }
+    try {
+      const status = await persistPersonal(context, store, id, item.entry)
+      if (status === 'created') metrics.personal_created++
+      else metrics.personal_reused++
+      grouped.set(id, { sourceKey, targetKind: kind, targetId: id, status, reasonCodes: [ordinal] })
+    } catch {
+      metrics.personal_failed++
+      reasons.push(ordinal + '_WRITE_FAILED')
+    }
+  }
+  const mappings = [...grouped.values()]
+  if (source.unmatched) reasons.push('PERSONAL_UNMATCHED_FILES')
+  const status = disposition(metrics.personal_failed, reasons.length, mappings.length)
+  return {
+    status,
+    metrics,
+    mappings,
+    targets: mappings.map((m) => target(kind, m.targetId, m.status, 'retained')),
+    fileOutcomes: fileOutcomes(context.unit, status, reasons),
+    missingReferenceDigests: missing,
+    unmappedFields: [],
+    reasonCodes: reasons,
+    originalPreserved: true,
+  }
+}
+
+export function createIcPersonalAdapter(store: PersonalStore): Adapter {
+  return async (context) => {
+    const { unit, artifacts } = context
+    const file = manifestFile(unit)
+    if (file.credentialBearing || unit.credentialBearing || file.rejectedCode !== null)
+      return rejectedResult({ unit, reasonCodes: ['PERSONAL_UNSAFE_SOURCE'] })
+    const data = await artifacts.read({
+      digest: file.digest,
+      bytes: file.bytes,
+      credentialBearing: false,
+      storageKind: 'raw',
+    })
+    if (!sourceValid(data, file)) return rejectedResult({ unit, reasonCodes: ['PERSONAL_SOURCE_CHANGED'] })
+    let source: PersonalSource
+    try {
+      source = unit.kind === 'ic-sqlite' ? personalSqlite(data, context.scope.userId) : personalZip(data)
+    } catch (error) {
+      const reason =
+        error instanceof Error && error.message === 'OWNER_UNRESOLVED'
+          ? 'PERSONAL_OWNER_UNRESOLVED'
+          : 'PERSONAL_UNSUPPORTED_SOURCE'
+      return preservedResult({ unit, reasonCodes: [reason] })
+    }
+    return migrate(context, store, source)
+  }
+}
