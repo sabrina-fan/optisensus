@@ -184,6 +184,7 @@ function TaskItems({
 }
 
 type NarrationTaskListProps = {
+  projectNavigation?: React.ReactNode
   children: React.ReactNode
   tasks: readonly JmTaskSummary[]
   trash: readonly JmTaskTrashEntry[]
@@ -255,6 +256,7 @@ export function NarrationTaskList(props: NarrationTaskListProps) {
   return (
     <ResizablePanel title="任务侧栏" defaultWidth={252} minWidth={205} maxWidth={330}>
       <aside className={studio.sidebar} data-testid="narration-task-panel">
+        {props.projectNavigation}
         <TaskPanelHeader {...props} />
         <div className={studio.scroll}>
           <TaskItems
