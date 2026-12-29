@@ -87,7 +87,7 @@ function CreativeActions({ state, b, cyHref }: CreativeProps) {
         {cyHref && <a href={cyHref}>工程剪辑 · 选择 CY 项目</a>}
       </nav>
       {workspace.detail && <SourcePicker board={b} detail={workspace.detail} />}
-      <CreativeProjectLinks projects={workspace.projects} workspaceId={workspace.id} query={query} />
+      <CreativeProjectLinks workspace={workspace} query={query} />
       {!workspace.projects?.length && <p>视频创作、图片工作流和脚本视频需要先建立项目。</p>}
       <a href={'/workbench/ic' + query}>工作台项目</a>
     </>
@@ -125,9 +125,7 @@ export function CanvasSources({
   const scope = useMemo<SourceScope>(
     () => ({
       board,
-      clear() {
-        setPanels(new Map())
-      },
+      clear: () => setPanels(new Map()),
       retained: (source) => panels.has(source),
       visit(source, user) {
         if (actor.current && actor.current !== user) return null
@@ -164,27 +162,25 @@ export function CanvasSources({
   )
 }
 
+async function sourceRead(url: string, signal: AbortSignal) {
+  const response = await fetch(url, { cache: 'no-store', signal })
+  if ([401, 403, 404].includes(response.status)) return null
+  if (!response.ok) throw new Error('无法核对权限')
+  return readJsonRecord(response)
+}
+
 async function sourceActor(detail: WorkbenchDetail, signal: AbortSignal, retained: boolean) {
-  const options = { cache: 'no-store', signal } as const
   const base = '/api/workbench/workspaces/' + encodeURIComponent(detail.workspace.id)
-  const access = await fetch(base + '/workbenches/ic/projects', options)
-  if ([401, 403, 404].includes(access.status)) return null
-  if (!access.ok) return undefined
-  if (!matchesAccess(await readJsonRecord(access), detail)) return null
+  const scope = await sourceRead(base + '/workbenches/ic/projects', signal)
+  if (!matchesAccess(scope, detail)) return null
   // 已访问的面板含本地输入。项目回执可能在撤权后才抵达，重新挂回前核对当前授权和身份。
   if (retained && !(await currentGrant(detail, signal))) return null
-  const session = await fetch('/api/auth/get-session', options)
-  if ([401, 403, 404].includes(session.status)) return null
-  if (!session.ok) return undefined
-  const user = asRecord((await readJsonRecord(session))?.user)
+  const user = asRecord((await sourceRead('/api/auth/get-session', signal))?.user)
   return typeof user?.id === 'string' ? user.id : null
 }
 
 async function currentGrant(detail: WorkbenchDetail, signal: AbortSignal) {
-  const response = await fetch('/api/workbench/workbenches', { cache: 'no-store', signal })
-  if ([401, 403, 404].includes(response.status)) return false
-  if (!response.ok) throw new Error('无法核对权限')
-  const spaces = (await readJsonRecord(response))?.workspaces
+  const spaces = (await sourceRead('/api/workbench/workbenches', signal))?.workspaces
   const space = Array.isArray(spaces) && spaces.map(asRecord).find((item) => item?.id === detail.workspace.id)
   const entries = space && space.workbenches
   return (
@@ -193,7 +189,7 @@ async function currentGrant(detail: WorkbenchDetail, signal: AbortSignal) {
   )
 }
 
-function matchesAccess(scope: JsonRecord | undefined, detail: WorkbenchDetail) {
+function matchesAccess(scope: JsonRecord | null | undefined, detail: WorkbenchDetail) {
   return (
     scope?.status === 'ok' &&
     asRecord(scope.workspace)?.id === detail.workspace.id &&
@@ -280,15 +276,9 @@ function SourcePanel({
   return <PersonalAssetsPanel detail={detail} onInsert={insert} />
 }
 
-function CreativeProjectLinks({
-  projects,
-  workspaceId,
-  query,
-}: {
-  projects: NonNullable<CanvasWorkspaceController['activeWorkspace']>['projects']
-  workspaceId: string
-  query: string
-}) {
+type Workspace = NonNullable<CanvasWorkspaceController['activeWorkspace']>
+function CreativeProjectLinks({ workspace, query }: { workspace: Workspace; query: string }) {
+  const { projects, id: workspaceId } = workspace
   return (
     <>
       {projects?.map((project) => {
@@ -332,9 +322,7 @@ export function NodeChoices({ locked, choose }: { locked: boolean; choose: (type
             key={type}
             data-kind={type}
             data-icon={icons[type]}
-            onClick={() => {
-              choose(type)
-            }}
+            onClick={() => choose(type)}
             aria-label={'添加' + kinds[type]}
           >
             {kinds[type]}

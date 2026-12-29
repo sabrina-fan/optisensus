@@ -228,6 +228,22 @@ function abandoned(panel: RefObject<HTMLElement | null>, button: HTMLElement) {
   )
 }
 
+function useBlockedReturn(
+  panel: RefObject<HTMLElement | null>,
+  trigger: RefObject<HTMLElement | null>,
+  open: boolean,
+) {
+  const restoreFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (!restoreFocus.current || open) return
+    restoreFocus.current = false
+    const origin = trigger.current
+    if (origin?.isConnected && origin.dataset.node) origin.focus({ preventScroll: true })
+    else panel.current?.querySelector<HTMLElement>('[role="alert"]')?.focus()
+  }, [open, panel, trigger])
+  return restoreFocus
+}
+
 function useStageEntry(props: Props) {
   const { panel, entry, remember, follow, trigger } = useDirectorReturn(props.workspaceId, props.canvas.id)
   const [draft, setDraft] = useState<{ userId: string; draft: DirectorDraft } | null>(null)
@@ -236,14 +252,7 @@ function useStageEntry(props: Props) {
   const [opening, setOpening] = useState(false)
   // The parent keys this component by workspace, canvas and version.
   const [blocked, setBlocked] = useState<WriteBlock | null>(null)
-  const restoreFocus = useRef(false)
-  useLayoutEffect(() => {
-    if (!restoreFocus.current || draft) return
-    restoreFocus.current = false
-    const origin = trigger.current
-    if (origin?.isConnected && origin.dataset.node) origin.focus({ preventScroll: true })
-    else panel.current?.querySelector<HTMLElement>('[role="alert"]')?.focus()
-  }, [draft, panel, trigger])
+  const restoreFocus = useBlockedReturn(panel, trigger, !!draft)
   const [error, setError] = useState('')
   const { canvas, onSaved, disabled } = props
 
