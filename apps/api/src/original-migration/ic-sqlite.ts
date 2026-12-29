@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite'
+import type { IcSelection } from './ic-source-identity.ts'
 import type { CanvasDocument } from '../canvas/index.ts'
 import type { WorkflowDefinition } from '../workflows/types.ts'
 import type { AdapterContext } from './adapter-types.ts'
@@ -109,10 +109,8 @@ function canvasProjectRow(row: JsonObject, index: number): ParsedProjectRow {
   }
 }
 
-function canvasRows(db: DatabaseSync): ParsedProjectRow[] {
-  const rows = db
-    .prepare('SELECT id, project_data, created_at, updated_at, deleted_at FROM [canvas_projects] ORDER BY id')
-    .all() as JsonObject[]
+function canvasRows(source: IcSelection): ParsedProjectRow[] {
+  const rows = source.read('canvas_projects')
   return rows.map(canvasProjectRow)
 }
 
@@ -123,15 +121,13 @@ function sqlText(value: unknown): string {
   return JSON.stringify(value) ?? ''
 }
 
-function assetDataSummary(db: DatabaseSync): {
+function assetDataSummary(source: IcSelection): {
   count: number
   digest: string
   excluded: string[]
   storageKeys: string[]
 } {
-  const row = db.prepare('SELECT asset_data FROM [user_configs] ORDER BY user_id LIMIT 1').get() as
-    | JsonObject
-    | undefined
+  const row = source.read('user_configs')[0]
   if (row === undefined || typeof row.asset_data !== 'string')
     return { count: 0, digest: '', excluded: [], storageKeys: [] }
   try {
@@ -175,20 +171,19 @@ function workflowDefinition(row: JsonObject, index: number, unmapped: string[]) 
   }
 }
 
-async function importWorkflows(context: AdapterContext, db: DatabaseSync): Promise<LegacyRows> {
+async function importWorkflows(context: AdapterContext, source: IcSelection): Promise<LegacyRows> {
   const store = context.deps.workflows
-  const rows = db
-    .prepare(
-      'SELECT id, name, category, description, data, created_at, updated_at FROM [creative_workflows] ORDER BY id',
-    )
-    .all() as JsonObject[]
-
+  const rows = source.read('creative_workflows')
   const targets: MigrationTarget[] = []
   const unmapped: string[] = []
   for (const [index, row] of rows.entries()) {
     const definition = workflowDefinition(row, index, unmapped)
     if (!store) continue
-    const workflowId = deterministicId('wfl', digestJson({ id: row.id, name: row.name }), 20)
+    const workflowId = deterministicId(
+      'wfl',
+      digestJson({ id: row.id, name: row.name, owner: source.bindingKey || undefined }),
+      20,
+    )
     const versionId = deterministicId('wfv', digestJson({ workflowId, definition }), 20)
     try {
       const scope = {
@@ -261,8 +256,11 @@ async function ensureCategory(
   scope: Parameters<PromptStore['listCategories']>[0]['scope'],
   row: JsonObject,
   index: number,
+  bindingKey: string,
 ) {
-  const categoryCode = `legacy-${sha256(text(row.category, String(row.id))).slice(0, 16)}`
+  const category = text(row.category, String(row.id))
+  const categoryCode =
+    'legacy-' + (bindingKey ? digestJson([bindingKey, category]) : sha256(category)).slice(0, 16)
   const categories = await store.listCategories({ scope })
   if (!categories.some((category) => category.code === categoryCode)) {
     await store.createCategory({
@@ -279,14 +277,9 @@ async function ensureCategory(
   return categoryCode
 }
 
-async function importPrompts(context: AdapterContext, db: DatabaseSync): Promise<LegacyRows> {
+async function importPrompts(context: AdapterContext, source: IcSelection): Promise<LegacyRows> {
   const store = context.deps.prompts
-  const rows = db
-    .prepare(
-      'SELECT id, title, cover_url, prompt, tags, category, created_at, updated_at FROM [prompts] ORDER BY id',
-    )
-    .all() as JsonObject[]
-
+  const rows = source.read('prompts')
   const targets: MigrationTarget[] = []
   const unmapped: string[] = []
   if (!store) return { targets, unmapped }
@@ -294,11 +287,11 @@ async function importPrompts(context: AdapterContext, db: DatabaseSync): Promise
     workspaceId: context.scope.workspaceId,
     ownerNamespace: ownerNamespaceFor(context.scope, 'ic'),
     workbench: 'ic' as const,
-    canManage: true,
+    canManage: false,
   }
   for (const [index, row] of rows.entries()) {
     try {
-      const categoryCode = await ensureCategory(store, scope, row, index)
+      const categoryCode = await ensureCategory(store, scope, row, index, source.bindingKey)
       const title = text(row.title, `prompt-${index + 1}`)
       const promptText = text(row.prompt, '')
       const listed = await store.listPrompts({
@@ -325,9 +318,9 @@ async function importPrompts(context: AdapterContext, db: DatabaseSync): Promise
   return { targets, unmapped }
 }
 
-export async function readAndImportIcRows(context: AdapterContext, db: DatabaseSync) {
-  const rows = canvasRows(db)
-  const workflows = await importWorkflows(context, db)
-  const prompts = await importPrompts(context, db)
-  return { rows, workflows, prompts, assets: assetDataSummary(db) }
+export async function readAndImportIcRows(context: AdapterContext, source: IcSelection) {
+  const rows = canvasRows(source)
+  const workflows = await importWorkflows(context, source)
+  const prompts = await importPrompts(context, source)
+  return { rows, workflows, prompts, assets: assetDataSummary(source), source }
 }

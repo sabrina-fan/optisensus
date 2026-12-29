@@ -1,3 +1,4 @@
+import { selectIcOwner, type IcSourcePolicy } from './ic-source-identity.ts'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -179,11 +180,12 @@ function archiveResult(
   }
 }
 
-async function importCompleteCanvases(context: AdapterContext, rows: CanvasRow[]) {
+async function importCompleteCanvases(context: AdapterContext, rows: CanvasRow[], bindingKey: string) {
   const canvas = context.deps.canvas
   const complete = rows.filter((row) => row.storageKeys.length === 0)
   if (!canvas || !complete.length) return []
-  const ids = projectIds(fileOf(context.unit).sourceKey, complete.length)
+  const key = fileOf(context.unit).sourceKey
+  const ids = projectIds(bindingKey ? digestJson([key, bindingKey]) : key, complete.length)
   const scope = canvasScope(context)
   const existing = await existingProjects(canvas, scope, ids)
   if (existing.state === 'partial') return []
@@ -208,7 +210,7 @@ async function importCompleteCanvases(context: AdapterContext, rows: CanvasRow[]
 async function sqliteTargets(
   context: AdapterContext,
   valid: CanvasRow[],
-  { workflows, prompts }: SqliteRows,
+  { workflows, prompts, source }: SqliteRows,
 ) {
   const targets: MigrationTarget[] = []
   const mappings: AdapterMapping[] = []
@@ -220,6 +222,7 @@ async function sqliteTargets(
   for (const row of valid) {
     const candidate = {
       sourceId: row.id,
+      ...(source.bindingKey ? { sourceBinding: source.bindingKey } : {}),
       document: row.document,
       missingStorageKeyDigests: row.storageKeys.map(referenceDigest),
       complete: row.storageKeys.length === 0,
@@ -232,7 +235,8 @@ async function sqliteTargets(
     if (candidate.complete) add(item, 'CANVAS_CANDIDATE_COMPLETE')
     else add(item, 'MISSING_MEDIA_REFERENCE', 'NOT_ACTIVATED')
   }
-  for (const item of await importCompleteCanvases(context, valid)) add(item, 'COMPLETE_CANVAS_IMPORTED')
+  for (const item of await importCompleteCanvases(context, valid, source.bindingKey))
+    add(item, 'COMPLETE_CANVAS_IMPORTED')
   for (const item of workflows.targets) add(item, 'LEGACY_PAYLOAD_PRESERVED')
   for (const item of prompts.targets) add(item, 'LEGACY_PROMPT_MAPPED')
   return { targets, mappings }
@@ -246,21 +250,24 @@ async function sqliteResult(context: AdapterContext, data: SqliteRows): Promise<
     .map(referenceDigest)
   const unmapped = [...workflows.unmapped, ...prompts.unmapped, ...assets.excluded]
   const { targets, mappings } = await sqliteTargets(context, valid, data)
-  const reasons = ['CANVAS_CANDIDATES_PRESERVED', 'MISSING_MEDIA_NOT_FABRICATED']
+  const reasons = ['CANVAS_CANDIDATES_PRESERVED', 'MISSING_MEDIA_NOT_FABRICATED', ...data.source.reasons]
   if (workflows.targets.length < 3 || prompts.targets.length < 1) reasons.push('PARTIAL_DOMAIN_MAPPING')
   return {
     status: 'raw_preserved',
-    metrics: metrics([
-      ['canvas_rows', rows.length],
-      ['canvas_valid', valid.length],
-      ['canvas_empty_or_deleted', rows.length - valid.length],
-      ['nodes', valid.reduce((total, row) => total + row.nodes, 0)],
-      ['connections', valid.reduce((total, row) => total + row.connections, 0)],
-      ['missing_reference_keys', missing.length],
-      ['workflows_mapped', workflows.targets.length],
-      ['prompts_mapped', prompts.targets.length],
-      ['asset_entries', assets.count],
-    ]),
+    metrics: {
+      ...data.source.counts,
+      ...metrics([
+        ['canvas_rows', rows.length],
+        ['canvas_valid', valid.length],
+        ['canvas_empty_or_deleted', rows.length - valid.length],
+        ['nodes', valid.reduce((total, row) => total + row.nodes, 0)],
+        ['connections', valid.reduce((total, row) => total + row.connections, 0)],
+        ['missing_reference_keys', missing.length],
+        ['workflows_mapped', workflows.targets.length],
+        ['prompts_mapped', prompts.targets.length],
+        ['asset_entries', assets.count],
+      ]),
+    },
     targets,
     mappings,
     fileOutcomes: fileOutcomes(context.unit, 'raw_preserved', reasons),
@@ -271,7 +278,7 @@ async function sqliteResult(context: AdapterContext, data: SqliteRows): Promise<
   }
 }
 
-async function importIcSqlite(context: AdapterContext): Promise<AdapterResult> {
+async function importIcSqlite(context: AdapterContext, policy?: IcSourcePolicy): Promise<AdapterResult> {
   const file = fileOf(context.unit)
   const bytes = await readVerifiedSourceFile(file)
   const temporary = await mkdtemp(join(context.paths.objectStoreDir, 'sqlite-'))
@@ -281,7 +288,9 @@ async function importIcSqlite(context: AdapterContext): Promise<AdapterResult> {
     await writeFile(copy, bytes, { mode: 0o600 })
     db = new DatabaseSync(copy, { readOnly: true })
 
-    return await sqliteResult(context, await readAndImportIcRows(context, db))
+    const owner = await selectIcOwner(db, context, policy, false)
+    if ('retained' in owner) return owner.retained
+    return await sqliteResult(context, await readAndImportIcRows(context, owner.selection))
   } catch (error) {
     return preservedResult({ unit: context.unit, reasonCodes: [safeErrorCode(error), 'ORIGINAL_RETAINED'] })
   } finally {
@@ -297,4 +306,8 @@ export async function runIcAdapter(context: AdapterContext): Promise<AdapterResu
   }
   if (context.unit.kind === 'ic-sqlite') return importIcSqlite(context)
   return preservedResult({ unit: context.unit, reasonCodes: ['UNSUPPORTED_IC_SOURCE'] })
+}
+
+export function createIcSqliteAdapter(policy: IcSourcePolicy) {
+  return (context: AdapterContext) => importIcSqlite(context, policy)
 }
