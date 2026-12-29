@@ -43,6 +43,7 @@ export async function auditAuxiliaryPages(page: Page, result: Locator, url: stri
   await enter(retry)
   await expect(result).toHaveAttribute('data-ledger-count', '4')
   await capture(page, 'settled')
+  await auditDetails(page, result)
   const ledger = page.getByRole('region', { name: '账本明细' })
   await ledger.focus()
   await expect(ledger).toBeFocused()
@@ -86,4 +87,47 @@ async function publicPages(page: Page, origin: string) {
   expect.soft((await login.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await enter(login)
   await expect(page).toHaveURL(origin + '/login')
+}
+
+async function auditDetails(page: Page, result: Locator) {
+  const taskId = await result.getAttribute('data-task-id')
+  const summary = page.locator('summary').filter({ hasText: '技术详情' })
+  await expect(page.getByTestId('integration-task-id')).toBeHidden()
+  await expect(page.getByTestId('integration-accounts')).toBeHidden()
+  await expect(page.getByText(/sha256/i)).toBeHidden()
+  await expect(page.getByTestId('integration-ledger-table')).toBeInViewport()
+  await expect(page.getByText('0.000360 元', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await enter(summary)
+  await expect(page.getByTestId('integration-task-id')).toBeVisible()
+  await expect(page.getByTestId('integration-reservations')).toBeVisible()
+  await expect(page.getByText(/sha256/i)).toBeVisible()
+  await capture(page, 'details')
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (value: string) => {
+          document.body.dataset.copied = value
+        },
+      },
+    })
+  })
+  const copy = page.getByRole('button', { name: '复制技术详情' })
+  await page.keyboard.press('Tab')
+  await expect(copy).toBeFocused()
+  await copy.press('Enter')
+  await expect(page.getByText('已复制技术详情')).toBeVisible()
+  const copied = await page.locator('body').getAttribute('data-copied')
+  expect(copied).toContain(taskId)
+  expect(copied).toContain('a'.repeat(64))
+  expect(copied).toContain('0.000360')
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('denied'))
+  })
+  await copy.press('Enter')
+  await expect(page.getByText(/无法访问剪贴板/)).toBeVisible()
+  await page.keyboard.press('Shift+Tab')
+  await expect(summary).toBeFocused()
+  await summary.press('Space')
+  await expect(page.getByTestId('integration-task-id')).toBeHidden()
+  await expect(summary).toBeFocused()
 }
