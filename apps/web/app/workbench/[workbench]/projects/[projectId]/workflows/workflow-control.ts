@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   WorkflowClientError,
   advanceWorkflowRun,
@@ -61,6 +61,15 @@ function errorMessageOf(error: unknown): string {
   return '工作流请求失败，请稍后重试'
 }
 
+function failureState(error: unknown): Partial<WorkspaceState> {
+  const denied = error instanceof WorkflowClientError && [401, 403].includes(error.status)
+  return {
+    ...(denied ? initialWorkspaceState() : {}),
+    loading: false,
+    error: errorMessageOf(error),
+  }
+}
+
 export function upsertRun(runs: WorkflowRun[], next: WorkflowRun): WorkflowRun[] {
   return runs.some((run) => run.runId === next.runId)
     ? runs.map((run) => (run.runId === next.runId ? next : run))
@@ -96,7 +105,7 @@ export function useWorkspaceData(base: string) {
           }))
         }
       } catch (error) {
-        if (!cancelled) patch({ loading: false, error: errorMessageOf(error) })
+        if (!cancelled) patch(failureState(error))
       }
     })()
     return () => {
@@ -107,16 +116,20 @@ export function useWorkspaceData(base: string) {
 }
 
 export function useWorkflowTask(patch: Patch): RunTask {
+  const running = useRef(false)
   return useCallback(
     async (key: string, task: () => Promise<void>) => {
+      if (running.current) return
+      running.current = true
       patch({ busy: key, error: null, rejection: null })
       try {
         await task()
       } catch (caught) {
         const rejected = rejectionOf(caught)
         if (rejected) patch({ rejection: rejected })
-        else patch({ error: errorMessageOf(caught) })
+        else patch(failureState(caught))
       } finally {
+        running.current = false
         patch({ busy: null })
       }
     },

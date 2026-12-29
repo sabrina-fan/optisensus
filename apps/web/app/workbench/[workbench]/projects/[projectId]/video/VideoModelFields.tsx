@@ -196,7 +196,23 @@ export function ParameterField({
   return <ScalarField {...props} />
 }
 
-export function SelectedModelInfo({ policy }: { policy: VideoModelPolicy }) {
+export function ModelAccess({ policy }: { policy: VideoModelPolicy }) {
+  return (
+    <span className={styles.access}>
+      {' '}
+      <span
+        className={policy.profile.available ? styles.okBadge : styles.dangerBadge}
+        data-testid="video-model-status"
+        data-available={String(policy.profile.available)}
+      >
+        {videoModelStatusText(policy.profile)}
+      </span>
+      <span>授权：{authorizationLabel(policy.profile.authorization)}</span>
+    </span>
+  )
+}
+
+export function SelectedModelInfo({ policy, showAccess }: { policy: VideoModelPolicy; showAccess: boolean }) {
   const roles =
     policy.roles.length === 0
       ? '不支持参考输入'
@@ -204,20 +220,12 @@ export function SelectedModelInfo({ policy }: { policy: VideoModelPolicy }) {
   const ratios = policy.aspectRatios.length === 0 ? '未声明' : policy.aspectRatios.join(' / ')
   return (
     <details className={styles.modelInfo} data-testid="video-model-info">
-      <summary>模型能力与授权</summary>
+      <summary>模型能力 {showAccess && <ModelAccess policy={policy} />}</summary>
       <p className={styles.selectedLine}>
         当前模型：{policy.profile.displayName}（<code>{policy.profile.profileKey}</code>）· 配置 v
         {policy.profile.configVersion} · {policy.profile.provider} / {policy.profile.modelId}
       </p>
       <p className={styles.modelMetaLine}>
-        <span
-          className={policy.profile.available ? styles.okBadge : styles.dangerBadge}
-          data-testid="video-model-status"
-          data-available={String(policy.profile.available)}
-        >
-          {videoModelStatusText(policy.profile)}
-        </span>
-        <span>授权：{authorizationLabel(policy.profile.authorization)}</span>
         <span>参考角色：{roles}</span>
         <span>参考上限：{policy.maxReferences}</span>
         <span>数量上限：{policy.maxCount}</span>

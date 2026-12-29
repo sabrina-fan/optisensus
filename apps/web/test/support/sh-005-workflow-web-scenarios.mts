@@ -308,6 +308,7 @@ export async function resumeSegmentAndComplete(
 
 export async function verifyRejections(page: Page): Promise<void> {
   const before = await page.getByTestId('workflow-run-item').count()
+  await page.getByText('高级验证', { exact: true }).press('Enter')
   await expectCycleRejected(page, before)
   await workflowScreenshot(page, '15-reject-cycle.png')
   await expectMissingRejected(page, before)
