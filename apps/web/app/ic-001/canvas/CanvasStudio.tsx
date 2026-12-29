@@ -92,14 +92,13 @@ type StudioProps = {
 
 function useStudioNavigation(activeId: StudioProps['activeId'], startInLibrary: boolean) {
   const [compact, collapse] = useState(false)
+  const [railActive, showRail] = useState(false)
   const deck = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLElement>(null)
   const [section, select] = useState('canvas-layers')
   useLayoutEffect(() => {
     if (!activeId) return
-    const root = deck.current
-    if (!root) return
-    root.scrollLeft = 0
+    showRail(false)
     const pane = dock.current
     if (!pane) return
     const section = startInLibrary ? 'canvas-library' : 'canvas-layers'
@@ -107,15 +106,10 @@ function useStudioNavigation(activeId: StudioProps['activeId'], startInLibrary: 
     if (target) pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top
     select(section)
   }, [activeId, startInLibrary])
-  useLayoutEffect(() => {
-    if (compact && deck.current) deck.current.scrollLeft = 0
-  }, [compact])
 
   function back() {
-    const root = deck.current
-    if (!root) return
-    root.scrollLeft = 0
-    root.querySelector<HTMLElement>('[aria-label="无限画布编辑区"]')?.focus({ preventScroll: true })
+    showRail(false)
+    deck.current?.querySelector<HTMLElement>('[aria-label="无限画布编辑区"]')?.focus({ preventScroll: true })
   }
 
   function escape(event: React.KeyboardEvent) {
@@ -124,28 +118,39 @@ function useStudioNavigation(activeId: StudioProps['activeId'], startInLibrary: 
     if (target instanceof Element && target.closest('[data-studio-rail]') && !target.closest('dialog')) back()
   }
 
-  return { deck, dock, compact, collapse, section, select, back, escape }
+  return { deck, dock, compact, collapse, railActive, showRail, section, select, back, escape }
 }
 
 export function CanvasStudio({ activeId, startInLibrary, dirty, children, library, layerSlot }: StudioProps) {
-  const { deck, dock, compact, collapse, section, select, back, escape } = useStudioNavigation(
-    activeId,
-    startInLibrary,
-  )
+  const { deck, dock, compact, collapse, railActive, showRail, section, select, back, escape } =
+    useStudioNavigation(activeId, startInLibrary)
   if (!activeId) return <>{library}</>
   return (
-    <div ref={deck} className={styles.studio} data-compact={compact} onKeyDown={escape}>
+    <div
+      ref={deck}
+      className={styles.studio}
+      data-compact={compact}
+      data-rail-active={railActive}
+      onKeyDown={escape}
+    >
       <div
         className={styles.stage}
         id="canvas-stage"
         onFocusCapture={({ currentTarget, target }) => {
           // Layer controls are rendered through a portal outside the stage.
-          if (currentTarget.contains(target) && deck.current) deck.current.scrollLeft = 0
+          if (currentTarget.contains(target)) showRail(false)
         }}
       >
         {children}
       </div>
-      <div data-studio-rail className={styles.rail} onFocusCapture={() => collapse(false)}>
+      <div
+        data-studio-rail
+        className={styles.rail}
+        onFocusCapture={() => {
+          collapse(false)
+          showRail(true)
+        }}
+      >
         <SidebarNav
           section={section}
           dirty={dirty}

@@ -93,3 +93,40 @@ test('创作来源逐个打开，键盘切换保留本稿输入，换稿、换�
     await services.close()
   }
 })
+
+test('UI-004 侧栏返回后滚动到素材按钮，按下与松开仍命中同一控件', async ({ page }, info) => {
+  const services = await startWebServices()
+  try {
+    const { webBase, apiBase } = services
+    const user = await owner(apiBase, 'source-mouse')
+    const canvas = await create(user, '视口定位', false)
+    const blocked: string[] = []
+    await blockExternal(page, webBase, blocked)
+    await login(page, webBase, user.headers.Cookie)
+    await page.goto(webBase + '/ic-001/canvas?workspaceId=' + user.workspace + '&canvasId=' + canvas.id)
+    for (const width of [1180, 390]) {
+      await page.setViewportSize({ width, height: 760 })
+      await page.emulateMedia({ reducedMotion: width === 390 ? 'reduce' : 'no-preference' })
+      await button(page, '画布库').click()
+      await expect(page.getByRole('region', { name: '画布库' })).toBeInViewport()
+      await page.keyboard.press('Shift+Tab')
+      await expect(button(page, '画布库')).toBeFocused()
+      await button(page, '创作工具').click()
+      const assets = button(page, '我的素材')
+      await assets.evaluate((el) => el.scrollIntoView({ inline: 'start', block: 'nearest' }))
+      await expect(page.getByTestId('board')).toBeInViewport({ ratio: 0.98 })
+      await assets.click({ button: 'left' })
+      await expect(page.getByTestId('personal-assets-panel')).toBeInViewport()
+      const sync = page.getByTestId('personal-sync-button')
+      await sync.scrollIntoViewIfNeeded()
+      await expect(sync).toBeInViewport({ ratio: 1 })
+      await expect(page.getByTestId('board')).toBeInViewport({ ratio: 0.98 })
+      await page.screenshot({ path: info.outputPath('assets-' + width + '.png') })
+      await page.keyboard.press('Escape')
+      await expect(button(page, '创作工具')).toBeFocused()
+    }
+    expect(blocked).toEqual([])
+  } finally {
+    await services.close()
+  }
+})
