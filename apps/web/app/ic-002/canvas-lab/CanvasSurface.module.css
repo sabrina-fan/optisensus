@@ -1,0 +1,327 @@
+.surface {
+  position: relative;
+  height: clamp(600px, calc(100dvh - 145px), 1100px);
+  overflow: hidden;
+  background: var(--os-color-surface-muted);
+  touch-action: none;
+  user-select: none;
+}
+.grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--os-color-border-strong) 1px, transparent 1px);
+}
+.viewport {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.guideVertical {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--os-color-danger);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.guideHorizontal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--os-color-danger);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.selectionBox {
+  position: absolute;
+  border: 1px dashed var(--os-color-accent-soft);
+  background: color-mix(in srgb, var(--os-color-focus) 12%, transparent);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--os-color-border);
+  border-radius: 9px;
+  background: var(--os-color-surface);
+  box-shadow: var(--os-shadow-soft);
+  overflow: hidden;
+  cursor: grab;
+  z-index: 2;
+}
+
+.node:hover {
+  border-color: var(--os-color-accent);
+}
+.nodeSelected,
+.nodeDropTarget {
+  outline: 2px solid var(--os-color-focus);
+}
+.nodeGroup {
+  background: color-mix(in srgb, var(--os-color-accent) 6%, transparent);
+  border: 1px dashed var(--os-color-accent);
+  box-shadow: none;
+  z-index: 1;
+  padding: 3px 8px;
+  gap: 0;
+}
+
+.nodeHeader {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: none;
+}
+
+.nodeType {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.nodeTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.badge {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  font-size: 10px;
+}
+
+.textContent {
+  margin: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--os-color-text);
+}
+
+.audioBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+
+.waveform {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 2px;
+  height: 28px;
+  padding: 3px 4px;
+  border-radius: 4px;
+  background: var(--os-color-accent-soft);
+  flex: 1;
+}
+
+.waveBar {
+  flex: 1;
+  max-width: 7px;
+  min-width: 2px;
+  border-radius: 1px;
+  background: var(--os-color-accent);
+}
+
+.metaLine {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--os-color-accent-soft-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mediaBody {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-height: 0;
+}
+
+.mediaPreview,
+.mediaPreviewVideo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 6px;
+  color: var(--os-color-success);
+  background: var(--os-color-success-bg);
+  font-size: 13px;
+}
+
+.mediaPreviewVideo {
+  color: var(--os-color-accent-soft-text);
+  background: var(--os-color-accent-soft);
+}
+
+.mediaPreview small,
+.mediaPreviewVideo small {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+.configBody {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+
+.configRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.configLabel {
+  color: var(--os-color-accent-soft-text);
+}
+
+.configValue {
+  color: var(--os-color-accent-soft-text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.minimap {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 12;
+  width: 240px;
+  height: 160px;
+  border: 1px solid var(--os-color-border);
+  border-radius: 8px;
+  background: var(--os-color-surface);
+  box-shadow: var(--os-shadow-soft);
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.minimapNode {
+  position: absolute;
+  border-radius: 2px;
+  background: var(--os-color-accent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.minimapGroup {
+  position: absolute;
+  border: 1px dashed var(--os-color-accent-soft);
+  background: color-mix(in srgb, var(--os-color-focus) 12%, transparent);
+  pointer-events: none;
+}
+
+.minimapViewport {
+  position: absolute;
+  border: 1.5px solid var(--os-color-danger-border);
+  background: color-mix(in srgb, var(--os-color-accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.zoomControls {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: calc(100% - 24px);
+  gap: 4px;
+  padding: 4px;
+  background: var(--os-color-surface);
+  box-shadow: var(--os-shadow-soft);
+  border-radius: var(--os-radius-md);
+}
+.zoomControls button {
+  padding: 6px 9px;
+  border-color: transparent;
+  background: transparent;
+}
+.zoomControls button[aria-pressed='true'] {
+  color: var(--os-color-on-accent);
+  background: var(--os-color-accent);
+}
+.zoomControls button[aria-pressed='true']:hover {
+  background: var(--os-color-accent-hover);
+  border-color: transparent;
+}
+.zoomControls .zoomRange {
+  width: 80px;
+  padding: 0;
+  accent-color: var(--os-color-accent);
+}
+.zoomValue {
+  font-variant-numeric: tabular-nums;
+  min-width: 4ch;
+  text-align: center;
+}
+
+@media (max-width: 800px) {
+  .surface {
+    height: clamp(520px, calc(100svh - 208px), 800px);
+  }
+  .zoomControls button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .zoomControls {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    max-width: none;
+    gap: 2px;
+  }
+  .zoomControls .zoomRange {
+    width: 52px;
+  }
+  .minimap {
+    top: auto;
+    bottom: 102px;
+  }
+}

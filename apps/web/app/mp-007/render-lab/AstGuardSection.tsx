@@ -8,13 +8,14 @@ import {
   checkAstPreview,
   type AstPreviewCheck,
 } from './ast-preview.ts'
-import styles from './RenderLab.module.css'
+import styles from './AstGuardSection.module.css'
+import sharedStyles from './RenderLab.module.css'
 
 function AstResult({ result }: { result: AstPreviewCheck }) {
   const passed = Object.values(result.checks).filter(Boolean).length
   return (
     <div
-      className={`${styles.result} ${result.ok ? styles.resultOk : styles.resultFail}`}
+      className={`${sharedStyles.result} ${result.ok ? sharedStyles.resultOk : sharedStyles.resultFail}`}
       data-testid="render-ast-result"
       data-state={result.status}
       data-code={result.code}
@@ -26,13 +27,13 @@ function AstResult({ result }: { result: AstPreviewCheck }) {
         {result.bytes} bytes
       </p>
       <p>{result.message}</p>
-      <p className={styles.monoSmall}>
+      <p className={sharedStyles.monoSmall}>
         {passed}/{Object.keys(result.checks).length} 项规则标记：
         {Object.entries(result.checks)
           .map(([key, value]) => `${key}=${String(value)}`)
           .join(' ')}
       </p>
-      <p className={styles.hint}>
+      <p className={sharedStyles.hint}>
         权威判定由 API 的 @babel/parser AST 白名单完成（POST
         /render-sandbox/ast-check）；本页为无外联的浏览器示意。
       </p>
@@ -47,7 +48,7 @@ function SampleButtons({ onPick }: { onPick: (id: string) => void }) {
         <button
           key={sample.id}
           type="button"
-          className={styles.secondaryButton}
+          className={sharedStyles.secondaryButton}
           data-testid={`render-ast-sample-${sample.id}`}
           onClick={() => onPick(sample.id)}
         >
@@ -70,11 +71,11 @@ export function AstGuardSection() {
     if (sample !== undefined) applySource(sample.source)
   }
   return (
-    <section tabIndex={-1} id="ast" className={styles.panel} data-testid="render-ast-section">
-      <div className={styles.panelHeader}>
+    <section tabIndex={-1} id="ast" className={sharedStyles.panel} data-testid="render-ast-section">
+      <div className={sharedStyles.panelHeader}>
         <div>
           <h2>片段 AST / 路径 / 外联白名单拒绝</h2>
-          <p className={styles.hint}>
+          <p className={sharedStyles.hint}>
             仅允许固定导入前缀、具名导出 Creative 与 CaptionArt 与白名单标签；拒绝外联、process / window /
             eval、ref、外部 URL、循环与多余导出。
           </p>
@@ -95,7 +96,7 @@ export function AstGuardSection() {
       <div className={styles.toolbar}>
         <button
           type="button"
-          className={styles.primaryButton}
+          className={sharedStyles.primaryButton}
           data-testid="render-ast-check-button"
           onClick={() => setResult(checkAstPreview(source))}
         >

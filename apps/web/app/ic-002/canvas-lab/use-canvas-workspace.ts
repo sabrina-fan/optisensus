@@ -1,12 +1,7 @@
-import type { SelectionClipboard } from './editing.ts'
-import type { CanvasLabDocument, CanvasLabSnapshot, CanvasMediaImport, Point } from './model.ts'
+import type { CanvasLabDocument, CanvasLabSnapshot } from './model.ts'
 import { useCanvasPersistence } from './use-canvas-persistence.ts'
 import { useCanvasWorkspaceActions, type CanvasWorkspaceActions } from './use-canvas-workspace-actions.ts'
-import {
-  useCanvasWorkspaceCore,
-  type CanvasActionResult,
-  type CanvasLabStatus,
-} from './use-canvas-workspace-core.ts'
+import { useCanvasWorkspaceCore, type CanvasLabStatus } from './use-canvas-workspace-core.ts'
 
 export type CanvasWorkspace = CanvasWorkspaceActions & {
   document: CanvasLabDocument
@@ -20,10 +15,6 @@ export type CanvasWorkspace = CanvasWorkspaceActions & {
   setSelection: (next: ReadonlySet<string>) => void
   replaceDocument: (next: CanvasLabDocument) => void
   commitSnapshot: (previous: CanvasLabSnapshot, next: CanvasLabDocument) => void
-  addText: (text: string, center: Point) => CanvasActionResult
-  addMedia: (items: readonly CanvasMediaImport[], center: Point) => CanvasActionResult
-  copySelection: () => SelectionClipboard | null
-  pasteSelection: (clipboard: SelectionClipboard, center: Point) => boolean
 }
 
 export function useCanvasWorkspace(): CanvasWorkspace {

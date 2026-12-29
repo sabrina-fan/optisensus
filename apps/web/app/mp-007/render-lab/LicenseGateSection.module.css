@@ -1,0 +1,22 @@
+.engineCard {
+  min-width: 0;
+}
+.engineAllowed h3 {
+  color: var(--os-color-success);
+}
+.engineBlocked h3,
+.blockedNote {
+  color: var(--os-color-danger);
+}
+.cardGrid {
+  display: grid;
+  gap: 26px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  margin-top: 22px;
+}
+.kv div {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  gap: 10px;
+  margin-block: 6px;
+}

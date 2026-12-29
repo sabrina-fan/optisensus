@@ -14,7 +14,7 @@ import {
   type CanvasLabViewport,
 } from './model.ts'
 import type { CanvasInteractions } from './use-canvas-interactions.ts'
-import styles from './CanvasLab.module.css'
+import styles from './CanvasSurface.module.css'
 
 export type CanvasSurfaceProps = {
   document: CanvasLabDocument

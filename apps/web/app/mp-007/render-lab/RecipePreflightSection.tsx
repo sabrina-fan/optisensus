@@ -9,7 +9,8 @@ import {
   type LabOutputSpec,
   type LabRecipeResult,
 } from './render-lab-model.ts'
-import styles from './RenderLab.module.css'
+import styles from './RecipePreflightSection.module.css'
+import sharedStyles from './RenderLab.module.css'
 
 type Scene = { scenarioId: string; description: string; result: LabRecipeResult }
 
@@ -81,7 +82,7 @@ function ResultPanel({ scene }: { scene: Scene }) {
   const blocked = result.state === 'blocked'
   return (
     <div
-      className={`${styles.result} ${blocked ? styles.resultFail : styles.resultOk}`}
+      className={`${sharedStyles.result} ${blocked ? sharedStyles.resultFail : sharedStyles.resultOk}`}
       aria-live="polite"
       data-testid="render-recipe-result"
       data-state={result.state}
@@ -95,11 +96,11 @@ function ResultPanel({ scene }: { scene: Scene }) {
       <p>
         <strong>{blocked ? '预检拒绝' : '预检通过'}</strong> · {result.code ?? 'OK'} · 已执行 false
       </p>
-      <p className={styles.hint}>{scene.description}</p>
+      <p className={sharedStyles.hint}>{scene.description}</p>
       <p data-testid="render-recipe-message">{result.message}</p>
-      {result.detail !== undefined ? <p className={styles.monoSmall}>诊断：{result.detail}</p> : null}
+      {result.detail !== undefined ? <p className={sharedStyles.monoSmall}>诊断：{result.detail}</p> : null}
       {result.license !== undefined ? (
-        <p className={styles.monoSmall}>
+        <p className={sharedStyles.monoSmall}>
           许可：{result.license.license.state} · 运行时可执行 {String(result.license.runtime.executable)} ·
           阻断码 {result.license.blockedCode ?? 'none'} · 证据 {result.license.license.evidenceRef}
         </p>
@@ -133,7 +134,7 @@ export function RecipePreflightSection({ approvals }: { approvals: LabApprovals 
   const [selected, setSelected] = useState('card-allowed')
   const scene = useMemo(() => describeScene(selected, approvals), [selected, approvals])
   return (
-    <section className={styles.workbench} aria-label="固定配方预检" data-testid="render-recipe-section">
+    <section className={sharedStyles.workbench} aria-label="固定配方预检" data-testid="render-recipe-section">
       <WorkspaceLayout
         variant="editor"
         label="配方预检结果"

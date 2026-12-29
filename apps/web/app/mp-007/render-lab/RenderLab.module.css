@@ -22,7 +22,6 @@
 .heading,
 .heading nav,
 .panelHeader,
-.sampleRow,
 .versionBar {
   display: flex;
   align-items: center;
@@ -42,27 +41,6 @@
   --workspace-gap: clamp(16px, 3vw, 48px);
   margin-block: 24px;
 }
-.scenarioGrid {
-  display: grid;
-  align-content: start;
-  gap: 3px;
-}
-.scenarioGrid button {
-  text-align: left;
-  background: transparent;
-  border-color: transparent;
-  line-height: 1.35;
-  font-size: 0.875rem;
-}
-.scenarioGrid .scenarioActive,
-.scenarioGrid .scenarioActive:hover {
-  background: var(--os-color-accent-soft);
-  color: var(--os-color-accent-soft-text);
-  border-color: transparent;
-}
-.scenarioGrid .scenarioButton {
-  font-weight: 400;
-}
 .workbench .result {
   border-inline-start: 1px solid var(--os-color-border);
   padding: 6px 0 6px clamp(18px, 3vw, 48px);
@@ -70,24 +48,11 @@
 .workbench h2 {
   font-size: 1.375rem;
 }
-.resultOk strong,
-.engineAllowed h3 {
+.resultOk strong {
   color: var(--os-color-success);
 }
-.resultFail strong,
-.engineBlocked h3,
-.blockedNote {
+.resultFail strong {
   color: var(--os-color-danger);
-}
-.output {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px 30px;
-  margin: 22px 0;
-}
-.output dd {
-  font-size: 1rem;
-  font-weight: 600;
 }
 .result p,
 .hint {
@@ -101,14 +66,6 @@
   color: var(--os-color-accent);
   padding-block: 8px;
 }
-.checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  padding: 0;
-  list-style: none;
-}
-.checks,
 .monoSmall {
   font: 0.8125rem/1.55 var(--os-font-mono);
 }
@@ -129,43 +86,8 @@
 .panel h3 {
   font-size: 1rem;
 }
-.cardGrid,
-.twoColumns {
-  display: grid;
-  gap: 26px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  margin-top: 22px;
-}
-.infoCard,
-.engineCard {
-  min-width: 0;
-}
-.kv div,
-.kvWide div {
-  display: grid;
-  grid-template-columns: 5em minmax(0, 1fr);
-  gap: 10px;
-  margin-block: 6px;
-}
-.kvWide div {
-  grid-template-columns: minmax(100px, 20%) minmax(0, 1fr);
-}
 .lab dd {
   margin: 0;
-}
-.fieldLabel {
-  display: block;
-  margin: 12px 0 6px;
-}
-.sourceArea {
-  display: block;
-  width: 100%;
-  font: 0.875rem/1.6 var(--os-font-mono);
-  resize: vertical;
-}
-.toolbar,
-.sampleRow {
-  margin-block: 12px;
 }
 .primaryButton {
   composes: primaryButton from '../../lab-warm.module.css';
@@ -173,16 +95,7 @@
 .secondaryButton {
   composes: secondaryButton from '../../lab-warm.module.css';
 }
-.diagnosticList {
-  padding-left: 18px;
-}
-.diagnosticList li {
-  margin-bottom: 8px;
-}
 @container workspace (max-width: 940px) {
-  .scenarioGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .workbench .result {
     border-inline-start: 0;
     border-top: 1px solid var(--os-color-border);
@@ -192,17 +105,6 @@
 @media (max-width: 720px) {
   .workbench {
     margin-top: 10px;
-  }
-  .scenarioGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .scenarioGrid button {
-    font-size: 0.8125rem;
-    padding: 6px 8px;
-  }
-  .output {
-    gap: 10px 20px;
-    margin: 12px 0;
   }
   .heading {
     gap: 0;

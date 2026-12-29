@@ -73,6 +73,7 @@ const PREVIEW_ALLOWED_TAGS = [
 ].map((tag) => tag.toLowerCase())
 
 const ALLOWED_SET = new Set(PREVIEW_ALLOWED_TAGS)
+const ALLOWED_COMPONENT_TAGS = new Set(['AbsoluteFill'])
 const BLOCKED_IDENTIFIER_PATTERN =
   /\b(eval|Function|process|globalThis|window|document|fetch|XMLHttpRequest|WebSocket|Worker|SharedWorker|EventSource|require|Date|performance|crypto|Reflect|Proxy|WebAssembly|localStorage|sessionStorage|indexedDB|useRef|useState|useEffect|useLayoutEffect|useReducer|location|parent|constructor|__proto__|dangerouslySetInnerHTML|innerHTML|outerHTML|createElement|createPortal|cloneElement)\b/u
 const FORBIDDEN_STRING_PATTERN = /(?:https?:|file:|data:|blob:|javascript:|@import|url\(\s*(?!#))/iu
@@ -241,8 +242,16 @@ function rejection(source: string, bytes: number, reject: PreviewReject): AstPre
 }
 
 function checkTags(code: string): PreviewReject | undefined {
-  for (const match of code.matchAll(/<([a-z][a-zA-Z0-9-]*)/gu)) {
-    const tag = match[1]?.toLowerCase() ?? ''
+  for (const match of code.matchAll(/<([A-Za-z][A-Za-z0-9:._-]*)(?=[\s/>])/gu)) {
+    const rawTag = match[1] ?? ''
+    if (rawTag.charAt(0) === rawTag.charAt(0).toUpperCase()) {
+      if (ALLOWED_COMPONENT_TAGS.has(rawTag)) {
+        continue
+      }
+      const tag = rawTag.toLowerCase()
+      return { detail: `JSX_TAG:${tag}`, message: `标签不在白名单：${tag}` }
+    }
+    const tag = rawTag.toLowerCase()
     if (!ALLOWED_SET.has(tag)) {
       return { detail: `JSX_TAG:${tag}`, message: `标签不在白名单：${tag}` }
     }

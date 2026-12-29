@@ -14,7 +14,7 @@ import {
   type ViewportSize,
 } from './minimap.ts'
 import type { CanvasLabNode, CanvasLabViewport } from './model.ts'
-import styles from './CanvasLab.module.css'
+import styles from './CanvasSurface.module.css'
 
 export type MinimapProps = {
   nodes: readonly CanvasLabNode[]

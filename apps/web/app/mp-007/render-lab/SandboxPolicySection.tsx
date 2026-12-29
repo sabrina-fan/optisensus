@@ -1,5 +1,6 @@
 import { LAB_SANDBOX_POLICY } from './render-lab-model.ts'
-import styles from './RenderLab.module.css'
+import styles from './SandboxPolicySection.module.css'
+import sharedStyles from './RenderLab.module.css'
 
 const CLEANUP_RULES = [
   { case: '成功', action: '校验输入未变与成片规格后原子 rename 发布，清理暂存与临时目录' },
@@ -25,7 +26,7 @@ function PolicySummary() {
   const policy = LAB_SANDBOX_POLICY
   return (
     <div
-      className={styles.result}
+      className={sharedStyles.result}
       data-testid="render-sandbox-panel"
       data-profile={policy.profile}
       data-network={policy.network.mode}
@@ -105,11 +106,11 @@ function RuleCards() {
 
 export function SandboxPolicySection() {
   return (
-    <section tabIndex={-1} id="sandbox" className={styles.panel} data-testid="render-sandbox-section">
-      <div className={styles.panelHeader}>
+    <section tabIndex={-1} id="sandbox" className={sharedStyles.panel} data-testid="render-sandbox-section">
+      <div className={sharedStyles.panelHeader}>
         <div>
           <h2>无网无凭据 Linux 沙箱策略与清理边界</h2>
-          <p className={styles.hint}>
+          <p className={sharedStyles.hint}>
             一次 Linux
             渲染沙箱：只读根文件系统、输入只读挂载、输出原子发布、进程组超时终止并清理；复用平台授权与通用媒体处理，不重造中台队列。
           </p>
@@ -117,7 +118,7 @@ export function SandboxPolicySection() {
       </div>
       <PolicySummary />
       <RuleCards />
-      <p className={styles.hint}>
+      <p className={sharedStyles.hint}>
         本页只展示策略，不直接启动 Chromium / FFmpeg。无网 Linux
         沙箱执行、字体/帧数/音轨/版本校验、超时与临时文件清理及原片不变由 API/CLI 行为测试与离线容器实测验证。
       </p>

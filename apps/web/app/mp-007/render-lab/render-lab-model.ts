@@ -173,6 +173,17 @@ function outputError(spec: RecipeSpec): PreviewError | undefined {
   return dimensionError(width, height) ?? timingError(fps, frames)
 }
 
+function timeoutError(spec: RecipeSpec): PreviewError | undefined {
+  if (
+    !Number.isInteger(spec.timeoutMs) ||
+    spec.timeoutMs < LAB_RECIPE_LIMITS.minTimeoutMs ||
+    spec.timeoutMs > LAB_RECIPE_LIMITS.maxTimeoutMs
+  ) {
+    return outputRangeError('RANGE:timeoutMs')
+  }
+  return undefined
+}
+
 function fontError(spec: RecipeSpec, template: RecipeTemplate): PreviewError | undefined {
   if (spec.font === undefined) {
     if (template.requiresFont) {
@@ -265,15 +276,18 @@ function validateSpec(spec: RecipeSpec): { template?: RecipeTemplate; error?: Pr
   if (resolved.error !== undefined || resolved.template === undefined) return resolved
   const template = resolved.template
   const checks = [
-    pathError(spec),
-    outputError(spec),
-    fontError(spec, template),
-    titleError(spec, template),
-    fragmentError(spec, template),
-    semanticsError(spec, template),
+    () => pathError(spec),
+    () => outputError(spec),
+    () => timeoutError(spec),
+    () => fontError(spec, template),
+    () => titleError(spec, template),
+    () => fragmentError(spec, template),
+    () => semanticsError(spec, template),
   ]
-  const error = checks.find((entry) => entry !== undefined)
-  if (error !== undefined) return { error }
+  for (const check of checks) {
+    const error = check()
+    if (error !== undefined) return { error }
+  }
   return { template }
 }
 
@@ -378,16 +392,20 @@ function allowedResult(spec: RecipeSpec, license: LabEngineAccess): LabRecipeRes
 }
 
 function evaluateResolved(spec: RecipeSpec, approvals: LabApprovals): LabRecipeResult {
-  const validated = validateSpec(spec)
-  if (validated.error !== undefined) return blockedResult(spec, validated.error)
   const license = resolveLabEngineAccess(spec.engine, approvals)
   if (!license.license.approved) return licenseBlockedResult(spec, license)
   if (!license.runtime.executable) return engineUnavailableResult(spec, license)
+  const validated = validateSpec(spec)
+  if (validated.error !== undefined) return blockedResult(spec, validated.error)
   return allowedResult(spec, license)
+}
+
+export function evaluateRecipeSpec(spec: RecipeSpec, approvals: LabApprovals): LabRecipeResult {
+  return evaluateResolved(spec, approvals)
 }
 
 export function evaluateRecipeScenario(scenarioId: string, approvals: LabApprovals): LabRecipeResult {
   const spec = recipeScenarioById(scenarioId)
   if (spec === undefined) return unknownScenarioResult(scenarioId)
-  return evaluateResolved(spec, approvals)
+  return evaluateRecipeSpec(spec, approvals)
 }

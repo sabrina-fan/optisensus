@@ -190,6 +190,11 @@ function invalidGroupSelection(nodes: readonly CanvasLabNode[]): string | null {
   return null
 }
 
+export function canGroupSelection(document: CanvasLabDocument, selectedIds: ReadonlySet<string>): boolean {
+  const selectedNodes = document.nodes.filter((node) => selectedIds.has(node.id))
+  return invalidGroupSelection(selectedNodes) === null
+}
+
 export function createGroupFromSelection(
   document: CanvasLabDocument,
   selectedIds: ReadonlySet<string>,

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { initialCanvasLabDocument } from './document.ts'
 import { emptyHistory, recordHistory, type HistoryState } from './history.ts'
 import type { CanvasLabDocument, CanvasLabSnapshot } from './model.ts'
@@ -11,21 +11,19 @@ export type CanvasActionResult = { ok: boolean; message: string }
 
 export type CanvasWorkspaceCore = {
   document: CanvasLabDocument
-  documentRef: RefObject<CanvasLabDocument>
   history: HistoryState<CanvasLabSnapshot>
-  setHistory: Dispatch<SetStateAction<HistoryState<CanvasLabSnapshot>>>
-  historyRef: RefObject<HistoryState<CanvasLabSnapshot>>
   selection: ReadonlySet<string>
-  selectionRef: RefObject<ReadonlySet<string>>
   hydrated: boolean
-  setHydrated: Dispatch<SetStateAction<boolean>>
   status: CanvasLabStatus
-  setStatus: Dispatch<SetStateAction<CanvasLabStatus>>
   getDocument: () => CanvasLabDocument
   getSelection: () => ReadonlySet<string>
+  getHistory: () => HistoryState<CanvasLabSnapshot>
   setSelection: (next: ReadonlySet<string>) => void
   replaceDocument: (next: CanvasLabDocument) => void
+  replaceHistory: (next: HistoryState<CanvasLabSnapshot>) => void
   commitSnapshot: (previous: CanvasLabSnapshot, next: CanvasLabDocument) => void
+  markHydrated: () => void
+  publishStatus: (next: CanvasLabStatus) => void
 }
 
 export function useCanvasWorkspaceCore(): CanvasWorkspaceCore {
@@ -59,25 +57,37 @@ export function useCanvasWorkspaceCore(): CanvasWorkspaceCore {
     setDocument(next)
   }, [])
 
+  const replaceHistory = useCallback((next: HistoryState<CanvasLabSnapshot>) => {
+    historyRef.current = next
+    setHistory(next)
+  }, [])
+
+  const markHydrated = useCallback(() => {
+    setHydrated(true)
+  }, [])
+
+  const publishStatus = useCallback((next: CanvasLabStatus) => {
+    setStatus(next)
+  }, [])
+
   const getDocument = useCallback(() => documentRef.current, [])
   const getSelection = useCallback(() => selectionRef.current, [])
+  const getHistory = useCallback(() => historyRef.current, [])
 
   return {
     document,
-    documentRef,
     history,
-    setHistory,
-    historyRef,
     selection,
-    selectionRef,
     hydrated,
-    setHydrated,
     status,
-    setStatus,
     getDocument,
     getSelection,
+    getHistory,
     setSelection,
     replaceDocument,
+    replaceHistory,
     commitSnapshot,
+    markHydrated,
+    publishStatus,
   }
 }

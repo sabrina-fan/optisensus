@@ -64,9 +64,11 @@ export type CanvasClipboardOptions = {
 
 export type CanvasClipboardController = {
   readClipboard: () => void
+  cancelPendingRead: () => void
   importFile: (file: File) => void
   submitManualText: (text: string) => boolean
   status: ClipboardStatus
+  isReading: boolean
   handleCopyEvent: (event: ClipboardEvent) => void
   handlePasteEvent: (event: ClipboardEvent) => void
 }
@@ -79,11 +81,15 @@ export function useCanvasClipboard(options: CanvasClipboardOptions): CanvasClipb
     () => centerPoint(surfaceRef.current, getDocument()),
     [getDocument, surfaceRef],
   )
-  const { readClipboard, importFile, importDataTransfer, submitManualText, status } = useClipboardImport({
-    getCenter,
-    addText,
-    addMedia,
-  })
+  const {
+    readClipboard,
+    cancelPendingRead,
+    importFile,
+    importDataTransfer,
+    submitManualText,
+    status,
+    isReading,
+  } = useClipboardImport({ getCenter, addText, addMedia })
 
   const handleCopyEvent = useCallback(
     (event: ClipboardEvent) => {
@@ -114,9 +120,11 @@ export function useCanvasClipboard(options: CanvasClipboardOptions): CanvasClipb
 
   return {
     readClipboard,
+    cancelPendingRead,
     importFile,
     submitManualText,
     status,
+    isReading,
     handleCopyEvent,
     handlePasteEvent,
   }
