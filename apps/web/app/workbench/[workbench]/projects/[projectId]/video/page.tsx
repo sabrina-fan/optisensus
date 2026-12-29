@@ -1,6 +1,9 @@
 import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
+import { redirect } from 'next/navigation.js'
+import { loadWorkbench } from '../../../../workbench-session.ts'
+import { VideoProjectAccess } from './VideoProjectAccess.tsx'
 import { createHash } from 'node:crypto'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
 import {
@@ -38,10 +41,39 @@ export default async function VideoPage({ params, searchParams }: ProjectPagePro
         message={loaded.message}
       />
     )
-  return <VideoPageView {...loaded.context} storageScope={taskStorageScope(session.cookie)} />
+  const identity = session.baseUrl ? await loadWorkbench(session.baseUrl, session.cookie) : null
+  if (identity?.kind === 'redirect') redirect(identity.to)
+  if (identity?.kind !== 'data' || !identity.data.user.id.trim())
+    return (
+      <ProjectUnavailable
+        testId="video-unavailable"
+        eyebrow="项目视频创作"
+        title="AI 视频创作暂不可用"
+        message="暂时无法确认登录账号，请刷新后重试。"
+      />
+    )
+  const { detail, project } = loaded.context
+  if (!detail.entitlementId) return <VideoDenied />
+  const accountId = identity.data.user.id
+  return (
+    <VideoProjectAccess
+      accountId={accountId}
+      workspaceId={detail.workspace.id}
+      workbench={detail.workbench}
+      entitlementId={detail.entitlementId}
+      projectId={project.id}
+      canWrite={project.canWrite}
+    >
+      <VideoPageView
+        {...loaded.context}
+        storageScope={accountId}
+        legacyScope={legacyTaskScope(session.cookie)}
+      />
+    </VideoProjectAccess>
+  )
 }
 
-function taskStorageScope(cookie: string): string {
+function legacyTaskScope(cookie: string): string {
   return createHash('sha256')
     .update('optisensus.video.tasks.v1:' + cookie)
     .digest('hex')
@@ -70,7 +102,8 @@ function VideoPageView({
   navigation,
   activeKey,
   storageScope,
-}: ProjectPageContext & { storageScope: string }) {
+  legacyScope,
+}: ProjectPageContext & { storageScope: string; legacyScope: string }) {
   const query = encodeURIComponent(detail.workspace.id)
   const wb = detail.workbench === 'cy' ? 'cy' : 'ic'
   const role = { value: detail.role, label: roleLabel(detail) }
@@ -106,6 +139,7 @@ function VideoPageView({
           projectId={project.id}
           canWrite={project.canWrite}
           storageScope={storageScope}
+          legacyScope={legacyScope}
         />
       </section>
     </WorkbenchShell>

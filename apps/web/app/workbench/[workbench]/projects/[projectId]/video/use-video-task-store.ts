@@ -20,7 +20,6 @@ export type VideoTaskStore = {
 }
 
 type StoredTasks = {
-  sourceKey: string | null
   scope: string | null
   tasks: VideoTaskRecord[]
 }
@@ -28,11 +27,9 @@ type StoredTasks = {
 type TaskStoreRuntime = {
   stored: StoredTasks
   setStored: Dispatch<SetStateAction<StoredTasks>>
-  storageScopeRef: { current: string }
+  accountKeyRef: { current: string }
   tasksRef: { current: VideoTaskRecord[] }
-  tasksLoadedRef: { current: boolean }
   activeKeyRef: { current: string | null }
-  activeScopeRef: { current: string | null }
   mountedRef: { current: boolean }
   tokenRef: { current: number }
   taskTokensRef: { current: Map<string, number> }
@@ -46,30 +43,29 @@ function saveTasks(storageKey: string, tasks: readonly VideoTaskRecord[], requir
   }
 }
 
-function resolveStorageKey(storageKey: string, storageScope: string): string {
-  const ownerKey = storageKey + ':owner'
-  const scopedKey = storageKey + ':scope:' + storageScope
-  if (window.localStorage.getItem(scopedKey) !== null) return scopedKey
-  const owner = window.localStorage.getItem(ownerKey)
-  if (owner === null) {
-    try {
-      window.localStorage.setItem(ownerKey, storageScope)
-    } catch {
-      // 存储受限时仍使用当前未分桶位置，提交会按既有逻辑报告无法保存。
-    }
-    return storageKey
+// 只读取当前已验证会话的旧桶。无归属、其他会话和旧原件均不改写。
+function loadTasks(legacyKey: string, accountKey: string, legacyScope: string | undefined) {
+  try {
+    const storage = window.localStorage
+    const current = storage.getItem(accountKey)
+    if (current !== null || !legacyScope) return parseVideoTasks(current)
+    const scoped = storage.getItem(legacyKey + ':scope:' + legacyScope)
+    const raw =
+      scoped ?? (storage.getItem(legacyKey + ':owner') === legacyScope ? storage.getItem(legacyKey) : null)
+    const tasks = parseVideoTasks(raw)
+    if (tasks.length) saveTasks(accountKey, tasks, false)
+    return tasks
+  } catch {
+    return []
   }
-  return owner === storageScope ? storageKey : scopedKey
 }
 
-function useTaskStoreRuntime(storageScope: string): TaskStoreRuntime {
-  const [stored, setStored] = useState<StoredTasks>({ sourceKey: null, scope: null, tasks: [] })
-  const storageScopeRef = useRef(storageScope)
-  storageScopeRef.current = storageScope
+function useTaskStoreRuntime(accountKey: string): TaskStoreRuntime {
+  const [stored, setStored] = useState<StoredTasks>({ scope: null, tasks: [] })
+  const accountKeyRef = useRef(accountKey)
+  accountKeyRef.current = accountKey
   const tasksRef = useRef<VideoTaskRecord[]>([])
-  const tasksLoadedRef = useRef(false)
   const activeKeyRef = useRef<string | null>(null)
-  const activeScopeRef = useRef<string | null>(null)
   const mountedRef = useRef(true)
   const tokenRef = useRef(0)
   const taskTokensRef = useRef(new Map<string, number>())
@@ -77,63 +73,36 @@ function useTaskStoreRuntime(storageScope: string): TaskStoreRuntime {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
-      tasksLoadedRef.current = false
       activeKeyRef.current = null
-      activeScopeRef.current = null
     }
   }, [])
   return {
     stored,
     setStored,
-    storageScopeRef,
+    accountKeyRef,
     tasksRef,
-    tasksLoadedRef,
     activeKeyRef,
-    activeScopeRef,
     mountedRef,
     tokenRef,
     taskTokensRef,
   }
 }
 
-function useTaskStorePersistence(runtime: TaskStoreRuntime, storageKey: string) {
-  const { setStored, storageScopeRef, tasksRef, tasksLoadedRef, activeKeyRef, activeScopeRef, mountedRef } =
-    runtime
-  const storageScope = storageScopeRef.current
+function useTaskStorePersistence(runtime: TaskStoreRuntime, accountKey: string) {
+  const { setStored, accountKeyRef, tasksRef, activeKeyRef, mountedRef } = runtime
   const isReady = useCallback(
-    () =>
-      mountedRef.current &&
-      tasksLoadedRef.current &&
-      activeKeyRef.current !== null &&
-      activeScopeRef.current === storageScope &&
-      storageScopeRef.current === storageScope,
-    [activeKeyRef, activeScopeRef, mountedRef, storageScope, storageScopeRef, tasksLoadedRef],
+    () => mountedRef.current && activeKeyRef.current === accountKey && accountKeyRef.current === accountKey,
+    [activeKeyRef, mountedRef, accountKey, accountKeyRef],
   )
   const persistTasks = useCallback(
     (next: VideoTaskRecord[], required = false): boolean => {
-      const activeKey = activeKeyRef.current
-      if (
-        !mountedRef.current ||
-        activeScopeRef.current !== storageScope ||
-        storageScopeRef.current !== storageScope ||
-        activeKey === null
-      )
-        return false
-      saveTasks(activeKey, next, required)
+      if (!isReady()) return false
+      saveTasks(accountKey, next, required)
       tasksRef.current = next
-      setStored({ sourceKey: storageKey, scope: storageScope, tasks: next })
+      setStored({ scope: accountKey, tasks: next })
       return true
     },
-    [
-      activeKeyRef,
-      activeScopeRef,
-      mountedRef,
-      setStored,
-      storageKey,
-      storageScope,
-      storageScopeRef,
-      tasksRef,
-    ],
+    [isReady, setStored, accountKey, tasksRef],
   )
   return { isReady, persistTasks }
 }
@@ -185,64 +154,48 @@ function useTaskStoreActions(
   return { beginTaskRequest, replaceTask, addTask }
 }
 
+type TaskKeys = { accountKey: string; legacyKey: string; legacyScope: string | undefined }
+
 function useTaskStoreSync(
   runtime: TaskStoreRuntime,
-  storageKey: string,
-  storageScope: string,
+  { accountKey, legacyKey, legacyScope }: TaskKeys,
   models: readonly ModelCapability[],
   persistTasks: (next: VideoTaskRecord[], required?: boolean) => boolean,
 ): void {
-  const {
-    stored,
-    setStored,
-    storageScopeRef,
-    tasksRef,
-    tasksLoadedRef,
-    activeKeyRef,
-    activeScopeRef,
-    mountedRef,
-    taskTokensRef,
-  } = runtime
+  const { stored, setStored, accountKeyRef, tasksRef, activeKeyRef, mountedRef, taskTokensRef } = runtime
   useEffect(() => {
-    const activeKey = resolveStorageKey(storageKey, storageScope)
-    if (!mountedRef.current || storageScopeRef.current !== storageScope) return
-    const loaded = parseVideoTasks(window.localStorage.getItem(activeKey))
+    if (!mountedRef.current || accountKeyRef.current !== accountKey) return
+    const loaded = loadTasks(legacyKey, accountKey, legacyScope)
     tasksRef.current = loaded
-    tasksLoadedRef.current = true
-    activeKeyRef.current = activeKey
-    activeScopeRef.current = storageScope
+    activeKeyRef.current = accountKey
     taskTokensRef.current.clear()
-    setStored({ sourceKey: storageKey, scope: storageScope, tasks: loaded })
+    setStored({ scope: accountKey, tasks: loaded })
   }, [
     activeKeyRef,
-    activeScopeRef,
+    legacyScope,
     mountedRef,
     setStored,
-    storageKey,
-    storageScope,
-    storageScopeRef,
+    legacyKey,
+    accountKey,
+    accountKeyRef,
     taskTokensRef,
-    tasksLoadedRef,
     tasksRef,
   ])
   useEffect(() => {
-    if (stored.sourceKey !== storageKey || stored.scope !== storageScope) return
+    if (stored.scope !== accountKey) return
     const current = tasksRef.current
     const identified = current.map((task) => identifyOriginalProvider(task, models))
     if (identified.some((task, index) => task !== current[index])) persistTasks(identified)
-  }, [models, persistTasks, storageKey, storageScope, stored.scope, stored.sourceKey, tasksRef])
+  }, [models, persistTasks, accountKey, stored.scope, tasksRef])
 }
 
-export function useVideoTaskStore(
-  storageKey: string,
-  storageScope: string,
-  models: readonly ModelCapability[],
-): VideoTaskStore {
-  const runtime = useTaskStoreRuntime(storageScope)
-  const { isReady, persistTasks } = useTaskStorePersistence(runtime, storageKey)
+export function useVideoTaskStore(keys: TaskKeys, models: readonly ModelCapability[]): VideoTaskStore {
+  const { accountKey } = keys
+  const runtime = useTaskStoreRuntime(accountKey)
+  const { isReady, persistTasks } = useTaskStorePersistence(runtime, accountKey)
   const actions = useTaskStoreActions(runtime, isReady, persistTasks)
-  useTaskStoreSync(runtime, storageKey, storageScope, models, persistTasks)
-  const selected = runtime.stored.sourceKey === storageKey && runtime.stored.scope === storageScope
+  useTaskStoreSync(runtime, keys, models, persistTasks)
+  const selected = runtime.stored.scope === accountKey
   return {
     tasks: selected ? runtime.stored.tasks : [],
     tasksLoaded: selected,

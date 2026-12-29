@@ -18,6 +18,15 @@ export function videoTasksStorageKey(workspaceId: string, projectId: string): st
   return `optisensus.ic.video.tasks.v1:${workspaceId}:${projectId}`
 }
 
+export function videoAccountTasksKey(
+  accountId: string,
+  workspaceId: string,
+  workbench: 'ic' | 'cy',
+  projectId: string,
+) {
+  return 'optisensus.video.tasks.v2:' + JSON.stringify([accountId, workspaceId, workbench, projectId])
+}
+
 export function newVideoIdempotencyKey(): string {
   return `vid-${globalThis.crypto.randomUUID()}`
 }

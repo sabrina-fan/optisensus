@@ -76,7 +76,7 @@ test.beforeAll(() => {
  import '../../../apps/web/app/globals.css'
  import {createRoot} from 'react-dom/client'
  import {VideoWorkspace} from '../../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/VideoWorkspace.tsx'
- createRoot(document.getElementById('root')).render(<VideoWorkspace workbench="ic" workspaceId="ws" projectId="p" canWrite/>)
+ createRoot(document.getElementById('root')).render(<VideoWorkspace storageScope="account-a" workbench="ic" workspaceId="ws" projectId="p" canWrite/>)
  `,
   )
   execFileSync('../../node_modules/.bin/vite', ['build', dir], { timeout: 30000, stdio: 'pipe' })
