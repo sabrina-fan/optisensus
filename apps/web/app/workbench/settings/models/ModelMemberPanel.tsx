@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchModelInvocation } from '../../../../lib/model-settings-client.ts'
 import {
   initialMemberValues,
@@ -13,6 +13,7 @@ import { InvocationForm } from './ModelMemberForm.tsx'
 import { InvocationHistory } from './ModelMemberInvocations.tsx'
 import styles from './ModelSettingsPanel.module.css'
 import { errorMessage, uniquePurposes, type ModelNotice } from './model-settings-ui.ts'
+import { useMountedRef, useSingleFlight } from './use-model-request.ts'
 
 type Props = {
   base: string
@@ -30,11 +31,29 @@ function useMemberSelection(capabilities: readonly ModelCapability[]) {
   const [selectedKey, setSelectedKey] = useState('')
   const [values, setValues] = useState<Record<string, string | boolean>>({})
   const [inputText, setInputText] = useState(DEFAULT_INPUT)
-  const purposes = uniquePurposes(capabilities.map((profile) => profile.purpose))
-  const visible = purposeFilter
-    ? capabilities.filter((profile) => profile.purpose === purposeFilter)
-    : capabilities
-  const selected = capabilities.find((profile) => profile.profileKey === selectedKey)
+  const purposes = useMemo(
+    () => uniquePurposes(capabilities.map((profile) => profile.purpose)),
+    [capabilities],
+  )
+  const effectivePurposeFilter = purposes.includes(purposeFilter) ? purposeFilter : ''
+  const visible = useMemo(
+    () =>
+      effectivePurposeFilter
+        ? capabilities.filter((profile) => profile.purpose === effectivePurposeFilter)
+        : capabilities,
+    [capabilities, effectivePurposeFilter],
+  )
+  const selected = capabilities.find((profile) => profile.profileKey === selectedKey && profile.available)
+
+  useEffect(() => {
+    if (purposeFilter && !purposes.includes(purposeFilter)) setPurposeFilter('')
+    if (!selectedKey) return
+    const current = capabilities.find((profile) => profile.profileKey === selectedKey)
+    if (!current || !current.available) {
+      setSelectedKey('')
+      setValues({})
+    }
+  }, [capabilities, purposes, purposeFilter, selectedKey])
 
   function changePurpose(next: string): void {
     setPurposeFilter(next)
@@ -55,7 +74,7 @@ function useMemberSelection(capabilities: readonly ModelCapability[]) {
   }
 
   return {
-    purposeFilter,
+    purposeFilter: effectivePurposeFilter,
     changePurpose,
     purposes,
     visible,
@@ -71,7 +90,11 @@ function useMemberSelection(capabilities: readonly ModelCapability[]) {
 
 function useInvocationHistory(base: string, onNotice: (notice: ModelNotice | null) => void) {
   const [invocations, setInvocations] = useState<ModelInvocation[]>([])
-  const [refreshingId, setRefreshingId] = useState<string | null>(null)
+  const [refreshingIds, setRefreshingIds] = useState<ReadonlySet<string>>(() => new Set())
+  const mounted = useMountedRef()
+  const inFlight = useRef(new Set<string>())
+  const baseRef = useRef(base)
+  baseRef.current = base
 
   function recordInvocation(invocation: ModelInvocation): void {
     setInvocations((previous) => [
@@ -81,17 +104,31 @@ function useInvocationHistory(base: string, onNotice: (notice: ModelNotice | nul
   }
 
   async function refreshInvocation(invocationId: string): Promise<void> {
-    setRefreshingId(invocationId)
+    if (inFlight.current.has(invocationId)) return
+    inFlight.current.add(invocationId)
+    const requestBase = base
+    setRefreshingIds((previous) => new Set(previous).add(invocationId))
     try {
-      recordInvocation(await fetchModelInvocation(base, invocationId))
+      const invocation = await fetchModelInvocation(requestBase, invocationId)
+      if (!mounted.current || baseRef.current !== requestBase) return
+      recordInvocation(invocation)
     } catch (error) {
-      onNotice({ tone: 'error', text: errorMessage(error) })
+      if (mounted.current && baseRef.current === requestBase) {
+        onNotice({ tone: 'error', text: errorMessage(error) })
+      }
     } finally {
-      setRefreshingId(null)
+      inFlight.current.delete(invocationId)
+      if (mounted.current) {
+        setRefreshingIds((previous) => {
+          const next = new Set(previous)
+          next.delete(invocationId)
+          return next
+        })
+      }
     }
   }
 
-  return { invocations, refreshingId, recordInvocation, refreshInvocation }
+  return { invocations, refreshingIds, recordInvocation, refreshInvocation }
 }
 
 function MemberToolbar({
@@ -199,30 +236,43 @@ function MemberList({
   )
 }
 
+function useCapabilityRefresh(
+  onRefresh: () => Promise<void>,
+  onNotice: (notice: ModelNotice | null) => void,
+) {
+  const [refreshing, setRefreshing] = useState(false)
+  const mounted = useMountedRef()
+  const { run, locked } = useSingleFlight(setRefreshing)
+
+  function refresh(): void {
+    if (locked.current) return
+    void run(async () => {
+      try {
+        await onRefresh()
+      } catch (error) {
+        if (mounted.current) onNotice({ tone: 'error', text: errorMessage(error) })
+      }
+    })
+  }
+
+  return { refreshing, refresh }
+}
+
 export function useMemberPanel(props: Props) {
   const { base, capabilities, selections = [], canWrite, onNotice, onRefresh } = props
   const selection = useMemberSelection(capabilities)
   const history = useInvocationHistory(base, onNotice)
-  const [busy, setBusy] = useState(false)
+  const capability = useCapabilityRefresh(onRefresh, onNotice)
+  const [submittingInvocation, setSubmittingInvocation] = useState(false)
   const [open, setOpen] = useState(false)
-
-  async function refreshCapabilities(): Promise<void> {
-    setBusy(true)
-    try {
-      await onRefresh()
-    } catch (error) {
-      onNotice({ tone: 'error', text: errorMessage(error) })
-    } finally {
-      setBusy(false)
-    }
-  }
+  const busy = capability.refreshing || submittingInvocation
 
   const list = (
     <MemberList
       selection={selection}
       busy={busy}
       selections={selections}
-      onRefresh={() => void refreshCapabilities()}
+      onRefresh={capability.refresh}
       onSelect={(profile) => {
         selection.selectProfile(profile)
         setOpen(true)
@@ -247,11 +297,11 @@ export function useMemberPanel(props: Props) {
           onInputChange={selection.setInputText}
           onSubmit={history.recordInvocation}
           onNotice={onNotice}
-          onBusyChange={setBusy}
+          onBusyChange={setSubmittingInvocation}
         />
         <InvocationHistory
           invocations={history.invocations}
-          refreshingId={history.refreshingId}
+          refreshingIds={history.refreshingIds}
           onRefresh={(id) => void history.refreshInvocation(id)}
         />
       </div>

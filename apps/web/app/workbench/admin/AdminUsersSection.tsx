@@ -3,7 +3,7 @@
 import { fetchAdminUsers } from '../../../lib/admin-console-client.ts'
 import type { AdminUserRow } from '../../../lib/admin-console-model.ts'
 import { ROLE_LABELS } from '../../../lib/workbench-model.ts'
-import styles from '../settings/models/ModelSettingsPanel.module.css'
+import styles from '../settings/models/SettingsPrimitives.module.css'
 import { AdminSectionHeader } from './AdminShared.tsx'
 import { useAdminData } from './use-admin-data.ts'
 

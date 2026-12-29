@@ -2,7 +2,7 @@
 
 import { fetchAdminLogs } from '../../../lib/admin-console-client.ts'
 import type { AdminLogRow } from '../../../lib/admin-console-model.ts'
-import styles from '../settings/models/ModelSettingsPanel.module.css'
+import styles from '../settings/models/SettingsPrimitives.module.css'
 import { AdminSectionHeader } from './AdminShared.tsx'
 import { formatTime, shortId } from './admin-console-ui.ts'
 import { useAdminData } from './use-admin-data.ts'

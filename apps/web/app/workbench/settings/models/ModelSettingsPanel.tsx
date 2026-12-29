@@ -1,32 +1,16 @@
 'use client'
 
 import { WorkspaceLayout } from '../../layouts/WorkspaceLayout.tsx'
-import { useEffect, useState, type ReactNode } from 'react'
-import {
-  fetchModelCapabilities,
-  fetchModelSelections,
-  modelSettingsBase,
-} from '../../../../lib/model-settings-client.ts'
-import type { ModelCapability, ModelWorkbenchSelection } from '../../../../lib/model-settings-model.ts'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { modelSettingsBase } from '../../../../lib/model-settings-client.ts'
 import { canConfigure, roleLabel, type WorkbenchDetail } from '../../../../lib/workbench-model.ts'
 import { IcSystemPromptsPanel } from './IcSystemPromptsPanel.tsx'
 import { useMemberPanel } from './ModelMemberPanel.tsx'
 import { ModelSelectionPanel } from './ModelSelectionPanel.tsx'
 import styles from './ModelSettingsPanel.module.css'
+import { loadModelSettingsData, type ModelSettingsData } from './model-settings-data.ts'
 import { errorMessage, type ModelNotice } from './model-settings-ui.ts'
-
-type LoadedData = {
-  capabilities: ModelCapability[]
-  selections: ModelWorkbenchSelection[]
-}
-
-async function loadModelSettings(base: string): Promise<LoadedData> {
-  const [capabilities, selections] = await Promise.all([
-    fetchModelCapabilities(base),
-    fetchModelSelections(base),
-  ])
-  return { capabilities, selections }
-}
+import { useMountedRef } from './use-model-request.ts'
 
 function PanelHeader({
   capabilityCount,
@@ -72,50 +56,100 @@ function NoticeBanner({ notice }: { notice: ModelNotice | null }) {
   )
 }
 
-function useModelSettingsData(base: string) {
-  const [refresh, setRefresh] = useState(0)
-  const [notice, setNotice] = useState<ModelNotice | null>(null)
-  const [data, setData] = useState<LoadedData>({ capabilities: [], selections: [] })
-  const [loading, setLoading] = useState(true)
+function useModelSettingsLoader(base: string) {
+  const mounted = useMountedRef()
+  const latestRequest = useRef(0)
+
+  async function fetchLatest(): Promise<ModelSettingsData | false> {
+    const requestId = ++latestRequest.current
+    try {
+      const loaded = await loadModelSettingsData(base)
+      if (!mounted.current || requestId !== latestRequest.current) return false
+      return loaded
+    } catch (error) {
+      if (!mounted.current || requestId !== latestRequest.current) return false
+      throw error
+    }
+  }
+
+  return { mounted, latestRequest, fetchLatest }
+}
+
+function useInitialModelSettings(
+  base: string,
+  mounted: { current: boolean },
+  latestRequest: { current: number },
+) {
+  const [data, setData] = useState<ModelSettingsData>({ capabilities: [], selections: [] })
+  const [initialLoading, setInitialLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    loadModelSettings(base)
+    const requestId = ++latestRequest.current
+    setInitialLoading(true)
+    loadModelSettingsData(base)
       .then((loaded) => {
-        if (!active) return
+        if (!active || !mounted.current || requestId !== latestRequest.current) return
         setData(loaded)
         setLoadError(null)
       })
       .catch((error: unknown) => {
-        if (active) setLoadError(errorMessage(error))
+        if (!active || !mounted.current || requestId !== latestRequest.current) return
+        setLoadError(errorMessage(error))
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (!active || !mounted.current) return
+        setInitialLoading(false)
       })
     return () => {
       active = false
+      if (latestRequest.current === requestId) latestRequest.current += 1
     }
-  }, [base])
+  }, [base, latestRequest, mounted])
+
+  return { data, setData, initialLoading, loadError, setLoadError }
+}
+
+function useModelSettingsData(base: string) {
+  const [refresh, setRefresh] = useState(0)
+  const [notice, setNotice] = useState<ModelNotice | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const { mounted, latestRequest, fetchLatest } = useModelSettingsLoader(base)
+  const { data, setData, initialLoading, loadError, setLoadError } = useInitialModelSettings(
+    base,
+    mounted,
+    latestRequest,
+  )
+  const manualInFlight = useRef(false)
+  const loading = initialLoading || refreshing
 
   async function refreshData(): Promise<void> {
-    const loaded = await loadModelSettings(base)
-    setData(loaded)
-    setLoadError(null)
+    const loaded = await fetchLatest()
+    if (loaded !== false) {
+      setData(loaded)
+      setLoadError(null)
+    }
   }
 
   async function manualRefresh(): Promise<void> {
-    setLoading(true)
+    if (manualInFlight.current || initialLoading) return
+    manualInFlight.current = true
+    setRefreshing(true)
     setRefresh((value) => value + 1)
     try {
-      await refreshData()
+      const loaded = await fetchLatest()
+      if (!mounted.current || loaded === false) return
+      setData(loaded)
+      setLoadError(null)
       setNotice({ tone: 'ok', text: '已刷新模型配置' })
     } catch (error) {
+      if (!mounted.current) return
       setLoadError(errorMessage(error))
       setNotice(null)
     } finally {
-      setLoading(false)
+      manualInFlight.current = false
+      if (mounted.current) setRefreshing(false)
     }
   }
 
@@ -134,7 +168,7 @@ function PanelBody({
   detail: WorkbenchDetail
   base: string
   canManage: boolean
-  data: LoadedData
+  data: ModelSettingsData
   loading: boolean
   refreshData: () => Promise<void>
   setNotice: (notice: ModelNotice | null) => void

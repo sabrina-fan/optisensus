@@ -8,6 +8,7 @@ import { manageableEntries } from '../../../lib/admin-console-model.ts'
 import { loadWorkspaceList } from '../../../lib/workbench-access.ts'
 import { ROLE_LABELS, type WorkbenchEntry, type WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { AdminConsoleView } from './AdminConsoleView.tsx'
+import { parseAdminSection } from './admin-sections.ts'
 
 export const metadata: Metadata = {
   title: '管理后台 · Optisensus',
@@ -19,6 +20,7 @@ export const dynamic = 'force-dynamic'
 type SearchParams = {
   workspaceId?: string | string[]
   workbench?: string | string[]
+  section?: string | string[]
 }
 
 function queryText(value: string | string[] | undefined): string | undefined {
@@ -148,5 +150,16 @@ export default async function AdminConsolePage({ searchParams }: { searchParams:
   if (resolved.kind === 'workbench-denied') {
     return <AdminWorkbenchDenied workspace={resolved.workspace} entry={resolved.entry} />
   }
-  return <AdminConsoleView workspaces={listed.data} workspace={resolved.workspace} entry={resolved.entry} />
+  const sectionRaw = queryText(query.section)
+  const parsedSection = parseAdminSection(sectionRaw)
+  return (
+    <AdminConsoleView
+      key={`${resolved.workspace.id}:${resolved.entry.workbench}:${resolved.entry.role ?? ''}`}
+      workspaces={listed.data}
+      workspace={resolved.workspace}
+      entry={resolved.entry}
+      initialSection={parsedSection.id}
+      initialSectionExplicit={parsedSection.explicit}
+    />
+  )
 }

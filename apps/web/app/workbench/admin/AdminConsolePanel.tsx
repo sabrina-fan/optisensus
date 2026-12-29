@@ -1,11 +1,11 @@
 'use client'
 
-import { useRouter } from 'next/navigation.js'
-import { useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { AdminConsoleTarget } from '../../../lib/admin-console-model.ts'
 import { ROLE_LABELS } from '../../../lib/workbench-model.ts'
-import styles from '../settings/models/ModelSettingsPanel.module.css'
+import primitives from '../settings/models/SettingsPrimitives.module.css'
 import adminStyles from './admin-console.module.css'
+import adminSectionStyles from './admin-sections.module.css'
 import { AdminLogsSection } from './AdminLogsSection.tsx'
 import { AdminModelsSection } from './AdminModelsSection.tsx'
 import { AdminSettingsSection } from './AdminSettingsSection.tsx'
@@ -14,36 +14,23 @@ import { AdminSkillsSection } from './AdminSkillsSection.tsx'
 import { AdminUsageSection } from './AdminUsageSection.tsx'
 import { AdminUsersSection } from './AdminUsersSection.tsx'
 import type { AdminNotice } from './admin-console-ui.ts'
-
-type AdminSectionId = 'users' | 'settings' | 'models' | 'skills' | 'usage' | 'logs'
-type SectionTab = { id: AdminSectionId; label: string }
-
-const SPACE_TABS: readonly SectionTab[] = [
-  { id: 'users', label: '成员与角色' },
-  { id: 'settings', label: '工作空间设置' },
-]
-
-const WORKBENCH_TABS: readonly SectionTab[] = [
-  { id: 'models', label: '模型授权' },
-  { id: 'skills', label: '技能提示词' },
-  { id: 'usage', label: '用量账本' },
-  { id: 'logs', label: '运行日志' },
-]
+import { SPACE_TABS, WORKBENCH_TABS, type AdminSectionId, type AdminSectionTab } from './admin-sections.ts'
+import type { AdminFocusRequest } from './use-admin-section-controller.ts'
 
 function AdminPanelHeader({ target, onRefresh }: { target: AdminConsoleTarget; onRefresh: () => void }) {
   return (
-    <div className={`${styles.panelHeader} ${adminStyles.panelHeader}`}>
+    <div className={`${primitives.panelHeader} ${adminSectionStyles.panelHeader}`}>
       <div>
         <h2 data-testid="admin-panel-title">{target.workspaceName}</h2>
-        <p className={styles.metaText} data-testid="admin-panel-meta">
+        <p className={primitives.metaText} data-testid="admin-panel-meta">
           {ROLE_LABELS[target.role]}
           {target.workbench
             ? ` · ${target.workbenchLabel ?? target.workbench}（${target.workbench}）`
             : ' · 尚未开通工作台'}
         </p>
       </div>
-      <div className={styles.row}>
-        <button className={styles.button} data-testid="admin-refresh" type="button" onClick={onRefresh}>
+      <div className={primitives.row}>
+        <button className={primitives.button} data-testid="admin-refresh" type="button" onClick={onRefresh}>
           刷新当前分区
         </button>
       </div>
@@ -65,19 +52,27 @@ function SectionTabGroup({
   scope,
   tabs,
   active,
+  focusRequest,
   testId,
   onSelect,
 }: {
   label: string
   scope: string
-  tabs: readonly SectionTab[]
+  tabs: readonly AdminSectionTab[]
   active: AdminSectionId
+  focusRequest: AdminFocusRequest | null
   testId: string
   onSelect: (id: AdminSectionId) => void
 }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([])
   const activeIndex = tabs.findIndex((tab) => tab.id === active)
   const tabbable = activeIndex >= 0 ? activeIndex : 0
+
+  useEffect(() => {
+    if (!focusRequest) return
+    const index = tabs.findIndex((tab) => tab.id === focusRequest.id)
+    if (index >= 0) refs.current[index]?.focus({ preventScroll: true })
+  }, [focusRequest, tabs])
 
   function handleKey(event: React.KeyboardEvent<HTMLButtonElement>, index: number): void {
     const next = nextTabIndex(event.key, index, tabs.length)
@@ -119,10 +114,12 @@ function SectionTabGroup({
 function SectionNav({
   target,
   active,
+  focusRequest,
   onSelect,
 }: {
   target: AdminConsoleTarget
   active: AdminSectionId
+  focusRequest: AdminFocusRequest | null
   onSelect: (id: AdminSectionId) => void
 }) {
   const label = target.workbenchLabel ?? target.workbench ?? '当前工作台'
@@ -133,6 +130,7 @@ function SectionNav({
         scope="空间级"
         tabs={SPACE_TABS}
         active={active}
+        focusRequest={focusRequest}
         testId="admin-workspace-sections"
         onSelect={onSelect}
       />
@@ -141,6 +139,7 @@ function SectionNav({
         scope={`工作台级 · ${label}`}
         tabs={WORKBENCH_TABS}
         active={active}
+        focusRequest={focusRequest}
         testId="admin-workbench-sections"
         onSelect={onSelect}
       />
@@ -274,50 +273,45 @@ function AdminSectionPanels({
   )
 }
 
-export function AdminConsolePanel({ target }: { target: AdminConsoleTarget }) {
-  const router = useRouter()
-  const [active, setActive] = useState<AdminSectionId>('users')
-  const [visited, setVisited] = useState<AdminSectionId[]>(['users'])
-  const [tokens, setTokens] = useState<Partial<Record<AdminSectionId, number>>>({})
-  const [notice, setNotice] = useState<AdminNotice | null>(null)
-
-  function bump(id: AdminSectionId): void {
-    setTokens((current) => ({ ...current, [id]: (current[id] ?? 0) + 1 }))
-  }
-
-  function selectSection(id: AdminSectionId): void {
-    setActive(id)
-    setVisited((current) => (current.includes(id) ? current : [...current, id]))
-  }
-
-  function refreshActive(): void {
-    bump(active)
-    setNotice({ tone: 'ok', text: '已刷新当前分区数据' })
-  }
-
-  function handleSaved(): void {
-    bump('logs')
-    router.refresh()
-  }
-
+export function AdminConsolePanel({
+  target,
+  active,
+  visited,
+  tokens,
+  notice,
+  focusRequest,
+  onSelect,
+  onRefresh,
+  onSaved,
+}: {
+  target: AdminConsoleTarget
+  active: AdminSectionId
+  visited: readonly AdminSectionId[]
+  tokens: Partial<Record<AdminSectionId, number>>
+  notice: AdminNotice | null
+  focusRequest: AdminFocusRequest | null
+  onSelect: (id: AdminSectionId) => void
+  onRefresh: () => void
+  onSaved: () => void
+}) {
   return (
     <section
-      className={`${styles.panel} ${adminStyles.panel}`}
+      className={adminSectionStyles.panel}
       data-testid="admin-console-panel"
       data-workspace-id={target.workspaceId}
       data-role={target.role}
       data-workbench={target.workbench ?? ''}
       data-active-section={active}
     >
-      <AdminPanelHeader target={target} onRefresh={refreshActive} />
+      <AdminPanelHeader target={target} onRefresh={onRefresh} />
       <AdminNoticeBanner notice={notice} testId="admin-notice" />
-      <SectionNav target={target} active={active} onSelect={selectSection} />
+      <SectionNav target={target} active={active} focusRequest={focusRequest} onSelect={onSelect} />
       <AdminSectionPanels
         target={target}
         active={active}
         visited={visited}
         tokens={tokens}
-        onSaved={handleSaved}
+        onSaved={onSaved}
       />
     </section>
   )

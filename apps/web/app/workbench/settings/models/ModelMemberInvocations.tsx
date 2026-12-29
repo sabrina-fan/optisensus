@@ -113,11 +113,11 @@ function InvocationCard({
 
 export function InvocationHistory({
   invocations,
-  refreshingId,
+  refreshingIds,
   onRefresh,
 }: {
   invocations: readonly ModelInvocation[]
-  refreshingId: string | null
+  refreshingIds: ReadonlySet<string>
   onRefresh: (invocationId: string) => void
 }) {
   return (
@@ -140,7 +140,7 @@ export function InvocationHistory({
             <InvocationCard
               key={invocation.invocationId}
               invocation={invocation}
-              refreshing={refreshingId === invocation.invocationId}
+              refreshing={refreshingIds.has(invocation.invocationId)}
               onRefresh={onRefresh}
             />
           ))}

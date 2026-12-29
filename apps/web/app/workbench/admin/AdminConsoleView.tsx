@@ -1,26 +1,28 @@
+'use client'
+
+import { useMemo } from 'react'
 import { manageableEntries, type AdminConsoleTarget } from '../../../lib/admin-console-model.ts'
 import { adminNavigationKey, buildAdminShellNavigation } from '../../../lib/shell-navigation.ts'
 import { ROLE_LABELS, type WorkbenchEntry, type WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 import { AdminConsolePanel } from './AdminConsolePanel.tsx'
 import adminStyles from './admin-console.module.css'
-
-function switcherQuery(workspace: WorkspaceEntry, entry: WorkbenchEntry): string {
-  return `workspaceId=${encodeURIComponent(workspace.id)}&workbench=${entry.workbench}`
-}
+import { adminSectionHref, type AdminSectionId } from './admin-sections.ts'
+import { useAdminSectionController } from './use-admin-section-controller.ts'
 
 function switcherLink(
   workspace: WorkspaceEntry,
   entry: WorkbenchEntry,
   selectedWorkspaceId: string,
   selectedWorkbench: string,
+  section: AdminSectionId,
 ) {
   const active = selectedWorkspaceId === workspace.id && selectedWorkbench === entry.workbench
   return (
     <a
       key={`${workspace.id}:${entry.workbench}`}
       className={adminStyles.switcherLink}
-      href={`/workbench/admin?${switcherQuery(workspace, entry)}`}
+      href={adminSectionHref(workspace.id, entry.workbench, section)}
       data-testid="admin-workbench-link"
       data-workspace-id={workspace.id}
       data-workbench={entry.workbench}
@@ -35,9 +37,14 @@ function switcherLink(
   )
 }
 
-function linksFor(workspace: WorkspaceEntry, selectedWorkspaceId: string, selectedWorkbench: string) {
+function linksFor(
+  workspace: WorkspaceEntry,
+  selectedWorkspaceId: string,
+  selectedWorkbench: string,
+  section: AdminSectionId,
+) {
   return manageableEntries(workspace).map((entry) =>
-    switcherLink(workspace, entry, selectedWorkspaceId, selectedWorkbench),
+    switcherLink(workspace, entry, selectedWorkspaceId, selectedWorkbench, section),
   )
 }
 
@@ -45,10 +52,12 @@ function AdminSwitcher({
   workspaces,
   selectedWorkspaceId,
   selectedWorkbench,
+  section,
 }: {
   workspaces: readonly WorkspaceEntry[]
   selectedWorkspaceId: string
   selectedWorkbench: string
+  section: AdminSectionId
 }) {
   const managed = workspaces.filter((workspace) => manageableEntries(workspace).length > 0)
   if (managed.length === 0) return null
@@ -60,7 +69,7 @@ function AdminSwitcher({
     >
       <span className={adminStyles.switcherLabel}>切换可管理工作台</span>
       <div className={adminStyles.switcherLinks}>
-        {managed.flatMap((workspace) => linksFor(workspace, selectedWorkspaceId, selectedWorkbench))}
+        {managed.flatMap((workspace) => linksFor(workspace, selectedWorkspaceId, selectedWorkbench, section))}
       </div>
     </nav>
   )
@@ -125,23 +134,35 @@ function AdminHeaderActions({ workspace, entry }: { workspace: WorkspaceEntry; e
   )
 }
 
+function useAdminConsoleTarget(workspace: WorkspaceEntry, entry: WorkbenchEntry): AdminConsoleTarget {
+  return useMemo(
+    () => ({
+      workspaceId: workspace.id,
+      workspaceName: workspace.name,
+      role: entry.role ?? 'admin',
+      workbench: entry.workbench,
+      workbenchLabel: entry.label,
+    }),
+    [entry.label, entry.role, entry.workbench, workspace.id, workspace.name],
+  )
+}
+
 export function AdminConsoleView({
   workspaces,
   workspace,
   entry,
+  initialSection,
+  initialSectionExplicit,
 }: {
   workspaces: readonly WorkspaceEntry[]
   workspace: WorkspaceEntry
   entry: WorkbenchEntry
+  initialSection: AdminSectionId
+  initialSectionExplicit: boolean
 }) {
   const role = entry.role ?? 'admin'
-  const target: AdminConsoleTarget = {
-    workspaceId: workspace.id,
-    workspaceName: workspace.name,
-    role,
-    workbench: entry.workbench,
-    workbenchLabel: entry.label,
-  }
+  const section = useAdminSectionController({ initialSection, initialExplicit: initialSectionExplicit })
+  const target = useAdminConsoleTarget(workspace, entry)
   return (
     <WorkbenchShell
       navigation={buildAdminShellNavigation(workspaces)}
@@ -167,8 +188,19 @@ export function AdminConsoleView({
           workspaces={workspaces}
           selectedWorkspaceId={workspace.id}
           selectedWorkbench={entry.workbench}
+          section={section.active}
         />
-        <AdminConsolePanel target={target} />
+        <AdminConsolePanel
+          target={target}
+          active={section.active}
+          visited={section.visited}
+          tokens={section.tokens}
+          notice={section.notice}
+          focusRequest={section.focusRequest}
+          onSelect={section.selectSection}
+          onRefresh={section.refreshActive}
+          onSaved={section.handleSaved}
+        />
       </section>
     </WorkbenchShell>
   )

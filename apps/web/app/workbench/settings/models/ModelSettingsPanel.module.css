@@ -1,335 +1,141 @@
-.panel {
-  display: grid;
-  gap: 18px;
-  margin-top: 20px;
-  padding: 18px;
-  color: var(--os-color-text);
-  background: var(--os-color-surface-raised);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
+.panelHeader {
+  composes: panelHeader from './SettingsPrimitives.module.css';
 }
 
-.panelHeader,
-.sectionHead,
-.cardHead,
-.row,
-.actions,
-.inlineForm {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: center;
+.sectionHead {
+  composes: sectionHead from './SettingsPrimitives.module.css';
 }
 
-.panelHeader,
-.sectionHead,
 .cardHead {
-  align-items: flex-start;
-  justify-content: space-between;
+  composes: cardHead from './SettingsPrimitives.module.css';
 }
 
-.sectionHead h3,
-.panelHeader h2 {
-  margin: 0;
-  font-size: 18px;
+.row {
+  composes: row from './SettingsPrimitives.module.css';
 }
 
-.hint,
+.actions {
+  composes: actions from './SettingsPrimitives.module.css';
+}
+
+.inlineForm {
+  composes: inlineForm from './SettingsPrimitives.module.css';
+}
+
+.hint {
+  composes: hint from './SettingsPrimitives.module.css';
+}
+
 .metaText {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--os-color-text-muted);
+  composes: metaText from './SettingsPrimitives.module.css';
 }
 
-.countBadge,
-.badge,
-.okBadge,
-.warnBadge,
-.dangerBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  font-size: 12px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.countBadge,
 .badge {
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-accent-soft);
-  border-color: var(--os-color-accent-soft);
+  composes: badge from './SettingsPrimitives.module.css';
 }
 
 .okBadge {
-  color: var(--os-color-success);
-  background: var(--os-color-success-bg);
-  border-color: var(--os-color-success-border);
-}
-
-.warnBadge {
-  color: var(--os-color-warning);
-  background: var(--os-color-warning-bg);
-  border-color: var(--os-color-warning-border);
+  composes: okBadge from './SettingsPrimitives.module.css';
 }
 
 .dangerBadge {
-  color: var(--os-color-danger);
-  background: var(--os-color-danger-bg);
-  border-color: var(--os-color-danger-border);
-}
-
-.noticeOk,
-.noticeError {
-  margin: 0;
-  padding: 8px 10px;
-  font-size: 13px;
-  line-height: 1.5;
-  border: 1px solid transparent;
-  border-radius: var(--os-radius-sm);
+  composes: dangerBadge from './SettingsPrimitives.module.css';
 }
 
 .noticeOk {
-  color: var(--os-color-success);
-  background: var(--os-color-success-bg);
-  border-color: var(--os-color-success-border);
+  composes: noticeOk from './SettingsPrimitives.module.css';
 }
 
 .noticeError {
-  color: var(--os-color-danger);
-  background: var(--os-color-danger-bg);
-  border-color: var(--os-color-danger-border);
+  composes: noticeError from './SettingsPrimitives.module.css';
 }
 
 .section {
-  display: grid;
-  gap: 12px;
-  padding: 14px;
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
+  composes: section from './SettingsPrimitives.module.css';
 }
 
 .grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-  align-items: start;
+  composes: grid from './SettingsPrimitives.module.css';
 }
 
 .card {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  min-width: 0;
-  background: var(--os-color-surface-raised);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
+  composes: card from './SettingsPrimitives.module.css';
 }
 
 .field {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--os-color-text-muted);
+  composes: field from './SettingsPrimitives.module.css';
 }
 
-.input,
-.textarea,
-.select {
-  width: 100%;
-  padding: 6px 8px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--os-color-text);
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-border-strong);
-  border-radius: var(--os-radius-xs);
-  box-sizing: border-box;
+.input {
+  composes: input from './SettingsPrimitives.module.css';
 }
 
 .textarea {
-  min-height: 88px;
-  font-family: var(--os-font-mono);
-  resize: vertical;
+  composes: textarea from './SettingsPrimitives.module.css';
 }
 
-.input:disabled,
-.textarea:disabled,
-.select:disabled {
-  opacity: 0.55;
+.select {
+  composes: select from './SettingsPrimitives.module.css';
 }
 
-.button,
-.primaryButton,
-.smallButton {
-  padding: 6px 10px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--os-color-text);
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-border-strong);
-  border-radius: var(--os-radius-xs);
-  cursor: pointer;
-}
-
-.smallButton {
-  padding: 4px 8px;
-  font-size: 12px;
+.button {
+  composes: button from './SettingsPrimitives.module.css';
 }
 
 .primaryButton {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-accent);
-  border-color: var(--os-color-accent);
+  composes: primaryButton from './SettingsPrimitives.module.css';
 }
 
-.button:disabled,
-.primaryButton:disabled,
-.smallButton:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.smallButton {
+  composes: smallButton from './SettingsPrimitives.module.css';
 }
 
 .metaGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 6px 12px;
-  margin: 0;
-}
-
-.metaGrid div {
-  min-width: 0;
+  composes: metaGrid from './SettingsPrimitives.module.css';
 }
 
 .tableWrap {
-  overflow-x: auto;
+  composes: tableWrap from './SettingsPrimitives.module.css';
 }
 
 .table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12.5px;
-}
-
-.table th,
-.table td {
-  padding: 6px 8px;
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid var(--os-color-border);
-}
-
-.table th {
-  font-size: 11px;
-  color: var(--os-color-text-muted);
-  white-space: nowrap;
+  composes: table from './SettingsPrimitives.module.css';
 }
 
 .code {
-  padding: 1px 5px;
-  font-family: var(--os-font-mono);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-  background: var(--os-color-accent-soft);
-  color: var(--os-color-accent-soft-text);
-  border-radius: 4px;
+  composes: code from './SettingsPrimitives.module.css';
 }
 
 .list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  composes: list from './SettingsPrimitives.module.css';
 }
 
 .option {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 8px;
-  padding: 10px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
-}
-
-.option[data-available='false'] {
-  opacity: 0.72;
+  composes: option from './SettingsPrimitives.module.css';
 }
 
 .optionTitle {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  font-size: 13.5px;
-  font-weight: 700;
+  composes: optionTitle from './SettingsPrimitives.module.css';
 }
 
 .optionBody {
-  grid-column: 2;
-  display: grid;
-  gap: 4px;
+  composes: optionBody from './SettingsPrimitives.module.css';
 }
 
 .invocationItem {
-  display: grid;
-  gap: 6px;
-  padding: 10px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+  composes: invocationItem from './SettingsPrimitives.module.css';
 }
 
 .pre {
-  margin: 0;
-  padding: 8px;
-  max-height: 220px;
-  overflow: auto;
-  font-family: var(--os-font-mono);
-  font-size: 12px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-xs);
-}
-
-.inlineForm {
-  align-items: flex-end;
+  composes: pre from './SettingsPrimitives.module.css';
 }
 
 .grow {
-  flex: 1 1 200px;
+  composes: grow from './SettingsPrimitives.module.css';
 }
 
 .checkboxLabel {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 13px;
-  color: var(--os-color-text);
-}
-
-/* Admin table wrappers: keyboard-scrollable on narrow screens. */
-.tableWrap {
-  max-width: 100%;
-  -webkit-overflow-scrolling: touch;
-}
-.tableWrap:focus-visible {
-  outline: 2px solid var(--os-color-focus);
-  outline-offset: 2px;
-  border-radius: var(--os-radius-xs);
-}
-@media (max-width: 640px) {
-  .table {
-    min-width: 560px;
-  }
+  composes: checkboxLabel from './SettingsPrimitives.module.css';
 }
 
 /* Settings page: one flat surface, hairline section rhythm (Operate mode). */
