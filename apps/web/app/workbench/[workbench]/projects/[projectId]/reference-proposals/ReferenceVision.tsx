@@ -5,7 +5,7 @@ import { asRecord } from '../../../../../../lib/identity-client.ts'
 import { visionRequest } from '../../../../../../lib/reference-proposal-client.ts'
 import { referenceAssetKey, referenceSecondsLabel } from '../../../../../../lib/reference-proposal-model.ts'
 import type { ReferenceVideoAsset } from '../../../../../../lib/reference-proposal-types.ts'
-import { useVision, type VisionState, type Session } from './use-reference-vision.ts'
+import type { VisionState, Session } from './use-reference-vision.ts'
 import { ReferenceMonitor } from './ReferenceMonitor.tsx'
 import styles from './reference.module.css'
 
@@ -147,20 +147,28 @@ function Inputs({ assets, state }: { assets: ReferenceVideoAsset[]; state: Visio
 export function ReferenceVision({
   base,
   assetsBase,
-  modelsBase,
+  state,
+  openGallery,
+  choice,
   assets,
   canWrite,
 }: {
   base: string
   assetsBase: string
-  modelsBase: string
+  state: VisionState
+  openGallery: () => void
+  choice: string
   assets: ReferenceVideoAsset[]
   canWrite: boolean
 }) {
-  const state = useVision(base, modelsBase, assets)
   return (
     <section className={styles.panel} data-testid="reference-vision">
-      <VisionHeader state={state} />
+      <VisionHeader state={state} openGallery={openGallery} canWrite={canWrite} />
+      {choice && (
+        <p role="status" className={styles.choice}>
+          {choice}
+        </p>
+      )}
       {state.error ? (
         <p role="alert" className={styles.warning}>
           {state.error}
@@ -234,13 +242,30 @@ function Consent({ state }: { state: VisionState }) {
   )
 }
 
-function VisionHeader({ state }: { state: VisionState }) {
+function VisionHeader({
+  state,
+  openGallery,
+  canWrite,
+}: {
+  state: VisionState
+  openGallery: () => void
+  canWrite: boolean
+}) {
   return (
     <div className={styles.visionHead}>
       <div>
         <h2>双片对照</h2>
         <p className={styles.note}>原片 3 帧 · 参考片 5 帧，按需补帧。</p>
       </div>
+      <button
+        className="os-button"
+        type="button"
+        onClick={openGallery}
+        disabled={state.busy}
+        aria-haspopup="dialog"
+      >
+        {canWrite ? '从图鉴选参考片' : '浏览风格图鉴'}
+      </button>
       <label className={styles.field}>
         研究历史
         <select

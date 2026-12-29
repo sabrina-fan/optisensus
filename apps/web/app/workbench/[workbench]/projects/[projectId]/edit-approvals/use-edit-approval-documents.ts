@@ -103,8 +103,13 @@ function useInitialWorkspace(base: string, input: InitialInput): void {
         setFlows(data.flows)
         setLoadError(null)
         setLoading(false)
-        const first = data.flows.at(-1)?.editId
-        if (first) void loadDetail(base, first)
+        const requested = new URLSearchParams(location.search).getAll('editId')
+        const target =
+          requested.length === 0
+            ? data.flows.at(-1)
+            : data.flows.find((row) => requested.length === 1 && row.editId === requested[0])
+        if (target) void loadDetail(base, target.editId)
+        else if (requested.length) setLoadError('此审批流程已不可用，请从列表重新选择。')
       })
       .catch((cause: unknown) => {
         if (!active) return
@@ -272,7 +277,10 @@ export function useEditApprovalDocuments(base: string): EditApprovalDocuments {
     setError: state.setError,
     setNotice: state.setNotice,
     setResume: state.setResume,
-    select,
+    select(id) {
+      state.setLoadError(null)
+      select(id)
+    },
     async remove(flow) {
       state.setBusy('remove')
       state.setError(null)

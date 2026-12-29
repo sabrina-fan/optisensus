@@ -1,3 +1,4 @@
+import { layoutSummaries } from './canvas-store-layout.js'
 import { randomUUID } from 'node:crypto'
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
 import {
@@ -46,7 +47,7 @@ type CanvasCreateInput = {
 }
 
 type CanvasOpenInput = { scope: CanvasScope; projectId: unknown }
-type CanvasListInput = { scope: CanvasScope; includeDeleted?: unknown }
+type CanvasListInput = { scope: CanvasScope; includeDeleted?: unknown; includeLayout?: boolean }
 type CanvasRenameInput = {
   scope: CanvasScope
   projectId: unknown
@@ -136,7 +137,8 @@ async function listCanvases(
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
-  return rows.map(summaryView)
+  if (input.includeLayout !== true) return rows.map(summaryView)
+  return layoutSummaries(rows.map((row) => ({ summary: summaryView(row), document: row.document })))
 }
 
 async function renameCanvas(

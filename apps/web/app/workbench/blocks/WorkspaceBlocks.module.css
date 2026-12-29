@@ -1,0 +1,117 @@
+.workspace {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  container: workspace / inline-size;
+}
+.workspace :where(button, a, summary, textarea, select, input, [tabindex]) {
+  scroll-margin-block: calc(var(--os-topbar-height) + 18px);
+}
+.workspace :is(button, a, summary, textarea, select, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 3px;
+}
+.toolbar,
+.context,
+.context div,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.toolbar {
+  gap: 6px 20px;
+  padding-block: 0 12px;
+  border-bottom: 1px solid var(--os-color-border);
+}
+.toolbar h1 {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+}
+.actions {
+  margin-inline-start: auto;
+}
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.context {
+  margin: 0;
+  gap: 4px 14px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.context dt {
+  color: var(--os-color-text-muted);
+}
+.context dd {
+  margin: 0;
+  font-weight: 600;
+}
+.columns {
+  display: grid;
+  grid-template-columns: clamp(320px, 37%, 480px) minmax(0, 1fr);
+  padding-block: 18px;
+}
+.rail,
+.body {
+  min-width: 0;
+}
+.rail {
+  padding-right: 22px;
+  border-right: 1px solid var(--os-color-border);
+}
+.body {
+  padding-left: 24px;
+}
+.history {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--os-color-border);
+}
+@container workspace (max-width: 980px) {
+  .context {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+@container workspace (max-width: 680px) {
+  .toolbar {
+    gap: 6px 8px;
+  }
+  .toolbar h1 {
+    font-size: 19px;
+  }
+  .context {
+    gap: 3px 10px;
+  }
+  .actions {
+    gap: 2px;
+  }
+  .actions a {
+    padding-inline: 6px;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding-block: 12px;
+  }
+  .rail {
+    display: contents;
+  }
+  .history {
+    order: 1;
+    margin: 0;
+  }
+  .body {
+    padding: 16px 0 0;
+    border-top: 1px solid var(--os-color-border);
+  }
+}

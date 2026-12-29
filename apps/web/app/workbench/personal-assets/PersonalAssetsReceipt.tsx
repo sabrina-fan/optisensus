@@ -28,45 +28,47 @@ export function PersonalAssetsReceipt({
     )
   }
   return (
-    <div
-      className="personal-receipt"
+    <details
       data-testid="personal-receipt"
       data-receipt-id={receipt.receiptId ?? ''}
       data-revision={receipt.revision}
       data-digest={receipt.digest}
       data-entry-count={receipt.entryCount}
     >
-      <ReceiptField label="保存回执">
-        <code data-testid="personal-receipt-id">{receipt.receiptId ?? '尚未保存'}</code>
-      </ReceiptField>
-      <ReceiptField label="修订">
-        <strong data-testid="personal-receipt-revision">{receipt.revision}</strong>
-      </ReceiptField>
-      <ReceiptField label="条目数">
-        <strong data-testid="personal-receipt-count">{receipt.entryCount}</strong>
-      </ReceiptField>
-      <div className="personal-receipt-field personal-receipt-digest">
-        <span>内容摘要（SHA-256）</span>
-        <code data-testid="personal-receipt-digest">{receipt.digest}</code>
-      </div>
-      {receipt.savedAt ? (
-        <ReceiptField label="保存时间">
-          <code>{receipt.savedAt}</code>
+      <summary>保存回执 · 修订 {receipt.revision}</summary>
+      <div className="personal-receipt">
+        <ReceiptField label="保存回执">
+          <code data-testid="personal-receipt-id">{receipt.receiptId ?? '尚未保存'}</code>
         </ReceiptField>
-      ) : null}
-      {lastExport ? (
-        <div
-          className="personal-receipt-field personal-export-summary"
-          data-testid="personal-export-summary"
-          data-export-sha={lastExport.sha256}
-        >
-          <span>最近导出</span>
-          <span>
-            {lastExport.fileName} · {formatBytes(lastExport.byteSize)} · {lastExport.fileCount} 个文件 ·{' '}
-            {lastExport.assetCount} 条素材 · <code>{lastExport.sha256}</code>
-          </span>
+        <ReceiptField label="修订">
+          <strong data-testid="personal-receipt-revision">{receipt.revision}</strong>
+        </ReceiptField>
+        <ReceiptField label="条目数">
+          <strong data-testid="personal-receipt-count">{receipt.entryCount}</strong>
+        </ReceiptField>
+        <div className="personal-receipt-field personal-receipt-digest">
+          <span>内容摘要（SHA-256）</span>
+          <code data-testid="personal-receipt-digest">{receipt.digest}</code>
         </div>
-      ) : null}
-    </div>
+        {receipt.savedAt ? (
+          <ReceiptField label="保存时间">
+            <code>{receipt.savedAt}</code>
+          </ReceiptField>
+        ) : null}
+        {lastExport ? (
+          <div
+            className="personal-receipt-field personal-export-summary"
+            data-testid="personal-export-summary"
+            data-export-sha={lastExport.sha256}
+          >
+            <span>最近导出</span>
+            <span>
+              {lastExport.fileName} · {formatBytes(lastExport.byteSize)} · {lastExport.fileCount} 个文件 ·{' '}
+              {lastExport.assetCount} 条素材 · <code>{lastExport.sha256}</code>
+            </span>
+          </div>
+        ) : null}
+      </div>
+    </details>
   )
 }

@@ -44,6 +44,7 @@ function CreationMessages({
 }
 
 type PanelProps = {
+  workspaceId: string
   base: string
   book: StudioBookDetail
   draft: StudioDraft | null
@@ -52,6 +53,7 @@ type PanelProps = {
 }
 
 type CreationContentProps = {
+  workspaceId: string
   base: string
   catalog: NonNullable<ReturnType<typeof useCreationCatalog>['catalog']>
   book: StudioBookDetail
@@ -70,6 +72,7 @@ function CreationContent(props: CreationContentProps) {
   return (
     <>
       <StudioCreationForm
+        workspaceId={props.workspaceId}
         book={book}
         draft={draft}
         canWrite={canWrite}
@@ -99,7 +102,7 @@ function CreationContent(props: CreationContentProps) {
   )
 }
 
-export function StudioCreationPanel({ base, book, draft, canWrite, onApplyBook }: PanelProps) {
+export function StudioCreationPanel({ workspaceId, base, book, draft, canWrite, onApplyBook }: PanelProps) {
   const catalogState = useCreationCatalog(base, book)
   const selection = useCreationSelection(catalogState.catalog, book, draft)
   const feedback = useCreationFeedback()
@@ -141,6 +144,7 @@ export function StudioCreationPanel({ base, book, draft, canWrite, onApplyBook }
       ) : null}
       {catalog !== null ? (
         <CreationContent
+          workspaceId={workspaceId}
           base={base}
           catalog={catalog}
           book={book}

@@ -1,128 +1,27 @@
-import { initialAppearance } from './jm-presets.ts'
-import type { Dispatch, SetStateAction } from 'react'
+import type { EditorContext } from './use-editor-core.ts'
+import { saveAction } from './save-narration.ts'
+import type { TourEditorState } from './use-tour-state.ts'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import {
   applyNarrationLibrary,
   calibrateNarrationPace,
-  createNarrationTask,
   errorMessageOf,
   fetchNarrationTask,
   generateNarrationTask,
-  updateNarrationTask,
 } from '../../../../../../lib/narration-client.ts'
 import {
-  buildNarrationPayload,
   emptyNarrationForm,
   formFromTask,
   samePaceForm,
-  selectedModelOf,
   selectModelInForm,
-  snapshotOfTask,
   type NarrationForm,
 } from '../../../../../../lib/narration-form.ts'
-import { buildMergedUpdatePayload, segmentsChanged } from '../../../../../../lib/narration-save-merge.ts'
+import { segmentsChanged } from '../../../../../../lib/narration-save-merge.ts'
 import { applyTourSettingsField, tourStyleOptions } from '../../../../../../lib/narration-tour-form.ts'
 import type { TourCatalog, TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
-import type { JmDurationSource, JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
+import type { JmDurationSource, JmTask } from '../../../../../../lib/narration-types.ts'
 import type { NarrationPromptsState } from './use-narration-prompts.ts'
-import type { NarrationDraftController } from './use-narration-draft.ts'
-import type { NarrationSegmentationState } from './use-narration-segmentation.ts'
 
-export type NarrationEditorOptions = {
-  workspaceId: string
-  projectId: string
-  models: readonly ModelCapability[]
-  canWrite: boolean
-  setNotice: (notice: NarrationNotice | null) => void
-  reloadTasks: () => Promise<void>
-  reloadModels?: () => Promise<unknown>
-}
-
-export type EditorContext = NarrationEditorOptions & {
-  cny: boolean
-  form: NarrationForm
-  currentTask: JmTask | null
-  busy: boolean
-  setForm: Dispatch<SetStateAction<NarrationForm>>
-  setCurrentTask: Dispatch<SetStateAction<JmTask | null>>
-  setBusy: (busy: boolean) => void
-  setFormError: (message: string | null) => void
-  segmentation: NarrationSegmentationState
-  promptsState: NarrationPromptsState
-  draft: NarrationDraftController
-}
-
-async function persistSavedTask(
-  context: EditorContext,
-  taskBefore: JmTask | null,
-  hadDraft: boolean,
-  request: () => Promise<JmTask>,
-): Promise<void> {
-  context.setBusy(true)
-  try {
-    const task = await request()
-    context.setCurrentTask(task)
-    context.setForm(formFromTask(task, context.models))
-    await context.draft.afterExplicitSave(task, taskBefore !== null && hadDraft)
-    await context.reloadTasks().catch(() => undefined)
-    context.setNotice({ tone: 'ok', text: `草稿已保存（v${task.version}）` })
-  } catch (error) {
-    context.setNotice({ tone: 'error', text: errorMessageOf(error) })
-  } finally {
-    context.setBusy(false)
-  }
-}
-
-async function saveAction(context: EditorContext): Promise<void> {
-  if (!context.canWrite) return
-  context.setFormError(null)
-  context.setNotice(null)
-  const model = selectedModelOf(context.models, context.form.modelProfileKey)
-  const taskBefore = context.currentTask
-  const form = {
-    ...context.form,
-    budgetCny: context.cny ? (context.form.budgetCny ?? (taskBefore ? '' : '100')) : undefined,
-  }
-  const hadDraft = context.draft.hasDraft()
-  const tourFields = context.form.kind === 'tour' ? { tour_settings: context.form.tourSettings } : {}
-  if (taskBefore) {
-    const merged = buildMergedUpdatePayload({
-      form,
-      model,
-      snapshot: snapshotOfTask(taskBefore),
-      currentTask: taskBefore,
-      segmentDrafts: context.segmentation.segmentDrafts,
-      prompts: context.promptsState.prompts,
-      shootingMode: context.promptsState.shootingMode,
-      wardrobe: context.promptsState.wardrobe,
-      promptDrafts: context.promptsState.promptDrafts,
-    })
-    if (!merged.ok) {
-      context.setFormError(merged.message)
-      return
-    }
-    await persistSavedTask(context, taskBefore, hadDraft, () =>
-      updateNarrationTask(context.workspaceId, context.projectId, taskBefore.id, {
-        ...merged.value,
-        ...tourFields,
-      }),
-    )
-    return
-  }
-  const created = buildNarrationPayload(form, model, snapshotOfTask(null))
-  if (!created.ok) {
-    context.setFormError(created.message)
-    return
-  }
-  await persistSavedTask(context, null, false, () =>
-    createNarrationTask(context.workspaceId, context.projectId, {
-      ...created.value,
-      ...initialAppearance(context.promptsState),
-      ...tourFields,
-      kind: context.form.kind,
-    }),
-  )
-}
 function pendingPaceEdits(context: EditorContext): boolean {
   const task = context.currentTask
   if (!task || task.kind !== 'narration') return false
@@ -369,11 +268,11 @@ function changeParameterAction(context: EditorContext, name: string, value: stri
   context.draft.markDirty()
 }
 
-export function buildEditorHandlers(context: EditorContext, tourCatalog: TourCatalog | null) {
+export function buildEditorHandlers(context: EditorContext, tour: TourEditorState) {
   return {
     startNew: () => startNewAction(context),
     openTask: (taskId: string) => void context.draft.openTask(taskId),
-    save: () => void saveAction(context),
+    save: () => void saveAction(context, tour),
     applyLibrary: (measure = false) => void applyLibraryAction(context, measure),
     plan: () => {
       if (!pendingPaceEdits(context)) context.segmentation.plan()
@@ -392,7 +291,7 @@ export function buildEditorHandlers(context: EditorContext, tourCatalog: TourCat
     syncTaskAfterTemplate: (task: JmTask) => syncTaskAfterTemplateAction(context, task),
     setField: (field: keyof NarrationForm, value: string) => changeField(context, field, value),
     setTourField: (field: TourSettingsField, value: string | boolean) =>
-      changeTourFieldAction(context, tourCatalog, field, value),
+      changeTourFieldAction(context, tour.catalog, field, value),
     setModel: (profileKey: string) => changeModelAction(context, profileKey, context.models),
     setParameter: (name: string, value: string | boolean) => changeParameterAction(context, name, value),
     setSegmentField: (index: number, field: 'text' | 'duration', value: string) => {

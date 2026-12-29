@@ -1,5 +1,5 @@
 .picker {
-  border: 1px solid #82969c55;
+  border: 1px solid var(--os-color-border);
   border-radius: 12px;
   padding: 12px;
   margin: 12px 0;
@@ -11,7 +11,7 @@
   cursor: pointer;
 }
 .tools,
-.picker fieldset {
+.detail fieldset {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -20,14 +20,15 @@
   border: none;
   min-width: 0;
 }
-.picker input,
-.picker select,
+.detail input,
+.detail select,
+.tools input,
 .tools button,
 .results button {
   font: inherit;
   color: inherit;
   background: transparent;
-  border: 1px solid #82969c66;
+  border: 1px solid var(--os-color-border);
   border-radius: 8px;
   padding: 8px;
   max-width: 100%;
@@ -55,8 +56,8 @@
   text-align: left;
 }
 .results button[aria-pressed='true'] {
-  background: #34aaa41a;
-  border-color: #26807b;
+  background: var(--os-color-accent-soft);
+  border-color: var(--os-color-accent);
 }
 .picker small {
   display: block;
@@ -80,11 +81,97 @@
   border-radius: 8px;
 }
 .detail img {
-  background: #89969b10;
+  background: var(--os-color-surface-muted);
 }
 .detail p {
   max-height: 170px;
   overflow: auto;
   white-space: pre-wrap;
   line-height: 1.55;
+}
+.picker[data-testid='cy-style'] {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  scroll-margin-top: 4rem;
+  margin: 0;
+  container-type: inline-size;
+}
+.picker[data-testid='cy-style'] > summary {
+  padding: 0.75rem 0;
+  list-style-position: inside;
+}
+.picker[data-testid='cy-style'] > [role='status']:not(:empty) {
+  color: var(--os-color-text);
+  padding: 0.5rem 0;
+}
+.picker[data-testid='cy-style'] .detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(15rem, 1fr);
+  column-gap: 1.5rem;
+  align-items: start;
+  align-content: start;
+}
+.picker[data-testid='cy-style'] .detail > * {
+  grid-column: 2;
+}
+.picker[data-testid='cy-style'] .detail > figure:first-of-type,
+.picker[data-testid='cy-style'] .detail > .palette {
+  grid-column: 1;
+  grid-row: 1/10;
+}
+.picker[data-testid='cy-style'] .detail:has(video) > figure:first-of-type {
+  grid-column: 2;
+  grid-row: auto;
+}
+.picker[data-testid='cy-style'] .detail:has(video) > figure:first-of-type img {
+  max-height: 90px;
+  width: auto;
+  max-width: 100%;
+}
+.picker[data-testid='cy-style'] .detail > figure:has(video) {
+  grid-column: 1;
+  grid-row: 1/10;
+}
+.picker[data-testid='cy-style'] :is(img, video) {
+  max-height: 56vh;
+  object-fit: contain;
+  border-radius: 0;
+}
+.picker figcaption {
+  padding: 0.3rem 0;
+  color: var(--os-color-text-muted);
+}
+.palette {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/9;
+  border-left: 1rem solid;
+  font-size: 2rem;
+  background: var(--os-color-surface);
+}
+@container (max-width:630px) {
+  .picker[data-testid='cy-style'] .detail {
+    display: flex;
+    gap: 0.45rem;
+  }
+  .picker[data-testid='cy-style'] .detail > figure,
+  .palette {
+    width: 100%;
+  }
+  .picker[data-testid='cy-style'] .detail:has(video) > figure:first-of-type {
+    order: 2;
+  }
+  .picker[data-testid='cy-style'] .detail > details {
+    order: 3;
+  }
+}
+
+@container (max-width:630px) {
+  .picker[data-testid='cy-style'] .detail video {
+    max-height: 32dvh;
+  }
+  .picker[data-testid='cy-style'] .detail > fieldset {
+    padding-block: 0;
+  }
 }

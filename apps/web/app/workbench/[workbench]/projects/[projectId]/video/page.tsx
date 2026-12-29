@@ -7,6 +7,8 @@ import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-co
 import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
 import { permissionLabel, roleLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
+import { ProjectToolbar, ProjectContext } from '../../../../blocks/WorkspaceBlocks.tsx'
+import blocks from '../../../../blocks/WorkspaceBlocks.module.css'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import styles from './studio.module.css'
 import { VideoWorkspace } from './VideoWorkspace.tsx'
@@ -121,39 +123,6 @@ function VideoUnavailable({ message }: { message: string }) {
   )
 }
 
-function VideoPageMeta({
-  detail,
-  project,
-}: {
-  detail: WorkbenchDetail
-  project: { id: string; name: string; canWrite: boolean }
-}) {
-  return (
-    <dl className={styles.meta}>
-      <div>
-        <dt>工作空间</dt>
-        <dd data-testid="video-workspace-name">{detail.workspace.name}</dd>
-      </div>
-      <div>
-        <dt>项目</dt>
-        <dd data-testid="video-project-name">{project.name}</dd>
-      </div>
-      <div>
-        <dt>成员角色</dt>
-        <dd data-testid="video-role" data-role={detail.role}>
-          {roleLabel(detail)}
-        </dd>
-      </div>
-      <div>
-        <dt>操作权限</dt>
-        <dd data-testid="video-permission" data-can-write={String(project.canWrite)}>
-          {permissionLabel(project.canWrite)}
-        </dd>
-      </div>
-    </dl>
-  )
-}
-
 function VideoPageView({
   detail,
   project,
@@ -165,10 +134,12 @@ function VideoPageView({
 }) {
   const query = encodeURIComponent(detail.workspace.id)
   const wb = detail.workbench === 'cy' ? 'cy' : 'ic'
+  const role = { value: detail.role, label: roleLabel(detail) }
+  const permission = { canWrite: project.canWrite, label: permissionLabel(project.canWrite) }
   return (
     <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, wb)}>
       <section
-        className={styles.studio}
+        className={`${blocks.workspace} ${styles.studio}`}
         data-testid="video-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
@@ -176,13 +147,20 @@ function VideoPageView({
         data-role={detail.role}
         data-can-write={String(project.canWrite)}
       >
-        <header className={styles.header}>
-          <div>
-            <h1>AI 视频创作</h1>
-            <VideoPageMeta detail={detail} project={project} />
-          </div>
-          <VideoNavigation wb={wb} query={query} project={project} />
-        </header>
+        <ProjectToolbar
+          title="AI 视频创作"
+          context={
+            <ProjectContext
+              prefix="video"
+              workspace={detail.workspace.name}
+              project={project.name}
+              role={role}
+              permission={permission}
+            />
+          }
+          actions={<VideoNavigation wb={wb} query={query} project={project} />}
+        />
+
         <VideoWorkspace
           workbench={wb}
           workspaceId={detail.workspace.id}
@@ -196,7 +174,7 @@ function VideoPageView({
 
 function VideoNavigation({ wb, query, project }: { wb: string; query: string; project: { id: string } }) {
   return (
-    <div className={styles.links}>
+    <>
       <a className={styles.jump} href="#video-results">
         查看任务
       </a>
@@ -216,6 +194,6 @@ function VideoNavigation({ wb, query, project }: { wb: string; query: string; pr
       >
         返回工作台
       </a>
-    </div>
+    </>
   )
 }

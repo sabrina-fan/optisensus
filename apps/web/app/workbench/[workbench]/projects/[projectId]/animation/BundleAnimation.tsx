@@ -2,6 +2,7 @@
 import { asRecord, readJsonRecord } from '../../../../../../lib/identity-client.ts'
 import { useState } from 'react'
 import type { BundleResource } from '../../../../../../lib/bundles.ts'
+import { assetSelectionKey } from '../../../../../../lib/animation-model.ts'
 import { animationTemplatesBasePath } from '../../../../../../lib/animation-client.ts'
 import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
 import { projectMedia, readMedia } from '../../../../gallery/cy-assets.ts'
@@ -122,6 +123,8 @@ export function BundleAnimation({ workspaceId, projectId, canWrite, state, selec
                     }))
                   )
                     throw new Error('快照创建失败，请查看面板提示')
+                  selection.setTemplateId(ref.templateId)
+                  selection.setAssetKey(assetSelectionKey(assetId, versionId))
                   return '已保存 ' + r.key + ' v' + r.version + ' 的独立卡片快照'
                 },
               },

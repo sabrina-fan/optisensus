@@ -7,7 +7,8 @@ import {
   referenceBasePath,
   referenceVideoAssetsPath,
 } from '../../../../../../lib/reference-proposal-client.ts'
-import { ReferenceVision } from './ReferenceVision.tsx'
+import { ReferenceStudio } from './ReferenceStudio.tsx'
+import type { WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { ReferenceAnalyzePanel } from './ReferenceAnalyzePanel.tsx'
 import { ReferenceCurrentSource } from './ReferenceCurrentSource.tsx'
 import { ReferenceFramesPanel } from './ReferenceFramesPanel.tsx'
@@ -96,10 +97,12 @@ function WorkspaceBody({
 }
 
 export function ReferenceWorkspace({
+  detail,
   workspaceId,
   projectId,
   canWrite,
 }: {
+  detail: WorkbenchDetail
   workspaceId: string
   projectId: string
   canWrite: boolean
@@ -116,16 +119,15 @@ export function ReferenceWorkspace({
           正在加载排版方案、参考片素材、模型配置与提案…
         </p>
       ) : null}
-      {state.overview ? (
-        <ReferenceVision
-          key={base}
-          base={base}
-          modelsBase={modelsBase}
-          assetsBase={assetsBase}
-          assets={state.assets}
-          canWrite={canWrite}
-        />
-      ) : null}
+      <ReferenceStudio
+        detail={detail}
+        projectId={projectId}
+        canWrite={canWrite}
+        state={state}
+        base={base}
+        modelsBase={modelsBase}
+        assetsBase={assetsBase}
+      />
       <WorkspaceBody state={state} canWrite={canWrite} />
       {canWrite &&
       state.selectedProposal?.isActive &&

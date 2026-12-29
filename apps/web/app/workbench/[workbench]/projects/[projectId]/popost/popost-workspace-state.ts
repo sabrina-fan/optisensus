@@ -8,6 +8,7 @@ import type {
   PopostEngineId,
   PopostProject,
   PopostRender,
+  PopostVoice,
 } from '../../../../../../lib/popost-types.ts'
 
 type PopostAction = {
@@ -27,6 +28,7 @@ export type PopostWorkspaceState = {
   projects: PopostProject[]
   detail: PopostDetail | null
   draft: PopostDraft
+  mutedChoice: Pick<PopostVoice, 'voice' | 'profileKey'> | null
   engine: PopostEngineId
   action: PopostAction
   previewUrl: string | null
@@ -61,6 +63,7 @@ export function initialWorkspaceState(): PopostWorkspaceState {
     projects: [],
     detail: null,
     draft: defaultDraft(),
+    mutedChoice: null,
     engine: 'self',
     action: initialAction(),
     previewUrl: null,

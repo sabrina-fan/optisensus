@@ -93,6 +93,8 @@ function FilterSelect({
 }
 
 type FilterProps = {
+  query: string
+  onQuery: (s: string) => void
   options: LibraryOptions
   bookId: string
   purpose: string
@@ -101,45 +103,56 @@ type FilterProps = {
   onPurpose: (value: string) => void
   onCategory: (value: string) => void
 }
-function FilterBar({ options, bookId, purpose, category, onBookId, onPurpose, onCategory }: FilterProps) {
+function FilterBar(props: FilterProps) {
   return (
     <>
       <div className={styles.fields}>
         <label className={styles.field}>
+          搜索素材或文件名
+          <input
+            type="search"
+            maxLength={96}
+            value={props.query}
+            placeholder="名称或路径"
+            onChange={(e) => props.onQuery(e.target.value)}
+          />
+        </label>
+        <label className={styles.field}>
           按书筛选
           <input
             data-testid="filter-book-id"
-            value={bookId}
+            value={props.bookId}
             placeholder="图书编号"
-            onChange={(event) => onBookId(event.target.value.trim())}
+            onChange={(event) => props.onBookId(event.target.value.trim())}
           />
         </label>
         <FilterSelect
           label="按用途筛选"
           testId="filter-purpose"
           placeholder="全部用途"
-          value={purpose}
-          options={options.purposes}
-          onChange={onPurpose}
+          value={props.purpose}
+          options={props.options.purposes}
+          onChange={props.onPurpose}
         />
         <FilterSelect
           label="按分类筛选"
           testId="filter-category"
           placeholder="全部分类"
-          value={category}
-          options={options.categories}
-          onChange={onCategory}
+          value={props.category}
+          options={props.options.categories}
+          onChange={props.onCategory}
         />
       </div>
-      {(bookId || purpose || category) && (
+      {(props.query || props.bookId || props.purpose || props.category) && (
         <div className={styles.actions}>
           <ActionButton
             label="清空筛选"
             variant="ghost"
             onClick={() => {
-              onBookId('')
-              onPurpose('')
-              onCategory('')
+              props.onQuery('')
+              props.onBookId('')
+              props.onPurpose('')
+              props.onCategory('')
               document.getElementById('library-items')?.focus()
             }}
           />
@@ -156,25 +169,21 @@ function matchesBook(item: LibraryItem, bookId: string): boolean {
 
 function filterItems(
   items: readonly LibraryItem[],
-  filters: { bookId: string; purpose: string; category: string },
+  filters: { query: string; bookId: string; purpose: string; category: string },
 ): LibraryItem[] {
+  const term = filters.query.toLowerCase().trim()
   return items.filter(
     (item) =>
+      item.relativePath.toLowerCase().includes(term) &&
       matchesBook(item, filters.bookId) &&
       (filters.purpose.length === 0 || item.purpose === filters.purpose) &&
       (filters.category.length === 0 || item.category === filters.category),
   )
 }
 
-export function LibraryItems({
-  frameBase,
-  items,
-  options,
-  canWrite,
-  busyItemId,
-  onFill,
-  onDelete,
-}: {
+type ItemsProps = {
+  refresh: () => Promise<void>
+  loading: boolean
   frameBase: string
   items: readonly LibraryItem[]
   options: LibraryOptions
@@ -182,16 +191,30 @@ export function LibraryItems({
   busyItemId: string
   onFill: (item: LibraryItem) => void
   onDelete: (itemId: string) => void
-}) {
+}
+export function LibraryItems({
+  refresh,
+  loading,
+  frameBase,
+  items,
+  options,
+  canWrite,
+  busyItemId,
+  onFill,
+  onDelete,
+}: ItemsProps) {
+  const [query, setQuery] = useState('')
   const [bookId, setBookId] = useState('')
   const [purpose, setPurpose] = useState('')
   const [category, setCategory] = useState('')
   const assets = useVideoVersions(frameBase, items)
-  const visible = filterItems(items, { bookId, purpose, category })
+  const visible = filterItems(items, { query, bookId, purpose, category })
   return (
     <section className={styles.panel} id="library-items" tabIndex={-1} data-testid="library-items-panel">
-      <ItemsHeading count={visible.length} total={items.length} />
+      <ItemsHeading refresh={refresh} loading={loading} count={visible.length} total={items.length} />
       <FilterBar
+        query={query}
+        onQuery={setQuery}
         options={options}
         bookId={bookId}
         purpose={purpose}
@@ -223,11 +246,23 @@ export function LibraryItems({
   )
 }
 
-function ItemsHeading({ count, total }: { count: number; total: number }) {
+function ItemsHeading({
+  count,
+  total,
+  refresh,
+  loading,
+}: Pick<ItemsProps, 'refresh' | 'loading'> & { count: number; total: number }) {
   return (
     <div className={styles.panelHead}>
       <div>
         <h2>项目素材</h2>
+        <ActionButton
+          label="刷新素材"
+          variant="ghost"
+          busy={loading}
+          disabled={loading}
+          onClick={() => void refresh()}
+        />
         <details className={styles.panelNote}>
           <summary>选镜范围</summary>图书自动选镜仅使用 MP4。填入条件只带入图书和用途，不会预留镜头。WebM
           可解码时可用于取帧和剪辑。

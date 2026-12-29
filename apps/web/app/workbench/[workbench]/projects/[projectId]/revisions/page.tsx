@@ -22,7 +22,11 @@ export const dynamic = 'force-dynamic'
 
 type PageProps = {
   params: Promise<{ workbench: string; projectId: string }>
-  searchParams: Promise<{ workspaceId?: string | string[]; editId?: string | string[] }>
+  searchParams: Promise<{
+    workspaceId?: string | string[]
+    editId?: string | string[]
+    studio?: string | string[]
+  }>
 }
 
 function queryString(value: string | string[] | undefined): string | undefined {
@@ -63,7 +67,9 @@ function StateFallback({
 function RevisionsHeader({
   detail,
   project,
+  back,
 }: {
+  back: string
   detail: WorkbenchDetail
   project: { id: string; name: string; canWrite: boolean }
 }) {
@@ -75,11 +81,7 @@ function RevisionsHeader({
           <h1>取帧批注与改片</h1>
           <p className="lede">暂停在要改的画面，附图写下意见。核对改片预览后再确认应用。</p>
         </div>
-        <a
-          className="os-button os-button--ghost back-link"
-          href={`/workbench/cy/projects/${encodeURIComponent(project.id)}/edit-approvals?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
-          data-testid="back-to-edit-approvals"
-        >
+        <a className="os-button os-button--ghost back-link" href={back} data-testid="back-to-edit-approvals">
           返回审批流程
         </a>
       </div>
@@ -106,6 +108,13 @@ function RevisionsHeader({
   )
 }
 
+function approvalHref(workspaceId: string, projectId: string, editId: string | undefined, studio: boolean) {
+  const params = new URLSearchParams({ workspaceId })
+  if (editId) params.set('editId', editId)
+  if (studio) params.set('studio', '1')
+  return '/workbench/cy/projects/' + encodeURIComponent(projectId) + '/edit-approvals?' + params
+}
+
 async function resolvePageContext(props: PageProps) {
   const route = await props.params
   const query = await props.searchParams
@@ -119,13 +128,15 @@ async function resolvePageContext(props: PageProps) {
   const project = access.data.projects.find((entry) => entry.id === route.projectId)
   const editId = queryString(query.editId)
   if (!project) return { kind: 'denied' as const }
-  if (!editId) return { kind: 'missing' as const, detail: access.data, projectId: route.projectId }
+  const back = approvalHref(access.data.workspace.id, project.id, editId, query.studio === '1')
+  if (!editId) return { kind: 'missing' as const, back }
   const listed = await loadWorkspaceList(baseUrl, cookie)
   return {
     kind: 'ok' as const,
     detail: access.data,
     project,
     editId,
+    back,
     navigation: listed.kind === 'data' ? buildShellNavigation(listed.data) : [],
   }
 }
@@ -161,7 +172,7 @@ function renderNonOk(ctx: Exclude<Awaited<ReturnType<typeof resolvePageContext>>
       description="在截图与样片审批中打开对应的审批记录，再进入取帧批注与改片。"
       action={{
         label: '返回审批流程',
-        href: `/workbench/cy/projects/${encodeURIComponent(ctx.projectId)}/edit-approvals?workspaceId=${encodeURIComponent(ctx.detail.workspace.id)}`,
+        href: ctx.back,
         testId: 'back-to-approvals',
       }}
     />
@@ -184,7 +195,7 @@ export default async function EditRevisionsPage(props: PageProps) {
         data-edit-id={ctx.editId}
         data-can-write={String(ctx.project.canWrite)}
       >
-        <RevisionsHeader detail={ctx.detail} project={ctx.project} />
+        <RevisionsHeader back={ctx.back} detail={ctx.detail} project={ctx.project} />
         <CyProjectNav workspaceId={ctx.detail.workspace.id} projectId={ctx.project.id} current="revisions" />
         <EditRevisionWorkspace
           key={ctx.editId + ctx.project.id}

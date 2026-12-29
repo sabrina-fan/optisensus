@@ -63,6 +63,7 @@ function ReferenceForm({
     <form className="personal-reference-form" onSubmit={(event) => void submit(event)}>
       <input
         className="os-input"
+        aria-label={`${entry.title} 的画布引用目标`}
         data-testid="personal-reference-target"
         placeholder="如 canvas:<canvasId>:node:<nodeId>"
         value={target}

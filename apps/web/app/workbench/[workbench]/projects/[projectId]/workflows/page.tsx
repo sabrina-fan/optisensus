@@ -8,8 +8,10 @@ import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../
 import { workflowBasePath } from '../../../../../../lib/workflow-client.ts'
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
+import { ProjectContext } from '../../../../blocks/WorkspaceBlocks.tsx'
+import blocks from '../../../../blocks/WorkspaceBlocks.module.css'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
-import styles from './workflows.module.css'
+
 import { WorkflowWorkspace } from './WorkflowWorkspace.tsx'
 
 export const metadata: Metadata = {
@@ -127,33 +129,6 @@ function WorkflowsUnavailable({
   )
 }
 
-function WorkflowsPageMeta({
-  detail,
-  project,
-}: {
-  detail: WorkbenchDetail
-  project: { id: string; name: string; canWrite: boolean }
-}) {
-  return (
-    <dl className={styles.context}>
-      <div>
-        <dt>工作空间</dt>
-        <dd data-testid="workflows-workspace-name">{detail.workspace.name}</dd>
-      </div>
-      <div>
-        <dt>项目</dt>
-        <dd data-testid="workflows-project-name">{project.name}</dd>
-      </div>
-      <div>
-        <dt>操作权限</dt>
-        <dd data-testid="workflows-permission" data-can-write={String(project.canWrite)}>
-          {permissionLabel(project.canWrite)}
-        </dd>
-      </div>
-    </dl>
-  )
-}
-
 function WorkflowsPageView({
   detail,
   project,
@@ -164,34 +139,42 @@ function WorkflowsPageView({
   navigation: ReturnType<typeof buildShellNavigation>
 }) {
   const base = workflowBasePath(detail.workspace.id, detail.workbench, project.id)
+  const permission = { canWrite: project.canWrite, label: permissionLabel(project.canWrite) }
   return (
     <WorkbenchShell
       navigation={navigation}
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
       <section
-        className={styles.workspace}
+        className={blocks.workspace}
         data-testid="workflows-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-workbench={detail.workbench}
         data-can-write={String(project.canWrite)}
       >
-        <div className={styles.head}>
-          <div>
-            <p className="eyebrow">{detail.label}</p>
-            <h1>创作工作流</h1>
-          </div>
-          <a
-            className="os-button os-button--ghost back-link"
-            href={`/workbench/${detail.workbench}?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
-            data-testid="back-to-workbench"
-          >
-            返回工作台
-          </a>
-        </div>
-        <WorkflowsPageMeta detail={detail} project={project} />
-        <WorkflowWorkspace base={base} canWrite={project.canWrite} configure={detail.canConfigure} />
+        <WorkflowWorkspace
+          context={
+            <ProjectContext
+              prefix="workflows"
+              workspace={detail.workspace.name}
+              project={project.name}
+              permission={permission}
+            />
+          }
+          backLink={
+            <a
+              className="os-button os-button--ghost back-link"
+              href={`/workbench/${detail.workbench}?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
+              data-testid="back-to-workbench"
+            >
+              返回工作台
+            </a>
+          }
+          base={base}
+          canWrite={project.canWrite}
+          configure={detail.canConfigure}
+        />
       </section>
     </WorkbenchShell>
   )

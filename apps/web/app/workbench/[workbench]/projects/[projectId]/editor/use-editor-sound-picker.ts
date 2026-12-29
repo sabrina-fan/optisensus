@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BundleResource } from '../../../../../../lib/bundles.ts'
 
 import { materialize, matchSounds, openCues } from './sound-picker.ts'
@@ -15,20 +15,26 @@ export function useSoundPicker({ workspaceId, projectId, state, canWrite }: Pick
   const { draft, plan } = state
   const [message, setMessage] = useState('')
   const lock = useRef(false)
-  const scope = useRef<AbortSignal | null>(null)
-  useEffect(() => {
+  const blocked = !!state.busy && state.busy !== 'pick'
+  const scope = useMemo(
+    () => ({ draft, plan, workspaceId, projectId, canWrite, blocked, loading: state.loading }),
+    [draft, plan, workspaceId, projectId, canWrite, blocked, state.loading],
+  )
+  const active = useRef<typeof scope | null>(null)
+  useLayoutEffect(() => {
+    active.current = scope
     setMessage('')
-    const controller = new AbortController()
-    scope.current = controller.signal
-    return () => controller.abort()
-  }, [draft, plan, workspaceId, projectId, canWrite, state.loading])
+    return () => {
+      active.current = null
+    }
+  }, [scope])
   const cues = openCues(plan, draft)
   const disabled = !canWrite || state.loading || !!state.loadError || !!state.busy || !plan
+  const unavailable = () => disabled || lock.current || scope !== active.current
   async function run(replace?: { item: BundleResource; actionId: string }) {
-    if (disabled || lock.current) return ''
+    if (unavailable()) return '工程已更新，请重选'
     lock.current = true
-    const signal = scope.current
-    const current = () => signal?.aborted === false
+    const current = () => scope === active.current
     state.setPicking(true)
     setMessage('')
     try {

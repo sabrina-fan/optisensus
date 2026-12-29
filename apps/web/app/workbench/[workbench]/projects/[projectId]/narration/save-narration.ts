@@ -1,0 +1,133 @@
+import type { EditorContext } from './use-editor-core.ts'
+import type { TourEditorState } from './use-tour-state.ts'
+import type { JmTask, NarrationUpdatePayload } from '../../../../../../lib/narration-types.ts'
+import {
+  createNarrationTask,
+  updateNarrationTask,
+  errorMessageOf,
+} from '../../../../../../lib/narration-client.ts'
+import {
+  buildNarrationPayload,
+  formFromTask,
+  selectedModelOf,
+  snapshotOfTask,
+} from '../../../../../../lib/narration-form.ts'
+import { planRowsFromDetail } from '../../../../../../lib/narration-tour-form.ts'
+import { buildMergedUpdatePayload } from '../../../../../../lib/narration-save-merge.ts'
+import { saveTourAndReadBack } from '../../../../../../lib/narration-tour-actions.ts'
+import { initialAppearance } from './jm-presets.ts'
+async function persistSavedTask(
+  context: EditorContext,
+  taskBefore: JmTask | null,
+  hadDraft: boolean,
+  request: () => Promise<JmTask>,
+): Promise<void> {
+  context.setBusy(true)
+  try {
+    const task = await request()
+    context.setCurrentTask(task)
+    context.setForm(formFromTask(task, context.models))
+    await context.draft.afterExplicitSave(task, taskBefore !== null && hadDraft)
+    await context.reloadTasks().catch(() => undefined)
+    context.setNotice({ tone: 'ok', text: `草稿已保存（v${task.version}）` })
+  } catch (error) {
+    context.setNotice({ tone: 'error', text: errorMessageOf(error) })
+  } finally {
+    context.setBusy(false)
+  }
+}
+
+function changedPlan(tour: TourEditorState, task: JmTask) {
+  return (
+    task.kind === 'tour' &&
+    tour.detail?.task_id === task.id &&
+    JSON.stringify(tour.planRows) !== JSON.stringify(planRowsFromDetail(tour.detail))
+  )
+}
+export async function saveAction(context: EditorContext, tour: TourEditorState): Promise<void> {
+  if (!context.canWrite || context.busy) return
+  context.setFormError(null)
+  context.setNotice(null)
+  const model = selectedModelOf(context.models, context.form.modelProfileKey)
+  const taskBefore = context.currentTask
+  const form = {
+    ...context.form,
+    budgetCny: context.cny ? (context.form.budgetCny ?? (taskBefore ? '' : '100')) : undefined,
+  }
+  const hadDraft = context.draft.hasDraft()
+  const tourFields = context.form.kind === 'tour' ? { tour_settings: context.form.tourSettings } : {}
+  if (taskBefore) {
+    const merged = buildMergedUpdatePayload({
+      form,
+      model,
+      snapshot: snapshotOfTask(taskBefore),
+      currentTask: taskBefore,
+      segmentDrafts: context.segmentation.segmentDrafts,
+      prompts: context.promptsState.prompts,
+      shootingMode: context.promptsState.shootingMode,
+      wardrobe: context.promptsState.wardrobe,
+      promptDrafts: context.promptsState.promptDrafts,
+    })
+    if (!merged.ok) {
+      context.setFormError(merged.message)
+      return
+    }
+    await updateDraft(context, tour, taskBefore, hadDraft, { ...merged.value, ...tourFields })
+    return
+  }
+  const created = buildNarrationPayload(form, model, snapshotOfTask(null))
+  if (!created.ok) {
+    context.setFormError(created.message)
+    return
+  }
+  await persistSavedTask(context, null, false, () =>
+    createNarrationTask(context.workspaceId, context.projectId, {
+      ...created.value,
+      ...initialAppearance(context.promptsState),
+      ...tourFields,
+      kind: context.form.kind,
+    }),
+  )
+}
+async function updateDraft(
+  context: EditorContext,
+  tour: TourEditorState,
+  taskBefore: JmTask,
+  hadDraft: boolean,
+  payload: NarrationUpdatePayload,
+) {
+  const planChanged = changedPlan(tour, taskBefore)
+  if (
+    planChanged &&
+    !hadDraft &&
+    !payload.segments &&
+    !payload.prompt_edits &&
+    payload.wardrobe === undefined &&
+    payload.shooting_mode === undefined &&
+    JSON.stringify(context.form) === JSON.stringify(formFromTask(taskBefore, context.models))
+  ) {
+    tour.savePlan()
+    return
+  }
+  await persistSavedTask(context, taskBefore, hadDraft, async () => {
+    const update = (expectedVersion: number) =>
+      updateNarrationTask(context.workspaceId, context.projectId, taskBefore.id, {
+        ...payload,
+        expectedVersion,
+      })
+    if (!planChanged) return update(taskBefore.version)
+    if (tour.detailLoading || tour.detail?.locked || tour.detailError)
+      throw new Error('当前路线不可保存，请核对后重试。')
+    const saved = await saveTourAndReadBack(context.workspaceId, context.projectId, taskBefore.id, {
+      expectedVersion: taskBefore.version,
+      tour_settings: context.form.tourSettings,
+      plan: tour.planRows,
+    })
+    try {
+      return await update(saved.task.version)
+    } catch (error) {
+      context.setCurrentTask(saved.task)
+      throw new Error('路线已保存，任务其他修改未保存。' + errorMessageOf(error))
+    }
+  })
+}

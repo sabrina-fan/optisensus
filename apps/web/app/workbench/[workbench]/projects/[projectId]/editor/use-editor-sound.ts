@@ -44,22 +44,7 @@ function editorSoundStateOf(input: {
     selectCompareLeft: selection.selectCompareLeft,
     selectCompareRight: selection.selectCompareRight,
     comparison: selection.comparison,
-    setProfile: draftApi.setProfile,
-    toggleShot: draftApi.toggleShot,
-    addExternal: draftApi.addExternal,
-    setPicking: (busy: boolean) => activity.setBusy(busy ? 'pick' : null),
-    applySounds: (entries: SoundExternalDraft[]) => {
-      const ids = new Set(entries.map((item) => item.actionId))
-      const draft = draftApi.draft
-      draftApi.reset({
-        ...draft,
-        externalSounds: [...draft.externalSounds.filter((item) => !ids.has(item.actionId)), ...entries],
-      })
-      activity.setError(null)
-      activity.setNotice(`已填入 ${entries.length} 个动作音效，保存音效修订后生效。`)
-    },
-    updateExternal: draftApi.updateExternal,
-    removeExternal: draftApi.removeExternal,
+    ...draftControls(draftApi, activity),
     save: commands.save,
     exportLatest: commands.exportLatest,
     verify: commands.verify,
@@ -97,3 +82,34 @@ export function useEditorSound(base: string, editorRevision: number) {
 }
 
 export type EditorSoundState = ReturnType<typeof useEditorSound>
+
+function draftControls(draftApi: ReturnType<typeof useSoundDraft>, activity: ActivityApi) {
+  return {
+    setProfile: draftApi.setProfile,
+    toggleShot: draftApi.toggleShot,
+    canUndo: draftApi.restoration.canUndo,
+    restore: () => {
+      draftApi.restoration.restore()
+      activity.setError(null)
+      activity.setNotice(
+        draftApi.restoration.canUndo
+          ? '已撤销还原，草稿已恢复。'
+          : '已还原为工程内置音效，配乐不变。可立即撤销。',
+      )
+    },
+    addExternal: draftApi.addExternal,
+    setPicking: (busy: boolean) => activity.setBusy(busy ? 'pick' : null),
+    applySounds: (entries: SoundExternalDraft[]) => {
+      const ids = new Set(entries.map((item) => item.actionId))
+      const draft = draftApi.draft
+      draftApi.reset({
+        ...draft,
+        externalSounds: [...draft.externalSounds.filter((item) => !ids.has(item.actionId)), ...entries],
+      })
+      activity.setError(null)
+      activity.setNotice(`已填入 ${entries.length} 个动作音效，保存音效修订后生效。`)
+    },
+    updateExternal: draftApi.updateExternal,
+    removeExternal: draftApi.removeExternal,
+  }
+}

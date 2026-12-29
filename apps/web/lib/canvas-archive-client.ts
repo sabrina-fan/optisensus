@@ -21,6 +21,7 @@ import {
   networkFailure,
   parseCanvas,
   parseSummary,
+  parseSummaries,
   readPayload,
   requestJson,
   sha256Hex,
@@ -32,23 +33,16 @@ function canvasArchiveBase(workspaceId: string): string {
   return `/api/ic/canvas/${encodeURIComponent(workspaceId)}`
 }
 
-function parseSummaries(items: unknown[], status: number): CanvasResult<CanvasProjectSummary[]> {
-  const summaries: CanvasProjectSummary[] = []
-  for (const item of items) {
-    const summary = parseSummary(item)
-    if (!summary) return invalidResponse(status)
-    summaries.push(summary)
-  }
-  return { ok: true, value: summaries }
-}
-
-export async function listCanvases(workspaceId: string): Promise<CanvasResult<CanvasProjectSummary[]>> {
+export async function listCanvases(
+  workspaceId: string,
+  { includeLayout = false }: { includeLayout?: boolean } = {},
+): Promise<CanvasResult<CanvasProjectSummary[]>> {
   const result = await requestJson(`${canvasArchiveBase(workspaceId)}/canvases`)
   if (!result.ok) return result
   if (result.payload.status !== 'ok' || !Array.isArray(result.payload.canvases)) {
     return invalidResponse(result.status)
   }
-  return parseSummaries(result.payload.canvases, result.status)
+  return parseSummaries(result.payload.canvases, result.status, includeLayout)
 }
 
 function projectResult(payload: Record<string, unknown>, status: number): CanvasResult<CanvasProject> {

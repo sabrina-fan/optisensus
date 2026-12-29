@@ -1,4 +1,5 @@
 'use client'
+import { WorkspaceColumns } from '../../../../blocks/WorkspaceBlocks.tsx'
 import { useLayoutEffect, useRef } from 'react'
 import { VideoOrderHistory } from '../../../../../../lib/VideoOrderHistory.tsx'
 
@@ -60,26 +61,7 @@ function VideoEditor({ state, canWrite }: { state: VideoWorkspaceController; can
   return state.loading || state.loadError ? (
     <LoadStatus loading={state.loading} error={state.loadError} onRetry={() => void state.reload()} />
   ) : (
-    <VideoModelPanel
-      wire={state.wire}
-      policies={state.policies}
-      selectedPolicy={state.selectedPolicy}
-      draft={state.draft}
-      assets={state.assets}
-      canWrite={canWrite}
-      busy={state.busyKey !== null}
-      formErrors={state.formErrors}
-      onSelectModel={state.selectModel}
-      onCameraChange={state.setCamera}
-      onParameterChange={state.setParameter}
-      onAspectRatioChange={state.setAspectRatio}
-      onCountChange={state.setCount}
-      onAddReference={state.addReference}
-      onReferenceRoleChange={state.setReferenceRole}
-      onReferenceAssetChange={state.setReferenceAsset}
-      onRemoveReference={state.removeReference}
-      onSubmit={() => void state.submit()}
-    />
+    <VideoModelPanel state={state} canWrite={canWrite} />
   )
 }
 
@@ -107,8 +89,7 @@ export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: 
         trigger.current = button
       }}
     >
-      <div className={styles.layout}>
-        <VideoEditor state={state} canWrite={canWrite} />
+      <WorkspaceColumns tools={<VideoEditor state={state} canWrite={canWrite} />}>
         <div className={styles.results} id="video-results" tabIndex={-1}>
           <NoticeBar notice={state.formErrors.includes(state.notice?.text ?? '') ? null : state.notice} />
           <VideoTaskPanel
@@ -138,7 +119,7 @@ export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: 
             />
           )}
         </div>
-      </div>
+      </WorkspaceColumns>
     </div>
   )
 }

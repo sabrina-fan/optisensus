@@ -15,12 +15,7 @@ import {
 } from '../../../../../../lib/book-studio-creation-client.ts'
 import type { StudioBookDetail } from '../../../../../../lib/book-studio-client.ts'
 import { errorText } from './book-studio-format.ts'
-import {
-  confirmationBodyOf,
-  modeLabelOf,
-  styleLabelOf,
-  type CreationFormValues,
-} from './studio-creation-model.ts'
+import { confirmationBodyOf, modeLabelOf, type CreationFormValues } from './studio-creation-model.ts'
 import type {
   CreationBatchController,
   CreationBatchEntry,
@@ -66,9 +61,7 @@ function readyRequestOf(ctx: CreationActionContext): ReadyRequest | null {
 function batchEntryLabel(catalog: CreationCatalog | null, values: CreationFormValues, title: string): string {
   const mode = modeLabelOf(catalog, values.mode)
   let detail = ''
-  if (values.mode === 'pick') {
-    detail = values.styleIds.map((id) => styleLabelOf(catalog, id)).join('、')
-  } else if (values.mode === 'follow') {
+  if (values.mode === 'follow') {
     detail = '延续历史成片'
   } else if (values.mode === 'free') {
     detail = '自由创作（待确认）'

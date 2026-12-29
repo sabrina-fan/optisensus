@@ -14,16 +14,8 @@ const toolIcons = {
 function ModuleList({ href }: { href: (tool: CyTool) => string }) {
   return (
     <nav aria-label="创作模块" className={styles.modules}>
-      {modules.map(([tool, title, description], index) => (
+      {modules.map(([tool, title]) => (
         <a key={tool} href={href(tool)}>
-          <span className={styles.number} aria-hidden="true">
-            0{index + 1}
-          </span>
-          <span className={styles.landscape} aria-hidden="true" />
-          <span>
-            <strong>{title}</strong>
-            <small>{description}</small>
-          </span>
           <svg
             className={styles.icon}
             aria-hidden="true"
@@ -35,6 +27,7 @@ function ModuleList({ href }: { href: (tool: CyTool) => string }) {
           >
             <path d={toolIcons[tool]} />
           </svg>
+          <strong>{title}</strong>
           <span aria-hidden="true">↗</span>
         </a>
       ))}
@@ -43,62 +36,37 @@ function ModuleList({ href }: { href: (tool: CyTool) => string }) {
 }
 
 export function CyStart({ detail }: { detail: WorkbenchDetail }) {
-  const [selection, setSelection] = useState<{ workspace: string; id: string }>()
-  if (detail.workbench !== 'cy') return null
-  const workspace = detail.workspace.id
-  const projects = [...detail.projects].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-  const project =
-    projects.find((p) => selection?.workspace === workspace && selection.id === p.id) ?? projects[0]
-  const href = (tool: CyTool) => (project ? cyProjectLink(workspace, project.id, tool) : '')
+  const [selection, setSelection] = useState<string>()
+  const project = detail.projects.find((p) => p.id === selection) ?? detail.projects[0]
+  if (!project)
+    return (
+      <section aria-label="CY 创作工作台" className={styles.empty}>
+        暂无可用项目 <a href="/workbench">返回工作空间</a>
+      </section>
+    )
+  const writable = project.canWrite && detail.canWrite
+  const href = (tool: CyTool) => cyProjectLink(detail.workspace.id, project.id, tool)
   return (
     <section className={styles.start} aria-label="CY 创作工作台">
-      <div className={styles.header}>
-        <div>
-          <p>CY · STUDIO　—　创作工作台</p>
-          <h2>
-            把素材，<em>剪成</em>作品。
-          </h2>
-        </div>
-        {project && (
-          <div className={styles.actions}>
-            <a href={href('history')}>历史成片</a>
-            <a href={href('frame-jobs')}>取帧任务</a>
-          </div>
-        )}
+      <div className={styles.bar}>
+        <label>
+          当前项目
+          <select value={project.id} onChange={(event) => setSelection(event.target.value)}>
+            {detail.projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <small>
+          {writable ? '可编辑' : '只读'} · 版本 {project.version}
+        </small>
+        <a href={href('editor')}>{writable ? '进入剪辑' : '查看工程'}</a>
+        <a href={href('history')}>历史成片</a>
+        <a href={href('frame-jobs')}>取帧任务</a>
       </div>
-      {project ? (
-        <div className={styles.grid}>
-          <div className={styles.cover}>
-            <label>
-              当前项目
-              <select
-                value={project.id}
-                onChange={(event) => setSelection({ workspace, id: event.target.value })}
-              >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className={styles.caption}>
-              <small>
-                {project.canWrite && detail.canWrite ? '可编辑' : '只读'}　·　版本 {project.version}
-              </small>
-              <strong>{project.name}</strong>
-              <a href={href('editor')}>{project.canWrite && detail.canWrite ? '进入剪辑' : '查看工程'} →</a>
-            </div>
-          </div>
-          <ModuleList href={href} />
-        </div>
-      ) : (
-        <div className={styles.empty}>
-          <strong>暂无可用项目</strong>
-          <p>建立项目后即可使用工程剪辑、代码动画和图书剪辑。</p>
-          <a href="/workbench">返回工作空间</a>
-        </div>
-      )}
+      <ModuleList href={href} />
     </section>
   )
 }
