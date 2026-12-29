@@ -3,6 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { asRecord, readJsonRecord } from '../../../../../../lib/identity-client.ts'
 import { useSessionAccess, useWorkbenchSession } from '../../../../WorkbenchSessionProvider.tsx'
+import { sessionAccountKey } from '../../../../../../lib/workbench-session-identity.ts'
 import type { ScopeCheck } from '../../../../use-session-revalidation.ts'
 
 type VideoAccessProps = {
@@ -74,7 +75,7 @@ export function VideoProjectAccess({
     [accountId, workspaceId, workbench, projectId, entitlementId, canWrite, role],
   )
   const access = useSessionAccess(check)
-  if (access === 'changed' || (session?.user && session.user.id !== accountId))
+  if (access === 'changed' || (session?.user && session.user.accountKey !== sessionAccountKey(accountId)))
     return (
       <p role="alert">
         账号或项目权限已变化，请重新进入项目。 <a href="/workbench">返回工作空间总览</a>

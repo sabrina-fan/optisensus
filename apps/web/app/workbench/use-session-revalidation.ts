@@ -2,11 +2,11 @@
 
 import { useEffect, useState, type RefObject } from 'react'
 import { asRecord, readJsonRecord } from '../../lib/identity-client.ts'
+import { sessionIdentity, type SessionIdentity } from '../../lib/workbench-session-identity.ts'
 
-export type WorkbenchSessionUser = { id: string; name: string; email: string }
 export type Access = 'active' | 'offline' | 'changed'
 export type ScopeCheck = (account: Record<string, unknown>, signal: AbortSignal) => Access | Promise<Access>
-type Session = { user: WorkbenchSessionUser | null; access: Access }
+type Session = { user: SessionIdentity | null; access: Access }
 type Observe = (request: Promise<Response>) => void
 export type SessionSource = (observe: Observe) => {
   read: typeof fetch
@@ -19,7 +19,7 @@ const offline: Session = { user: null, access: 'offline' }
 function sessionUser(account: Record<string, unknown>) {
   const { id, name, email } = account
   if (typeof id !== 'string' || !id || typeof name !== 'string' || typeof email !== 'string') return null
-  return { id, name, email }
+  return sessionIdentity({ id, name, email })
 }
 
 async function verify(
@@ -82,11 +82,11 @@ function listen(wake: () => Promise<void>, invalidate: () => void, signal: Abort
 }
 
 export function useSessionRevalidation(
-  initialUser: WorkbenchSessionUser | null,
+  initialUser: SessionIdentity | null,
   scope: RefObject<ScopeCheck | null>,
   legacy: SessionSource,
 ) {
-  const key = JSON.stringify([initialUser?.id, initialUser?.name, initialUser?.email])
+  const key = JSON.stringify([initialUser?.accountKey, initialUser?.name, initialUser?.email])
   const [state, setState] = useState<Session & { key: string }>({ key, user: initialUser, access: 'active' })
   useEffect(() => {
     const controller = new AbortController()
