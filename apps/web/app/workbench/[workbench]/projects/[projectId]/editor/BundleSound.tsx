@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
+
 import { useSoundPicker, type PickerProps } from './use-editor-sound-picker.ts'
 import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
 import styles from './sound-picker.module.css'
@@ -36,7 +36,7 @@ function Manual({ props, picker }: { props: PickerProps; picker: ReturnType<type
 
 export function BundleSound(props: PickerProps) {
   const picker = useSoundPicker(props)
-  const { state, workspaceId, projectId, canWrite } = props
+  const { state, canWrite } = props
   const registered = state.draft.externalSounds.filter((item) => item.actionId !== 'music')
   return (
     <div className={styles.picker}>
@@ -51,13 +51,6 @@ export function BundleSound(props: PickerProps) {
             {state.busy === 'pick' ? '正在匹配…' : '自动匹配动作音效'}
           </button>
         )}
-        <a
-          target="_blank"
-          rel="noopener"
-          href={cyProjectLink(workspaceId, projectId, 'library') + '#auto-select'}
-        >
-          素材库选镜
-        </a>
       </div>
       <div role="status" data-testid="sound-picker-status">
         {picker.message ||

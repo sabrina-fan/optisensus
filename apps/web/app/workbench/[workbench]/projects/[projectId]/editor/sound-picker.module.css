@@ -60,3 +60,8 @@
   color: var(--os-color-accent);
   cursor: pointer;
 }
+.shotsActive li[aria-current='true'] {
+  box-shadow: inset 3px 0 var(--os-color-accent);
+  padding-inline-start: 0.7rem;
+  background: var(--os-color-accent-soft);
+}

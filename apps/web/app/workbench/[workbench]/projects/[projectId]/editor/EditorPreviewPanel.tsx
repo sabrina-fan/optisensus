@@ -18,7 +18,7 @@ import type {
 import { TimelineAssets, EditorTimeline, type TimelineTools } from './EditorTimeline.tsx'
 import { EditorPreviewStage } from './EditorPreviewStage.tsx'
 import { useEditorGrants } from './use-editor-grants.ts'
-import { useEditorPreview } from './use-editor-preview.ts'
+import type { useEditorPreview } from './use-editor-preview.ts'
 import room from './room.module.css'
 import styles from './editor.module.css'
 
@@ -212,6 +212,7 @@ function SubtitlePositionList({
 }
 
 export function EditorPreviewPanel({
+  preview,
   children,
   tools,
   assetsBase,
@@ -221,6 +222,7 @@ export function EditorPreviewPanel({
   busy,
   onViewLatest,
 }: {
+  preview: ReturnType<typeof useEditorPreview>
   children: React.ReactNode
   tools: TimelineTools | undefined
   assetsBase: string
@@ -230,7 +232,6 @@ export function EditorPreviewPanel({
   busy: boolean
   onViewLatest: () => void
 }) {
-  const preview = useEditorPreview(assetsBase, detail, canWrite)
   const grants = useEditorGrants(assetsBase, detail)
   return (
     <div className={room.cutroom}>

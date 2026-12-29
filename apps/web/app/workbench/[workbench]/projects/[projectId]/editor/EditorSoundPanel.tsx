@@ -5,13 +5,13 @@ import { BundleSound } from './BundleSound.tsx'
 import { FormMessage } from '@optisensus/ui'
 import { useMemo } from 'react'
 import type { PreviewAssetSummary } from '../../../../../../lib/preview-model.ts'
-import { soundBasePath } from '../../../../../../lib/sound-client.ts'
+
 import { soundAudioOptions } from '../../../../../../lib/sound-model.ts'
 import { EditorSoundCompare } from './EditorSoundCompare.tsx'
 import { EditorSoundExports } from './EditorSoundExports.tsx'
 import { EditorSoundExternal } from './EditorSoundExternal.tsx'
 import { EditorSoundPlan } from './EditorSoundPlan.tsx'
-import { useEditorSound, type EditorSoundState } from './use-editor-sound.ts'
+import type { EditorSoundState } from './use-editor-sound.ts'
 import styles from './editor.module.css'
 
 function SoundPanelHead({ state }: { state: EditorSoundState }) {
@@ -144,6 +144,7 @@ function SoundPanelBody({
   )
 }
 export function EditorSoundPanel({
+  state,
   workspaceId,
   projectId,
   canWrite,
@@ -153,12 +154,12 @@ export function EditorSoundPanel({
   workspaceId: string
   projectId: string
   canWrite: boolean
+  state: EditorSoundState
   editorRevision: number
   assets: readonly PreviewAssetSummary[]
 }) {
-  const base = soundBasePath(workspaceId, projectId)
   const audioOptions = useMemo(() => soundAudioOptions(assets), [assets])
-  const state = useEditorSound(base, editorRevision)
+
   const plan = state.plan
   return (
     <section

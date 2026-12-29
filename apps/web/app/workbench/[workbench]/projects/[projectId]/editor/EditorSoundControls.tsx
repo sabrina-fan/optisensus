@@ -1,5 +1,6 @@
 'use client'
 
+import { usePlayhead } from './EditorSoundTrack.tsx'
 import { formatSeconds, soundProfileDescription } from '../../../../../../lib/sound-model.ts'
 import type { SoundProfile, SoundSnapshot } from '../../../../../../lib/sound-types.ts'
 import type { EditorSoundState } from './use-editor-sound.ts'
@@ -70,28 +71,20 @@ export function SoundShotList({
   plan: SoundSnapshot
   canWrite: boolean
 }) {
+  const { frame } = usePlayhead()
   return (
     <div className={styles.listBlock}>
       <div className={styles.listHead}>
         <span className={styles.fieldLabel}>镜头与单镜关闭</span>
-        {canWrite && (
-          <button
-            type="button"
-            className="os-button os-button--ghost"
-            disabled={state.busy !== null || state.loading}
-            title="还原为工程内置音效，保留配乐"
-            onClick={state.restore}
-          >
-            {state.canUndo ? '撤销还原' : '还原全部音效'}
-          </button>
-        )}
+        {canWrite && <RestoreSound state={state} />}
       </div>
-      <ul className={styles.rows}>
+      <ul className={[styles.rows, picker.shotsActive].join(' ')}>
         {plan.shots.map((shot) => {
           const muted = state.draft.mutedShots.includes(shot.index)
           return (
             <li
               key={shot.index}
+              aria-current={frame >= shot.fromFrame && frame < shot.toFrame ? 'true' : undefined}
               className={styles.row}
               data-testid="editor-sound-shot"
               data-shot-index={shot.index}
@@ -119,5 +112,19 @@ export function SoundShotList({
         })}
       </ul>
     </div>
+  )
+}
+
+function RestoreSound({ state }: { state: EditorSoundState }) {
+  return (
+    <button
+      type="button"
+      className="os-button os-button--ghost"
+      disabled={state.busy !== null || state.loading}
+      title="还原为工程内置音效，保留配乐"
+      onClick={state.restore}
+    >
+      {state.canUndo ? '撤销还原' : '还原全部音效'}
+    </button>
   )
 }
