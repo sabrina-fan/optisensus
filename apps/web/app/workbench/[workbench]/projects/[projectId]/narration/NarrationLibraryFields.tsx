@@ -63,10 +63,18 @@ function LibrarySelect({ libraries, form, selectedLibrary, disabled, onFieldChan
 function TaskMediaSummary({ currentTask }: { currentTask: JmTask | null }) {
   const person = currentTask?.media.person
   const voice = currentTask?.media.voice
+  const libraryName = currentTask?.libraryName
+  if (!libraryName && !person && !voice) {
+    return (
+      <p className={styles.metaText} data-testid="narration-task-library">
+        <span data-testid="narration-task-media">尚未套用人物与音色</span>
+      </p>
+    )
+  }
   return (
     <>
       <p className={styles.selectedLine} data-testid="narration-task-library">
-        当前任务已套用：{currentTask?.libraryName ?? '未套用'}
+        当前任务已套用：{libraryName ?? '未套用'}
       </p>
       <p className={styles.metaText} data-testid="narration-task-media">
         {person && voice

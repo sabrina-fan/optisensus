@@ -31,23 +31,12 @@ function PolicyNote() {
         口播首段按 720p 标准生成，后续段按 480p 样片生成并引用第一段尾帧；带看各段
         480p，按路线顺序提交并保持同服装或换装连续性。
       </p>
-      <p className={styles.metaText}>
-        提交前由服务端校验账号、素材、模型授权与配置版本、预算与参数；每段保存供应商任务号与生成记录，支持原授权查单、丢回执恢复与单段替换。停止后不再派发下一段，超时不会自动换账号，失效参考必须重新复核确认。单段重做会先预览新增消耗与旧/新成片版本关系，确认后才提交并只替换指定分段，失败保留旧片且不把历史成片标为当前版本。
-      </p>
-    </div>
-  )
-}
-
-function PanelIntro() {
-  return (
-    <div className={styles.panelHead}>
-      <div>
-        <h2>统一生成编排（口播 / 带看）</h2>
+      <details>
+        <summary>提交、停止与恢复规则</summary>
         <p className={styles.metaText}>
-          统一编排器按口播或带看路线逐段提交模型网关，记录供应商任务号、生成记录、版本与引用，支持查单、停止和单段替换。不依赖网页或
-          Agent 即可完成生成。
+          提交前由服务端校验账号、素材、模型授权与配置版本、预算与参数；每段保存供应商任务号与生成记录，支持原授权查单、丢回执恢复与单段替换。停止后不再派发下一段，超时不会自动换账号，失效参考必须重新复核确认。单段重做会先预览新增消耗与旧/新成片版本关系，确认后才提交并只替换指定分段，失败保留旧片且不把历史成片标为当前版本。
         </p>
-      </div>
+      </details>
     </div>
   )
 }
@@ -281,7 +270,6 @@ export function NarrationGenerationPanel(props: NarrationGenerationPanelProps) {
       data-stopped={stopped ? 'true' : 'false'}
       data-task-version={data?.taskVersion ?? ''}
     >
-      <PanelIntro />
       <ReadonlyNote canWrite={props.canWrite} />
       <PolicyNote />
       <PanelStatus

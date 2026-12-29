@@ -1,5 +1,6 @@
 'use client'
 
+import { StudioFilm, useFilmScreen } from './StudioFilm.tsx'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import type {
   JmFinalCompositionPolicy,
@@ -21,20 +22,6 @@ const FALLBACK_LIMITATIONS = [
   '未通过复核或人工确认的分段不会参与合成',
   '历史版本保留并保留片段来源可追溯',
 ]
-
-function PanelHeading() {
-  return (
-    <div className={styles.panelHead}>
-      <div>
-        <p className={styles.eyebrow}>成片合成与保存</p>
-        <h2>视频合成、预览与下载</h2>
-        <p className={styles.metaText}>
-          在服务端按当前段落顺序合成成片并校验时长与编码，成片写入项目资产并归档；换片后旧成片自动标记为历史版本。
-        </p>
-      </div>
-    </div>
-  )
-}
 
 function ReadonlyNote({ canWrite }: { canWrite: boolean }) {
   if (canWrite) return null
@@ -79,14 +66,14 @@ function PolicyBox({ data }: { data: JmFinalCompositionsState | null }) {
     <div className={styles.policyBox} data-testid="final-composition-policy">
       <p data-testid="final-policy-billing">计费：{policy.billing.note}</p>
       <p data-testid="final-policy-license">许可：{policy.license.note}</p>
-      <div>
-        <span>限制条件：</span>
+      <details>
+        <summary>合成规格与限制</summary>
         <ul data-testid="final-policy-limitations">
           {policy.limitations.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ul>
-      </div>
+      </details>
     </div>
   )
 }
@@ -330,6 +317,7 @@ export function FinalCompositionPanel(props: FinalCompositionPanelProps) {
     busy: props.busy,
     onChanged: props.onChanged,
   })
+  const screen = useFilmScreen(final)
   const working = props.busy || final.action !== null
   return (
     <div
@@ -338,10 +326,10 @@ export function FinalCompositionPanel(props: FinalCompositionPanelProps) {
       data-can-write={props.canWrite ? 'true' : 'false'}
       data-current-composition-id={final.data?.currentCompositionId ?? ''}
     >
-      <PanelHeading />
+      <StudioFilm final={final} screen={screen} />
       <ReadonlyNote canWrite={props.canWrite} />
       {props.currentTask ? (
-        <PanelBody panel={props} final={final} working={working} />
+        <PanelBody panel={props} final={screen.panel} working={working} />
       ) : (
         <p className={styles.metaText} data-testid="final-composition-needs-task">
           请先保存或选择任务，再合成和查看成片。

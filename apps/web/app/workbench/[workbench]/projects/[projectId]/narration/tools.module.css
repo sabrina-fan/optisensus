@@ -6,8 +6,8 @@
   font: 500 12px/1.5 var(--os-font-sans);
   padding: 5px 11px;
   min-height: 30px;
-  border: 1px solid var(--os-color-border);
-  border-radius: 100px;
+  border: 0;
+  border-radius: 6px;
   background: var(--os-color-surface);
   color: var(--os-color-text-muted);
   cursor: pointer;
@@ -29,8 +29,8 @@
   padding: 16px;
   background: var(--os-color-surface);
   color: var(--os-color-text);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-lg);
+  border: 0;
+  border-top: 1px solid var(--os-color-border);
 }
 .bar {
   display: flex;
@@ -111,4 +111,19 @@
   .panel:popover-open .bar {
     padding: 12px 0;
   }
+}
+.panel > :is(section, div):not([role]),
+.panel details summary {
+  font-size: 14px;
+}
+.panel > :is(section, div):not([role]) {
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: none;
+}
+.panel summary {
+  cursor: pointer;
+  color: var(--os-color-text-muted);
+  line-height: 1.7;
 }
