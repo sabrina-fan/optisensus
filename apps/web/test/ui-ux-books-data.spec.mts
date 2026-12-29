@@ -24,7 +24,13 @@ import {
 import { prepareDraft } from './support/cy-015-book-studio-batch-flow.mts'
 import { renderPreview } from './support/cy-003-animation-flow.mts'
 
-import { keyboardPair, unmatchInsert, awayAndBack, changeAccess } from './support/ui-ux-books-cover.mts'
+import {
+  checkActionContrast,
+  keyboardPair,
+  unmatchInsert,
+  awayAndBack,
+  changeAccess,
+} from './support/ui-ux-books-cover.mts'
 
 const opus = 'OPUS-001'
 const studio = 'STUDIO-L01'
@@ -383,5 +389,22 @@ test('CY-DATA 图书封面回滚、撤架与配对键盘', async ({ page }) => {
     await page.goto(original)
     await by('creation-mode-pick').click()
     await expect(option).toHaveCount(0)
+  })
+})
+
+test('图书批量入口键盘直达队列，双主题主操作可读', async ({ page }) => {
+  await exercise(page, 'books', async (page) => {
+    await uploadPdf(page)
+    await page.getByTestId('creation-mode-pick').click()
+    const queue = page.getByTestId('creation-batch')
+    const start = page.getByTestId('creation-submit')
+    await evidence(page, 'creation-submit')
+    await checkActionContrast(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('link', { name: '批量队列', exact: true }).press('Enter')
+    await expect.soft(queue).toBeFocused({ timeout: 1200 })
+    await expect.soft(page.getByTestId('creation-batch-add')).toBeInViewport({ ratio: 1, timeout: 1200 })
+    await page.screenshot({ path: test.info().outputPath('jump.png') })
+    expect.soft(await start.evaluate((el) => el.clientHeight)).toBeGreaterThanOrEqual(42)
   })
 })

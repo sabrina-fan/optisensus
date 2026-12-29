@@ -109,3 +109,25 @@ export async function changeAccess(page: Page, opus: string, apiBase: string, re
   await expect(image).toHaveJSProperty('naturalWidth', 1)
   await expect(option.locator('input')).not.toBeChecked()
 }
+
+export async function checkActionContrast(page: Page) {
+  const start = page.getByTestId('creation-submit')
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+    const contrast = await start.evaluate((el) => {
+      const css = getComputedStyle(el)
+      function luminance(rgb: string) {
+        const linear = rgb
+          .match(/\d+/gu)!
+          .map((v) => Number(v) / 255)
+          .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        return linear[0]! * 0.2126 + linear[1]! * 0.7152 + linear[2]! * 0.0722
+      }
+      const a = luminance(css.color),
+        b = luminance(css.backgroundColor)
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    })
+    expect.soft(contrast, colorScheme).toBeGreaterThanOrEqual(4.5)
+  }
+}
