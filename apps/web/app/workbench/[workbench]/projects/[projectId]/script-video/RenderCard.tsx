@@ -1,5 +1,6 @@
 'use client'
 
+import { TechnicalDetails } from '@optisensus/ui'
 import {
   archiveStatusLabel,
   manifestFacts,
@@ -33,32 +34,35 @@ function ManifestSummary({ render }: { render: ScriptRenderView }) {
   const facts = manifestFacts(render.manifest)
   if (Object.keys(render.manifest).length === 0) return null
   return (
-    <div
-      className={detailStyles.manifest}
-      data-testid="script-video-render-manifest"
-      data-format={factText(facts.format)}
-      data-engine={factText(facts.engine)}
-      data-width={factText(facts.width)}
-      data-height={factText(facts.height)}
-      data-frames={factText(facts.frames)}
-      data-fps={factText(facts.fps)}
-      data-video-codec={factText(facts.videoCodec)}
-      data-audio-codec={factText(facts.audioCodec)}
-      data-sha256={factText(facts.sha256)}
-      data-bytes={factText(facts.bytes)}
-      data-sandbox-clean={String(facts.sandboxClean)}
-    >
-      <div className={styles.small}>
-        渲染清单：{factDisplay(facts.format)} · {factDisplay(facts.engine)} · {factDisplay(facts.width)}x
-        {factDisplay(facts.height)} · {factDisplay(facts.frames)} 帧 @ {factDisplay(facts.fps)} fps ·{' '}
-        {factDisplay(facts.videoCodec)}/{factDisplay(facts.audioCodec)} · 沙箱清理{' '}
-        {facts.sandboxClean ? '通过' : '未通过'}
+    <>
+      {!facts.sandboxClean && <p className={detailStyles.taskError}>沙箱清理未通过</p>}
+      <div
+        data-testid="script-video-render-manifest"
+        data-format={factText(facts.format)}
+        data-engine={factText(facts.engine)}
+        data-width={factText(facts.width)}
+        data-height={factText(facts.height)}
+        data-frames={factText(facts.frames)}
+        data-fps={factText(facts.fps)}
+        data-video-codec={factText(facts.videoCodec)}
+        data-audio-codec={factText(facts.audioCodec)}
+        data-sha256={factText(facts.sha256)}
+        data-bytes={factText(facts.bytes)}
+        data-sandbox-clean={String(facts.sandboxClean)}
+      >
+        <TechnicalDetails summary="渲染清单">
+          <div className={styles.small}>
+            {factDisplay(facts.format)} · {factDisplay(facts.engine)} · {factDisplay(facts.width)}x
+            {factDisplay(facts.height)} · {factDisplay(facts.frames)} 帧 @ {factDisplay(facts.fps)} fps ·{' '}
+            {factDisplay(facts.videoCodec)}/{factDisplay(facts.audioCodec)} · 沙箱清理{' '}
+            {facts.sandboxClean ? '通过' : '未通过'}
+          </div>
+          <div className={styles.small}>
+            输出 sha {facts.sha256 ?? '—'} · {factDisplay(facts.bytes)} B · 配方 {render.recipeDigest}
+          </div>
+        </TechnicalDetails>
       </div>
-      <div className={styles.small}>
-        输出 sha {shortDigest(facts.sha256, 20)} · {factDisplay(facts.bytes)} B · 配方{' '}
-        {shortDigest(render.recipeDigest, 12)}
-      </div>
-    </div>
+    </>
   )
 }
 
@@ -141,13 +145,9 @@ function DownloadArea({
 function ArchiveHeader({ archive }: { archive: ScriptArchive }) {
   return (
     <div className={detailStyles.archiveHead}>
-      <strong>
-        {archiveStatusLabel(archive.status)}
-        <span className={styles.small}> · {archive.id}</span>
-      </strong>
+      <strong>{archiveStatusLabel(archive.status)}</strong>
       <span className={styles.small}>
-        已上传 {archive.uploadedCount}/{archive.itemCount} · 清单 sha{' '}
-        {shortDigest(archive.manifestSha256, 16)}
+        已上传 {archive.uploadedCount}/{archive.itemCount}
       </span>
     </div>
   )
@@ -236,7 +236,6 @@ function ArchiveBox({
       data-manifest-sha256={archive.manifestSha256 ?? ''}
     >
       <ArchiveHeader archive={archive} />
-      <ArchiveItems archive={archive} />
       <div className={styles.buttonRow}>
         <ArchiveRetryButton
           render={render}
@@ -253,6 +252,13 @@ function ArchiveBox({
           onDownloadGrant={actions.onDownloadGrant}
         />
       </div>
+      <details>
+        <summary>归档明细</summary>
+        <p className={styles.small}>
+          归档 {archive.id} · 清单 SHA-256 {archive.manifestSha256 ?? '—'}
+        </p>
+        <ArchiveItems archive={archive} />
+      </details>
     </div>
   )
 }
@@ -339,38 +345,6 @@ function RenderErrorAndRetry({
   )
 }
 
-function RenderSuccessBody({
-  render,
-  archive,
-  grant,
-  busy,
-  canWrite,
-  actions,
-}: {
-  render: ScriptRenderView
-  archive: ScriptArchive | undefined
-  grant: ScriptDownloadGrant | undefined
-  busy: boolean
-  canWrite: boolean
-  actions: RenderActionsProps
-}) {
-  if (render.status !== 'succeeded') return null
-  return (
-    <>
-      <PlaybackBlock render={render} />
-      <ManifestSummary render={render} />
-      <ArchiveBox
-        render={render}
-        archive={archive}
-        grant={grant}
-        busy={busy}
-        canWrite={canWrite}
-        actions={actions}
-      />
-    </>
-  )
-}
-
 export function RenderCard({
   render,
   archive,
@@ -401,14 +375,20 @@ export function RenderCard({
     >
       <RenderCardHeader render={render} />
       <RenderErrorAndRetry render={render} busy={busy} canWrite={canWrite} actions={actions} />
-      <RenderSuccessBody
-        render={render}
-        archive={archive}
-        grant={grant}
-        busy={busy}
-        canWrite={canWrite}
-        actions={actions}
-      />
+      {render.status === 'succeeded' && (
+        <>
+          <PlaybackBlock render={render} />
+          <ArchiveBox
+            render={render}
+            archive={archive}
+            grant={grant}
+            busy={busy}
+            canWrite={canWrite}
+            actions={actions}
+          />
+          <ManifestSummary render={render} />
+        </>
+      )}
     </li>
   )
 }
