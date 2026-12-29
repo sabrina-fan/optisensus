@@ -53,8 +53,16 @@
 .page > details {
   padding-top: 10px;
 }
-.page > header + a {
+.page > header + a,
+.page > a:first-child {
   justify-self: start;
+}
+.head {
+  padding: 0 5px 7px;
+}
+.head,
+.body {
+  font-size: var(--os-text-body);
 }
 .form {
   margin-top: 12px;
