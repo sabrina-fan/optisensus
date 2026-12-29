@@ -103,6 +103,7 @@ function ScriptPairingPageView({ detail, project, navigation, activeKey }: Proje
         <ScriptPairingPageMeta detail={detail} project={project} />
         <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="script-pairing" />
         <ScriptPairingWorkspace
+          key={`${detail.workspace.id}:${project.id}`}
           workspaceId={detail.workspace.id}
           projectId={project.id}
           canWrite={project.canWrite}

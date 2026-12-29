@@ -118,7 +118,7 @@
 .rowBetween {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
@@ -182,7 +182,7 @@
 .videoList,
 .scriptList {
   display: grid;
-  gap: 12px;
+  gap: 0;
 }
 
 .videoCard,
@@ -191,6 +191,8 @@
   display: grid;
   gap: 12px;
   min-width: 0;
+  padding-block: 14px;
+  border-top: 1px solid var(--os-color-border);
 }
 
 .videoMeta {
@@ -212,6 +214,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  margin: 0;
   font-size: 13px;
 }
 
@@ -219,15 +222,18 @@
   margin: 0;
   max-height: 140px;
   overflow: auto;
-  font-size: 12.5px;
-  line-height: 1.6;
+  padding-left: 12px;
+  border-left: 2px solid var(--os-color-border-strong);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.75;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .draftPanel {
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 .draftMount {
@@ -347,24 +353,12 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 560px) {
-  .scriptRename {
-    grid-template-columns: 1fr auto;
-  }
-  .scriptRename input {
-    grid-column: 1 / -1;
-  }
-}
-
 .page summary {
   cursor: pointer;
   padding-block: 6px;
   color: var(--os-color-text);
 }
 
-.rowBetween {
-  align-items: center;
-}
 .stack .panel + .panel {
   border-top: 1px solid var(--os-color-border);
   padding-top: 18px;
@@ -389,15 +383,6 @@
   background: var(--os-color-accent);
   color: var(--os-color-on-accent);
 }
-.videoCard,
-.scriptItem {
-  padding-block: 14px;
-  border-top: 1px solid var(--os-color-border);
-}
-.videoList,
-.scriptList {
-  gap: 0;
-}
 .match {
   display: grid;
   align-items: start;
@@ -408,29 +393,11 @@
   display: grid;
   gap: 8px;
 }
-.pairingLine {
-  margin: 0;
-}
-.preview {
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.75;
-  padding-left: 12px;
-  border-left: 2px solid var(--os-color-border-strong);
-}
-.draftPanel {
-  gap: 8px;
-}
 .draftPanel h3 {
   font-size: 14px;
 }
 .draftPanel p {
   margin: 0;
-}
-@media (max-width: 680px) {
-  .match {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .boardTools {
@@ -443,9 +410,25 @@
 .boardTools > .note {
   margin-left: auto;
 }
+
+@media (max-width: 680px) {
+  .match {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 700px) {
   .boardTools > .note {
     margin-left: 0;
     margin-right: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .scriptRename {
+    grid-template-columns: 1fr auto;
+  }
+  .scriptRename input {
+    grid-column: 1 / -1;
   }
 }

@@ -81,7 +81,7 @@ export function LibraryWorkspace({ workspaceId, frameBase, base, canWrite, initi
             items={data.items}
             options={data.options}
             canWrite={canWrite}
-            busyItemId={data.busyItemId}
+            busyItemIds={data.busyItemIds}
             onFill={panel.fill}
             onDelete={(itemId) => {
               void data.remove(itemId)

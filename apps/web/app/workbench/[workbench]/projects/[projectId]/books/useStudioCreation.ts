@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
   getStudioCreationCatalog,
   type CreationCatalog,
@@ -248,8 +248,15 @@ export function useCreationCatalog(base: string, book: StudioBookDetail) {
   const [error, setError] = useState<string | null>(null)
   const [refreshToken, setRefreshToken] = useState(0)
   const refresh = useCallback(() => setRefreshToken((value) => value + 1), [])
+  const identity = `${base}\0${book.id}`
+  const previousIdentity = useRef(identity)
   useEffect(() => {
     let active = true
+    if (previousIdentity.current !== identity) {
+      previousIdentity.current = identity
+      setCatalog(null)
+      setError(null)
+    }
     setLoading(true)
     void (async () => {
       try {
@@ -266,7 +273,7 @@ export function useCreationCatalog(base: string, book: StudioBookDetail) {
     return () => {
       active = false
     }
-  }, [base, book, refreshToken])
+  }, [base, book, identity, refreshToken])
   return {
     catalog,
     loading,

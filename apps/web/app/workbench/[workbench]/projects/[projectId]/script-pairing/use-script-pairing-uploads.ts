@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   addScriptPairingScript,
   addScriptPairingVideo,
@@ -10,6 +10,7 @@ import {
 import { isScriptFileName, isVideoFileName } from '../../../../../../lib/script-pairing-labels.ts'
 import type { ScriptPairingBoard } from '../../../../../../lib/script-pairing-types.ts'
 import { uploadCyVideoFile } from '../../../../../../lib/script-pairing-upload.ts'
+import type { PairingOperation } from './use-pairing-operation.ts'
 
 export type UploadKind = 'video' | 'script'
 
@@ -23,7 +24,6 @@ type UploadFailure = {
 
 export type ScriptPairingUploadsState = {
   failures: UploadFailure[]
-  busy: boolean
   progress: string | null
   uploadFiles: (kind: UploadKind, files: File[]) => Promise<void>
   retryFailures: () => Promise<void>
@@ -35,6 +35,7 @@ type UploadContext = {
   assetsBase: string
   acceptBoard: (board: ScriptPairingBoard) => void
   message: (text: string) => void
+  operation: PairingOperation
 }
 
 function failureId(fileName: string): string {
@@ -75,16 +76,20 @@ async function processBatch(
   context: UploadContext,
   entries: { kind: UploadKind; file: File }[],
   setProgress: (text: string | null) => void,
+  current: () => boolean,
 ): Promise<BatchResult> {
   const failures: UploadFailure[] = []
   let succeeded = 0
   let latest: ScriptPairingBoard | undefined
   for (const entry of entries) {
+    if (!current()) break
     setProgress(`正在处理 ${entry.file.name}…`)
     try {
       latest = await processFile(context, entry.kind, entry.file)
+      if (!current()) break
       succeeded += 1
     } catch (cause) {
+      if (!current()) break
       failures.push({
         id: failureId(entry.file.name),
         kind: entry.kind,
@@ -94,8 +99,10 @@ async function processBatch(
       })
     }
   }
-  setProgress(null)
-  if (latest) context.acceptBoard(latest)
+  if (current()) {
+    setProgress(null)
+    if (latest) context.acceptBoard(latest)
+  }
   return { succeeded, failures, latest }
 }
 
@@ -107,38 +114,46 @@ function batchMessage(result: BatchResult): string {
 
 export function useScriptPairingUploads(context: UploadContext): ScriptPairingUploadsState {
   const [failures, setFailures] = useState<UploadFailure[]>([])
-  const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<string | null>(null)
+
+  useEffect(() => {
+    setProgress(null)
+    setFailures([])
+  }, [context.base])
 
   const uploadFiles = async (kind: UploadKind, files: File[]): Promise<void> => {
     if (files.length === 0) return
-    setBusy(true)
-    setFailures([])
-    const result = await processBatch(
-      context,
-      files.map((file) => ({ kind, file })),
-      setProgress,
-    )
-    setFailures(result.failures)
-    context.message(batchMessage(result))
-    setBusy(false)
+    await context.operation.run(async (current) => {
+      setFailures([])
+      const result = await processBatch(
+        context,
+        files.map((file) => ({ kind, file })),
+        setProgress,
+        current,
+      )
+      if (!current()) return
+      setFailures(result.failures)
+      context.message(batchMessage(result))
+    })
   }
 
   const retryFailures = async (): Promise<void> => {
     if (failures.length === 0) return
-    setBusy(true)
-    const entries = failures.map((entry) => ({ kind: entry.kind, file: entry.file }))
-    const result = await processBatch(context, entries, setProgress)
-    setFailures(result.failures)
-    context.message(
-      result.failures.length === 0
-        ? `已重试成功 ${result.succeeded} 个文件。`
-        : `重试成功 ${result.succeeded} 个，仍有 ${result.failures.length} 个失败。`,
-    )
-    setBusy(false)
+    const retryable = failures
+    await context.operation.run(async (current) => {
+      const entries = retryable.map((entry) => ({ kind: entry.kind, file: entry.file }))
+      const result = await processBatch(context, entries, setProgress, current)
+      if (!current()) return
+      setFailures(result.failures)
+      context.message(
+        result.failures.length === 0
+          ? `已重试成功 ${result.succeeded} 个文件。`
+          : `重试成功 ${result.succeeded} 个，仍有 ${result.failures.length} 个失败。`,
+      )
+    })
   }
 
   const clearFailures = (): void => setFailures([])
 
-  return { failures, busy, progress, uploadFiles, retryFailures, clearFailures }
+  return { failures, progress, uploadFiles, retryFailures, clearFailures }
 }
