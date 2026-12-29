@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import type { Adapter, AdapterContext, AdapterResult, MigrationDeps } from './adapter-types.ts'
-import { mappingReport } from './adapter-types.ts'
+import { mappingReport, personalAssetHolderId } from './adapter-types.ts'
 import { manifestFile, preservedResult, rejectedResult, safeErrorCode } from './adapter-util.ts'
 import { ArtifactStore } from './artifact-store.ts'
-import { catalogSources } from './catalog.ts'
+import { catalogSources, readVerifiedSourceFile } from './catalog.ts'
 import type { CatalogFile, CatalogUnit } from './catalog-types.ts'
-import { assertMigrationPathsIsolated } from './guardrails.ts'
+import { assertMigrationPathsIsolated, validateMigrationProjectMappings } from './guardrails.ts'
 import { runCyBookAdapter } from './cy-adapter.ts'
 import { runIcAdapter } from './ic-adapter.ts'
 import { runJmAdapter } from './jm-adapter.ts'
@@ -28,6 +27,7 @@ import {
   type MigrationDisposition,
   type MigrationFileReport,
   type MigrationMappingReport,
+  type MigrationProjectMapping,
   type MigrationRequest,
   type MigrationReport,
   type MigrationRollbackReport,
@@ -54,6 +54,7 @@ const UNIT_PRIORITY: Readonly<Record<MigrationSourceKind, number>> = {
   'jm-output': 5,
   'ic-zip': 2,
   'ic-sqlite': 2,
+  'ic-personal-zip': 2,
   'cy-book-dir': 3,
   'cy-studio-project': 4,
   'cy-job': 4,
@@ -82,15 +83,40 @@ function adapterOf(kind: MigrationSourceKind, overrides: MigrationRunOptions['ad
   return async (context) => rejectedResult({ unit: context.unit, reasonCodes: ['UNSUPPORTED_SOURCE_KIND'] })
 }
 
+function normalizedProjectMappings(
+  mappings: readonly MigrationProjectMapping[] | undefined,
+): readonly MigrationProjectMapping[] {
+  return [...(mappings ?? [])]
+    .map((mapping) => ({
+      workbench: mapping.workbench,
+      sourceKind: mapping.sourceKind,
+      sourceProjectId: mapping.sourceProjectId,
+      projectId: mapping.projectId,
+    }))
+    .sort((left, right) =>
+      `${left.workbench}\u0000${left.sourceKind}\u0000${left.sourceProjectId}\u0000${left.projectId}`.localeCompare(
+        `${right.workbench}\u0000${right.sourceKind}\u0000${right.sourceProjectId}\u0000${right.projectId}`,
+      ),
+    )
+}
+
+function scopeFingerprintOf(request: MigrationRequest): string {
+  return digestJson({
+    workspaceId: request.scope.workspaceId,
+    ownerNamespace: request.scope.ownerNamespace,
+    userId: request.scope.userId,
+    ownerNamespaces: {
+      ic: ownerNamespaceFor(request.scope, 'ic'),
+      cy: ownerNamespaceFor(request.scope, 'cy'),
+      jm: ownerNamespaceFor(request.scope, 'jm'),
+    },
+    projectMappings: normalizedProjectMappings(request.projectMappings),
+  })
+}
+
 function batchIdFor(request: MigrationRequest, sourceDigest: string): string {
   if (request.batchId !== undefined) return request.batchId
-  const ownerNamespaces = [
-    request.scope.ownerNamespace,
-    request.scope.ownerNamespaces?.ic ?? '',
-    request.scope.ownerNamespaces?.cy ?? '',
-    request.scope.ownerNamespaces?.jm ?? '',
-  ].join('\u0000')
-  return `mig_${sha256(`${sourceDigest}\u0000${request.scope.workspaceId}\u0000${ownerNamespaces}`).slice(0, 24)}`
+  return `mig_${sha256(`${sourceDigest}\u0000${scopeFingerprintOf(request)}`).slice(0, 24)}`
 }
 
 const TARGET_STATUS_RANK: Readonly<Record<MigrationTargetStatus, number>> = {
@@ -172,7 +198,6 @@ function accumulateRunResult(run: RunAccumulator, result: AdapterResult): void {
 
 function plannedFiles(files: readonly CatalogFile[]): MigrationFileReport[] {
   return files.map((file) => {
-    const artifactKind = file.credentialBearing ? 'quarantine' : 'raw'
     if (file.credentialBearing) {
       return {
         sourceKey: file.sourceKey,
@@ -182,7 +207,7 @@ function plannedFiles(files: readonly CatalogFile[]): MigrationFileReport[] {
         extension: file.extension,
         disposition: 'credential_excluded',
         reasonCodes: ['CREDENTIAL_BEARING_EXCLUDED', 'ORIGINAL_QUARANTINED'],
-        artifactKind,
+        artifactKind: 'quarantine',
       }
     }
     if (file.rejectedCode !== null) {
@@ -194,7 +219,7 @@ function plannedFiles(files: readonly CatalogFile[]): MigrationFileReport[] {
         extension: file.extension,
         disposition: 'rejected',
         reasonCodes: [file.rejectedCode, 'ORIGINAL_PRESERVED'],
-        artifactKind,
+        artifactKind: 'none',
       }
     }
     return {
@@ -205,7 +230,7 @@ function plannedFiles(files: readonly CatalogFile[]): MigrationFileReport[] {
       extension: file.extension,
       disposition: 'raw_preserved',
       reasonCodes: ['ORIGINAL_PRESERVED'],
-      artifactKind,
+      artifactKind: 'raw',
     }
   })
 }
@@ -228,8 +253,18 @@ function ensureBatch(input: {
   const { ledger, request, sourceDigest, files, replacePlan } = input
   const id = batchIdFor(request, sourceDigest)
   const existing = ledger.getBatch(id)
-  if (existing !== null && existing.sourceDigest !== sourceDigest) {
-    throw new Error('MIGRATION_BATCH_SOURCE_CONFLICT')
+  const scopeFingerprint = scopeFingerprintOf(request)
+  if (existing !== null) {
+    if (existing.scopeFingerprint === null) throw new Error('MIGRATION_BATCH_SCOPE_UNVERIFIED')
+    if (
+      existing.workspaceId !== request.scope.workspaceId ||
+      existing.ownerNamespace !== request.scope.ownerNamespace ||
+      existing.userId !== request.scope.userId ||
+      existing.scopeFingerprint !== scopeFingerprint
+    ) {
+      throw new Error('MIGRATION_BATCH_SCOPE_CONFLICT')
+    }
+    if (existing.sourceDigest !== sourceDigest) throw new Error('MIGRATION_BATCH_SOURCE_CONFLICT')
   }
   const batch =
     existing ??
@@ -239,6 +274,7 @@ function ensureBatch(input: {
       workspaceId: request.scope.workspaceId,
       ownerNamespace: request.scope.ownerNamespace,
       userId: request.scope.userId,
+      scopeFingerprint,
     })
   if (replacePlan || (existing === null && ledger.listItems(id).length === 0)) {
     ledger.replacePlan({ batchId: id, files: plannedFiles(files), artifacts: [] })
@@ -251,9 +287,13 @@ async function archiveFile(input: {
   artifacts: ArtifactStore
   ledger: MigrationLedger
   batchId: string
-}): Promise<ArtifactRecord> {
+}): Promise<ArtifactRecord | null> {
   const { file, artifacts, ledger, batchId } = input
-  const bytes = await readFile(file.absolutePath)
+  if (file.rejectedCode !== null) {
+    ledger.updateItemArtifact({ batchId, sourceKey: file.sourceKey, artifactKind: 'none' })
+    return null
+  }
+  const bytes = await readVerifiedSourceFile(file)
   const record = await artifacts.put(
     file.credentialBearing ? 'quarantine' : 'raw',
     bytes,
@@ -337,6 +377,13 @@ function resultForFiles(input: {
         reasonCodes: ['CREDENTIAL_BEARING_EXCLUDED', 'ORIGINAL_QUARANTINED'],
       }
     }
+    if (file.rejectedCode !== null) {
+      return {
+        sourceKey: file.sourceKey,
+        disposition: 'rejected' as const,
+        reasonCodes: [file.rejectedCode, 'ORIGINAL_PRESERVED'],
+      }
+    }
     if (duplicateKeys.has(file.sourceKey)) {
       return {
         sourceKey: file.sourceKey,
@@ -414,11 +461,17 @@ function persistAdapterResult(input: {
   }
 }
 
-const REMOVABLE_TARGET_KINDS = new Set(['canvas_project', 'prompt', 'jm_library'])
+const REMOVABLE_TARGET_KINDS = new Set(['canvas_project', 'prompt', 'jm_library', 'personal_asset'])
+
+const RETAINED_TARGET_REASONS: Readonly<Record<string, readonly string[]>> = {
+  cy_studio_import: ['CY_STUDIO_IMPORT_HAS_NO_DELETE', 'IMPORT_RECORD_RETAINED'],
+}
 
 type TargetSnapshot = {
   readonly fingerprint: string
   readonly version: number | null
+  readonly activeReferences?: number
+  readonly assetVersionId?: string | null
 }
 
 async function readTargetSnapshot(input: {
@@ -504,6 +557,41 @@ async function readTargetSnapshot(input: {
         createdByUserId: library.createdByUserId,
         createdAt: library.createdAt,
         updatedAt: library.updatedAt,
+      }),
+    }
+  }
+  if (targetKind === 'personal_asset') {
+    if (deps.personalAssets === undefined) return null
+    const entry = await deps.personalAssets.entry(
+      {
+        userId: request.scope.userId,
+        workspaceId: request.scope.workspaceId,
+        ownerNamespace: ownerNamespaceFor(request.scope, 'ic'),
+        workbench: 'ic',
+      },
+      targetId,
+    )
+    if (entry === null) return null
+    return {
+      version: null,
+      activeReferences: entry.references.filter((reference) => reference.state === 'active').length,
+      assetVersionId: entry.assetVersionId,
+      fingerprint: digestJson({
+        id: entry.id,
+        kind: entry.kind,
+        title: entry.title,
+        content: entry.content,
+        assetVersionId: entry.assetVersionId,
+        tags: entry.tags,
+        category: entry.category,
+        source: entry.source,
+        metadata: entry.metadata,
+        status: entry.status,
+        createdAt: entry.createdAt,
+        updatedAt: entry.updatedAt,
+        deletedAt: entry.deletedAt,
+        file: entry.file,
+        references: entry.references,
       }),
     }
   }
@@ -604,13 +692,22 @@ async function applyUnit(input: {
     let result: AdapterResult
     let errorCode: string | null = null
     try {
-      const safeFiles = unit.files.filter((file) => !file.credentialBearing)
+      const safeFiles = unit.files.filter((file) => !file.credentialBearing && file.rejectedCode === null)
       if (safeFiles.length === 0) {
-        result = preservedResult({
-          unit,
-          reasonCodes: ['CREDENTIAL_BEARING_EXCLUDED', 'ORIGINAL_QUARANTINED'],
-          credentialBearing: true,
-        })
+        const rejectedCodes = [
+          ...new Set(unit.files.flatMap((file) => (file.rejectedCode === null ? [] : [file.rejectedCode]))),
+        ]
+        result =
+          rejectedCodes.length > 0
+            ? rejectedResult({
+                unit,
+                reasonCodes: [...rejectedCodes, 'ORIGINAL_PRESERVED'],
+              })
+            : preservedResult({
+                unit,
+                reasonCodes: ['CREDENTIAL_BEARING_EXCLUDED', 'ORIGINAL_QUARANTINED'],
+                credentialBearing: true,
+              })
       } else {
         const manifest =
           safeFiles.find((file) => file.sourceKey === unit.manifest?.sourceKey) ?? safeFiles[0] ?? null
@@ -624,6 +721,7 @@ async function applyUnit(input: {
           batchId,
           scope: request.scope,
           paths: request.paths,
+          projectMappings: request.projectMappings ?? [],
           deps,
           artifacts,
           now: deps.now?.() ?? new Date(),
@@ -789,6 +887,45 @@ async function targetChecks(input: {
       expected: libraries.length,
       actual: found,
       detail: 'created JM library targets readable',
+    })
+  }
+  const personalAssets = created.filter((mapping) => mapping.targetKind === 'personal_asset')
+  if (personalAssets.length > 0) {
+    let found = 0
+    const scope = {
+      userId: request.scope.userId,
+      workspaceId: request.scope.workspaceId,
+      ownerNamespace: ownerNamespaceFor(request.scope, 'ic'),
+      workbench: 'ic' as const,
+    }
+    for (const mapping of personalAssets) {
+      if ((await deps.personalAssets?.entry(scope, mapping.targetId).catch(() => null)) != null) found += 1
+    }
+    checks.push({
+      id: 'target_personal_assets',
+      status: found === personalAssets.length ? 'passed' : 'failed',
+      expected: personalAssets.length,
+      actual: found,
+      detail: 'created personal asset targets readable for the owning user',
+    })
+  }
+  const studioImports = created.filter((mapping) => mapping.targetKind === 'cy_studio_import')
+  if (studioImports.length > 0) {
+    let found = 0
+    const scope = {
+      workspaceId: request.scope.workspaceId,
+      ownerNamespace: ownerNamespaceFor(request.scope, 'cy'),
+      workbench: 'cy' as const,
+    }
+    for (const mapping of studioImports) {
+      if ((await deps.imports?.importById(mapping.targetId, scope).catch(() => null)) != null) found += 1
+    }
+    checks.push({
+      id: 'target_cy_studio_imports',
+      status: found === studioImports.length ? 'passed' : 'failed',
+      expected: studioImports.length,
+      actual: found,
+      detail: 'created CY studio import records readable',
     })
   }
   return checks
@@ -998,13 +1135,23 @@ async function rollbackBatch(input: {
   deps: MigrationDeps
 }): Promise<{ checks: MigrationCheckReport[]; rollback: MigrationRollbackReport }> {
   const { ledger, batch, request, deps } = input
-  const mappings = ledger.listMappings(batch.id).filter((mapping) => mapping.status === 'created')
-  const unique = new Map(mappings.map((mapping) => [`${mapping.targetKind}:${mapping.targetId}`, mapping]))
+  const allMappings = ledger.listMappings(batch.id)
+  const mappings = allMappings.filter((mapping) => mapping.status === 'created')
+  const unique = new Map<string, { mapping: (typeof mappings)[number]; sourceKeys: Set<string> }>()
+  for (const mapping of mappings) {
+    const key = `${mapping.targetKind}:${mapping.targetId}`
+    const current = unique.get(key) ?? { mapping, sourceKeys: new Set<string>() }
+    current.sourceKeys.add(mapping.sourceKey)
+    unique.set(key, current)
+  }
+  const hasPersonalAssetMappings = allMappings.some((mapping) => mapping.targetKind === 'personal_asset')
   const holdsBefore = deps.platform.batchHoldCount(batch.id)
   let removed = 0
   let retained = 0
+  let releasedPersonalHolds = 0
   const rollbackTargets: MigrationRollbackTarget[] = []
-  for (const mapping of unique.values()) {
+  for (const { mapping, sourceKeys } of unique.values()) {
+    const sourceKeyList = [...sourceKeys].sort()
     const prior = ledger.rollbackResult(batch.id, mapping.targetKind, mapping.targetId)
     if (prior !== null) {
       if (prior.status === 'removed') removed += 1
@@ -1014,6 +1161,7 @@ async function rollbackBatch(input: {
         id: mapping.targetId,
         status: prior.status,
         reasonCodes: prior.reasonCodes,
+        sourceKeys: sourceKeyList,
       })
       continue
     }
@@ -1035,6 +1183,42 @@ async function rollbackBatch(input: {
             reasonCodes = ['ROLLBACK_TARGET_UNAVAILABLE']
           } else if (snapshot.fingerprint !== evidence.fingerprint) {
             reasonCodes = ['TARGET_MODIFIED_AFTER_MIGRATION']
+          } else if (mapping.targetKind === 'personal_asset') {
+            if ((snapshot.activeReferences ?? 0) > 0) {
+              reasonCodes = ['PERSONAL_ASSET_HAS_ACTIVE_REFERENCES']
+            } else if (deps.personalAssets?.removeIfUnchanged === undefined) {
+              reasonCodes = ['PERSONAL_ASSET_SYNC_LACKS_CAS']
+            } else {
+              const result = await deps.personalAssets.removeIfUnchanged({
+                scope: {
+                  userId: request.scope.userId,
+                  workspaceId: request.scope.workspaceId,
+                  ownerNamespace: ownerNamespaceFor(request.scope, 'ic'),
+                  workbench: 'ic',
+                },
+                entryId: mapping.targetId,
+                expectedFingerprint: evidence.fingerprint,
+                now: deps.now?.() ?? new Date(),
+                receiptId: `mrb_${randomUUID()}`,
+              })
+              if (!result.removed) {
+                reasonCodes = ['PERSONAL_ASSET_DELETE_NOT_CONFIRMED']
+              } else {
+                if (snapshot.assetVersionId !== null && snapshot.assetVersionId !== undefined) {
+                  await deps.platform.releaseHold(
+                    {
+                      ownerNamespace: ownerNamespaceFor(request.scope, 'ic'),
+                      actorId: request.scope.userId,
+                    },
+                    snapshot.assetVersionId,
+                    personalAssetHolderId(mapping.targetId),
+                  )
+                  releasedPersonalHolds += 1
+                }
+                status = 'removed'
+                reasonCodes = ['ROLLBACK_EVIDENCE_MATCHED']
+              }
+            }
           } else if (snapshot.version === null && mapping.targetKind !== 'jm_library') {
             reasonCodes = ['ROLLBACK_VERSION_MISSING']
           } else if (mapping.targetKind === 'canvas_project' && deps.canvas !== undefined) {
@@ -1082,6 +1266,8 @@ async function rollbackBatch(input: {
           reasonCodes = ['ROLLBACK_DELETE_FAILED']
         }
       }
+    } else {
+      reasonCodes = [...(RETAINED_TARGET_REASONS[mapping.targetKind] ?? ['TARGET_POLICY_RETAINED'])]
     }
     ledger.recordRollbackResult({
       batchId: batch.id,
@@ -1097,10 +1283,19 @@ async function rollbackBatch(input: {
       id: mapping.targetId,
       status,
       reasonCodes,
+      sourceKeys: sourceKeyList,
     })
   }
-  const released = retained === 0 ? deps.platform.releaseBatchHolds(batch.id) : 0
+  const releasedBatchHolds =
+    retained === 0 && !hasPersonalAssetMappings ? deps.platform.releaseBatchHolds(batch.id) : 0
+  const released = releasedBatchHolds + releasedPersonalHolds
   const holdsAfter = deps.platform.batchHoldCount(batch.id)
+  const expectedHoldsAfter =
+    retained === 0
+      ? hasPersonalAssetMappings
+        ? Math.max(0, holdsBefore - releasedPersonalHolds)
+        : 0
+      : holdsBefore
   ledger.setBatchStatus(batch.id, 'rolled_back')
   ledger.audit({
     batchId: batch.id,
@@ -1126,22 +1321,31 @@ async function rollbackBatch(input: {
       },
       {
         id: 'rollback_holds_preserved',
-        status: (retained === 0 ? holdsAfter === 0 : holdsAfter === holdsBefore) ? 'passed' : 'failed',
-        expected: holdsBefore,
+        status: holdsAfter === expectedHoldsAfter ? 'passed' : 'failed',
+        expected: expectedHoldsAfter,
         actual: holdsAfter,
         detail:
           retained === 0
-            ? 'no retained targets; batch holds released'
+            ? hasPersonalAssetMappings
+              ? 'personal asset holds released only for deleted entries'
+              : 'no retained targets; batch holds released'
             : 'batch holds kept because retained targets exist',
       },
       {
         id: 'rollback_objects_released',
-        status: retained === 0 ? (released === holdsBefore ? 'passed' : 'failed') : 'skipped',
-        expected: retained === 0 ? holdsBefore : 0,
+        status:
+          retained === 0
+            ? released === (hasPersonalAssetMappings ? releasedPersonalHolds : holdsBefore)
+              ? 'passed'
+              : 'failed'
+            : 'skipped',
+        expected: retained === 0 ? (hasPersonalAssetMappings ? releasedPersonalHolds : holdsBefore) : 0,
         actual: released,
         detail:
           retained === 0
-            ? 'batch-scoped local object holds released'
+            ? hasPersonalAssetMappings
+              ? 'only holds attached to successfully deleted personal entries released'
+              : 'batch-scoped local object holds released'
             : 'skipped: retained targets keep their batch holds',
       },
       {
@@ -1167,6 +1371,13 @@ export async function runOriginalMigration(
     artifactsDir: request.paths.artifactsDir,
     objectStoreDir: request.paths.objectStoreDir,
   })
+  if (command !== 'plan' && command !== 'report') {
+    await validateMigrationProjectMappings({
+      access: deps.access,
+      scope: request.scope,
+      mappings: request.projectMappings,
+    })
+  }
   const catalog = await catalogSources(request.sources)
   const ledger = new MigrationLedger(request.paths.ledgerFile)
   const artifacts = new ArtifactStore(request.paths.artifactsDir)

@@ -2,7 +2,9 @@ import type { AccessStore } from '../access-store.ts'
 import type { AssetStore } from '../asset-store.ts'
 import type { BookStore } from '../book-store.ts'
 import type { CanvasStore } from '../canvas-store.ts'
+import type { ImportsStore } from '../imports-store.ts'
 import type { JmStore } from '../jm-store.ts'
+import type { PersonalAssetStore } from '../personal-assets/store.ts'
 import type { PopostStore } from '../popost/store.ts'
 import type { PromptStore } from '../prompt-store.ts'
 import type { ScriptVideoStore } from '../script-video/store.ts'
@@ -15,10 +17,58 @@ import type {
   MigrationMappingReport,
   MigrationMetrics,
   MigrationPaths,
+  MigrationProjectMapping,
   MigrationScope,
   MigrationSourceKind,
   MigrationTarget,
 } from './types.ts'
+
+export type MigrationAccessStore = Pick<
+  AccessStore,
+  'projectFor' | 'projectRouteScope' | 'createProject' | 'deleteProject'
+>
+
+export type MigrationImportsStore = Pick<
+  ImportsStore,
+  | 'createPreflight'
+  | 'preflightById'
+  | 'claimPreflight'
+  | 'releasePreflight'
+  | 'importBySource'
+  | 'importById'
+  | 'commitImports'
+>
+
+export type PersonalAssetCompareAndRemove = (input: {
+  readonly scope: {
+    readonly userId: string
+    readonly workspaceId: string
+    readonly ownerNamespace: string
+    readonly workbench: 'ic'
+  }
+  readonly entryId: string
+  readonly expectedFingerprint: string
+  readonly now: Date
+  readonly receiptId: string
+}) => Promise<{ readonly removed: boolean }>
+
+export type MigrationPersonalAssetStore = Pick<PersonalAssetStore, 'entry' | 'createEntries' | 'sync'> & {
+  readonly removeIfUnchanged?: PersonalAssetCompareAndRemove
+}
+
+export type CyStudioProjectTarget = {
+  readonly unit: CatalogUnit
+  readonly sourceProjectId: string
+  readonly sourceVersion: string
+}
+
+export type CyStudioProjectIdFor = (input: CyStudioProjectTarget) => string | null | Promise<string | null>
+
+export type CyStudioAdapterDeps = {
+  readonly imports: MigrationImportsStore
+  readonly access: Pick<AccessStore, 'projectFor'>
+  readonly projectIdFor: CyStudioProjectIdFor
+}
 
 export type MigrationDeps = {
   readonly platform: LocalObjectStorePlatform
@@ -27,7 +77,9 @@ export type MigrationDeps = {
     AssetStore,
     'findReusableImportVersion' | 'registerImportedAssets' | 'deleteImportedAssets' | 'enqueueReleaseOutbox'
   >
-  readonly access?: Pick<AccessStore, 'createProject' | 'deleteProject'>
+  readonly access?: MigrationAccessStore
+  readonly imports?: MigrationImportsStore
+  readonly personalAssets?: MigrationPersonalAssetStore
   readonly books?: Pick<
     BookStore,
     'create' | 'detail' | 'findPageImage' | 'savePageImage' | 'studio' | 'saveStudio'
@@ -68,6 +120,7 @@ export type AdapterContext = {
   readonly batchId: string
   readonly scope: MigrationScope
   readonly paths: MigrationPaths
+  readonly projectMappings: readonly MigrationProjectMapping[]
   readonly deps: MigrationDeps
   readonly artifacts: ArtifactStore
   readonly now: Date
@@ -102,6 +155,10 @@ export type AdapterResult = {
 }
 
 export type Adapter = (context: AdapterContext) => Promise<AdapterResult>
+
+export function personalAssetHolderId(entryId: string): string {
+  return `personal-entry:${entryId}`
+}
 
 export type PrimarySource = {
   readonly sourceKey: string

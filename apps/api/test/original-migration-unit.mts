@@ -271,6 +271,7 @@ test('迁移账本租约隔离、映射所有权保持与审计追加', async ()
       workspaceId: 'ws-unit',
       ownerNamespace: 'ns-unit',
       userId: 'user-unit',
+      scopeFingerprint: 'scope-unit',
     })
     ledger.replacePlan({
       batchId: batch.id,

@@ -1,7 +1,14 @@
-export { catalogSources } from './catalog.ts'
-export type { CatalogFile, CatalogResult, CatalogUnit } from './catalog-types.ts'
+export { catalogSources, readVerifiedSourceFile } from './catalog.ts'
+export type {
+  CatalogFile,
+  CatalogResult,
+  CatalogUnit,
+  SourceIdentity,
+  SourceRootIdentity,
+} from './catalog-types.ts'
 export { runOriginalMigration } from './engine.ts'
 export type { MigrationRunOptions } from './engine.ts'
+export { personalAssetHolderId } from './adapter-types.ts'
 export { MigrationLedger } from './ledger.ts'
 export { ArtifactStore } from './artifact-store.ts'
 export { LocalObjectStorePlatform } from './local-object-store.ts'
@@ -10,6 +17,7 @@ export {
   probeMigrationDatabaseEnv,
   validateMigrationAccessScope,
   validateMigrationDatabaseEnv,
+  validateMigrationProjectMappings,
 } from './guardrails.ts'
 export type { MigrationDatabaseEntry, MigrationDatabaseSpec } from './guardrails.ts'
 export type {
@@ -18,13 +26,22 @@ export type {
   AdapterFileOutcome,
   AdapterMapping,
   AdapterResult,
+  CyStudioAdapterDeps,
+  CyStudioProjectIdFor,
+  CyStudioProjectTarget,
   MigrationDeps,
+  MigrationAccessStore,
+  MigrationImportsStore,
+  MigrationPersonalAssetStore,
+  PersonalAssetCompareAndRemove,
 } from './adapter-types.ts'
 export type {
   MigrationCommand,
   MigrationFileReport,
   MigrationMappingReport,
   MigrationPaths,
+  MigrationProjectMapping,
+  MigrationProjectWorkbench,
   MigrationReport,
   MigrationRequest,
   MigrationRollbackReport,

@@ -1,8 +1,25 @@
 import type { MigrationSourceKind, MigrationWorkbench } from './types.ts'
 
+export type SourceIdentity = {
+  readonly dev: string
+  readonly ino: string
+  readonly size: number
+  readonly mtimeNs: string
+  readonly ctimeNs: string
+}
+
+export type SourceRootIdentity = {
+  readonly dev: string
+  readonly ino: string
+}
+
 export type CatalogFile = {
   readonly sourceKey: string
   readonly absolutePath: string
+  readonly canonicalPath: string | null
+  readonly sourceRoot: string
+  readonly sourceRootIdentity: SourceRootIdentity
+  readonly identity: SourceIdentity | null
   readonly relativePath: string
   readonly name: string
   readonly kind: MigrationSourceKind

@@ -1,10 +1,10 @@
-import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { PDFDocument } from 'pdf-lib'
 import { uploadMediaVersion } from '../imports-upload.ts'
 import type { PdfPageInfo } from '../books/types.ts'
 import type { AdapterContext, AdapterMapping, AdapterResult } from './adapter-types.ts'
 import { manifestFile, metrics, preservedResult, rejectedResult, target } from './adapter-util.ts'
+import { readVerifiedSourceFile } from './catalog.ts'
 import { normalizeBookState } from './cy-book-state.ts'
 import type { CatalogFile } from './catalog-types.ts'
 import { ownerNamespaceFor } from './types.ts'
@@ -252,7 +252,7 @@ async function savePageImages(input: {
     const variant = page === coverPage ? 'cover' : 'page'
     const existing = await store.findPageImage({ bookId, page, variant })
     if (existing !== null) continue
-    const bytes = await readFile(file.absolutePath)
+    const bytes = await readVerifiedSourceFile(file)
     await store.savePageImage({
       bookId,
       page,
@@ -273,10 +273,10 @@ async function importBookDirectory(context: AdapterContext): Promise<AdapterResu
   const bookFile = fileNamed(context.unit.files, 'book.json')
   const pagesFile = fileNamed(context.unit.files, 'pages.json')
   const sourceFile = fileNamed(context.unit.files, 'source.pdf')
-  const sourceBytes = sourceFile === null ? null : await readFile(sourceFile.absolutePath)
+  const sourceBytes = sourceFile === null ? null : await readVerifiedSourceFile(sourceFile)
   const rawPages =
-    pagesFile === null ? [] : recordArray(parseJsonFile(pagesFile, await readFile(pagesFile.absolutePath)))
-  const bookRaw = bookFile === null ? null : parseJsonFile(bookFile, await readFile(bookFile.absolutePath))
+    pagesFile === null ? [] : recordArray(parseJsonFile(pagesFile, await readVerifiedSourceFile(pagesFile)))
+  const bookRaw = bookFile === null ? null : parseJsonFile(bookFile, await readVerifiedSourceFile(bookFile))
   const bookObject = isRecord(bookRaw) ? bookRaw : null
   const pageCount =
     bookObject !== null && typeof bookObject.pageCount === 'number' ? bookObject.pageCount : rawPages.length
@@ -419,7 +419,7 @@ async function importBookDirectory(context: AdapterContext): Promise<AdapterResu
 
 export async function runCyBookAdapter(context: AdapterContext): Promise<AdapterResult> {
   const file = manifestFile(context.unit)
-  const bytes = await readFile(file.absolutePath)
+  const bytes = await readVerifiedSourceFile(file)
   if (file.extension === 'zip') return importCyZip(context, file, bytes)
   return importBookDirectory(context)
 }

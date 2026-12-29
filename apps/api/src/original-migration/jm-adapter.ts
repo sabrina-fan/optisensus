@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { basename, dirname } from 'node:path'
 import type { JmJsonObject, JmMediaRole, JmPurpose, JmShootingMode, JmTaskRecord } from '../jm/types.ts'
@@ -13,6 +12,7 @@ import {
   safeErrorCode,
   target,
 } from './adapter-util.ts'
+import { readVerifiedSourceFile } from './catalog.ts'
 import type { CatalogFile } from './catalog-types.ts'
 import { jmDraftId, jmLibraryId, jmProjectId, jmTaskId, mediaTypeForExtension, roleOf } from './jm-ids.ts'
 import { ownerNamespaceFor, type MigrationTarget } from './types.ts'
@@ -62,7 +62,7 @@ async function taskSnapshots(files: readonly CatalogFile[]): Promise<TaskSnapsho
   const snapshots: TaskSnapshot[] = []
   for (const file of files) {
     if (file.name !== 'task.json') continue
-    const data = jsonObject(await readFile(file.absolutePath))
+    const data = jsonObject(await readVerifiedSourceFile(file))
     if (data === null) continue
     const sourceTaskId = text(data.id, `snapshot-${file.digest.slice(0, 16)}`)
     const roundNumber = finitePositive(data.round_number, 1)
@@ -457,7 +457,7 @@ async function mapDrafts(input: {
     projectId: jmProjectId(sourceTaskId),
   }
   for (const file of context.unit.files.filter((entry) => entry.name === '编辑草稿.json')) {
-    const data = jsonObject(await readFile(file.absolutePath))
+    const data = jsonObject(await readVerifiedSourceFile(file))
     if (data === null) {
       unmapped.push('editor_draft_unparseable')
       continue
@@ -589,7 +589,7 @@ export async function runJmTaskAdapter(context: AdapterContext): Promise<Adapter
   let archiveSegments = 0
   const archiveFiles = context.unit.files.filter((file) => file.name === 'archive.json')
   for (const file of archiveFiles) {
-    const data = jsonObject(await readFile(file.absolutePath))
+    const data = jsonObject(await readVerifiedSourceFile(file))
     if (data === null) {
       unmapped.push('archive_json_unparseable')
       continue
@@ -731,7 +731,7 @@ async function mapLibraryAsset(input: {
     ownerNamespace: ownerNamespaceFor(context.scope, 'jm'),
     workbench: 'jm' as const,
   }
-  const bytes = await readFile(file.absolutePath)
+  const bytes = await readVerifiedSourceFile(file)
   const digest = sha256(bytes)
   const existingAsset = await store.assetFor(libraryId, role, scope)
   if (existingAsset !== null && existingAsset.sha256 === digest) return 'reused'
@@ -785,7 +785,7 @@ async function mapLibraryAsset(input: {
 
 export async function runJmLibraryAdapter(context: AdapterContext): Promise<AdapterResult> {
   const file = manifestFile(context.unit)
-  const data = jsonObject(await readFile(file.absolutePath))
+  const data = jsonObject(await readVerifiedSourceFile(file))
   if (data === null)
     return preservedResult({
       unit: context.unit,
@@ -896,7 +896,7 @@ export async function runJmAuxiliaryAdapter(context: AdapterContext): Promise<Ad
   const histories = context.unit.files.filter((file) => file.name === '编辑草稿历史.jsonl')
   let historyLines = 0
   for (const file of histories) {
-    const body = await readFile(file.absolutePath, 'utf8')
+    const body = (await readVerifiedSourceFile(file)).toString('utf8')
     historyLines += body.split(/\r?\n/u).filter((line) => line.trim().length > 0).length
   }
   return preservedResult({

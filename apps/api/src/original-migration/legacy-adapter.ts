@@ -1,6 +1,6 @@
-import { readFile } from 'node:fs/promises'
 import type { AdapterContext, AdapterMapping, AdapterResult } from './adapter-types.ts'
 import { manifestFile, metrics, preservedResult, referenceDigest, target } from './adapter-util.ts'
+import { readVerifiedSourceFile } from './catalog.ts'
 import type { CatalogFile } from './catalog-types.ts'
 import { readZip } from './zip.ts'
 import { deterministicId, digestJson, isRecord, recordArray, safeFieldPath, sha256, text } from './util.ts'
@@ -75,7 +75,7 @@ function fileOutcomeFor(context: AdapterContext, reason: string) {
 
 export async function runCyStudioProjectAdapter(context: AdapterContext): Promise<AdapterResult> {
   const file = manifestFile(context.unit)
-  const parsed = parseJson(await readFile(file.absolutePath))
+  const parsed = parseJson(await readVerifiedSourceFile(file))
   const data = isRecord(parsed) ? parsed : {}
   const logicalId = text(data.id, text(data.job, text(data.bookId, file.sourceKey)))
   const counts = countByExtension(context.unit.files)
@@ -134,7 +134,7 @@ function hasName(files: readonly CatalogFile[], pattern: RegExp): number {
 
 export async function runCyJobAdapter(context: AdapterContext): Promise<AdapterResult> {
   const file = manifestFile(context.unit)
-  const parsed = parseJson(await readFile(file.absolutePath))
+  const parsed = parseJson(await readVerifiedSourceFile(file))
   const data = isRecord(parsed) ? parsed : {}
   const logicalId = text(data.id, file.sourceKey)
   const counts = countByExtension(context.unit.files)
@@ -219,7 +219,7 @@ export async function runPopostZipAdapter(context: AdapterContext): Promise<Adap
   const file = manifestFile(context.unit)
   let members: Map<string, Buffer>
   try {
-    members = readZip(await readFile(file.absolutePath))
+    members = readZip(await readVerifiedSourceFile(file))
   } catch {
     return preservedResult({ unit: context.unit, reasonCodes: ['ARCHIVE_INVALID', 'ORIGINAL_RETAINED'] })
   }
@@ -304,7 +304,7 @@ export async function runRemakeZipAdapter(context: AdapterContext): Promise<Adap
   const file = manifestFile(context.unit)
   let members: Map<string, Buffer>
   try {
-    members = readZip(await readFile(file.absolutePath))
+    members = readZip(await readVerifiedSourceFile(file))
   } catch {
     return preservedResult({ unit: context.unit, reasonCodes: ['ARCHIVE_INVALID', 'ORIGINAL_RETAINED'] })
   }

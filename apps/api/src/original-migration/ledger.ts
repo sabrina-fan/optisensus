@@ -31,6 +31,7 @@ const SCHEMA: readonly (readonly [string, string])[] = [
   workspace_id TEXT NOT NULL,
   owner_namespace TEXT NOT NULL,
   user_id TEXT NOT NULL,
+  scope_fingerprint TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 )`,
@@ -241,6 +242,10 @@ export class MigrationLedger {
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
     const existing = sqliteMainTables(this.db)
     for (const [name, sql] of SCHEMA) if (!existing.has(name)) this.db.exec(sql)
+    const batchColumns = this.db.prepare('PRAGMA table_info([batches])').all() as Row[]
+    if (!batchColumns.some((row) => row.name === 'scope_fingerprint')) {
+      this.db.exec('ALTER TABLE [batches] ADD COLUMN [scope_fingerprint] TEXT')
+    }
   }
 
   close(): void {
@@ -265,16 +270,26 @@ export class MigrationLedger {
     workspaceId: string
     ownerNamespace: string
     userId: string
+    scopeFingerprint: string
   }): BatchRecord {
     const now = new Date().toISOString()
     this.db
       .prepare(
         `INSERT INTO [batches]
-          (id, status, source_digest, workspace_id, owner_namespace, user_id, created_at, updated_at)
-         VALUES (?, 'planned', ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE /* local sqlite upsert */ SET source_digest=excluded.source_digest, updated_at=excluded.updated_at`,
+          (id, status, source_digest, workspace_id, owner_namespace, user_id, scope_fingerprint,
+           created_at, updated_at)
+         VALUES (?, 'planned', ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(input.id, input.sourceDigest, input.workspaceId, input.ownerNamespace, input.userId, now, now)
+      .run(
+        input.id,
+        input.sourceDigest,
+        input.workspaceId,
+        input.ownerNamespace,
+        input.userId,
+        input.scopeFingerprint,
+        now,
+        now,
+      )
     return this.getBatch(input.id)!
   }
 
@@ -288,6 +303,7 @@ export class MigrationLedger {
       workspaceId: stringOf(row, 'workspace_id'),
       ownerNamespace: stringOf(row, 'owner_namespace'),
       userId: stringOf(row, 'user_id'),
+      scopeFingerprint: nullableString(row, 'scope_fingerprint'),
       createdAt: stringOf(row, 'created_at'),
       updatedAt: stringOf(row, 'updated_at'),
     }
@@ -625,6 +641,7 @@ export class MigrationLedger {
       workspaceId: stringOf(row, 'workspace_id'),
       ownerNamespace: stringOf(row, 'owner_namespace'),
       userId: stringOf(row, 'user_id'),
+      scopeFingerprint: nullableString(row, 'scope_fingerprint'),
       createdAt: stringOf(row, 'created_at'),
       updatedAt: stringOf(row, 'updated_at'),
     }))
