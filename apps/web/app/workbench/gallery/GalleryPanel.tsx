@@ -5,14 +5,18 @@ import type { BundleResource } from '../../../lib/bundles.ts'
 import css from './styles.module.css'
 import { saveStyle } from './cy-assets.ts'
 
-import { useEffect, useState } from 'react'
-import { galleryBasePath, galleryProjectBasePath } from '../../../lib/gallery-model.ts'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import {
+  type GalleryTemplateView,
+  galleryBasePath,
+  galleryProjectBasePath,
+} from '../../../lib/gallery-model.ts'
 import { useGalleryCatalog, useGalleryProject } from '../../../lib/gallery-state.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { GalleryEntries } from './GalleryEntries.tsx'
 import { GalleryHistory } from './GalleryHistory.tsx'
 import { GalleryTasks } from './GalleryTasks.tsx'
-import { GalleryTemplates } from './GalleryTemplates.tsx'
+import { GalleryTemplates, TemplateCard } from './GalleryTemplates.tsx'
 
 function GalleryNoticeBar({ state }: { state: Pick<ReturnType<typeof useGalleryCatalog>, 'notice'> }) {
   if (!state.notice) return null
@@ -103,9 +107,10 @@ type PanelProps = { detail: WorkbenchDetail; target?: ReferenceTarget | undefine
 function StyleTools({
   detail,
   projectId,
-  state,
+  disabled,
+  onSaved,
   target,
-}: PanelProps & { projectId: string; state: ReturnType<typeof useGalleryCatalog> }) {
+}: PanelProps & { projectId: string; disabled: boolean; onSaved: (template: GalleryTemplateView) => void }) {
   const ws = detail.workspace.id
   const manager = detail.canConfigure ?? true
   const writable = detail.projects.some((p) => p.id === projectId && p.canWrite)
@@ -114,7 +119,7 @@ function StyleTools({
     <CyBundlePicker
       workspaceId={ws}
       kind="cy-style"
-      disabled={state.loading || !!state.busyKey}
+      disabled={disabled}
       links={(item) =>
         item.payload.kind !== 'engine' && writable ? (
           <a
@@ -138,7 +143,7 @@ function StyleTools({
             secondary: actions.length > 0,
             apply: async (r: BundleResource) => {
               const t = await saveStyle(ws, r)
-              state.acceptTemplate(t)
+              onSaved(t)
               return '已另存 ' + t.name
             },
           })
@@ -147,21 +152,77 @@ function StyleTools({
     />
   )
 }
-function GalleryBody({ detail, projectId, target }: PanelProps & { projectId: string }) {
+type BodyProps = PanelProps & { projectId: string }
+type Accept = (template: GalleryTemplateView) => void
+
+function useManagementOpened(panel: RefObject<HTMLElement | null>) {
+  const [opened, setOpened] = useState(false)
+  useEffect(() => {
+    const section = panel.current?.closest('details')
+    const dialog = panel.current?.closest('dialog')
+    function check() {
+      if ((!section || section.open) && !dialog?.matches(':modal')) setOpened(true)
+    }
+    check()
+    section?.addEventListener('toggle', check)
+    return () => section?.removeEventListener('toggle', check)
+  }, [panel])
+  return opened
+}
+
+function GalleryBody({ detail, projectId, target }: BodyProps) {
+  const panel = useRef<HTMLDivElement>(null)
+  const opened = useManagementOpened(panel)
+  const [disabled, setDisabled] = useState(false)
+  const [receipt, setReceipt] = useState<GalleryTemplateView>()
+  const accept = useRef<Accept | null>(null)
+  return (
+    <div ref={panel}>
+      <StyleTools
+        detail={detail}
+        projectId={target?.quick ? target.projectId : projectId}
+        target={target}
+        disabled={disabled}
+        onSaved={(template) => (accept.current ?? setReceipt)(template)}
+      />
+      {opened ? (
+        <Management detail={detail} projectId={projectId} accept={accept} setDisabled={setDisabled} />
+      ) : (
+        target?.quick &&
+        receipt && (
+          <ul aria-label="最近另存的图鉴模板" className="gallery-card-list">
+            <TemplateCard template={receipt} />
+          </ul>
+        )
+      )}
+    </div>
+  )
+}
+
+function Management({
+  detail,
+  projectId,
+  accept,
+  setDisabled,
+}: BodyProps & {
+  accept: RefObject<Accept | null>
+  setDisabled: (value: boolean) => void
+}) {
   const base = galleryBasePath(detail.workspace.id)
   const projectBase = galleryProjectBasePath(base, projectId)
   const state = useGalleryCatalog(base)
   const project = detail.projects.find((entry) => entry.id === projectId)
   const canWrite = project?.canWrite ?? false
   const manageTemplates = canWrite && (detail.canConfigure ?? true)
+  useLayoutEffect(() => {
+    accept.current = state.acceptTemplate
+    setDisabled(state.loading || !!state.busyKey)
+    return () => {
+      accept.current = null
+    }
+  }, [accept, setDisabled, state.acceptTemplate, state.loading, state.busyKey])
   return (
     <>
-      <StyleTools
-        state={state}
-        detail={detail}
-        projectId={target?.quick ? target.projectId : projectId}
-        target={target}
-      />
       <GalleryNoticeBar state={state} />
       {!canWrite ? (
         <p className="gallery-readonly" data-testid="gallery-readonly-note">

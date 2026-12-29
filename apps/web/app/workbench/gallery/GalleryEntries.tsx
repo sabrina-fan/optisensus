@@ -1,6 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { TechnicalDetails } from '@optisensus/ui'
+import { AssetBrowser, CopyValue } from '../asset-browser/index.ts'
+import css from './styles.module.css'
+import { useMemo, useState } from 'react'
 import {
   AUTHORIZATION_LABELS,
   entryCardState,
@@ -11,10 +14,12 @@ import {
   type GalleryLibrary,
 } from '../../../lib/gallery-model.ts'
 
+const slots = { preview: ({ entry }: { entry: GalleryEntryView }) => <EntryCard entry={entry} /> }
+
 function EntryCard({ entry }: { entry: GalleryEntryView }) {
   return (
-    <li
-      className="gallery-entry"
+    <div
+      className={css.source}
       data-testid="gallery-entry"
       data-entry-id={entry.entryId}
       data-reference-allowed={String(entry.referenceAllowed)}
@@ -23,10 +28,6 @@ function EntryCard({ entry }: { entry: GalleryEntryView }) {
       data-cover-source={entry.coverSource}
       data-preview-source={entry.previewSource ?? ''}
     >
-      <div className="gallery-card-head">
-        <strong className="gallery-card-title">{entry.name}</strong>
-        <code className="gallery-code">{entry.entryId}</code>
-      </div>
       <p className="gallery-meta">
         {LIBRARY_LABELS[entry.library]} · {galleryKindLabel(entry.kind)} · {entry.family}
       </p>
@@ -49,8 +50,11 @@ function EntryCard({ entry }: { entry: GalleryEntryView }) {
         {AUTHORIZATION_LABELS[entry.authorization.status]} · {entry.authorization.scope} ·{' '}
         {entry.authorization.licenseId ?? '无授权编号'} · {formatExpiry(entry.authorization.expiresAt)}
       </p>
-      <p className="gallery-note">{entry.note}</p>
-    </li>
+      {entry.note && <p className="gallery-note">{entry.note}</p>}
+      <TechnicalDetails summary="条目编号">
+        <CopyValue label="条目编号" value={entry.entryId} />
+      </TechnicalDetails>
+    </div>
   )
 }
 
@@ -115,38 +119,6 @@ function EntriesFilters({
   )
 }
 
-function EntriesList({
-  entries,
-  visible,
-  loading,
-}: {
-  entries: readonly GalleryEntryView[]
-  visible: readonly GalleryEntryView[]
-  loading: boolean
-}) {
-  if (loading && entries.length === 0) {
-    return (
-      <p className="gallery-empty" data-testid="gallery-loading">
-        正在读取图鉴条目…
-      </p>
-    )
-  }
-  if (visible.length === 0) {
-    return (
-      <p className="gallery-empty" data-testid="gallery-entries-empty">
-        当前筛选条件下没有图鉴条目。
-      </p>
-    )
-  }
-  return (
-    <ul className="gallery-entry-list" data-testid="gallery-entry-list">
-      {visible.map((entry) => (
-        <EntryCard key={entry.entryId} entry={entry} />
-      ))}
-    </ul>
-  )
-}
-
 export function GalleryEntries({
   entries,
   loading,
@@ -156,8 +128,15 @@ export function GalleryEntries({
 }) {
   const [mode, setMode] = useState<'all' | 'reference' | 'style'>('all')
   const [library, setLibrary] = useState<GalleryLibrary | ''>('')
-  const libraries = Array.from(new Set(entries.map((entry) => entry.library)))
+  const libraries = useMemo(() => Array.from(new Set(entries.map((entry) => entry.library))), [entries])
+  const [query, setQuery] = useState('')
+  const search = { value: query, change: setQuery, placeholder: '搜索名称、编号或系列' }
+  const keyword = query.trim().toLowerCase()
   const visible = filterEntries(entries, mode, library)
+    .filter((entry) =>
+      [entry.name, entry.entryId, entry.family].some((value) => value.toLowerCase().includes(keyword)),
+    )
+    .map((entry) => ({ id: entry.entryId, title: entry.name, entry }))
   return (
     <section className="gallery-section" data-testid="gallery-entries-section">
       <div className="gallery-section-head">
@@ -178,7 +157,15 @@ export function GalleryEntries({
         setLibrary={setLibrary}
         libraries={libraries}
       />
-      <EntriesList entries={entries} visible={visible} loading={loading} />
+      <AssetBrowser
+        testPrefix="gallery"
+        access="read"
+        entries={visible}
+        query={search}
+        loading={loading}
+        empty={<span data-testid="gallery-entries-empty">当前筛选条件下没有图鉴条目。</span>}
+        slots={slots}
+      />
     </section>
   )
 }
