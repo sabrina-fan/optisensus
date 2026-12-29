@@ -1,3 +1,5 @@
+import { appliedPatchData } from './edit-revision-patch-claims.js'
+import { saveFlowInTransaction, type EditApprovalSaveInput } from './edit-approval-store.js'
 import type { EditApprovalFlowRecord } from './edit-approval/types.js'
 import { animationRenderRow } from './animation-records.js'
 import type { AnimationRenderRecord } from './animation/types.js'
@@ -5,6 +7,7 @@ import { EditRevisionError } from './edit-revision/errors.js'
 import {
   connectGeneratedClient,
   type BusinessTransaction,
+  type BusinessModels,
   type ConnectedBusinessClient,
 } from '@optisensus/database'
 import {
@@ -26,6 +29,11 @@ type Row = Record<string, unknown>
 
 type PublishLayout = (flow: EditApprovalFlowRecord, record: AnimationRenderRecord) => Promise<void>
 export type EditRevisionStore = {
+  commitRevision(
+    change: EditApprovalSaveInput,
+    revision: EditRevisionRecord,
+    note: string | null,
+  ): Promise<{ flow: EditApprovalFlowRecord; revision: EditRevisionRecord }>
   withLayoutLock<T>(digest: string, run: (publish: PublishLayout) => Promise<T>): Promise<T>
   listRevisions(scope: EditRevisionScope, editFlowId: string): Promise<EditRevisionRecord[]>
   createRevision(record: EditRevisionRecord): Promise<EditRevisionRecord>
@@ -61,13 +69,6 @@ export type EditRevisionStore = {
       updatedAt: string
     }>
   }): Promise<boolean>
-  supersedeOpenPatches(
-    scope: EditRevisionScope,
-    editFlowId: string,
-    baseRevision: number,
-    exceptPatchId: string | null,
-    now: string,
-  ): Promise<number>
   disconnect(): Promise<void>
 }
 
@@ -107,7 +108,7 @@ function patchUpdateData(data: Parameters<EditRevisionStore['updatePatchStatus']
 }
 
 async function listRevisionsOf(
-  client: ConnectedBusinessClient,
+  client: BusinessModels,
   scope: EditRevisionScope,
   editFlowId: string,
 ): Promise<EditRevisionRecord[]> {
@@ -136,7 +137,7 @@ async function updateAnnotationOf(
   return updated.count === 1 ? record : null
 }
 
-function revisionStoreMethods(client: ConnectedBusinessClient) {
+function revisionStoreMethods(client: BusinessModels) {
   return {
     listRevisions: (scope: EditRevisionScope, editFlowId: string) =>
       listRevisionsOf(client, scope, editFlowId),
@@ -210,7 +211,7 @@ function patchQueryMethods(client: ConnectedBusinessClient) {
   }
 }
 
-function patchWriteMethods(client: ConnectedBusinessClient) {
+function patchWriteMethods(client: BusinessModels) {
   return {
     async createPatch(record: EditPatchRecord): Promise<EditPatchRecord> {
       const row = await client.projectEditPatch.create({
@@ -255,9 +256,72 @@ function patchStoreMethods(client: ConnectedBusinessClient) {
   return { ...patchQueryMethods(client), ...patchWriteMethods(client) }
 }
 
+async function claimPatchApplied(
+  store: Pick<EditRevisionStore, 'updatePatchStatus'>,
+  revision: EditRevisionRecord,
+  note: string | null,
+) {
+  if (revision.sourcePatchId === null) return
+  const ok = await store.updatePatchStatus({
+    scope: revision.scope,
+    editFlowId: revision.editFlowId,
+    patchId: revision.sourcePatchId,
+    expectedStatus: 'preview',
+    data: appliedPatchData(revision, note),
+  })
+  if (!ok) {
+    throw new EditRevisionError('EDIT_REVISION_PATCH_STATE_INVALID', '补丁状态已变化，请刷新后重试')
+  }
+}
+
+async function commitRevision(
+  client: ConnectedBusinessClient,
+  change: EditApprovalSaveInput,
+  revision: EditRevisionRecord,
+  note: string | null,
+) {
+  const { scope, record } = change
+  const result = await client.$transaction(async (tx) => {
+    // 同一流程先竞争版本，再写补丁，避免两个预览互相等待对方的补丁锁。
+    const saved = await saveFlowInTransaction(tx, change)
+    const patches = patchWriteMethods(tx)
+    if (saved.kind === 'not_found')
+      throw new EditRevisionError('EDIT_REVISION_FLOW_NOT_FOUND', '关联的审批流程不存在或无权访问')
+    if (saved.kind === 'stale') {
+      if (revision.sourcePatchId) {
+        await patches.updatePatchStatus({
+          scope,
+          editFlowId: record.id,
+          patchId: revision.sourcePatchId,
+          expectedStatus: 'preview',
+          data: {
+            status: 'superseded',
+            decisionReason: '版本已更新，旧预览失效',
+            updatedAt: record.updatedAt,
+          },
+        })
+      }
+      return null
+    }
+    await claimPatchApplied(patches, revision, note)
+    const row = await revisionStoreMethods(tx).createRevision(revision)
+    await patches.supersedeOpenPatches(
+      scope,
+      record.id,
+      revision.revision - 1,
+      revision.sourcePatchId,
+      record.updatedAt,
+    )
+    return { flow: saved.record, revision: row }
+  })
+  if (!result) throw new EditRevisionError('EDIT_REVISION_STALE', '修订版本已过期，请刷新后重试')
+  return result
+}
+
 export async function connectEditRevisionStore(projectUrl: string): Promise<EditRevisionStore> {
   const client = await connectGeneratedClient('business', projectUrl)
   return {
+    commitRevision: (change, revision, note) => commitRevision(client, change, revision, note),
     withLayoutLock<T>(digest: string, run: (publish: PublishLayout) => Promise<T>) {
       const transaction: (
         callback: (tx: BusinessTransaction) => Promise<T>,

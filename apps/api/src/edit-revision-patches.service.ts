@@ -12,7 +12,7 @@ import {
   buildPatchPreviewRecord,
   buildUndoRevisionRecord,
 } from './edit-revision-patch-helpers.js'
-import { claimPatchApplied, releaseClaimedPatch } from './edit-revision-patch-claims.js'
+import { appliedPatchData } from './edit-revision-patch-claims.js'
 import { EditRevisionResourcesService } from './edit-revision-resources.service.js'
 import { EditRevisionError } from './edit-revision/errors.js'
 import {
@@ -289,40 +289,21 @@ export class EditRevisionPatchesService {
     const now = new Date().toISOString()
     const store = await this.context.store()
     const prepared = await this.prepareAppliedRevision(scope, current, patch, now)
-    const appliedPatch = await claimPatchApplied({
-      store,
+    const change = await this.resources.prepareLinkedFlow(scope, flow, prepared.storedSnapshot.id, now)
+    const revision = buildAppliedRevisionRecord({
       scope,
       flowId: flow.id,
-      flowVersion: flow.version,
-      currentRevision: current.revision,
+      current,
       patch,
-      snapshotId: prepared.storedSnapshot.id,
-      note,
+      savedFlowVersion: change.record.version,
+      storedSnapshot: prepared.storedSnapshot,
+      snapshotPayload: prepared.snapshotPayload,
+      nextTemplate: prepared.nextTemplate,
+      asset: prepared.draft.asset,
       now,
     })
-    let savedFlow: EditApprovalFlowRecord
-    try {
-      savedFlow = await this.resources.reviseLinkedFlow(scope, flow, prepared.storedSnapshot.id, now)
-    } catch (error) {
-      await releaseClaimedPatch({ store, scope, flowId: flow.id, patchId: patch.id, now })
-      throw error
-    }
-    const savedRevision = await store.createRevision(
-      buildAppliedRevisionRecord({
-        scope,
-        flowId: flow.id,
-        current,
-        patch,
-        savedFlowVersion: savedFlow.version,
-        storedSnapshot: prepared.storedSnapshot,
-        snapshotPayload: prepared.snapshotPayload,
-        nextTemplate: prepared.nextTemplate,
-        asset: prepared.draft.asset,
-        now,
-      }),
-    )
-    await store.supersedeOpenPatches(editApprovalScopeOf(scope), flow.id, current.revision, patch.id, now)
-    return { revision: savedRevision, flow: savedFlow, patch: appliedPatch }
+    const saved = await store.commitRevision(change, revision, note)
+    return { ...saved, patch: { ...patch, ...appliedPatchData(saved.revision, note) } }
   }
 
   async apply(input: {
@@ -367,20 +348,18 @@ export class EditRevisionPatchesService {
     const parent = assertCanUndo(revisions, parsed, flow.version)
     const latest = revisions.at(-1)!
     const now = new Date().toISOString()
-    const savedFlow = await this.resources.reviseLinkedFlow(scope, flow, parent.animationSnapshotId, now)
+    const change = await this.resources.prepareLinkedFlow(scope, flow, parent.animationSnapshotId, now)
     const store = await this.context.store()
-    const savedRevision = await store.createRevision(
-      buildUndoRevisionRecord({
-        scope,
-        flowId: flow.id,
-        latest,
-        parent,
-        savedFlowVersion: savedFlow.version,
-        reason: parsed.reason,
-        now,
-      }),
-    )
-    await store.supersedeOpenPatches(editApprovalScopeOf(scope), flow.id, latest.revision, null, now)
+    const revision = buildUndoRevisionRecord({
+      scope,
+      flowId: flow.id,
+      latest,
+      parent,
+      savedFlowVersion: change.record.version,
+      reason: parsed.reason,
+      now,
+    })
+    const { flow: savedFlow, revision: savedRevision } = await store.commitRevision(change, revision, null)
     await this.context.audit(scope, 'undo_edit_revision', {
       resourceType: 'edit_revision',
       resourceId: savedRevision.id,
