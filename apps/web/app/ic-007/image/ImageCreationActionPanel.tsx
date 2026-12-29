@@ -24,14 +24,20 @@ function generateDisabled(controller: ImageCreationController): boolean {
   )
 }
 
-export function ImageCreationActionPanel({ controller }: { controller: ImageCreationController }) {
+export function ImageCreationActionPanel({
+  controller,
+  onShowReferences,
+}: {
+  controller: ImageCreationController
+  onShowReferences: () => void
+}) {
   const { action, draft, capabilities } = controller
   const limit = capabilities.find((p) => p.profileKey === draft.profileKey)?.imageLimit
   const plan = imageOrderPlan(parseImageCount(draft.countInput) ?? 0, limit)
   return (
     <section className={styles.panel}>
       <div className={styles.order}>
-        <a className={styles.back} href="#references">
+        <a className={styles.back} href="#references" onClick={onShowReferences}>
           参考图 · {draft.references.length}/8
         </a>
         {controller.tasks.length > 0 && (
