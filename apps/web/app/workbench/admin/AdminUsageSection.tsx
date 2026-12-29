@@ -1,4 +1,6 @@
 'use client'
+import { useState } from 'react'
+import { BudgetReviewPanel } from './BudgetReviewPanel.tsx'
 import { displayAccount } from '../../../lib/usage-units.ts'
 import { usageText, usageUnit } from '../../../lib/usage-amount.ts'
 
@@ -136,15 +138,39 @@ function UsageBody({ summary }: { summary: UsageSummary }) {
   )
 }
 
-export function AdminUsageSection({
-  workspaceId,
-  workbench,
-  refreshToken,
-}: {
-  workspaceId: string
-  workbench: string | undefined
-  refreshToken: number
-}) {
+type UsageProps = { workspaceId: string; workbench: string | undefined; refreshToken: number }
+
+export function AdminUsageSection(props: UsageProps) {
+  return (
+    <ScopedUsage key={JSON.stringify([props.workspaceId, props.workbench, props.refreshToken])} {...props} />
+  )
+}
+
+function visibleSummary(state: { loading: boolean; error: string | null; data: UsageSummary | undefined }) {
+  return state.loading || state.error ? undefined : state.data
+}
+
+function hasUsage({ counts }: UsageSummary) {
+  return counts.accounts > 0 || counts.ledgerEntries > 0 || counts.reservations > 0
+}
+
+function UsageHeader({ summary }: { summary: UsageSummary | undefined }) {
+  return (
+    <AdminSectionHeader
+      title="用量与账本"
+      description="预算账户、预占与账本记录。"
+      badge={
+        <span className={styles.countBadge} data-testid="admin-usage-count">
+          {summary ? `${summary.counts.ledgerEntries} 条账本` : '—'}
+        </span>
+      }
+    />
+  )
+}
+
+function ScopedUsage({ workspaceId, workbench, refreshToken }: UsageProps) {
+  const [denied, setDenied] = useState(false)
+  const [message, setMessage] = useState('')
   const state = useAdminData(
     () =>
       workbench
@@ -152,33 +178,48 @@ export function AdminUsageSection({
         : Promise.resolve<UsageSummary | undefined>(undefined),
     [workspaceId, workbench, refreshToken],
   )
+  const summary = visibleSummary(state)
+  if (denied)
+    return (
+      <p role="alert" className={styles.noticeError}>
+        权限或访问范围已变更，请刷新管理页。
+      </p>
+    )
   return (
     <section className={styles.section} data-testid="admin-usage-section">
-      <AdminSectionHeader
-        title="用量与账本"
-        description="预算账户、预占与账本记录。"
-        badge={
-          <span className={styles.countBadge} data-testid="admin-usage-count">
-            {state.data ? `${state.data.counts.ledgerEntries} 条账本` : '—'}
-          </span>
-        }
-      />
+      <UsageHeader summary={summary} />
       {!workbench ? (
         <p className={styles.hint} data-testid="admin-usage-skip">
           当前工作空间尚未开通工作台，无法查看用量。
         </p>
       ) : null}
-      {workbench && state.loading && !state.data ? (
+      {workbench && state.loading ? (
         <p className={styles.metaText} data-testid="admin-usage-loading">
           正在加载用量…
         </p>
       ) : null}
-      {workbench && state.error ? (
+      {state.error ? (
         <p className={styles.noticeError} data-testid="admin-usage-error" role="alert">
           {state.error}
         </p>
       ) : null}
-      {workbench && state.data ? <UsageBody summary={state.data} /> : null}
+      {message && <div role="status">{message}</div>}
+      {workbench && summary ? (
+        <>
+          {hasUsage(summary) && (
+            <BudgetReviewPanel
+              workspaceId={workspaceId}
+              workbench={workbench}
+              onDenied={() => setDenied(true)}
+              onSaved={(text) => {
+                setMessage(text)
+                state.reload()
+              }}
+            />
+          )}
+          <UsageBody summary={summary} />
+        </>
+      ) : null}
     </section>
   )
 }
