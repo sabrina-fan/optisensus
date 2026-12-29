@@ -11,7 +11,7 @@ import type {
 import styles from './frame-studio.module.css'
 import { errorText, type SourceSelection } from './frame-studio-workspace-model.ts'
 
-export type ReadinessBoxProps = {
+type ReadinessBoxProps = {
   view: StudioReadinessView | null
   probe: StudioProbe | null
   display: StudioDisplay | null

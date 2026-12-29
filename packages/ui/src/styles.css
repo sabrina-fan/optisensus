@@ -487,8 +487,7 @@ dd {
   font-size: 12.5px;
 }
 
-.os-button--full,
-.os-auth-submit {
+.os-button--full {
   width: 100%;
   padding: 12px 18px;
 }

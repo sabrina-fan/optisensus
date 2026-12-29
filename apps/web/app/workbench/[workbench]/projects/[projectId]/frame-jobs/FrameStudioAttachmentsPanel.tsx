@@ -8,7 +8,7 @@ import {
 import styles from './frame-studio.module.css'
 import type { SourceSelection } from './frame-studio-workspace-model.ts'
 
-export type AttachmentsPanelProps = {
+type AttachmentsPanelProps = {
   attachments: readonly StudioAttachment[]
   previewUrls: Readonly<Record<string, string>>
   staticInputRef: RefObject<HTMLInputElement | null>

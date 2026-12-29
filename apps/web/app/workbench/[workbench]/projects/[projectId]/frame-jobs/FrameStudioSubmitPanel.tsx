@@ -4,7 +4,7 @@ import { jobAttachmentOf, type StudioAttachment } from '../../../../../../lib/fr
 import styles from './frame-studio.module.css'
 import type { AttachmentFailure } from '../../../../../../lib/frame-studio-attachments.ts'
 
-export type SubmitPanelProps = {
+type SubmitPanelProps = {
   attachments: readonly StudioAttachment[]
   previewUrls: Readonly<Record<string, string>>
   hasJob: boolean

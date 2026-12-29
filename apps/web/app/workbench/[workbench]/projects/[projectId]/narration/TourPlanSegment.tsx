@@ -26,7 +26,7 @@ import { TourSelect } from './TourSelect.tsx'
 import ui from './tour-layout.module.css'
 import styles from './narration.module.css'
 
-export type SegmentPlanProps = {
+type SegmentPlanProps = {
   index: number
   row: TourPlanRow
   summary: TourSegmentSummary | undefined

@@ -16,7 +16,7 @@ import {
   type UploadFlowState,
 } from './frame-studio-workspace-model.ts'
 
-export type SourcePanelProps = {
+type SourcePanelProps = {
   canWrite: boolean
   assets: readonly StudioAsset[]
   selectedAssetId: string

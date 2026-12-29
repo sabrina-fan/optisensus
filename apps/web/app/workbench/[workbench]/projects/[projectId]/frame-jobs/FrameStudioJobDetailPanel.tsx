@@ -9,7 +9,7 @@ import { PreviewBox } from './FrameStudioPreviewBox.tsx'
 import { JobHeader, LifecycleActions } from './FrameStudioJobStatusSections.tsx'
 import { readable, reservationLabel, type PreviewView } from './frame-studio-workspace-model.ts'
 
-export type JobDetailPanelProps = {
+type JobDetailPanelProps = {
   job: StudioJobView | null
   events: readonly StudioJobEvent[]
   preview: PreviewView | null

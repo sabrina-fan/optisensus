@@ -268,7 +268,7 @@ function LifecycleNotes({
   )
 }
 
-export type LifecycleActionsProps = {
+type LifecycleActionsProps = {
   readonly job: StudioJobView
   readonly canWrite: boolean
   readonly busy: 'renew' | 'cancel' | 'retry' | null

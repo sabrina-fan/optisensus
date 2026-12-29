@@ -129,7 +129,7 @@ function TopbarActions({
   )
 }
 
-export type ShellTopbarProps = {
+type ShellTopbarProps = {
   children: ReactNode
   brand: ShellBrand
   navigationAvailable: boolean

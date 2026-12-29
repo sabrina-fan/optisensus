@@ -8,8 +8,7 @@
   white-space: nowrap;
 }
 
-.lab .select,
-.lab .input {
+.lab .select {
   min-width: 0;
   max-width: 100%;
 }
@@ -37,7 +36,6 @@
   font-size: 13px;
 }
 
-.input,
 .select,
 .textarea {
   padding: 6px 8px;
@@ -46,10 +44,6 @@
   background: var(--os-color-surface);
   border: 1px solid var(--os-color-accent-soft);
   border-radius: 4px;
-}
-
-.input {
-  min-width: 180px;
 }
 
 .textarea {
@@ -450,7 +444,6 @@
   background: var(--os-color-surface-muted);
   border-color: var(--os-color-border);
 }
-.lab .input,
 .lab .select,
 .lab .textarea {
   color: var(--os-color-text);

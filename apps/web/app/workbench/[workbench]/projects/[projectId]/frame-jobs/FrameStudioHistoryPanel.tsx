@@ -4,7 +4,7 @@ import type { StudioJobView } from '../../../../../../lib/frame-studio-api.ts'
 import styles from './frame-studio.module.css'
 import { jobStatusLabel } from './frame-studio-workspace-model.ts'
 
-export type HistoryPanelProps = {
+type HistoryPanelProps = {
   canWrite: boolean
   jobs: readonly StudioJobView[]
   activeJobId: string

@@ -3,7 +3,7 @@
 import styles from './frame-studio.module.css'
 import type { PreviewView } from './frame-studio-workspace-model.ts'
 
-export type PreviewBoxProps = {
+type PreviewBoxProps = {
   preview: PreviewView | null
   previewBusy: boolean
   previewAllowed: boolean

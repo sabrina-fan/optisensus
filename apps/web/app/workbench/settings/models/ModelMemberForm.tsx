@@ -12,7 +12,7 @@ import { ParameterFields } from './ModelMemberFields.tsx'
 import styles from './ModelSettingsPanel.module.css'
 import { errorMessage, type ModelNotice } from './model-settings-ui.ts'
 
-export type InvocationFormProps = {
+type InvocationFormProps = {
   base: string
   selected: ModelCapability | undefined
   canWrite: boolean
