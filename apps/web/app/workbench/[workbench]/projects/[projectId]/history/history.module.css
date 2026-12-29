@@ -183,6 +183,7 @@
 
 .tab,
 .tabActive {
+  min-height: 36px;
   padding: 6px 12px;
   border: 1px solid var(--os-color-border);
   border-radius: 999px;
@@ -326,25 +327,24 @@
   overflow-wrap: anywhere;
 }
 
-.dialogBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(11, 13, 18, 0.55);
+.dialog::backdrop {
+  background: var(--os-color-scrim);
 }
-
-.dialog {
-  width: min(520px, 100%);
-  padding: 22px;
+.dialog[open] {
   display: grid;
+  width: min(520px, calc(100% - 32px));
+  max-height: calc(100dvh - 40px);
+  box-sizing: border-box;
+  margin: auto;
+  padding: clamp(16px, 4vw, 26px);
+  color: var(--os-color-text);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
   gap: 14px;
   border: 1px solid var(--os-color-border);
   border-radius: var(--os-radius-md);
   background: var(--os-color-surface-raised);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--os-shadow-card);
 }
 
 .dialog h2 {
@@ -369,5 +369,64 @@
   .panelHead {
     flex-direction: column;
     gap: 8px;
+  }
+}
+
+.info,
+.drafts {
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+  line-height: 1.65;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.info summary,
+.drafts summary {
+  cursor: pointer;
+  padding-block: 7px;
+}
+.drafts {
+  margin-top: 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--os-color-border);
+}
+.card :is(summary, button, [role='tabpanel']):focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: appear var(--os-motion-fast) var(--os-ease);
+  }
+  .tab,
+  .tabActive {
+    transition: background-color var(--os-motion-fast) var(--os-ease);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@media (max-width: 600px) {
+  .panel,
+  .entry {
+    padding: 14px;
+  }
+  .facts > div {
+    grid-template-columns: 4em minmax(0, 1fr);
+  }
+  .facts {
+    padding: 10px;
+  }
+  .dialog .actions {
+    display: grid;
+  }
+  .tabs {
+    width: 100%;
+  }
+  .tabs button {
+    flex: auto;
   }
 }

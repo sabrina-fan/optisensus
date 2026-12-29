@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   addProjectHistoryReference,
   createProjectHistoryAccess,
@@ -161,8 +161,10 @@ function useHistoryState(): HistoryState {
 
 function useHistoryLoader(base: string, state: HistoryState) {
   const { setList, setLoadingList, setError } = state
+  const latest = useRef(0)
   const loadList = useCallback(
     async (target: HistoryQuery, fallback = '历史版本加载失败'): Promise<void> => {
+      const request = ++latest.current
       setLoadingList(true)
       try {
         const loaded = await fetchProjectHistoryList(base, {
@@ -172,11 +174,13 @@ function useHistoryLoader(base: string, state: HistoryState) {
           offset: target.offset,
           limit: PAGE_SIZE,
         })
-        setList(loaded)
+        if (request === latest.current) setList(loaded)
       } catch (cause) {
+        if (request !== latest.current) return
+        setList(null)
         setError(historyErrorText(cause, fallback))
       } finally {
-        setLoadingList(false)
+        if (request === latest.current) setLoadingList(false)
       }
     },
     [base, setError, setList, setLoadingList],
@@ -187,8 +191,13 @@ function useHistoryLoader(base: string, state: HistoryState) {
   return loadList
 }
 
-function useHistoryQueryControls(state: HistoryState, loadList: (target: HistoryQuery) => Promise<void>) {
+function useHistoryQueryControls(
+  state: HistoryState,
+  clearSelection: () => void,
+  loadList: (target: HistoryQuery) => Promise<void>,
+) {
   const changeQuery = (next: HistoryQuery): void => {
+    clearSelection()
     state.setQuery(next)
     state.setError(null)
     state.setNotice(null)
@@ -210,32 +219,38 @@ function useHistoryQueryControls(state: HistoryState, loadList: (target: History
     if (state.query.offset <= 0) return
     changeQuery({ ...state.query, offset: Math.max(0, state.query.offset - PAGE_SIZE) })
   }
-  return { setDeleted, search, goNextPage, goPrevPage }
+  return { setDeleted, search, goNextPage, goPrevPage, retryList: () => changeQuery(state.query) }
 }
 
 function useHistorySelection(base: string, state: HistoryState) {
   const { selectedId, setSelectedId, setDetail, setLoadingDetail, setError } = state
-  const select = async (historyId: string): Promise<void> => {
+  const latest = useRef(0)
+  const clearSelection = () => {
+    latest.current++
+    setDetail(null)
+    setSelectedId(null)
+    setLoadingDetail(false)
+  }
+  const select = async (historyId: string, refresh = false): Promise<void> => {
+    const request = ++latest.current
+    if (!refresh) setDetail(null)
     setSelectedId(historyId)
     setLoadingDetail(true)
     setError(null)
     try {
-      setDetail(await fetchProjectHistoryDetail(base, historyId))
+      const detail = await fetchProjectHistoryDetail(base, historyId)
+      if (request === latest.current) setDetail(detail)
     } catch (cause) {
-      setError(historyErrorText(cause, '历史版本详情加载失败'))
+      if (request === latest.current) setError(historyErrorText(cause, '历史版本详情加载失败'))
     } finally {
-      setLoadingDetail(false)
+      if (request === latest.current) setLoadingDetail(false)
     }
   }
   const refreshSelected = async (historyId: string): Promise<void> => {
     if (selectedId !== historyId) return
-    try {
-      setDetail(await fetchProjectHistoryDetail(base, historyId))
-    } catch (cause) {
-      setError(historyErrorText(cause, '历史版本详情加载失败'))
-    }
+    await select(historyId, true)
   }
-  return { select, refreshSelected }
+  return { select, refreshSelected, clearSelection }
 }
 
 function useHistoryAccess(base: string, state: HistoryState) {
@@ -300,6 +315,7 @@ function useHistoryReferences(
 
 function useHistoryRecycle(
   base: string,
+  clearSelection: () => void,
   state: HistoryState,
   loadList: (target: HistoryQuery) => Promise<void>,
 ) {
@@ -320,7 +336,7 @@ function useHistoryRecycle(
       state.setDeleteTarget(null)
       state.setRestoreSummary(null)
       state.setAccessByHistory((current) => historyAccessAfterMutation(current, historyId))
-      if (state.selectedId === historyId) state.setDetail(outcome.history)
+      if (state.selectedId === historyId) clearSelection()
       await loadList(state.query)
       state.setNotice(deletedNotice(outcome.recycle.expiresAt))
     } catch (cause) {
@@ -334,6 +350,7 @@ function useHistoryRecycle(
 
 function useHistoryRestore(
   base: string,
+  clearSelection: () => void,
   state: HistoryState,
   loadList: (target: HistoryQuery) => Promise<void>,
 ) {
@@ -345,7 +362,7 @@ function useHistoryRestore(
       state.setRestoreSummary(restoreSummaryOf(historyId, outcome.digestVerification))
       if (outcome.restored)
         state.setAccessByHistory((current) => historyAccessAfterMutation(current, historyId))
-      if (state.selectedId === historyId) state.setDetail(outcome.history)
+      if (state.selectedId === historyId) clearSelection()
       await loadList(state.query)
       state.setNotice(
         outcome.restored
@@ -364,12 +381,12 @@ function useHistoryRestore(
 export function useHistoryWorkspace(base: string) {
   const state = useHistoryState()
   const loadList = useHistoryLoader(base, state)
-  const queryControls = useHistoryQueryControls(state, loadList)
   const selection = useHistorySelection(base, state)
+  const queryControls = useHistoryQueryControls(state, selection.clearSelection, loadList)
   const access = useHistoryAccess(base, state)
   const references = useHistoryReferences(base, state, loadList, selection.refreshSelected)
-  const recycle = useHistoryRecycle(base, state, loadList)
-  const restore = useHistoryRestore(base, state, loadList)
+  const recycle = useHistoryRecycle(base, selection.clearSelection, state, loadList)
+  const restore = useHistoryRestore(base, selection.clearSelection, state, loadList)
   return {
     query: state.query,
     list: state.list,
