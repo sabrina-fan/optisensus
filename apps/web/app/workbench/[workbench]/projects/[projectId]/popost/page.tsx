@@ -1,17 +1,18 @@
+import {
+  requireProjectSession,
+  loadProjectForSession,
+  type ProjectPageProps,
+  type ProjectPageContext,
+} from '../../../../../../lib/project-page-access.ts'
 import { ProjectToolbar, ProjectContext } from '../../../../blocks/WorkspaceBlocks.tsx'
 import blocks from '../../../../blocks/WorkspaceBlocks.module.css'
 import { hypitSessionKey } from '../../../../../../lib/hypit-session.ts'
 import { loginFingerprint, type Transfer } from './handoff-access.ts'
 import type { Metadata } from 'next'
 import { AppShell, StateView } from '@optisensus/ui'
-import { cookies } from 'next/headers.js'
-import { redirect } from 'next/navigation.js'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
-import { readSessionCookie, resolveBusinessApiBase } from '../../../../../../lib/api-base.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
-import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
-import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
-import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
+import { permissionLabel } from '../../../../../../lib/workbench-model.ts'
 import { PopostWorkspace } from './PopostWorkspace.tsx'
 import styles from './popost.module.css'
 
@@ -24,30 +25,11 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic'
 
 type PopostPageProps = {
-  params: Promise<{ workbench: string; projectId: string }>
+  params: ProjectPageProps['params']
   searchParams: Promise<PopostQuery>
 }
 
 type PopostQuery = { workspaceId?: string | string[]; from?: string | string[]; handoff?: string | string[] }
-
-type PopostProject = { id: string; name: string; canWrite: boolean }
-type ShellNavigation = ReturnType<typeof buildShellNavigation>
-
-type LoadedPopostPage =
-  | { kind: 'redirect'; to: string }
-  | { kind: 'unavailable'; message: string }
-  | { kind: 'denied' }
-  | {
-      kind: 'ready'
-      handoff: Transfer | null
-      detail: WorkbenchDetail
-      project: PopostProject
-      navigation: ShellNavigation
-    }
-
-function workspaceIdOf(query: { workspaceId?: string | string[] }): string | undefined {
-  return Array.isArray(query.workspaceId) ? undefined : query.workspaceId
-}
 
 async function handoffScope(
   base: string,
@@ -67,47 +49,17 @@ async function handoffScope(
   }
 }
 
-async function resolvePopostPage(
-  params: { workbench: string; projectId: string },
-  query: PopostQuery,
-): Promise<LoadedPopostPage> {
-  const cookie = readSessionCookie(await cookies())
-  if (!cookie) return { kind: 'redirect', to: '/login' }
-  const baseUrl = resolveBusinessApiBase()
-  if (!baseUrl) return { kind: 'unavailable', message: '业务服务配置错误，请稍后重试' }
-  const access = await loadWorkbenchAccess(baseUrl, cookie, params.workbench, workspaceIdOf(query))
-  if (access.kind !== 'data') return access
-  if (access.data.workbench !== 'ic') return { kind: 'denied' }
-  const project = access.data.projects.find((entry) => entry.id === params.projectId)
-  if (!project) return { kind: 'denied' }
-  const listed = await loadWorkspaceList(baseUrl, cookie)
-  if (listed.kind === 'redirect') return listed
-  const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
-  return {
-    kind: 'ready',
-    handoff: await handoffScope(baseUrl, query, cookie, access.data.workspace.id, project.id),
-    detail: access.data,
-    project: { id: project.id, name: project.name, canWrite: project.canWrite },
-    navigation,
-  }
-}
-
 export default async function PopostPage({ params, searchParams }: PopostPageProps) {
-  const loaded = await resolvePopostPage(await params, await searchParams)
-  if (loaded.kind === 'redirect') {
-    redirect(loaded.to)
-    return null
-  }
+  const query = await searchParams
+  const session = await requireProjectSession()
+  const loaded = await loadProjectForSession(session, await params, query.workspaceId, 'ic')
   if (loaded.kind === 'denied') return <PopostDenied />
   if (loaded.kind === 'unavailable') return <PopostUnavailable message={loaded.message} />
-  return (
-    <PopostPageView
-      handoff={loaded.handoff}
-      detail={loaded.detail}
-      project={loaded.project}
-      navigation={loaded.navigation}
-    />
-  )
+  const { detail, project } = loaded.context
+  const handoff = session.baseUrl
+    ? await handoffScope(session.baseUrl, query, session.cookie, detail.workspace.id, project.id)
+    : null
+  return <PopostPageView {...loaded.context} handoff={handoff} />
 }
 
 function PopostDenied() {
@@ -149,17 +101,12 @@ function PopostPageView({
   detail,
   project,
   navigation,
-}: {
-  detail: WorkbenchDetail
-  project: PopostProject
-  navigation: ShellNavigation
-  handoff: Transfer | null
-}) {
-  const shellKey = workbenchNavigationKey(detail.workspace.id, 'ic')
+  activeKey,
+}: ProjectPageContext & { handoff: Transfer | null }) {
   const backHref = `/workbench/ic?workspaceId=${encodeURIComponent(detail.workspace.id)}`
   const permission = { canWrite: project.canWrite, label: permissionLabel(project.canWrite) }
   return (
-    <WorkbenchShell navigation={navigation} activeKey={shellKey}>
+    <WorkbenchShell navigation={navigation} activeKey={activeKey}>
       <section
         className={blocks.workspace + ' ' + styles.surface}
         data-testid="popost-page"

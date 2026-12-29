@@ -7,6 +7,7 @@ import { blockExternal } from './identity-web-support.mts'
 
 export const list = '/v1/workbench/workbenches'
 export const projects = '/v1/workbench/workspaces/space/workbenches/cy/projects'
+const paths = new Set([list, projects, projects.replace('/cy/', '/ic/'), projects.replace('/cy/', '/jm/')])
 const workspace = { id: 'space', name: '合成空间' }
 const project = { id: 'film', name: '样片', version: 1, updatedAt: '2026-01-01T00:00:00Z', canWrite: false }
 const entry = {
@@ -21,16 +22,12 @@ const entry = {
 }
 
 function authorization(session: string) {
-  const admin = session === 'admin' || session === 'jm-user-a'
+  const admin = session === 'admin' || session === 'jm-user-a' || session.startsWith('ic-user-')
   const role = admin ? 'admin' : session === 'member' ? 'member' : 'viewer'
-  const workbench = session.startsWith('jm-user-')
-    ? 'jm'
-    : session === 'ic' || session === 'jm'
-      ? session
-      : 'cy'
+  const workbench = session.split('-')[0]
   return {
     ...entry,
-    workbench,
+    workbench: workbench === 'jm' || workbench === 'ic' ? workbench : 'cy',
     role,
     canConfigure: admin,
     canManageMembers: admin,
@@ -99,18 +96,27 @@ function projectReply(session: string) {
   ] as const
 }
 
+function loginReply(cookie: string | undefined, logins: string[]) {
+  const id = cookie?.split('=')[1] ?? ''
+  logins.push(id)
+  return JSON.stringify({
+    user: { id },
+    session: { userId: id, id: 'synthetic', expiresAt: '2099-01-01T00:00:00Z' },
+  })
+}
+
 async function startSite() {
   const requests: string[] = []
   const credentials: string[] = []
+  const logins: string[] = []
   let revoked = false
   const api = createServer((req, res) => {
     res.setHeader('content-type', 'application/json')
-    if (
-      req.url !== list &&
-      req.url !== projects &&
-      req.url !== projects.replace('/cy/', '/ic/') &&
-      req.url !== projects.replace('/cy/', '/jm/')
-    ) {
+    if (req.url === '/api/auth/get-session') {
+      res.writeHead(200).end(loginReply(req.headers.cookie, logins))
+      return
+    }
+    if (!req.url || !paths.has(req.url)) {
       res.writeHead(404).end('{}')
       return
     }
@@ -144,6 +150,7 @@ async function startSite() {
       url: 'http://127.0.0.1:' + web.port,
       requests,
       credentials,
+      logins,
       revoke() {
         revoked = true
       },

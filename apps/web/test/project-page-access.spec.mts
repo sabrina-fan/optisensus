@@ -275,6 +275,7 @@ test('视频结果与工作流历史键盘跳转，三宽可见空态和返回',
     definition: { kind: 'demo', inputs: [], steps: [] },
     inputs: {},
   }
+  await page.route(baseUrl.slice(0, -1), (route) => route.fulfill({ json: { workflows: [] } }))
   await page.route(baseUrl + 'samples', (route) => route.fulfill({ json: { sample } }))
   await page.route(baseUrl + 'runs', (route) => route.fulfill({ json: { runs: [] } }))
   for (const width of [390, 820, 1440]) {
@@ -290,4 +291,81 @@ test('视频结果与工作流历史键盘跳转，三宽可见空态和返回',
     await expect(page.locator('#workflow-history')).toBeFocused()
     await expect(page).toHaveURL(/#workflow-history$/u)
   }
+})
+
+test('IC 三页项目区块沿用授权与返回，直达只读一次列表', async ({ page, site }) => {
+  await page.context().addCookies([{ name: 'better-auth.session_token', value: 'ic', url: site.url }])
+  for (const tool of ['hypit', 'image-workflows', 'popost']) {
+    site.requests.length = 0
+    await page.goto(site.url + '/workbench/ic/projects/film/' + tool + '?workspaceId=space')
+    await expect(page.getByTestId(tool + '-project-name')).toHaveText('样片')
+    await expect(page.getByTestId(tool + '-permission')).toHaveAttribute('data-can-write', 'false')
+    await expect(page.getByRole('link', { name: '返回工作台', exact: true })).toHaveAttribute(
+      'href',
+      '/workbench/ic?workspaceId=space',
+    )
+    if (tool !== 'image-workflows')
+      await expect(page.locator('a[href="/ic-001/canvas?workspaceId=space#ic-data"]')).toBeVisible()
+    expect.soft(site.requests.sort(), tool).toEqual([list, projects.replace('/cy/', '/ic/')].sort())
+  }
+  expect(site.logins).toEqual([])
+})
+
+test('Hypit 保留 404 和登录优先级，另外两页越台拒绝', async ({ page, site }) => {
+  const prefix = site.url + '/workbench/'
+  for (const [path, reads] of [
+    ['cy/projects/film/hypit?workspaceId=space', 0],
+    ['ic/projects/film/hypit', 0],
+    ['ic/projects/film/hypit?workspaceId=space&workspaceId=other', 0],
+    ['ic/projects/missing/hypit?workspaceId=space', 2],
+  ] as const) {
+    site.requests.length = 0
+    const response = await page.request.get(prefix + path, {
+      headers: { cookie: 'better-auth.session_token=ic' },
+    })
+    expect(response.status()).toBe(404)
+    expect(site.requests).toHaveLength(reads)
+  }
+  await page.goto(prefix + 'cy/projects/film/hypit')
+  await expect(page).toHaveURL(site.url + '/login')
+  await page.context().addCookies([{ name: 'better-auth.session_token', value: 'cy', url: site.url }])
+  for (const tool of ['image-workflows', 'popost']) {
+    await page.goto(prefix + 'cy/projects/film/' + tool + '?workspaceId=space')
+    await expect(page.getByTestId(tool + '-denied')).toBeVisible()
+  }
+})
+
+test('Hypit 草稿按登录隔离，恢复后只带入当前 Popost 交接', async ({ page, site }) => {
+  const path = site.url + '/workbench/ic/projects/film/hypit?workspaceId=space'
+  const brief = page.getByLabel('改编目标')
+  const baseUrl = site.url + '/api/workbench/workspaces/space/workbenches/ic/projects/film/popost/'
+  await page.route(baseUrl + 'engines', (route) => route.fulfill({ json: { status: 'ok', engines: [] } }))
+  await page.route(baseUrl + 'projects', (route) => route.fulfill({ json: { status: 'ok', projects: [] } }))
+  async function openAs(value: string) {
+    await page.context().addCookies([{ name: 'better-auth.session_token', value, url: site.url }])
+    await page.goto(path)
+    await expect(brief).toBeEditable()
+  }
+  await openAs('ic-user-a')
+  await brief.fill('甲的草稿')
+  await openAs('ic-user-b')
+  await expect(brief).not.toHaveValue('甲的草稿')
+  await brief.fill('乙的草稿')
+  await openAs('ic-user-a')
+  await expect(brief).toHaveValue('甲的草稿')
+  site.requests.length = 0
+  await page.getByRole('button', { name: '用 Popost 编排' }).click()
+  await expect(page.getByTestId('popost-script-input')).toHaveValue('甲的草稿')
+  await expect(page.getByTestId('popost-action-status')).toContainText('尚未保存为工程')
+  const url = new URL(page.url())
+  expect(url.pathname).toBe('/workbench/ic/projects/film/popost')
+  expect(url.searchParams.get('workspaceId')).toBe('space')
+  expect(url.searchParams.get('from')).toBe('hypit')
+  expect(url.searchParams.get('handoff')).toBeTruthy()
+  expect(site.requests.sort()).toEqual([list, projects.replace('/cy/', '/ic/')].sort())
+  await page
+    .getByTestId('popost-action-status')
+    .screenshot({ path: '../../.cache/ux-matrix-1229/handoff.png', animations: 'disabled' })
+  expect(site.logins.length).toBeGreaterThan(0)
+  expect(new Set(site.logins)).toEqual(new Set(['ic-user-a']))
 })
