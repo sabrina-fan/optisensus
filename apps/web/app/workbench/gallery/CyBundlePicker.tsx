@@ -1,4 +1,5 @@
 'use client'
+import { referencePreview, sourceLabel, variants } from './style-access.ts'
 import { StyleBrowser, normalized } from './StyleBrowser.tsx'
 import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react'
 import { bundleClient, type BundleSummary, type BundleResource } from '../../../lib/bundles.ts'
@@ -19,7 +20,7 @@ const labels = { 'cy-style': '随包风格', 'cy-sound': '随包声音', 'cy-gui
 const kinds: Record<string, string> = {
   style: '风格',
   effect: '效果',
-  engine: '引擎 · 仅说明',
+  engine: '动画工具',
   reference: '参考',
 }
 const origins: Record<string, string> = {
@@ -28,7 +29,7 @@ const origins: Record<string, string> = {
   catalog: '图鉴',
   native: '原生',
   official: '官方',
-  adapted: '近似演示',
+  adapted: '旧版近似演示',
   'hub-example': '本地演示',
 }
 function text(v: unknown) {
@@ -61,7 +62,10 @@ function StyleArtwork({ item, workspaceId }: { item: BundleResource; workspaceId
   return (
     <>
       <span>
-        {text(p.library)} / {kinds[text(p.kind)]} · {text(p.family)}
+        {[sourceLabel(p.library), kinds[text(p.kind)], text(p.family), variants(p)]
+          .filter(Boolean)
+          .join(' · ')}
+        {!has('preview') && ' · 不可参考'}
       </span>
       {p.library === 'hub' && typeof p.color === 'string' && /^#[a-f0-9]{6}$/iu.test(p.color) && (
         <div className={styles.palette} style={{ borderColor: p.color }}>
@@ -84,7 +88,8 @@ function StyleArtwork({ item, workspaceId }: { item: BundleResource; workspaceId
             src={url('preview')}
           />
           <figcaption>
-            {origins[text(p.previewSource)]}样片 · {p.referenceAllowed === true ? '可作参考' : '仅演示'}
+            {origins[text(p.previewSource)] ?? '来源未知'}样片 ·{' '}
+            {referencePreview(item) ? '可作参考' : '仅演示 · 不可参考'}
           </figcaption>
         </figure>
       )}

@@ -1,4 +1,5 @@
 'use client'
+import { referencePreview } from './style-access.ts'
 import { CyBundlePicker } from './CyBundlePicker.tsx'
 import type { BundleResource } from '../../../lib/bundles.ts'
 import css from './styles.module.css'
@@ -127,12 +128,7 @@ function StyleTools({
       }
       actions={(item) => {
         const actions = []
-        if (
-          writable &&
-          target?.projectId === projectId &&
-          item.payload.referenceAllowed === true &&
-          item.media.some((m) => m.key === 'preview' && m.contentType === 'video/mp4')
-        ) {
+        if (writable && target?.projectId === projectId && referencePreview(item)) {
           actions.push({ label: '用样片作参考', apply: target.apply, disabled: target.busy })
         }
         if (writable && manager && item.payload.kind !== 'engine')

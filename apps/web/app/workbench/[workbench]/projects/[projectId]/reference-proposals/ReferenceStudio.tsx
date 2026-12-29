@@ -80,7 +80,7 @@ function useSelection(props: Props, vision: VisionState) {
     }
   }, [actor, workspaceId, projectId, assetsBase, ready, restored])
   function clear() {
-    forgetChoice(scope)
+    forgetChoice(scope, vision.draft.reference)
     set('')
   }
   const study = withSelection(vision, vision.busy || pending || (ready && !restored), clear)

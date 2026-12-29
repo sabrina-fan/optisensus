@@ -154,9 +154,9 @@ function useStudies(base: string, modelsBase: string) {
   }
 }
 
-function studyActions({ draft, sessions, setDraft, setSelected, setError }: ReturnType<typeof useStudies>) {
+function studyActions({ sessions, setDraft, setSelected, setError }: ReturnType<typeof useStudies>) {
   function update(patch: Partial<typeof blank>) {
-    setDraft({ ...draft, ack: false, ...patch })
+    setDraft((current) => ({ ...current, ack: false, ...patch }))
     if (!('ack' in patch)) setSelected(null)
     setError('')
   }
