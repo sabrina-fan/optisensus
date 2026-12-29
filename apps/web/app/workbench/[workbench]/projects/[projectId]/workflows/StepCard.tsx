@@ -1,5 +1,6 @@
 'use client'
 
+import { useId, useRef } from 'react'
 import { ActionButton } from '@optisensus/ui'
 import type { StepAttempt, WorkflowStep } from '../../../../../../lib/workflow-types.ts'
 import styles from './workflows.module.css'
@@ -24,6 +25,7 @@ function StepAttempts({ stepId, attempts }: { stepId: string; attempts: StepAtte
             <span>{stepStatusLabel(entry.status)}</span>
             <code>{entry.taskId ?? '无任务'}</code>
             <small>{timeText(entry.startedAt)}</small>
+            {entry.error ? <span className={styles.stepError}>{errorText(entry.error)}</span> : null}
           </li>
         ))}
       </ul>
@@ -45,6 +47,14 @@ function StepFacts({ step }: { step: WorkflowStep }) {
         </dd>
       </div>
       <div>
+        <dt>步骤编号</dt>
+        <dd className={styles.mono}>{step.stepId}</dd>
+      </div>
+      <div>
+        <dt>依赖编号</dt>
+        <dd className={styles.mono}>{step.dependsOn.join('、') || '无'}</dd>
+      </div>
+      <div>
         <dt>动作</dt>
         <dd className={styles.mono}>{step.action}</dd>
       </div>
@@ -56,7 +66,7 @@ function StepFacts({ step }: { step: WorkflowStep }) {
   )
 }
 
-function StepOutcome({ step }: { step: WorkflowStep }) {
+function StepDiagnostics({ step }: { step: WorkflowStep }) {
   return (
     <>
       {step.error ? (
@@ -70,8 +80,19 @@ function StepOutcome({ step }: { step: WorkflowStep }) {
           data-testid={`workflow-step-decision-${step.stepId}`}
           data-decision={step.decision.decision}
         >
-          审批结果：{step.decision.decision === 'approve' ? '已批准' : '已退回'} · {step.decision.decidedBy} ·{' '}
-          {timeText(step.decision.decidedAt)}
+          审批结果：{step.decision.decision === 'approve' ? '已批准' : '已退回'} · 审核人{' '}
+          <code>{step.decision.decidedBy}</code> · {timeText(step.decision.decidedAt)}
+        </p>
+      ) : null}
+    </>
+  )
+}
+function StepOutcome({ step }: { step: WorkflowStep }) {
+  return (
+    <>
+      {step.decision ? (
+        <p className={step.decision.decision === 'approve' ? styles.stepOutput : styles.stepDecision}>
+          {step.decision.decision === 'approve' ? '已批准' : '已退回'} · {timeText(step.decision.decidedAt)}
         </p>
       ) : null}
       {step.output && step.status === 'succeeded' ? (
@@ -83,12 +104,67 @@ function StepOutcome({ step }: { step: WorkflowStep }) {
   )
 }
 
+function StepDetails({ step }: { step: WorkflowStep }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const title = useId()
+  return (
+    <>
+      <button
+        className={styles.detailButton}
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`查看${step.title}的步骤详情`}
+        onClick={() => dialog.current?.showModal()}
+      >
+        步骤详情{step.attempt > 0 ? ` · ${step.attempt} 次尝试` : ''}
+      </button>
+      <dialog ref={dialog} aria-labelledby={title} className={styles.dialog}>
+        <div className={styles.panelHead}>
+          <h2 id={title}>{step.title}</h2>
+          <button
+            type="button"
+            className="os-button os-button--ghost"
+            onClick={() => dialog.current?.close()}
+          >
+            关闭
+          </button>
+        </div>
+        <StepDiagnostics step={step} />
+        <StepFacts step={step} />
+        <StepAttempts stepId={step.stepId} attempts={step.attempts} />
+      </dialog>
+    </>
+  )
+}
+
+function StepHeader({ step, dependencies }: { step: WorkflowStep; dependencies: string }) {
+  return (
+    <div className={styles.stepHead}>
+      <div>
+        <strong>{step.title}</strong>
+        <small>
+          {step.type === 'confirm' ? '人工确认' : '执行任务'} · 依赖 {dependencies || '无'}
+        </small>
+      </div>
+      <span
+        className={`${styles.statusPill} ${styles[`status_${step.status}`]}`}
+        data-testid={`workflow-step-status-${step.stepId}`}
+        data-status={step.status}
+      >
+        {stepStatusLabel(step.status)}
+      </span>
+    </div>
+  )
+}
+
 export function StepCard({
+  dependencies,
   step,
   canWrite,
   busy,
   onDecide,
 }: {
+  dependencies: string
   step: WorkflowStep
   canWrite: boolean
   busy: string | null
@@ -97,30 +173,16 @@ export function StepCard({
   return (
     <li
       className={styles.stepCard}
+      id={'workflow-step-' + step.stepId}
+      tabIndex={-1}
       data-testid={`workflow-step-${step.stepId}`}
       data-status={step.status}
       data-type={step.type}
       data-action={step.action}
     >
-      <div className={styles.stepHead}>
-        <div>
-          <strong>{step.title}</strong>
-          <small>
-            {step.type === 'confirm' ? '确认门' : '执行任务'} · 依赖{' '}
-            {step.dependsOn.length > 0 ? step.dependsOn.join('、') : '无'}
-          </small>
-        </div>
-        <span
-          className={`${styles.statusPill} ${styles[`status_${step.status}`]}`}
-          data-testid={`workflow-step-status-${step.stepId}`}
-          data-status={step.status}
-        >
-          {stepStatusLabel(step.status)}
-        </span>
-      </div>
-      <StepFacts step={step} />
+      <StepHeader step={step} dependencies={dependencies} />
       <StepOutcome step={step} />
-      <StepAttempts stepId={step.stepId} attempts={step.attempts} />
+      <StepDetails step={step} />
       {step.type === 'confirm' && step.status === 'waiting_confirmation' ? (
         <div className={styles.stepActions}>
           <ActionButton

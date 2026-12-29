@@ -14,12 +14,15 @@ export function RejectionPanel({ rejection }: { rejection: WorkflowRejection }) 
       <div>
         <p className={styles.rejectionEyebrow}>执行被拒绝</p>
         <h3>{rejection.title}</h3>
-        <p>{rejection.message}</p>
-      </div>
-      <div className={styles.rejectionCode}>
-        <span>服务端错误码</span>
-        <code>{rejection.code}</code>
-        <small>写前校验失败，未创建运行记录或任务。</small>
+        <p>
+          {rejection.code === 'WORKFLOW_CYCLE' ? '请解除步骤之间的循环依赖。' : '请补全必需输入后再运行。'}
+          未创建运行记录或任务。
+        </p>
+        <details className={styles.definition}>
+          <summary>查看校验详情</summary>
+          <p>{rejection.message}</p>
+          <code>{rejection.code}</code>
+        </details>
       </div>
     </section>
   )

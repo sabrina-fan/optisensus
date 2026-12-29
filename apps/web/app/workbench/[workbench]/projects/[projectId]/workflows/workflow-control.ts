@@ -76,13 +76,24 @@ export function useWorkspaceData(base: string) {
   const patch = useCallback((next: Partial<WorkspaceState>) => {
     setState((current) => ({ ...current, ...next }))
   }, [])
+  const [request, setRequest] = useState(0)
+  function retry() {
+    patch({ loading: true, error: null, rejection: null })
+    setRequest((n) => n + 1)
+  }
   useEffect(() => {
     let cancelled = false
     void (async () => {
       try {
         const [sample, runs] = await Promise.all([fetchWorkflowSample(base), fetchWorkflowRuns(base)])
         if (!cancelled) {
-          patch({ sample, runs, activeRunId: runs[0]?.runId ?? null, loading: false })
+          setState((current) => ({
+            ...current,
+            sample,
+            runs,
+            activeRunId: activeRunOf(runs, current.activeRunId)?.runId ?? null,
+            loading: false,
+          }))
         }
       } catch (error) {
         if (!cancelled) patch({ loading: false, error: errorMessageOf(error) })
@@ -91,8 +102,8 @@ export function useWorkspaceData(base: string) {
     return () => {
       cancelled = true
     }
-  }, [base, patch])
-  return { state, patch, setState }
+  }, [base, patch, request])
+  return { state, patch, setState, retry }
 }
 
 export function useWorkflowTask(patch: Patch): RunTask {
