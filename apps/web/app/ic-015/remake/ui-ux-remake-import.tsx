@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Preview, ShotPicker, Shots } from './ui-ux-remake-import-editor.tsx'
+import { Preview } from './ui-ux-remake-import-editor.tsx'
 import { useImport } from './ui-ux-remake-import-state.ts'
 import base from './Remake.module.css'
 import css from './ui-ux-remake-import.module.css'
@@ -13,7 +13,7 @@ type Entry = 'shared' | 'copy'
 function Catalog({ state, entry }: { state: State; entry: Entry }) {
   const groups: Entry[] = entry === 'shared' ? ['shared', 'copy'] : ['copy', 'shared']
   return (
-    <aside className={css.catalog} aria-label="工程列表">
+    <aside data-compact={!!state.project} className={css.catalog} aria-label="工程列表">
       {groups.map((mode) => {
         const rows = state.items.filter((i) => i.visibility === mode)
         return (
@@ -84,13 +84,8 @@ function Content({ state, workspaceId }: { state: State; workspaceId: string }) 
         {String(p.canvas.ratio)} · {String(p.map.fps)} fps
         {typeof p.review.score === 'number' && ' · 原包复核分 ' + Math.round(p.review.score * 100)}
       </p>
-      <div className={css.columns}>
-        <div>
-          <Preview project={p} workspaceId={workspaceId} key={p.row.id} />
-          <ShotPicker state={state} project={p} />
-        </div>
-        <Shots state={state} project={p} />
-      </div>
+      <Preview state={state} project={p} workspaceId={workspaceId} key={p.row.id} />
+
       <Actions state={state} shared={shared} />
     </section>
   )
@@ -131,10 +126,8 @@ function Window({ workspaceId, entry, close }: { workspaceId: string; entry: Ent
           {state.error}
         </p>
       )}
-      <div className={css.grid}>
-        <Catalog state={state} entry={entry} />
-        <Content state={state} workspaceId={workspaceId} />
-      </div>
+      <Catalog state={state} entry={entry} />
+      <Content state={state} workspaceId={workspaceId} />
     </dialog>
   )
 }
