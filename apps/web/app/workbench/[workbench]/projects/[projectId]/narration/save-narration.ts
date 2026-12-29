@@ -30,13 +30,14 @@ async function persistSavedTask(
   try {
     const task = await request(lease)
     if (!context.authoring.isActive(lease)) return
-    context.authoring.transitionTask(lease, task)
-    context.setCurrentTask(task)
-    context.setForm(formFromTask(task, context.models))
     await context.draft.afterExplicitSave(task, taskBefore !== null && hadDraft)
     if (!context.authoring.isActive(lease)) return
     await context.reloadTasks().catch(() => undefined)
     if (!context.authoring.isActive(lease)) return
+    // 切换任务会解除编辑器的忙碌状态，等保存收尾完毕再发布新任务。
+    context.authoring.transitionTask(lease, task)
+    context.setCurrentTask(task)
+    context.setForm(formFromTask(task, context.models))
     context.setNotice({ tone: 'ok', text: `草稿已保存（v${task.version}）` })
   } catch (error) {
     if (context.authoring.isActive(lease)) {
@@ -82,7 +83,11 @@ export async function saveAction(context: EditorContext, tour: TourEditorState):
       context.setFormError(merged.message)
       return
     }
-    await updateDraft(context, tour, taskBefore, hadDraft, { ...merged.value, ...tourFields })
+    await updateDraft(context, tour, taskBefore, hadDraft, {
+      ...merged.value,
+      ...context.draft.retryPrompts,
+      ...tourFields,
+    })
     return
   }
   const created = buildNarrationPayload(form, model, snapshotOfTask(null))
@@ -152,11 +157,20 @@ function restorePending(context: EditorContext, task: JmTask, payload: Narration
   if (payload.segments) segmentation.applyDraft(task.id, segmentation.segmentDrafts)
   const promptDrafts: Record<number, string> = {}
   for (const edit of payload.prompt_edits ?? []) promptDrafts[edit.index] = edit.text
-  promptsState.applyDraftSnapshot(task.id, task.version, {
-    shootingMode: promptsState.shootingMode,
-    wardrobe: promptsState.wardrobe,
-    promptDrafts,
-  })
+  const prompts = { shootingMode: promptsState.shootingMode, wardrobe: promptsState.wardrobe, promptDrafts }
+  promptsState.applyDraftSnapshot(task.id, task.version, prompts)
   context.setCurrentTask(task)
-  context.draft.markDirty()
+  // 新路线的提示词返回前，草稿备份与立即重试都要保留未写入的修改。
+  const { prompt_edits, shooting_mode, wardrobe } = payload
+  context.draft.markDirty({
+    taskId: task.id,
+    version: task.version,
+    roundKey: task.round_key,
+    prompts,
+    retry: {
+      ...(prompt_edits && { prompt_edits }),
+      ...(shooting_mode && { shooting_mode }),
+      ...(wardrobe !== undefined && { wardrobe }),
+    },
+  })
 }

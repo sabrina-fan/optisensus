@@ -14,7 +14,11 @@ import {
   flushPendingDraft,
   hasDraftRuntime,
   persistDirtyDraft,
+  pendingPrompts,
   resetDraftRuntime,
+  type DraftRuntime,
+  type DraftOptionsRef,
+  type DraftStatusSetter,
   type NarrationDraftController,
   type NarrationDraftOptions,
 } from './narration-draft-runtime.ts'
@@ -33,25 +37,34 @@ function useDraftRuntime() {
   return runtime
 }
 
+function useDirtyDraft(runtime: DraftRuntime, latest: DraftOptionsRef, setStatus: DraftStatusSetter) {
+  const [dirtyTick, setDirtyTick] = useState(0)
+
+  useEffect(() => {
+    if (dirtyTick === 0) return
+    persistDirtyDraft(runtime, latest, setStatus)
+  }, [dirtyTick, latest, runtime, setStatus])
+
+  const loaded = latest.current.promptsState.prompts
+  useEffect(() => {
+    if (pendingPrompts(runtime, loaded?.task ?? null)) runtime.restoredPrompts = null
+  }, [loaded, runtime])
+
+  return useCallback<NarrationDraftController['markDirty']>(
+    (restored) => {
+      if (restored) runtime.restoredPrompts = restored
+      setDirtyTick((tick) => tick + 1)
+    },
+    [runtime],
+  )
+}
 export function useNarrationDraft(options: NarrationDraftOptions): NarrationDraftController {
   const latest = useRef(options)
   latest.current = options
   const runtime = useDraftRuntime()
   const [status, setStatus] = useState<NarrationDraftState>('idle')
   const [conflict, setConflict] = useState(false)
-  const [dirtyTick, setDirtyTick] = useState(0)
-
-  useEffect(() => {
-    if (dirtyTick === 0) return
-    persistDirtyDraft(runtime, latest, setStatus)
-  }, [dirtyTick, runtime])
-
-  useEffect(() => {
-    const restored = runtime.restoredPrompts
-    if (restored && latest.current.promptsState.prompts?.task.id === restored.taskId) {
-      runtime.restoredPrompts = null
-    }
-  }, [options.promptsState.prompts, runtime])
+  const markDirty = useDirtyDraft(runtime, latest, setStatus)
 
   const openTask = useCallback(
     async (taskId: string): Promise<void> => {
@@ -59,10 +72,6 @@ export function useNarrationDraft(options: NarrationDraftOptions): NarrationDraf
     },
     [runtime],
   )
-
-  const markDirty = useCallback(() => {
-    setDirtyTick((tick) => tick + 1)
-  }, [])
 
   const afterExplicitSave = useCallback(
     async (task: Parameters<NarrationDraftController['afterExplicitSave']>[0], hadDraft: boolean) => {
@@ -94,6 +103,9 @@ export function useNarrationDraft(options: NarrationDraftOptions): NarrationDraf
     conflict,
     openTask,
     markDirty,
+    retryPrompts: options.promptsState.prompts
+      ? undefined
+      : pendingPrompts(runtime, options.currentTask)?.retry,
     afterExplicitSave,
     restoreConflict,
     discardConflict,
