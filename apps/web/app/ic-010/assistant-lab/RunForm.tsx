@@ -167,6 +167,12 @@ export function RunForm(props: {
   const selected = props.capabilities.find((item) => item.profileKey === props.profileKey)
   return (
     <div data-testid="run-form">
+      <MessageField
+        running={props.running || !!props.waitingForChoices}
+        message={props.message}
+        onMessageChange={props.onMessageChange}
+      />
+
       <div className={styles.row}>
         <ProfileField
           capabilities={props.capabilities}
@@ -191,11 +197,6 @@ export function RunForm(props: {
         </p>
       )}
       {props.children}
-      <MessageField
-        running={props.running || !!props.waitingForChoices}
-        message={props.message}
-        onMessageChange={props.onMessageChange}
-      />
       <RunControls
         disabled={props.disabled}
         running={props.running}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import {
   createSyntheticCanvas,
@@ -11,23 +11,41 @@ import type { AssistantGrant } from './assistant-types.ts'
 async function fetchActiveCanvases(workspaceId: string): Promise<{
   canvases: CanvasProjectSummaryLite[]
   error: string | null
+  denied: boolean
 }> {
   const listed = await loadCanvasList(workspaceId)
   if (!listed.ok) {
-    return { canvases: [], error: `${listed.error.message}（${listed.error.code}）` }
+    return {
+      canvases: [],
+      denied: [401, 403].includes(listed.error.status),
+      error: `${listed.error.message}（${listed.error.code}）`,
+    }
   }
   return {
     canvases: listed.value.filter((item) => item.status === 'active'),
     error: null,
+    denied: false,
   }
 }
 
-function useCanvasCollection(workspaceId: string) {
+function preferredCanvas(canvases: CanvasProjectSummaryLite[], selected: string | null) {
+  return canvases.find((item) => item.id === selected)?.id ?? canvases[0]?.id ?? ''
+}
+
+function useCanvasList(workspaceId: string) {
   const [canvases, setCanvases] = useState<CanvasProjectSummaryLite[]>([])
   const [selectedCanvasId, setSelectedCanvasId] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [refreshToken, setRefreshToken] = useState(0)
+  const [denied, setDenied] = useState(false)
+  const revoked = useRef(false)
+  const revoke = useCallback(() => {
+    revoked.current = true
+    setCanvases([])
+    setSelectedCanvasId('')
+    setDenied(true)
+    setLoading(false)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -38,34 +56,67 @@ function useCanvasCollection(workspaceId: string) {
     void fetchActiveCanvases(workspaceId).then((result) => {
       if (!active) return
       setError(result.error)
+      if (result.denied) return revoke()
       setCanvases(result.canvases)
       const saved = sessionStorage.getItem('ica-canvas:' + workspaceId)
-      const first = result.canvases.find((c) => c.id === saved) ?? result.canvases[0]
-      if (first) setSelectedCanvasId(first.id)
+      const first = preferredCanvas(result.canvases, saved)
+      if (first) setSelectedCanvasId(first)
       else setLoading(false)
     })
     return () => {
       active = false
     }
-  }, [workspaceId])
+  }, [workspaceId, revoke])
 
   useEffect(() => {
     if (selectedCanvasId) sessionStorage.setItem('ica-canvas:' + workspaceId, selectedCanvasId)
   }, [workspaceId, selectedCanvasId])
+  return {
+    canvases,
+    setCanvases,
+    selectedCanvasId,
+    setSelectedCanvasId,
+    loading,
+    setLoading,
+    error,
+    setError,
+    denied,
+    revoke,
+    revoked,
+  }
+}
+
+function useCanvasCollection(workspaceId: string) {
+  const list = useCanvasList(workspaceId)
+  const {
+    denied,
+    revoked,
+    revoke,
+    setError,
+    setCanvases,
+    selectedCanvasId,
+    setSelectedCanvasId,
+    setLoading,
+  } = list
+  const [refreshToken, setRefreshToken] = useState(0)
   async function reloadCanvases(preferId?: string): Promise<void> {
-    const result = await fetchActiveCanvases(workspaceId)
-    if (result.error) {
-      setError(result.error)
+    if (denied) {
+      window.location.reload()
       return
     }
+    const result = await fetchActiveCanvases(workspaceId)
+    if (revoked.current) return
+    setError(result.error)
+    if (result.denied) return revoke()
+    if (result.error) return
     setCanvases(result.canvases)
-    const currentExists = result.canvases.some((item) => item.id === selectedCanvasId)
-    const target = preferId ?? (currentExists ? selectedCanvasId : (result.canvases[0]?.id ?? ''))
+    const target = preferId ?? preferredCanvas(result.canvases, selectedCanvasId)
     if (target === selectedCanvasId) setRefreshToken((value) => value + 1)
     setSelectedCanvasId(target)
     if (!target) setLoading(false)
   }
 
+  const { canvases, loading, error } = list
   return {
     canvases,
     selectedCanvasId,
@@ -74,18 +125,15 @@ function useCanvasCollection(workspaceId: string) {
     setLoading,
     error,
     setError,
+    denied,
+    revoke,
     refreshToken,
     reloadCanvases,
   }
 }
 
-function useCanvasDocument(
-  workspaceId: string,
-  selectedCanvasId: string,
-  refreshToken: number,
-  setLoading: (value: boolean) => void,
-  setError: (value: string | null) => void,
-) {
+function useCanvasDocument(workspaceId: string, collection: ReturnType<typeof useCanvasCollection>) {
+  const { selectedCanvasId, refreshToken, revoke, setLoading, setError } = collection
   const [canvas, setCanvas] = useState<CanvasProject | null>(null)
 
   useEffect(() => {
@@ -99,16 +147,27 @@ function useCanvasDocument(
       if (!active) return
       setLoading(false)
       if (!result.ok) {
+        if ([401, 403].includes(result.error.status)) revoke()
         setCanvas(null)
         setError(`${result.error.message}（${result.error.code}）`)
         return
       }
+      if (
+        result.value.id !== selectedCanvasId ||
+        result.value.status !== 'active' ||
+        result.value.deletedAt !== null
+      ) {
+        setCanvas(null)
+        setError('该画布已不可用，请刷新画布列表。')
+        return
+      }
+      setError(null)
       setCanvas(result.value)
     })
     return () => {
       active = false
     }
-  }, [workspaceId, selectedCanvasId, refreshToken, setLoading, setError])
+  }, [workspaceId, selectedCanvasId, refreshToken, revoke, setLoading, setError])
 
   return { canvas, setCanvas }
 }
@@ -140,13 +199,7 @@ function useCanvasCreation(
 
 export function useAssistantLabState(workspaceId: string) {
   const collection = useCanvasCollection(workspaceId)
-  const document = useCanvasDocument(
-    workspaceId,
-    collection.selectedCanvasId,
-    collection.refreshToken,
-    collection.setLoading,
-    collection.setError,
-  )
+  const document = useCanvasDocument(workspaceId, collection)
   const creation = useCanvasCreation(workspaceId, collection.reloadCanvases, collection.setError)
   const [focus, setFocus] = useState<{ canvas: CanvasProject; nodeId: string }>()
   function applyCanvas(canvas: CanvasProject, nodeId?: string) {
@@ -167,7 +220,8 @@ export function useAssistantLabState(workspaceId: string) {
   const onMutated = useCallback(() => setRefreshKey((value) => value + 1), [])
   return {
     ...collection,
-    ...document,
+    canvas:
+      !collection.denied && document.canvas?.id === collection.selectedCanvasId ? document.canvas : null,
     ...creation,
     focused,
     canvases,

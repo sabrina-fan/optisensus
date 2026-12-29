@@ -1,28 +1,33 @@
 .lab {
   composes: root from "../../lab-warm.module.css";
+  overflow-wrap: anywhere;
+}
+.lab > .header {
+  padding: 0;
+  margin-bottom: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
 
-.header {
-  margin-bottom: 16px;
+.lab .field {
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
 }
 
-.eyebrow {
-  margin: 0 0 4px;
-  font-size: 12px;
-  letter-spacing: 0.08em;
+.lab .select,
+.lab .input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.nodes summary {
+  cursor: pointer;
   color: var(--os-color-accent-soft-text);
-}
-
-.title {
-  margin: 0 0 8px;
-  font-size: 26px;
-}
-
-.lede {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--os-color-accent-soft-text);
+  padding-block: var(--os-space-2);
+  width: fit-content;
+  font-weight: 600;
 }
 
 .toolbar {
@@ -31,10 +36,7 @@
   gap: 8px 12px;
   align-items: center;
   margin-top: 12px;
-  padding: 10px 12px;
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 8px;
+
 }
 
 .field {
@@ -115,7 +117,7 @@
 
 .columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 16px;
 }
 
@@ -429,7 +431,7 @@
 
 /* Shared warm lab primitives */
 .header { composes: header from "../../lab-warm.module.css"; }
-.eyebrow { composes: eyebrow from "../../lab-warm.module.css"; }
+
 .title { composes: title from "../../lab-warm.module.css"; }
 .lede { composes: lede from "../../lab-warm.module.css"; }
 .panel { composes: surface panelPad from "../../lab-warm.module.css"; }
@@ -476,10 +478,17 @@
 .lab .impact {
   color: var(--os-color-text-muted);
 }
-@media (max-width: 720px) {
-.lab .columns {
-    grid-template-columns: minmax(0, 1fr) !important;
+.lab .checkItem {
+  min-width: 0;
+  max-width: 100%;
 }
+@media (min-width: 960px) {
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr);
+    column-gap: var(--os-space-4);
+    align-items: start;
+  }
 }
 
 /* Embedded chat-first assistant */

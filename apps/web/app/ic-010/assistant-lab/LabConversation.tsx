@@ -95,8 +95,7 @@ export function LabConversation(props: ConversationProps) {
   return (
     <section className={styles.panel} data-testid="assistant-run-panel">
       <div className={styles.panelHeader}>
-        <h2 className={styles.panelTitle}>3. 画布助手与工具调用</h2>
-        <span className={styles.muted}>受控工具调用</span>
+        <h2 className={styles.panelTitle}>画布助手与工具调用</h2>
       </div>
       <p className={styles.hint}>
         每轮默认只读。需要修改画布时，请先选择授权和本轮操作，生成的变更由你确认后才会应用。
@@ -141,7 +140,7 @@ export function LabMediaConversation(
   if (!grant) return null
   return (
     <section className={styles.panel} data-testid="assistant-run-panel">
-      <h2 className={styles.panelTitle}>3. 画布助手 · 媒体对话</h2>
+      <h2 className={styles.panelTitle}>画布助手 · 媒体对话</h2>
       <p className={styles.hint}>每轮提问调用文本模型。媒体操作需要另行确认，刷新只读取已有回执。</p>
       <RunForm
         {...settings}

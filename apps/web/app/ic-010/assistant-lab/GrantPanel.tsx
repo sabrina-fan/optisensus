@@ -159,7 +159,7 @@ function GrantIntro({ embedded }: { embedded?: boolean | undefined }) {
   return (
     <>
       <div className={styles.panelHeader}>
-        <h2 className={styles.panelTitle}>2. 独立 MCP 工具授权</h2>
+        <h2 className={styles.panelTitle}>独立 MCP 工具授权</h2>
         <span className={styles.muted}>写操作限定在工具与节点交集内</span>
       </div>
       <p className={styles.hint}>
