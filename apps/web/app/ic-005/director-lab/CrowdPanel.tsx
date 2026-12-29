@@ -1,7 +1,7 @@
 'use client'
 import { StyleFields, BatchControls } from './CrowdStyle.tsx'
 import { defaultLook, validHeight } from './crowd-style.ts'
-import { useState } from 'react'
+import { useRef, useLayoutEffect, useState } from 'react'
 import { crowdPositions, layouts, type Layout, type LayoutOptions } from './crowd.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
 import type { DirectorProject, Vec3 } from './model.ts'
@@ -81,6 +81,8 @@ function LayoutFields({ layout, fields, set }: { layout: Layout; fields: Fields;
 }
 
 function CrowdForm({ controller, close }: Props & { close: () => void }) {
+  const first = useRef<HTMLSelectElement>(null)
+  useLayoutEffect(() => first.current?.focus(), [])
   const [look, setLook] = useState(defaultLook)
   const [layout, setLayout] = useState<Layout>('grid')
   const [fields, set] = useState<Fields>({ rows: '3', columns: '3', count: '9', spacing: '1.2' })
@@ -98,6 +100,7 @@ function CrowdForm({ controller, close }: Props & { close: () => void }) {
         <label className={styles.numberField}>
           排列方式
           <select
+            ref={first}
             aria-label="排列方式"
             value={layout}
             onChange={(event) => setLayout(event.target.value as Layout)}
@@ -140,13 +143,27 @@ function CrowdForm({ controller, close }: Props & { close: () => void }) {
 
 export function CrowdPanel({ controller }: Props) {
   const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const returning = useRef(false)
+  useLayoutEffect(() => {
+    if (!open && returning.current) {
+      returning.current = false
+      trigger.current?.focus()
+    }
+  }, [open])
   return (
     <div className={css.container} inert={controller.loading || controller.capturing}>
       {!open && <BatchControls controller={controller} />}
       {open ? (
-        <CrowdForm controller={controller} close={() => setOpen(false)} />
+        <CrowdForm
+          controller={controller}
+          close={() => {
+            returning.current = true
+            setOpen(false)
+          }}
+        />
       ) : (
-        <button type="button" className={styles.secondaryButton} onClick={() => setOpen(true)}>
+        <button ref={trigger} type="button" className={styles.secondaryButton} onClick={() => setOpen(true)}>
           添加群众阵列
         </button>
       )}

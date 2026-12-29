@@ -1,22 +1,29 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { DirectorLabController } from './use-director-lab.ts'
 import type { PendingShot } from './staged-shots.ts'
+import css from './ShotTrayFocus.module.css'
 import styles from './DirectorLab.module.css'
 
 function Zoom({ shot, close }: { shot: PendingShot; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = dialog.current!
     el.showModal()
     return () => el.close()
   }, [])
   return (
     <dialog
-      className={styles.zoom}
+      className={styles.zoom + ' ' + css.preview}
       aria-label="放大暂存图"
       data-testid="pending-preview"
       ref={dialog}
+      onKeyDown={(e) => {
+        if (e.key === 'Tab') {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -59,16 +66,55 @@ export function ShotTray({ controller, disabled }: { controller: DirectorLabCont
   const tray = controller.tray
   const [zoom, setZoom] = useState<string | null>(null)
   const [selection, setSelection] = useState<string[]>([])
+  const section = useRef<HTMLElement>(null)
+  const destination = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!destination.current) return
+    section.current?.querySelector<HTMLButtonElement>(destination.current)?.focus()
+    destination.current = null
+  })
+  function remove(index: number) {
+    const shot = tray.shots[index]
+    if (!shot) return
+    const adjacent = tray.shots[index + 1] ?? tray.shots[index - 1]
+    destination.current = adjacent ? `[data-shot="${adjacent.id}"]` : 'button:enabled'
+    setSelection(selection.filter((id) => id !== shot.id))
+    tray.remove(shot.id)
+  }
   const selected = tray.shots.filter((shot) => selection.includes(shot.id))
   const focused = tray.shots.find((shot) => shot.id === zoom)
 
   return (
-    <section aria-label="截图暂存" className={styles.tray}>
+    <section aria-label="截图暂存" ref={section} className={styles.tray + ' ' + css.queue}>
       <StageButtons tray={tray} disabled={disabled} />
+      {tray.clearedCount > 0 && (
+        <div className={styles.buttonRow}>
+          <span>已清空 {tray.clearedCount} 张</span>
+          <button
+            type="button"
+            data-undo=""
+            className={styles.secondaryButton}
+            disabled={disabled}
+            onClick={() => {
+              destination.current = '[data-shot]'
+              tray.undoClear()
+            }}
+          >
+            撤销清空
+          </button>
+        </div>
+      )}
       {tray.shots.length > 0 && (
         <>
           <p>已暂存 {tray.shots.length} 张 · 仅当前会话可用，关闭前请写回</p>
-          <ShotList tray={tray} selection={selection} setSelection={setSelection} setZoom={setZoom} />
+          <ShotList
+            tray={tray}
+            selection={selection}
+            setSelection={setSelection}
+            setZoom={setZoom}
+            remove={remove}
+            busy={controller.capturing}
+          />
           <div className={styles.buttonRow}>
             <button
               type="button"
@@ -81,9 +127,10 @@ export function ShotTray({ controller, disabled }: { controller: DirectorLabCont
             <button
               type="button"
               className={styles.secondaryButton}
+              disabled={controller.capturing}
               onClick={() => {
+                destination.current = '[data-undo]'
                 tray.remove()
-                setSelection([])
               }}
             >
               清空暂存
@@ -101,26 +148,43 @@ function ShotList({
   selection,
   setSelection,
   setZoom,
+  remove,
+  busy,
 }: {
   tray: DirectorLabController['tray']
   selection: string[]
   setSelection: (ids: string[]) => void
   setZoom: (id: string) => void
+  remove: (index: number) => void
+  busy: boolean
 }) {
   const toggle = (id: string) =>
     setSelection(selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id])
   return (
     <div className={styles.shotList}>
-      {tray.shots.map((shot) => (
+      {tray.shots.map((shot, index) => (
         <div key={shot.id} data-testid="pending-shot" data-sha256={shot.input.sha256}>
-          <button type="button" aria-label={'放大 ' + shot.label} onClick={() => setZoom(shot.id)}>
+          <button
+            data-shot={shot.id}
+            type="button"
+            aria-label={'放大 ' + shot.label}
+            onClick={(event) => {
+              event.currentTarget.focus()
+              setZoom(shot.id)
+            }}
+          >
             <img src={shot.input.dataUrl} alt={shot.label} />
           </button>
           <label>
             <input type="checkbox" checked={selection.includes(shot.id)} onChange={() => toggle(shot.id)} />
             {shot.label}
           </label>
-          <button type="button" aria-label={'删除 ' + shot.label} onClick={() => tray.remove(shot.id)}>
+          <button
+            type="button"
+            aria-label={'删除 ' + shot.label}
+            disabled={busy}
+            onClick={() => remove(index)}
+          >
             删除
           </button>
         </div>

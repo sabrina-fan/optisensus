@@ -137,7 +137,8 @@ function LibraryPanel({ controller, scope }: { controller: DirectorLabController
           type="button"
           className={styles.secondaryButton}
           data-testid="director-open-library"
-          disabled={busy}
+          disabled={scope.disabled}
+          aria-disabled={busy}
           onClick={() => run(async () => {}, '已刷新我的模型')}
         >
           {visible ? '刷新我的模型' : '我的素材 · 三维模型'}
