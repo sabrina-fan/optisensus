@@ -1,5 +1,6 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation.js'
 import { cyProjectLink, modules, type CyTool } from './cy-links.ts'
 import styles from './project.module.css'
 
@@ -12,6 +13,7 @@ const tools = [
   ['manuscript', '原稿校对'],
   ['reference-proposals', '参考片研究'],
   ['edit-approvals', '截图与样片审批'],
+  ['revisions', '版本改片'],
 ] as const
 
 // 浏览器可能只露出聚焦链接的一部分。只滚动导航自身，不移动页面或抢焦点。
@@ -39,11 +41,26 @@ export function CyProjectNav({
   workspaceId,
   projectId,
   current,
+  revisionsHref,
 }: {
   workspaceId: string
   projectId: string
   current: CyTool
+  revisionsHref?: string | undefined
 }) {
+  const query = useSearchParams()
+  function destination(tool: CyTool) {
+    const base = cyProjectLink(workspaceId, projectId, tool)
+    if (current === 'edit-approvals' && tool === 'revisions') return revisionsHref ?? base
+    if (current !== 'revisions') return base
+    if (tool === 'revisions') return '#cy-annotate'
+    if (tool !== 'edit-approvals') return base
+    const [editId] = query.getAll('editId')
+    if (!editId || query.getAll('editId').length !== 1) return base
+    const flow = new URLSearchParams({ editId })
+    if (query.get('studio') === '1') flow.set('studio', '1')
+    return base + '&' + flow
+  }
   return (
     <nav
       ref={followSelection}
@@ -52,11 +69,7 @@ export function CyProjectNav({
       aria-label="项目导航"
     >
       {tools.map(([tool, title]) => (
-        <a
-          key={tool}
-          aria-current={current === tool ? 'page' : undefined}
-          href={cyProjectLink(workspaceId, projectId, tool)}
-        >
+        <a key={tool} aria-current={current === tool ? 'page' : undefined} href={destination(tool)}>
           {title}
         </a>
       ))}

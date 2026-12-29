@@ -116,7 +116,7 @@ function ReviewTools({ detail, canWrite, workspaceId, projectId }: Omit<DetailPr
     <div className={styles.tools}>
       <a href="#edit-flows">切换流程</a>
       {canWrite && <a href="#edit-create">新建审批</a>}
-      <a href={revisionsHref} data-testid="edit-open-revisions-link">
+      <a id="cy-selected-revisions" href={revisionsHref} data-testid="edit-open-revisions-link">
         {canWrite ? '取帧批注与改片' : '查看批注与改片记录'}
       </a>
     </div>

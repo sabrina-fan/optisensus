@@ -26,6 +26,7 @@ const labels = [
   '原稿校对',
   '参考片研究',
   '截图与样片审批',
+  '版本改片',
 ]
 const capture = (page: Page, name: string) =>
   page.screenshot({
@@ -90,12 +91,15 @@ async function openNavigation(page: Page, route: string) {
     expect.soft(Math.abs(left.y - right.y)).toBeLessThan(10)
     expect.soft(right.x).toBeGreaterThan(left.x + left.width)
     await capture(page, route + '-entry')
+  }
+  const hasMenu = popup || route === 'reference-proposals' || route === 'edit-approvals'
+  if (hasMenu) {
     await tabTo(page, trigger(page))
     await page.keyboard.press('Enter')
   }
   if (!popup && route !== 'frame-jobs')
     await expect.soft(page.locator('main .head .eyebrow')).toBeHidden({ timeout: 300 })
-  return popup
+  return hasMenu
 }
 
 async function tabAcross(page: Page, links: Locator, route: string) {
@@ -158,6 +162,12 @@ test('CY 项目入口真实 Tab 与逆向回焦、取帧及保存重开', async 
       await expect(page).toHaveURL(editor.replace('/editor?', '/' + route + '?'))
       await walk(page, route)
     }
+    await trigger(page).tap()
+    await menu(page).getByRole('link', { name: '版本改片' }).tap()
+    await expect(page).toHaveURL(editor.replace('/editor?', '/revisions?'))
+    await page.getByTestId('back-to-approvals').tap()
+    await expect(page).toHaveURL(editor.replace('/editor?', '/edit-approvals?'))
+    await trigger(page).tap()
     await touchReopen(page, editor)
     expect(blocked).toEqual([])
   } finally {

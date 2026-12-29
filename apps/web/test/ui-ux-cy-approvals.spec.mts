@@ -63,14 +63,26 @@ async function matrix(page: Page, name: string) {
   }
   await page.setViewportSize({ width: 390, height: 844 })
 }
-async function navigation(page: Page) {
+async function navigation(page: Page, player?: Locator) {
+  const position = () => player?.evaluate((el: HTMLVideoElement) => [el.currentTime, el.paused])
+  const before = await position()
   const trigger = page.getByRole('button', { name: /项目导航/u })
   await trigger.press('Enter')
   const menu = page.getByRole('navigation', { name: '项目导航' })
   await expect(menu).toBeVisible()
+  const active = menu.locator('[aria-current=page]')
+  await expect(active).toHaveCount(1)
+  const revisions = page.getByTestId('edit-open-revisions-link')
+  if (await revisions.count()) {
+    await expect
+      .soft(menu.getByRole('link', { name: '版本改片' }))
+      .toHaveAttribute('href', (await revisions.getAttribute('href'))!, { timeout: 700 })
+  }
+  await expect.soft(active).toBeInViewport({ ratio: 1 })
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
   await expect(trigger).toBeFocused()
+  expect(await position()).toEqual(before)
 }
 test('CY-006 普通与工作室首屏可以直接选版并回到项目导航', async ({ page }) => {
   const s = await startEditApprovalWebServices()
@@ -113,6 +125,7 @@ test('CY-006 普通与工作室首屏可以直接选版并回到项目导航', a
     await expect.poll(() => sample.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0)
     await expect.poll(() => sample.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(2)
     await playFrame(sample)
+    await navigation(page, sample)
     await matrix(page, 'sample')
     await expect
       .soft(page.getByTestId('edit-approve-sample-button'))
@@ -140,7 +153,8 @@ test('CY-005 参考片首屏可选视频，项目导航支持键盘', async ({ p
     await playFrame(preview)
     await matrix(page, 'research')
     await expect.soft(video).toBeInViewport({ ratio: 1, timeout: 1000 })
-    await navigation(page)
+    await navigation(page, preview)
+    await expect(video).toHaveValue(clip.assetId + ':' + clip.versionId)
     const key = s.videoB.assetId + ':' + s.videoB.versionId
     await page.route(
       '**/versions/' + s.videoB.versionId + '/read-grants',
