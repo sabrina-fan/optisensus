@@ -6,13 +6,14 @@ import { readCaptureLineage } from './lineage.ts'
 import { cameraCapturePlan, selectedCameraIds } from './project.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
 import layout from './StageLayout.module.css'
+import feedback from './StageFeedback.module.css'
 import styles from './DirectorLab.module.css'
 
 function CaptureGuard({ reason }: { reason: string | null }) {
   const blocked = reason !== null
   return (
     <div
-      className={blocked ? styles.guardBlocked : styles.guardClear}
+      className={blocked ? feedback.guardBlocked : feedback.guardClear}
       data-testid="director-capture-guard"
       data-state={blocked ? 'blocked' : 'clear'}
     >
@@ -24,7 +25,7 @@ function CaptureGuard({ reason }: { reason: string | null }) {
 function CaptureStatus({ state, text }: { state: string; text: string }) {
   return (
     <div
-      className={styles.captureStatus}
+      className={feedback.captureStatus}
       data-testid="director-capture-status"
       data-state={state}
       role="status"
@@ -45,7 +46,7 @@ function LatestCapture({ controller }: { controller: DirectorLabController }) {
   if (!latest || !latestNode) return null
   return (
     <div
-      className={styles.lastCapture}
+      className={feedback.lastCapture}
       data-testid="director-last-capture"
       data-shot-id={latestNode.id}
       data-revision={latest.directorRevision}

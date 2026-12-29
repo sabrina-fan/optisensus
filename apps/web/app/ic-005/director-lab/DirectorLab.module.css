@@ -3,22 +3,26 @@
 }
 
 .header {
+  composes: header from '../../lab-warm.module.css';
   margin-bottom: 14px;
 }
 
 .title {
+  composes: title from '../../lab-warm.module.css';
   margin: 0 0 8px;
   font-size: 26px;
   line-height: 1.25;
 }
 
 .lede {
+  composes: lede from '../../lab-warm.module.css';
   margin: 0 0 12px;
   font-size: 14px;
   color: var(--os-color-accent-soft-text);
 }
 
 .versionBar {
+  composes: versionBar from '../../lab-warm.module.css';
   display: flex;
   flex-wrap: wrap;
   gap: 6px 18px;
@@ -31,6 +35,7 @@
 }
 
 .warning {
+  composes: fail from '../../lab-warm.module.css';
   margin: 10px 0 0;
   padding: 9px 12px;
   font-size: 13px;
@@ -41,12 +46,14 @@
 }
 
 .footer {
+  composes: footer from '../../lab-warm.module.css';
   margin-top: 18px;
   font-size: 12px;
   color: var(--os-color-accent-soft-text);
 }
 
 .panel {
+  composes: surface panelPad from '../../lab-warm.module.css';
   margin-top: 14px;
   padding: 16px;
   background: var(--os-color-surface);
@@ -65,11 +72,13 @@
 }
 
 .panelTitle {
+  composes: heading from '../../lab-warm.module.css';
   margin: 0 0 4px;
   font-size: 18px;
 }
 
 .hint {
+  composes: hint from '../../lab-warm.module.css';
   margin: 0;
   max-width: 660px;
   font-size: 13px;
@@ -77,6 +86,7 @@
 }
 
 .summary {
+  composes: muted from '../../lab-warm.module.css';
   padding: 5px 10px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -137,15 +147,15 @@
   border-radius: 999px;
 }
 
-.nodeId {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  color: var(--os-color-accent-soft-text);
-}
-
+.nodeId,
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
+}
+.nodeId {
+  color: var(--os-color-accent-soft-text);
+}
+.mono {
   word-break: break-word;
 }
 
@@ -169,6 +179,7 @@
 }
 
 .primaryButton {
+  composes: primaryButton from '../../lab-warm.module.css';
   margin-top: 8px;
   color: var(--os-color-on-accent);
   background: var(--os-color-accent);
@@ -180,6 +191,7 @@
 }
 
 .secondaryButton {
+  composes: secondaryButton from '../../lab-warm.module.css';
   color: var(--os-color-accent-soft-text);
   background: var(--os-color-surface-muted);
   border: 1px solid var(--os-color-accent-soft);
@@ -198,6 +210,7 @@
 }
 
 .dangerButton {
+  composes: dangerButton from '../../lab-warm.module.css';
   color: var(--os-color-danger);
   background: var(--os-color-danger-bg);
   border: 1px solid var(--os-color-danger-border);
@@ -259,6 +272,7 @@
 }
 
 .subTitle {
+  composes: heading from '../../lab-warm.module.css';
   margin: 0 0 6px;
   font-size: 13px;
   color: var(--os-color-accent-soft-text);
@@ -266,15 +280,10 @@
 
 .edgeList,
 .mediaList,
-.assetList,
-.objectList {
+.assetList {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.edgeList,
-.mediaList {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -292,6 +301,7 @@
 }
 
 .muted {
+  composes: muted from '../../lab-warm.module.css';
   font-size: 12px;
   color: var(--os-color-accent-soft-text);
 }
@@ -320,44 +330,6 @@
   font-size: 15px;
 }
 
-.loadStatusBox {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: baseline;
-  padding: 8px 10px;
-  font-size: 13px;
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 7px;
-}
-
-.loadStatusBox[data-state='idle'] {
-  display: none;
-}
-.loadStatusBox strong {
-  font-size: 12px;
-  color: var(--os-color-accent-soft-text);
-}
-
-.loadStatusBox[data-state='error'] {
-  color: var(--os-color-danger);
-  background: var(--os-color-danger-bg);
-  border-color: var(--os-color-danger-border);
-}
-
-.loadStatusBox[data-state='ok'] {
-  color: var(--os-color-success);
-  background: var(--os-color-success-bg);
-  border-color: var(--os-color-success-border);
-}
-
-.loadStatusBox[data-state='loading'] {
-  color: var(--os-color-warning);
-  background: var(--os-color-warning-bg);
-  border-color: var(--os-color-warning-border);
-}
-
 .buttonRow {
   display: flex;
   flex-wrap: wrap;
@@ -367,9 +339,7 @@
 
 .fileButton {
   position: relative;
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
+  border: 1px solid var(--os-color-border);
 }
 
 .fileButton:hover {
@@ -384,20 +354,6 @@
   opacity: 0;
 }
 
-.failureBox {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 10px;
-  font-size: 13px;
-  color: var(--os-color-danger);
-  background: var(--os-color-danger-bg);
-  border: 1px solid var(--os-color-danger-border);
-  border-radius: 7px;
-}
-
 .assetColumns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
@@ -405,218 +361,13 @@
   margin-top: 10px;
 }
 
-.assetList,
-.objectList {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.objectList {
-  grid-row: 3;
-  max-height: 35dvh;
-  overflow: auto;
-}
-.assetRow,
-.objectRow {
+.assetRow {
   display: flex;
   flex-direction: column;
   padding: 5px 0;
   border-bottom: 1px solid var(--os-color-border);
   gap: 3px;
   font-size: 13px;
-}
-.objectRow:has([aria-pressed='true']) {
-  background: var(--os-color-accent-soft);
-}
-.objectList .objectRow button[aria-pressed='true'] {
-  background: var(--os-color-accent);
-  color: var(--os-color-on-accent);
-}
-
-.badge {
-  align-self: flex-start;
-  padding: 1px 7px;
-  font-size: 11px;
-  font-weight: 600;
-  border-radius: 999px;
-}
-
-.badgeOk {
-  color: var(--os-color-success);
-  background: var(--os-color-success-bg);
-}
-
-.badgeWait {
-  color: var(--os-color-danger);
-  background: var(--os-color-danger-bg);
-}
-
-.badgeError {
-  color: var(--os-color-danger);
-  background: var(--os-color-danger-bg);
-}
-
-.cameraRow {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px;
-  align-items: center;
-}
-.cameraList {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
-.cameraItem,
-.cameraActive {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  align-items: flex-start;
-  width: 100%;
-  padding: 7px 10px;
-  font: inherit;
-  font-size: 13px;
-  text-align: left;
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.cameraActive {
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-accent-soft);
-  border-color: var(--os-color-accent-soft);
-  box-shadow: inset 3px 0 0 #2f7ff0;
-}
-
-.loadGrid,
-.cameraFields {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.vecRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px 8px;
-  align-items: center;
-}
-
-.vecTitle {
-  flex-basis: 100%;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--os-color-accent-soft-text);
-}
-
-.numberRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: flex-end;
-}
-
-.numberField {
-  max-width: 100%;
-  min-width: 0;
-  display: inline-flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-  color: var(--os-color-text-muted);
-}
-
-.numberField input,
-.numberField select {
-  width: 74px;
-  min-height: 32px;
-  padding: 4px 6px;
-  font: inherit;
-  font-size: 12px;
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 6px;
-}
-
-.numberField select {
-  width: auto;
-  max-width: 100%;
-  min-width: 88px;
-}
-
-.guardBlocked,
-.guardClear {
-  margin: 8px 0;
-  padding: 8px 10px;
-  font-size: 12px;
-  line-height: 1.45;
-  border-radius: 7px;
-}
-
-.guardBlocked {
-  color: var(--os-color-danger);
-  background: var(--os-color-danger-bg);
-  border: 1px solid var(--os-color-danger-border);
-}
-
-.guardClear {
-  color: var(--os-color-success);
-  background: var(--os-color-success-bg);
-  border: 1px solid var(--os-color-success-border);
-}
-
-.captureStatus {
-  margin-top: 8px;
-  padding: 7px 9px;
-  font-size: 12px;
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 7px;
-  word-break: break-word;
-}
-
-.captureStatus[data-state='ok'] {
-  color: var(--os-color-success);
-  background: var(--os-color-success-bg);
-  border-color: var(--os-color-success-border);
-}
-
-.captureStatus[data-state='error'] {
-  color: var(--os-color-danger);
-  background: var(--os-color-danger-bg);
-  border-color: var(--os-color-danger-border);
-}
-
-.captureStatus[data-state='working'] {
-  color: var(--os-color-warning);
-  background: var(--os-color-warning-bg);
-  border-color: var(--os-color-warning-border);
-}
-
-.lastCapture {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 9px;
-  padding: 8px 10px;
-  font-size: 12px;
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-accent-soft);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 7px;
-}
-
-.lastCapture strong {
-  font-size: 12px;
 }
 
 @media (max-width: 980px) {
@@ -631,115 +382,9 @@
   }
 }
 
-.jointRow {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.jointRow select {
-  min-width: 116px;
-}
-.jointRow label:nth-child(2) {
-  flex: 1;
-  min-width: 120px;
-}
-.jointRow input[type='range'] {
-  width: 100%;
-  padding: 0;
-  min-height: 28px;
-}
-
-.panoramaEditor {
-  margin-top: 8px;
-}
-
-.panoramaStrip {
-  display: block;
-  width: 100%;
-  max-width: 420px;
-  height: auto;
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 7px;
-  cursor: grab;
-  touch-action: none;
-}
-
-.panoramaStrip:active {
-  cursor: grabbing;
-}
-
 .fileButton:focus-within {
   outline: 2px solid currentColor;
   outline-offset: 3px;
-}
-
-/* Shared warm lab primitives */
-.header {
-  composes: header from '../../lab-warm.module.css';
-}
-.title {
-  composes: title from '../../lab-warm.module.css';
-}
-.lede {
-  composes: lede from '../../lab-warm.module.css';
-}
-.panel {
-  composes: surface panelPad from '../../lab-warm.module.css';
-}
-.footer {
-  composes: footer from '../../lab-warm.module.css';
-}
-.muted {
-  composes: muted from '../../lab-warm.module.css';
-}
-.hint {
-  composes: hint from '../../lab-warm.module.css';
-}
-.summary {
-  composes: muted from '../../lab-warm.module.css';
-}
-.badge {
-  composes: badge from '../../lab-warm.module.css';
-}
-.versionBar {
-  composes: versionBar from '../../lab-warm.module.css';
-}
-.panelTitle {
-  composes: heading from '../../lab-warm.module.css';
-}
-.subTitle {
-  composes: heading from '../../lab-warm.module.css';
-}
-.primaryButton {
-  composes: primaryButton from '../../lab-warm.module.css';
-}
-.dangerButton {
-  composes: dangerButton from '../../lab-warm.module.css';
-}
-.secondaryButton {
-  composes: secondaryButton from '../../lab-warm.module.css';
-}
-.badgeOk {
-  composes: ok from '../../lab-warm.module.css';
-}
-.guardClear {
-  composes: ok from '../../lab-warm.module.css';
-}
-.badgeError {
-  composes: fail from '../../lab-warm.module.css';
-}
-.guardBlocked {
-  composes: fail from '../../lab-warm.module.css';
-}
-.failureBox {
-  composes: fail from '../../lab-warm.module.css';
-}
-.warning {
-  composes: fail from '../../lab-warm.module.css';
-}
-.badgeWait {
-  composes: warn from '../../lab-warm.module.css';
 }
 
 .lab .directorCard,

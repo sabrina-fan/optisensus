@@ -7,7 +7,7 @@ import type { DirectorObject, DirectorAsset, Vec3 } from './model.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
 import values from './ObjectEditor.module.css'
 import { itemKey } from './object-actions.ts'
-import css from './Objects.module.css'
+import inspector from './StageInspector.module.css'
 import styles from './DirectorLab.module.css'
 
 const fields = { position: '位置', rotation: '旋转 °', scale: '缩放' }
@@ -26,9 +26,9 @@ function VectorInput({
 }) {
   return (
     <div className={values.vector}>
-      <span className={styles.vecTitle}>{fields[field]}</span>
+      <span className={inspector.vecTitle}>{fields[field]}</span>
       {['x', 'y', 'z'].map((axis, i) => (
-        <label className={styles.numberField} key={axis}>
+        <label className={inspector.numberField} key={axis}>
           {axis.toUpperCase()}
           <input
             type="number"
@@ -73,11 +73,11 @@ export function ObjectEditor({ controller }: { controller: DirectorLabController
   const object = project.objects.find((o) => 'object:' + o.id === selection[0])
   return (
     <div
-      className={styles.cameraFields + ' ' + values.editor}
+      className={inspector.cameraFields + ' ' + values.editor}
       inert={controller.loading || controller.capturing}
     >
-      <div className={styles.numberRow}>
-        <label className={styles.numberField}>
+      <div className={inspector.numberRow}>
+        <label className={inspector.numberField}>
           编辑对象
           <select
             data-testid="director-edit-object"
@@ -108,13 +108,10 @@ function Properties({ controller, object }: { controller: DirectorLabController;
   const { id } = object
   const spec = actorSpec(asset)
   return (
-    <fieldset
-      className={styles.cameraFields + ' ' + css.properties + ' ' + values.controls}
-      disabled={object.locked}
-    >
-      <div className={styles.numberRow}>
+    <fieldset className={inspector.cameraFields + ' ' + values.controls} disabled={object.locked}>
+      <div className={inspector.numberRow}>
         {spec && <PoseFields actions={actions} id={id} spec={spec} />}{' '}
-        <label className={styles.numberField}>
+        <label className={inspector.numberField}>
           对象颜色
           <input
             data-testid="director-object-color"
@@ -183,7 +180,7 @@ type PoseProps = { actions: DirectorLabController['actions']; id: string; spec: 
 function PoseFields({ actions, id, spec }: PoseProps) {
   return (
     <>
-      <label className={styles.numberField}>
+      <label className={inspector.numberField}>
         人偶体型
         <select
           value={spec.body}
@@ -198,7 +195,7 @@ function PoseFields({ actions, id, spec }: PoseProps) {
         </select>
       </label>
 
-      <label className={styles.numberField}>
+      <label className={inspector.numberField}>
         人偶姿势
         <select
           value={spec.pose}
@@ -229,8 +226,8 @@ function JointEditor({ actions, id, spec }: PoseProps) {
   const title = controls.find((item) => item.key === key)?.label
   const value = Math.max(-max, Math.min(max, angles(spec)[key] ?? 0))
   return (
-    <div className={styles.jointRow}>
-      <label className={styles.numberField}>
+    <div className={inspector.jointRow}>
+      <label className={inspector.numberField}>
         关节
         <select data-testid="director-joint" value={key} onChange={(event) => select(event.target.value)}>
           {controls.map((item) => (
@@ -240,7 +237,7 @@ function JointEditor({ actions, id, spec }: PoseProps) {
           ))}
         </select>
       </label>
-      <label className={styles.numberField}>
+      <label className={inspector.numberField}>
         {title} · 渲染范围 ±{limit(spec.body)}°
         <input
           data-testid="director-joint-angle"
@@ -254,7 +251,7 @@ function JointEditor({ actions, id, spec }: PoseProps) {
           }
         />
       </label>
-      <label className={styles.numberField}>
+      <label className={inspector.numberField}>
         角度 °
         <input
           type="number"

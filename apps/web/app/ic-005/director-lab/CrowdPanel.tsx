@@ -5,6 +5,7 @@ import { useRef, useLayoutEffect, useState } from 'react'
 import { crowdPositions, layouts, type Layout, type LayoutOptions } from './crowd.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
 import type { DirectorProject, Vec3 } from './model.ts'
+import inspector from './StageInspector.module.css'
 import styles from './DirectorLab.module.css'
 import css from './Crowd.module.css'
 
@@ -52,7 +53,7 @@ function Diagram({ points }: { points: Vec3[] }) {
 type Fields = { rows: string; columns: string; count: string; spacing: string }
 function LayoutFields({ layout, fields, set }: { layout: Layout; fields: Fields; set: (f: Fields) => void }) {
   const input = (key: keyof Fields, label: string) => (
-    <label className={styles.numberField}>
+    <label className={inspector.numberField}>
       {label}
       <input
         type="number"
@@ -97,7 +98,7 @@ function CrowdForm({ controller, close }: Props & { close: () => void }) {
   return (
     <section className={css.panel} data-testid="crowd-form" aria-label="群众阵列">
       <div className={css.form}>
-        <label className={styles.numberField}>
+        <label className={inspector.numberField}>
           排列方式
           <select
             ref={first}

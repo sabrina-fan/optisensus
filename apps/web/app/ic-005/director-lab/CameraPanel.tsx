@@ -13,6 +13,7 @@ import type { DirectorCamera, Vec3 } from './model.ts'
 import { ASPECT_PRESETS, ASPECT_RATIOS, type AspectRatioValue } from './model.ts'
 import { selectedCameraIds, type CameraPatch } from './project.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
+import inspector from './StageInspector.module.css'
 import styles from './DirectorLab.module.css'
 
 const cameraViewKeys = Object.keys(cameraViewPresets) as CameraViewPreset[]
@@ -30,7 +31,7 @@ function NumberField(props: {
   onChange: (value: number) => void
 }) {
   return (
-    <label className={styles.numberField}>
+    <label className={inspector.numberField}>
       <span>{props.label}</span>
       <input
         type="number"
@@ -62,9 +63,9 @@ function VecEditor(props: {
 }) {
   const labels = ['X', 'Y', 'Z'] as const
   return (
-    <div className={styles.vecRow}>
-      <span className={styles.vecTitle}>{props.title}</span>
-      <div className={styles.numberRow}>
+    <div className={inspector.vecRow}>
+      <span className={inspector.vecTitle}>{props.title}</span>
+      <div className={inspector.numberRow}>
         {labels.map((label, index) => (
           <NumberField
             key={label}
@@ -95,7 +96,11 @@ function patchVec(
 function CameraList({ controller }: { controller: DirectorLabController }) {
   const { project } = controller
   return (
-    <div className={styles.cameraList} data-testid="director-camera-list" data-count={project.cameras.length}>
+    <div
+      className={inspector.cameraList}
+      data-testid="director-camera-list"
+      data-count={project.cameras.length}
+    >
       <label>
         <input
           type="checkbox"
@@ -107,7 +112,7 @@ function CameraList({ controller }: { controller: DirectorLabController }) {
       {project.cameras.map((camera) => {
         const active = camera.id === project.activeCameraId
         return (
-          <div className={styles.cameraRow} key={camera.id}>
+          <div className={inspector.cameraRow} key={camera.id}>
             <input
               type="checkbox"
               aria-label={'选择' + camera.name}
@@ -116,7 +121,7 @@ function CameraList({ controller }: { controller: DirectorLabController }) {
             />
             <button
               type="button"
-              className={active ? styles.cameraActive : styles.cameraItem}
+              className={active ? inspector.cameraActive : inspector.cameraItem}
               data-testid={`director-camera-${camera.id}`}
               data-active={active ? 'true' : 'false'}
               aria-pressed={active}
@@ -165,7 +170,7 @@ function CameraViewButtons(props: {
   const focus = cameraTarget(controller.project, camera) ?? orbitPoint
   const update = (patch: CameraPatch): void => controller.actions.updateCamera(camera.id, patch)
   return (
-    <div className={styles.vecRow} role="group" aria-label="快捷机位">
+    <div className={inspector.vecRow} role="group" aria-label="快捷机位">
       {cameraViewKeys.map((preset) => (
         <button
           type="button"
@@ -201,7 +206,7 @@ function CameraTargetControl(props: {
   const deleted = camera.targetObjectId === undefined && lost !== undefined
   return (
     <>
-      <label className={styles.numberField}>
+      <label className={inspector.numberField}>
         <span>注视目标</span>
         <select
           data-testid="camera-target"
@@ -237,9 +242,9 @@ function CameraLensFields(props: { camera: DirectorCamera; update: (patch: Camer
   const { position, rotation } = camera.transform
   return (
     <>
-      <div className={styles.vecRow}>
-        <span className={styles.vecTitle}>镜头</span>
-        <div className={styles.numberRow}>
+      <div className={inspector.vecRow}>
+        <span className={inspector.vecTitle}>镜头</span>
+        <div className={inspector.numberRow}>
           <NumberField
             label="FOV°"
             testId="camera-fov"
@@ -249,7 +254,7 @@ function CameraLensFields(props: { camera: DirectorCamera; update: (patch: Camer
             max={120}
             onChange={(value) => update({ fov: value })}
           />
-          <label className={styles.numberField}>
+          <label className={inspector.numberField}>
             <span>画幅</span>
             <select
               data-testid="camera-aspect"
@@ -291,7 +296,7 @@ function CameraFields(props: {
   return (
     <div
       inert={camera.locked}
-      className={styles.cameraFields}
+      className={inspector.cameraFields}
       data-testid="camera-fields"
       data-camera-id={camera.id}
     >

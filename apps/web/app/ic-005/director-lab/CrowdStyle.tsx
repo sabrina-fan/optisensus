@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { bodies, poses, type Pose, type Body } from './ue-controls.ts'
 import { selectedActors, type Appearance } from './crowd-style.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
+import inspector from './StageInspector.module.css'
 import styles from './DirectorLab.module.css'
 import css from './Crowd.module.css'
 
@@ -17,7 +18,7 @@ export function StyleFields({ look, set }: { look: Appearance; set: (look: Appea
   return (
     <>
       <div className={css.fields}>
-        <label className={styles.numberField}>
+        <label className={inspector.numberField}>
           群众体型
           <select
             aria-label="群众体型"
@@ -28,7 +29,7 @@ export function StyleFields({ look, set }: { look: Appearance; set: (look: Appea
             {choices(bodies)}
           </select>
         </label>
-        <label className={styles.numberField}>
+        <label className={inspector.numberField}>
           群众姿势
           <select
             aria-label="群众姿势"
@@ -39,7 +40,7 @@ export function StyleFields({ look, set }: { look: Appearance; set: (look: Appea
             {choices(poses)}
           </select>
         </label>
-        <label className={styles.numberField}>
+        <label className={inspector.numberField}>
           身高倍率
           <input
             type="number"
@@ -84,7 +85,7 @@ export function BatchControls({ controller }: { controller: DirectorLabControlle
     <section className={css.panel} aria-label="批量调整人物">
       <strong>调整所选未锁定人偶 · {count} 人</strong>
       <div className={css.choices}>
-        <label className={styles.numberField}>
+        <label className={inspector.numberField}>
           批量朝向 °
           <input
             aria-label="批量朝向"
@@ -102,7 +103,7 @@ export function BatchControls({ controller }: { controller: DirectorLabControlle
         >
           应用朝向
         </button>
-        <label className={styles.numberField}>
+        <label className={inspector.numberField}>
           批量姿势
           <select aria-label="批量姿势" value={pose} onChange={(e) => setPose(e.target.value as Pose)}>
             {choices(poses)}

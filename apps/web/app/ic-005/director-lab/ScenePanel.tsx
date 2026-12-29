@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { panoramaCandidates } from './panorama-source.ts'
 import type { DirectorLabController } from './use-director-lab.ts'
+import inspector from './StageInspector.module.css'
 import styles from './DirectorLab.module.css'
 
 function PanoramaImage({ controller }: { controller: DirectorLabController }) {
@@ -27,7 +28,7 @@ function PanoramaImage({ controller }: { controller: DirectorLabController }) {
   return (
     <canvas
       ref={canvas}
-      className={styles.panoramaStrip}
+      className={inspector.panoramaStrip}
       data-testid="panorama-strip"
       data-yaw={panorama.yaw}
       data-radius={panorama.radius}
@@ -61,7 +62,7 @@ function PanoramaStrip({ controller }: { controller: DirectorLabController }) {
   const panorama = controller.project.scene.panorama
   if (!panorama) return null
   return (
-    <div className={styles.panoramaEditor}>
+    <div className={inspector.panoramaEditor}>
       <PanoramaImage controller={controller} />
       <div className={styles.buttonRow}>
         <label>

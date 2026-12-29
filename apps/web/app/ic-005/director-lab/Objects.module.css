@@ -46,14 +46,19 @@
   background: transparent;
   padding: 5px;
 }
-.entry button[aria-pressed='true'] {
-  background: #205da2;
-  color: white;
+.objectList {
+  composes: assetList from './DirectorLab.module.css';
+  grid-row: 3;
+  max-height: 35dvh;
+  overflow: auto;
 }
-
-.properties {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
+.objectRow {
+  composes: assetRow from './DirectorLab.module.css';
+}
+.objectRow:has([aria-pressed='true']) {
+  background: var(--os-color-accent-soft);
+}
+.objectList .objectRow button[aria-pressed='true'] {
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
 }
