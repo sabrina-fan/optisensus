@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chromium, expect, type Browser } from '@playwright/test'
+import { chromium, expect, type Browser, type Page, type Request } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { startScriptPairingWebServices } from './support/cy-004-script-pairing-web-services.mts'
 import {
@@ -10,6 +10,8 @@ import {
   saveManuscriptAndChooseModel,
   uploadScriptsAndAssertAmbiguity,
   uploadVideosWithPartialFailure,
+  videoCard,
+  VIDEO_FILES,
 } from './support/cy-004-script-pairing-flow.mts'
 import {
   assertFinalBoard,
@@ -35,6 +37,7 @@ test(
         await openScriptPairing(page, services)
         await uploadVideosWithPartialFailure(page)
         await uploadScriptsAndAssertAmbiguity(page)
+        await checkPairingLayout(page)
         await chooseScriptsAndRename(page)
         await saveManuscriptAndChooseModel(page)
         await assertBoardBeforeDraft(services)
@@ -55,3 +58,41 @@ test(
     }
   },
 )
+
+async function checkPairingLayout(page: Page) {
+  const toggle = page.getByRole('button', { name: '文案与转写设置', exact: true })
+  const draft = videoCard(page, VIDEO_FILES.voice).getByTestId('pairing-manuscript-input')
+  const choice = videoCard(page, VIDEO_FILES.garden).getByTestId('pairing-choice-select')
+  const rename = page.getByTestId('pairing-rename-input').first()
+  const name = await rename.inputValue()
+  const value = await choice.inputValue()
+  const calls: string[] = []
+  const track = (request: Request) => {
+    if (request.url().includes('/api/')) calls.push(request.url())
+  }
+  page.on('request', track)
+  await draft.fill('待核对草稿')
+  await rename.fill('临时文案.md')
+  await choice.evaluate((el) => (el.dataset.instance = 'same'))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(rename).toBeFocused()
+  await rename.press('Escape')
+  await expect(toggle).toBeFocused()
+  await expect(rename).toBeHidden()
+  await expect(draft).toHaveValue('待核对草稿')
+  await page.setViewportSize({ width: 820, height: 960 })
+  await toggle.press('Space')
+  await expect(rename).toHaveValue('临时文案.md')
+  await rename.focus()
+  await page.setViewportSize({ width: 1440, height: 1100 })
+  await expect(toggle).toBeHidden()
+  await expect(rename).toBeFocused()
+  await expect(choice).toHaveAttribute('data-instance', 'same')
+  await expect(choice).toHaveValue(value)
+  await expect(draft).toHaveValue('待核对草稿')
+  await rename.fill(name)
+  await draft.fill('')
+  page.off('request', track)
+  assert.deepEqual(calls, [])
+}
