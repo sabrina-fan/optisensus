@@ -5,7 +5,9 @@ import type { MigrationLedger } from './ledger.ts'
 import { ownerNamespaceFor, type MigrationRequest } from './types.ts'
 import { digestJson } from './util.ts'
 
-export const REMOVABLE_TARGET_KINDS = new Set(['canvas_project', 'prompt', 'jm_library', 'personal_asset'])
+export const REMOVABLE_TARGET_KINDS = new Set(['canvas_project', 'prompt', 'personal_asset'])
+// 素材库只留创建证据，用于报告后改，不能执行迁移删除。
+const EVIDENCE_TARGET_KINDS = new Set([...REMOVABLE_TARGET_KINDS, 'jm_library'])
 
 export const RETAINED_TARGET_REASONS: Readonly<Record<string, readonly string[]>> = {
   cy_studio_import: ['CY_STUDIO_IMPORT_HAS_NO_DELETE', 'IMPORT_RECORD_RETAINED'],
@@ -208,7 +210,7 @@ export async function recordRollbackEvidence(input: {
   const { ledger, batchId, unit, result, request, deps } = input
   const seen = new Set<string>()
   for (const mapping of result.mappings) {
-    if (mapping.status !== 'created' || !REMOVABLE_TARGET_KINDS.has(mapping.targetKind)) continue
+    if (mapping.status !== 'created' || !EVIDENCE_TARGET_KINDS.has(mapping.targetKind)) continue
     const key = `${mapping.targetKind}:${mapping.targetId}`
     if (seen.has(key)) continue
     seen.add(key)

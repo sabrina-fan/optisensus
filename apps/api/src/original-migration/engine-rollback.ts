@@ -7,6 +7,7 @@ import {
   readTargetSnapshot,
   type TargetSnapshot,
 } from './engine-target-read.ts'
+import { jmLibraryRetention } from './jm-rollback.ts'
 import type { MigrationLedger } from './ledger.ts'
 import {
   ownerNamespaceFor,
@@ -141,20 +142,6 @@ async function standardDelete(input: {
     })
     return removed()
   }
-  if (targetKind === 'jm_library') {
-    if (deps.jm === undefined) return retained(['ROLLBACK_STORE_UNAVAILABLE'])
-    await deps.jm.deleteLibrary(
-      targetId,
-      {
-        workspaceId: request.scope.workspaceId,
-        ownerNamespace: ownerNamespaceFor(request.scope, 'jm'),
-        workbench: 'jm',
-      },
-      request.scope.userId,
-      deps.now?.() ?? new Date(),
-    )
-    return removed()
-  }
   return retained(['TARGET_POLICY_RETAINED'])
 }
 
@@ -188,8 +175,7 @@ async function evaluateRemovable(input: {
         deps,
       })
     }
-    if (snapshot.version === null && mapping.targetKind !== 'jm_library')
-      return retained(['ROLLBACK_VERSION_MISSING'])
+    if (snapshot.version === null) return retained(['ROLLBACK_VERSION_MISSING'])
     return await standardDelete({
       targetKind: mapping.targetKind,
       targetId: mapping.targetId,
@@ -298,6 +284,7 @@ function expectedHoldsAfter(input: {
 }
 
 async function rollbackTarget(input: {
+  libraryReasons: ReturnType<typeof jmLibraryRetention>
   mapping: StoredMapping
   request: MigrationRequest
   deps: MigrationDeps
@@ -309,7 +296,10 @@ async function rollbackTarget(input: {
   if (prior !== null) {
     return { status: prior.status, reasonCodes: prior.reasonCodes, releasedPersonalHolds: 0 }
   }
-  const result = await evaluateRemovable({ mapping, request, deps, ledger, batchId })
+  const result =
+    mapping.targetKind === 'jm_library'
+      ? retained(await input.libraryReasons(mapping.targetId))
+      : await evaluateRemovable({ mapping, request, deps, ledger, batchId })
   ledger.recordRollbackResult({
     batchId,
     targetKind: mapping.targetKind,
@@ -321,6 +311,7 @@ async function rollbackTarget(input: {
 }
 
 async function rollbackTargets(input: {
+  libraryReasons: ReturnType<typeof jmLibraryRetention>
   ledger: MigrationLedger
   batchId: string
   request: MigrationRequest
@@ -338,7 +329,14 @@ async function rollbackTargets(input: {
   let releasedPersonalHolds = 0
   const targets: MigrationRollbackTarget[] = []
   for (const { mapping, sourceKeys } of unique.values()) {
-    const result = await rollbackTarget({ mapping, request, deps, ledger, batchId })
+    const result = await rollbackTarget({
+      mapping,
+      request,
+      deps,
+      ledger,
+      batchId,
+      libraryReasons: input.libraryReasons,
+    })
     releasedPersonalHolds += result.releasedPersonalHolds
     if (result.status === 'removed') removedCount += 1
     else retainedCount += 1
@@ -358,7 +356,8 @@ export async function rollbackBatch(input: {
   const unique = uniqueCreated(allMappings)
   const hasPersonalAssetMappings = allMappings.some((mapping) => mapping.targetKind === 'personal_asset')
   const holdsBefore = deps.platform.batchHoldCount(batchId)
-  const result = await rollbackTargets({ ledger, batchId, request, deps, unique })
+  const libraryReasons = jmLibraryRetention(input, allMappings)
+  const result = await rollbackTargets({ ledger, batchId, request, deps, unique, libraryReasons })
   const removedCount = result.removed
   const retainedCount = result.retained
   const releasedPersonalHolds = result.releasedPersonalHolds
