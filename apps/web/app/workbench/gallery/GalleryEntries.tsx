@@ -3,6 +3,7 @@
 import { TechnicalDetails } from '@optisensus/ui'
 import { AssetBrowser, CopyValue } from '../asset-browser/index.ts'
 import css from './styles.module.css'
+import parts from '../CatalogParts.module.css'
 import { useMemo, useState } from 'react'
 import {
   AUTHORIZATION_LABELS,
@@ -28,29 +29,29 @@ function EntryCard({ entry }: { entry: GalleryEntryView }) {
       data-cover-source={entry.coverSource}
       data-preview-source={entry.previewSource ?? ''}
     >
-      <p className="gallery-meta">
+      <p className={css.meta}>
         {LIBRARY_LABELS[entry.library]} · {galleryKindLabel(entry.kind)} · {entry.family}
       </p>
-      <div className="gallery-media-row">
-        <span className="gallery-media-chip" data-testid="gallery-cover-label">
+      <div className={css.mediaRow}>
+        <span className={css.mediaChip} data-testid="gallery-cover-label">
           封面 · {entry.cover.label}
         </span>
-        <span className="gallery-media-chip" data-testid="gallery-preview-label">
+        <span className={css.mediaChip} data-testid="gallery-preview-label">
           样片 · {entry.preview?.label ?? '无可用样片'}
         </span>
       </div>
       <p
-        className="gallery-entry-state"
+        className={css.entryState}
         data-testid="gallery-entry-state"
         data-reference-allowed={String(entry.referenceAllowed)}
       >
         {entryCardState(entry)}
       </p>
-      <p className="gallery-auth-line" data-testid="gallery-entry-auth">
+      <p className={css.authLine} data-testid="gallery-entry-auth">
         {AUTHORIZATION_LABELS[entry.authorization.status]} · {entry.authorization.scope} ·{' '}
         {entry.authorization.licenseId ?? '无授权编号'} · {formatExpiry(entry.authorization.expiresAt)}
       </p>
-      {entry.note && <p className="gallery-note">{entry.note}</p>}
+      {entry.note && <p className={css.note}>{entry.note}</p>}
       <TechnicalDetails summary="条目编号">
         <CopyValue label="条目编号" value={entry.entryId} />
       </TechnicalDetails>
@@ -85,8 +86,8 @@ function EntriesFilters({
   libraries: readonly GalleryLibrary[]
 }) {
   return (
-    <div className="gallery-filter-bar">
-      <label className="gallery-field">
+    <div className={css.filterBar}>
+      <label className={parts.field}>
         <span>筛选模式</span>
         <select
           className="os-input"
@@ -99,7 +100,7 @@ function EntriesFilters({
           <option value="style">可绑定风格</option>
         </select>
       </label>
-      <label className="gallery-field">
+      <label className={parts.field}>
         <span>来源库</span>
         <select
           className="os-input"
@@ -138,13 +139,11 @@ export function GalleryEntries({
     )
     .map((entry) => ({ id: entry.entryId, title: entry.name, entry }))
   return (
-    <section className="gallery-section" data-testid="gallery-entries-section">
-      <div className="gallery-section-head">
+    <section className={css.section} data-testid="gallery-entries-section">
+      <div className={parts.sectionHead}>
         <div>
           <h3>图鉴条目与样片来源</h3>
-          <p className="gallery-hint">
-            示意封面、旧版近似与本地演示样片不可作为参考片；授权有效才可绑定风格。
-          </p>
+          <p className={parts.hint}>示意封面、旧版近似与本地演示样片不可作为参考片；授权有效才可绑定风格。</p>
         </div>
         <span className="count-badge" data-testid="gallery-entry-count">
           {visible.length} 条

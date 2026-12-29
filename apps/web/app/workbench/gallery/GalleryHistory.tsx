@@ -1,5 +1,7 @@
 'use client'
 
+import css from './styles.module.css'
+import parts from '../CatalogParts.module.css'
 import {
   AUTHORIZATION_LABELS,
   clipCardState,
@@ -22,21 +24,21 @@ function ClipCard({
   const disabled = !canWrite || busyKey !== undefined
   return (
     <li
-      className="gallery-clip-card"
+      className={css.clipCard}
       data-testid="gallery-clip"
       data-clip-id={clip.clipId}
       data-status={clip.status}
       data-reference-allowed={String(clip.referenceAllowed)}
       data-project-id={clip.projectId}
     >
-      <div className="gallery-card-head">
-        <strong className="gallery-card-title">{clip.title}</strong>
-        <span className="gallery-version-chip">版本 {clip.version}</span>
+      <div className={parts.cardHead}>
+        <strong className={parts.cardTitle}>{clip.title}</strong>
+        <span className={parts.versionChip}>版本 {clip.version}</span>
       </div>
-      <p className="gallery-entry-state" data-testid="gallery-clip-state">
+      <p className={css.entryState} data-testid="gallery-clip-state">
         {clipCardState(clip)}
       </p>
-      <p className="gallery-auth-line" data-testid="gallery-clip-auth">
+      <p className={css.authLine} data-testid="gallery-clip-auth">
         {AUTHORIZATION_LABELS[clip.authorization.status]} · {clip.authorization.scope} ·{' '}
         {clip.authorization.licenseId ?? '无授权编号'} · {formatExpiry(clip.authorization.expiresAt)}
       </p>
@@ -73,22 +75,22 @@ export function GalleryHistory({
   onChange: (clipId: string, action: 'delete' | 'restore') => Promise<void>
 }) {
   return (
-    <section className="gallery-section" data-testid="gallery-history-section">
-      <div className="gallery-section-head">
+    <section className={css.section} data-testid="gallery-history-section">
+      <div className={parts.sectionHead}>
         <div>
           <h3>历史成片参考</h3>
-          <p className="gallery-hint">删除历史成片后新任务不可引用，既有任务仍保留；恢复后可重新绑定。</p>
+          <p className={parts.hint}>删除历史成片后新任务不可引用，既有任务仍保留；恢复后可重新绑定。</p>
         </div>
         <span className="count-badge" data-testid="gallery-clip-count">
           {clips.length} 条历史成片
         </span>
       </div>
       {clips.length === 0 ? (
-        <p className="gallery-empty" data-testid="gallery-clips-empty">
+        <p className={parts.empty} data-testid="gallery-clips-empty">
           当前项目暂无历史成片记录。
         </p>
       ) : (
-        <ul className="gallery-card-list" data-testid="gallery-clip-list">
+        <ul className={parts.cardList} data-testid="gallery-clip-list">
           {clips.map((clip) => (
             <ClipCard
               key={clip.clipId}

@@ -1,0 +1,141 @@
+.notice {
+  composes: notice from './ArchiveParts.module.css';
+}
+
+.hint {
+  margin: 0;
+  color: var(--os-color-text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.readonly {
+  margin: 12px 0 0;
+  padding: 9px 11px;
+  border: 1px solid var(--os-color-warning-border);
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-warning-bg);
+  color: var(--os-color-warning);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.sectionHead h3 {
+  margin: 0 0 4px;
+  font-size: 15.5px;
+}
+
+.field {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--os-color-text-muted);
+}
+
+.field :global(.os-input) {
+  min-width: 0;
+  width: 100%;
+}
+
+.field :global(.os-input):focus,
+.field :global(.os-input):focus-within {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 1px;
+}
+
+.cardList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.cardTitle {
+  min-width: 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.code {
+  padding: 2px 6px;
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-surface-muted);
+  color: var(--os-color-text);
+  font-family: var(--os-font-mono);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.meta,
+.note {
+  margin: 0;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.versionChip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--os-color-border);
+  border-radius: 999px;
+  background: var(--os-color-surface-muted);
+  color: var(--os-color-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.versionChip {
+  border-color: var(--os-color-accent-border);
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.empty {
+  margin: 10px 0 0;
+  padding: 14px;
+  border: 1px dashed var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .formActions :global(.os-button),
+  .cardList :global(.os-button) {
+    width: 100%;
+  }
+}

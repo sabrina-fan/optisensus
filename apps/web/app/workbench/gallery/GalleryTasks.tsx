@@ -1,5 +1,7 @@
 'use client'
 
+import css from './styles.module.css'
+import parts from '../CatalogParts.module.css'
 import type {
   GalleryClipView,
   GalleryEntryView,
@@ -33,11 +35,11 @@ export function GalleryTasks({
   onOpen: (taskId: string) => Promise<void>
 }) {
   return (
-    <section className="gallery-section" data-testid="gallery-tasks-section">
-      <div className="gallery-section-head">
+    <section className={css.section} data-testid="gallery-tasks-section">
+      <div className={parts.sectionHead}>
         <div>
           <h3>同批风格任务</h3>
-          <p className="gallery-hint">同一批可分别绑定图鉴参考、图鉴风格或历史成片，并逐条回读。</p>
+          <p className={parts.hint}>同一批可分别绑定图鉴参考、图鉴风格或历史成片，并逐条回读。</p>
         </div>
       </div>
       <GalleryTaskForm
