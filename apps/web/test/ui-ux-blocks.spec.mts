@@ -31,6 +31,7 @@ async function resize(page: Page, field: Locator, action: Locator) {
       animations: 'disabled',
     })
     await expect(field).toHaveValue(draft)
+    await assertPageHealthy(page, '工作区' + width, colorScheme)
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     if (width === 1440) await expect.soft(field).toBeInViewport({ ratio: 1, timeout: 300 })
     await expect.soft(action).toBeInViewport({ ratio: 1, timeout: 300 })
@@ -180,3 +181,36 @@ async function* screenSizes(page: Page) {
     }
   }
 }
+test('项目视频只滑到声明时长，切到底部不重挂或发请求', async ({ page }) => {
+  const s = await setupVideoRuntime()
+  try {
+    await loginOwner(page, s)
+    await selectModel(page, IC008_MODELS.full)
+    await fillPrompt(page, '保留镜头')
+    const slider = page.getByRole('slider', { name: '时长档位' })
+    await slider.press('ArrowRight', { timeout: 3000 })
+    const duration = page.getByTestId('video-param-duration')
+    await expect(duration).toHaveValue('10')
+    await duration.selectOption('6')
+    await expect(slider).toHaveAttribute('aria-valuetext', '6 秒')
+    const prompt = page.getByTestId('video-param-prompt')
+    const node = await prompt.elementHandle()
+    const requests: string[] = []
+    page.on('request', (r) => requests.push(r.url()))
+    const bottom = page.getByRole('button', { name: '底部', exact: true })
+    await bottom.tap()
+    await expect(bottom).toHaveAttribute('aria-pressed', 'true')
+    expect((await prompt.boundingBox())!.y).toBeGreaterThan(
+      (await page.getByTestId('video-task-panel').boundingBox())!.y,
+    )
+    await page.screenshot({ path: test.info().outputPath('bottom.png'), fullPage: true })
+    await inspectWidths(page, '底部布局')
+    await page.getByRole('button', { name: '侧边', exact: true }).press('Enter')
+    expect(await node!.evaluate((el) => el.isConnected)).toBe(true)
+    await expect(prompt).toHaveValue('保留镜头')
+    expect(requests).toEqual([])
+    expect(s.services.blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})

@@ -257,3 +257,13 @@ test('IC-008 一次选择项目素材，保留参考角色和分项计数，不�
   await expect(quick).toBeDisabled()
   expect([...checks, ...quotes, ...posts, ...blocked]).toEqual([])
 })
+
+test('IC-008 模型选择与画面比例用可读名称，配置标识按需查看', async ({ page }) => {
+  const { blocked } = await setup(page)
+  await expect(page.getByTestId('video-model-select').locator('option:checked')).toHaveText('合成视频 · 可用')
+  await expect(page.getByTestId('video-aspect-ratio').locator('option:checked')).toHaveText('自适应')
+  const info = page.getByTestId('video-model-info')
+  await info.locator('summary').press('Enter')
+  await expect(info).toContainText('new-video')
+  expect(blocked).toEqual([])
+})

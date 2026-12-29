@@ -45,9 +45,9 @@ function TaskStatusLine({ task }: { task: VideoTaskRecord }) {
       </span>
       <span>{task.profileDisplayName}</span>
       <span>
-        {task.request.kind} · {task.request.count} 个
-        {task.request.resolution && ' · ' + task.request.resolution}
-        {task.request.aspectRatio ? ` · ${task.request.aspectRatio}` : ''}
+        视频 · {task.request.count} 个{task.request.resolution && ' · ' + task.request.resolution}
+        {task.request.aspectRatio &&
+          ' · ' + (task.request.aspectRatio === 'adaptive' ? '自适应' : task.request.aspectRatio)}
       </span>
       {task.request.references && task.request.references.length > 0 ? (
         <span>
@@ -75,30 +75,38 @@ function TaskFee({ task }: { task: VideoTaskRecord }) {
   )
 }
 
+function smallCharge(task: VideoTaskRecord) {
+  const gross = task.fee?.gross
+  return task.invocation?.usage && gross != null && gross < 10000 ? gross : null
+}
 function TaskInvocationDetails({ task }: { task: VideoTaskRecord }) {
   const invocation = task.invocation
-  if (invocation === null) return null
+  if (invocation === null)
+    return (
+      <details className={styles.taskDetail}>
+        <summary>请求详情</summary>
+        {task.request.kind} · {task.request.aspectRatio}
+      </details>
+    )
   const usage = invocation.usage
+  const gross = smallCharge(task)
   return (
-    <div className={styles.taskDetailLines}>
+    <div className={styles.taskDetailLines} data-testid="video-task-usage">
       <details className={styles.taskDetail}>
         <summary>调用详情</summary>
         <p data-testid="video-task-invocation">
           调用 <code>{invocation.invocationId}</code> · 状态 {invocation.status} · 模型配置 v
-          {invocation.configVersion}
+          {invocation.configVersion} · {task.request.kind} · {task.request.aspectRatio}
         </p>
+        {usage && (
+          <p>
+            用量：输入 {usage.inputTokens ?? '—'} / 输出 {usage.outputTokens ?? '—'} / 合计{' '}
+            {usage.totalTokens ?? '—'} tokens
+          </p>
+        )}
       </details>
-      {usage ? (
-        <div className={styles.taskDetail} data-testid="video-task-usage">
-          用量：输入 {usage.inputTokens ?? '—'} / 输出 {usage.outputTokens ?? '—'} / 合计{' '}
-          {usage.totalTokens ?? '—'} tokens
-          {task.fee?.gross != null && task.fee.gross < 10000 && <> · 实扣 {task.fee.gross} 微元</>}
-        </div>
-      ) : (
-        <p className={styles.taskDetail} data-testid="video-task-usage">
-          用量：等待完成后结算
-        </p>
-      )}
+      {!usage && <p className={styles.taskDetail}>用量：等待完成后结算</p>}
+      {gross != null && <span>实扣 {gross} 微元</span>}
     </div>
   )
 }
@@ -106,9 +114,13 @@ function TaskInvocationDetails({ task }: { task: VideoTaskRecord }) {
 function TaskErrorBlock({ task }: { task: VideoTaskRecord }) {
   if (task.error === null) return null
   return (
-    <p className={styles.taskError} data-testid="video-task-error">
-      <code>{task.error.code}</code> · {task.error.message}
-    </p>
+    <div className={styles.taskError} data-testid="video-task-error">
+      {task.error.message}
+      <details>
+        <summary>错误代码</summary>
+        <code>{task.error.code}</code>
+      </details>
+    </div>
   )
 }
 

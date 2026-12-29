@@ -1,6 +1,6 @@
 'use client'
 import { WorkspaceColumns } from '../../../../blocks/WorkspaceBlocks.tsx'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { VideoOrderHistory } from '../../../../../../lib/VideoOrderHistory.tsx'
 
 import type { VideoNotice } from '../../../../../../lib/video-generation-types.ts'
@@ -65,6 +65,43 @@ function VideoEditor({ state, canWrite }: { state: VideoWorkspaceController; can
   )
 }
 
+type Layout = 'side' | 'bottom'
+const layoutKey = 'optisensus:project-video:layout'
+function LayoutPicker({ layout, change }: { layout: Layout; change: (layout: Layout) => void }) {
+  return (
+    <div className={styles.layout} role="group" aria-label="生成参数位置">
+      {(['side', 'bottom'] as const).map((value) => (
+        <button
+          type="button"
+          key={value}
+          aria-pressed={layout === value}
+          onClick={() => {
+            change(value)
+            try {
+              localStorage.setItem(layoutKey, value)
+            } catch {
+              /* 存储受限时仅在当前页切换。 */
+            }
+          }}
+        >
+          {value === 'side' ? '侧边' : '底部'}
+        </button>
+      ))}
+    </div>
+  )
+}
+function useLayout() {
+  const [layout, change] = useState<Layout>('side')
+  useLayoutEffect(() => {
+    try {
+      if (localStorage.getItem(layoutKey) === 'bottom') change('bottom')
+    } catch {
+      /* 默认侧边 */
+    }
+  }, [])
+  return { layout, change }
+}
+
 type WorkspaceProps = {
   workspaceId: string
   projectId: string
@@ -72,6 +109,7 @@ type WorkspaceProps = {
   workbench: 'ic' | 'cy'
 }
 export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: WorkspaceProps) {
+  const picker = useLayout()
   const state = useVideoWorkspace(workspaceId, projectId, canWrite, workbench)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const playback = useRef<HTMLButtonElement | null>(null)
@@ -83,12 +121,14 @@ export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: 
   return (
     <div
       className={styles.page}
+      data-layout={picker.layout}
       data-testid="video-workspace"
       onClickCapture={(event) => {
         const button = event.target instanceof Element ? event.target.closest('button') : null
         trigger.current = button
       }}
     >
+      <LayoutPicker {...picker} />
       <WorkspaceColumns tools={<VideoEditor state={state} canWrite={canWrite} />}>
         <div className={styles.results} id="video-results" tabIndex={-1}>
           <NoticeBar notice={state.formErrors.includes(state.notice?.text ?? '') ? null : state.notice} />
