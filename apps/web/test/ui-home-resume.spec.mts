@@ -1,3 +1,4 @@
+import { checkHomeScreens } from './support/ui-home-screens.mts'
 import { checkDeletedCanvasReturn, checkLegacyProjectReturn } from './support/ui-home-return.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
@@ -55,20 +56,14 @@ test('UI-UX-ALL 三宽双主题作品封面优先，调整布局不重复读取�
   await expect(home.getByText('加载预览')).toHaveCount(0)
   const project = home.getByTestId('project-list').first().getByRole('link').first()
   const canvas = home.getByRole('link', { name: '海岸影像合成画布' })
-  for (const width of [1440, 820, 390]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
-      await page.screenshot({ path: '../../.cache/ux-home-1229/home-' + width + '-' + colorScheme + '.png' })
-      await expect.soft(project).toBeInViewport({ ratio: 0.5 })
-      expect.soft((await project.boundingBox())!.width).toBeGreaterThan(140)
-      expect.soft((await project.boundingBox())!.height).toBeLessThan(95)
-      const box = (await canvas.boundingBox())!
-      expect.soft(box.height).toBeGreaterThanOrEqual(44)
-      if (width === 390) expect.soft(box.y).toBeLessThan(415)
-    }
-  }
+  await checkHomeScreens(page, 'home', async (width) => {
+    await expect.soft(project).toBeInViewport({ ratio: 0.5 })
+    expect.soft((await project.boundingBox())!.width).toBeGreaterThan(140)
+    expect.soft((await project.boundingBox())!.height).toBeLessThan(95)
+    const box = (await canvas.boundingBox())!
+    expect.soft(box.height).toBeGreaterThanOrEqual(44)
+    if (width === 390) expect.soft(box.y).toBeLessThan(415)
+  })
   expect(calls.filter((call) => call.endsWith('/canvases'))).toEqual([
     'GET /api/ic/canvas/' + data.workspaces.multi + '/canvases',
   ])

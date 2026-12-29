@@ -1,5 +1,6 @@
 'use client'
 
+import { CanvasLayoutPreview } from './CanvasLayoutPreview.tsx'
 import { useRecentCanvases } from './useRecentCanvases.ts'
 import styles from './RecentCanvases.module.css'
 
@@ -24,28 +25,15 @@ function CanvasLinks({ workspaceId }: { workspaceId: string }) {
       )}
       {Array.isArray(recent) && recent.length === 0 && <span>暂无画布</span>}
       {Array.isArray(recent) &&
-        recent.slice(0, 3).map(({ id, name }) => (
+        recent.slice(0, 3).map((canvas) => (
           <a
+            className={canvas.layout ? styles.layout : undefined}
             data-resume-project
-            key={id}
-            href={'/ic-001/canvas?' + new URLSearchParams({ workspaceId, canvasId: id })}
+            key={canvas.id}
+            href={'/ic-001/canvas?' + new URLSearchParams({ workspaceId, canvasId: canvas.id })}
           >
-            <svg
-              aria-hidden="true"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-            >
-              <rect x="3" y="3" width="18" height="18" rx="4" />
-              <path d="M8 8h4v4h4M8 16h4v-4" />
-              <circle cx="8" cy="8" r="1" />
-              <circle cx="8" cy="16" r="1" />
-              <circle cx="16" cy="12" r="1" />
-            </svg>
-            <span>{name}</span>
+            {canvas.layout ? <CanvasLayoutPreview canvas={canvas} /> : <BlankCanvas />}
+            <span>{canvas.name}</span>
             <span aria-hidden="true">↗</span>
           </a>
         ))}
@@ -55,4 +43,21 @@ function CanvasLinks({ workspaceId }: { workspaceId: string }) {
 
 export function RecentCanvases({ workspaceId }: { workspaceId: string }) {
   return workspaceId ? <CanvasLinks key={workspaceId} workspaceId={workspaceId} /> : null
+}
+
+function BlankCanvas() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="4" />
+      <path d="M7 16h10M7 12h6" />
+    </svg>
+  )
 }

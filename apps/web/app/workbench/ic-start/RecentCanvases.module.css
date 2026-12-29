@@ -1,24 +1,32 @@
-.recent,
-.recent a {
+.recent {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 13px;
-}
-.recent {
   flex-wrap: wrap;
-  column-gap: 18px;
+  gap: 8px 16px;
+  font-size: 13px;
   color: var(--os-color-text-muted);
 }
 .recent strong {
   color: var(--os-color-text);
 }
+.recent:has(a) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+.recent:has(a) strong {
+  grid-column: 1/-1;
+  font-size: 17px;
+  font-weight: 600;
+}
 .recent a {
+  display: flex;
+  align-items: center;
+  min-width: 0;
   min-height: 48px;
+  gap: 10px;
   font-size: 16px;
   font-weight: 600;
-  gap: 10px;
   text-decoration: none;
   color: var(--os-color-accent);
   overflow-wrap: anywhere;
@@ -27,15 +35,29 @@
 .recent a:hover {
   text-decoration: underline;
 }
-
 .recent a svg {
   flex: none;
 }
-.recent a span:last-child {
-  margin-left: auto;
+.recent .layout svg {
+  inline-size: min(46%, 160px);
 }
-@media (max-width: 600px) {
-  .recent a {
-    width: 100%;
+.recent a:only-of-type {
+  grid-column: 1/-1;
+}
+@container (width < 850px) {
+  .recent:has(a) {
+    column-gap: 10px;
+  }
+  .recent:has(.layout) a {
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 14px;
+    gap: 6px;
+  }
+  .recent .layout svg {
+    inline-size: min(100%, 180px);
+  }
+  .recent a span:last-child {
+    display: none;
   }
 }
