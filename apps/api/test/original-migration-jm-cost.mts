@@ -121,9 +121,21 @@ test('跨批、切号、换空间或命名域拒绝，摘要损坏可从原件�
     ] as const) {
       await writeFile(join(paths.artifactsDir, storage, key.slice(0, 2), key), '{}')
       await assert.rejects(read(report), error)
+      const damaged = await f.run('verify')
+      assert.equal(
+        damaged.checks.some((c) => c.status === 'failed'),
+        true,
+        `verify must reject the corrupted ${storage} archive`,
+      )
       const restored = await f.run('apply')
       assert.deepEqual(costs(restored), costs(report))
       assert.equal((await read(restored)).spent.state, 'zero')
+      const checked = await f.run('verify')
+      assert.equal(
+        checked.checks.some((c) => c.status === 'failed'),
+        false,
+      )
+      assert.equal(checked.checks.find((c) => c.id === 'jm_history_cost')?.actual, 1)
     }
   } finally {
     await f.close()

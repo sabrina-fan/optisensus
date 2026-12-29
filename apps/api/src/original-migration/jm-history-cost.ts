@@ -164,6 +164,42 @@ export async function readJmHistoryCost(
   return detail
 }
 
+export async function verifyJmHistoryCosts(
+  store: ArtifactStore,
+  scope: MigrationScope,
+  report: MigrationReport,
+): Promise<MigrationReport> {
+  const targets = report.units.flatMap((unit) => unit.targets.filter((item) => item.kind === kind))
+  const expected = report.units.reduce(
+    (sum, { metrics }) => sum + (metrics.history_cost_task ?? 0) + (metrics.history_cost_archive ?? 0),
+    0,
+  )
+  if (expected === 0 && targets.length === 0) return report
+  const sources = new Set<string>()
+  for (const item of targets) {
+    try {
+      const row = await readJmHistoryCost(store, scope, report, item.id)
+      sources.add(row.sourceKey)
+    } catch {
+      // A failed read counts against completeness. Never copy private fields or paths into the report.
+    }
+  }
+  const passed = sources.size === expected && targets.length === expected
+  return {
+    ...report,
+    checks: [
+      ...report.checks,
+      {
+        id: kind,
+        status: passed ? 'passed' : 'failed',
+        expected,
+        actual: sources.size,
+        detail: 'JM historical costs verified against the original source and authorized batch',
+      },
+    ],
+  }
+}
+
 export async function withJmHistoryCost(
   context: AdapterContext,
   apply: (context: AdapterContext) => Promise<AdapterResult>,

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { verifyJmHistoryCosts } from './jm-history-cost.ts'
 import type { Adapter, AdapterContext, AdapterResult, MigrationDeps } from './adapter-types.ts'
 import { mappingReport, personalAssetHolderId } from './adapter-types.ts'
 import { manifestFile, preservedResult, rejectedResult, safeErrorCode } from './adapter-util.ts'
@@ -1433,7 +1434,8 @@ export async function runOriginalMigration(
       })
     }
     if (command === 'verify') {
-      const report = await buildReport({ ledger, artifacts, batch, command, request, deps })
+      const base = await buildReport({ ledger, artifacts, batch, command, request, deps })
+      const report = await verifyJmHistoryCosts(artifacts, request.scope, base)
       const failed = report.checks.some((check) => check.status === 'failed') || report.failures.length > 0
       if (batch.status !== 'rolled_back') ledger.setBatchStatus(batch.id, failed ? 'partial' : 'verified')
       return report
