@@ -9,7 +9,7 @@ import {
   type NarrationForm,
 } from '../../../../../../lib/narration-form.ts'
 import { LibraryFields } from './NarrationLibraryFields.tsx'
-import type { BudgetView } from '../../../../../../lib/narration-spending.ts'
+import type { JmTaskBudget } from '../../../../../../lib/narration-budget-types.ts'
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
 import type {
   JmLibrary,
@@ -43,7 +43,9 @@ import { StoryboardPreview } from './StoryboardPreview.tsx'
 type FieldChange = (field: keyof NarrationForm, value: string) => void
 
 function budgetLabel({ currentTask, form }: NarrationEditorProps) {
-  return 'API 预算 ' + (currentTask ? yuan(currentTask.budget_cny) : (form.budgetCny ?? '100') + ' 元')
+  if (currentTask) return 'API 预算 ' + yuan(currentTask.budget_cny)
+  const amount = form.budgetCny.trim()
+  return amount ? 'API 预算 ' + amount + ' 元' : 'API 预算待填写'
 }
 
 function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
@@ -122,7 +124,7 @@ type NarrationEditorProps = {
   onSavePrompts: () => void
   onUploadFirstSegment: (file: File) => void
   onExtractTailFrame: () => void
-  budget: BudgetView | null
+  budget: JmTaskBudget | null
   budgetCapDraft: BudgetFields
   budgetLoading: boolean
   budgetConflict: (() => void) | null

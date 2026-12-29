@@ -56,7 +56,6 @@ function applyBudgetTask(core: ReturnType<typeof useEditorCore>, task: JmTask | 
   core.setForm((form) => ({
     ...form,
     budgetCny: form.budgetCny === before.budgetCny ? saved.budgetCny : form.budgetCny,
-    budget: form.budget === before.budget ? saved.budget : form.budget,
     creditBudget: form.creditBudget === before.creditBudget ? saved.creditBudget : form.creditBudget,
   }))
 }

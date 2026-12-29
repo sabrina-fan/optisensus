@@ -4,12 +4,12 @@ import { yuan } from '../../../../../../lib/jm-cny.ts'
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
-import type { BudgetView } from '../../../../../../lib/narration-spending.ts'
+import type { JmTaskBudget } from '../../../../../../lib/narration-budget-types.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import { modelStatusText } from '../../../../../../lib/narration-format.ts'
 import type { NarrationGenerationState } from './use-narration-generation.ts'
 
-type Pricing = { budget: BudgetView | null; reason: string | null }
+type Pricing = { budget: JmTaskBudget | null; reason: string | null }
 const PricingContext = createContext<Pricing>({ budget: null, reason: '等待核对授权' })
 
 function useExpired(expiresAt: string | null) {
@@ -51,7 +51,7 @@ export function GenerationPricing({
   children,
 }: {
   task: JmTask | null
-  budget: BudgetView | null
+  budget: JmTaskBudget | null
   models: readonly ModelCapability[]
   profile: string
   children: ReactNode
@@ -67,7 +67,7 @@ function sameVersion(generation: NarrationGenerationState, task: JmTask) {
   return generation.data?.taskId === task.id && generation.data.taskVersion === task.version
 }
 
-function priceIssue(budget: BudgetView | null, generation: NarrationGenerationState, task: JmTask) {
+function priceIssue(budget: JmTaskBudget | null, generation: NarrationGenerationState, task: JmTask) {
   if (generation.loading || generation.error) return '等待核对生成回执，请刷新生成状态。'
   if (!sameVersion(generation, task)) return '任务版本已变化，请重新打开任务。'
   if (!budget) return '尚未取得当前版本报价，请刷新费用估算。'
@@ -122,7 +122,7 @@ export function CostSummary({ task }: { task: JmTask | null }) {
   )
 }
 
-export function useAuthorizedBudget(budget: BudgetView | null) {
+export function useAuthorizedBudget(budget: JmTaskBudget | null) {
   const { reason } = useContext(PricingContext)
   // 保留历史预留与对账事实，当前授权失效后不能继续展示或使用本次报价。
   if (!budget || !reason) return budget
@@ -135,7 +135,7 @@ export function useAuthorizedBudget(budget: BudgetView | null) {
   }
 }
 
-function cnyPrice(budget: BudgetView, row: BudgetView['rows'][number]) {
+function cnyPrice(budget: JmTaskBudget, row: JmTaskBudget['rows'][number]) {
   const block = cnyIssue(budget, row)
   return {
     ...(row.price_source && typeof row.price_version === 'string' ? { priceVersion: row.price_version } : {}),

@@ -12,7 +12,7 @@ type Props = {
 }
 
 function CapInput({ budgetCapDraft, disabled, onDraftChange }: Props) {
-  const value = budgetCapDraft.budgetCny ?? ''
+  const value = budgetCapDraft.budgetCny
   const parsed = parseYuan(value)
   const error = parsed.ok ? null : parsed.message
   const id = 'jm-budgetCny-cap-error'

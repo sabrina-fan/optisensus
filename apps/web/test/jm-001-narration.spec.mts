@@ -128,3 +128,45 @@ test('旧账户缺币种时不标人民币，金额与计数单位隔离', async
   expect(blocked).toEqual([])
   expect(writes).toEqual([])
 })
+
+test('标签页恢复旧稿文案，缺币种时不填默认金额、不提交任务', async ({ page }) => {
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked)
+  await loginNarration(page, services)
+  const home =
+    services.webBase +
+    '/workbench/jm?workspaceId=' +
+    services.workspaceId +
+    '&projectId=' +
+    services.projectId
+  await page.goto(home)
+  const script = page.getByTestId('narration-task-script')
+  await script.fill('旧标签页暂存的文案')
+  await page.getByTestId('narration-task-name').fill('旧稿')
+  page.on('dialog', (d) => d.accept())
+  await page.goto(services.webBase + '/workbench')
+  await page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((k) => k.startsWith('jm-new:') && k.endsWith(':picker'))
+    if (!key) throw new Error('没有新稿')
+    const saved = JSON.parse(sessionStorage.getItem(key)!) as { active: { form: Record<string, unknown> } }
+    delete saved.active.form.budgetCny
+    saved.active.form.budget = '731'
+    sessionStorage.setItem(key, JSON.stringify(saved))
+  })
+  const writes: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/jm/tasks')) writes.push(r.url())
+  })
+  await page.goto(home)
+  await expect(script).toHaveValue('旧标签页暂存的文案')
+  await expect(page.getByRole('button', { name: /^API 预算 (100|731) 元$/u })).toHaveCount(0)
+  await expect(page.getByTestId('narration-task-budget')).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'API 预算待填写', exact: true })).toBeVisible()
+  await page.getByTestId('narration-task-save').click()
+  await expect(page.getByTestId('narration-form-error')).toHaveText(
+    '人民币预算须大于 0，最多 6 位小数，且不超过 9007199254.740991 元',
+  )
+  await page.screenshot({ path: test.info().outputPath('legacy-draft.png'), animations: 'disabled' })
+  expect(writes).toEqual([])
+  expect(blocked).toEqual([])
+})
