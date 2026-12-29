@@ -1,0 +1,189 @@
+.entry,
+.dialog header,
+.dialog footer,
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.entry {
+  margin-bottom: 16px;
+  justify-content: flex-end;
+  font-size: 14px;
+}
+.dialog p,
+.dialog footer span,
+.catalog h3 {
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.entry strong {
+  margin-right: auto;
+}
+.tabs button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tabs + .tabs {
+  margin-top: 8px;
+}
+.dialog {
+  box-sizing: border-box;
+  width: min(1060px, 96vw);
+  max-height: 94dvh;
+  border-radius: 14px;
+  padding: 0;
+  background: var(--os-color-surface-raised);
+  color: var(--os-color-text);
+  border: 1px solid var(--os-color-border);
+  font-size: 14px;
+  overscroll-behavior: contain;
+}
+.dialog::backdrop {
+  background: rgb(20 15 10 / 52%);
+}
+.dialog header,
+.dialog footer {
+  justify-content: space-between;
+}
+.dialog header {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--os-color-border);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--os-color-surface-raised);
+}
+.dialog footer {
+  padding-top: 16px;
+}
+.dialog h2,
+.dialog h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.dialog p {
+  margin: 6px 0 12px;
+}
+.grid,
+.columns {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+.columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.catalog {
+  background: var(--os-color-surface-muted);
+  padding: 16px;
+}
+.catalog h3 {
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.catalog section {
+  margin-bottom: 14px;
+}
+.catalog section button,
+.tabs button {
+  border: 1px solid transparent;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.catalog section button {
+  width: 100%;
+}
+.tabs {
+  gap: 4px;
+}
+.tabs button {
+  border-color: var(--os-color-border);
+}
+.dialog button[aria-pressed]:hover,
+.dialog button[aria-pressed='true'] {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  border-color: var(--os-color-accent);
+}
+.content,
+.empty {
+  padding: 20px;
+  min-width: 0;
+}
+.preview video {
+  display: block;
+  width: 100%;
+  height: clamp(185px, 32vh, 325px);
+  background: #161514;
+  border-radius: 8px;
+}
+.dialog label {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dialog :is(input, textarea, select) {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1px solid var(--os-color-border-strong);
+  background: var(--os-color-surface);
+  color: inherit;
+  font: 400 14px/1.5 var(--os-font-sans);
+  padding: 8px;
+  resize: vertical;
+}
+.dialog :is(input, textarea):read-only {
+  background: var(--os-color-surface-muted);
+}
+.dialog .notice {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catalog {
+    padding: 12px;
+  }
+  .catalog section button {
+    width: auto;
+  }
+  .catalog section {
+    margin-bottom: 6px;
+  }
+  .catalog h3 {
+    display: inline-block;
+    margin-right: 8px;
+  }
+  .content {
+    padding: 16px;
+  }
+}
+@media (max-width: 620px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .dialog header {
+    padding: 8px 14px;
+  }
+  .preview video {
+    height: 190px;
+  }
+}

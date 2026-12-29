@@ -32,16 +32,30 @@ function usePastedVideo(enabled: boolean, requestSource: StudioController['reque
 }
 
 function ReplacementConfirm({ state }: { state: StudioController }) {
+  const cancel = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (state.pendingReplace) cancel.current?.focus()
+  }, [state.pendingReplace])
   if (!state.pendingReplace) return null
   return (
-    <section className={styles.confirm} role="alertdialog" aria-labelledby="hypit-replace-title">
+    <section
+      className={styles.confirm}
+      role="alertdialog"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          state.cancelReplace()
+        }
+      }}
+      aria-labelledby="hypit-replace-title"
+    >
       <strong id="hypit-replace-title">更换参考片？</strong>
       <p>这会清除本页的当前复刻方案和成片预览。已保存的画布不受影响。</p>
       <div className={styles.confirmActions}>
         <button type="button" onClick={() => void state.confirmReplace()}>
           更换
         </button>
-        <button type="button" onClick={state.cancelReplace}>
+        <button type="button" ref={cancel} onClick={state.cancelReplace}>
           取消
         </button>
       </div>
@@ -71,9 +85,13 @@ export function Studio(project: Project) {
       <p role="status" className={styles.status}>
         {project.canWrite ? state.notice : '只读项目'}
       </p>
-      <HypitPreview state={state} project={project} disabled={locked} />
+      <ReplacementConfirm state={state} />
+      <AnalysisProgress state={state} />
       <fieldset className={styles.studioFields} disabled={locked}>
-        <SourcePanel state={state} disabled={locked} />
+        <div className={styles.source}>
+          <HypitPreview state={state} project={project} disabled={locked} />
+          <SourcePanel state={state} disabled={locked} />
+        </div>
         <AnalysisPanel state={state} />
         {state.draft.plan ? (
           <>
@@ -82,6 +100,7 @@ export function Studio(project: Project) {
           </>
         ) : null}
       </fieldset>
+      {state.draft.plan ? <GenerationActions state={state} canWrite={project.canWrite} /> : null}
       {project.canWrite && (
         <VideoOrderHistory
           workspaceId={project.workspaceId}
@@ -89,9 +108,6 @@ export function Studio(project: Project) {
           onReceipt={(key, result) => state.videoReceipt(key, result)}
         />
       )}
-      <ReplacementConfirm state={state} />
-      <AnalysisProgress state={state} />
-      {state.draft.plan ? <GenerationActions state={state} canWrite={project.canWrite} /> : null}
     </div>
   )
 }

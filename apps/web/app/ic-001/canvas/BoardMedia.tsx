@@ -4,6 +4,7 @@ import { parseCameraControl } from '../../../lib/camera/camera-control.ts'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import { kinds, type Kind } from './board-model.ts'
 import styles from './Board.module.css'
+import studio from './CanvasStudio.module.css'
 
 export function mediaSource(node: CanvasNode) {
   const src = node.metadata.dataUrl
@@ -148,7 +149,28 @@ function Placeholder({ node }: { node: CanvasNode }) {
   if (storageKey && ['image', 'panorama', 'video', 'audio'].includes(node.type))
     return <p>媒体未保存或格式不支持预览</p>
   if (typeof text === 'string' && text) return <p>{text}</p>
-  return <p>双击编辑 · {kinds[node.type as Kind] ?? node.type}</p>
+  return (
+    <div className={studio.placeholder}>
+      {node.type === 'director' && (
+        <svg
+          viewBox="0 0 100 90"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.3"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M6 59 50 40l44 19-44 21z" fill="currentColor" fillOpacity=".05" />
+          <path opacity=".45" d="m17 54 44 21M28 49l44 21M39 45l44 20M17 65l44-20M28 70l44-21M39 75l44-21" />
+          <path d="M32 30 51 22l18 8v21l-18 9-19-9Z" fill="var(--os-color-surface)" />
+          <path d="m32 30 19 9v21l-19-9ZM51 39l18-9v21l-18 9Z" fill="currentColor" fillOpacity=".12" />
+          <path d="M12 29V15h14m48 0h14v14" />
+        </svg>
+      )}
+      <span>双击编辑{kinds[node.type as Kind] ?? node.type}</span>
+    </div>
+  )
 }
 
 export function ExpandMedia({ nodes, selection }: { nodes: CanvasNode[]; selection: string[] }) {

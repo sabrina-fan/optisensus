@@ -16,8 +16,7 @@ function SnapshotListHeader({
   return (
     <div className={styles.panelHead}>
       <div>
-        <p className={styles.eyebrow}>版本冻结</p>
-        <h2>动画快照</h2>
+        <h2>快照版本</h2>
       </div>
       <div className={styles.headActions}>
         <span className={styles.badge} data-testid="animation-snapshot-count">
@@ -55,7 +54,7 @@ export function AnimationSnapshotList({
       <SnapshotListHeader count={snapshots.length} busy={busy} onRefresh={onRefresh} />
       {snapshots.length === 0 ? (
         <p className={styles.note} data-testid="animation-snapshot-empty">
-          尚未创建动画快照。选择启用中的模板与图片素材后创建第一份快照。
+          创建快照后可预览和正式渲染。
         </p>
       ) : null}
       <ol className={styles.snapshotList} data-testid="animation-snapshot-list">
@@ -75,6 +74,7 @@ export function AnimationSnapshotList({
                 data-effect={snapshot.effect}
                 data-recipe={recipeBadge(snapshot.recipe)}
                 data-title={snapshot.title}
+                aria-pressed={active}
                 data-active={String(active)}
                 onClick={() => onSelect(snapshot.snapshotId)}
               >

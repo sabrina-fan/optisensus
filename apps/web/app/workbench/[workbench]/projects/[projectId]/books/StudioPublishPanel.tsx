@@ -16,9 +16,7 @@ function PublishHeader() {
     <div className={styles.cardHead}>
       <div>
         <h3>渲染出片</h3>
-        <p className={styles.hint}>
-          分步确认：先确认所选排版，再渲染可播放成片；一键出片：使用默认纸感编辑排版自动完成锁定、三套排版、确认和渲染。
-        </p>
+        <p className={styles.hint}>一键出片将自动锁定、生成排版并确认默认纸感版。</p>
       </div>
     </div>
   )

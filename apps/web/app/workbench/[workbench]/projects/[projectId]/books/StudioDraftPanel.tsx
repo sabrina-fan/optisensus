@@ -21,20 +21,6 @@ export type EditorForm = {
   setChosenOption: (option: number) => void
 }
 
-function DraftHeader() {
-  return (
-    <div className={styles.panelHead}>
-      <div>
-        <p className={styles.eyebrow}>制作草稿</p>
-        <h2>配音、对齐、排版与出片</h2>
-        <p className={styles.note}>
-          改稿或更换配音会使旧对齐结果和旧审批失效，原音频保持完整并保留历史成片记录；一键出片与分步确认共用同一套锁定和审批规则。
-        </p>
-      </div>
-    </div>
-  )
-}
-
 function DraftTabs({
   drafts,
   activeId,
@@ -214,62 +200,42 @@ function DraftEditor(props: DraftEditorProps) {
   )
 }
 
-export function StudioDraftPanel({
-  scope,
-  base,
-  book,
-  draft,
-  busy,
-  canWrite,
-  run,
-  form,
-  onSelectDraft,
-}: {
-  base: string
-  book: StudioBookDetail
+type DraftPanelProps = Omit<DraftEditorProps, 'draft'> & {
   scope: ReferenceScope
   draft: StudioDraft | null
-  busy: string | null
-  canWrite: boolean
-  run: StudioRun
-  form: EditorForm
   onSelectDraft: (draftId: string) => void
-}) {
+}
+
+export function StudioDraftPanel({ scope, onSelectDraft, draft, ...editor }: DraftPanelProps) {
+  const { book, base, busy, canWrite, run } = editor
+  if (!book.drafts.length) return null
   return (
-    <section className={styles.panel} id="draft" tabIndex={-1} data-testid="book-studio-drafts-panel">
-      <DraftHeader />
-      {book.drafts.length === 0 ? (
-        <p className={styles.note} data-testid="book-studio-no-drafts">
-          还没有制作草稿，请先选择一条候选稿件。
-        </p>
-      ) : (
-        <>
+    <section
+      aria-label="配音与选镜"
+      className={styles.panel}
+      id="draft"
+      tabIndex={-1}
+      data-testid="book-studio-drafts-panel"
+    >
+      <div className={styles.panelHead}>
+        {book.drafts.length > 1 || !draft ? (
           <DraftTabs drafts={book.drafts} activeId={draft?.id ?? null} onSelect={onSelectDraft} />
-          {draft ? (
-            <>
-              {' '}
-              <StudioReferences
-                key={draft.id}
-                scope={scope}
-                base={base}
-                bookId={book.id}
-                draft={draft}
-                disabled={!canWrite || busy !== null}
-                run={run}
-              />{' '}
-              <DraftEditor
-                base={base}
-                book={book}
-                draft={draft}
-                busy={busy}
-                canWrite={canWrite}
-                run={run}
-                form={form}
-              />
-            </>
-          ) : null}
-        </>
-      )}
+        ) : (
+          <h2>配音与选镜</h2>
+        )}
+        {draft && (
+          <StudioReferences
+            key={draft.id}
+            scope={scope}
+            base={base}
+            bookId={book.id}
+            draft={draft}
+            disabled={!canWrite || busy !== null}
+            run={run}
+          />
+        )}
+      </div>
+      {draft && <DraftEditor {...editor} draft={draft} />}
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { focusSection } from './CanvasStudio.tsx'
 import { useRef, useState, type RefObject } from 'react'
 import { screenToWorld } from '../../ic-002/canvas-lab/viewport.ts'
 import type { Board } from './use-board.ts'
@@ -45,7 +46,7 @@ export function Rail({
   }
   return (
     <>
-      <div className={styles.rail}>
+      <div className={styles.rail} role="group" aria-label="画布操作">
         <button
           className={styles.primary}
           ref={trigger}
@@ -130,14 +131,17 @@ function Menu({
 function jumpTo(id: string, trigger: HTMLButtonElement) {
   const target = document.getElementById(id)
   if (!target) return
+  const pane = target.closest('aside')
+  const previous = pane?.scrollTop ?? 0
   function back(event: KeyboardEvent) {
     if (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey)) {
       event.preventDefault()
-      trigger.focus()
+      if (pane) pane.scrollTop = previous
+      trigger.focus({ preventScroll: true })
+      trigger.closest('#canvas-stage')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
   }
-  target.focus({ preventScroll: true })
-  target.scrollIntoView()
+  focusSection(id)
   target.addEventListener('keydown', back)
   target.addEventListener('blur', () => target.removeEventListener('keydown', back), { once: true })
 }

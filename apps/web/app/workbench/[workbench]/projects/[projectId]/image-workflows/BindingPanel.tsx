@@ -45,7 +45,7 @@ function CanvasField({ wf, disabled }: { wf: ImageWorkflowController; disabled: 
         {wf.state.canvases.length === 0 ? <option value="">暂无可选画布</option> : null}
         {wf.state.canvases.map((canvas) => (
           <option key={canvas.id} value={canvas.id}>
-            {canvas.name} · v{canvas.version} · {canvas.id}
+            {canvas.name} · v{canvas.version} · …{canvas.id.slice(-6)}
           </option>
         ))}
       </select>
@@ -113,9 +113,7 @@ function BindingForm({
       </div>
       <div className={styles.formActions}>
         <p className={styles.panelNote}>
-          {canvas
-            ? `当前画布版本 v${canvas.version}；绑定失败会回滚，成功后画布版本递增。`
-            : '请选择目标画布与配置节点。'}
+          {canvas ? `画布 v${canvas.version} · 绑定成功后版本递增，失败回滚。` : '请选择目标画布与配置节点。'}
         </p>
         <button
           type="button"
@@ -143,34 +141,43 @@ function BindingRow({
   onSelect: () => void
 }) {
   return (
-    <button
-      type="button"
-      className={active ? `${styles.bindingItem} ${styles.bindingItemActive}` : styles.bindingItem}
-      data-testid="image-workflow-binding-item"
-      data-binding-id={binding.bindingId}
-      data-template-id={binding.templateId}
-      data-template-version={binding.templateVersion}
-      data-snapshot-hash={binding.templateSnapshotHash}
-      data-canvas-id={binding.canvasId}
-      data-canvas-version={binding.canvasVersion}
-      data-node-id={binding.nodeId}
-      data-profile-key={binding.config.profileKey}
-      aria-pressed={active}
-      disabled={disabled}
-      onClick={onSelect}
-    >
-      <span className={styles.bindingTitle}>
-        {binding.templateName} · 模板 v{binding.templateVersion}
-      </span>
-      <span className={styles.bindingMeta}>{configText(binding.config)}</span>
-      <span className={styles.hashLine}>
-        快照哈希 <code data-testid="image-workflow-binding-hash">{binding.templateSnapshotHash}</code>
-      </span>
-      <span className={styles.bindingMeta}>
-        画布 {binding.canvasId} · v{binding.canvasVersion} · 节点 {binding.nodeId} ·{' '}
-        {timeText(binding.createdAt)}
-      </span>
-    </button>
+    <>
+      <button
+        type="button"
+        className={active ? `${styles.bindingItem} ${styles.bindingItemActive}` : styles.bindingItem}
+        data-testid="image-workflow-binding-item"
+        data-binding-id={binding.bindingId}
+        data-template-id={binding.templateId}
+        data-template-version={binding.templateVersion}
+        data-snapshot-hash={binding.templateSnapshotHash}
+        data-canvas-id={binding.canvasId}
+        data-canvas-version={binding.canvasVersion}
+        data-node-id={binding.nodeId}
+        data-profile-key={binding.config.profileKey}
+        aria-pressed={active}
+        disabled={disabled}
+        onClick={onSelect}
+      >
+        <span className={styles.bindingTitle}>
+          {binding.templateName} · 模板 v{binding.templateVersion}
+        </span>
+        <span className={styles.bindingMeta}>{configText(binding.config)}</span>
+        <span className={styles.bindingMeta}>
+          画布 v{binding.canvasVersion} · {timeText(binding.createdAt)}
+        </span>
+      </button>
+      <details className={styles.panelNote}>
+        <summary>绑定详情</summary>
+        <span className={styles.bindingMeta}>
+          画布 {binding.canvasId} · v{binding.canvasVersion} · 节点 {binding.nodeId} ·{' '}
+          {timeText(binding.createdAt)}
+        </span>
+        <br />
+        <span className={styles.hashLine}>
+          快照哈希 <code data-testid="image-workflow-binding-hash">{binding.templateSnapshotHash}</code>
+        </span>
+      </details>
+    </>
   )
 }
 
@@ -211,11 +218,8 @@ export function BindingPanel({ wf, canWrite }: { wf: ImageWorkflowController; ca
     <section className={styles.panel} data-testid="image-workflow-bindings">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>模板绑定 · 配置节点</p>
-          <h2>绑定图片工作流</h2>
-          <p className={styles.panelNote}>
-            选择工作流模板与画布中的配置节点；绑定记录模板快照哈希，运行固定该绑定版本。
-          </p>
+          <h2>模板与画布</h2>
+          <p className={styles.panelNote}>运行时使用绑定的模板版本。</p>
         </div>
       </div>
       <BindingForm wf={wf} canWrite={canWrite} nodes={nodes} selectedNode={selectedNode} />

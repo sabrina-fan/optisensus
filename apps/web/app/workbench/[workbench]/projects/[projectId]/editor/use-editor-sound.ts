@@ -1,5 +1,6 @@
 'use client'
 
+import type { SoundExternalDraft } from '../../../../../../lib/sound-draft-types.ts'
 import { useEffect, useRef } from 'react'
 import { draftFromPlan } from '../../../../../../lib/sound-model.ts'
 import type { SoundState } from '../../../../../../lib/sound-types.ts'
@@ -46,6 +47,17 @@ function editorSoundStateOf(input: {
     setProfile: draftApi.setProfile,
     toggleShot: draftApi.toggleShot,
     addExternal: draftApi.addExternal,
+    setPicking: (busy: boolean) => activity.setBusy(busy ? 'pick' : null),
+    applySounds: (entries: SoundExternalDraft[]) => {
+      const ids = new Set(entries.map((item) => item.actionId))
+      const draft = draftApi.draft
+      draftApi.reset({
+        ...draft,
+        externalSounds: [...draft.externalSounds.filter((item) => !ids.has(item.actionId)), ...entries],
+      })
+      activity.setError(null)
+      activity.setNotice(`已填入 ${entries.length} 个动作音效，保存音效修订后生效。`)
+    },
     updateExternal: draftApi.updateExternal,
     removeExternal: draftApi.removeExternal,
     save: commands.save,

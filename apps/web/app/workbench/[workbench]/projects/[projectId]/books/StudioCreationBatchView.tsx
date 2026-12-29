@@ -237,16 +237,17 @@ function BatchStatusLine({ status }: { status: CreationBatchStatus | null }) {
     .map(([key, value]) => `${key} ${value}`)
     .join(' · ')
   return (
-    <div
+    <details
       className={styles.batchMetrics}
       data-testid="creation-batch-status"
       data-work-temp-files={status.workTempFiles}
     >
+      <summary>调度详情</summary>
       <span>
         调度：{scheduler} · 临时文件 {status.workTempFiles} 个
       </span>
       <span>工作目录：{status.workRoot}</span>
-    </div>
+    </details>
   )
 }
 

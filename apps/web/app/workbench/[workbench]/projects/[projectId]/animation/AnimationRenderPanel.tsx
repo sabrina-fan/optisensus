@@ -32,7 +32,6 @@ function RenderHeader({
   return (
     <div className={styles.panelHead}>
       <div>
-        <p className={styles.eyebrow}>同一快照 · {label}</p>
         <h3>{label}渲染</h3>
       </div>
       <div className={styles.headActions}>
@@ -199,12 +198,20 @@ function RenderVerification({
         </strong>
         <span className={styles.hint}>清单模板 {templateBadge(render.manifest.template)}</span>
       </div>
-      <RenderFacts mode={mode} render={render} />
-      <AnimationChecks
-        listTestId={`animation-${mode}-verification-checks`}
-        itemTestId="animation-verification-check"
-        checks={verificationChecksOf(verification)}
-      />
+      <details open={!verification.ok}>
+        <summary>渲染清单与核对项</summary>
+        <p className={styles.renderMeta} data-testid={`animation-${mode}-meta`}>
+          渲染 {shortDigest(render.renderId, 16)} · 模板 {render.template.id}@{render.template.version} · 引擎{' '}
+          {render.manifest.engine} · 音频 {render.output.audio.mode}
+        </p>
+        <ManifestFacts render={render} />
+        <RenderFacts mode={mode} render={render} />
+        <AnimationChecks
+          listTestId={`animation-${mode}-verification-checks`}
+          itemTestId="animation-verification-check"
+          checks={verificationChecksOf(verification)}
+        />
+      </details>
     </div>
   )
 }
@@ -236,17 +243,11 @@ export function AnimationRenderPanel({
       {render ? (
         <>
           <RenderVideo mode={mode} render={render} />
-          <p className={styles.renderMeta} data-testid={`animation-${mode}-meta`}>
-            渲染 {shortDigest(render.renderId, 16)} · 模板 {render.template.id}@{render.template.version} ·
-            引擎 {render.manifest.engine} · 音频 {render.output.audio.mode}
-          </p>
-          <ManifestFacts render={render} />
           <RenderVerification mode={mode} render={render} frozenTemplate={frozenTemplate} />
         </>
       ) : (
         <p className={styles.note} data-testid={`animation-${mode}-empty`}>
-          尚未生成{label}渲染。点击上方「{mode === 'preview' ? '生成预览' : '正式渲染'}
-          」使用当前冻结快照渲染。
+          尚未生成{label}渲染。
         </p>
       )}
     </section>

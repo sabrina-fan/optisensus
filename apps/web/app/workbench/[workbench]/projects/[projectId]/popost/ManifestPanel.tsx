@@ -144,14 +144,13 @@ function FailedManifest({ render }: { render: PopostRender }) {
     >
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>导出清单与核验事实</p>
-          <h2>
-            渲染清单 · {renderKindLabel(render.kind)} · {renderStatusLabel(render.status)}
-          </h2>
-          <p className={styles.small}>
-            记录 {render.renderId}（v{render.version} / 第 {render.attempt} 次尝试）· 快照{' '}
-            {shortDigest(render.snapshotDigest, 16)}
-          </p>
+          <h2>渲染清单 · {renderKindLabel(render.kind)}</h2>
+          <details className={styles.small}>
+            <summary>
+              v{render.version} · 第 {render.attempt} 次尝试
+            </summary>
+            记录 {render.renderId} · 快照 {shortDigest(render.snapshotDigest, 16)}
+          </details>
         </div>
         <span className={styles.badgeDanger}>{renderStatusLabel(render.status)}</span>
       </div>
@@ -169,12 +168,10 @@ export function ManifestPanel({ render }: { render: PopostRender | null }) {
       <section className={styles.panel} data-testid="popost-manifest-panel" data-empty="true">
         <div className={styles.panelHead}>
           <div>
-            <p className={styles.eyebrow}>导出清单与核验事实</p>
             <h2>渲染清单</h2>
-            <p className={styles.small}>选择渲染记录后查看解包核对所需的镜头、时长、字体、音轨与摘要。</p>
           </div>
         </div>
-        <p className={styles.empty}>还没有渲染记录。生成预览或整片渲染后在这里核对清单。</p>
+        <p className={styles.empty}>生成预览或整片后可查看清单。</p>
       </section>
     )
   }
@@ -195,14 +192,13 @@ export function ManifestPanel({ render }: { render: PopostRender | null }) {
     >
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>导出清单与核验事实</p>
-          <h2>
-            渲染清单 · {renderKindLabel(render.kind)} · {renderStatusLabel(render.status)}
-          </h2>
-          <p className={styles.small}>
-            记录 {render.renderId}（v{render.version} / 第 {render.attempt} 次尝试）· 快照{' '}
-            {shortDigest(render.snapshotDigest, 16)}
-          </p>
+          <h2>渲染清单 · {renderKindLabel(render.kind)}</h2>
+          <details className={styles.small}>
+            <summary>
+              v{render.version} · 第 {render.attempt} 次尝试
+            </summary>
+            记录 {render.renderId} · 快照 {shortDigest(render.snapshotDigest, 16)}
+          </details>
         </div>
         <span className={render.status === 'succeeded' ? styles.badge : styles.badgeDanger}>
           {renderStatusLabel(render.status)}

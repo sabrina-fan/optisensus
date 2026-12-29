@@ -107,7 +107,7 @@ function resultViewOf(state: StudioController): PreviewResult {
 
 function previewSummary(source: Source | null, comparing: boolean): string {
   if (comparing) return '原片与复刻成片并排对比'
-  return source ? '当前显示原片' : '当前显示复刻成片'
+  return source ? '原片' : '复刻成片'
 }
 
 function PreviewStage({

@@ -15,6 +15,8 @@ import { PersonalAssetsFilters } from './PersonalAssetsFilters.tsx'
 import { PersonalAssetsReceipt } from './PersonalAssetsReceipt.tsx'
 import { PersonalAssetsToolbar } from './PersonalAssetsToolbar.tsx'
 
+import styles from './Library.module.css'
+
 const EMPTY_FILTER: PersonalAssetsFilter = { kind: '', category: '', tag: '', keyword: '' }
 
 function useInsertEntry(
@@ -62,24 +64,6 @@ function useInsertEntry(
       })
   }
   return { inserting, insertEntry }
-}
-
-function PersonalAssetsHeading({ shown, total }: { shown: number; total: number }) {
-  return (
-    <div className="section-head personal-assets-head">
-      <div>
-        <p className="eyebrow">LIBRARY · 我的素材</p>
-        <h2>个人素材库与同步</h2>
-        <p className="lede">
-          素材条目与资产版本分离登记；重复导入 ZIP 各自生成独立条目
-          ID，共享视频按条目独立持有，删除一条后其余仍可播放和重新导出。
-        </p>
-      </div>
-      <span className="count-badge" data-testid="personal-assets-count">
-        {shown} / {total} 条素材
-      </span>
-    </div>
-  )
 }
 
 function PanelNotice({ notice }: { notice: ReturnType<typeof usePersonalAssetsState>['notice'] }) {
@@ -164,13 +148,18 @@ export function PersonalAssetsPanel({
   const { inserting, insertEntry } = useInsertEntry(onInsert, state.busyKey)
   return (
     <section
-      className="os-card workbench-card personal-assets-card"
+      className={styles.library}
       data-testid="personal-assets-panel"
       data-workbench={detail.workbench}
       data-can-write={String(canWrite)}
     >
-      <PersonalAssetsHeading shown={filtered.length} total={state.entries.length} />
-      <PersonalAssetsReceipt receipt={state.receipt} lastExport={state.lastExport} />
+      <header className={styles.heading}>
+        <h2>个人素材库</h2>
+        <span data-testid="personal-assets-count">
+          {filtered.length} / {state.entries.length} 条素材
+        </span>
+        <PersonalAssetsReceipt receipt={state.receipt} lastExport={state.lastExport} />
+      </header>
       <PanelNotice notice={state.notice} />
       {!canWrite ? (
         <p className="personal-readonly" data-testid="personal-assets-readonly">

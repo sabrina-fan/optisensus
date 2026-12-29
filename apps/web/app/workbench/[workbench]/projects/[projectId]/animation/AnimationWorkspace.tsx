@@ -96,7 +96,7 @@ function AnimationSource({
   return (
     <figure className={styles.source} data-theme="dark" aria-label="输入素材预览">
       <figcaption>
-        输入素材预览 <a href={library}>素材库 ↗</a>
+        <span>{asset?.name ?? '输入素材预览'}</span> <a href={library}>素材库 ↗</a>
       </figcaption>
       {asset ? (
         <AssetPicture
@@ -113,15 +113,13 @@ function AnimationSource({
   )
 }
 
-export function AnimationWorkspace({
-  workspaceId,
-  projectId,
-  canWrite,
-}: {
+type WorkspaceProps = {
   workspaceId: string
   projectId: string
   canWrite: boolean
-}) {
+}
+
+export function AnimationWorkspace({ workspaceId, projectId, canWrite }: WorkspaceProps) {
   const base = animationBasePath(workspaceId, projectId)
   const templatesBase = animationTemplatesBasePath(workspaceId)
   const assetsBase = previewBasePath(workspaceId, 'cy', projectId)
@@ -130,6 +128,14 @@ export function AnimationWorkspace({
   const createSnapshot = async () => {
     if (selection.request) await state.create(selection.request)
   }
+  const rendered = state.preview || state.final
+  const source = (
+    <AnimationSource
+      asset={selection.selectedAsset}
+      base={assetsBase}
+      library={cyProjectLink(workspaceId, projectId, 'library')}
+    />
+  )
   return (
     <div className={styles.page} data-testid="animation-workspace" data-can-write={String(canWrite)}>
       <WorkspaceMessages state={state} canWrite={canWrite} />
@@ -140,20 +146,16 @@ export function AnimationWorkspace({
       ) : null}
       <div className={projectStyles.desk}>
         <div className={styles.stack}>
-          <AnimationSpoken key={base} workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} />
+          {!rendered && source}
+          <WorkspaceDetail state={state} canWrite={canWrite} />
+        </div>
+        <ResizablePanel title="快照与渲染" side="right" defaultWidth={400}>
+          {rendered && <div className={styles.thumbnail}>{source}</div>}
           <AnimationCreatePanel
             selection={selection}
             busy={state.busy}
             canWrite={canWrite}
             onCreate={createSnapshot}
-          />
-          <AnimationRecipePanel recipes={state.recipes} />
-        </div>
-        <ResizablePanel title="快照与渲染" side="right" defaultWidth={420}>
-          <AnimationSource
-            asset={selection.selectedAsset}
-            base={assetsBase}
-            library={cyProjectLink(workspaceId, projectId, 'library')}
           />
           <AnimationSnapshotList
             snapshots={state.snapshots}
@@ -164,7 +166,8 @@ export function AnimationWorkspace({
           />
         </ResizablePanel>
       </div>
-      <WorkspaceDetail state={state} canWrite={canWrite} />
+      <AnimationSpoken key={base} workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} />
+      <AnimationRecipePanel recipes={state.recipes} />
       <BundleAnimation {...{ workspaceId, projectId, state, selection, canWrite }} />
       <CyBundlePicker kind="cy-sound" workspaceId={workspaceId} projectId={projectId} />
     </div>

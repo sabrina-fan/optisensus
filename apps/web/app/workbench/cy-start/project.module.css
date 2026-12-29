@@ -5,13 +5,27 @@
   padding-block: 0.5rem;
   border-block: 1px solid var(--os-color-border);
 }
+:global(.detail-card) > .tools {
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline: 8px;
+  padding-inline: 8px;
+  scrollbar-width: thin;
+}
 .tools a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 42px;
+  white-space: nowrap;
   padding: 0.55rem 0.8rem;
-  border-radius: 2rem;
+  border-radius: var(--os-radius-sm);
   color: var(--os-color-text-muted);
   text-decoration: none;
   font-size: 0.875rem;
-  transition: background-color var(--os-motion-fast) var(--os-ease);
 }
 .tools a:nth-child(-n + 3) {
   font-weight: 650;
@@ -19,9 +33,12 @@
 }
 .tools a:hover,
 .tools a[aria-current] {
-  background: var(--os-color-surface);
-  color: var(--os-color-accent);
-  box-shadow: inset 0 0 0 1px currentColor;
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+}
+.tools a[aria-current] {
+  font-weight: 650;
+  box-shadow: inset 0 -2px currentColor;
 }
 .tools a:focus-visible {
   outline: 3px solid var(--os-color-focus);
@@ -96,11 +113,17 @@
   }
 }
 
+:global(.detail-card):has(> .tools) > :global(.head) :global(.eyebrow) {
+  display: none;
+}
+:global(.detail-card):has(> .tools) > :global(.head) {
+  gap: 0.6rem;
+}
 :global(.detail-card):has(> .tools) > :global(.meta) {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
-  margin: 1rem 0;
+  margin: 0.75rem 0;
 }
 :global(.detail-card):has(> .tools) > :global(.meta) > div {
   grid-template-columns: auto minmax(0, 1fr);
@@ -109,6 +132,7 @@
   border: none;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .tools a,
   .steps a,
   .desk :global(.os-panel) button {
     transition:

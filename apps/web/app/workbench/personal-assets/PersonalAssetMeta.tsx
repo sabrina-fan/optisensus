@@ -45,34 +45,6 @@ function FileMetaRows({ file }: { file: PersonalAssetFileView }) {
   )
 }
 
-function TagRows({ entry }: { entry: PersonalAssetEntryView }) {
-  return (
-    <>
-      <div className="personal-meta-row">
-        <span>标签</span>
-        <span className="personal-tags">
-          {entry.tags.length > 0 ? (
-            entry.tags.map((tag) => (
-              <span className="personal-tag" key={tag}>
-                {tag}
-              </span>
-            ))
-          ) : (
-            <span>—</span>
-          )}
-        </span>
-      </div>
-      <div className="personal-meta-row">
-        <span>分类 / 来源</span>
-        <span>
-          {entry.category ?? '未分类'}
-          {entry.source ? ` · ${entry.source}` : ''}
-        </span>
-      </div>
-    </>
-  )
-}
-
 export function PersonalAssetMeta({ entry }: { entry: PersonalAssetEntryView }) {
   return (
     <div className="personal-meta">
@@ -81,12 +53,22 @@ export function PersonalAssetMeta({ entry }: { entry: PersonalAssetEntryView }) 
           {entry.content}
         </p>
       ) : null}
-      <div className="personal-meta-row">
-        <span>条目 ID</span>
-        <code data-testid="personal-asset-id">{entry.id}</code>
-      </div>
-      {entry.file ? <FileMetaRows file={entry.file} /> : null}
-      <TagRows entry={entry} />
+      <details>
+        <summary>
+          {entry.category ?? '未分类'} · {entry.tags.join(' / ') || '无标签'} · 条目详情
+        </summary>
+        <div className="personal-meta-row">
+          <span>条目 ID</span>
+          <code data-testid="personal-asset-id">{entry.id}</code>
+        </div>
+        {entry.file ? <FileMetaRows file={entry.file} /> : null}
+        {entry.source ? (
+          <div className="personal-meta-row">
+            <span>来源</span>
+            <span>{entry.source}</span>
+          </div>
+        ) : null}
+      </details>
     </div>
   )
 }

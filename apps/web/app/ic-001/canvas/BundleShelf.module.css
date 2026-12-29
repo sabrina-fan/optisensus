@@ -1,10 +1,9 @@
 .box {
-  padding: 14px;
-  margin-bottom: 14px;
-  border: 1px solid var(--os-color-border);
+  padding: 10px 16px;
+  border-top: 1px solid var(--os-color-border);
   background: var(--os-color-surface);
-  border-radius: 8px;
   font-size: 14px;
+  container-type: inline-size;
 }
 .box summary {
   cursor: pointer;
@@ -46,9 +45,9 @@
   overflow-wrap: anywhere;
   line-height: 1.6;
 }
-@media (max-width: 650px) {
+@container (max-width: 650px) {
   .grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .list {
     max-height: 155px;

@@ -103,7 +103,7 @@ function DetailActions({
       </button>
       <button
         type="button"
-        className="os-button os-button--primary"
+        className="os-button os-button--secondary"
         disabled={disabled}
         data-testid="animation-final-button"
         onClick={() => void onRender('final')}
@@ -111,7 +111,7 @@ function DetailActions({
         {busy === 'final' ? '正式渲染中…' : '正式渲染'}
       </button>
       <span className={styles.hint} data-testid="animation-render-hint">
-        预览与正式渲染读取同一份冻结快照；模板后续修改或停用不改变旧结果。
+        两种渲染使用同一快照，修改模板不影响旧结果。
       </span>
     </div>
   )
@@ -121,9 +121,10 @@ function DetailHead({ snapshot }: { snapshot: AnimationSnapshotView }) {
   return (
     <div className={styles.panelHead}>
       <div>
-        <p className={styles.eyebrow}>冻结快照 · {snapshot.recipe.label}</p>
         <h2 data-testid="animation-snapshot-title">{snapshot.title}</h2>
-        <p className={styles.note}>创建于 {formatTimestamp(snapshot.createdAt)}</p>
+        <p className={styles.note}>
+          {snapshot.recipe.label} · {formatTimestamp(snapshot.createdAt)}
+        </p>
         <details>
           <summary>核对模板与输入快照</summary>
           <p>
@@ -195,8 +196,10 @@ export function AnimationSnapshotDetail({
       data-testid="animation-snapshot-detail"
       {...detailAttrs(snapshot, preview, final, consistency)}
     >
-      <DetailHead snapshot={snapshot} />
-      <DetailActions busy={busy} canWrite={canWrite} onRender={onRender} />
+      <div className={styles.renderTools}>
+        <DetailHead snapshot={snapshot} />
+        <DetailActions busy={busy} canWrite={canWrite} onRender={onRender} />
+      </div>
       <div className={styles.renderGrid}>
         <AnimationRenderPanel
           mode="preview"

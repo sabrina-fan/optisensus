@@ -66,7 +66,7 @@ function ConsistencyBody({
   if (!preview || !final) {
     return (
       <p className={styles.note} data-testid="animation-consistency-hint">
-        需要同一快照的预览与正式渲染都完成后才能核对一致性；当前
+        生成两版后可核对。当前
         {preview ? '已有预览' : '缺少预览'}、{final ? '已有正式渲染' : '缺少正式渲染'}。
       </p>
     )
@@ -87,15 +87,18 @@ function ConsistencyBody({
         {consistency.timeline.width}×{consistency.timeline.height} @ {consistency.timeline.fps}fps ·{' '}
         {consistency.timeline.frames} 帧
       </p>
-      <AnimationChecks
-        listTestId="animation-consistency-checks"
-        itemTestId="animation-consistency-check"
-        checks={consistencyChecksOf(consistency)}
-      />
-      <div className={styles.compareGrid}>
-        <ComparisonCard label="预览对照" testId="animation-consistency-preview" render={preview} />
-        <ComparisonCard label="正式对照" testId="animation-consistency-final" render={final} />
-      </div>
+      <details open={!consistency.ok}>
+        <summary>查看逐项对照</summary>
+        <AnimationChecks
+          listTestId="animation-consistency-checks"
+          itemTestId="animation-consistency-check"
+          checks={consistencyChecksOf(consistency)}
+        />
+        <div className={styles.compareGrid}>
+          <ComparisonCard label="预览对照" testId="animation-consistency-preview" render={preview} />
+          <ComparisonCard label="正式对照" testId="animation-consistency-final" render={final} />
+        </div>
+      </details>
     </>
   )
 }
@@ -192,11 +195,7 @@ export function AnimationConsistencyPanel({
     >
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>一致性核对</p>
           <h3>预览与正式渲染一致性</h3>
-          <p className={styles.note}>
-            逐项核对同一快照摘要、渲染配方摘要、模板版本、动效、时间轴、输入素材、输出规格与输出文件。
-          </p>
         </div>
         <button
           type="button"
