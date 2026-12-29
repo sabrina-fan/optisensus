@@ -17,7 +17,7 @@ function total(value: unknown): UnitTotal | undefined {
   if (!totalKeys.every((key) => typeof row[key] === 'string' && /^-?\d+$/u.test(row[key]))) return
   return row as UnitTotal
 }
-function groups(value: unknown) {
+function groups(value: unknown, count: number) {
   if (!Array.isArray(value)) return
   const result: UnitTotal[] = []
   for (const entry of value) {
@@ -25,7 +25,7 @@ function groups(value: unknown) {
     if (!parsed || result.some((r) => r.unit === parsed.unit && r.feeCurrency === parsed.feeCurrency)) return
     result.push(parsed)
   }
-  return result
+  return Boolean(count) === Boolean(result.length) ? result : undefined
 }
 function append<T extends { id: string }>(prior: T[], page: T[], count: number, more: boolean) {
   if (page.length > Math.min(20, count - prior.length)) return
@@ -34,51 +34,43 @@ function append<T extends { id: string }>(prior: T[], page: T[], count: number, 
   if (new Set(rows.map((r) => r.id)).size !== rows.length) return
   return rows
 }
+const lists = ['accounts', 'reservations', 'ledgerEntries'] as const
 function merge(summary: UsageSummary, previous: AdminUsagePage | undefined, more: boolean) {
   const { counts } = summary
-  if (more && !summary.accounts.length && !summary.reservations.length && !summary.ledgerEntries.length)
-    return
-  const accounts = append(previous?.accounts ?? [], summary.accounts, counts.accounts, more)
-  const reservations = append(previous?.reservations ?? [], summary.reservations, counts.reservations, more)
-  const ledgerEntries = append(
-    previous?.ledgerEntries ?? [],
-    summary.ledgerEntries,
-    counts.ledgerEntries,
-    more,
-  )
+  const prior = previous ?? { accounts: [], reservations: [], ledgerEntries: [] }
+  const accounts = append(prior.accounts, summary.accounts, counts.accounts, more)
+  const reservations = append(prior.reservations, summary.reservations, counts.reservations, more)
+  const ledgerEntries = append(prior.ledgerEntries, summary.ledgerEntries, counts.ledgerEntries, more)
   if (!accounts || !reservations || !ledgerEntries) return
-  if (
-    more &&
-    accounts.length === counts.accounts &&
-    reservations.length === counts.reservations &&
-    ledgerEntries.length === counts.ledgerEntries
-  )
-    return
-  return { accounts, reservations, ledgerEntries }
+  const result = { accounts, reservations, ledgerEntries }
+  if (more && lists.every((key) => result[key].length === counts[key])) return
+  return result
 }
+
+function validCursor(cursor: unknown, cursors: readonly string[]): cursor is string | null {
+  return (
+    cursor === null || (typeof cursor === 'string' && cursor.trim().length > 0 && !cursors.includes(cursor))
+  )
+}
+
+function pageRows(summary: UsageSummary, previous: AdminUsagePage | undefined, more: boolean) {
+  if (previous && lists.some((key) => previous.counts[key] !== summary.counts[key])) return
+  if (more && lists.every((key) => !summary[key].length)) return
+  return merge(summary, previous, more)
+}
+
 export function parseAdminUsagePage(payload: unknown, previous?: AdminUsagePage): AdminUsagePage | undefined {
   const row = asRecord(payload)
   if (!row) return
   const summary = parseUsageSummary(row)
   if (!summary) return
-  if (!previous && row.nextCursor === undefined) return { ...summary, cursors: [], nextCursor: null }
-  if (
-    previous &&
-    (['accounts', 'reservations', 'ledgerEntries'] as const).some(
-      (key) => previous.counts[key] !== summary.counts[key],
-    )
-  )
-    return
   const { nextCursor } = row
-  const cursors = previous?.cursors ?? []
-  if (
-    nextCursor !== null &&
-    (typeof nextCursor !== 'string' || !nextCursor.trim() || cursors.includes(nextCursor))
-  )
-    return
-  const totalsByUnit = groups(row.totalsByUnit)
-  if (!totalsByUnit || Boolean(summary.counts.accounts) !== Boolean(totalsByUnit.length)) return
-  const rows = merge(summary, previous, nextCursor !== null)
+  if (!previous && nextCursor === undefined) return { ...summary, cursors: [], nextCursor: null }
+  const cursors = previous ? previous.cursors : []
+  if (!validCursor(nextCursor, cursors)) return
+  const totalsByUnit = groups(row.totalsByUnit, summary.counts.accounts)
+  if (!totalsByUnit) return
+  const rows = pageRows(summary, previous, nextCursor !== null)
   if (!rows) return
   return {
     ...summary,
