@@ -104,3 +104,31 @@ export function ledgerEntryView(record: LedgerEntryRecord): Record<string, unkno
         }),
   }
 }
+
+// 保留协作核账需要的每笔增减。人工处置的文本也可能复制到释放原因和金额流水。
+export function memberLedger(
+  reservations: readonly BudgetReservationRecord[],
+  entries: readonly LedgerEntryRecord[],
+) {
+  const manualReleases = new Set(
+    entries
+      .filter((entry) => entry.kind === 'release' && entry.reviewActionId != null)
+      .map((entry) => entry.reservationId),
+  )
+  return {
+    reservations: reservations.map((row) =>
+      manualReleases.has(row.id) ? { ...row, releaseReason: null } : row,
+    ),
+    ledgerEntries: entries.map((entry) =>
+      entry.reviewActionId == null
+        ? entry
+        : {
+            ...entry,
+            reason: null,
+            reviewActionId: null,
+            reviewActionKey: null,
+            reviewAction: null,
+          },
+    ),
+  }
+}

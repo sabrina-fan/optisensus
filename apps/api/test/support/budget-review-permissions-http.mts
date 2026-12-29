@@ -135,3 +135,114 @@ export async function checkBudgetReviewAccess(
   assert.equal((unchanged.review as { status: string }).status, 'review_required')
   assert.equal((unchanged.actions as unknown[]).length, 0)
 }
+
+async function seedReviewCases(h: TaskHarness, sc: TaskScenario, userId: string, foreignId: string) {
+  const { connectTaskDatabase } = (await import(
+    new URL('../../dist/task-store.js', import.meta.url).href
+  )) as typeof import('../../src/task-store.ts')
+  const store = await connectTaskDatabase(h.space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL!)
+  const { workspaceId, namespace: ownerNamespace, workbench } = sc.group
+  const model = 'budget-review-visibility'
+  const request = { taskKind: 'model_invocation', operation: 'text.generate' }
+  const now = new Date()
+  const base = { workspaceId, ownerNamespace, workbench, model, now }
+  try {
+    await store.setBudgetAccount({ ...base, userId, unit: DURATION, limitAmount: 500 })
+    await store.createPricingRule({
+      ...base,
+      ...request,
+      terms: [{ unit: DURATION, estimateAmount: 1, multiplierNumerator: 1, multiplierDenominator: 1 }],
+    })
+    // 模拟历史账本中的失效项目关联，不通过业务写接口授予外部项目权限。
+    const seed = async (name: string, projectId: string) => {
+      const taskId = name + '-' + workbench
+      const scope = { workspaceId, ownerNamespace, workbench, projectId }
+      await store.reserveCallBudget({ taskId, scope, userId, request, resolveModel: async () => model, now })
+      await store.markBudgetReview(taskId, scope, 'usage_reference_missing', {
+        executionId: null,
+        usageId: null,
+        now: new Date(),
+      })
+      const id = (await store.listReservations(taskId))[0]?.reviewId
+      assert.ok(id)
+      return id
+    }
+    const own = await seed('visible-review', sc.project.id)
+    const unscoped = await seed('workspace-review', '')
+    const foreign = await seed('foreign-review', foreignId)
+    return { model, own, unscoped, foreign }
+  } finally {
+    await store.disconnect()
+  }
+}
+
+export async function checkReviewProjects(h: TaskHarness) {
+  const sc = await h.scenario('ic')
+  const other = await h.scenario('jm')
+  assert.notEqual(sc.group.workspaceId, other.group.workspaceId)
+  const { own, unscoped, foreign, model } = await seedReviewCases(
+    h,
+    sc,
+    sc.group.account.userId,
+    other.project.id,
+  )
+  const query = (path: string) => h.usage(sc, 'GET', path)
+  assert.equal((await query('/reviews/' + foreign)).status, 403)
+  assert.equal((await query('/reviews?projectId=' + other.project.id)).status, 403)
+  const queue = bodyOf(await query('/reviews?model=' + model), 200)
+  const ids = (queue.reviews as { reviewId: string }[]).map((row) => row.reviewId)
+  assert.deepEqual(ids.sort(), [own, unscoped].sort())
+  assert.equal((queue.counts as { total: number }).total, 2)
+  const summary = await usageClient(h).summary(sc, '?model=' + model)
+  assert.deepEqual(summary.reservations.map((row) => row.taskId).sort(), [
+    'visible-review-ic',
+    'workspace-review-ic',
+  ])
+  assert.ok(summary.ledgerEntries.every((row) => row.taskId !== 'foreign-review-ic'))
+  assert.equal((await usageClient(h).summary(sc, '?taskId=foreign-review-ic')).accounts.length, 0)
+  assert.equal((await usageClient(h).summary(sc, '?projectId=' + other.project.id)).reservations.length, 0)
+}
+
+export async function checkReviewPrivacy(
+  h: TaskHarness,
+  usageAs: UsageAs,
+  addMember: AddMember,
+  change: (sc: TaskScenario, userId: string, role: 'viewer' | null) => Promise<void>,
+) {
+  const sc = await h.scenario('cy')
+  const member = await addMember(sc, 'review-private', 'member')
+  const { own } = await seedReviewCases(h, sc, member.userId, (await h.scenario('jm')).project.id)
+  const body = {
+    entitlementId: openingIdFor(sc.group.namespace),
+    projectId: sc.project.id,
+    action: 'release',
+    reason: 'private-admin-reason',
+    basis: 'private-admin-basis',
+    idempotencyKey: 'private-admin-key',
+  }
+  const path = '/reviews/' + own
+  bodyOf(await h.usage(sc, 'POST', path + '/actions', body), 200)
+  const admin = bodyOf(await h.usage(sc, 'GET', path), 200)
+  assert.equal((admin.actions as { basis: string }[])[0]?.basis, body.basis)
+  const collaborator = await addMember(sc, 'review-shared', 'member')
+  const shared = bodyOf(
+    await usageAs(collaborator.cookie, sc, 'GET', '/summary?taskId=visible-review-cy'),
+    200,
+  )
+  assert.deepEqual(shared.accounts, [])
+  assert.doesNotMatch(JSON.stringify(shared), /private-admin-/u)
+  assert.equal((await usageAs(collaborator.cookie, sc, 'GET', path)).status, 404)
+  const paths = [path, '/summary', '/summary?taskId=visible-review-cy']
+  const read = (url: string) => usageAs(member.cookie, sc, 'GET', url)
+  for (const role of ['member', 'viewer'] as const) {
+    if (role === 'viewer') await change(sc, member.userId, role)
+    for (const url of paths) {
+      const data = bodyOf(await read(url), 200)
+      assert.ok((data.ledgerEntries as { kind: string }[]).some((row) => row.kind === 'release'))
+      assert.doesNotMatch(JSON.stringify(data), /private-admin-|actorUserId|requestDigest|traceId/u)
+    }
+  }
+  await change(sc, member.userId, null)
+  for (const url of [...paths, '/reviews']) assert.equal((await read(url)).status, 403)
+  assert.deepEqual(bodyOf(await h.usage(sc, 'GET', path), 200), admin)
+}

@@ -23,6 +23,7 @@ import {
   snapshotGroup,
   type CaseSnapshot,
 } from './usage-review-reconciliation.js'
+import { memberLedger } from './usage-record-views.js'
 import { budgetReviewDetailResult } from './usage-review-queue.js'
 import { executeBudgetReviewAction, type BudgetReviewActionDb } from './usage-review-workflow.js'
 import type {
@@ -281,10 +282,11 @@ async function buildCaseSnapshot(
   scope: LedgerScope,
   projectId: string,
   rows: readonly BudgetReservationRecord[],
+  readerUserId?: string,
 ): Promise<CaseSnapshot> {
   const state = snapshotGroup(rows, rows[0]?.reviewId ?? '')
   const first = rows[0]!
-  const ledgerEntries = (
+  const entries = (
     await client.ledgerEntry.findMany({
       where: {
         taskId: first.taskId,
@@ -296,10 +298,12 @@ async function buildCaseSnapshot(
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     })
   ).map(toLedgerEntry)
+  const { reservations, ledgerEntries } =
+    readerUserId === undefined ? { reservations: rows, ledgerEntries: entries } : memberLedger(rows, entries)
   const accountIds = [...new Set(rows.map((row) => row.accountId))].sort()
   const evidence = await accountEvidence(client, accountIds)
   const views = buildReviewSnapshot({
-    rows,
+    rows: reservations,
     state,
     accounts: evidence.accounts,
     ledgerEntries,
@@ -315,10 +319,14 @@ export async function getBudgetReview(
 ): Promise<BudgetReviewDetailResult> {
   const resolvedRows = await findReviewRows(client, input)
   const projectId = input.projectId ?? resolvedRows[0]?.projectId
-  if (projectId === undefined || resolvedRows.length === 0) {
+  if (
+    projectId === undefined ||
+    resolvedRows.length === 0 ||
+    (input.readerUserId !== undefined && resolvedRows.some((row) => row.userId !== input.readerUserId))
+  ) {
     throw new TaskError('BUDGET_REVIEW_NOT_FOUND', '预算待核项不存在或无权访问')
   }
-  const snapshot = await buildCaseSnapshot(client, input, projectId, resolvedRows)
+  const snapshot = await buildCaseSnapshot(client, input, projectId, resolvedRows, input.readerUserId)
   const actions = snapshot.ledgerEntries
     .filter((entry) => entry.kind === 'review_action' && entry.reviewAction !== null)
     .filter((entry) => entry.reviewAction?.reviewId === input.reviewId)

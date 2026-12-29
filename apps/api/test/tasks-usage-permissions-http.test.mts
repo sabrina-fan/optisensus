@@ -1,5 +1,9 @@
 import { budgetTargetAccess } from './support/qa-shared-budget-http.mts'
-import { checkBudgetReviewAccess } from './support/budget-review-permissions-http.mts'
+import {
+  checkBudgetReviewAccess,
+  checkReviewPrivacy,
+  checkReviewProjects,
+} from './support/budget-review-permissions-http.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { createApiClient } from './support/identity-http-client.mts'
@@ -10,6 +14,7 @@ import {
   createActiveAccount,
   inviteMember,
   openingIdFor,
+  removeMember,
   updateMemberRole,
   roleForbiddenBody,
   type PermissionContext,
@@ -393,5 +398,14 @@ test('BASE-007 非管理成员只能汇总本人用量，保留同工作台按�
 })
 
 test('BPA-001 待核队列与处置复用工作台权限', () => checkBudgetReviewAccess(h, { usageAs, addMember }))
+
+test('BPA-06 省略项目时列表、计数和账本只返回本台有效项目及无项目记录', () => checkReviewProjects(h))
+
+test('BPA-06 本人核账保留金额，降权后不可见管理员处置依据，撤权后拒绝读取', () =>
+  checkReviewPrivacy(h, usageAs, addMember, async (sc, id, role) => {
+    const args = [permissionContext(), sc.group.account.cookie, sc.group.workspaceId, id] as const
+    if (role === null) await removeMember(...args)
+    else await updateMemberRole(...args, role)
+  }))
 
 test('QA-SHARED 四角色预算目标资格与重开开通绑定', () => budgetTargetAccess(h))

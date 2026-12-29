@@ -14,6 +14,7 @@ import {
   type SpeechOrder,
   type SpeechScope,
 } from './budget-reservation-policy.js'
+import { projectWhere } from './usage-store-policy.js'
 import { budgetReviewListResult, groupReviewCases } from './usage-review-queue.js'
 import type {
   BudgetReviewDetailInput,
@@ -55,7 +56,7 @@ export async function listBudgetReviews(
         workspaceId: input.workspaceId,
         ownerNamespace: input.ownerNamespace,
         workbench: input.workbench,
-        ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+        ...projectWhere(input),
         ...(input.taskId === undefined ? {} : { taskId: input.taskId }),
         ...(input.userId === undefined ? {} : { userId: input.userId }),
         ...(input.model === undefined ? {} : { model: input.model }),

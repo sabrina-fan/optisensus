@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { AccessDatabaseService } from './access-database.service.js'
+import { memberLedger } from './usage-record-views.js'
 import { AccessGuard } from './access-guard.js'
 import { canManageWorkbench, type AccessResult } from './access-policy.js'
 import { TaskError } from './task-policy.js'
@@ -35,6 +37,7 @@ export class UsageService {
 
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
+    @Inject(AccessDatabaseService) private readonly accessDatabase: AccessDatabaseService,
     @Inject(TaskDatabaseService) private readonly database: TaskDatabaseService,
   ) {}
 
@@ -60,6 +63,13 @@ export class UsageService {
       workbench,
       actorUserId: userId,
     })
+  }
+
+  private async visibleProjectIds({ workspaceId, workbench, ownerNamespace }: AuthorizedWorkbenchScope) {
+    const store = await this.accessDatabase.store()
+    const projects = await store.projectsFor(workspaceId, workbench, ownerNamespace)
+    // 模型调用等工作台级预留使用空项目标识。
+    return ['', ...projects.map((project) => project.id)]
   }
 
   private summaryFilters(authorized: AuthorizedWorkbenchScope, query: unknown) {
@@ -204,11 +214,17 @@ export class UsageService {
         ownerNamespace: authorized.ownerNamespace,
         workbench: authorized.workbench,
       }
-      const summary = await store.budgetSummary({ ...scope, ...filters })
-      const accounts = canManageWorkbench(authorized.role)
-        ? summary.accounts
-        : summary.accounts.filter((account) => account.userId === authorized.userId)
-      const summaryView = { ...summary, accounts }
+      const summary = await store.budgetSummary({
+        ...scope,
+        ...filters,
+        visibleProjectIds: await this.visibleProjectIds(authorized),
+      })
+      const summaryView = canManageWorkbench(authorized.role)
+        ? summary
+        : {
+            accounts: summary.accounts.filter((account) => account.userId === authorized.userId),
+            ...memberLedger(summary.reservations, summary.ledgerEntries),
+          }
       return { status: 200, body: budgetSummaryView(scope, filters, summaryView) }
     })
   }
@@ -234,6 +250,9 @@ export class UsageService {
         ownerNamespace: authorized.ownerNamespace,
         workbench: authorized.workbench,
         ...filters,
+        ...(filters.projectId === undefined
+          ? { visibleProjectIds: await this.visibleProjectIds(authorized) }
+          : {}),
       })
       return { status: 200, body: result }
     })
@@ -261,10 +280,8 @@ export class UsageService {
         workbench: authorized.workbench,
         ...(parsed.projectId === undefined ? {} : { projectId: parsed.projectId }),
         reviewId,
+        ...(canManageWorkbench(authorized.role) ? {} : { readerUserId: authorized.userId }),
       })
-      if (!canManageWorkbench(authorized.role) && result.review.userId !== authorized.userId) {
-        throw new TaskError('BUDGET_REVIEW_NOT_FOUND', '预算待核项不存在或无权访问')
-      }
       if (parsed.projectId === undefined) {
         const projectId = result.review.projectId
         if (typeof projectId !== 'string') {
