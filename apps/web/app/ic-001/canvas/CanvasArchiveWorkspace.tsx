@@ -5,7 +5,7 @@ import { WORKBENCH_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.t
 import { WorkbenchShell } from '../../workbench/WorkbenchShell.tsx'
 import { workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
 import { DirectorEntry, type OpenDirector } from '../../ic-005/director-lab/CanvasDirectors.tsx'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, type RefObject } from 'react'
 import { BoardDeriveScope } from './BoardDerive.tsx'
 import { CanvasStudio } from './CanvasStudio.tsx'
 import { CanvasSources } from './BoardTools.tsx'
@@ -18,7 +18,7 @@ import { CanvasArchiveHeader, CanvasToolbar } from './CanvasArchiveToolbar.tsx'
 import { CanvasManagement } from './CanvasManagement.tsx'
 import { ArchiveImportPanel, CanvasListPanel } from './CanvasArchiveSidebar.tsx'
 import { CanvasDetailArea } from './CanvasArchiveDetail.tsx'
-import { BundleShelf } from './BundleShelf.tsx'
+import { BundleShelf, useBundleCatalog } from './BundleShelf.tsx'
 import styles from './CanvasArchive.module.css'
 
 export type CanvasArchiveWorkspaceProps = {
@@ -102,6 +102,7 @@ function CanvasPanels(
     controller: CanvasWorkspaceController
     dirty: boolean
     browsing: boolean
+    catalog: ReturnType<typeof useBundleCatalog>
   },
 ) {
   const { controller, dirty, workspaceId, browsing } = props
@@ -130,6 +131,7 @@ function editingHref({ navigation, workspaceId }: CanvasArchiveWorkspaceProps) {
 function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
   const { workspaceId, controller } = props
   const director = useRef<OpenDirector | null>(null)
+  const catalog = useBundleCatalog(workspaceId)
   const [dirty, changed] = useState(false)
   const active = controller.collection.canvas
   const browsing = !active && controller.collection.canvases.length > 0
@@ -149,7 +151,7 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
             startInLibrary={!props.canvasId}
             dirty={dirty}
             layerSlot={setLayers}
-            library={<CanvasPanels {...props} dirty={dirty} browsing={browsing} />}
+            library={<CanvasPanels {...props} catalog={catalog} dirty={dirty} browsing={browsing} />}
           >
             {active && (
               <CanvasSources key={workspaceId + ':' + active.id} state={controller}>
@@ -203,10 +205,115 @@ export function CanvasArchiveWorkspace(props: CanvasArchiveWorkspaceProps) {
   return <CanvasWorkspaceBody {...props} controller={controller} />
 }
 
+type DirectorProps = {
+  controller: CanvasWorkspaceController
+  focusAfterCreate: RefObject<boolean>
+}
+
+function ShelfDirector({
+  controller,
+  catalog,
+}: {
+  controller: CanvasWorkspaceController
+  catalog: ReturnType<typeof useBundleCatalog>
+}) {
+  const { focusAfterCreate, canWrite: allowed } = catalog
+  const { collection, canWrite, busy } = controller
+  const { canvases, listLoading, detailLoading, listError } = collection
+  if (!canWrite || !allowed) return <p>进入导演台需要画布编辑权限。</p>
+  if (listLoading || detailLoading || busy !== null) return <p role="status">正在准备画布…</p>
+  if (listError) return <p>画布列表加载失败，请先刷新列表。</p>
+  if (!collection.canvas && !canvases.length)
+    return <CreateForDirector controller={controller} focusAfterCreate={focusAfterCreate} />
+  const canvas = currentCanvas(collection)
+  if (!canvas) return <SelectForDirector />
+  return <DirectorLink controller={controller} canvas={canvas} focusAfterCreate={focusAfterCreate} />
+}
+
+function CreateForDirector({ controller, focusAfterCreate }: DirectorProps) {
+  const { collection } = controller
+  return (
+    <div>
+      {collection.actionState.state === 'error' ? (
+        <p role="alert">{collection.actionState.message}</p>
+      ) : (
+        <p>新建画布后即可进入导演台。</p>
+      )}
+      <button
+        type="button"
+        className="os-button os-button--secondary"
+        onClick={() => {
+          focusAfterCreate.current = true
+          controller.manage({ kind: 'create' })
+        }}
+      >
+        新建空白画布
+      </button>
+    </div>
+  )
+}
+function SelectForDirector() {
+  return (
+    <div>
+      <p>请从作品列表选择可编辑的画布。</p>
+      <button
+        type="button"
+        className="os-button os-button--secondary"
+        onClick={(event) => {
+          const library = event.currentTarget.closest('#canvas-library')
+          library?.querySelector<HTMLButtonElement>('button[data-canvas-id]')?.focus()
+        }}
+      >
+        选择画布
+      </button>
+    </div>
+  )
+}
+function DirectorLink({
+  controller,
+  canvas,
+  focusAfterCreate,
+}: DirectorProps & { canvas: NonNullable<CanvasCollection['canvas']> }) {
+  const { editor, imported, collection } = controller
+  const keepDraft =
+    editor.nameDraft !== canvas.name ||
+    editor.backgroundDraft !== canvas.document.backgroundMode ||
+    editor.viewportKDraft !== String(canvas.document.viewport.k) ||
+    !!imported.selectedFile
+  const query = new URLSearchParams({ workspaceId: collection.workspaceId, canvasId: canvas.id })
+  return (
+    <div>
+      <p>当前画布「{canvas.name}」</p>
+      <a
+        className="os-button os-button--secondary"
+        ref={(el) => {
+          if (el && focusAfterCreate.current) {
+            focusAfterCreate.current = false
+            el.focus()
+          }
+        }}
+        href={'/ic-005/director-lab?' + query}
+        target={keepDraft ? '_blank' : undefined}
+        rel="noopener"
+      >
+        查看导演台{keepDraft ? '（新标签页）' : ''}
+      </a>
+    </div>
+  )
+}
+
+function currentCanvas({ canvases, canvas, selectedId, actionState }: CanvasCollection) {
+  if (actionState.state === 'error' || !canvas || selectedId !== canvas.id) return
+  if (canvas.status !== 'active' || canvas.deletedAt !== null) return
+  const listed = canvases.find((item) => item.id === canvas.id)
+  return listed?.status === 'active' && listed.deletedAt === null ? canvas : undefined
+}
+
 function CanvasLibrary(
   props: CanvasArchiveWorkspaceProps & {
     controller: CanvasWorkspaceController
     dirty: boolean
+    catalog: ReturnType<typeof useBundleCatalog>
     projects: readonly CanvasProjectOption[]
   },
 ) {
@@ -234,8 +341,8 @@ function CanvasLibrary(
         state={controller}
       />
       <BundleShelf
-        canvasId={collection.detailLoading ? undefined : collection.canvas?.id}
-        canWrite={controller.canWrite}
+        catalog={props.catalog}
+        director={!dirty && <ShelfDirector controller={controller} catalog={props.catalog} />}
         workspace={workspaceId}
         projects={projects}
         disabled={!controller.canWrite || controller.busy !== null}
