@@ -4,7 +4,8 @@ import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { EditorContext } from './use-editor-core.ts'
 import type { NarrationDataState } from './use-narration-data.ts'
 
-import { useDraftExit, type Draft } from './use-draft-exit.ts'
+import type { Draft } from './draft-navigation.ts'
+import { useDraftExit } from './use-draft-exit.ts'
 
 type Kind = NarrationForm['kind']
 
