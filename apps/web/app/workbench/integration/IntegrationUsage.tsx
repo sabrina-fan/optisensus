@@ -1,9 +1,8 @@
 import { BudgetUnitTotals } from '../BudgetUnitTotals.tsx'
 import styles from './integration.module.css'
 import { decimalFromMicros } from '../../../lib/cny.ts'
-import { feeUnit } from '../../../lib/usage-amount.ts'
-import { budgetTotalsByUnit, unitLabel, unknownFeeLabel, displayAccount } from '../../../lib/usage-units.ts'
-import { usageText, usageUnit } from '../../../lib/usage-amount.ts'
+import { feeUnit, usageText, usageUnit } from '../../../lib/usage-amount.ts'
+import { budgetTotalsByUnit, displayAccount, unitLabel, unknownFeeLabel } from '../../../lib/usage-units.ts'
 import type { UsageLedgerEntry, UsageReservation, UsageSummary } from '../../../lib/integration-types.ts'
 
 function AccountRow({ account }: { account: ReturnType<typeof displayAccount> }) {

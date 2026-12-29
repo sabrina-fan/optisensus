@@ -1,13 +1,14 @@
 import styles from './integration.module.css'
-import { AppShell, StateView } from '@optisensus/ui'
+import { AppShell, StateView, type StateAction } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
 import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base.ts'
-import { asRecord } from '../../../lib/identity-client.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
-import { loadWorkspaceList } from '../../../lib/workbench-access.ts'
-import { IntegrationPanel, type InitialSelection } from './IntegrationPanel.tsx'
+import { integrationFailure, type IntegrationFailure } from './integration-failure.ts'
+import { IntegrationPanel } from './IntegrationPanel.tsx'
+import type { InitialSelection } from './integration-selection.ts'
+import { loadIntegrationIdentity, loadIntegrationWorkspaces } from './integration-server.ts'
 
 export const metadata: Metadata = {
   title: '联调入口 · Optisensus',
@@ -22,42 +23,7 @@ type SearchParams = {
   projectId?: string | string[]
 }
 
-type PageUser = { id: string; name: string; email: string }
-
-type IdentityLoad =
-  | { kind: 'data'; user: PageUser }
-  | { kind: 'redirect'; to: string }
-  | { kind: 'unavailable'; message: string }
-
-function parseUser(value: unknown): PageUser | undefined {
-  const user = asRecord(value)
-  if (!user || typeof user.id !== 'string' || typeof user.name !== 'string') return undefined
-  if (typeof user.email !== 'string') return undefined
-  return { id: user.id, name: user.name, email: user.email }
-}
-
-async function loadIdentity(baseUrl: string, cookie: string): Promise<IdentityLoad> {
-  let response: Response
-  try {
-    response = await fetch(`${baseUrl}/v1/workbench`, {
-      method: 'GET',
-      headers: { Accept: 'application/json', Cookie: cookie },
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(5000),
-    })
-  } catch {
-    return { kind: 'unavailable', message: '业务服务暂不可用，请稍后重试' }
-  }
-  const payload = await response.json().catch(() => undefined)
-  if (response.status === 401) return { kind: 'redirect', to: '/login' }
-  const body = asRecord(payload)
-  if (response.status === 403 && body?.code === 'PASSWORD_CHANGE_REQUIRED') {
-    return { kind: 'redirect', to: '/change-password' }
-  }
-  const user = response.status === 200 && body?.status === 'ok' ? parseUser(body.user) : undefined
-  return user ? { kind: 'data', user } : { kind: 'unavailable', message: '联调入口暂时无法进入，请稍后重试' }
-}
+const SELECTION_KEYS = ['workspaceId', 'workbench', 'projectId'] as const
 
 function textParam(value: string | string[] | undefined): string | undefined {
   // 仅省略参数时兼容默认选择，空值与重复参数不能落到其他项目。
@@ -65,14 +31,22 @@ function textParam(value: string | string[] | undefined): string | undefined {
 }
 
 function buildInitial(query: SearchParams): InitialSelection {
-  const workspaceId = textParam(query.workspaceId)
-  const workbench = textParam(query.workbench)
-  const projectId = textParam(query.projectId)
-  return {
-    ...(workspaceId === undefined ? {} : { workspaceId }),
-    ...(workbench === undefined ? {} : { workbench }),
-    ...(projectId === undefined ? {} : { projectId }),
+  const initial: InitialSelection = {}
+  for (const key of SELECTION_KEYS) {
+    const value = textParam(query[key])
+    if (value !== undefined) initial[key] = value
   }
+  return initial
+}
+
+function retryHref(query: SearchParams): string {
+  const params = new URLSearchParams()
+  for (const key of SELECTION_KEYS) {
+    const value = textParam(query[key])
+    if (value !== undefined) params.set(key, value)
+  }
+  const search = params.toString()
+  return search ? `/workbench/integration?${search}` : '/workbench/integration'
 }
 
 export default async function IntegrationPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -83,34 +57,50 @@ export default async function IntegrationPage({ searchParams }: { searchParams: 
     return null
   }
   const baseUrl = resolveBusinessApiBase()
-  if (!baseUrl) return <IntegrationUnavailable message="业务服务配置错误，请稍后重试" />
-  const identity = await loadIdentity(baseUrl, cookie)
+  if (!baseUrl) {
+    return (
+      <IntegrationUnavailable
+        error={integrationFailure('configuration', '业务服务配置错误，请稍后重试')}
+        retryHref={retryHref(query)}
+      />
+    )
+  }
+  const identity = await loadIntegrationIdentity(baseUrl, cookie)
   if (identity.kind === 'redirect') {
     redirect(identity.to)
     return null
   }
-  if (identity.kind === 'unavailable') return <IntegrationUnavailable message={identity.message} />
-  const listed = await loadWorkspaceList(baseUrl, cookie)
+  if (identity.kind === 'error') {
+    return <IntegrationUnavailable error={identity.error} retryHref={retryHref(query)} />
+  }
+  const listed = await loadIntegrationWorkspaces(baseUrl, cookie)
   if (listed.kind === 'redirect') {
     redirect(listed.to)
     return null
   }
-  if (listed.kind === 'denied') return <IntegrationUnavailable message="工作空间暂不可用，请稍后重试" />
-  if (listed.kind === 'unavailable') return <IntegrationUnavailable message={listed.message} />
-  return <IntegrationPanel user={identity.user} workspaces={listed.data} initial={buildInitial(query)} />
+  if (listed.kind === 'error') {
+    return <IntegrationUnavailable error={listed.error} retryHref={retryHref(query)} />
+  }
+  return (
+    <IntegrationPanel user={identity.user} workspaces={listed.workspaces} initial={buildInitial(query)} />
+  )
 }
 
-function IntegrationUnavailable({ message }: { message: string }) {
+function IntegrationUnavailable({ error, retryHref }: { error: IntegrationFailure; retryHref: string }) {
+  const forbidden = error.kind === 'forbidden'
+  const actions = [
+    { label: '重试', href: retryHref, tone: 'primary', testId: 'integration-retry' },
+    { label: '返回工作台', href: '/workbench', testId: 'back-to-workbench' },
+  ] satisfies readonly StateAction[]
   return (
     <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="integration-unavailable-shell">
-      <div className={styles.unavailable}>
+      <div className={styles.unavailable} data-testid="integration-unavailable" data-error-kind={error.kind}>
         <StateView
-          kind="error"
-          testId="integration-unavailable"
+          kind={forbidden ? 'forbidden' : 'error'}
           eyebrow="INTEGRATION · 联调入口"
-          title="联调入口暂不可用"
-          description={message}
-          actions={[{ label: '返回工作台', href: '/workbench', testId: 'back-to-workbench' }]}
+          title={forbidden ? '无法访问联调入口' : '联调入口暂不可用'}
+          description={error.message}
+          actions={actions}
         />
       </div>
     </AppShell>

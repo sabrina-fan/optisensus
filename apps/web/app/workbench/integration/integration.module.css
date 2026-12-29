@@ -1,52 +1,13 @@
+/* Page shell */
 .unavailable {
   width: min(100%, 640px);
   margin-inline: auto;
 }
+
 .page {
   min-width: 0;
 }
-.head,
-.context,
-.current,
-.result,
-.versions,
-.actions,
-.list li {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-}
-.head {
-  padding-inline: 5px;
-}
-.head h1,
-.current h2 {
-  margin: 0;
-}
-.current h2 {
-  font-size: 18px;
-}
-.head span,
-.result strong {
-  color: var(--os-color-accent);
-}
-.context,
-.current > span,
-.busy,
-.empty,
-.head span {
-  font-size: 14px;
-}
-.context,
-.current > span,
-.busy,
-.empty,
-.meta dt,
-.amounts dt,
-.usage th {
-  color: var(--os-color-text-muted);
-}
+
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -55,50 +16,100 @@
   font-size: var(--os-text-body);
   font-variant-numeric: tabular-nums;
 }
-.versions summary,
-.technical summary {
-  cursor: pointer;
+
+/* Header, selection context and task summary */
+.head,
+.current,
+.result,
+.versions,
+.list li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.head {
+  padding-inline: 5px;
+}
+
+.head h1,
+.current h2 {
+  margin: 0;
+}
+
+.current h2 {
+  font-size: 18px;
+}
+
+.head span,
+.result strong {
   color: var(--os-color-accent);
-  min-height: 44px;
-  padding-block: 10px;
-  line-height: var(--os-leading-body);
 }
-.versions code,
-.technical code {
-  font: var(--os-text-caption)/var(--os-leading-body) var(--os-font-mono);
-  user-select: all;
-}
+
 .context {
+  display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 14px;
+  color: var(--os-color-text-muted);
 }
+
+.context p {
+  margin: 0;
+}
+
 .context section,
 .versions details {
   min-width: 0;
 }
-.context p {
-  margin: 0;
+
+.current > span,
+.busy,
+.empty,
+.head span {
+  font-size: 14px;
 }
+
+.current > span,
+.busy,
+.empty,
+.meta dt,
+.amounts dt,
+.usage th {
+  color: var(--os-color-text-muted);
+}
+
+/* Sections and actions */
 .task,
 .usage,
 .technical {
   border-top: 1px solid var(--os-color-border);
 }
+
 .task,
 .usage {
   padding-top: var(--os-space-4);
 }
+
 .usage {
   margin-top: var(--os-space-5);
 }
+
 .actions {
+  display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--os-space-2);
   margin-top: var(--os-space-3);
 }
+
 .actions button,
 .technical button {
   min-height: 44px;
 }
+
 .error {
   margin: 0;
   padding: var(--os-space-2) var(--os-space-3);
@@ -107,27 +118,49 @@
   border-radius: var(--os-radius-xs);
   font-size: 14px;
 }
+
 .empty {
   margin: var(--os-space-2) 0 0;
 }
+
+/* Asset versions and usage ledger */
+.versions summary,
+.technical summary {
+  cursor: pointer;
+  color: var(--os-color-accent);
+  min-height: 44px;
+  padding-block: 10px;
+  line-height: var(--os-leading-body);
+}
+
+.versions code,
+.technical code {
+  font: var(--os-text-caption)/var(--os-leading-body) var(--os-font-mono);
+  user-select: all;
+}
+
 .usage [role='region'] {
   margin-top: var(--os-space-5);
   overflow-x: auto;
 }
+
 .usage table {
   width: 100%;
   border-collapse: collapse;
   font-size: 14px;
   white-space: nowrap;
 }
+
 .usage :is(th, td) {
-  text-align: left;
+  text-align: start;
   padding: 8px;
   border-bottom: 1px solid var(--os-color-border);
 }
+
 .usage :is(th, td):nth-child(n + 3):nth-child(-n + 5) {
   text-align: right;
 }
+
 .amounts,
 .columns {
   display: grid;
@@ -136,37 +169,48 @@
   margin-top: var(--os-space-3);
   font-size: 14px;
 }
+
 .amounts dl {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
   gap: var(--os-space-2);
   margin: 6px 0 0;
 }
+
 .amounts dt,
 .meta dt {
   font-size: var(--os-text-caption);
 }
+
 .amounts dd {
   margin: 2px 0 0;
   font-weight: 600;
   text-wrap: balance;
 }
+
+/* Technical details and compact embedded totals */
 .technical {
   font-size: 14px;
   line-height: var(--os-leading-body);
 }
+
 .technical > summary {
   font-weight: 600;
 }
+
 .technical button {
-  margin-right: var(--os-space-3);
+  margin-inline-end: var(--os-space-3);
 }
+
 .technical :is(p, h4) {
   margin: 4px 0;
 }
+
 .technical h3 {
   margin: var(--os-space-5) 0 var(--os-space-2);
 }
+
+/* BudgetUnitTotals is rendered compactly inside the technical disclosure. */
 .technical div[data-unit] {
   margin-block: var(--os-space-4);
   padding: 0;
@@ -175,32 +219,40 @@
   box-shadow: none;
   font-size: 14px;
 }
+
+/* Metadata and raw usage lists */
 .meta,
 .list {
   display: grid;
   margin: 0;
   gap: var(--os-space-2);
 }
+
 .meta > div {
   display: grid;
   grid-template-columns: 5em minmax(0, 1fr);
   gap: var(--os-space-2);
 }
+
 .meta dd {
   margin: 0;
 }
+
 .meta + .meta {
   margin-top: var(--os-space-2);
 }
+
 .list {
   list-style: none;
   padding: 0;
   gap: var(--os-space-4);
 }
+
 .list li {
   font-size: var(--os-text-caption);
   gap: 4px 12px;
 }
+
 .list strong {
   width: 100%;
 }
