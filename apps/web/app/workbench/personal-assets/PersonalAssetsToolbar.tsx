@@ -4,6 +4,7 @@ import type { ChangeEvent } from 'react'
 
 type ToolbarProps = {
   canWrite: boolean
+  loading: boolean
   busyKey: string | undefined
   selectedCount: number
   onImport: (file: File) => Promise<boolean>
@@ -108,7 +109,7 @@ export function PersonalAssetsToolbar(props: ToolbarProps) {
           className="os-button os-button--ghost"
           type="button"
           data-testid="personal-reload-button"
-          disabled={busy}
+          disabled={busy || props.loading}
           onClick={() => void props.onReload()}
         >
           刷新

@@ -1,0 +1,130 @@
+.browser {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tools,
+.actions,
+.item > header,
+.item > header label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tools {
+  padding-block: 6px;
+  border-top: 1px solid var(--os-color-border);
+}
+.tools > details[open],
+.filters {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.tools summary {
+  font-size: 13px;
+  padding-block: 4px;
+}
+.tools > input {
+  flex: 1 1 90px;
+  min-width: 0;
+}
+.tools > button {
+  flex-shrink: 0;
+}
+.items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.items[data-view='grid'] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 234px), 1fr));
+  column-gap: 16px;
+}
+@container (316px <= width < 484px) {
+  .items[data-view='grid'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+}
+.item {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  align-items: start;
+  align-content: start;
+  padding-block: 12px;
+  border-top: 1px solid var(--os-color-border);
+}
+@container (min-width: 471px) {
+  .items[data-view='list'] .item:has(> :nth-child(3)) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+.item[data-selected='true'] {
+  background: var(--os-color-accent-soft);
+}
+.item > header {
+  grid-column: 1/-1;
+  gap: 7px 8px;
+}
+.item > header label {
+  cursor: pointer;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+.item > header h3 {
+  margin: 0;
+  flex: 1 1 84px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.item small {
+  color: var(--os-color-text-muted);
+  white-space: nowrap;
+  font-weight: 400;
+}
+@container (max-width: 225px) {
+  .actions {
+    gap: 2px;
+  }
+  .actions > button:global(.os-button) {
+    padding-inline: 5px;
+  }
+}
+.actions:empty {
+  display: none;
+}
+.status {
+  grid-column: 1/-1;
+  padding-block: 16px;
+  color: var(--os-color-text-muted);
+  line-height: 1.6;
+  font-size: 14px;
+}
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  font-size: 12px;
+  color: var(--os-color-text-muted);
+}
+.value code {
+  width: 100%;
+  background: none;
+  color: var(--os-color-text);
+  padding: 0;
+  user-select: all;
+  line-height: 1.5;
+}
+.failure {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--os-color-danger);
+  font-size: 14px;
+}

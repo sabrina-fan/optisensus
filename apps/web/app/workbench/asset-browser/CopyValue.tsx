@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import styles from './Library.module.css'
+import styles from './Browser.module.css'
 
 export function CopyValue({ label, value, testId }: { label: string; value: string; testId?: string }) {
   const [feedback, setFeedback] = useState('')

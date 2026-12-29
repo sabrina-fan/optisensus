@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import type { PersonalAssetEntryView } from '../../../lib/personal-assets-model.ts'
 
-import { CopyValue } from './CopyValue.tsx'
+import { CopyValue } from '../asset-browser/index.ts'
 
 function ReferenceList({
   entry,

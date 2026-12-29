@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   filterPersonalEntries,
   personalAssetsBasePath,
@@ -9,8 +9,8 @@ import {
 } from '../../../lib/personal-assets-model.ts'
 import { usePersonalAssetsState } from '../../../lib/personal-assets-state.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
-import { CopyValue } from './CopyValue.tsx'
-import { PersonalAssetCard } from './PersonalAssetCard.tsx'
+import { AssetBrowser, CopyValue, useAssetAction } from '../asset-browser/index.ts'
+import { personalAssetSlots } from './personalAssetSlots.tsx'
 import { PersonalAssetsCreateForm } from './PersonalAssetsCreateForm.tsx'
 import { PersonalAssetsFilters } from './PersonalAssetsFilters.tsx'
 import { PersonalAssetsReceipt } from './PersonalAssetsReceipt.tsx'
@@ -19,53 +19,6 @@ import { PersonalAssetsToolbar } from './PersonalAssetsToolbar.tsx'
 import styles from './Library.module.css'
 
 const EMPTY_FILTER: PersonalAssetsFilter = { kind: '', category: '', tag: '', keyword: '' }
-
-function useInsertEntry(
-  onInsert: ((entry: PersonalAssetEntryView) => Promise<void> | void) | undefined,
-  busyKey: string | undefined,
-) {
-  const [inserting, setInserting] = useState<ReadonlySet<string>>(new Set())
-  const insertLocks = useRef(new Set<string>())
-  const insertTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
-  useEffect(
-    () => () => {
-      for (const timer of insertTimers.current.values()) clearTimeout(timer)
-    },
-    [],
-  )
-  function insertEntry(entry: PersonalAssetEntryView): void {
-    if (!onInsert || insertLocks.current.has(entry.id) || busyKey !== undefined) return
-    insertLocks.current.add(entry.id)
-    setInserting((current) => new Set(current).add(entry.id))
-    let outcome: Promise<void>
-    try {
-      outcome = Promise.resolve(onInsert(entry))
-    } catch {
-      insertLocks.current.delete(entry.id)
-      setInserting((current) => {
-        const next = new Set(current)
-        next.delete(entry.id)
-        return next
-      })
-      return
-    }
-    void outcome
-      .catch(() => undefined)
-      .finally(() => {
-        const timer = setTimeout(() => {
-          insertTimers.current.delete(entry.id)
-          insertLocks.current.delete(entry.id)
-          setInserting((current) => {
-            const next = new Set(current)
-            next.delete(entry.id)
-            return next
-          })
-        }, 300)
-        insertTimers.current.set(entry.id, timer)
-      })
-  }
-  return { inserting, insertEntry }
-}
 
 function PanelNotice({ notice }: { notice: ReturnType<typeof usePersonalAssetsState>['notice'] }) {
   if (!notice) return null
@@ -92,89 +45,33 @@ function PanelNotice({ notice }: { notice: ReturnType<typeof usePersonalAssetsSt
   )
 }
 
-function PanelList({
-  state,
-  canWrite,
-  filtered,
-  inserting,
-  onInsert,
-}: {
-  state: ReturnType<typeof usePersonalAssetsState>
-  canWrite: boolean
-  filtered: ReturnType<typeof filterPersonalEntries>
-  inserting: ReadonlySet<string>
-  onInsert?: ((entry: PersonalAssetEntryView) => void) | undefined
-}) {
-  return (
-    <div
-      className="personal-assets-list"
-      data-testid="personal-assets-list"
-      data-loading={String(state.loading)}
-    >
-      {state.loading && state.entries.length === 0 ? (
-        <p className="personal-empty" data-testid="personal-assets-loading">
-          加载素材中…
-        </p>
-      ) : null}
-      {!state.loading && filtered.length === 0 ? (
-        <p className="personal-empty" data-testid="personal-assets-empty">
-          {state.entries.length === 0
-            ? canWrite
-              ? '个人素材库为空，导入 ZIP 或新建文字素材开始。'
-              : '个人素材库为空。'
-            : '没有符合筛选条件的素材。'}
-        </p>
-      ) : null}
-      {filtered.map((entry) => (
-        <PersonalAssetCard
-          key={entry.id}
-          entry={entry}
-          previews={state.previews}
-          actions={{
-            canWrite,
-            busyKey: state.busyKey ?? (inserting.has(entry.id) ? `insert:${entry.id}` : undefined),
-            selected: state.selected.includes(entry.id),
-            onInsert,
-            onToggleSelect: state.toggleSelect,
-            onDelete: state.deleteEntry,
-            onUpdate: state.updateEntry,
-            onAddReference: state.addReference,
-            onRemoveReference: state.removeReference,
-          }}
-        />
-      ))}
-    </div>
-  )
-}
+type Library = ReturnType<typeof usePersonalAssetsState>
 
-export function PersonalAssetsPanel({
-  detail,
-  onInsert,
+function LibraryHeader({
+  state,
+  count,
+  canWrite,
+  notice,
+  failed,
+  reload,
 }: {
-  detail: WorkbenchDetail
-  onInsert?: ((entry: PersonalAssetEntryView) => Promise<void> | void) | undefined
+  state: Library
+  count: number
+  canWrite: boolean
+  notice: Library['notice']
+  failed: boolean
+  reload: () => Promise<void>
 }) {
-  const canWrite = detail.canWrite
-  const base = personalAssetsBasePath(detail.workspace.id)
-  const state = usePersonalAssetsState(base, canWrite)
-  const [filter, setFilter] = useState<PersonalAssetsFilter>(EMPTY_FILTER)
-  const filtered = useMemo(() => filterPersonalEntries(state.entries, filter), [state.entries, filter])
-  const { inserting, insertEntry } = useInsertEntry(onInsert, state.busyKey)
   return (
-    <section
-      className={styles.library}
-      data-testid="personal-assets-panel"
-      data-workbench={detail.workbench}
-      data-can-write={String(canWrite)}
-    >
+    <>
       <header className={styles.heading}>
         <h2>个人素材库</h2>
         <span data-testid="personal-assets-count">
-          {filtered.length} / {state.entries.length} 条素材
+          {count} / {state.entries.length} 条素材
         </span>
-        <PersonalAssetsReceipt receipt={state.receipt} lastExport={state.lastExport} />
+        {!failed && <PersonalAssetsReceipt receipt={state.receipt} lastExport={state.lastExport} />}
       </header>
-      <PanelNotice notice={state.notice} />
+      {!failed && <PanelNotice notice={notice} />}
       {!canWrite ? (
         <p className="personal-readonly" data-testid="personal-assets-readonly">
           当前为只读角色，可查看素材、核对回执和导出。
@@ -189,20 +86,89 @@ export function PersonalAssetsPanel({
         onDeleteSelected={state.deleteSelected}
         onSyncCheck={state.syncCheck}
         onReconcile={state.reconcile}
-        onReload={state.reload}
+        loading={state.loading}
+        onReload={reload}
       />
-      <div className={styles.tools}>
-        {canWrite ? (
-          <PersonalAssetsCreateForm busy={state.busyKey !== undefined} onCreate={state.createText} />
-        ) : null}
-        <PersonalAssetsFilters entries={state.entries} filter={filter} onChange={setFilter} />
-      </div>
-      <PanelList
+    </>
+  )
+}
+
+function emptyMessage(count: number, canWrite: boolean) {
+  if (count) return '没有符合筛选条件的素材。'
+  return canWrite ? '个人素材库为空，导入 ZIP 或新建文字素材开始。' : '个人素材库为空。'
+}
+
+function useLibraryNotice(state: Library) {
+  const [dismissed, dismiss] = useState<typeof state.notice>()
+  const notice = state.notice === dismissed ? undefined : state.notice
+  const failed = !state.receipt && notice?.tone === 'error'
+  async function reload() {
+    if (state.loading || state.busyKey !== undefined) return
+    if (notice?.tone === 'error') dismiss(notice)
+    await state.reload()
+  }
+  const error = failed && notice ? { message: notice.text, retry: reload } : undefined
+  return { notice, failed, reload, error }
+}
+
+function usePersonalBrowse(state: Library) {
+  const [filter, setFilter] = useState<PersonalAssetsFilter>(EMPTY_FILTER)
+  const filtered = useMemo(() => filterPersonalEntries(state.entries, filter), [state.entries, filter])
+  const selection = { ids: state.selected, toggle: state.toggleSelect }
+  const query = { value: filter.keyword, change: (keyword: string) => setFilter({ ...filter, keyword }) }
+  const filters = {
+    active: [filter.kind, filter.category, filter.tag].filter(Boolean).length,
+    controls: <PersonalAssetsFilters entries={state.entries} filter={filter} onChange={setFilter} />,
+  }
+  return { filtered, selection, query, filters }
+}
+
+export function PersonalAssetsPanel({
+  detail,
+  onInsert,
+}: {
+  detail: WorkbenchDetail
+  onInsert?: ((entry: PersonalAssetEntryView) => Promise<void> | void) | undefined
+}) {
+  const canWrite = detail.canWrite
+  const base = personalAssetsBasePath(detail.workspace.id)
+  const state = usePersonalAssetsState(base, canWrite)
+  const { filtered, selection, query, filters } = usePersonalBrowse(state)
+  const insert = useAssetAction(300)
+  const { notice, failed, reload, error } = useLibraryNotice(state)
+  function insertEntry(entry: PersonalAssetEntryView) {
+    if (!canWrite || !onInsert || state.busyKey !== undefined) return
+    void insert.run(entry.id, () => onInsert(entry)).catch(() => undefined)
+  }
+  return (
+    <section
+      className={styles.library}
+      data-testid="personal-assets-panel"
+      data-workbench={detail.workbench}
+      data-can-write={String(canWrite)}
+    >
+      <LibraryHeader
         state={state}
+        count={filtered.length}
         canWrite={canWrite}
-        filtered={filtered}
-        inserting={inserting}
-        onInsert={canWrite && onInsert ? insertEntry : undefined}
+        notice={notice}
+        failed={failed}
+        reload={reload}
+      />
+      <AssetBrowser
+        testPrefix="personal"
+        entries={filtered}
+        error={error}
+        loading={state.loading}
+        access={canWrite ? 'write' : 'read'}
+        disabled={state.busyKey !== undefined}
+        pending={(entry) => insert.pending.has(entry.id)}
+        selection={selection}
+        create={<PersonalAssetsCreateForm busy={state.busyKey !== undefined} onCreate={state.createText} />}
+        query={query}
+        filters={filters}
+        empty={emptyMessage(state.entries.length, canWrite)}
+        slots={personalAssetSlots(state, onInsert ? insertEntry : undefined, insert.pending)}
       />
     </section>
   )
