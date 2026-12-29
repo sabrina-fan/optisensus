@@ -255,7 +255,7 @@ function SeriesForm({ wf, bindingId, first, request, enabled, complete }: Series
   }
   return (
     <>
-      <p className={styles.panelNote}>按下方第 1 项变量规划 1 至 20 张，每条提示词生成一张。</p>
+      <p className={styles.panelNote}>按第 1 项变量规划 1 至 20 张，每条提示词生成一张。</p>
       <div className={styles.formGrid}>
         <label className={styles.field}>
           目标张数

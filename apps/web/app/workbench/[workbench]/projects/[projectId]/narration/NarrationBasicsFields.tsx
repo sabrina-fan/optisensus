@@ -17,25 +17,21 @@ type BasicsFieldProps = {
 
 export function ModeFields({ form, disabled, kindLocked, onFieldChange }: BasicsFieldProps) {
   return (
-    <section className={studio.card}>
-      <small className={studio.overline}>Mode</small>
-      <div className={studio.between}>
-        <h2>生成方式</h2>
-        <div role="radiogroup" aria-label="视频生成方式" className={studio.mode}>
-          {(['narration', 'tour'] as const).map((kind) => (
-            <label key={kind}>
-              <input
-                type="radio"
-                name="jm-mode"
-                value={kind}
-                checked={form.kind === kind}
-                disabled={disabled || kindLocked}
-                onChange={() => onFieldChange('kind', kind)}
-              />
-              <span>{kind === 'tour' ? '场景带看' : '连续口播'}</span>
-            </label>
-          ))}
-        </div>
+    <section className={studio.between}>
+      <div role="radiogroup" aria-label="视频生成方式" className={studio.mode}>
+        {(['narration', 'tour'] as const).map((kind) => (
+          <label key={kind}>
+            <input
+              type="radio"
+              name="jm-mode"
+              value={kind}
+              checked={form.kind === kind}
+              disabled={disabled || kindLocked}
+              onChange={() => onFieldChange('kind', kind)}
+            />
+            <span>{kind === 'tour' ? '场景带看' : '连续口播'}</span>
+          </label>
+        ))}
       </div>
       <div className={studio.row}>
         <ToolButton tool="references" />
@@ -52,11 +48,10 @@ export function ModeFields({ form, disabled, kindLocked, onFieldChange }: Basics
 
 export function ScriptFields({ form, disabled, onFieldChange }: BasicsFieldProps) {
   return (
-    <section className={studio.card}>
-      <small className={studio.overline}>Script</small>
+    <section className={studio.writing}>
       <div className={studio.between}>
         <h2>
-          <label htmlFor="jm-script">口播文案</label>
+          <label htmlFor="jm-script">{form.kind === 'tour' ? '带看文案' : '口播文案'}</label>
         </h2>
         <small>{form.script.length} 字</small>
       </div>
@@ -65,13 +60,18 @@ export function ScriptFields({ form, disabled, onFieldChange }: BasicsFieldProps
         data-testid="narration-task-script"
         className={studio.script}
         rows={5}
-        placeholder="输入口播文案，每行预览一个片段…"
+        placeholder={
+          form.kind === 'tour' ? '写下每个场景的解说，每行预览一段…' : '输入口播文案，每行预览一段…'
+        }
         value={form.script}
         disabled={disabled}
         onChange={(event) => onFieldChange('script', event.target.value)}
       />
       <div className={studio.between}>
-        <small>按行预览，保存后可规划分段</small>
+        <div className={studio.row}>
+          <ToolButton tool="transcribe" />
+          <ToolButton tool="segments" />
+        </div>
         <button
           type="button"
           className={studio.split}
@@ -80,10 +80,6 @@ export function ScriptFields({ form, disabled, onFieldChange }: BasicsFieldProps
         >
           预览分段<span aria-hidden="true"> →</span>
         </button>
-      </div>
-      <div className={studio.row}>
-        <ToolButton tool="transcribe" />
-        <ToolButton tool="segments" />
       </div>
     </section>
   )

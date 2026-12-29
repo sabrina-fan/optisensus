@@ -149,7 +149,7 @@ function PopostPageMeta({ detail, project }: { detail: WorkbenchDetail; project:
     { label: '操作权限', text: permissionLabel(project.canWrite), testId: 'popost-permission' },
   ]
   return (
-    <dl className="meta">
+    <dl className={styles.scope}>
       {rows.map((row) => (
         <div key={row.label}>
           <dt>{row.label}</dt>
@@ -176,30 +176,22 @@ function PopostPageView({
   return (
     <WorkbenchShell navigation={navigation} activeKey={shellKey}>
       <section
-        className={`os-card workbench-card detail-card ${styles.card ?? ''}`}
+        className={styles.surface}
         data-testid="popost-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
-          <div>
-            <p className="eyebrow">IC · Popost 场景渲染与打包</p>
-            <h1>Popost · 场景编排、旁白授权与隔离渲染打包</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：编排多镜头场景与旁白授权，保留上传配音音轨并仅对无配音镜头合成；预览后渲染整片并打包
-              ZIP，解包核对时长、镜头、字体、音轨与摘要；换旁白重渲染后旧成片摘要保持不变。
-            </p>
-            <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(detail.workspace.id) + '#ic-data'}>
-              浏览随包创作资料
-            </a>
-          </div>
-          <a className="os-button os-button--ghost back-link" href={backHref} data-testid="back-to-workbench">
+        <header className={styles.bar}>
+          <h1>Popost 创作</h1>
+          <PopostPageMeta detail={detail} project={project} />
+          <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(detail.workspace.id) + '#ic-data'}>
+            浏览随包创作资料
+          </a>
+          <a href={backHref} data-testid="back-to-workbench">
             返回工作台
           </a>
-        </div>
-        <PopostPageMeta detail={detail} project={project} />
+        </header>
         <PopostWorkspace
           handoff={handoff}
           workspaceId={detail.workspace.id}

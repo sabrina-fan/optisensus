@@ -28,12 +28,12 @@ export function ModeTabs({
             className={`${styles.creationMode} ${active ? styles.creationModeActive : ''}`}
             data-testid={`creation-mode-${entry.id}`}
             data-active={String(active)}
+            title={entry.description}
             aria-pressed={active}
             disabled={disabled}
             onClick={() => onChoose(entry.id)}
           >
             <strong>{entry.label}</strong>
-            <small>{entry.description}</small>
           </button>
         )
       })}
@@ -104,7 +104,7 @@ function useStyleFilters(catalog: CreationCatalog) {
 function StyleFilters({ filters, total }: { filters: ReturnType<typeof useStyleFilters>; total: number }) {
   const { query, setQuery, layout, setLayout, library, setLibrary, layouts, libraries, visible } = filters
   return (
-    <div className={styles.creationBlockHead}>
+    <div className={styles.filters}>
       <input
         type="search"
         className="os-input"
@@ -180,9 +180,7 @@ export function StylePicker({
           {allSelected ? '清空已选' : `选择目录前 ${limit} 款`}
         </button>
       </div>
-      <p className={styles.hint}>
-        单条优先匹配较少使用的风格，批量按选择顺序轮换。可在视觉参考中套用随包风格，已授权的风格按本地版式排版。
-      </p>
+      <p className={styles.hint}>可在视觉参考中套用随包风格，已授权的风格按本地版式排版。</p>
       <StyleFilters filters={filters} total={catalog.styles.length} />
       {selected.length > 0 ? (
         <p className={styles.hint}>

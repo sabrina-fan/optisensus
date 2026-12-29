@@ -7,8 +7,16 @@ import styles from './book-studio.module.css'
 function ScriptHeader({ draft }: { draft: StudioDraft }) {
   return (
     <div className={styles.cardHead}>
-      <div>
-        <h3>文案与受众分类</h3>
+      <div className={styles.scriptHeading}>
+        <label className={styles.manuscript}>
+          <input
+            aria-label="标题"
+            data-testid="book-studio-title-input"
+            value={draft.title}
+            readOnly
+            aria-readonly="true"
+          />
+        </label>
         <p className={styles.hint}>
           当前修订 v{draft.revision} · {stageLabel(draft.stage)} · 引用书页{' '}
           {draft.pageRefs.length > 0 ? draft.pageRefs.join('、') : '无'}
@@ -20,7 +28,6 @@ function ScriptHeader({ draft }: { draft: StudioDraft }) {
 }
 
 function ScriptFields({
-  draft,
   script,
   onScriptChange,
   category,
@@ -28,7 +35,6 @@ function ScriptFields({
   canWrite,
   busy,
 }: {
-  draft: StudioDraft
   script: string
   onScriptChange: (value: string) => void
   category: string
@@ -38,15 +44,12 @@ function ScriptFields({
 }) {
   return (
     <>
-      <label className={styles.field}>
-        <span>标题</span>
-        <input data-testid="book-studio-title-input" value={draft.title} readOnly aria-readonly="true" />
-      </label>
-      <label className={styles.field}>
-        <span>口播文案</span>
+      <label className={styles.manuscript}>
         <textarea
+          id="studio-script"
+          aria-label="口播文案"
           data-testid="book-studio-script-input"
-          rows={7}
+          rows={6}
           value={script}
           disabled={!canWrite || busy !== null}
           onChange={(event) => onScriptChange(event.target.value)}
@@ -94,7 +97,6 @@ export function ScriptPanel({
     <div className={styles.subPanel} data-testid="book-studio-script-panel">
       <ScriptHeader draft={draft} />
       <ScriptFields
-        draft={draft}
         script={script}
         onScriptChange={onScriptChange}
         category={category}
@@ -102,6 +104,7 @@ export function ScriptPanel({
         canWrite={canWrite}
         busy={busy}
       />
+      <p className={styles.hint}>改稿或更换配音后需重新对齐和确认排版，原音频与历史成片保留。</p>
       <div className={styles.actions}>
         <button
           type="button"

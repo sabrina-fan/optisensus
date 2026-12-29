@@ -53,17 +53,13 @@ export function RunHistory({ runs, activeRunId, busy, onSelect }: RunHistoryProp
     <section className={styles.panel} data-testid="image-workflow-run-history">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>批量运行 · 历史</p>
           <h2>运行记录</h2>
-          <p className={styles.panelNote}>
-            每次运行冻结模板版本、快照哈希与画布版本；重新打开页面仍可从运行历史查单。
-          </p>
         </div>
         <span className={styles.kindBadge}>{runs.length} 条</span>
       </div>
       {runs.length === 0 ? (
         <p className={styles.emptyNote} data-testid="image-workflow-run-empty">
-          暂无批量运行记录
+          暂无运行记录
         </p>
       ) : (
         <div className={styles.historyList}>

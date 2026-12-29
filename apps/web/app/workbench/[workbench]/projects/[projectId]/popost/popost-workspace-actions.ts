@@ -21,6 +21,7 @@ import {
   shortDigest,
 } from '../../../../../../lib/popost-model.ts'
 import type {
+  PopostDraft,
   PopostEngineId,
   PopostRender,
   PopostScene,
@@ -256,6 +257,27 @@ function sceneAction(core: PopostWorkspaceCore, mutate: (spec: PopostSpec) => Po
   })
 }
 
+function importDraft(core: PopostWorkspaceCore, draft: PopostDraft) {
+  core.createKey.current = requestKeyOf('create')
+  if (core.previewUrlRef.current) URL.revokeObjectURL(core.previewUrlRef.current)
+  core.previewUrlRef.current = null
+  core.setState((current) => ({
+    ...current,
+    detail: null,
+    draft,
+    previewUrl: null,
+    previewRenderId: null,
+    grant: null,
+    inspectRenderId: null,
+    action: {
+      state: 'succeeded',
+      label: '导入工程',
+      message: '已导入分镜草稿，请创建工程保存。',
+      code: null,
+    },
+  }))
+}
+
 export function createPopostActions(core: PopostWorkspaceCore) {
   function confirmVersion(version?: number) {
     const spec = core.state.detail?.version.spec
@@ -265,6 +287,7 @@ export function createPopostActions(core: PopostWorkspaceCore) {
     return confirmPopost(spec)
   }
   return {
+    importDraft: (draft: PopostDraft) => importDraft(core, draft),
     openProject: (popostId: string) => openProjectAction(core, popostId),
     createProject: () => createProjectAction(core),
     saveProject: () => saveProjectAction(core),

@@ -36,14 +36,19 @@ function PreviewHeader({
   const history = latestRevision !== null && detail.revision !== latestRevision
   return (
     <div className={room.info}>
-      <h2 data-testid="editor-preview-title">
+      <h2 data-testid="editor-preview-title" title={detail.summary.description}>
         修订 {detail.revision} · {detail.summary.description}
       </h2>
       <small>
         {secondsLabel(detail.preview.durationSeconds)} · {detail.preview.width}×{detail.preview.height}
       </small>
       <div className={styles.headActions}>
-        <span className={styles.badge} data-testid="editor-preview-revision" data-revision={detail.revision}>
+        <span
+          className={styles.badge}
+          data-current={!history}
+          data-testid="editor-preview-revision"
+          data-revision={detail.revision}
+        >
           {history ? '历史' : '当前'}
         </span>
         {history ? (
@@ -232,6 +237,7 @@ export function EditorPreviewPanel({
       <div className={room.desk}>
         <TimelineAssets base={assetsBase} tools={tools} detail={detail} preview={preview} />
         <section className={room.monitor} data-testid="editor-preview-panel">
+          <EditorPreviewStage detail={detail} preview={preview} grants={grants} />
           <div className={room.strip}>
             <PreviewHeader
               detail={detail}
@@ -252,7 +258,6 @@ export function EditorPreviewPanel({
             </div>
           </div>
           <PreviewNotices preview={preview} grants={grants} canWrite={canWrite} />
-          <EditorPreviewStage detail={detail} preview={preview} grants={grants} />
         </section>
         {children}
       </div>
@@ -307,6 +312,10 @@ export function EditorInspection({ detail }: { detail: EditorRevisionDetail }) {
   return (
     <details className={room.inspection}>
       <summary>片段计划与音轨核对 · {detail.preview.segments.length} 段</summary>
+      <p>
+        {detail.summary.description} · {secondsLabel(detail.preview.durationSeconds)} · {detail.preview.width}
+        ×{detail.preview.height}
+      </p>
       <div className={styles.previewColumns}>
         <AudioAndSource detail={detail} />
         <SegmentList preview={detail.preview} />

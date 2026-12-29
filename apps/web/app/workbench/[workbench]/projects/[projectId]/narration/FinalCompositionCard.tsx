@@ -161,7 +161,7 @@ function CardActions({
   )
 }
 
-function PreviewPlayer({
+export function PreviewPlayer({
   composition,
   preview,
 }: {

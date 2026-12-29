@@ -180,7 +180,7 @@ function BatchPanel({
       </div>
       {batch.entries.length === 0 ? (
         <p className={styles.note} data-testid="creation-batch-empty">
-          按当前创作模式加入队列；每条保留自己的草稿、模式与所选风格顺序，提交时一次性生成并执行（自由创作仍逐条确认）。
+          按当前草稿和风格入队。自由创作需逐条确认。
         </p>
       ) : (
         <BatchQueue batch={batch} busy={busy} />

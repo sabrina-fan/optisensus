@@ -99,6 +99,7 @@ export function EditorPreviewStage({
         className={styles.stage}
         style={stageStyle(width, height)}
         data-testid="editor-preview-stage"
+        data-tall={width / height <= 0.6}
         data-frame={preview.currentFrame}
         data-revision={detail.revision}
       >

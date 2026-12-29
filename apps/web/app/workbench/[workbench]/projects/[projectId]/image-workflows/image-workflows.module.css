@@ -528,3 +528,204 @@
   max-height: 15rem;
   overflow: auto;
 }
+
+.surface {
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  min-width: 0;
+  font: 14px/1.55 var(--os-font-sans);
+  color: var(--os-color-text);
+  overflow-wrap: anywhere;
+  accent-color: var(--os-color-accent);
+}
+.surface * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  padding: 8px 0 15px;
+  border-bottom: 1px solid var(--os-color-border);
+  font-size: 13px;
+  color: var(--os-color-text-muted);
+}
+.bar h1 {
+  color: var(--os-color-text);
+  font-size: clamp(20px, 2vw, 25px);
+  margin: 0;
+  line-height: 1.35;
+}
+.bar a {
+  color: var(--os-color-accent);
+  text-underline-offset: 4px;
+  padding-block: 4px;
+}
+.bar a:first-of-type {
+  margin-left: auto;
+}
+.surface :focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+.surface summary {
+  cursor: pointer;
+  color: var(--os-color-accent);
+  padding-block: 6px;
+}
+.surface :is(button, select):enabled {
+  cursor: pointer;
+}
+.surface button:enabled:hover {
+  box-shadow: 0 0 0 1px var(--os-color-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .surface button {
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+  .surface details[open] > :not(summary) {
+    animation: inspect 0.16s ease-out;
+  }
+}
+@keyframes inspect {
+  from {
+    transform: translateY(-3px);
+  }
+}
+@media (max-width: 760px) {
+  .bar {
+    gap: 5px 12px;
+    padding: 4px 0 10px;
+  }
+  .bar a:first-of-type {
+    margin-left: 0;
+  }
+  .bar h1 {
+    margin-right: auto;
+  }
+}
+
+.scope {
+  display: flex;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.scope dt {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.scope dd {
+  margin: 0;
+}
+@media (max-width: 1000px) {
+  .scope {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
+.layout {
+  grid-template-columns: minmax(240px, 30%) minmax(0, 1fr);
+  gap: clamp(18px, 3vw, 48px);
+}
+.column:first-child {
+  border-right: 1px solid var(--os-color-border);
+  padding-right: clamp(16px, 2vw, 32px);
+}
+.panel,
+.emptyNote,
+.nodeSummary,
+.bindingItem,
+.historyItem,
+.composerItem,
+.runItem,
+.selectionSummary,
+.archiveItem,
+.progressGrid > div,
+.finalPrompts {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.panel,
+.composerItems {
+  gap: 12px;
+}
+.panel + .panel,
+.composerItem,
+.runItem,
+.finalPrompts {
+  padding-block: 14px;
+  border-top: 1px solid var(--os-color-border);
+}
+.bindingItem,
+.historyItem {
+  padding: 9px;
+  border-inline-start: 3px solid transparent;
+}
+.bindingItemActive,
+.historyItemActive {
+  background: var(--os-color-accent-soft);
+  border-color: var(--os-color-accent);
+}
+.selectionSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.composerItem .formGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+}
+.formGrid :is(select, input, textarea) {
+  width: 100%;
+  min-height: 40px;
+  font-size: 14px;
+}
+.surface summary {
+  width: fit-content;
+}
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .layout[data-bound='true'] > .column:last-child {
+    order: -1;
+  }
+  .column:first-child {
+    border: 0;
+    padding: 0;
+  }
+  .page {
+    margin-top: 12px;
+    gap: 10px;
+  }
+}
+.composerItem .field input:not(:focus) {
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--os-color-border-strong);
+  border-radius: 0;
+  padding-inline: 2px;
+}
+@media (max-width: 760px) {
+  .composerItem .formGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .composerItem .field:has(textarea),
+  .composerItem .field:first-child:last-of-type,
+  .composerItem .field:first-child:nth-last-child(3) {
+    grid-column: 1/-1;
+  }
+}
