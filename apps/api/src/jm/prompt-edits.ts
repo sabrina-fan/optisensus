@@ -106,45 +106,37 @@ function indexOf(segment: JmSegment, fallback: number): number {
   return typeof segment.index === 'number' && Number.isInteger(segment.index) ? segment.index : fallback
 }
 
-function countByText(segments: readonly JmSegment[]): Map<string, number> {
-  const counts = new Map<string, number>()
+function uniqueByText(segments: readonly JmSegment[]) {
+  const rows = new Map<string, JmSegment | null>()
   for (const segment of segments) {
-    const key = textOf(segment)
-    counts.set(key, (counts.get(key) ?? 0) + 1)
+    const text = textOf(segment)
+    rows.set(text, rows.has(text) ? null : segment)
   }
-  return counts
+  return rows
 }
 
 export function carryPromptOverrides(
   previous: readonly JmSegment[],
   next: readonly JmSegment[],
 ): JmSegment[] {
-  if (previous.length === next.length) {
-    return next.map((segment, i) => {
-      const override = previous[i]?.prompt_override
-      if (typeof override === 'string' && override.length > 0)
-        return { ...segment, prompt_override: override }
-      return { ...segment }
-    })
-  }
-  const oldCounts = countByText(previous)
-  const newCounts = countByText(next)
-  const uniqueOverrides = new Map<string, string>()
-  for (const segment of previous) {
+  if (previous.length === next.length) checkUneditedOverrides(previous, next, new Set())
+  return copyOverrides(previous, next)
+}
+
+// Combined saves validate explicit replacements and resets against the old
+// override before accepting the edited segments.
+function copyOverrides(previous: readonly JmSegment[], next: readonly JmSegment[]): JmSegment[] {
+  const resized = previous.length !== next.length
+  const oldRows = resized ? uniqueByText(previous) : null
+  const newRows = resized ? uniqueByText(next) : null
+  return next.map((segment, i) => {
     const text = textOf(segment)
-    const override = segment.prompt_override
-    if (
-      typeof override === 'string' &&
-      override.length > 0 &&
-      oldCounts.get(text) === 1 &&
-      newCounts.get(text) === 1
-    ) {
-      uniqueOverrides.set(text, override)
-    }
-  }
-  return next.map((segment) => {
-    const override = uniqueOverrides.get(textOf(segment))
-    return override === undefined ? { ...segment } : { ...segment, prompt_override: override }
+    const source = oldRows && newRows ? newRows.get(text) && oldRows.get(text) : previous[i]
+    const row = { ...segment }
+    const override = source && promptOverride(source)
+    if (override) row.prompt_override = override
+    else delete row.prompt_override
+    return row
   })
 }
 
@@ -249,31 +241,18 @@ function checkUneditedOverrides(
   edited: ReadonlySet<number>,
 ) {
   const resized = previous.length !== next.length
-  const oldCounts = countByText(previous)
-  const newCounts = countByText(next)
+  const oldRows = resized ? uniqueByText(previous) : null
+  const newRows = resized ? uniqueByText(next) : null
   for (const [i, segment] of previous.entries()) {
     if (!promptOverride(segment) || edited.has(i + 1)) continue
     const text = textOf(segment)
-    const retained = resized
-      ? oldCounts.get(text) === 1 && newCounts.get(text) === 1
-      : textOf(next[i]!) === text
+    const retained = oldRows && newRows ? oldRows.get(text) && newRows.get(text) : textOf(next[i]!) === text
     if (!retained)
       throw new JmError(
         'JM_SEGMENTS_INVALID',
         `第${i + 1}段的台词分配已变化。请同时更新该段自定义提示词，或点“恢复自动提示词”后再保存。`,
       )
   }
-}
-
-function editableSegments(task: PromptTaskContext, previous: readonly JmSegment[]) {
-  const nextSegments = task.segments.map((segment) => ({ ...segment }))
-  if (previous.length !== task.segments.length && task.kind === 'narration') {
-    // Manual rows can retain a positional override. A resized save may
-    // inherit only overrides with a unique match on both sides.
-    for (const segment of nextSegments) delete segment.prompt_override
-    return carryPromptOverrides(previous, nextSegments)
-  }
-  return nextSegments
 }
 
 export function applyPromptEdits(
@@ -288,7 +267,9 @@ export function applyPromptEdits(
   const seen = new Set<number>()
   const parsed = rawEdits.map((entry) => parseEditEntry(entry, previous.length, seen))
   const resized = previous.length !== task.segments.length
-  const nextSegments = editableSegments(task, previous)
+  const nextSegments = previousInput
+    ? copyOverrides(previous, task.segments)
+    : task.segments.map((segment) => ({ ...segment }))
   const pending: { position: number; normalized: string }[] = []
 
   // Validate every edit before mutating any segment so out-of-range edits preserve all old values.
@@ -298,11 +279,20 @@ export function applyPromptEdits(
     const checked = resolveValidatedEdit(task, position, nextSegments[position] as JmSegment, edit)
     if (!checked.unchanged) pending.push({ position, normalized: checked.normalized })
   }
-  if (previousInput && task.kind === 'narration') checkUneditedOverrides(previous, task.segments, seen)
+  if (previousInput) checkUneditedOverrides(previous, task.segments, seen)
   if (pending.length === 0) return { changed: false, segments: nextSegments, changes: [] }
   const automatic = prepareAutomaticPrompts(task)
   const changes = pending.map((item) => applyValidatedEdit(automatic, nextSegments, item))
   return { changed: true, segments: nextSegments, changes }
+}
+
+export function prepareTaskPrompts(
+  task: PromptTaskContext,
+  previous: readonly JmSegment[],
+  rawEdits: unknown,
+) {
+  const { segments, changes } = applyPromptEdits(task, rawEdits ?? [], previous)
+  return { segments: refreshSegmentPrompts({ ...task, segments }), changes }
 }
 
 export function appendPromptHistory(

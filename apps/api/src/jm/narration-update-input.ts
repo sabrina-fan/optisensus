@@ -8,7 +8,7 @@ import { JM_LOCKED_MESSAGE } from './segmentation.ops.js'
 import type { ResolvedTaskModel } from './model.ops.js'
 import { type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
 import { baseUpdateInput, tourUpdateInput, updateTimingFields } from './narration-plan-fields.js'
-import { appendPromptHistory, applyPromptEdits, refreshSegmentPrompts } from './prompt-edits.js'
+import { appendPromptHistory, prepareTaskPrompts } from './prompt-edits.js'
 import type { UpdateTaskInput } from './task-policy.js'
 import { buildTourTaskUpdate } from './tour-task.ops.js'
 import type { JmTaskRecord } from './types.js'
@@ -62,28 +62,24 @@ async function updatedTour(
 
 function updatedSegments(
   base: UpdateContext,
-  style: UpdateStyle & Pick<JmTaskRecord, 'script' | 'kind' | 'tourSettings'>,
-  initialSegments: JmTaskRecord['segments'] | undefined,
-): { segments?: JmTaskRecord['segments']; promptHistory?: JmTaskRecord['promptHistory'] } {
+  style: UpdateStyle,
+  timing: ReturnType<typeof updateTimingFields>,
+  tour: Awaited<ReturnType<typeof updatedTour>>,
+) {
   const { deps, context, task, input } = base
-  if (task.kind !== 'narration' && input.promptEdits === undefined) {
-    return initialSegments === undefined ? {} : { segments: initialSegments }
-  }
-  const promptStyle = task.kind === 'narration' ? { ...task, ...style } : style
-  const edits = applyPromptEdits(
-    { ...promptStyle, segments: initialSegments ?? task.segments },
-    input.promptEdits ?? [],
-    task.segments,
-  )
-  const segments = refreshSegmentPrompts({ ...promptStyle, segments: edits.segments })
-  const promptHistory =
-    edits.changes.length > 0
-      ? appendPromptHistory(task.promptHistory, edits.changes, {
-          version: task.version + 1,
-          actorUserId: context.userId,
-          at: deps.now().toISOString(),
-        })
-      : task.promptHistory
+  const { segments, changes } =
+    tour ??
+    prepareTaskPrompts(
+      { ...task, ...style, script: timing.script, segments: timing.segments ?? task.segments },
+      task.segments,
+      input.promptEdits,
+    )
+  if (changes.length === 0) return { segments }
+  const promptHistory = appendPromptHistory(task.promptHistory, changes, {
+    version: task.version + 1,
+    actorUserId: context.userId,
+    at: deps.now().toISOString(),
+  })
   return { segments, promptHistory }
 }
 
@@ -121,21 +117,11 @@ export async function updatedTaskInput(
   const timing = await wholeTaskTiming(base)
   const style = styleOfUpdate(task, input)
   const tour = await updatedTour(base, timing, style)
-  const segments = updatedSegments(
-    base,
-    {
-      ...style,
-      kind: task.kind,
-      script: timing.script,
-      tourSettings: tour?.tourSettings ?? task.tourSettings,
-    },
-    tour?.segments ?? timing.segments,
-  )
+  const segments = updatedSegments(base, style, timing, tour)
   return {
     ...baseUpdateInput(task, input.expectedVersion),
     ...timing,
-    ...(segments.segments === undefined ? {} : { segments: segments.segments }),
-    ...(segments.promptHistory === undefined ? {} : { promptHistory: segments.promptHistory }),
+    ...segments,
     name: input.name,
     scene: input.scene,
     speed: input.speed,

@@ -135,10 +135,9 @@ export function updateTimingFields(
     ...(input.expectedSeconds === undefined ? {} : { expectedSeconds: input.expectedSeconds }),
     ...(input.segments === undefined ? {} : { segments: input.segments }),
   })
-  const carried = carryPromptOverrides(task.segments, prepared.segments)
   return {
     script: prepared.script,
-    segments: task.kind === 'narration' ? carried : refreshSegmentPrompts({ ...style, segments: carried }),
+    segments: prepared.segments,
     durationSource: prepared.durationSource,
     expectedSeconds: prepared.expectedSeconds,
     timing: prepared.timing,
@@ -152,6 +151,7 @@ export function tourUpdateInput(
 ) {
   return {
     mode: 'update' as const,
+    promptEdits: input.promptEdits,
     source: 'update_task' as const,
     kind: 'update_task' as const,
     nextScript: timing.script,
