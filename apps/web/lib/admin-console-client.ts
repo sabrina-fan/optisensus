@@ -50,15 +50,16 @@ function requestInit(method: 'GET' | 'PUT', body: unknown, options?: RequestOpti
 
 async function request<T>(
   path: string,
-  method: 'GET' | 'PUT',
-  body: unknown,
   parse: Parser<T>,
   invalidMessage: string,
-  options?: RequestOptions,
+  options?: RequestOptions & { put?: unknown },
 ): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, requestInit(method, body, options))
+    response = await fetch(
+      path,
+      requestInit(options?.put === undefined ? 'GET' : 'PUT', options?.put, options),
+    )
   } catch {
     throw new AdminConsoleError('业务服务暂不可用，请稍后重试', 'ADMIN_CONSOLE_UNAVAILABLE', 0)
   }
@@ -79,40 +80,25 @@ async function request<T>(
 }
 
 export function fetchAdminUsers(workspaceId: string): Promise<AdminUsersPayload> {
-  return request(
-    `${adminBase(workspaceId)}/users`,
-    'GET',
-    undefined,
-    parseAdminUsersPayload,
-    '用户列表响应异常',
-  )
+  return request(`${adminBase(workspaceId)}/users`, parseAdminUsersPayload, '用户列表响应异常')
 }
 
 export function fetchAdminSettings(workspaceId: string): Promise<AdminSettingsPayload> {
-  return request(
-    `${adminBase(workspaceId)}/settings`,
-    'GET',
-    undefined,
-    parseAdminSettingsPayload,
-    '工作空间设置响应异常',
-  )
+  return request(`${adminBase(workspaceId)}/settings`, parseAdminSettingsPayload, '工作空间设置响应异常')
 }
 
 export function updateAdminSettings(workspaceId: string, name: string): Promise<AdminSettingsPayload> {
   return request(
     `${adminBase(workspaceId)}/settings`,
-    'PUT',
-    { name },
     parseAdminSettingsPayload,
     '更新工作空间设置响应异常',
+    { put: { name } },
   )
 }
 
 export function fetchAdminExtensions(workspaceId: string, workbench: string): Promise<AdminExtensionView[]> {
   return request(
     `${workbenchBase(workspaceId, workbench)}/extensions`,
-    'GET',
-    undefined,
     parseAdminExtensionsPayload,
     '扩展列表响应异常',
   )
@@ -121,8 +107,6 @@ export function fetchAdminExtensions(workspaceId: string, workbench: string): Pr
 export function fetchAdminLogs(workspaceId: string, workbench: string, limit = 50): Promise<AdminLogRow[]> {
   return request(
     `${workbenchBase(workspaceId, workbench)}/observability/records?limit=${limit}`,
-    'GET',
-    undefined,
     parseAdminLogsPayload,
     '运行日志响应异常',
   )
@@ -138,8 +122,6 @@ export function fetchAdminUsageSummary(
   const suffix = cursor ? '?pageSize=20&cursor=' + encodeURIComponent(cursor) : ''
   return request(
     workbenchBase(workspaceId, workbench) + '/usage/summary' + suffix,
-    'GET',
-    undefined,
     (payload) => parseAdminUsagePage(payload, previous),
     '用量汇总响应异常，请刷新管理页。',
     { headers: { 'X-Admin-Usage-Page': '20' }, signal },

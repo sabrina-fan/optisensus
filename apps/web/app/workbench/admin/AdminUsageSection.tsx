@@ -225,9 +225,7 @@ function UsageHeader({ summary }: { summary: UsageSummary | undefined }) {
   )
 }
 
-function ScopedUsage({ workspaceId, workbench, refreshToken }: UsageProps) {
-  const [denied, setDenied] = useState(false)
-  const [message, setMessage] = useState('')
+function useUsageSummary({ workspaceId, workbench, refreshToken }: UsageProps) {
   const state = useAdminData(
     () =>
       workbench
@@ -236,6 +234,12 @@ function ScopedUsage({ workspaceId, workbench, refreshToken }: UsageProps) {
     [workspaceId, workbench, refreshToken],
   )
   const summary = state.loading || state.error ? undefined : state.data
+  return { state, summary }
+}
+function ScopedUsage({ workspaceId, workbench, refreshToken }: UsageProps) {
+  const [denied, setDenied] = useState(false)
+  const [message, setMessage] = useState('')
+  const { state, summary } = useUsageSummary({ workspaceId, workbench, refreshToken })
   if (denied)
     return (
       <p role="alert" className={styles.noticeError}>
