@@ -159,6 +159,9 @@ test('CY 编辑取帧在预览旁确认附图、键盘提交与查看结果', as
     }
     await submit.press('Enter')
     await waitForJobSucceeded(page)
+    await expect(by('frame-usage-summary')).toBeVisible()
+    await expect(by('frame-usage-summary')).toContainText('0.000360 元')
+    await expect(by('studio-job-reservations')).toBeHidden()
     await expect(by('studio-preview-issue')).toBeEnabled()
     await by('studio-preview-issue').press('Enter')
     await expect(by('studio-preview-image')).toBeVisible()

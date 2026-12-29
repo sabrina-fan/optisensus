@@ -1,0 +1,23 @@
+.summary,
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.summary {
+  gap: 6px 20px;
+  color: var(--os-color-text);
+  font-size: var(--os-text-control);
+  line-height: var(--os-leading-body);
+  font-variant-numeric: tabular-nums;
+}
+.line > :first-child {
+  color: var(--os-color-text-muted);
+}
+.line > :last-child {
+  white-space: pre-wrap;
+  text-wrap: balance;
+}

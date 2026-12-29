@@ -1,4 +1,5 @@
 'use client'
+import { FrameUsageSummary } from './FrameUsageSummary.tsx'
 
 import {
   formatIso,
@@ -242,6 +243,7 @@ export function FrameJobCard({
       <PendingVerification job={job} canWrite={canWrite} />
       <ErrorDetails error={job.error} />
       <OutputSection job={job} />
+      <FrameUsageSummary status={job.status} reservations={job.budget.reservations} />
       <JobIdentity job={job} />
       <div className={styles.disclosures}>
         <details className={styles.parameters}>
