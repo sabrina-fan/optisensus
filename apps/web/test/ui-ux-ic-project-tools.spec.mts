@@ -261,10 +261,14 @@ test('图片工作流撤销编辑权后仍可用键盘查看已绑定版本', as
     const blocked: string[] = []
     await blockExternal(page, s.webBase, blocked)
     const role = async (value: string) => assignMemberByEmail(s.apiBase, s.workspaceId, s.viewerEmail, value)
-    await role('admin')
     await login(page, s, s.viewerEmail)
     await openImageWorkflowsPage(page, s)
-    await bindConfigNodeInUi(page, { ...s.syncTemplate, ...s.syncCanvas, templateName: s.syncTemplate.name })
+    await expect(page.getByTestId('image-workflow-bind-button')).toBeDisabled()
+    await role('admin')
+    await page.reload({ waitUntil: 'networkidle' })
+    const source = { ...s.syncTemplate, ...s.syncCanvas, templateName: s.syncTemplate.name }
+    const binding = await bindConfigNodeInUi(page, source)
+    await historyWithResult(page, binding, source)
     const writes = watch(page)
     const input = page.getByTestId('image-workflow-item-label-0')
     await input.fill('撤权前的临时草稿')
@@ -278,6 +282,10 @@ test('图片工作流撤销编辑权后仍可用键盘查看已绑定版本', as
     }
     const selected = page.getByTestId('image-workflow-binding-item').first()
     await shots(page, 'revoked-workflow', selected)
+    for (const width of [390, 820, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await readHistoryWithKeyboard(page)
+    }
     await selected.focus()
     await page.keyboard.press('Tab')
     const summary = page.getByText('绑定详情', { exact: true })
@@ -294,3 +302,78 @@ test('图片工作流撤销编辑权后仍可用键盘查看已绑定版本', as
     await s.close()
   }
 })
+
+async function historyWithResult(
+  page: Page,
+  binding: Awaited<ReturnType<typeof bindConfigNodeInUi>>,
+  source: { templateId: string; canvasId: string; nodeId: string; name: string },
+) {
+  const now = '2026-12-26T12:00:00Z'
+  const run = {
+    bindingId: binding.bindingId,
+    canvasVersion: binding.canvasVersion,
+    canvasId: source.canvasId,
+    nodeId: source.nodeId,
+    runId: 'sample-run',
+    templateId: source.templateId,
+    templateVersion: binding.templateVersion,
+    templateName: source.name,
+    templateSnapshotHash: binding.snapshotHash,
+    config: { kind: 'image', profileKey: 'profile', parameters: {}, references: [] },
+    status: 'succeeded',
+    createdAt: now,
+    updatedAt: now,
+    completedAt: now,
+    progress: { total: 1, pending: 0, running: 0, succeeded: 1, failed: 0, cancelled: 0 },
+    items: [
+      {
+        itemId: 'one',
+        label: '潮汐',
+        position: 0,
+        variables: { subject: '落日海岸' },
+        prompt: '水彩风格的落日海岸',
+        parameters: {},
+        status: 'succeeded',
+        invocation: { invocationId: 'test-invocation', status: 'succeeded' },
+        result: {
+          registered: [
+            { assetId: 'asset', assetName: '海岸海报', version: { versionId: 'v1', sha256: 'a'.repeat(64) } },
+          ],
+        },
+        error: null,
+        submittedAt: now,
+        completedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+  }
+  await page.route('**/image-workflows/runs', (route) =>
+    route.fulfill({ json: { status: 'ok', runs: [run] } }),
+  )
+}
+
+async function readHistoryWithKeyboard(page: Page) {
+  const history = page.getByTestId('image-workflow-run-history-item')
+  const archive = page.getByText('参数、调用与归档版本', { exact: true })
+  await expect(history).toHaveAttribute('aria-pressed', 'true')
+  await history.focus()
+  for (const next of [
+    page.getByRole('searchbox', { name: '搜索已绑定模板' }),
+    page.getByTestId('image-workflow-binding-item'),
+    page.getByText('绑定详情', { exact: true }),
+    page.getByText('运行与版本详情', { exact: true }),
+    archive,
+  ]) {
+    await page.keyboard.press('Tab')
+    await expect(next).toBeFocused()
+    await expect(next).toBeInViewport()
+  }
+  await archive.press('Enter')
+  await expect(page.getByTestId('image-workflow-run-item-variables')).toContainText('落日海岸')
+  await expect(page.getByTestId('image-workflow-run-item-registered')).toContainText('海岸海报')
+  await archive.press('Enter')
+  await expect(archive).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByText('模板版本详情', { exact: true })).toBeFocused()
+}
