@@ -200,6 +200,7 @@ async function download(page: Page, board: Awaited<ReturnType<typeof checked>>, 
   assert.equal(digest(bytes).digest('hex'), output.sha256)
   console.log('download', bytes.length, output.sha256)
   probe()
+  await page.getByTestId('assistant-tab-grant').click()
   await board.field('grant-revoke-' + board.grantId).click()
   await expect(board.card).toHaveCount(0)
 }

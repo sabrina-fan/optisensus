@@ -259,6 +259,7 @@ test('IC-010 正式侧栏 · 剪段与宫格显式授权、拒绝、原单恢复
     await expect(field('hypit-file')).toContainText('授权')
     await expect(field('hypit-file').locator('img')).toHaveCount(0)
     await checkClip(page, mock, project)
+    await page.getByTestId('assistant-tab-grant').click()
     await field('grant-revoke-' + id).click()
     await expect(field('hypit-file')).toHaveCount(0)
   })

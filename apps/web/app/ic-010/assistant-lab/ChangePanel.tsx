@@ -20,6 +20,7 @@ type Props = {
   refreshKey: number
   onApplied: (canvas: CanvasProject, nodeId?: string) => void
   onMutated: () => void
+  embedded?: boolean | undefined
 }
 
 function previewSummary(preview: AssistantChange['preview']): string {
@@ -239,11 +240,15 @@ export function ChangePanel(props: Props) {
   return (
     <section className={styles.panel} data-testid="assistant-change-panel">
       <div className={styles.panelHeader}>
-        <h2 className={styles.panelTitle}>4. 变更确认、撤销与版本</h2>
-        <span className={styles.muted}>写操作先落库为 pending，人工确认后才推进画布版本</span>
+        <h2 className={styles.panelTitle}>{props.embedded ? '变更确认' : '4. 变更确认、撤销与版本'}</h2>
+        <span className={styles.muted}>
+          {props.embedded ? '确认后才写入画布' : '写操作先落库为 pending，人工确认后才推进画布版本'}
+        </span>
       </div>
       <p className={styles.hint}>
-        确认时服务端重新校验授权仍有效与画布版本一致；画布被其他保存推进后确认会返回冲突并保留待确认记录。
+        {props.embedded
+          ? '确认前不会改动画布。若画布已被其他保存推进，本次确认会提示冲突并保留待确认记录。'
+          : '确认时服务端重新校验授权仍有效与画布版本一致；画布被其他保存推进后确认会返回冲突并保留待确认记录。'}
       </p>
       {state.notice ? (
         <p className={styles.status} data-state={state.notice.state} data-testid="change-message">

@@ -63,9 +63,11 @@ export async function openBoard(page: Page, h: Harness, origin: string) {
   const reopen = async () => {
     await page.goto(origin + '/ic-001/canvas?workspaceId=' + group.workspaceId + '&canvasId=' + canvas.id)
     await field('canvas-assistant-link').click({ timeout: 15000 })
-    await expect(field('grant-form')).toBeVisible()
+    await expect(field('assistant-run-panel')).toBeVisible()
   }
   await reopen()
+  await page.getByTestId('assistant-tab-grant').click()
+  await expect(field('grant-form')).toBeVisible()
   async function ask(name: string, args: Record<string, unknown>, question: string) {
     const response = await post(
       path.replace(/canvases$/u, 'models/invocations'),
@@ -83,6 +85,7 @@ export async function openBoard(page: Page, h: Harness, origin: string) {
   }
   async function grant() {
     await field('grant-create').click()
+    await page.getByTestId('assistant-tab-chat').click()
     await expect(field('grant-select').locator('option')).toHaveCount(2)
     await field('model-profile-select').selectOption(profileKey)
     await field('grant-select').selectOption({ index: 1 })

@@ -14,6 +14,7 @@ type Props = {
   refreshKey: number
   onGrantsChange: (grants: AssistantGrant[]) => void
   onMutated: () => void
+  embedded?: boolean | undefined
 }
 
 function GrantForm(props: {
@@ -135,18 +136,26 @@ function GrantList(props: {
 
 function McpInstructions() {
   return (
-    <div data-testid="mcp-instructions">
-      <h3 className={styles.muted}>独立 MCP 连接说明</h3>
+    <details className={styles.techDetails} data-testid="mcp-instructions">
+      <summary>独立连接说明</summary>
       <p className={styles.hint}>
         独立 MCP 客户端向业务 API 的 <span className={styles.mono}>/v1/mcp/canvas</span> 发送 JSON-RPC 2.0
         请求，携带 <span className={styles.mono}>Authorization: Bearer &lt;令牌&gt;</span>。
         客户端只能使用授权范围内的工具与节点。写操作需确认后才生效，撤销授权后将拒绝后续请求。请勿向他人分享令牌。
       </p>
-    </div>
+    </details>
   )
 }
 
-function GrantIntro() {
+function GrantIntro({ embedded }: { embedded?: boolean | undefined }) {
+  if (embedded) {
+    return (
+      <>
+        <h2 className={styles.panelTitle}>工具授权</h2>
+        <p className={styles.hint}>为助手开放指定工具与节点。仅勾选范围内的操作可用，撤销后立即生效。</p>
+      </>
+    )
+  }
   return (
     <>
       <div className={styles.panelHeader}>
@@ -201,7 +210,7 @@ function CanvasGrants(props: Props) {
 
   return (
     <section className={styles.panel} data-testid="assistant-grant-panel">
-      <GrantIntro />
+      <GrantIntro embedded={props.embedded} />
       {!canvas ? (
         <p className={styles.hint} data-testid="grant-no-canvas">
           请先选择或创建画布。
