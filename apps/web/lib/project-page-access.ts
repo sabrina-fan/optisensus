@@ -24,7 +24,7 @@ type ProjectPageResult =
 export async function loadProjectPage(
   params: ProjectRoute,
   workspaceId: string | string[] | undefined,
-  scope: 'cy',
+  scope: 'cy' | 'any',
 ): Promise<ProjectPageResult> {
   const cookie = readSessionCookie(await cookies())
   if (!cookie) return { kind: 'redirect', to: '/login' }
@@ -39,7 +39,7 @@ export async function loadProjectPage(
   if (access.kind !== 'data') return access
   const detail = access.data
   if (
-    detail.workbench !== scope ||
+    (scope !== 'any' && detail.workbench !== scope) ||
     detail.workbench !== params.workbench ||
     detail.workspace.id !== access.selected.id
   ) {

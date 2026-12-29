@@ -28,11 +28,21 @@ function reply(path: string, cookie: string | undefined) {
   if (session === 'list-down' && path === list) return [503, {}] as const
   const admin = session === 'admin'
   const role = admin ? 'admin' : session === 'member' ? 'member' : 'viewer'
-  const bench = { ...entry, role, canConfigure: admin, canManageMembers: admin, canWrite: role !== 'viewer' }
+  const workbench = session === 'ic' || session === 'jm' ? session : 'cy'
+  const bench = {
+    ...entry,
+    workbench,
+    role,
+    canConfigure: admin,
+    canManageMembers: admin,
+    canWrite: role !== 'viewer',
+  }
   if (path === list)
     return [200, { status: 'ok', workspaces: [{ ...workspace, workbenches: [bench] }] }] as const
   if (session === 'revoked') return [403, {}] as const
   if (session === 'down') return [503, {}] as const
+  if (session === 'wrong-grant')
+    return [200, { status: 'ok', workspace, ...bench, entitlementId: 'other' }] as const
   const selected = session === 'wrong-space' ? { ...workspace, id: 'other' } : workspace
   return [
     200,
@@ -42,13 +52,23 @@ function reply(path: string, cookie: string | undefined) {
 
 async function startSite() {
   const requests: string[] = []
+  let revoked = false
   const api = createServer((req, res) => {
     res.setHeader('content-type', 'application/json')
-    if (req.url !== list && req.url !== projects) {
+    if (
+      req.url !== list &&
+      req.url !== projects &&
+      req.url !== projects.replace('/cy/', '/ic/') &&
+      req.url !== projects.replace('/cy/', '/jm/')
+    ) {
       res.writeHead(404).end('{}')
       return
     }
     requests.push(req.url)
+    if (revoked) {
+      res.writeHead(403).end('{}')
+      return
+    }
     const [status, body] = reply(req.url, req.headers.cookie)
     res.writeHead(status).end(JSON.stringify(body))
   })
@@ -72,6 +92,9 @@ async function startSite() {
     return {
       url: 'http://127.0.0.1:' + web.port,
       requests,
+      revoke() {
+        revoked = true
+      },
       async stop() {
         await web.running.stop()
         api.close()
@@ -99,7 +122,7 @@ const test = base.extend<{ site: Awaited<ReturnType<typeof startSite>> }>({
 
 test('CY 项目直达只读一次授权列表，保留项目权限和工作台返回', async ({ page, site }) => {
   await page.context().addCookies([{ name: 'better-auth.session_token', value: 'viewer', url: site.url }])
-  for (const tool of ['animation', 'books']) {
+  for (const tool of ['animation', 'editor', 'history', 'manuscript', 'preview', 'script-pairing', 'books']) {
     site.requests.length = 0
     await page.goto(site.url + '/workbench/cy/projects/film/' + tool + '?workspaceId=space')
     await expect(page.locator('[data-project-id="film"][data-workspace-id="space"]')).toHaveAttribute(
@@ -117,6 +140,10 @@ test('CY 项目直达只读一次授权列表，保留项目权限和工作台�
   await expect(page.getByRole('navigation', { name: '项目导航' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(menu).toBeFocused()
+  await page.getByTestId('book-studio-page-shell').locator('header').first().screenshot({
+    path: '../../.cache/ux-matrix-1229/project-header.png',
+    animations: 'disabled',
+  })
 })
 
 test('同项目按本次授权取详情，平台身份不代替逐台授权，拒绝错空间响应', async ({ page, site }) => {
@@ -128,14 +155,81 @@ test('同项目按本次授权取详情，平台身份不代替逐台授权，�
     ['platform', 'denied'],
     ['revoked', 'denied'],
     ['wrong-space', 'denied'],
+    ['wrong-grant', 'denied'],
   ] as const) {
     await page.context().addCookies([{ name: 'better-auth.session_token', value: session, url: site.url }])
     await page.goto(site.url + path)
     if (expected === 'denied') {
       await expect(page.getByTestId('animation-denied')).toBeVisible({ timeout: 2000 })
       await expect(page.getByTestId('animation-page')).toHaveCount(0)
+      if (session === 'wrong-space')
+        await page.getByTestId('animation-denied').screenshot({
+          path: '../../.cache/ux-matrix-1229/project-denied.png',
+          animations: 'disabled',
+        })
     } else {
       await expect(page.getByTestId('animation-page')).toHaveAttribute('data-can-write', expected)
     }
   }
+})
+
+test('直达预览保留当前台和素材版本，CY 专页不接收其他台项目', async ({ page, site }) => {
+  for (const bench of ['ic', 'jm']) {
+    await page.context().addCookies([{ name: 'better-auth.session_token', value: bench, url: site.url }])
+    const prefix = site.url + '/workbench/' + bench + '/projects/film/'
+    site.requests.length = 0
+    await page.goto(prefix + 'preview?workspaceId=space&assetId=clip&versionId=v9')
+    await expect(page.getByTestId('preview-version-info')).toContainText('v9')
+    await expect(page.getByTestId('back-to-workbench')).toHaveAttribute(
+      'href',
+      '/workbench/' + bench + '?workspaceId=space',
+    )
+    expect.soft(site.requests.sort()).toEqual([list, projects.replace('/cy/', '/' + bench + '/')].sort())
+    await page.goto(prefix + 'editor?workspaceId=space')
+    await expect(page.getByTestId('editor-denied')).toBeVisible()
+  }
+})
+
+test('非法空间、缺失项目与服务故障保留各页失败和返回入口', async ({ page, site }) => {
+  for (const [session, path, state] of [
+    ['viewer', 'film/books?workspaceId=missing', 'book-studio-denied'],
+    ['viewer', 'film/editor?workspaceId=%2F', 'editor-denied'],
+    ['viewer', 'missing/history', 'history-denied'],
+    ['list-down', 'film/manuscript', 'manuscript-unavailable'],
+    ['down', 'film/script-pairing', 'script-pairing-unavailable'],
+    ['revoked', 'film/preview', 'preview-denied'],
+  ] as const) {
+    await page.context().addCookies([{ name: 'better-auth.session_token', value: session, url: site.url }])
+    await page.goto(site.url + '/workbench/cy/projects/' + path)
+    await expect(page.getByTestId(state)).toBeVisible()
+    await expect(page.getByTestId('back-to-overview')).toHaveAttribute('href', '/workbench')
+  }
+})
+
+test('缺会话、登录过期与强制改密按原路径跳转', async ({ page, site }) => {
+  for (const [session, target, reads] of [
+    ['', '/login', 0],
+    ['expired', '/login', 1],
+    ['reset', '/change-password', 2],
+  ] as const) {
+    site.requests.length = 0
+    const response = await page.request.get(site.url + '/workbench/cy/projects/film/animation', {
+      headers: session ? { cookie: 'better-auth.session_token=' + session } : {},
+      maxRedirects: 0,
+    })
+    expect(response.status()).toBe(307)
+    expect(response.headers().location).toBe(target)
+    expect(site.requests).toHaveLength(reads)
+  }
+})
+
+test('同一会话撤权后刷新不复用上次列表', async ({ page, site }) => {
+  await page.context().addCookies([{ name: 'better-auth.session_token', value: 'admin', url: site.url }])
+  await page.goto(site.url + '/workbench/cy/projects/film/books?workspaceId=space')
+  await expect(page.getByTestId('book-studio-page-shell')).toHaveAttribute('data-can-write', 'true')
+  site.revoke()
+  site.requests.length = 0
+  await page.reload()
+  await expect(page.getByTestId('book-studio-denied')).toBeVisible()
+  expect(site.requests).toEqual([list])
 })
