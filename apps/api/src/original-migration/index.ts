@@ -1,4 +1,9 @@
-export { catalogSources, readVerifiedSourceFile } from './catalog.ts'
+export {
+  assertVerifiedSourceHandleUnchanged,
+  catalogSources,
+  openVerifiedSourceHandle,
+  readVerifiedSourceFile,
+} from './catalog.ts'
 export type {
   CatalogFile,
   CatalogResult,

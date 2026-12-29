@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
+import { markdownOf } from './report-markdown.mts'
 import type {
   LocalObjectStorePlatform as LocalObjectStorePlatformType,
   MigrationCommand,
@@ -80,15 +81,30 @@ function usage(): string {
   ].join('\n')
 }
 
+function commandOf(raw: string | undefined): MigrationCommand | null {
+  return raw !== undefined && COMMANDS.has(raw as MigrationCommand) ? (raw as MigrationCommand) : null
+}
+
+function applyValueFlag(parsed: Parsed, flag: string, value: string): void {
+  if (flag === '--source') parsed.sources.push(value)
+  else if (flag === '--cache-dir') parsed.cacheDir = value
+  else if (flag === '--workspace-id') parsed.workspaceId = value
+  else if (flag === '--owner-namespace') parsed.ownerNamespace = value
+  else if (flag === '--user-id') parsed.userId = value
+  else if (flag === '--batch-id') parsed.batchId = value
+  else if (flag === '--output') parsed.output = value
+  else if (flag === '--markdown') parsed.markdown = value
+  else throw new Error('INVALID_ARGUMENT')
+}
+
+function isHelpFlag(flag: string | undefined): boolean {
+  return flag === '--help' || flag === '-h'
+}
+
 function parseArgs(argv: readonly string[]): Parsed {
-  const help = argv.includes('--help') || argv.includes('-h')
-  const rawCommand = argv[0]
-  const command =
-    rawCommand !== undefined && COMMANDS.has(rawCommand as MigrationCommand)
-      ? (rawCommand as MigrationCommand)
-      : null
+  const help = argv.some(isHelpFlag)
   const parsed: Parsed = {
-    command,
+    command: commandOf(argv[0]),
     sources: [],
     cacheDir: '.cache/original-data-migration-1229/run',
     workspaceId: '',
@@ -99,32 +115,90 @@ function parseArgs(argv: readonly string[]): Parsed {
   }
   for (let index = 1; index < argv.length; index += 1) {
     const flag = argv[index]
-    const value = argv[index + 1]
-    if (flag === '--help' || flag === '-h') continue
+    if (flag === undefined) continue
+    if (isHelpFlag(flag)) continue
     if (flag === '--json') {
       parsed.json = true
       continue
     }
-    if (flag === undefined) continue
+    const value = argv[index + 1]
     if (value === undefined || value.startsWith('--')) throw new Error('INVALID_ARGUMENT')
-    if (flag === '--source') parsed.sources.push(value)
-    else if (flag === '--cache-dir') parsed.cacheDir = value
-    else if (flag === '--workspace-id') parsed.workspaceId = value
-    else if (flag === '--owner-namespace') parsed.ownerNamespace = value
-    else if (flag === '--user-id') parsed.userId = value
-    else if (flag === '--batch-id') parsed.batchId = value
-    else if (flag === '--output') parsed.output = value
-    else if (flag === '--markdown') parsed.markdown = value
-    else throw new Error('INVALID_ARGUMENT')
+    applyValueFlag(parsed, flag, value)
     index += 1
   }
-  if (!help && command === null) throw new Error('INVALID_COMMAND')
+  if (!help && parsed.command === null) throw new Error('INVALID_COMMAND')
   return parsed
 }
 
 function envUrl(name: string): string | undefined {
   const value = process.env[name]
   return value !== undefined && value.length > 0 ? value : undefined
+}
+
+function requiredEnvUrl(name: string): string {
+  const value = envUrl(name)
+  if (value === undefined) throw new Error('MIGRATION_DATABASE_ENV_MISSING')
+  return value
+}
+
+type DatabaseUrls = {
+  identity: string
+  project: string
+  canvas: string
+  assets: string
+  books: string
+  jm: string
+  workflows: string
+}
+
+function databaseUrls(): DatabaseUrls {
+  return {
+    identity: requiredEnvUrl('OPTISENSUS_IDENTITY_DATABASE_URL'),
+    project: requiredEnvUrl('OPTISENSUS_PROJECT_DATABASE_URL'),
+    canvas: requiredEnvUrl('OPTISENSUS_CANVAS_DATABASE_URL'),
+    assets: requiredEnvUrl('OPTISENSUS_ASSETS_DATABASE_URL'),
+    books: requiredEnvUrl('OPTISENSUS_BOOKS_DATABASE_URL'),
+    jm: requiredEnvUrl('OPTISENSUS_JM_DATABASE_URL'),
+    workflows: requiredEnvUrl('OPTISENSUS_WORKFLOWS_DATABASE_URL'),
+  }
+}
+
+type ClosableStore = { disconnect: () => Promise<unknown> }
+
+async function disconnectStores(closers: readonly ClosableStore[]): Promise<void> {
+  await Promise.allSettled(closers.map((store) => store.disconnect()))
+}
+
+async function connectMigrationStores(urls: DatabaseUrls) {
+  const closers: ClosableStore[] = []
+  try {
+    const access = await connectAccessStore(urls.identity, urls.project)
+    closers.push(access)
+    const canvas = await connectCanvasStore(urls.canvas)
+    closers.push(canvas)
+    const asset = await connectAssetStore(urls.assets)
+    closers.push(asset)
+    const books = await connectBookStore(urls.books)
+    closers.push(books)
+    const jm = await connectJmStore(urls.jm, urls.assets)
+    closers.push(jm)
+    const workflows = await connectWorkflowStore(urls.workflows)
+    closers.push(workflows)
+    const prompts = await connectPromptStore(urls.canvas)
+    closers.push(prompts)
+    const scriptVideo = await connectScriptVideoStore(urls.project)
+    closers.push(scriptVideo)
+    const popost = await connectPopostStore(urls.project)
+    closers.push(popost)
+    return {
+      access,
+      closers,
+      stores: { access, canvas, asset, books, jm, workflows, prompts, scriptVideo, popost },
+    }
+  } catch (error) {
+    await disconnectStores(closers)
+    throw error
+  }
 }
 
 async function depsForMutation(
@@ -137,132 +211,18 @@ async function depsForMutation(
 }> {
   const spec = validateMigrationDatabaseEnv(process.env)
   await probeMigrationDatabaseEnv(spec)
-  const identityUrl = envUrl('OPTISENSUS_IDENTITY_DATABASE_URL')
-  const projectUrl = envUrl('OPTISENSUS_PROJECT_DATABASE_URL')
-  const canvasUrl = envUrl('OPTISENSUS_CANVAS_DATABASE_URL')
-  const assetsUrl = envUrl('OPTISENSUS_ASSETS_DATABASE_URL')
-  const booksUrl = envUrl('OPTISENSUS_BOOKS_DATABASE_URL')
-  const jmUrl = envUrl('OPTISENSUS_JM_DATABASE_URL')
-  const workflowsUrl = envUrl('OPTISENSUS_WORKFLOWS_DATABASE_URL')
-  if (
-    identityUrl === undefined ||
-    projectUrl === undefined ||
-    canvasUrl === undefined ||
-    assetsUrl === undefined ||
-    booksUrl === undefined ||
-    jmUrl === undefined ||
-    workflowsUrl === undefined
-  )
-    throw new Error('MIGRATION_DATABASE_ENV_MISSING')
-  const closers: { disconnect: () => Promise<unknown> }[] = []
+  const connected = await connectMigrationStores(databaseUrls())
   try {
-    const access = await connectAccessStore(identityUrl, projectUrl)
-    closers.push(access)
-    const canvas = await connectCanvasStore(canvasUrl)
-    closers.push(canvas)
-    const asset = await connectAssetStore(assetsUrl)
-    closers.push(asset)
-    const books = await connectBookStore(booksUrl)
-    closers.push(books)
-    const jm = await connectJmStore(jmUrl, assetsUrl)
-    closers.push(jm)
-    const workflows = await connectWorkflowStore(workflowsUrl)
-    closers.push(workflows)
-    const prompts = await connectPromptStore(canvasUrl)
-    closers.push(prompts)
-    const scriptVideo = await connectScriptVideoStore(projectUrl)
-    closers.push(scriptVideo)
-    const popost = await connectPopostStore(projectUrl)
-    closers.push(popost)
-    const resolvedScope = await validateMigrationAccessScope({ access, scope })
+    const resolvedScope = await validateMigrationAccessScope({ access: connected.access, scope })
     return {
-      deps: { platform, access, canvas, asset, books, jm, workflows, prompts, scriptVideo, popost },
+      deps: { platform, ...connected.stores },
       scope: resolvedScope,
-      close: async () => {
-        await Promise.allSettled(closers.map((store) => store.disconnect()))
-        platform.close()
-      },
+      close: () => disconnectStores(connected.closers),
     }
   } catch (error) {
-    await Promise.allSettled(closers.map((store) => store.disconnect()))
+    await disconnectStores(connected.closers)
     throw error
   }
-}
-
-function markdownOf(report: MigrationReport): string {
-  const summary = report.summary
-  const run = report.thisRun
-  const lines = [
-    `# Original data migration ${report.command}`,
-    '',
-    `- Batch: \`${report.batchId}\``,
-    `- Source digest: \`${report.sourceDigest}\``,
-    '',
-    '## Batch cumulative',
-    '',
-    `- Files: ${summary.files}`,
-    `- Units: ${summary.units}`,
-    `- Mapped files: ${summary.mapped}`,
-    `- Raw preserved: ${summary.rawPreserved}`,
-    `- Duplicates: ${summary.duplicates}`,
-    `- Rejected: ${summary.rejected}`,
-    `- Credentials excluded: ${summary.credentialsExcluded}`,
-    `- Missing references: ${summary.missingReferences}`,
-    `- Historical targets created: ${summary.targetsCreated}`,
-    `- Historical targets retained: ${summary.targetsRetained}`,
-    '',
-    '## This run',
-    '',
-    `- Files processed: ${run.files}`,
-    `- Mapped files: ${run.mapped}`,
-    `- Raw preserved: ${run.rawPreserved}`,
-    `- Duplicates: ${run.duplicates}`,
-    `- Rejected: ${run.rejected}`,
-    `- Credentials excluded: ${run.credentialsExcluded}`,
-    `- Targets created in this run: ${run.targetsCreated}`,
-    `- Targets reused in this run: ${run.targetsReused}`,
-    `- Candidate targets observed: ${run.targetsCandidate}`,
-    '',
-    '## Failures',
-    '',
-    ...(report.failures.length === 0
-      ? ['None.']
-      : report.failures.map((failure) => `- \`${failure.sourceKey}\`: ${failure.code}`)),
-    '',
-    '## Retained originals',
-    '',
-    ...(report.retainedOriginals.length === 0
-      ? ['None.']
-      : report.retainedOriginals.map(
-          (item) =>
-            `- \`${item.sourceKey}\` (${item.kind}, \`${item.digest.slice(0, 16)}\`): ${item.reasonCodes.join(', ')}`,
-        )),
-    '',
-    '## Checks',
-    '',
-    ...report.checks.map(
-      (check) =>
-        `- ${check.status}: \`${check.id}\` (${check.actual ?? 'n/a'}/${check.expected ?? 'n/a'}) ${check.detail}`,
-    ),
-    ...(report.rollback === undefined
-      ? []
-      : [
-          '',
-          '## Rollback',
-          '',
-          `- Removed targets: ${report.rollback.removed}`,
-          `- Retained targets: ${report.rollback.retained}`,
-          `- Released object holds: ${report.rollback.releasedObjects}`,
-          `- Retained object holds: ${report.rollback.retainedHolds}`,
-          ...report.rollback.targets
-            .filter((item) => item.status === 'retained')
-            .map((item) => `- Retained \`${item.kind}\`: \`${item.id}\` (${item.reasonCodes.join(', ')})`),
-        ]),
-    '',
-    'Reports contain hashes, counts, and field names only. Raw source content is stored only in the private content-addressed artifact directory.',
-    '',
-  ]
-  return lines.join('\n')
 }
 
 async function writeOptional(path: string | undefined, content: string): Promise<void> {
@@ -278,6 +238,75 @@ async function writeOptional(path: string | undefined, content: string): Promise
   }
 }
 
+type ConnectedMigration = {
+  deps: MigrationDeps
+  scope: MigrationScope
+  close: () => Promise<void>
+}
+
+function requestedScope(args: Parsed): MigrationScope {
+  return {
+    workspaceId: args.workspaceId,
+    ownerNamespace: args.ownerNamespace,
+    userId: args.userId,
+  }
+}
+
+async function connectionFor(
+  args: Parsed,
+  command: MigrationCommand,
+  platform: LocalObjectStorePlatformType,
+): Promise<ConnectedMigration> {
+  const scope = requestedScope(args)
+  if (MUTATING_COMMANDS.has(command)) return depsForMutation(scope, platform)
+  return { deps: { platform }, scope, close: async () => undefined }
+}
+
+async function executeMigration(
+  args: Parsed,
+  command: MigrationCommand,
+  paths: { ledgerFile: string; artifactsDir: string; objectStoreDir: string },
+  platform: LocalObjectStorePlatformType,
+): Promise<MigrationReport> {
+  const connected = await connectionFor(args, command, platform)
+  try {
+    return await runOriginalMigration(
+      command,
+      {
+        sources: args.sources,
+        scope: connected.scope,
+        paths,
+        ...(args.batchId === undefined ? {} : { batchId: args.batchId }),
+      },
+      connected.deps,
+    )
+  } finally {
+    await connected.close()
+  }
+}
+
+async function emitReport(args: Parsed, report: MigrationReport): Promise<void> {
+  await writeOptional(args.output, `${JSON.stringify(report, null, 2)}\n`)
+  await writeOptional(args.markdown, markdownOf(report))
+  if (args.json) {
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
+    return
+  }
+  process.stdout.write(
+    `batch=${report.batchId} files=${report.summary.files} units=${report.summary.units} mapped=${report.summary.mapped} raw=${report.summary.rawPreserved} duplicates=${report.summary.duplicates} rejected=${report.summary.rejected} credentials_excluded=${report.summary.credentialsExcluded} missing_refs=${report.summary.missingReferences} batch_targets_created=${report.summary.targetsCreated} this_run_targets_created=${report.thisRun.targetsCreated} this_run_targets_reused=${report.thisRun.targetsReused} this_run_targets_candidate=${report.thisRun.targetsCandidate}\n`,
+  )
+}
+
+function assertRequiredArgs(args: Parsed): void {
+  if (
+    args.sources.length === 0 ||
+    args.workspaceId.length === 0 ||
+    args.ownerNamespace.length === 0 ||
+    args.userId.length === 0
+  )
+    throw new Error('MISSING_REQUIRED_ARGUMENT')
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2))
   if (args.help) {
@@ -286,13 +315,7 @@ async function main(): Promise<void> {
   }
   const command = args.command
   if (command === null) throw new Error('INVALID_COMMAND')
-  if (
-    args.sources.length === 0 ||
-    args.workspaceId.length === 0 ||
-    args.ownerNamespace.length === 0 ||
-    args.userId.length === 0
-  )
-    throw new Error('MISSING_REQUIRED_ARGUMENT')
+  assertRequiredArgs(args)
   const cacheDir = resolve(args.cacheDir)
   const paths = {
     ledgerFile: resolve(cacheDir, 'migration-ledger.sqlite'),
@@ -307,41 +330,11 @@ async function main(): Promise<void> {
     ...(args.markdown === undefined ? {} : { markdown: args.markdown }),
   })
   const platform = new LocalObjectStorePlatform(paths.objectStoreDir)
-  let connected: { deps: MigrationDeps; scope: MigrationScope; close: () => Promise<void> } | undefined
   try {
-    const requestedScope: MigrationScope = {
-      workspaceId: args.workspaceId,
-      ownerNamespace: args.ownerNamespace,
-      userId: args.userId,
-    }
-    connected = MUTATING_COMMANDS.has(command)
-      ? await depsForMutation(requestedScope, platform)
-      : {
-          deps: { platform },
-          scope: requestedScope,
-          close: async () => platform.close(),
-        }
-    const report = await runOriginalMigration(
-      command,
-      {
-        sources: args.sources,
-        scope: connected.scope,
-        paths,
-        ...(args.batchId === undefined ? {} : { batchId: args.batchId }),
-      },
-      connected.deps,
-    )
-    await writeOptional(args.output, `${JSON.stringify(report, null, 2)}\n`)
-    await writeOptional(args.markdown, markdownOf(report))
-    if (args.json) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
-    else {
-      process.stdout.write(
-        `batch=${report.batchId} files=${report.summary.files} units=${report.summary.units} mapped=${report.summary.mapped} raw=${report.summary.rawPreserved} duplicates=${report.summary.duplicates} rejected=${report.summary.rejected} credentials_excluded=${report.summary.credentialsExcluded} missing_refs=${report.summary.missingReferences} batch_targets_created=${report.summary.targetsCreated} this_run_targets_created=${report.thisRun.targetsCreated} this_run_targets_reused=${report.thisRun.targetsReused} this_run_targets_candidate=${report.thisRun.targetsCandidate}\n`,
-      )
-    }
+    const report = await executeMigration(args, command, paths, platform)
+    await emitReport(args, report)
   } finally {
-    if (connected !== undefined) await connected.close()
-    else platform.close()
+    platform.close()
   }
 }
 
