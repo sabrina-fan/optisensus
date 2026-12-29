@@ -3,6 +3,7 @@ import { verifyRecovery } from './support/ui-006-recovery.mts'
 import { verifyBudgetConflict, verifyLateBudget } from './support/jm-009-refresh.mts'
 import {
   verifyDesign,
+  verifyReadonlyTask,
   verifySavedWork,
   verifyReceiptDrawer,
   verifyRemadeReceipt,
@@ -138,18 +139,7 @@ test('只读入口可折叠侧栏并查看授权，不能写任务或派单', as
       writes.push(request.method())
   })
   const blocked = await open(page, false)
-  await expect(page.getByRole('heading', { name: '选择任务查看作品' })).toBeVisible()
-  await expect(page.getByTestId('narration-task-save')).toHaveCount(0)
-  await expect(page.getByTestId('narration-task-generate')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '管理人物与音色' })).toBeDisabled()
-  await expect(page.getByTestId('narration-task-new')).toBeDisabled()
-  await openGenerationTask(page, services, taskId)
-  await expect(page.getByTestId('narration-task-save')).toBeDisabled()
-  await expect(page.getByTestId('narration-task-generate')).toBeDisabled()
-  await page.getByRole('button', { name: /折叠任务/u }).click()
-  await page.getByRole('button', { name: /展开任务/u }).click()
-  await page.getByRole('link', { name: '模型授权', exact: true }).click()
-  await expect(page.getByTestId('narration-models-panel')).toBeInViewport()
+  await verifyReadonlyTask(page, services, taskId)
   expect(writes).toEqual([])
   expect(blocked).toEqual([])
 })
