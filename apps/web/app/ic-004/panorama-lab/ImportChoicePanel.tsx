@@ -66,10 +66,7 @@ export function ImportChoicePanel() {
   return (
     <section className={styles.panel} data-testid="import-choice-panel">
       <div className={styles.panelHeader}>
-        <div>
-          <p className={styles.step}>STEP 03 · IMPORT CHOICE</p>
-          <h2 className={styles.panelTitle}>2:1 图像导入与节点类型选择</h2>
-        </div>
+        <h2 className={styles.panelTitle}>导入 2:1 图像</h2>
         <span className={styles.pill}>全景节点 340×170 · equirectangular</span>
       </div>
       <p className={styles.panelHint}>

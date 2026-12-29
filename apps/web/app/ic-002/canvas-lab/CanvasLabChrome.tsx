@@ -3,13 +3,10 @@ import styles from './CanvasLab.module.css'
 
 export function CanvasLabHeader() {
   return (
-    <header className={styles.header}>
-      <p className={styles.eyebrow}>IC-002 · 无限画布实验室</p>
-      <h1 className={styles.title}>画布视图与编辑</h1>
-      <p className={styles.lede}>
-        洁净室交互样例：拖拽对齐、缩放平移、小地图、框选、分组、撤销重做与剪贴板导入回退。所有内容均为合成样例，仅保存在本机浏览器。
-      </p>
-    </header>
+    <div className={styles.header}>
+      <h1>画布视图与编辑</h1>
+      <span>合成样例 · 仅保存在本机</span>
+    </div>
   )
 }
 

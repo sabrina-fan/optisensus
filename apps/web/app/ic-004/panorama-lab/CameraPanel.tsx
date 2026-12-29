@@ -165,10 +165,7 @@ export function CameraPanel(props: CameraPanelProps) {
       data-aperture={control.aperture}
     >
       <div className={styles.panelHeader}>
-        <div>
-          <p className={styles.step}>STEP 02 · CAMERA CONTROL</p>
-          <h2 className={styles.panelTitle}>摄像机位置与镜头视角参数</h2>
-        </div>
+        <h2 className={styles.panelTitle}>镜头参数</h2>
         <label className={styles.switch}>
           <input
             type="checkbox"
@@ -191,7 +188,6 @@ export function CameraPanel(props: CameraPanelProps) {
       <div className={styles.promptBox}>
         <div className={styles.promptHeader}>
           <span>合成主体提示词 + 摄像机参数</span>
-          <span className={styles.promptBadge}>{control.enabled ? 'ACTIVE' : 'STANDBY'}</span>
         </div>
         <div data-testid="camera-prompt">
           <pre>{prompt}</pre>

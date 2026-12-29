@@ -21,15 +21,8 @@ type ToggleButtonProps = {
 }
 
 function ToggleButton(props: ToggleButtonProps) {
-  const className = props.active === true ? styles.toggleButtonActive : styles.toggleButton
   return (
-    <button
-      type="button"
-      className={className}
-      data-testid={props.testId}
-      aria-pressed={props.active}
-      onClick={props.onClick}
-    >
+    <button type="button" data-testid={props.testId} aria-pressed={props.active} onClick={props.onClick}>
       {props.label}
     </button>
   )
@@ -47,7 +40,6 @@ function ZoomStepper({
     <>
       <button
         type="button"
-        className={styles.zoomButton}
         data-testid="zoom-out"
         aria-label="缩小"
         title="缩小"
@@ -68,7 +60,6 @@ function ZoomStepper({
       />
       <button
         type="button"
-        className={styles.zoomButton}
         data-testid="zoom-in"
         aria-label="放大"
         title="放大"

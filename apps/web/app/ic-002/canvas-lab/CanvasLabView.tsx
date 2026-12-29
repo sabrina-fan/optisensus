@@ -22,21 +22,23 @@ export function CanvasLabView({ controller }: { controller: CanvasLabController 
   const { document, selection, canUndo, canRedo, status } = workspace
   return (
     <main className={styles.lab} data-testid="canvas-lab" data-ready={workspace.hydrated ? 'true' : 'false'}>
-      <CanvasLabHeader />
-      <CanvasToolbar
-        document={document}
-        selectionSize={selection.size}
-        tool={controller.tool}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        canGroup={canGroupSelection(document, selection)}
-        onToolChange={controller.setTool}
-        onUndo={workspace.undo}
-        onRedo={workspace.redo}
-        onGroup={workspace.groupSelection}
-        onDelete={workspace.deleteSelection}
-        onReset={controller.resetWorkspace}
-      />
+      <div className={styles.tools}>
+        <CanvasLabHeader />
+        <CanvasToolbar
+          document={document}
+          selectionSize={selection.size}
+          tool={controller.tool}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          canGroup={canGroupSelection(document, selection)}
+          onToolChange={controller.setTool}
+          onUndo={workspace.undo}
+          onRedo={workspace.redo}
+          onGroup={workspace.groupSelection}
+          onDelete={workspace.deleteSelection}
+          onReset={controller.resetWorkspace}
+        />
+      </div>
       {controller.shortcutsOpen ? <ShortcutHints /> : null}
       <CanvasSurface
         document={document}

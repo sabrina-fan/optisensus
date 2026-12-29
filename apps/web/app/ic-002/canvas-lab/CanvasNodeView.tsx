@@ -7,15 +7,6 @@ import styles from './CanvasLab.module.css'
 
 const WAVEFORM_BARS = [32, 58, 44, 76, 52, 88, 64, 40, 70, 48, 34, 60]
 
-const NODE_TYPE_CLASS: Record<CanvasLabNodeType, string | undefined> = {
-  text: styles.nodeText,
-  audio: styles.nodeAudio,
-  image: styles.nodeImage,
-  video: styles.nodeVideo,
-  config: styles.nodeConfig,
-  group: styles.nodeGroup,
-}
-
 const NODE_TYPE_LABEL: Record<CanvasLabNodeType, string> = {
   text: '文本',
   audio: '音频',
@@ -23,10 +14,6 @@ const NODE_TYPE_LABEL: Record<CanvasLabNodeType, string> = {
   video: '视频',
   config: '配置',
   group: '分组',
-}
-
-function nodeTypeClass(type: CanvasLabNodeType): string {
-  return NODE_TYPE_CLASS[type] ?? ''
 }
 
 function nodeTypeLabel(type: CanvasLabNodeType): string {
@@ -125,7 +112,7 @@ export function CanvasNodeView(props: CanvasNodeViewProps) {
   const groupId = metadataString(node, 'groupId')
   const classes = [
     styles.node,
-    nodeTypeClass(node.type),
+    node.type === 'group' ? styles.nodeGroup : '',
     selected ? styles.nodeSelected : '',
     dropTarget ? styles.nodeDropTarget : '',
   ]

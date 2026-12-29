@@ -51,7 +51,6 @@ export function PanoramaViewer(props: PanoramaViewerProps) {
           </p>
         ) : null}
         <span className={styles.viewerBadge}>等距柱状 · 2:1</span>
-        <span className={styles.viewerHint}>拖拽旋转 · 滚轮缩放</span>
       </div>
     </div>
   )

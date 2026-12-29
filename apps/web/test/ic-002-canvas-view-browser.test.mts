@@ -132,6 +132,11 @@ test('画布视图：滚轮缩放、平移、小地图与框选', { timeout: 600
   const { context, page, blocked } = await active.openPage()
   try {
     await waitCanvasReady(page)
+    const primary = await page.getByTestId('canvas-surface').boundingBox()
+    assert.ok(
+      primary && primary.y >= 0 && primary.y < page.viewportSize()!.height * 0.2,
+      '首屏直接显示工作区',
+    )
     await page.screenshot({ path: active.screenshotPath('canvas-lab.png'), fullPage: true })
     await verifyZoomPan(page)
     await verifyMinimapAndMarquee(page, active)
