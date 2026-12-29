@@ -16,6 +16,7 @@ export type ResizablePanelProps = {
   defaultWidth?: number
   minWidth?: number
   maxWidth?: number
+  onContentKeyDown?: (event: KeyboardEvent<HTMLDivElement>, collapse: () => void) => void
   children: ReactNode
 }
 
@@ -80,10 +81,16 @@ export function ResizablePanel({
   defaultWidth = 288,
   minWidth = 200,
   maxWidth = 560,
+  onContentKeyDown,
   children,
 }: ResizablePanelProps) {
+  const toggle = useRef<HTMLButtonElement>(null)
   const id = useId()
   const [collapsed, setCollapsed] = useState(false)
+  function collapse() {
+    setCollapsed(true)
+    toggle.current?.focus({ preventScroll: true })
+  }
   const { width, events } = useWidth(defaultWidth, minWidth, maxWidth, side === 'left' ? 1 : -1)
   const style = useMemo(() => ({ width: collapsed ? 48 : width }), [collapsed, width])
   return (
@@ -91,6 +98,7 @@ export function ResizablePanel({
       <header>
         {!collapsed && <strong>{title}</strong>}
         <button
+          ref={toggle}
           type="button"
           className="os-button os-button--ghost"
           aria-expanded={!collapsed}
@@ -101,7 +109,12 @@ export function ResizablePanel({
           {collapsed === (side === 'left') ? '›' : '‹'}
         </button>
       </header>
-      <div id={id} hidden={collapsed} className="os-panel-content">
+      <div
+        id={id}
+        hidden={collapsed}
+        className="os-panel-content"
+        onKeyDown={(event) => onContentKeyDown?.(event, collapse)}
+      >
         {children}
       </div>
       {!collapsed && (

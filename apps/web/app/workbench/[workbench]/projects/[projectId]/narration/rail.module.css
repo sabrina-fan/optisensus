@@ -57,20 +57,18 @@
   list-style: none;
   display: grid;
   gap: 5px;
-  counter-reset: work;
 }
 .row {
   display: flex;
   position: relative;
   align-items: center;
-  counter-increment: work;
 }
 .item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  min-width: 0;
   width: 100%;
-  padding: 10px 28px 10px 6px;
+  padding: 10px 38px 10px 6px;
   border-radius: 5px;
   border: 0;
 
@@ -79,10 +77,10 @@
   text-align: left;
   cursor: pointer;
 }
-.item:before {
-  content: counter(work, decimal-leading-zero);
+.code {
+  margin-inline-start: 4px;
   font: 11px var(--os-font-mono);
-  color: #ccb494;
+  color: #e1c398;
 }
 .item[aria-current] {
   background: #403224;
@@ -96,6 +94,7 @@
   background: #ffffff20;
 }
 .info {
+  overflow-wrap: anywhere;
   display: grid;
   gap: 4px;
   min-width: 0;
@@ -107,7 +106,7 @@
   font-weight: 550;
   line-height: 1.45;
 }
-.info span {
+.info > span {
   font-size: 11px;
   opacity: 0.85;
 }
@@ -120,7 +119,8 @@
   font-size: 17px;
   cursor: pointer;
   border-radius: 6px;
-  padding: 6px;
+  width: 34px;
+  height: 34px;
 }
 .tools {
   display: grid;
@@ -189,6 +189,8 @@
     grid-column: 1/-1;
   }
   .item {
+    min-height: 34px;
+    outline-offset: -3px;
     padding-block: 6px;
   }
   .info {
@@ -197,15 +199,16 @@
     justify-content: space-between;
     gap: 6px;
   }
-  .info span {
-    flex-shrink: 0;
+  .info > span {
+    flex: 0 0 auto;
+    max-width: 65%;
   }
   .count {
     display: none;
   }
   .scroll {
     min-height: 0;
-    max-height: 72px;
+    max-height: 81px;
     overflow: auto;
   }
   .tools {
