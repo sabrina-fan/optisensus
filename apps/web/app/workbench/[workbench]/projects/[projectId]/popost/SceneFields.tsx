@@ -1,6 +1,7 @@
 'use client'
 
 import type { PopostScene } from '../../../../../../lib/popost-types.ts'
+import { SceneAssetField } from './SceneAssets.tsx'
 import styles from './popost.module.css'
 
 function scenePatch(name: string, value: string): Partial<PopostScene> {
@@ -100,20 +101,22 @@ function SceneMediaFields({ scene, index, disabled, onChange }: SceneEditorProps
           onChange={(event) => onChange(scenePatch('seconds', event.target.value))}
         />
       </label>
-      <SceneTextField
+      <SceneAssetField
+        kind="visual"
         testId={id('visual')}
-        label="视觉素材版本 ID（可选）"
+
         value={scene.visualVersionId ?? ''}
         disabled={disabled}
-        placeholder="av_..."
+
         onChange={(value) => onChange(scenePatch('visualVersionId', value))}
       />
-      <SceneTextField
+      <SceneAssetField
+        kind="audio"
         testId={id('audio')}
-        label="上传配音版本 ID（可选）"
+
         value={scene.audioVersionId ?? ''}
         disabled={disabled}
-        placeholder="留空则按授权音色合成"
+
         onChange={(value) => onChange(scenePatch('audioVersionId', value))}
       />
     </>

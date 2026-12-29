@@ -830,3 +830,47 @@
     max-height: 30dvh;
   }
 }
+.assetRows {
+  display: grid;
+  margin-top: 12px;
+}
+.assetRows button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--os-color-border);
+  color: inherit;
+  font: inherit;
+  padding: 14px 8px;
+}
+.assetRows button[aria-pressed='true'] {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+}
+.assetField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+.assetField label {
+  grid-column: 1/-1;
+}
+.assetField button:first-child {
+  overflow-wrap: anywhere;
+  min-height: 34px;
+}
+.page .assetField input {
+  font-size: 12px;
+  padding-block: 5px;
+}
+.digest {
+  display: block;
+  user-select: all;
+  overflow-wrap: anywhere;
+  padding: 6px 0;
+  font-size: 14px;
+  color: var(--os-color-text);
+}
