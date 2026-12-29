@@ -70,7 +70,7 @@ export function AdminUsersSection({
     <section className={styles.section} data-testid="admin-users-section">
       <AdminSectionHeader
         title="用户与角色"
-        description="展示成员身份、工作空间主角色与改密状态；具体工作台权限按各台管理范围判定，不下发密码、会话令牌或密钥。"
+        description="成员身份、空间主角色与改密状态；不含密码、令牌或密钥。"
         badge={
           <span className={styles.countBadge} data-testid="admin-users-count">
             {count} 位成员

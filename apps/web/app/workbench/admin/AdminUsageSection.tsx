@@ -156,7 +156,7 @@ export function AdminUsageSection({
     <section className={styles.section} data-testid="admin-usage-section">
       <AdminSectionHeader
         title="用量与账本"
-        description="复用用量汇总接口，展示预算、预占与账本记录，不包含内部命名空间。"
+        description="预算账户、预占与账本记录。"
         badge={
           <span className={styles.countBadge} data-testid="admin-usage-count">
             {state.data ? `${state.data.counts.ledgerEntries} 条账本` : '—'}

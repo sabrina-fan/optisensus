@@ -80,7 +80,7 @@ function LogsHeader({ count }: { count: number }) {
   return (
     <AdminSectionHeader
       title="运行与审计日志"
-      description="复用可观测性记录接口，展示最近 50 条请求、事件与审计记录。"
+      description="最近 50 条请求、事件与审计记录。"
       badge={
         <span className={styles.countBadge} data-testid="admin-logs-count">
           {count} 条日志

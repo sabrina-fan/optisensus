@@ -85,20 +85,45 @@ async function setupMixedAccount(): Promise<{ cookie: string; userId: string }> 
 }
 
 async function waitAdminSections(page: Page): Promise<void> {
-  for (const testId of [
-    'admin-users-loading',
-    'admin-settings-loading',
-    'admin-models-loading',
-    'admin-skills-loading',
-    'admin-usage-loading',
-    'admin-logs-loading',
-  ]) {
-    await expect(page.getByTestId(testId)).toHaveCount(0)
-  }
+  await expect(page.getByTestId('admin-section-nav')).toBeVisible()
   await expect(page.getByTestId('admin-workspace-sections')).toBeVisible()
   await expect(page.getByTestId('admin-workbench-sections')).toBeVisible()
+  await expect(page.getByTestId('admin-workspace-sections')).toContainText('空间级')
+  await expect(page.getByTestId('admin-workbench-sections')).toContainText('工作台级 · CY 工作台')
+  await expect(page.getByTestId('admin-section-tab-users')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('admin-users-loading')).toHaveCount(0)
   await expect(page.getByTestId('admin-user-row')).toHaveCount(3)
-  await expect(page.getByTestId('admin-settings-workbench-row')).toHaveCount(2)
+  for (const section of ['settings', 'models', 'skills', 'usage', 'logs']) {
+    await expect(page.getByTestId(`admin-section-panel-${section}`)).toHaveCount(0)
+  }
+}
+
+async function assertLazySectionsAndLogsReturn(page: Page, paths: readonly string[]): Promise<void> {
+  const workspacePaths = paths.filter((path) => path.includes(`/workspaces/${services.workspaceId}/`))
+  expect(workspacePaths.filter((path) => path.endsWith('/admin/users'))).toHaveLength(1)
+  for (const forbidden of [
+    '/admin/settings',
+    '/observability/records',
+    '/usage/summary',
+    '/extensions',
+    '/models/capabilities',
+    '/prompts',
+  ]) {
+    expect(
+      workspacePaths.filter((path) => path.includes(forbidden)),
+      `未查看分区不应提前读取 ${forbidden}`,
+    ).toEqual([])
+  }
+  await page.getByTestId('admin-section-tab-logs').click()
+  await expect(page.getByTestId('admin-section-panel-logs')).toBeVisible()
+  await expect(page.getByTestId('admin-logs-loading')).toHaveCount(0)
+  await expect(page.getByTestId('admin-log-row').first()).toBeVisible()
+  await expect(page.getByTestId('admin-section-panel-users')).toBeHidden()
+  expect(paths.filter((path) => path.includes('/observability/records')).length).toBe(1)
+  await page.getByTestId('admin-section-tab-users').click()
+  await expect(page.getByTestId('admin-users-section')).toBeVisible()
+  await expect(page.getByTestId('admin-section-panel-logs')).toBeHidden()
+  expect(paths.filter((path) => path.endsWith('/admin/users'))).toHaveLength(1)
 }
 
 async function assertConsoleScope(page: Page): Promise<void> {
@@ -185,8 +210,25 @@ test('混合角色只展示可管理工作台，直达只读台给角色出口�
     `/workbench/admin?workspaceId=${services.workspaceId}`,
   )
   await shot(page, '01-mixed-overview.png')
+  const paths: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/workbench/')) paths.push(path)
+  })
   await card.getByTestId('workspace-admin-link').click()
   await assertConsoleScope(page)
+  await assertLazySectionsAndLogsReturn(page, paths)
+  await page.getByTestId('admin-section-tab-settings').click()
+  await expect(page.getByTestId('admin-settings-loading')).toHaveCount(0)
+  await expect(page.getByTestId('admin-settings-workbench-row')).toHaveCount(2)
+  const usersTab = page.getByTestId('admin-section-tab-users')
+  await usersTab.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('admin-section-tab-settings')).toBeFocused()
+  await expect(page.getByTestId('admin-section-panel-settings')).toBeVisible()
+  await page.keyboard.press('Home')
+  await expect(usersTab).toBeFocused()
+  await expect(page.getByTestId('admin-users-section')).toBeVisible()
   await shot(page, '02-mixed-admin-cy.png')
 
   await assertWorkbenchDenied(page)

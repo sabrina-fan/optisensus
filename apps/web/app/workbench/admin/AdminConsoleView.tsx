@@ -3,6 +3,7 @@ import { adminNavigationKey, buildAdminShellNavigation } from '../../../lib/shel
 import { ROLE_LABELS, type WorkbenchEntry, type WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 import { AdminConsolePanel } from './AdminConsolePanel.tsx'
+import adminStyles from './admin-console.module.css'
 
 function switcherQuery(workspace: WorkspaceEntry, entry: WorkbenchEntry): string {
   return `workspaceId=${encodeURIComponent(workspace.id)}&workbench=${entry.workbench}`
@@ -18,7 +19,7 @@ function switcherLink(
   return (
     <a
       key={`${workspace.id}:${entry.workbench}`}
-      className="model-settings-switcher-link"
+      className={adminStyles.switcherLink}
       href={`/workbench/admin?${switcherQuery(workspace, entry)}`}
       data-testid="admin-workbench-link"
       data-workspace-id={workspace.id}
@@ -53,12 +54,12 @@ function AdminSwitcher({
   if (managed.length === 0) return null
   return (
     <nav
-      className="model-settings-switcher"
+      className={adminStyles.switcher}
       data-testid="admin-workbench-switcher"
       aria-label="选择可管理工作台"
     >
-      <span className="model-settings-switcher-label">切换可管理工作台</span>
-      <div className="model-settings-switcher-links">
+      <span className={adminStyles.switcherLabel}>切换可管理工作台</span>
+      <div className={adminStyles.switcherLinks}>
         {managed.flatMap((workspace) => linksFor(workspace, selectedWorkspaceId, selectedWorkbench))}
       </div>
     </nav>
@@ -68,7 +69,7 @@ function AdminSwitcher({
 function AdminMeta({ workspace, entry }: { workspace: WorkspaceEntry; entry: WorkbenchEntry }) {
   const role = entry.role ?? 'admin'
   return (
-    <dl className="meta">
+    <dl className={`meta ${adminStyles.meta}`}>
       <div>
         <dt>工作空间</dt>
         <dd data-testid="admin-workspace">{workspace.name}</dd>
@@ -88,7 +89,7 @@ function AdminMeta({ workspace, entry }: { workspace: WorkspaceEntry; entry: Wor
       <div>
         <dt>空间管理</dt>
         <dd data-testid="admin-space-scope" data-role="admin">
-          工作空间管理员 · 成员与工作空间设置
+          成员与工作空间设置
         </dd>
       </div>
       <div>
@@ -147,7 +148,7 @@ export function AdminConsoleView({
       activeKey={adminNavigationKey(workspace.id)}
     >
       <section
-        className="os-card workbench-card detail-card"
+        className={`os-card workbench-card detail-card ${adminStyles.consolePage}`}
         data-testid="admin-console-page"
         data-workspace-id={workspace.id}
         data-role={role}
@@ -157,7 +158,7 @@ export function AdminConsoleView({
           <div>
             <p className="eyebrow">WORKBENCH · 管理后台</p>
             <h1>管理后台</h1>
-            <p className="lede">管理工作空间成员与设置；模型、技能、用量与日志按当前工作台管理员权限展示。</p>
+            <p className="lede">管理空间成员与设置，查看当前工作台的模型、技能、用量与日志。</p>
           </div>
           <AdminHeaderActions workspace={workspace} entry={entry} />
         </div>

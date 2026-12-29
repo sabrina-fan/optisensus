@@ -95,6 +95,7 @@ function seedAdminModel(services: ModelWebServices): void {
 }
 
 export async function assertAdminModels(page: Page, workbench: 'ic' | 'cy'): Promise<void> {
+  await openAdminSection(page, 'models')
   const row = page.getByTestId('admin-model-profile-row')
   await expect(row).toHaveCount(1)
   await expect(row).toHaveAttribute('data-profile-key', ADMIN_PROFILE_KEY)
@@ -139,19 +140,25 @@ async function selectWorkbenchIfNeeded(page: Page, workspaceId: string, workbenc
   await expect(page.getByTestId('admin-console-page')).toHaveAttribute('data-workbench', workbench)
 }
 
+export async function openAdminSection(page: Page, section: string): Promise<void> {
+  const tab = page.getByTestId(`admin-section-tab-${section}`)
+  await expect(tab).toBeVisible()
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId(`admin-section-panel-${section}`)).toBeVisible()
+  await expect(page.getByTestId(`admin-${section}-loading`)).toHaveCount(0)
+}
+
 async function waitAdminReady(page: Page, services: ModelWebServices): Promise<void> {
   const pageRoot = page.getByTestId('admin-console-page')
   await expect(pageRoot).toHaveAttribute('data-role', 'admin')
   await expect(page.getByTestId('admin-console-panel')).toHaveAttribute('data-role', 'admin')
-  for (const testId of [
-    'admin-users-loading',
-    'admin-settings-loading',
-    'admin-models-loading',
-    'admin-skills-loading',
-    'admin-usage-loading',
-    'admin-logs-loading',
-  ]) {
-    await expect(page.getByTestId(testId)).toHaveCount(0)
+  await expect(page.getByTestId('admin-section-nav')).toBeVisible()
+  await expect(page.getByTestId('admin-section-tab-users')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('admin-users-loading')).toHaveCount(0)
+  await expect(page.getByTestId('admin-users-section')).toBeVisible()
+  for (const section of ['settings', 'models', 'skills', 'usage', 'logs']) {
+    await expect(page.getByTestId(`admin-section-panel-${section}`)).toHaveCount(0)
   }
   await expect(page.getByTestId('admin-workspace')).toHaveText(ADMIN_INITIAL_NAME)
   await expect(page.getByTestId('admin-role')).toHaveAttribute('data-role', 'admin')
@@ -161,13 +168,10 @@ async function waitAdminReady(page: Page, services: ModelWebServices): Promise<v
     `/workbench/settings/models?workspaceId=${services.workspaceId}&workbench=ic`,
   )
   await expect(page.getByTestId('admin-user-row')).toHaveCount(2)
-  await expect(page.getByTestId('admin-model-profile-row')).toHaveCount(1)
-  await expect(page.getByTestId('admin-prompt-row')).toHaveCount(1)
-  await expect(page.getByTestId('admin-extension-row')).toHaveCount(4)
-  await expect(page.getByTestId('admin-usage-account-row')).toHaveCount(1)
 }
 
 export async function assertOwnerSections(page: Page, services: ModelWebServices): Promise<void> {
+  await openAdminSection(page, 'users')
   const users = page.getByTestId('admin-user-row')
   await expect(users.filter({ hasText: services.email })).toHaveCount(1)
   await expect(users.filter({ hasText: services.memberEmail })).toHaveCount(1)
@@ -176,19 +180,23 @@ export async function assertOwnerSections(page: Page, services: ModelWebServices
 
   await assertAdminModels(page, 'ic')
 
+  await openAdminSection(page, 'skills')
   await expect(page.getByTestId('admin-prompt-categories')).toContainText(ADMIN_PROMPT_CATEGORY)
   const promptRow = page.getByTestId('admin-prompt-row')
   await expect(promptRow).toHaveCount(1)
   await expect(promptRow).toContainText(ADMIN_PROMPT_TITLE)
   await expect(page.getByTestId('admin-extension-row')).toHaveCount(4)
 
+  await openAdminSection(page, 'usage')
   const accountRow = page.getByTestId('admin-usage-account-row')
   await expect(accountRow).toHaveAttribute('data-unit', 'provider_fee_micros')
   await expect(page.getByTestId('admin-usage-limit')).toHaveText('100000')
   await expect(page.getByTestId('budget-unit-total')).toContainText('供应商费用（微元）')
   await expect(page.getByTestId('admin-usage-counts')).toContainText('预算账户 1')
 
+  await openAdminSection(page, 'logs')
   await expect(page.getByTestId('admin-log-row').first()).toBeVisible()
+  await openAdminSection(page, 'users')
 }
 
 export async function updateSettingsViaUi(
@@ -196,8 +204,10 @@ export async function updateSettingsViaUi(
   services: ModelWebServices,
   name: string,
 ): Promise<void> {
+  await openAdminSection(page, 'logs')
   const auditRows = page.locator('[data-testid="admin-log-row"][data-action="admin.settings.update"]')
   const beforeCount = await auditRows.count()
+  await openAdminSection(page, 'settings')
   await page.getByTestId('admin-settings-name').fill(name)
   const pending = page.waitForResponse(
     (response) =>
@@ -213,6 +223,7 @@ export async function updateSettingsViaUi(
   await expect(notice).toContainText('设置已保存并记录审计')
   await expect(page.getByTestId('admin-workspace')).toHaveText(name)
   await expect(page.getByTestId('admin-panel-title')).toHaveText(name)
+  await openAdminSection(page, 'logs')
   await expect(auditRows).toHaveCount(beforeCount + 1, { timeout: 15_000 })
   const latest = auditRows.last()
   await expect(latest).toBeVisible()
@@ -248,8 +259,9 @@ export async function verifyAuditViaApi(services: ModelWebServices, name: string
 export async function switchAdminWorkbench(page: Page, workbench: string): Promise<void> {
   await page.locator(`[data-testid="admin-workbench-link"][data-workbench="${workbench}"]`).click()
   await expect(page.getByTestId('admin-console-page')).toHaveAttribute('data-workbench', workbench)
-  await expect(page.getByTestId('admin-models-loading')).toHaveCount(0)
-  await expect(page.getByTestId('admin-skills-loading')).toHaveCount(0)
+  await expect(page.getByTestId('admin-section-tab-users')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('admin-users-loading')).toHaveCount(0)
+  await expect(page.getByTestId('admin-users-section')).toBeVisible()
 }
 
 export async function verifyMemberDenied(page: Page, services: ModelWebServices): Promise<void> {

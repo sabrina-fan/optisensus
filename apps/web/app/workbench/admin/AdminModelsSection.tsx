@@ -100,7 +100,7 @@ export function AdminModelsSection({
     <section className={styles.section} data-testid="admin-models-section">
       <AdminSectionHeader
         title="已授权模型"
-        description="共享模型目录与凭据由平台管理员统一维护，此处仅只读展示本工作台已授权模型及默认选择，不展示凭据且不开放共享目录写操作。"
+        description="共享模型目录与凭据由平台统一维护；此处只读展示本台授权与默认选择。"
         badge={
           <span className={styles.countBadge} data-testid="admin-models-count">
             {data.capabilities.length} 已授权 · {data.selections.length} 默认项
