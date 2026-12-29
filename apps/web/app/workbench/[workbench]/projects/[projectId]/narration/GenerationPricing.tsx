@@ -3,13 +3,26 @@ import { cnyIssue, SegmentCosts } from './JmCosts.tsx'
 import { yuan } from '../../../../../../lib/jm-cny.ts'
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import type { JmTaskBudget } from '../../../../../../lib/narration-budget-types.ts'
-import type { JmTask } from '../../../../../../lib/narration-types.ts'
+import type { JmTask, JmVideoModel as ModelCapability } from '../../../../../../lib/narration-types.ts'
 import { modelStatusText } from '../../../../../../lib/narration-format.ts'
 import type { NarrationGenerationState } from './use-narration-generation.ts'
 
-type Pricing = { budget: JmTaskBudget | null; reason: string | null }
+type Row = JmTaskBudget['rows'][number]
+function incompatibleSegment(row: Row, resolutions: string[] | undefined) {
+  return (
+    resolutions &&
+    ['draft', 'released', 'cancelled'].includes(row.state) &&
+    !resolutions.includes(row.profile.resolution)
+  )
+}
+function resolutionWarning(task: JmTask, row: Row, resolutions: string[]) {
+  const kind = task.kind === 'tour' ? '带看' : '口播'
+  const required = row.profile.resolution
+  return `${kind}第 ${row.index} 段需要 ${required}，当前模型仅支持 ${resolutions.join('、')}。请改选支持 ${required} 的模型并重新检查。`
+}
+
+type Pricing = { resolutions?: string[] | undefined; budget: JmTaskBudget | null; reason: string | null }
 const PricingContext = createContext<Pricing>({ budget: null, reason: '等待核对授权' })
 
 function useExpired(expiresAt: string | null) {
@@ -59,7 +72,8 @@ export function GenerationPricing({
   const model = models.find((entry) => entry.profileKey === profile)
   const expired = useExpired(model?.authorization.expiresAt ?? null)
   const reason = modelIssue(task, model, expired)
-  const value = useMemo(() => ({ budget, reason }), [budget, reason])
+  const resolutions = model?.generation?.resolutions
+  const value = useMemo(() => ({ budget, reason, resolutions }), [budget, reason, resolutions])
   return <PricingContext.Provider value={value}>{children}</PricingContext.Provider>
 }
 
@@ -95,18 +109,33 @@ export function useSegmentPrice(
   index: number,
   generation: NarrationGenerationState,
 ): SegmentPrice {
-  const { budget, reason } = useContext(PricingContext)
+  const { budget, reason, resolutions } = useContext(PricingContext)
   const issue = reason ?? priceIssue(budget, generation, task)
   if (issue) return { ready: false, authorized: false, message: issue }
   const row = budget?.rows.find((entry) => entry.index === index)
   if (!budget || !row) return { ready: false, authorized: true, message: '暂无本段报价，请刷新费用估算。' }
-  return cnyPrice(budget, row)
+  return cnyPrice(budget, row, segmentAdvice(task, row, budget, resolutions))
+}
+
+function segmentAdvice(task: JmTask, row: Row, budget: JmTaskBudget, resolutions?: string[]) {
+  if (!resolutions) return
+  if (incompatibleSegment(row, resolutions))
+    return { blocked: true, text: resolutionWarning(task, row, resolutions) }
+  if (row.index !== 1 || task.kind !== 'narration') return
+  const next = budget.rows.find((entry) => incompatibleSegment(entry, resolutions))
+  if (next)
+    return {
+      blocked: false,
+      text: resolutionWarning(task, next, resolutions) + ' 单独提交首段可能产生费用。',
+    }
+  return undefined
 }
 
 export function CostSummary({ task }: { task: JmTask | null }) {
-  const { budget, reason } = useContext(PricingContext)
+  const { budget, reason, resolutions } = useContext(PricingContext)
   if (!task) return null
   const current = reason ? null : budget
+  const incompatible = current?.rows.find((row) => incompatibleSegment(row, resolutions))
   const items = current
     ? [
         '预计 ' + yuan(current.estimated_total_cny),
@@ -118,6 +147,11 @@ export function CostSummary({ task }: { task: JmTask | null }) {
   return (
     <small data-testid="jm-cost-summary">
       <CostItems items={items} />
+      {incompatible && resolutions && (
+        <strong role="status" data-testid="jm-plan-warning">
+          {resolutionWarning(task, incompatible, resolutions)}
+        </strong>
+      )}
     </small>
   )
 }
@@ -135,16 +169,17 @@ export function useAuthorizedBudget(budget: JmTaskBudget | null) {
   }
 }
 
-function cnyPrice(budget: JmTaskBudget, row: JmTaskBudget['rows'][number]) {
+function cnyPrice(budget: JmTaskBudget, row: Row, advice: ReturnType<typeof segmentAdvice>) {
   const block = cnyIssue(budget, row)
   return {
     ...(row.price_source && typeof row.price_version === 'string' ? { priceVersion: row.price_version } : {}),
     canCheckBill: row.state === 'review_required' || row.cost_state != null,
-    ready: !block,
+    ready: !block && !advice?.blocked,
     authorized: !block,
     message: (
       <>
-        {block ?? '本段可提交'} · 任务可用 {yuan(budget.available_amount_cny)}
+        {advice?.text}
+        {block ?? (advice?.blocked ? null : '本段可提交')} · 任务可用 {yuan(budget.available_amount_cny)}
         <SegmentCosts item={row} />
       </>
     ),

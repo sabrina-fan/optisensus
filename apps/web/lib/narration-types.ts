@@ -325,9 +325,11 @@ export type JmBudgetAccount = UsageTotals & {
 
 export type JmBudget = { totals: UsageTotals<number | null>; accounts: JmBudgetAccount[] }
 
+export type JmVideoModel = ModelCapability & { generation?: { resolutions: string[] } }
+
 export type JmModels = {
   purpose: string
-  models: ModelCapability[]
+  models: JmVideoModel[]
   budget: JmBudget
 }
 

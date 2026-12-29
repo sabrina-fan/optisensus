@@ -53,7 +53,12 @@ export function assertVideoRows(
     const pending = ['draft', 'released', 'cancelled'].includes(row.state)
     if (segmentIndex === undefined ? pending : row.index === segmentIndex) {
       assertDuration(model, row)
-      assertVideoSegment(model.generation, row.profile.resolution, minimumReferences(task, row.index))
+      assertVideoSegment(
+        model.generation,
+        row.profile.resolution,
+        minimumReferences(task, row.index),
+        `${task.kind === 'tour' ? '带看' : '口播'}第 ${row.index} 段`,
+      )
     }
   }
 }
@@ -62,8 +67,12 @@ function assertVideoSegment(
   generation: ModelGenerationConfigView,
   resolution: JmResolution,
   minReferences: number,
+  target = '本段',
 ) {
-  if (!generation.resolutions.includes(resolution)) unsupported(`所选模型不支持本段 ${resolution} 视频`)
+  if (!generation.resolutions.includes(resolution))
+    unsupported(
+      `${target}需要 ${resolution}，当前模型仅支持 ${generation.resolutions.join('、')}。请改选支持 ${resolution} 的模型并重新检查。`,
+    )
   if (generation.maxReferences < minReferences)
     unsupported(`本段至少需要 ${minReferences} 个参考，超过模型上限`)
 }
