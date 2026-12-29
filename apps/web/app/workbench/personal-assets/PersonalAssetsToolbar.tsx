@@ -22,7 +22,7 @@ function ImportControl({ busy, onImport }: { busy: boolean; onImport: (file: Fil
   }
   return (
     <label className={`os-button personal-file-button${busy ? ' personal-disabled' : ''}`}>
-      <span>{busy ? '导入中…' : '导入素材 ZIP'}</span>
+      <span>{busy ? '导入中…' : '导入 ZIP'}</span>
       <input
         className="personal-file-input"
         type="file"
@@ -63,6 +63,7 @@ function WriteToolbarGroup({
       <button
         className="os-button os-button--ghost"
         type="button"
+        hidden={selectedCount === 0}
         data-testid="personal-delete-selected"
         disabled={busy || selectedCount === 0}
         onClick={() => void onDeleteSelected()}
@@ -110,7 +111,7 @@ export function PersonalAssetsToolbar(props: ToolbarProps) {
           disabled={busy}
           onClick={() => void props.onReload()}
         >
-          刷新素材
+          刷新
         </button>
       </div>
       {props.canWrite ? (

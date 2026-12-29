@@ -6,6 +6,8 @@ import {
   type PersonalAssetFileView,
 } from '../../../lib/personal-assets-model.ts'
 
+import { CopyValue } from './CopyValue.tsx'
+
 function formatDuration(durationMs: number): string {
   return `${(durationMs / 1000).toFixed(2)} 秒`
 }
@@ -13,20 +15,14 @@ function formatDuration(durationMs: number): string {
 function FileMetaRows({ file }: { file: PersonalAssetFileView }) {
   return (
     <>
-      <div className="personal-meta-row">
-        <span>资产版本</span>
-        <code data-testid="personal-asset-version">{file.assetVersionId}</code>
-      </div>
+      <CopyValue label="资产版本" value={file.assetVersionId} testId="personal-asset-version" />
       <div className="personal-meta-row">
         <span>文件</span>
         <span data-testid="personal-asset-file">
           {file.fileName} · {file.contentType} · {formatBytes(file.byteSize)}
         </span>
       </div>
-      <div className="personal-meta-row">
-        <span>SHA-256</span>
-        <code data-testid="personal-asset-sha">{file.sha256}</code>
-      </div>
+      <CopyValue label="SHA-256" value={file.sha256} testId="personal-asset-sha" />
       {file.width !== null && file.height !== null ? (
         <div className="personal-meta-row">
           <span>尺寸</span>
@@ -54,13 +50,8 @@ export function PersonalAssetMeta({ entry }: { entry: PersonalAssetEntryView }) 
         </p>
       ) : null}
       <details>
-        <summary>
-          {entry.category ?? '未分类'} · {entry.tags.join(' / ') || '无标签'} · 条目详情
-        </summary>
-        <div className="personal-meta-row">
-          <span>条目 ID</span>
-          <code data-testid="personal-asset-id">{entry.id}</code>
-        </div>
+        <summary>{[entry.category, entry.tags.join(' / '), '详情'].filter(Boolean).join(' · ')}</summary>
+        <CopyValue label="条目 ID" value={entry.id} testId="personal-asset-id" />
         {entry.file ? <FileMetaRows file={entry.file} /> : null}
         {entry.source ? (
           <div className="personal-meta-row">

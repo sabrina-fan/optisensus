@@ -9,6 +9,7 @@ import {
 } from '../../../lib/personal-assets-model.ts'
 import { usePersonalAssetsState } from '../../../lib/personal-assets-state.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
+import { CopyValue } from './CopyValue.tsx'
 import { PersonalAssetCard } from './PersonalAssetCard.tsx'
 import { PersonalAssetsCreateForm } from './PersonalAssetsCreateForm.tsx'
 import { PersonalAssetsFilters } from './PersonalAssetsFilters.tsx'
@@ -68,15 +69,26 @@ function useInsertEntry(
 
 function PanelNotice({ notice }: { notice: ReturnType<typeof usePersonalAssetsState>['notice'] }) {
   if (!notice) return null
+  const reference = notice.tone === 'success' && /^(已登记引用|已移除引用)「(.+)」(.*)$/u.exec(notice.text)
   return (
-    <p
+    <div
       className={`personal-notice personal-notice--${notice.tone}`}
       data-testid="personal-assets-notice"
       data-tone={notice.tone}
       role={notice.tone === 'error' ? 'alert' : 'status'}
     >
-      {notice.text}
-    </p>
+      {reference && reference[2] ? (
+        <details>
+          <summary>
+            {reference[1]}
+            {reference[3]}
+          </summary>
+          <CopyValue label="引用目标" value={reference[2]} />
+        </details>
+      ) : (
+        notice.text
+      )}
+    </div>
   )
 }
 
@@ -107,7 +119,9 @@ function PanelList({
       {!state.loading && filtered.length === 0 ? (
         <p className="personal-empty" data-testid="personal-assets-empty">
           {state.entries.length === 0
-            ? '个人素材库为空，导入 ZIP 或新建文字素材开始。'
+            ? canWrite
+              ? '个人素材库为空，导入 ZIP 或新建文字素材开始。'
+              : '个人素材库为空。'
             : '没有符合筛选条件的素材。'}
         </p>
       ) : null}
@@ -163,7 +177,7 @@ export function PersonalAssetsPanel({
       <PanelNotice notice={state.notice} />
       {!canWrite ? (
         <p className="personal-readonly" data-testid="personal-assets-readonly">
-          当前为只读角色：可查看本人素材、核对保存回执与导出，不能导入、创建、编辑、删除或添加引用。
+          当前为只读角色，可查看素材、核对回执和导出。
         </p>
       ) : null}
       <PersonalAssetsToolbar

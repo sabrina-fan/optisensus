@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from 'react'
 import type { PersonalAssetEntryView } from '../../../lib/personal-assets-model.ts'
 
+import { CopyValue } from './CopyValue.tsx'
+
 function ReferenceList({
   entry,
   canWrite,
@@ -16,7 +18,7 @@ function ReferenceList({
 }) {
   return (
     <ul className="personal-reference-list">
-      {entry.references.map((reference) => (
+      {entry.references.map((reference, index) => (
         <li
           key={reference.id}
           className="personal-reference-item"
@@ -24,12 +26,20 @@ function ReferenceList({
           data-reference-id={reference.id}
           data-target={reference.target}
         >
-          <code>{reference.target}</code>
+          <details>
+            <summary>
+              画布引用 {index + 1} /{' '}
+              <span data-testid="personal-reference-count">{entry.references.length}</span>
+            </summary>
+            <CopyValue label="引用目标" value={reference.target} />
+            <CopyValue label="引用 ID" value={reference.id} />
+          </details>
           {canWrite ? (
             <button
               className="os-button os-button--ghost personal-mini-button"
               type="button"
               data-testid="personal-reference-remove"
+              aria-label={`移除引用 ${index + 1}`}
               disabled={busy}
               onClick={() => void onRemove(entry.id, reference.id)}
             >
@@ -65,7 +75,8 @@ function ReferenceForm({
         className="os-input"
         aria-label={`${entry.title} 的画布引用目标`}
         data-testid="personal-reference-target"
-        placeholder="如 canvas:<canvasId>:node:<nodeId>"
+        placeholder="粘贴画布引用"
+        title="格式示例：canvas:<canvasId>:node:<nodeId>"
         value={target}
         maxLength={200}
         onChange={(event) => setTarget(event.target.value)}
@@ -95,15 +106,12 @@ export function PersonalAssetReferences({
   onAdd: (entryId: string, target: string) => Promise<boolean>
   onRemove: (entryId: string, referenceId: string) => Promise<void>
 }) {
+  if (!canWrite && !entry.references.length) return null
   return (
     <div className="personal-references">
-      <div className="personal-references-head">
-        <span>画布引用</span>
-        <span className="count-badge" data-testid="personal-reference-count">
-          {entry.references.length} 项
-        </span>
-      </div>
-      <ReferenceList entry={entry} canWrite={canWrite} busy={busy} onRemove={onRemove} />
+      {entry.references.length > 0 ? (
+        <ReferenceList entry={entry} canWrite={canWrite} busy={busy} onRemove={onRemove} />
+      ) : null}
       {canWrite ? <ReferenceForm entry={entry} busy={busy} onAdd={onAdd} /> : null}
     </div>
   )
