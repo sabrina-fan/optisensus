@@ -1,5 +1,13 @@
 import type { StudioDraft, StudioIdea, StudioState } from '../books/studio.ts'
-import { isRecord, recordArray, safeFieldPath, sanitizeValue, stringArray, text } from './util.ts'
+import {
+  type JsonRecord,
+  isRecord,
+  recordArray,
+  safeFieldPath,
+  sanitizeValue,
+  stringArray,
+  text,
+} from './util.ts'
 
 const CATEGORIES = ['code', 'mixed', 'live', 'pages'] as const
 const STAGES = ['script', 'layout', 'review', 'done'] as const
@@ -20,15 +28,14 @@ function numbers(value: unknown): number[] {
     : []
 }
 
-function ideaOf(value: unknown, index: number, fallbackDate: string): StudioIdea {
-  const record = isRecord(value) ? value : {}
+function manuscript(record: JsonRecord, fallbackId: string, fallbackDate: string) {
   return {
-    id: text(record.id, `idea-${index + 1}`),
+    id: text(record.id, fallbackId),
     date: text(record.date, fallbackDate.slice(0, 10)),
     created: text(record.created, fallbackDate),
     generator: text(record.generator, 'legacy-import'),
-    salesVerified: record.salesVerified === true,
-    title: text(record.title, `idea-${index + 1}`),
+
+    title: text(record.title, fallbackId),
     category: categoryOf(record.category),
     script: text(record.script, ''),
     pageRefs: numbers(record.pageRefs),
@@ -39,21 +46,17 @@ function ideaOf(value: unknown, index: number, fallbackDate: string): StudioIdea
   }
 }
 
-function draftOf(value: unknown, index: number, fallbackDate: string): StudioDraft {
-  const record = isRecord(value) ? value : {}
+function ideaOf(record: JsonRecord, index: number, fallbackDate: string): StudioIdea {
   return {
-    id: text(record.id, `draft-${index + 1}`),
+    ...manuscript(record, `idea-${index + 1}`, fallbackDate),
+    salesVerified: record.salesVerified === true,
+  }
+}
+
+function draftOf(record: JsonRecord, index: number, fallbackDate: string): StudioDraft {
+  return {
+    ...manuscript(record, `draft-${index + 1}`, fallbackDate),
     ideaId: text(record.ideaId, ''),
-    title: text(record.title, `draft-${index + 1}`),
-    category: categoryOf(record.category),
-    script: text(record.script, ''),
-    pageRefs: numbers(record.pageRefs),
-    referenceIds: stringArray(record.referenceIds),
-    adaptation: text(record.adaptation, ''),
-    tags: stringArray(record.tags),
-    generator: text(record.generator, 'legacy-import'),
-    date: text(record.date, fallbackDate.slice(0, 10)),
-    created: text(record.created, fallbackDate),
     revision:
       typeof record.revision === 'number' && Number.isSafeInteger(record.revision) ? record.revision : 1,
     stage: stageOf(record.stage),
@@ -67,7 +70,6 @@ function draftOf(value: unknown, index: number, fallbackDate: string): StudioDra
     styleIds: stringArray(record.styleIds),
     referenceVideo: null,
     alignmentNotice: null,
-    ...(typeof record.researchRun === 'string' ? { researchRun: record.researchRun } : {}),
     ...(isRecord(record.referenceAnalysis)
       ? { referenceAnalysis: sanitizeValue(record.referenceAnalysis).value as Record<string, unknown> }
       : {}),
@@ -84,6 +86,18 @@ export type NormalizedBookState = {
   readonly unmappedFields: string[]
   readonly credentialBearing: boolean
 }
+
+const bookFields = new Set([
+  'ideas',
+  'drafts',
+  'activeDraft',
+  'references',
+  'title',
+  'id',
+  'pageCount',
+  'created',
+  'updated',
+])
 
 export function normalizeBookState(book: Record<string, unknown>, updatedAt: string): NormalizedBookState {
   const sanitized = sanitizeValue(book)
@@ -102,13 +116,9 @@ export function normalizeBookState(book: Record<string, unknown>, updatedAt: str
     activeDraft,
     updatedAt,
   }
-  const unmapped: string[] = []
-  for (const key of Object.keys(value)) {
-    if (['ideas', 'drafts', 'activeDraft', 'references'].includes(key)) continue
-    if (key !== 'title' && key !== 'id' && key !== 'pageCount' && key !== 'created' && key !== 'updated') {
-      unmapped.push(safeFieldPath(key))
-    }
-  }
+  const unmapped = Object.keys(value)
+    .filter((key) => !bookFields.has(key))
+    .map(safeFieldPath)
   return {
     state,
     ideas: ideas.length,
