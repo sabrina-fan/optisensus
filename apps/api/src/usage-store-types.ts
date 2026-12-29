@@ -74,8 +74,16 @@ type ProjectVisibility = {
   readonly visibleProjectIds?: readonly string[]
 }
 
+export type SummaryPageRequest = {
+  readonly pageSize: number
+  readonly cursor?: string
+  readonly actor: string
+  readonly manager: boolean
+}
+
 export type BudgetSummaryFilter = LedgerScope &
   ProjectVisibility & {
+    readonly page?: SummaryPageRequest
     readonly userId?: string
     readonly model?: string
     readonly unit?: UsageUnit
@@ -84,6 +92,12 @@ export type BudgetSummaryFilter = LedgerScope &
   }
 
 export type BudgetSummary = {
+  readonly page?: {
+    readonly counts: { accounts: number; reservations: number; ledgerEntries: number }
+    readonly totals: Record<string, unknown>
+    readonly totalsByUnit: Record<string, unknown>[]
+    readonly nextCursor: string | null
+  }
   readonly accounts: BudgetAccountRecord[]
   readonly reservations: BudgetReservationRecord[]
   readonly ledgerEntries: LedgerEntryRecord[]

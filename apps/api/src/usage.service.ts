@@ -208,20 +208,32 @@ export class UsageService {
 
   summary(route: UsageRoute, query: unknown): Promise<AccessResult> {
     return this.withScope(route, 'read_usage_summary', 'read', async (authorized, store) => {
-      const filters = this.summaryFilters(authorized, query)
+      const { pageSize, cursor, ...filters } = this.summaryFilters(authorized, query)
+      const manager = canManageWorkbench(authorized.role)
       const scope = {
         workspaceId: authorized.workspaceId,
         ownerNamespace: authorized.ownerNamespace,
         workbench: authorized.workbench,
       }
       const summary = await store.budgetSummary({
+        ...(pageSize === undefined
+          ? {}
+          : {
+              page: {
+                pageSize,
+                actor: authorized.userId,
+                manager,
+                ...(cursor === undefined ? {} : { cursor }),
+              },
+            }),
         ...scope,
         ...filters,
         visibleProjectIds: await this.visibleProjectIds(authorized),
       })
-      const summaryView = canManageWorkbench(authorized.role)
+      const summaryView = manager
         ? summary
         : {
+            ...summary,
             accounts: summary.accounts.filter((account) => account.userId === authorized.userId),
             ...memberLedger(summary.reservations, summary.ledgerEntries),
           }

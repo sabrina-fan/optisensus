@@ -200,6 +200,9 @@ export async function checkReviewProjects(h: TaskHarness) {
     'visible-review-ic',
     'workspace-review-ic',
   ])
+  const firstPage = bodyOf(await query('/summary?model=' + model + '&pageSize=1'), 200)
+  assert.deepEqual(firstPage.counts, summary.counts)
+  assert.deepEqual(firstPage.reservations, summary.reservations.slice(0, 1))
   assert.ok(summary.ledgerEntries.every((row) => row.taskId !== 'foreign-review-ic'))
   assert.equal((await usageClient(h).summary(sc, '?taskId=foreign-review-ic')).accounts.length, 0)
   assert.equal((await usageClient(h).summary(sc, '?projectId=' + other.project.id)).reservations.length, 0)
@@ -233,6 +236,7 @@ export async function checkReviewPrivacy(
     200,
   )
   assert.deepEqual(shared.accounts, [])
+  await checkSharedPages(h, sc, usageAs, collaborator.cookie, shared)
   assert.doesNotMatch(JSON.stringify(shared), /private-admin-/u)
   assert.equal((await usageAs(collaborator.cookie, sc, 'GET', path)).status, 404)
   const list = '/reviews?model=budget-review-visibility&status=all&limit=1'
@@ -262,4 +266,29 @@ export async function checkReviewPrivacy(
   await change(sc, member.userId, null)
   for (const url of [...paths, '/reviews', continuation]) assert.equal((await read(url)).status, 403)
   assert.deepEqual(bodyOf(await h.usage(sc, 'GET', path), 200), admin)
+}
+
+async function checkSharedPages(
+  h: TaskHarness,
+  sc: TaskScenario,
+  usageAs: UsageAs,
+  cookie: string,
+  shared: Record<string, unknown>,
+) {
+  const paged = '/summary?taskId=visible-review-cy&pageSize=1'
+  let url = paged
+  const ledger = []
+  for (let i = 0; i < 10; i++) {
+    const page = bodyOf(await usageAs(cookie, sc, 'GET', url), 200)
+    assert.deepEqual(page.accounts, [])
+    assert.deepEqual(page.totalsByUnit, [])
+    assert.deepEqual(page.counts, shared.counts)
+    assert.doesNotMatch(JSON.stringify(page), /private-admin-|actorUserId|requestDigest|traceId/u)
+    ledger.push(...(page.ledgerEntries as unknown[]))
+    if (page.nextCursor === null) break
+    assert.ok(typeof page.nextCursor === 'string' && page.nextCursor.length > 0)
+    url = paged + '&cursor=' + encodeURIComponent(page.nextCursor)
+    if (i === 0) bodyOf(await h.usage(sc, 'GET', url), 400)
+  }
+  assert.deepEqual(ledger, shared.ledgerEntries)
 }

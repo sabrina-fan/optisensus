@@ -2,27 +2,20 @@ import type { BudgetAccountRecord } from './budget-records.js'
 import { FEE_UNIT } from './budget-cny.js'
 import { formatCnyDelta } from './cny.js'
 
-function sum(accounts: readonly BudgetAccountRecord[]) {
-  let limitAmount = 0n
-  let reservedAmount = 0n
-  let settledAmount = 0n
-  let reversedAmount = 0n
-  for (const account of accounts) {
-    limitAmount += BigInt(account.limitAmount)
-    reservedAmount += BigInt(account.reservedAmount)
-    settledAmount += BigInt(account.settledAmount)
-    reversedAmount += BigInt(account.reversedAmount)
-  }
-  return {
-    limitAmount,
-    reservedAmount,
-    settledAmount,
-    reversedAmount,
-    availableAmount: limitAmount - reservedAmount - settledAmount + reversedAmount,
-  }
+function zero() {
+  return { limitAmount: 0n, reservedAmount: 0n, settledAmount: 0n, reversedAmount: 0n, availableAmount: 0n }
 }
 
-type Amounts = ReturnType<typeof sum>
+type Amounts = ReturnType<typeof zero>
+
+function accumulate(values: Amounts, account: BudgetAccountRecord) {
+  values.limitAmount += BigInt(account.limitAmount)
+  values.reservedAmount += BigInt(account.reservedAmount)
+  values.settledAmount += BigInt(account.settledAmount)
+  values.reversedAmount += BigInt(account.reversedAmount)
+  values.availableAmount =
+    values.limitAmount - values.reservedAmount - values.settledAmount + values.reversedAmount
+}
 
 function project<T>(values: Amounts, convert: (amount: bigint) => T) {
   return {
@@ -53,27 +46,42 @@ function jmCurrency(values: Amounts) {
   }
 }
 
+// 逐批累加，只保留各单位、币种的精确整数合计。
+export function accountTotals() {
+  const exact = zero()
+  const groups = new Map<
+    string,
+    { unit: BudgetAccountRecord['unit']; feeCurrency: 'CNY' | null; amounts: Amounts }
+  >()
+  function add(account: BudgetAccountRecord) {
+    const { unit, feeCurrency } = account
+    const key = unit + ':' + (feeCurrency ?? '')
+    const group = groups.get(key) ?? { unit, feeCurrency: feeCurrency ?? null, amounts: zero() }
+    accumulate(group.amounts, account)
+    groups.set(key, group)
+    accumulate(exact, account)
+  }
+  function result(includeJmCurrency = false, alwaysGroup = false) {
+    // 旧客户端对单一单位的安全合计按原结构解码。混合或超界时另给精确分组。
+    const amounts = project(exact, legacy)
+    const grouped = alwaysGroup || groups.size > 1 || Object.values(amounts).includes(null)
+    const totalsByUnit = Array.from(groups.values(), (group) => ({
+      unit: group.unit,
+      feeCurrency: group.feeCurrency,
+      ...project(group.amounts, (value) => value.toString()),
+    }))
+    // 旧版 totals 跨单位，仅供兼容。余额判断与展示均须使用各账户。
+    const confirmed = groups.size === 1 && groups.has(FEE_UNIT + ':CNY')
+    return {
+      totals: { ...amounts, ...(includeJmCurrency && confirmed && jmCurrency(exact)) },
+      ...(grouped && { totalsByUnit }),
+    }
+  }
+  return { add, result }
+}
+
 export function budgetTotals(accounts: readonly BudgetAccountRecord[], includeJmCurrency = false) {
-  const groups = new Map<string, BudgetAccountRecord[]>()
-  for (const row of accounts) {
-    const key = row.unit + ':' + (row.feeCurrency ?? '')
-    const group = groups.get(key)
-    if (group) group.push(row)
-    else groups.set(key, [row])
-  }
-  // 旧客户端对单一单位的安全合计按原结构解码。混合或超界时另给精确分组。
-  const exact = sum(accounts)
-  const amounts = project(exact, legacy)
-  const grouped = groups.size > 1 || Object.values(amounts).includes(null)
-  const totalsByUnit = Array.from(groups.values(), (rows) => {
-    const { unit, feeCurrency } = rows[0]!
-    return { unit, feeCurrency: feeCurrency ?? null, ...project(sum(rows), (value) => value.toString()) }
-  })
-  // 旧版 totals 跨单位，仅供兼容。余额判断与展示均须使用各账户。
-  const confirmed =
-    accounts.length > 0 && accounts.every((a) => a.unit === FEE_UNIT && a.feeCurrency === 'CNY')
-  return {
-    totals: { ...amounts, ...(includeJmCurrency && confirmed && jmCurrency(exact)) },
-    ...(grouped && { totalsByUnit }),
-  }
+  const totals = accountTotals()
+  for (const account of accounts) totals.add(account)
+  return totals.result(includeJmCurrency)
 }
