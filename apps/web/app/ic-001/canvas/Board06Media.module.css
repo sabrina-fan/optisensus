@@ -1,0 +1,102 @@
+.caption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--os-color-text-muted);
+  margin-top: var(--os-space-2);
+  font-variant-numeric: tabular-nums;
+}
+.wave {
+  stroke: var(--tint);
+  height: 38px;
+  width: 100%;
+}
+.viewer {
+  composes: controlScope from './Board01Base.module.css';
+  width: min(94vw, 960px);
+  margin: auto;
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  border: var(--board-line);
+  border-radius: 16px;
+  --tint: var(--os-color-accent);
+}
+.viewer::backdrop {
+  background: #120f0ec2;
+}
+.viewer header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.viewer strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.viewer :is(audio, img, video) {
+  width: 100%;
+  max-height: 70svh;
+  object-fit: contain;
+}
+.film {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+.film video {
+  height: 100%;
+  max-height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.film button {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  color: white;
+  background: #221a16a8;
+  border-radius: 50%;
+}
+.viewer .film {
+  height: min(55vw, 65svh);
+}
+.archive {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.viewer .archive {
+  max-height: 74svh;
+}
+.archive video {
+  height: 0;
+  flex: 1;
+  min-height: 0;
+}
+.viewer .archive video {
+  height: min(55vw, 65svh);
+  flex: auto;
+}
+.archive audio {
+  margin: auto 0;
+  flex: none;
+}
+.failure {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  margin: auto;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow: auto;
+}
+.failure button {
+  color: var(--os-color-accent);
+  border: var(--board-line);
+}

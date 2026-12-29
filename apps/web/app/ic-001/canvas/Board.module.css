@@ -1,188 +1,118 @@
+/*
+ * Board 样式入口：按职责组合局部模块，并集中承载跨组件状态、动效与响应式覆盖。
+ * use-board-focus 直接拼接 styles.legend / styles.rail / styles.zoom / styles.map /
+ * styles.hint 生成选择器，因此这五个类必须保持单一导出类名，不能改为 composes。
+ */
 .board {
-  composes: frame from './BoardLayout.module.css';
-  color: var(--os-color-text);
-  background: var(--os-color-bg);
-  font-size: 14px;
-  --board-line: 1px solid var(--os-color-border);
-  --board-lift: 0 5px 18px #15213814, 0 2px 4px #1521380a;
+  composes: board from './Board01Base.module.css';
 }
-.board :is(button, a, select) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  border: 0;
-  padding: 7px 10px;
-  min-height: 34px;
-  border-radius: 9px;
-  cursor: pointer;
-  text-decoration: none;
-  white-space: nowrap;
+.primary {
+  composes: primary from './Board01Base.module.css';
 }
-.board :is(button, a, select):hover,
-.board [aria-pressed='true'] {
-  background: var(--os-color-accent-soft);
-  color: var(--os-color-accent-soft-text);
-}
-.board button:disabled {
-  cursor: not-allowed;
-  opacity: 0.48;
-}
-.board :focus-visible {
-  outline: 3px solid var(--os-color-focus);
-  outline-offset: 2px;
-}
-.board .primary,
-.board :global(.os-button--primary) {
-  background: var(--os-color-accent);
-  color: var(--os-color-on-accent);
-}
-.board :global(.os-button--primary):hover:not(:disabled) {
-  background: var(--os-color-accent-hover);
-  color: var(--os-color-on-accent);
-}
-.node,
-.legend,
-.rail,
-.zoom,
-.menu,
-.board .map,
-.links,
-.dialog {
-  background: var(--os-color-surface);
-  border: var(--board-line);
-  border-radius: 15px;
-  box-shadow: var(--board-lift);
-  color: var(--os-color-text);
-}
-
-/* 顶部工具栏与底部状态栏 */
-.bar,
-.board > footer,
-.dialog header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  flex-wrap: wrap;
-  border-bottom: var(--board-line);
-  background: var(--os-color-surface);
-}
-.bar strong {
-  font-size: 15px;
-  max-width: 32ch;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  margin-right: 6px;
-}
-.board > footer {
-  font-size: 12px;
-  color: var(--os-color-text-muted);
-}
-.bar button {
-  gap: 6px;
-  font-size: 13px;
-}
-.count {
-  margin-right: auto;
-  color: var(--os-color-text-muted);
-  font-size: 12px;
-}
-
-/* 画布坐标、连线和辅助线 */
 .surface {
-  position: relative;
-  min-height: 500px;
-  overflow: clip;
-  touch-action: none;
-  user-select: none;
-  background-color: var(--os-color-bg);
+  composes: surface from './Board02Surface.module.css';
 }
-.surface[data-pan='true'] {
-  cursor: grab;
-}
-.world,
-.edges {
-  position: absolute;
-  inset: 0;
-  transform-origin: 0 0;
-  overflow: visible;
-  pointer-events: none;
+.world {
+  composes: world from './Board02Surface.module.css';
 }
 .edges {
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: var(--tint, var(--os-color-accent));
-  stroke-width: 2;
-}
-.edges path {
-  stroke: var(--tint, var(--os-color-accent));
-  pointer-events: stroke;
-  cursor: pointer;
-}
-.edges path:hover {
-  stroke-width: 5;
-}
-.box,
-.guideX,
-.guideY {
-  position: absolute;
-  pointer-events: none;
-  background: var(--os-color-accent);
+  composes: edges from './Board02Surface.module.css';
 }
 .box {
-  opacity: 0.25;
-  border: 2px solid var(--os-color-focus);
+  composes: box from './Board02Surface.module.css';
 }
 .guideX {
-  top: 0;
-  bottom: 0;
-  width: 1px;
+  composes: guideX from './Board02Surface.module.css';
 }
 .guideY {
-  left: 0;
-  right: 0;
-  height: 1px;
+  composes: guideY from './Board02Surface.module.css';
 }
 .empty {
-  position: absolute;
-  inset: 40% 5% auto 15%;
-  text-align: center;
-  pointer-events: none;
-  color: var(--os-color-text-muted);
+  composes: empty from './Board02Surface.module.css';
 }
-.empty strong {
-  font-size: 24px;
-  color: var(--os-color-text);
+.node {
+  composes: node from './Board03Node.module.css';
 }
-.hint {
-  position: absolute;
-  bottom: 68px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 12px;
-  border-radius: 12px;
-  background: var(--os-color-surface);
-  white-space: nowrap;
+.port {
+  composes: port from './Board03Node.module.css';
+}
+.hover {
+  composes: hover from './Board03Node.module.css';
+}
+.bar {
+  composes: bar from './Board04Toolbar.module.css';
+}
+.count {
+  composes: count from './Board04Toolbar.module.css';
+}
+.menu {
+  composes: menu from './Board04Toolbar.module.css';
+}
+.palette {
+  composes: palette from './Board04Toolbar.module.css';
+}
+.links {
+  composes: links from './Board04Toolbar.module.css';
+}
+.dialog {
+  composes: dialog from './Board05Inspector.module.css';
+}
+.caption {
+  composes: caption from './Board06Media.module.css';
+}
+.wave {
+  composes: wave from './Board06Media.module.css';
+}
+.viewer {
+  composes: viewer from './Board06Media.module.css';
+}
+.film {
+  composes: film from './Board06Media.module.css';
+}
+.archive {
+  composes: archive from './Board06Media.module.css';
+}
+.failure {
+  composes: failure from './Board06Media.module.css';
+}
+.assistant {
+  composes: assistant from './Board07Assistant.module.css';
+}
+.assistantPanel {
+  composes: assistantPanel from './Board07Assistant.module.css';
+}
+.assistantBar {
+  composes: assistantBar from './Board07Assistant.module.css';
+}
+.assistantHeading {
+  composes: assistantHeading from './Board07Assistant.module.css';
+}
+.assistantTitle {
+  composes: assistantTitle from './Board07Assistant.module.css';
+}
+.assistantTabs {
+  composes: assistantTabs from './Board07Assistant.module.css';
+}
+.assistantTab {
+  composes: assistantTab from './Board07Assistant.module.css';
+}
+.assistantClose {
+  composes: assistantClose from './Board07Assistant.module.css';
+}
+.assistantBody {
+  composes: assistantBody from './Board07Assistant.module.css';
+}
+.assistantView {
+  composes: assistantView from './Board07Assistant.module.css';
+}
+.assistantViewChat {
+  composes: assistantViewChat from './Board07Assistant.module.css';
+}
+.assistantNotice {
+  composes: assistantNotice from './Board07Assistant.module.css';
 }
 
-/* 节点、端口与悬浮操作 */
-.node {
-  position: absolute;
-  pointer-events: auto;
-  cursor: grab;
-  padding: 9px 12px;
-  --tint: var(--os-color-accent);
-  display: flex;
-  flex-direction: column;
-}
-.node:active {
-  cursor: grabbing;
-}
+/* 画布状态与节点语义变量；节点、连线、图例共享同一组类型色。 */
 .surface[data-wiring='true'] .node {
   cursor: crosshair;
 }
@@ -203,116 +133,19 @@
   border: 2px dashed var(--os-color-border-strong);
   z-index: 0;
 }
-.node[data-selected='true'] {
-  outline: 2px solid var(--tint);
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--tint) 14%, transparent);
-}
-.node[data-dim='true']:not(:hover, :focus-within) {
-  opacity: 0.35;
-}
-.node header {
-  display: flex;
-  gap: var(--os-space-2);
-  align-items: center;
-  flex-shrink: 0;
-  margin-bottom: 5px;
-}
-.node header i {
-  display: grid;
-  place-items: center;
-  font: 600 15px system-ui;
-  color: white;
-  width: 26px;
-  height: 26px;
-  background: var(--tint);
-  border-radius: 5px;
-  flex-shrink: 0;
-}
-.node strong {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.node small {
-  color: var(--tint);
-  font-weight: 600;
-  white-space: nowrap;
-}
-:global([data-theme='light']) .node header small {
-  color: var(--os-color-accent-soft-text);
-}
-.node header button {
-  margin-left: auto;
-  padding: var(--os-space-1);
-  min-height: 28px;
-  color: var(--os-color-text-muted);
-}
-.node p {
-  color: var(--os-color-text-muted);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overflow: hidden;
-  line-height: 1.7;
-  font-size: 16px;
-  margin: 8px 0;
-}
-.node :is(img, video, audio) {
-  border-radius: 9px;
-  min-height: 0;
-  width: 100%;
-  object-fit: contain;
-  margin: auto;
-  flex: 1;
-}
-.board .port {
-  position: absolute;
-  width: 24px;
-  height: 24px;
-  min-height: 0;
-  transform: translate(-50%, -50%);
-  padding: 0;
-}
-.port::before {
-  transform: translateX(var(--port-shift)) scale(var(--port-scale));
-  content: '';
-  height: 13px;
-  width: 13px;
-  border-radius: 50%;
-  border: 2px solid var(--os-color-surface);
-  background: var(--tint);
-  box-shadow: 0 0 0 1px var(--tint);
-}
-.hover {
-  position: absolute;
-  bottom: calc(100% + 3px);
-  right: 4px;
-  visibility: hidden;
-  display: flex;
-  background: var(--os-color-surface);
-  border-radius: var(--os-radius-sm);
-  box-shadow: var(--board-lift);
-}
-.node:is(:hover, :focus-within, [data-selected='true']) .hover {
-  visibility: visible;
-}
-.hover::before {
-  content: '';
-  position: absolute;
-  inset: 100% 0 -6px;
-}
 
-/* 画布工具、缩放与小地图 */
+/* 直接参与 use-board-focus 查询的画布控件。 */
 .rail,
 .zoom,
 .legend,
-.menu,
-.board .map,
-.links {
+.board .map {
   position: absolute;
-  padding: 5px;
   display: flex;
   gap: 2px;
   align-items: center;
+  background: var(--os-color-surface);
+  border: var(--board-line);
+  box-shadow: var(--board-lift);
 }
 .rail {
   left: 15px;
@@ -321,6 +154,8 @@
   transform: translateY(-50%);
   flex-direction: column;
   font-size: 12px;
+  padding: 5px;
+  border-radius: 15px;
 }
 .rail button {
   padding: 6px;
@@ -337,6 +172,7 @@
   font-size: 12px;
   padding: 2px 6px;
   border-radius: 12px;
+  color: var(--os-color-text);
 }
 .zoom span {
   padding: 0 10px;
@@ -349,6 +185,9 @@
   right: 16px;
   max-width: calc(100% - 32px);
   overflow: auto;
+  padding: 5px;
+  border-radius: 15px;
+  color: var(--os-color-text);
 }
 .legend button {
   padding: 5px 7px;
@@ -366,403 +205,17 @@
   color: var(--os-color-accent);
   padding: 0;
   overflow: hidden;
+  border-radius: 15px;
 }
-
-/* 节点选项、右键菜单和创作来源 */
-.palette {
-  display: flex;
-}
-.menu .palette button {
-  justify-content: flex-start;
-  gap: 6px;
-}
-.palette button::before {
-  content: '+';
-  color: var(--os-color-accent);
-  margin-right: var(--os-space-1);
-}
-.palette button[data-kind]::before {
-  display: inline-grid;
-  place-items: center;
-  background: var(--chip);
-  color: white;
-  border-radius: 5px;
-  width: 19px;
-  height: 19px;
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1;
-  content: attr(data-icon);
-}
-.palette [data-kind='text'] {
-  --chip: #a15602;
-}
-.palette [data-kind='image'] {
-  --chip: #b03e25;
-}
-.palette [data-kind='video'] {
-  --chip: #aa275d;
-}
-.palette [data-kind='audio'] {
-  --chip: #006d65;
-}
-.palette [data-kind='panorama'] {
-  --chip: #4255ad;
-}
-.palette [data-kind='director'] {
-  --chip: #176d47;
-}
-.palette [data-kind='config'] {
-  --chip: #764786;
-}
-.menu,
-.links {
-  flex-direction: column;
-  align-items: stretch;
-  min-width: 168px;
-  z-index: 2;
-}
-.menu .palette {
-  flex-direction: column;
-}
-dialog.menu {
-  width: 184px;
-  max-height: calc(100dvh - 16px);
-  overflow: auto;
-  padding: 10px;
-}
-dialog.menu strong {
-  padding: 6px 10px;
-}
-
-.links {
-  right: 12px;
-  top: 54px;
-  max-height: 70vh;
-  overflow: auto;
-  max-width: min(600px, calc(100% - 24px));
-}
-.links section {
-  display: grid;
-  padding: 10px;
-  border-top: var(--board-line);
-}
-.links > * {
-  flex-shrink: 0;
-}
-.links :is(input, select, fieldset, section, div) {
-  min-width: 0;
-  max-width: 100%;
-}
-.links [data-canvas-source='delivery'] > section {
-  display: block;
-  overflow: auto;
-}
-
-/* 节点属性检查器 */
-.dialog {
-  width: min(460px, 95vw);
-  max-height: 88vh;
-  padding: var(--os-space-3);
-}
-.dialog::backdrop {
-  background: #14172955;
-}
-.dialog header {
-  justify-content: space-between;
-}
-.dialog fieldset,
-.dialog label {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  justify-content: space-between;
-  min-width: 0;
-  width: 100%;
-}
-.dialog fieldset {
-  border: 0;
-  padding: var(--os-space-3);
-}
-.dialog :is(input:not([type='checkbox']), textarea, select) {
-  color: inherit;
-  background: var(--os-color-surface-muted);
-  padding: 10px;
-  border: var(--board-line);
-  border-radius: 8px;
-  max-width: 100%;
-}
-.dialog textarea,
-.dialog canvas {
-  width: 100%;
-  touch-action: none;
-}
-
-/* 媒体、归档与放大预览 */
-.caption {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--os-color-text-muted);
-  margin-top: var(--os-space-2);
-  font-variant-numeric: tabular-nums;
-}
-.wave {
-  stroke: var(--tint);
-  height: 38px;
-  width: 100%;
-}
-.node audio {
-  max-height: 46px;
-}
-.node img,
-.node video {
-  background: var(--os-color-surface-muted);
-}
-.viewer {
-  width: min(94vw, 960px);
-  margin: auto;
+.hint {
+  position: absolute;
+  bottom: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 12px;
   background: var(--os-color-surface);
-  color: var(--os-color-text);
-  border: var(--board-line);
-  border-radius: 16px;
-  --tint: var(--os-color-accent);
-}
-.viewer::backdrop {
-  background: #120f0ec2;
-}
-.viewer header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-.viewer strong {
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.viewer :is(audio, img, video) {
-  width: 100%;
-  max-height: 70svh;
-  object-fit: contain;
-}
-.film {
-  position: relative;
-  min-height: 0;
-  flex: 1;
-  display: grid;
-  place-items: center;
-}
-.film video {
-  height: 100%;
-  max-height: 100%;
-  position: absolute;
-  inset: 0;
-}
-.film button {
-  position: absolute;
-  width: 44px;
-  height: 44px;
-  color: white;
-  background: #221a16a8;
-  border-radius: 50%;
-}
-.viewer .film {
-  height: min(55vw, 65svh);
-}
-
-.archive {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-.viewer .archive {
-  max-height: 74svh;
-}
-.archive video {
-  height: 0;
-  flex: 1;
-  min-height: 0;
-}
-.viewer .archive video {
-  height: min(55vw, 65svh);
-  flex: auto;
-}
-.archive audio {
-  margin: auto 0;
-  flex: none;
-}
-.failure {
-  display: grid;
-  gap: 6px;
-  align-content: center;
-  margin: auto;
-  font-size: 13px;
-  line-height: 1.5;
-  overflow: auto;
-}
-.failure button {
-  color: var(--os-color-accent);
-  border: var(--board-line);
-}
-
-/* 画布助手及嵌入视图 */
-.assistant {
-  --assistant-card-border: var(--os-color-border);
-  --assistant-muted: var(--os-color-text-muted);
-  position: absolute;
-  right: 8px;
-  top: 64px;
-  z-index: 4;
-  width: min(400px, calc(100vw - 16px));
-  max-width: calc(100% - 16px);
-  box-shadow: var(--board-lift);
-  border-radius: 16px;
-}
-.assistantPanel {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: min(680px, calc(100svh - 165px));
-  overflow: hidden;
-  background: var(--os-color-surface);
-  border: var(--board-line);
-  border-radius: 16px;
-}
-.assistantBar {
-  display: flex;
-  flex: none;
-  gap: var(--os-space-2);
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 10px 8px 14px;
-  background: var(--os-color-surface-raised);
-  border-bottom: var(--board-line);
-}
-.assistantHeading {
-  display: flex;
-  flex: 1;
-  gap: var(--os-space-2);
-  align-items: center;
-  min-width: 0;
-}
-.assistant .assistantTitle {
-  flex: none;
-  margin: 0;
-  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Songti SC', 'Noto Serif SC', serif;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--os-color-text);
-}
-.assistantTabs {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-  padding: 2px;
-  background: var(--os-color-surface-muted);
-  border: var(--board-line);
-  border-radius: 999px;
-}
-.assistant .assistantTab {
-  min-height: 28px;
-  padding: 3px 8px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--os-color-text-muted);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.assistant .assistantTab:hover {
-  color: var(--os-color-text);
-}
-.assistant .assistantTab[aria-pressed='true'] {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-accent);
-  border-color: var(--os-color-accent);
-}
-.assistant .assistantClose {
-  flex: none;
-  min-width: 44px;
-  min-height: 32px;
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--os-color-text);
-  background: var(--os-color-surface);
-  border: var(--board-line);
-  border-radius: 999px;
-  cursor: pointer;
-}
-.assistant .assistantClose:hover {
-  background: var(--os-color-surface-muted);
-  border-color: var(--os-color-border-strong);
-}
-.assistantBody,
-.assistantView {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--os-color-surface);
-}
-.assistantBody {
-  position: relative;
-  overflow: hidden;
-}
-.assistant .assistantNotice {
-  flex: none;
-  margin: 8px 12px 0;
-  padding: 8px 10px;
-  font-size: 12.5px;
-  color: var(--os-color-warning);
-  background: var(--os-color-warning-bg);
-  border: 1px solid var(--os-color-warning-border);
-  border-radius: var(--os-radius-sm);
-}
-.assistantView {
-  padding: var(--os-space-3);
-  overflow-y: auto;
-}
-.assistantView[hidden] {
-  display: none;
-}
-.assistantViewChat {
-  padding: 0;
-  overflow: hidden;
-}
-.assistant .assistantView > section {
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.assistant :is(section, fieldset, div, select, input, textarea) {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.assistant :is(section, fieldset, article, textarea, select, input, pre) {
-  background: var(--os-color-surface);
-  color: var(--os-color-text);
-  border-color: var(--os-color-border);
-}
-.assistant :is(p, h2, h3, span, label, summary, li) {
-  color: var(--os-color-text);
-}
-.assistant button {
-  white-space: normal;
-  border: var(--board-line);
 }
 
 /* 仅在允许动效时启用 */
@@ -841,9 +294,6 @@ dialog.menu strong {
   }
 }
 @media (max-width: 700px) {
-  .bar {
-    flex-wrap: nowrap;
-  }
   .bar button:not(.primary) {
     font-size: 0;
     gap: 0;
@@ -954,9 +404,6 @@ dialog.menu strong {
 }
 
 @media (max-width: 340px) {
-  .bar {
-    flex-wrap: wrap;
-  }
   .bar strong {
     flex-basis: calc(100% - 114px);
     max-width: none;

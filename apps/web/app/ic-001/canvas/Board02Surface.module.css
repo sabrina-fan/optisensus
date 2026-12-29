@@ -1,0 +1,66 @@
+.surface {
+  position: relative;
+  min-height: 500px;
+  overflow: clip;
+  touch-action: none;
+  user-select: none;
+  background-color: var(--os-color-bg);
+}
+.surface[data-pan='true'] {
+  cursor: grab;
+}
+.world,
+.edges {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.edges {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--tint, var(--os-color-accent));
+  stroke-width: 2;
+}
+.edges path {
+  stroke: var(--tint, var(--os-color-accent));
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.edges path:hover {
+  stroke-width: 5;
+}
+.box,
+.guideX,
+.guideY {
+  position: absolute;
+  pointer-events: none;
+  background: var(--os-color-accent);
+}
+.box {
+  opacity: 0.25;
+  border: 2px solid var(--os-color-focus);
+}
+.guideX {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.guideY {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.empty {
+  position: absolute;
+  inset: 40% 5% auto 15%;
+  text-align: center;
+  pointer-events: none;
+  color: var(--os-color-text-muted);
+}
+.empty strong {
+  font-size: 24px;
+  color: var(--os-color-text);
+}

@@ -1,0 +1,51 @@
+.dialog {
+  composes: controlScope from './Board01Base.module.css';
+  width: min(460px, 95vw);
+  max-height: 88vh;
+  padding: var(--os-space-3);
+  background: var(--os-color-surface);
+  border: var(--board-line);
+  border-radius: 15px;
+  box-shadow: var(--board-lift);
+  color: var(--os-color-text);
+}
+.dialog::backdrop {
+  background: #14172955;
+}
+.dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 14px;
+  flex-wrap: wrap;
+  border-bottom: var(--board-line);
+  background: var(--os-color-surface);
+}
+.dialog fieldset,
+.dialog label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  width: 100%;
+}
+.dialog fieldset {
+  border: 0;
+  padding: var(--os-space-3);
+}
+.dialog :is(input:not([type='checkbox']), textarea, select) {
+  color: inherit;
+  background: var(--os-color-surface-muted);
+  padding: 10px;
+  border: var(--board-line);
+  border-radius: 8px;
+  max-width: 100%;
+}
+.dialog textarea,
+.dialog canvas {
+  width: 100%;
+  touch-action: none;
+}
