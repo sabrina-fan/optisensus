@@ -1,4 +1,5 @@
 'use client'
+import { useLayoutEffect, useRef } from 'react'
 import type { CreationCatalog } from '../../../../../../lib/book-studio-creation-client.ts'
 import type { CreationBatchController } from './useStudioCreation.ts'
 import { styleLabelOf } from './studio-creation-model.ts'
@@ -25,10 +26,12 @@ function Rotation({
 }
 
 function BatchQueue({
+  onRemove,
   batch,
   busy,
   catalog,
 }: {
+  onRemove: (index: number) => void
   catalog: CreationCatalog
   batch: CreationBatchController
   busy: boolean
@@ -53,7 +56,7 @@ function BatchQueue({
             className={styles.smallButton}
             data-testid="creation-batch-remove"
             disabled={busy}
-            onClick={() => batch.remove(entry.key)}
+            onClick={() => onRemove(index)}
           >
             移除
           </button>
@@ -64,12 +67,16 @@ function BatchQueue({
 }
 
 function BatchControls({
+  onClear,
+  addRef,
   batch,
   busy,
   locked,
   onAdd,
   onSubmit,
 }: {
+  onClear: () => void
+  addRef: React.Ref<HTMLButtonElement>
   batch: CreationBatchController
   busy: boolean
   locked: boolean
@@ -80,6 +87,7 @@ function BatchControls({
     <div className={styles.creationActions}>
       <button
         type="button"
+        ref={addRef}
         data-testid="creation-batch-add"
         disabled={locked || batch.entries.length >= 30}
         onClick={onAdd}
@@ -90,7 +98,7 @@ function BatchControls({
         type="button"
         data-testid="creation-batch-clear"
         disabled={busy || batch.entries.length === 0}
-        onClick={batch.clear}
+        onClick={onClear}
       >
         清空队列
       </button>
@@ -104,6 +112,32 @@ function BatchControls({
       </button>
     </div>
   )
+}
+
+function useQueueFocus(batch: CreationBatchController) {
+  const queue = useRef<HTMLElement>(null)
+  const add = useRef<HTMLButtonElement>(null)
+  const next = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (next.current === null) return
+    const buttons = queue.current?.querySelectorAll('ol button')
+    const adjacent = buttons?.[Math.min(next.current, buttons.length - 1)]
+    const fallback = add.current?.disabled ? queue.current : add.current
+    next.current = null
+    if (adjacent instanceof HTMLButtonElement) adjacent.focus()
+    else fallback?.focus()
+  }, [batch.entries])
+  function remove(index: number) {
+    const entry = batch.entries[index]
+    if (!entry) return
+    next.current = index
+    batch.remove(entry.key)
+  }
+  function clear() {
+    next.current = 0
+    batch.clear()
+  }
+  return { queue, add, remove, clear }
 }
 
 export function BatchPanel({
@@ -121,8 +155,10 @@ export function BatchPanel({
   onAdd: () => void
   onSubmit: () => void
 }) {
+  const { queue, add, remove, clear } = useQueueFocus(batch)
   return (
     <section
+      ref={queue}
       id="queue"
       tabIndex={-1}
       aria-labelledby="queue-title"
@@ -138,9 +174,17 @@ export function BatchPanel({
           按当前草稿和风格入队。自由创作需逐条确认。
         </p>
       ) : (
-        <BatchQueue catalog={catalog} batch={batch} busy={busy} />
+        <BatchQueue onRemove={remove} catalog={catalog} batch={batch} busy={busy} />
       )}
-      <BatchControls batch={batch} busy={busy} locked={locked} onAdd={onAdd} onSubmit={onSubmit} />
+      <BatchControls
+        addRef={add}
+        onClear={clear}
+        batch={batch}
+        busy={busy}
+        locked={locked}
+        onAdd={onAdd}
+        onSubmit={onSubmit}
+      />
       <label className={styles.checkLine}>
         <input
           type="checkbox"

@@ -1,0 +1,180 @@
+import { expect, test, type Page, type Locator } from '@playwright/test'
+import { studioPdf } from '../../api/test/support/book-studio-fixture.mts'
+import { blockExternal } from './support/identity-web-support.mts'
+import { openStudio, startStudioWebServices } from './support/cy-011-book-studio-flow.mts'
+import { prepareDraft } from './support/cy-015-book-studio-batch-flow.mts'
+import { startEditorWebServices } from './support/editor-web-services.mts'
+import { openEditor, initializeRevisionZero, waitReadyPreview } from './support/cy-001-editor-flow.mts'
+
+test.use({ hasTouch: true, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+
+async function views(page: Page, name: string, anchor: Locator) {
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: width === 390 ? 'reduce' : 'no-preference' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      await anchor.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+      await page.screenshot({
+        path: test.info().outputPath(name + '-' + width + '-' + colorScheme + '.png'),
+        animations: 'disabled',
+      })
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+  }
+}
+
+function writes(page: Page) {
+  const paths: string[] = []
+  page.on('request', (r) => {
+    const path = new URL(r.url()).pathname
+    if (r.method() === 'POST' && path.includes('/api/') && !path.endsWith('/read-grants')) paths.push(path)
+  })
+  return paths
+}
+
+function titledPdf(title: string) {
+  // The synthetic Info object is last, so only the cross-reference table moves.
+  const hex = Buffer.from(title, 'utf16le').swap16().toString('hex')
+  const pdf = studioPdf()
+    .toString('latin1')
+    .replace(/\/Title <FEFF[0-9A-F]+>/u, '/Title <FEFF' + hex + '>')
+  return Buffer.from(pdf.replace(/startxref\n\d+/u, 'startxref\n' + pdf.indexOf('xref\n')), 'latin1')
+}
+
+async function queueBreakpoint(page: Page) {
+  const queue = page.getByTestId('creation-batch')
+  for (const width of [939, 940, 941]) {
+    let viewport = 1100
+    for (let step = 0; step < 6; step++) {
+      await page.setViewportSize({ width: viewport, height: 960 })
+      const actual = await queue.evaluate((el) => {
+        let parent = el.parentElement
+        while (parent && getComputedStyle(parent).containerType === 'normal') parent = parent.parentElement
+        if (!parent) throw new Error('缺少图书容器')
+        const css = getComputedStyle(parent)
+        return parent.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)
+      })
+      if (Math.abs(actual - width) < 0.5) break
+      viewport += Math.round(width - actual)
+    }
+    const placement = await queue.evaluate((el) => getComputedStyle(el).gridColumnStart)
+    console.log('批量队列容器目标宽', width, viewport, placement)
+    expect.soft(placement).toBe(width < 940 ? 'auto' : '2')
+    await expect(queue.getByTestId('creation-batch-item')).toHaveCount(2)
+  }
+}
+
+async function checkBookWarnings(page: Page, title: string) {
+  await page.route('**/books/*/creation', async (route) => {
+    const response = await route.fetch()
+    const payload: unknown = await response.json()
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      !('creation' in payload) ||
+      !payload.creation ||
+      typeof payload.creation !== 'object'
+    )
+      throw new Error('缺少创作目录')
+    const unavailableSources = [{ exportId: 'legacy-001', draftId: 'old', title, reason: '缺少可用分镜' }]
+    await route.fulfill({
+      response,
+      json: { ...payload, creation: { ...payload.creation, unavailableSources } },
+    })
+  })
+  await page.reload()
+  await page.getByTestId('creation-mode-follow').press('Enter')
+  const unavailable = page.getByTestId('creation-unavailable-sources')
+  await expect(unavailable).toContainText('缺少可用分镜')
+  await views(page, 'legacy', unavailable)
+  const file = { name: title + '.wav', mimeType: 'audio/wav', buffer: Buffer.alloc(101, 7) }
+  await page.getByTestId('creation-pair-audios').setInputFiles([file, file])
+  const rejected = page.getByTestId('creation-pair-rejected')
+  await expect(rejected).toContainText(file.name)
+  await views(page, 'rejected', rejected)
+}
+
+test('CY-015 长书名与批量移除、清空后键盘留在队列', async ({ page }) => {
+  const s = await startStudioWebServices()
+  const blocked: string[] = []
+  try {
+    await blockExternal(page, new URL(s.webBase).origin, blocked, s.allowedOrigins)
+    await openStudio(page, s)
+    const by = (name: string) => page.getByTestId(name)
+    const book = '第七章·试读' + 'Typography2026'.repeat(5)
+    await by('book-studio-pdf-input').setInputFiles({
+      name: book + '.pdf',
+      mimeType: 'application/pdf',
+      buffer: titledPdf(book),
+    })
+    await expect(by('book-studio-book-title')).toHaveText(book)
+    await views(page, 'long', by('book-studio-book'))
+    await prepareDraft(page)
+    await by('creation-mode-pick').click()
+    await by('creation-style-STY-02').locator('input').check()
+    await page.getByRole('link', { name: '批量队列', exact: true }).press('Enter')
+    const add = by('creation-batch-add')
+    const remove = by('creation-batch-remove')
+    const changes = writes(page)
+    await add.press('Enter')
+    await add.press('Enter')
+    await expect(remove).toHaveCount(2)
+    await queueBreakpoint(page)
+    await views(page, 'queue', by('creation-batch'))
+    await remove.first().press('Enter')
+    await expect(remove).toHaveCount(1)
+    await expect.soft(remove).toBeFocused({ timeout: 750 })
+    await remove.press('Enter')
+    await expect.soft(add).toBeFocused({ timeout: 750 })
+    await add.press('Enter')
+    await by('creation-batch-clear').press('Enter')
+    await expect(remove).toHaveCount(0)
+    await expect.soft(add).toBeFocused({ timeout: 750 })
+    await views(page, 'cleared', by('creation-batch'))
+    expect(changes).toEqual([])
+    await checkBookWarnings(page, book)
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
+test('CY-001 逐帧定位后进入交付并返回不导出、不重置播放头', async ({ page }) => {
+  const s = await startEditorWebServices()
+  const blocked: string[] = []
+  try {
+    await blockExternal(
+      page,
+      s.webBase,
+      blocked,
+      [s.platform.url, s.simulator.url].map((url) => new URL(url).origin),
+    )
+    await openEditor(page, s)
+    await initializeRevisionZero(page)
+    await waitReadyPreview(page)
+    const slider = page.getByRole('slider', { name: '工程播放头' })
+    await slider.press('End')
+    await slider.press('ArrowLeft')
+    await expect(slider).toHaveValue('58')
+    const changes = writes(page)
+    const nav = page.getByRole('navigation', { name: '工程交付' })
+    for (const [name, kind] of [
+      ['工程交接', 'handoff'],
+      ['成片与工程导出', 'export'],
+    ] as const) {
+      await nav.getByRole('link', { name, exact: true }).press('Enter')
+      const panel = page.getByTestId('editor-' + kind + '-panel')
+      await expect(panel).toBeFocused()
+      await views(page, kind, panel)
+      await panel.getByRole('link', { name: '返回剪辑台' }).press('Enter')
+      await expect(nav).toBeFocused()
+      await expect(slider).toHaveValue('58')
+      await expect(page.getByTestId('editor-preview-revision')).toHaveAttribute('data-revision', '0')
+    }
+    expect(changes).toEqual([])
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
