@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation.js'
 import { readSessionCookie, resolveBusinessApiBase } from '../../../lib/api-base.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
-import { loadWorkbenchAccess, loadWorkspaceList } from '../../../lib/workbench-access.ts'
+import { loadWorkbenchContext } from '../../../lib/workbench-access.ts'
 import { permissionLabel, roleLabel, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { BundleShelf } from '../bundles/BundleShelf.tsx'
 import { CyStart } from '../cy-start/CyStart.tsx'
@@ -40,41 +40,52 @@ export default async function WorkbenchDetailPage({ params, searchParams }: Page
   const { workbench } = await params
   const query = await searchParams
   const cookie = readSessionCookie(await cookies())
-  if (!cookie) {
-    redirect('/login')
-    return null
-  }
+  if (!cookie) redirect('/login')
+  const workspaceId = queryId(query.workspaceId)
+  const projectId = queryId(query.projectId)
+  const unavailable = (message: string) => (
+    <DetailUnavailable message={message} workspaceId={workspaceId} projectId={projectId} />
+  )
   const baseUrl = resolveBusinessApiBase()
-  if (!baseUrl) return <DetailUnavailable message="业务服务配置错误，请稍后重试" />
-  const result = await loadWorkbenchAccess(baseUrl, cookie, workbench, queryId(query.workspaceId))
-  if (result.kind === 'redirect') {
-    redirect(result.to)
-    return null
-  }
-  if (result.kind === 'unavailable') return <DetailUnavailable message={result.message} />
+  if (!baseUrl) return unavailable('业务服务配置错误，请稍后重试')
+  const result = await loadStudio(baseUrl, cookie, workbench, workspaceId)
+  if (result.kind === 'redirect') redirect(result.to)
+  if (result.kind === 'unavailable') return unavailable(result.message)
   if (result.kind === 'denied') return <WorkbenchDenied />
-  return renderStudio(baseUrl, cookie, result.data, queryId(query.projectId))
+  return (
+    <WorkbenchDetailView
+      scope={result.scope}
+      projectId={projectId}
+      detail={result.data}
+      navigation={buildShellNavigation(result.workspaces)}
+    />
+  )
 }
 
-async function renderStudio(
+async function loadStudio(
   baseUrl: string,
   cookie: string,
-  detail: WorkbenchDetail,
-  projectId: string | undefined,
+  workbench: string,
+  workspaceId: string | undefined,
 ) {
-  const [listed, session] = await Promise.all([
-    loadWorkspaceList(baseUrl, cookie),
-    detail.workbench !== 'cy' ? loadWorkbench(baseUrl, cookie) : undefined,
-  ])
-  if (session?.kind === 'redirect') redirect(session.to)
-  if (session?.kind === 'unavailable') return <DetailUnavailable message={session.message} />
-  if (listed.kind === 'redirect') {
-    redirect(listed.to)
-    return null
-  }
-  const navigation = buildShellNavigation(listed.kind === 'data' ? listed.data : [])
+  const context = await loadWorkbenchContext(baseUrl, cookie, workbench, workspaceId)
+  if (context.kind !== 'data') return context
+  const detail = context.data
+  const session = detail.workbench === 'cy' ? undefined : await loadWorkbench(baseUrl, cookie)
+  if (session && session.kind !== 'data') return session
   const scope = JSON.stringify([session?.data.user.id, detail.workspace.id, detail.workbench])
-  return <WorkbenchDetailView scope={scope} projectId={projectId} detail={detail} navigation={navigation} />
+  return { ...context, scope }
+}
+
+const backToOverview = [
+  { label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' },
+] as const
+
+function retryActions(workspaceId: string | undefined, projectId: string | undefined) {
+  const query = new URLSearchParams()
+  if (workspaceId !== undefined) query.set('workspaceId', workspaceId)
+  if (projectId !== undefined) query.set('projectId', projectId)
+  return [{ label: '重试', href: '?' + query.toString(), tone: 'primary' }, ...backToOverview] as const
 }
 
 function WorkbenchDenied() {
@@ -87,14 +98,22 @@ function WorkbenchDenied() {
           eyebrow="WORKBENCH · 访问受限"
           title="无权访问该工作台"
           description="工作台不存在，或当前账号未被授予访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
+          actions={backToOverview}
         />
       </div>
     </AppShell>
   )
 }
 
-function DetailUnavailable({ message }: { message: string }) {
+function DetailUnavailable({
+  message,
+  workspaceId,
+  projectId,
+}: {
+  message: string
+  workspaceId: string | undefined
+  projectId: string | undefined
+}) {
   return (
     <AppShell
       brand={PUBLIC_BRAND}
@@ -108,7 +127,7 @@ function DetailUnavailable({ message }: { message: string }) {
           eyebrow="WORKBENCH · 工作台详情"
           title="工作台暂不可用"
           description={message}
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
+          actions={retryActions(workspaceId, projectId)}
         />
       </div>
     </AppShell>

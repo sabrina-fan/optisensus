@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 
 export async function checkHomeScreens(
   page: Page,
-  scene: 'home' | 'layout',
+  scene: 'home' | 'layout' | 'delivered',
   check: (width: number) => Promise<void>,
 ) {
   for (const width of [1440, 820, 390]) {

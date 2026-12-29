@@ -172,13 +172,10 @@ test('首页只显示当前项目授权成品图，隔离不同台及空间，�
   await expect(image).toBeVisible()
   await expect(image).toHaveJSProperty('naturalWidth', 120)
   await expect(page.getByText('加载预览')).toHaveCount(0)
-  for (const width of [1440, 820, 390]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
-    await page.emulateMedia({ colorScheme: width === 820 ? 'dark' : 'light', reducedMotion: 'reduce' })
+  await checkHomeScreens(page, 'delivered', async () => {
     await expect(image).toBeInViewport({ ratio: 0.5 })
     expect((await image.boundingBox())!.width).toBeGreaterThan(140)
-    await page.screenshot({ path: '../../.cache/ux-home-1229/delivered-' + width + '.png' })
-  }
+  })
   await expect(page.getByTestId('project-list').getByRole('img')).toHaveCount(1)
   expect(assets.readGrants).toHaveLength(before + 1)
   expect(assets.readGrants[before]).toMatchObject({
