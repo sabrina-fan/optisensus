@@ -1,159 +1,5 @@
-import { once } from 'node:events'
-import { createServer } from 'node:http'
-import { expect, test as base } from '@playwright/test'
-import { startOnFreePort } from '../../../tools/dev/services-harness.mts'
-import { webDir, webEntry } from './support/identity-fixtures.mts'
-import { blockExternal } from './support/identity-web-support.mts'
-
-const list = '/v1/workbench/workbenches'
-const projects = '/v1/workbench/workspaces/space/workbenches/cy/projects'
-const workspace = { id: 'space', name: '合成空间' }
-const project = { id: 'film', name: '样片', version: 1, updatedAt: '2026-01-01T00:00:00Z', canWrite: false }
-const entry = {
-  workbench: 'cy',
-  label: 'CY 工作台',
-  role: 'viewer',
-  canConfigure: false,
-  canManageMembers: false,
-  entitlementId: 'cy-demo',
-  canWrite: false,
-  projects: [project],
-}
-
-function authorization(session: string) {
-  const admin = session === 'admin'
-  const role = admin ? 'admin' : session === 'member' ? 'member' : 'viewer'
-  const workbench = session === 'ic' || session === 'jm' ? session : 'cy'
-  return {
-    ...entry,
-    workbench,
-    role,
-    canConfigure: admin,
-    canManageMembers: admin,
-    canWrite: role !== 'viewer',
-    projects: session === 'unlisted' ? [] : [{ ...project, canWrite: admin }],
-  }
-}
-
-function reply(path: string, cookie: string | undefined) {
-  const session = cookie?.split('=')[1]
-  if (!session || session === 'expired') return [401, {}] as const
-  if (path !== list) return projectReply(session)
-  if (session === 'list-down') return [503, {}] as const
-  const workspaces = session === 'platform' ? [] : [{ ...workspace, workbenches: [authorization(session)] }]
-  return [200, { status: 'ok', workspaces }] as const
-}
-
-function changedGrant(session: string) {
-  switch (session) {
-    case 'changed-role':
-      return { role: 'admin' }
-    case 'changed-members':
-      return { canManageMembers: true }
-    case 'changed-configure':
-      return { canConfigure: true }
-    case 'changed-write':
-      return { canWrite: true }
-    default:
-      return {}
-  }
-}
-
-function projectReply(session: string) {
-  if (session === 'reset') return [403, { code: 'PASSWORD_CHANGE_REQUIRED' }] as const
-  if (session === 'revoked' || session === 'platform') return [403, {}] as const
-  if (session === 'down') return [503, {}] as const
-  const bench = authorization(session)
-  const selected = session === 'wrong-space' ? { ...workspace, id: 'other' } : workspace
-  const entitlementId = session === 'wrong-grant' ? 'other' : bench.entitlementId
-  return [
-    200,
-    {
-      status: 'ok',
-      workspace: selected,
-      ...bench,
-      ...changedGrant(session),
-      entitlementId,
-      projects: [
-        {
-          ...project,
-          version: session === 'changed-version' ? 2 : 1,
-          canWrite: session === 'admin' || session === 'changed-project',
-        },
-      ],
-    },
-  ] as const
-}
-
-async function startSite() {
-  const requests: string[] = []
-  let revoked = false
-  const api = createServer((req, res) => {
-    res.setHeader('content-type', 'application/json')
-    if (
-      req.url !== list &&
-      req.url !== projects &&
-      req.url !== projects.replace('/cy/', '/ic/') &&
-      req.url !== projects.replace('/cy/', '/jm/')
-    ) {
-      res.writeHead(404).end('{}')
-      return
-    }
-    requests.push(req.url)
-    if (revoked) {
-      res.writeHead(403).end('{}')
-      return
-    }
-    const [status, body] = reply(req.url, req.headers.cookie)
-    res.writeHead(status).end(JSON.stringify(body))
-  })
-  api.listen(0, '127.0.0.1')
-  await once(api, 'listening')
-  try {
-    const address = api.address()
-    if (!address || typeof address === 'string') throw new Error('无法启动合成服务')
-    const web = await startOnFreePort({
-      args: [webEntry],
-      cwd: webDir,
-      label: '项目页面授权',
-      env: (port) => ({
-        NODE_ENV: 'production',
-        NEXT_TELEMETRY_DISABLED: '1',
-        OPTISENSUS_WEB_PORT: String(port),
-        OPTISENSUS_API_BASE_URL: 'http://127.0.0.1:' + address.port,
-      }),
-      health: (port) => 'http://127.0.0.1:' + port + '/api/health',
-    })
-    return {
-      url: 'http://127.0.0.1:' + web.port,
-      requests,
-      revoke() {
-        revoked = true
-      },
-      async stop() {
-        await web.running.stop()
-        api.close()
-      },
-    }
-  } catch (error) {
-    api.close()
-    throw error
-  }
-}
-
-const test = base.extend<{ site: Awaited<ReturnType<typeof startSite>> }>({
-  site: async ({ page }, use) => {
-    const site = await startSite()
-    const blocked: string[] = []
-    try {
-      await blockExternal(page, site.url, blocked)
-      await use(site)
-      expect(blocked).toEqual([])
-    } finally {
-      await site.stop()
-    }
-  },
-})
+import { expect } from '@playwright/test'
+import { test, list, projects } from './support/project-page-site.mts'
 
 test('CY 项目直达只读一次授权列表，保留项目权限和工作台返回', async ({ page, site }) => {
   await page.context().addCookies([{ name: 'better-auth.session_token', value: 'viewer', url: site.url }])
@@ -278,6 +124,13 @@ test('同一会话撤权后刷新不复用上次列表', async ({ page, site }) 
 })
 
 const routes = [
+  ['ic', 'script-video', ''],
+  ['jm', 'narration', ''],
+  ['ic', 'video', ''],
+  ['cy', 'video', ''],
+  ['ic', 'workflows', ''],
+  ['cy', 'workflows', ''],
+  ['jm', 'workflows', ''],
   ['cy', 'edit-approvals', '&studio=1'],
   ['cy', 'reference-proposals', ''],
   ['cy', 'library', '&bookId=1234567890abcdef'],
@@ -285,7 +138,7 @@ const routes = [
   ['cy', 'frame-jobs', '&studio=1'],
 ] as const
 
-test('续批 CY 审批素材与取帧保留项目和返回链接，每次只读一份授权', async ({ page, site }) => {
+test('三台续批九页保留项目和返回链接，每次只读一份授权', async ({ page, site }) => {
   for (const [bench, tool, query] of routes) {
     await page.context().addCookies([{ name: 'better-auth.session_token', value: bench, url: site.url }])
     site.requests.length = 0
@@ -366,4 +219,75 @@ test('改片缺编号回到审批工作室，审批与参考片项目导航复�
   await button.press('Enter')
   await page.keyboard.press('Escape')
   await expect(button).toBeFocused()
+})
+
+test('JM 同址切换身份只转发当次安全会话，页面不含其他用户内容和凭据', async ({ page, site }) => {
+  for (const [actor, name, other, write] of [
+    ['jm-user-a', '甲样片', '乙样片', 'true'],
+    ['jm-user-b', '乙样片', '甲样片', 'false'],
+  ] as const) {
+    site.credentials.length = 0
+    const secure = '__Secure-better-auth.session_token=' + actor
+    const response = await page.request.get(
+      site.url + '/workbench/jm/projects/film/narration?workspaceId=space',
+      { headers: { cookie: 'other=ignore; better-auth.session_token=admin; ' + secure } },
+    )
+    const html = await response.text()
+    expect(site.credentials).toEqual([secure, secure])
+    expect(html).toContain(name)
+    expect(html).not.toContain(other)
+    expect(html).not.toContain(actor)
+    expect(html).toContain('data-can-write="' + write + '"')
+  }
+})
+
+test('专页拒绝跨台访问，IC 保留画布数据入口', async ({ page, site }) => {
+  for (const [bench, tool] of [
+    ['jm', 'video'],
+    ['cy', 'narration'],
+    ['ic', 'script-video'],
+    ['cy', 'script-video'],
+  ] as const) {
+    await page.context().addCookies([{ name: 'better-auth.session_token', value: bench, url: site.url }])
+    await page.goto(site.url + '/workbench/' + bench + '/projects/film/' + tool + '?workspaceId=space')
+    if (bench === 'ic')
+      await expect(page.locator('a[href="/ic-001/canvas?workspaceId=space#ic-data"]')).toBeVisible()
+    else await expect(page.getByTestId(tool + '-denied')).toBeVisible()
+  }
+})
+
+test('视频结果与工作流历史键盘跳转，三宽可见空态和返回', async ({ page, site }) => {
+  await page.context().addCookies([{ name: 'better-auth.session_token', value: 'cy', url: site.url }])
+  const path = site.url + '/workbench/cy/projects/film/'
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.goto(path + 'video?workspaceId=space')
+  await expect(page.locator('a[href="#video-results"]')).toBeVisible()
+  await expect(page.getByTestId('video-task-empty')).toBeVisible()
+  await page.locator('a[href="#video-results"]').press('Enter')
+  await expect(page.locator('#video-results')).toBeFocused()
+  const baseUrl = site.url + '/api/workbench/workspaces/space/workbenches/cy/projects/film/workflows/'
+  const sample = {
+    workbench: 'cy',
+    kind: 'demo',
+    title: '剪辑审批',
+    label: 'CY',
+    description: '合成样例',
+    definition: { kind: 'demo', inputs: [], steps: [] },
+    inputs: {},
+  }
+  await page.route(baseUrl + 'samples', (route) => route.fulfill({ json: { sample } }))
+  await page.route(baseUrl + 'runs', (route) => route.fulfill({ json: { runs: [] } }))
+  for (const width of [390, 820, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(path + 'workflows?workspaceId=space')
+    await expect(page.getByTestId('workflow-history-empty')).toBeVisible()
+    await expect(page.getByTestId('back-to-workbench')).toBeVisible()
+    await page.screenshot({
+      path: '../../.cache/ux-matrix-1229/workflows-' + width + '.png',
+      animations: 'disabled',
+    })
+    await page.locator('a[href="#workflow-history"]').press('Enter')
+    await expect(page.locator('#workflow-history')).toBeFocused()
+    await expect(page).toHaveURL(/#workflow-history$/u)
+  }
 })

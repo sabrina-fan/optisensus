@@ -48,14 +48,33 @@ function authorizedProject(selected: WorkspaceEntry, detail: WorkbenchDetail, ro
   return project && matchesProject(grant, project) ? project : undefined
 }
 
+type ProjectScope = WorkbenchDetail['workbench'] | 'any' | 'video'
+
+function allows(scope: ProjectScope, bench: WorkbenchDetail['workbench']) {
+  if (scope === 'video') return bench === 'cy' || bench === 'ic'
+  return scope === 'any' || scope === bench
+}
+
+export async function requireProjectSession() {
+  const cookie = readSessionCookie(await cookies())
+  if (!cookie) redirect('/login')
+  return { cookie, baseUrl: resolveBusinessApiBase() }
+}
+
 export async function loadProjectPage(
   params: ProjectRoute,
   workspaceId: string | string[] | undefined,
-  scope: 'cy' | 'any',
+  scope: ProjectScope,
+) {
+  return loadProjectForSession(await requireProjectSession(), params, workspaceId, scope)
+}
+
+export async function loadProjectForSession(
+  { cookie, baseUrl }: Awaited<ReturnType<typeof requireProjectSession>>,
+  params: ProjectRoute,
+  workspaceId: string | string[] | undefined,
+  scope: ProjectScope,
 ): Promise<ProjectPageResult> {
-  const cookie = readSessionCookie(await cookies())
-  if (!cookie) redirect('/login')
-  const baseUrl = resolveBusinessApiBase()
   if (!baseUrl)
     return { kind: 'unavailable', source: 'configuration', message: '业务服务配置错误，请稍后重试' }
   const access = await loadWorkbenchContext(
@@ -68,7 +87,7 @@ export async function loadProjectPage(
   if (access.kind === 'unavailable') return { ...access, source: 'service' }
   if (access.kind === 'denied') return access
   const detail = access.data
-  if (scope !== 'any' && detail.workbench !== scope) return { kind: 'denied' }
+  if (!allows(scope, detail.workbench)) return { kind: 'denied' }
   const project = authorizedProject(access.selected, detail, params)
   if (!project) return { kind: 'denied' }
   return {
