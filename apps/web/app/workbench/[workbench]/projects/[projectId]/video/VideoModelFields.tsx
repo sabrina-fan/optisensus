@@ -182,7 +182,7 @@ export function ParameterField({
   const props: FieldProps = {
     name,
     field,
-    label: parameterFieldLabel(name),
+    label: name === 'fps' ? '帧率（帧/秒）' : parameterFieldLabel(name),
     hint: fieldHint(field),
     value,
     disabled,
