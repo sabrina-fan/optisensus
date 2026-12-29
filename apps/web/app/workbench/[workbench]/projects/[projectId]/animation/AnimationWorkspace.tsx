@@ -43,7 +43,7 @@ function WorkspaceMessages({
       ) : null}
       {!canWrite ? (
         <p className={styles.readonlyNote} data-testid="animation-readonly-note">
-          当前账号为只读成员：可查看配方、模板、快照与核对结果，不能创建快照或执行渲染。
+          可查看已有快照和渲染结果。需要新版本，请联系可写成员。
         </p>
       ) : null}
     </>
@@ -51,15 +51,18 @@ function WorkspaceMessages({
 }
 
 function WorkspaceDetail({
+  source,
   state,
   canWrite,
 }: {
   state: ReturnType<typeof useAnimationWorkspace>
   canWrite: boolean
+  source: React.ReactNode
 }) {
   if (state.detail) {
     return (
       <AnimationSnapshotDetail
+        source={source}
         detail={state.detail}
         preview={state.preview}
         final={state.final}
@@ -88,15 +91,21 @@ function AnimationSource({
   asset,
   base,
   library,
+  frozen,
 }: {
-  asset: ReturnType<typeof useAnimationSelection>['selectedAsset']
+  frozen: boolean
+  asset: { assetId: string; versionId: string; name: string } | null | undefined
   base: string
   library: string
 }) {
   return (
     <figure className={styles.source} data-theme="dark" aria-label="输入素材预览">
       <figcaption>
-        <span>{asset?.name ?? '输入素材预览'}</span> <a href={library}>素材库 ↗</a>
+        <span>
+          {frozen && '快照素材 · '}
+          {asset?.name ?? '输入素材预览'}
+        </span>{' '}
+        <a href={library}>素材库 ↗</a>
       </figcaption>
       {asset ? (
         <AssetPicture
@@ -113,6 +122,64 @@ function AnimationSource({
   )
 }
 
+type DeskProps = {
+  state: ReturnType<typeof useAnimationWorkspace>
+  selection: ReturnType<typeof useAnimationSelection>
+  canWrite: boolean
+  assetsBase: string
+  library: string
+}
+
+function SnapshotStage({ state, selection, canWrite, assetsBase, library }: DeskProps) {
+  const frozen = state.detail?.snapshot.input.asset
+  const asset = frozen ?? selection.selectedAsset
+  const showSource = canWrite || Boolean(asset)
+  if (!showSource && !state.detailLoading) return null
+  const source = (
+    <div className={state.preview || state.final ? styles.thumbnail : undefined}>
+      <AnimationSource asset={asset} base={assetsBase} library={library} frozen={!!frozen} />
+    </div>
+  )
+  return (
+    <div className={styles.stack}>
+      {!state.detail && showSource && source}
+      <WorkspaceDetail state={state} canWrite={canWrite} source={source} />
+    </div>
+  )
+}
+
+function SnapshotTools({ state, selection, canWrite, assetsBase, library }: DeskProps) {
+  const createSnapshot = async () => {
+    if (selection.request) await state.create(selection.request)
+  }
+  const frozen = state.detail?.snapshot.input.asset
+  const edited = selection.selectedAsset
+  const different = frozen && (edited?.assetId !== frozen.assetId || edited.versionId !== frozen.versionId)
+  return (
+    <ResizablePanel title="快照与渲染" side="right" defaultWidth={400}>
+      {different && (canWrite || edited) && (
+        <div className={styles.thumbnail}>
+          <AnimationSource asset={edited} base={assetsBase} library={library} frozen={false} />
+        </div>
+      )}
+      <AnimationCreatePanel
+        selection={selection}
+        busy={state.busy}
+        canWrite={canWrite}
+        onCreate={createSnapshot}
+      />
+      <AnimationSnapshotList
+        canWrite={canWrite}
+        snapshots={state.snapshots}
+        selectedId={state.selectedId}
+        busy={state.busy}
+        onSelect={state.selectSnapshot}
+        onRefresh={() => void state.refresh()}
+      />
+    </ResizablePanel>
+  )
+}
+
 type WorkspaceProps = {
   workspaceId: string
   projectId: string
@@ -125,17 +192,8 @@ export function AnimationWorkspace({ workspaceId, projectId, canWrite }: Workspa
   const assetsBase = previewBasePath(workspaceId, 'cy', projectId)
   const state = useAnimationWorkspace(base, templatesBase, assetsBase)
   const selection = useAnimationSelection(state.templates, state.assets)
-  const createSnapshot = async () => {
-    if (selection.request) await state.create(selection.request)
-  }
-  const rendered = state.preview || state.final
-  const source = (
-    <AnimationSource
-      asset={selection.selectedAsset}
-      base={assetsBase}
-      library={cyProjectLink(workspaceId, projectId, 'library')}
-    />
-  )
+  const library = cyProjectLink(workspaceId, projectId, 'library')
+  const desk = { state, selection, canWrite, assetsBase, library }
   return (
     <div className={styles.page} data-testid="animation-workspace" data-can-write={String(canWrite)}>
       <WorkspaceMessages state={state} canWrite={canWrite} />
@@ -145,26 +203,8 @@ export function AnimationWorkspace({ workspaceId, projectId, canWrite }: Workspa
         </p>
       ) : null}
       <div className={projectStyles.desk}>
-        <div className={styles.stack}>
-          {!rendered && source}
-          <WorkspaceDetail state={state} canWrite={canWrite} />
-        </div>
-        <ResizablePanel title="快照与渲染" side="right" defaultWidth={400}>
-          {rendered && <div className={styles.thumbnail}>{source}</div>}
-          <AnimationCreatePanel
-            selection={selection}
-            busy={state.busy}
-            canWrite={canWrite}
-            onCreate={createSnapshot}
-          />
-          <AnimationSnapshotList
-            snapshots={state.snapshots}
-            selectedId={state.selectedId}
-            busy={state.busy}
-            onSelect={state.selectSnapshot}
-            onRefresh={() => void state.refresh()}
-          />
-        </ResizablePanel>
+        <SnapshotStage {...desk} />
+        <SnapshotTools {...desk} />
       </div>
       <AnimationSpoken key={base} workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} />
       <AnimationRecipePanel recipes={state.recipes} />

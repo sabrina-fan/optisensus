@@ -119,6 +119,7 @@ function addBatchAction(ctx: CreationActionContext): void {
   const draft = ctx.book.drafts.find((entry) => entry.id === ready.draftId)
   const title = draft?.title ?? ready.draftId
   const entry: CreationBatchEntry = {
+    revision: draft?.revision,
     key: `${Date.now().toString(36)}-${ctx.batch.entries.length}`,
     draftId: ready.draftId,
     request: ready.request,

@@ -14,6 +14,7 @@ import { buildCreationRequest, type CreationFormValues, type RequestBuild } from
 export type CreationBatchEntry = {
   key: string
   draftId: string
+  revision: number | undefined
   request: Record<string, unknown>
   label: string
 }

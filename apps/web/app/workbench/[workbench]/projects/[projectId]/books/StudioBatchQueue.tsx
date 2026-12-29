@@ -44,7 +44,8 @@ function BatchQueue({
           data-draft-id={entry.draftId}
         >
           <span>
-            {index + 1}. {entry.label}
+            {index + 1}. {entry.label}{' '}
+            {entry.revision !== undefined && <span className={styles.unit}>入队时 v{entry.revision}</span>}
             <Rotation catalog={catalog} request={entry.request} index={index} />
           </span>
           <button

@@ -102,11 +102,8 @@
 
 .readonlyNote {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-muted);
   color: var(--os-color-text-muted);
-  font-size: 13px;
+  font-size: 0.875rem;
   line-height: 1.6;
 }
 
@@ -246,7 +243,6 @@
   gap: 0.35rem;
   text-align: left;
   border: none;
-  border-inline-start: 3px solid transparent;
   background: none;
   color: inherit;
   cursor: pointer;
@@ -254,27 +250,36 @@
 }
 
 .snapshotItemActive {
-  border-color: var(--os-color-accent);
+  color: var(--os-color-accent-soft-text);
   background: var(--os-color-accent-soft);
 }
 
 .snapshotTitle {
-  font-size: 13.5px;
+  font-size: 0.9375rem;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.snapshotMeta {
+.snapshotMeta,
+.snapshotDigest,
+.renderMeta {
   color: var(--os-color-text-muted);
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 0.84rem;
+  line-height: 1.55;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
-.snapshotDigest {
-  color: var(--os-color-text-muted);
-  font-size: 11.5px;
-  overflow-wrap: anywhere;
+.renderMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.frameCount,
+.renderMeta > span:first-child,
+.renderMeta span span {
+  white-space: nowrap;
 }
 
 .freezeLine,
@@ -581,13 +586,16 @@
 }
 .thumbnail .source {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 5rem;
+  grid-template-columns: 5rem minmax(0, 1fr);
   align-items: center;
   padding: 0.45rem 0.75rem;
 }
+.thumbnail .source > span {
+  grid-area: 1 / 1;
+}
 .thumbnail figcaption {
-  display: grid;
-  justify-content: start;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 @container (max-width:900px) {
   .page :global(.os-panel) {
@@ -610,9 +618,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .snapshotItem,
   .snapshotItemActive {
-    transition:
-      background-color var(--os-motion-fast) var(--os-ease),
-      border-color var(--os-motion-fast) var(--os-ease);
+    transition: background-color var(--os-motion-fast) var(--os-ease);
   }
   .snapshotItem:hover {
     background: var(--os-color-surface);

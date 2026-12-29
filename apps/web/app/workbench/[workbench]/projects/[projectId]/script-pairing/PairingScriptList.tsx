@@ -127,12 +127,18 @@ export function PairingScriptList({
   return (
     <section className={styles.panel} data-testid="pairing-script-panel">
       <h2>文案</h2>
-      <div className={styles.unmatchedBox} data-testid="pairing-unmatched-list" data-count={unmatched.length}>
-        未配对文案：{unmatched.length > 0 ? unmatchedNames : '无'}
-      </div>
+      {(canWrite || unmatched.length > 0) && (
+        <div
+          className={styles.unmatchedBox}
+          data-testid="pairing-unmatched-list"
+          data-count={unmatched.length}
+        >
+          未配对文案：{unmatched.length > 0 ? unmatchedNames : '无'}
+        </div>
+      )}
       {scripts.length === 0 ? (
         <p className={styles.note} data-testid="pairing-script-empty">
-          尚未导入文案。
+          {canWrite ? '尚未导入文案。' : '暂无文案。'}
         </p>
       ) : (
         <div className={styles.scriptList}>

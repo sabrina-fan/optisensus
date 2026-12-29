@@ -278,19 +278,23 @@ export function PairingDraftPanel({
       data-testid={video.pairing.scriptId ? 'pairing-timing-panel' : 'pairing-draft-panel'}
       data-video-id={video.videoId}
     >
-      <PairingDraftIntro paired={Boolean(video.pairing.scriptId)} />
-      <ManuscriptEditor manuscript={manuscript} blocked={blocked} onChange={setManuscript} />
-      <DraftActions
-        video={video}
-        manuscript={manuscript}
-        canWrite={canWrite}
-        busy={busy}
-        modelReady={modelReady}
-        onSaveManuscript={onSaveManuscript}
-        onTranscribe={onTranscribe}
-        onRefreshDraft={onRefreshDraft}
-      />
-      <TranscribeBlockedHint model={model} modelReady={modelReady} />
+      {canWrite && (
+        <>
+          <PairingDraftIntro paired={Boolean(video.pairing.scriptId)} />
+          <ManuscriptEditor manuscript={manuscript} blocked={blocked} onChange={setManuscript} />
+          <DraftActions
+            video={video}
+            manuscript={manuscript}
+            canWrite={canWrite}
+            busy={busy}
+            modelReady={modelReady}
+            onSaveManuscript={onSaveManuscript}
+            onTranscribe={onTranscribe}
+            onRefreshDraft={onRefreshDraft}
+          />
+          <TranscribeBlockedHint model={model} modelReady={modelReady} />
+        </>
+      )}
       <DraftSection video={video} canWrite={canWrite} busy={busy} onSaveCorrections={onSaveCorrections} />
     </section>
   )

@@ -63,7 +63,7 @@ function ModelSelect({ model, disabled }: { model: ScriptPairingModelState; disa
   )
 }
 
-function ModelStatus({ model }: { model: ScriptPairingModelState }) {
+function ModelStatus({ model, canWrite }: { model: ScriptPairingModelState; canWrite: boolean }) {
   if (model.loading) {
     return (
       <p className={styles.note} data-testid="pairing-model-loading">
@@ -81,7 +81,9 @@ function ModelStatus({ model }: { model: ScriptPairingModelState }) {
   if (model.capabilities.length === 0) {
     return (
       <p className={styles.warningBox} data-testid="pairing-model-empty">
-        当前工作空间暂无语音转写模型，请先在模型设置中发布并授权。
+        {canWrite
+          ? '当前工作空间暂无语音转写模型，请先在模型设置中发布并授权。'
+          : '暂无已授权的语音转写模型。'}
       </p>
     )
   }
@@ -113,11 +115,25 @@ export function PairingModelPanel({
   busy: boolean
 }) {
   const disabled = !canWrite || busy
+  const fields = (
+    <>
+      <ModelStatus model={model} canWrite={canWrite} />
+      <ModelReady model={model} disabled={disabled} />
+    </>
+  )
   return (
     <section className={styles.panel} data-testid="pairing-model-panel">
-      <h2>转写设置</h2>
-      <ModelStatus model={model} />
-      <ModelReady model={model} disabled={disabled} />
+      {canWrite ? (
+        <>
+          <h2>转写设置</h2>
+          {fields}
+        </>
+      ) : (
+        <details>
+          <summary>查看转写设置</summary>
+          {fields}
+        </details>
+      )}
     </section>
   )
 }

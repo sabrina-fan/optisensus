@@ -16,10 +16,13 @@ function SceneList({ scenes, fps }: { scenes: StudioScene[]; fps: number }) {
           data-page={scene.page}
         >
           <strong>
-            第 {scene.page} 页 · {scene.title}
+            <span className={styles.unit}>第 {scene.page} 页</span> · {scene.title}
           </strong>
           <span>
-            {secondsOf(scene.from, fps)}–{secondsOf(scene.to, fps)} · {scene.motion}
+            <span className={styles.unit}>
+              {secondsOf(scene.from, fps)}–{secondsOf(scene.to, fps)}
+            </span>{' '}
+            · {scene.motion}
             {scene.motionCue ? ' · 叠加 ' + scene.motionCue.name + ' · ' + scene.motionCue.id : null}
           </span>
         </li>
@@ -146,6 +149,22 @@ function LayoutHeader({
   )
 }
 
+function ChoiceSummary({ draft, layout }: { draft: StudioDraft; layout: StudioLayout }) {
+  const scene = draft.scenes.find(({ from, to }) => from <= layout.frame && layout.frame < to)
+  const fps = draft.locked?.fps
+  return (
+    <p className={styles.choiceSummary} data-testid="book-studio-choice-summary" aria-live="polite">
+      <strong>{layout.label}</strong>
+      <span>稿件 v{draft.revision}</span>
+      {scene && <span>第 {scene.page} 页</span>}
+      <span>
+        预览帧 {layout.frame}
+        {fps ? ' · ' + secondsOf(layout.frame, fps) : ''}
+      </span>
+    </p>
+  )
+}
+
 function ApproveBar({
   draft,
   chosenOption,
@@ -166,7 +185,8 @@ function ApproveBar({
   }
   return (
     <>
-      <div className={styles.actions}>
+      <div className={styles.approval}>
+        {chosenLayout && <ChoiceSummary draft={draft} layout={chosenLayout} />}
         <button
           type="button"
           className="os-button os-button--primary"

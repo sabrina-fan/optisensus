@@ -79,7 +79,16 @@ function BookCovers({
   )
 }
 
-function ShelfToolbar({ books, bookId, busy, canWrite, onSelectBook, onUploadPdf }: ShelfControls) {
+function ShelfToolbar({
+  books,
+  bookId,
+  busy,
+  canWrite,
+  onSelectBook,
+  onUploadPdf,
+  loading,
+}: ShelfControls & { loading: boolean }) {
+  if (!canWrite && !books.length) return null
   return (
     <div className={shelf.toolbar}>
       <label className={styles.field}>
@@ -93,7 +102,9 @@ function ShelfToolbar({ books, bookId, busy, canWrite, onSelectBook, onUploadPdf
             if (nextId) onSelectBook(nextId)
           }}
         >
-          <option value="">{books.length === 0 ? '书架暂无图书' : '请选择图书'}</option>
+          <option value="">
+            {loading && !books.length ? '正在加载…' : books.length === 0 ? '书架暂无图书' : '请选择图书'}
+          </option>
           {books.map((entry) => (
             <option key={entry.id} value={entry.id}>
               {entry.label}
@@ -150,9 +161,10 @@ export function StudioShelfPanel({
     >
       <div className={shelf.heading}>
         <h2>
-          {book ? '已导入' : '书架'} <small>{books.length} 本</small>
+          {book ? '已导入' : '书架'} {!loading && <small>{books.length} 本</small>}
         </h2>
         <ShelfToolbar
+          loading={loading}
           books={cards}
           bookId={bookId}
           busy={busy}

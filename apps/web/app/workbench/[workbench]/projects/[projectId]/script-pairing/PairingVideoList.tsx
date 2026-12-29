@@ -224,8 +224,10 @@ function VideoCard({
           onRefreshDraft={onRefreshDraft}
           onSaveCorrections={onSaveCorrections}
         />
-      ) : (
+      ) : canWrite ? (
         <NonDraftNote video={video} />
+      ) : (
+        <p className={styles.note}>尚未完成配对。</p>
       )}
     </article>
   )
@@ -259,7 +261,7 @@ export function PairingVideoList({
       <h2>原片</h2>
       {videos.length === 0 ? (
         <p className={styles.note} data-testid="pairing-video-empty">
-          导入原片后，在此逐条选择文案或填写手稿。
+          {canWrite ? '导入原片后，在此逐条选择文案或填写手稿。' : '暂无可查看的原片。'}
         </p>
       ) : (
         <div className={styles.videoList}>
