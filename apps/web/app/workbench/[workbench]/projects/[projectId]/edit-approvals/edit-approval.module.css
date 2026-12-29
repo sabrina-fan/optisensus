@@ -1,11 +1,12 @@
 .card {
-  max-width: 1280px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .page {
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
-  margin-top: 22px;
+  margin-top: 4px;
   display: grid;
   gap: 16px;
   min-width: 0;
@@ -32,14 +33,12 @@
 }
 
 .panel {
+  padding: 14px 0 0;
+  border-top: 1px solid var(--os-color-border);
   grid-template-columns: minmax(0, 1fr);
-  padding: 18px 20px;
   display: grid;
   gap: 14px;
   min-width: 0;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
-  background: var(--os-color-surface-raised);
 }
 
 .panelHead,
@@ -168,27 +167,12 @@
   overflow-wrap: anywhere;
 }
 
-.candidateGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-}
-
 .candidateCard,
 .candidateCardActive {
-  padding: 14px;
   display: grid;
   gap: 10px;
   align-content: start;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
   min-width: 0;
-}
-
-.candidateCardActive {
-  border-color: var(--os-color-accent);
-  box-shadow: 0 0 0 1px var(--os-color-accent);
 }
 
 .candidateHead {
@@ -196,19 +180,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-.slotBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: var(--os-color-accent);
-  color: var(--os-color-accent-contrast, #fff);
-  font-size: 12px;
-  font-weight: 700;
 }
 
 .candidateCard h3,
@@ -310,23 +281,23 @@
 
 .listItem,
 .listItemActive {
+  padding: 12px;
+  border: 0;
+  background: transparent;
+  border-top: 1px solid var(--os-color-border);
   width: 100%;
-  padding: 10px 12px;
   display: grid;
   gap: 6px;
   justify-items: start;
   text-align: left;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
   color: var(--os-color-text);
   font: inherit;
   cursor: pointer;
 }
 
 .listItemActive {
-  border-color: var(--os-color-accent);
   background: var(--os-color-accent-soft);
+  border-color: var(--os-color-accent);
 }
 
 .listTitle {
@@ -348,24 +319,17 @@
   gap: 6px;
 }
 
-.framesGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
 .frameCard,
 .frameCardActive {
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+  padding: 14px 0 0;
+  border-top: 1px solid var(--os-color-border);
   overflow: hidden;
   min-width: 0;
 }
 
 .frameCardActive {
   border-color: var(--os-color-accent);
-  box-shadow: 0 0 0 1px var(--os-color-accent);
+  background: var(--os-color-accent-soft);
 }
 
 .frameImage,
@@ -416,10 +380,6 @@
 .artifactBlock {
   display: grid;
   gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
   min-width: 0;
 }
 
@@ -445,12 +405,10 @@
 
 .record,
 .recordActive {
-  padding: 10px 12px;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--os-color-border);
   display: grid;
   gap: 5px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
   min-width: 0;
 }
 
@@ -469,8 +427,7 @@
 @media (max-width: 960px) {
   .topGrid,
   .detailColumns,
-  .fieldGrid,
-  .framesGrid {
+  .fieldGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -516,4 +473,151 @@
   cursor: pointer;
   padding-block: 6px;
   color: var(--os-color-text);
+}
+.card :is(button, a, summary, select) {
+  transition:
+    border-color var(--os-motion-fast) var(--os-ease),
+    background-color var(--os-motion-fast) var(--os-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card :is(button, a, summary, select) {
+    transition: none;
+  }
+}
+@container (max-width:620px) {
+  .panel {
+    gap: 10px;
+  }
+  .field input,
+  .field select {
+    min-height: 42px;
+  }
+}
+.tools {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+}
+.tools a {
+  color: var(--os-color-text);
+  text-underline-offset: 4px;
+}
+.tools a:hover {
+  color: var(--os-color-accent);
+}
+.empty {
+  order: 1;
+}
+.detailHead,
+.panelHead {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.detailHead h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+.detailHead > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.panel .panel {
+  border-top: 0;
+  padding: 0;
+}
+.candidateGrid,
+.framesGrid,
+.display {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.display {
+  border-top: 1px solid var(--os-color-border);
+  padding-block: 18px;
+}
+.display > div,
+.display > p {
+  grid-column: 1/-1;
+}
+.display article {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.display article p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--os-color-text-muted);
+}
+.display input {
+  width: 100%;
+}
+.display article button {
+  padding-inline: 0.55rem;
+}
+
+.candidateCardActive .layoutPreview {
+  outline: 2px solid var(--os-color-accent);
+}
+.candidateHead h3 {
+  margin: 0;
+}
+.candidateHead .swatch {
+  height: 12px;
+  width: 12px;
+}
+.candidateGrid button {
+  box-shadow: none;
+  min-width: 0;
+  white-space: normal;
+}
+@container (max-width:680px) {
+  .candidateGrid,
+  .framesGrid,
+  .display,
+  .detailColumns,
+  .topGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .detailHead > div {
+    gap: 4px;
+  }
+  .tools {
+    gap: 12px;
+  }
+  .badge {
+    white-space: normal;
+  }
+}
+.notice {
+  color: var(--os-color-text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  margin: 0;
+}
+.candidateHead .swatches {
+  height: auto;
+}
+.artifacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 20px;
+}
+
+.sourceLine {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+.source {
+  width: 32%;
+  max-height: 128px;
+  object-fit: contain;
 }

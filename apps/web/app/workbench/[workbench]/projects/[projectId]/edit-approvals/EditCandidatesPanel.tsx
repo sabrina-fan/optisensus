@@ -1,6 +1,6 @@
 'use client'
 
-import { editModeLabel, editStageLabel, shortEditDigest } from '../../../../../../lib/edit-approval-model.ts'
+import { editModeLabel, shortEditDigest } from '../../../../../../lib/edit-approval-model.ts'
 import type {
   EditApprovalDetail,
   EditLayoutCandidate,
@@ -20,18 +20,10 @@ function CandidateHeader({ detail }: { detail: EditApprovalDetail }) {
         : '参考片关键帧'
   return (
     <div className={styles.panelHead}>
-      <div>
-        <p className={styles.eyebrow}>画面候选 · {editStageLabel(detail.stage)}</p>
-        <h2>{title}</h2>
-        <p className={styles.note}>
-          {detail.screenshotMode === 'layouts'
-            ? detail.stage === 'screenshots'
-              ? '下图为素材排版示意。确认前可进入「取帧批注与改片」，选择视觉模型和方案，生成排版预览。确认此画面后将生成样片。'
-              : '下图为素材排版示意，实际效果请查看已生成的视频。'
-            : '参考帧用于确认风格，样片使用绑定的动画素材和配方。'}
-        </p>
-      </div>
-      <span className={styles.badge}>{editModeLabel(detail.screenshotMode)}</span>
+      <h2>{title}</h2>
+      <span className={styles.hint}>
+        {detail.screenshotMode === 'layouts' ? '素材排版示意' : '参考帧仅用于确认风格'}
+      </span>
     </div>
   )
 }
@@ -55,6 +47,7 @@ function CandidatesBody({
     )
     return (
       <EditLayoutCandidates
+        key={detail.editId + detail.animationSnapshotDigest}
         snapshotId={detail.animationSnapshotId}
         digest={detail.animationSnapshotDigest}
         candidates={layoutCandidates}
@@ -122,7 +115,10 @@ export function EditCandidatesPanel({
         onConfirmFrames={onConfirmFrames}
       />
       <p className={styles.hint} data-testid="edit-candidate-progress">
-        已查看 {detail.seenCount} 套候选 · 参考片关键帧共 {detail.referenceFrameCount} 张
+        已查看 {detail.seenCount} 套候选
+        {detail.screenshotMode === 'layouts'
+          ? ' · 可在「取帧批注与改片」生成排版预览'
+          : ' · 参考片关键帧共 ' + detail.referenceFrameCount + ' 张'}
       </p>
     </section>
   )

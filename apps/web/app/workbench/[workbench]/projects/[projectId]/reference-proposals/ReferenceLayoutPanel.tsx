@@ -31,16 +31,19 @@ function LayoutCard({
         <h3>{layout.name}</h3>
         <p className={styles.note}>{layout.description}</p>
       </div>
-      <dl className={styles.facts}>
-        <div>
-          <dt>字体</dt>
-          <dd>{layout.typography}</dd>
-        </div>
-        <div>
-          <dt>动效</dt>
-          <dd>{layout.motionNotes.join('；')}</dd>
-        </div>
-      </dl>
+      <details>
+        <summary>字体与动效</summary>
+        <dl className={styles.facts}>
+          <div>
+            <dt>字体</dt>
+            <dd>{layout.typography}</dd>
+          </div>
+          <div>
+            <dt>动效</dt>
+            <dd>{layout.motionNotes.join('；')}</dd>
+          </div>
+        </dl>
+      </details>
       <div className={styles.actions}>
         <button
           type="button"
@@ -72,11 +75,8 @@ export function ReferenceLayoutPanel({
     <section className={styles.panel} data-testid="reference-layout-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>无参考片方案</p>
           <h2>多套排版</h2>
-          <p className={styles.note}>
-            当前项目未指定参考片，可直接选择一套排版方案生成可编辑提案，无需调用模型。
-          </p>
+          <p className={styles.note}>选择排版生成提案，不调用模型。</p>
         </div>
         <span className={styles.badge}>{layouts.length} 套排版</span>
       </div>

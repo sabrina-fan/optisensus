@@ -72,10 +72,9 @@ export function EditFlowList({
   onRemove: ((flow: EditApprovalSummary) => Promise<void>) | undefined
 }) {
   return (
-    <section className={styles.panel} data-testid="edit-flow-list">
+    <section id="edit-flows" tabIndex={-1} className={styles.panel} data-testid="edit-flow-list">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>审批流程</p>
           <h2>流程列表</h2>
         </div>
         <span className={styles.badge} data-testid="edit-flow-count">
@@ -84,7 +83,7 @@ export function EditFlowList({
       </div>
       {flows.length === 0 ? (
         <p className={styles.note} data-testid="edit-list-empty">
-          暂无审批流程。选择可用动画快照与同源风格提案后创建第一份审批。
+          新建审批后，流程会出现在这里。
         </p>
       ) : (
         <ul className={styles.list}>

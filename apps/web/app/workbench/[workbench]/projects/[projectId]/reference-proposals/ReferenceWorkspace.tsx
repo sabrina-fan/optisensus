@@ -1,4 +1,5 @@
 'use client'
+import { ReloadReview } from './ReloadReview.tsx'
 
 import { FormMessage } from '@optisensus/ui'
 import { modelSettingsBase } from '../../../../../../lib/model-settings-client.ts'
@@ -27,7 +28,7 @@ function WorkspaceMessages({
     <>
       {state.loadError ? (
         <FormMessage kind="error" testId="reference-load-error">
-          {state.loadError}
+          {state.loadError} <ReloadReview />
         </FormMessage>
       ) : null}
       {state.error ? (
@@ -64,6 +65,8 @@ function WorkspaceBody({
       <ReferenceCurrentSource overview={overview} busy={busy} onRefresh={state.refresh} />
       <div className={styles.columns}>
         <div className={styles.stack}>
+          <ReferenceAnalyzePanel state={state} canWrite={canWrite} />
+          <ReferenceFramesPanel analysis={state.selectedAnalysis} />
           {overview.state.kind === 'no-reference' ? (
             <ReferenceLayoutPanel
               layouts={overview.layouts}
@@ -72,8 +75,6 @@ function WorkspaceBody({
               onUse={(layoutKey) => void state.createLayout(layoutKey)}
             />
           ) : null}
-          <ReferenceAnalyzePanel state={state} canWrite={canWrite} />
-          <ReferenceFramesPanel analysis={state.selectedAnalysis} />
         </div>
         <ReferenceProposalList
           proposals={overview.proposals}
@@ -120,6 +121,7 @@ export function ReferenceWorkspace({
           key={base}
           base={base}
           modelsBase={modelsBase}
+          assetsBase={assetsBase}
           assets={state.assets}
           canWrite={canWrite}
         />
