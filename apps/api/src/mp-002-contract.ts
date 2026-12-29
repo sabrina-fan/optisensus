@@ -1,6 +1,6 @@
 export const MP002_CONTRACT = {
-  version: '0.2.0',
-  sha256: '68ee6c60eb13569844df30729ad9a5b66baf594e62b63120ff07d53493a5d162',
+  version: '0.3.0',
+  sha256: '2324cbaa4d18c9b7abe0c514f9d8a929397878397ce1282c97a86402669811f7',
 } as const
 
 export const MP002_PATHS = {
@@ -16,5 +16,6 @@ export const MP002_PATHS = {
   renewGrant: (grantId: string) => `/v1/storage/grants/${encodeURIComponent(grantId)}/renew`,
   writeGrants: '/v1/storage/write-grants',
   writeComplete: (writeId: string) => `/v1/storage/write-grants/${encodeURIComponent(writeId)}/complete`,
+  writeAbandon: (writeId: string) => `/v1/storage/write-grants/${encodeURIComponent(writeId)}/abandon`,
   cosGrant: (grantId: string) => `/v1/cos/grants/${encodeURIComponent(grantId)}`,
 } as const

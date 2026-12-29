@@ -81,8 +81,7 @@ async function stillAuthorized(input: DeriveInput, task: TaskRecord) {
 
 async function abandon(input: DeriveInput, task: TaskRecord, writeId: string) {
   const caller = { ownerNamespace: task.ownerNamespace, actorId: task.createdByUserId }
-  const path = MP002_PATHS.writeGrants + '/' + encodeURIComponent(writeId) + '/abandon'
-  const { write } = await input.platform.request('POST', path, caller, {})
+  const { write } = await input.platform.request('POST', MP002_PATHS.writeAbandon(writeId), caller, {})
   return (
     isRecord(write) &&
     write.writeId === writeId &&
