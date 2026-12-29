@@ -1,3 +1,6 @@
+import { rm } from 'node:fs/promises'
+import { createCy002Fixtures } from './support/cy-002-library-scenarios.mts'
+import { waitForCompare, waitForPrepare, waitForUpload } from './support/cy-002-library-web-flow.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { bundleFixture, bundleItem } from '../../api/test/support/bundle-fixtures.mts'
 import {
@@ -41,14 +44,19 @@ function sounds(files: Files) {
       source: 'https://opengameart.org/content/' + kind,
     },
   }))
-  return files.release(items, 1, undefined, 'cy')
+  const guide = {
+    ...bundleItem('selection-guide'),
+    kind: 'cy-guide',
+    payload: { categories: ['翻书', '内页'], note: '翻书与内页按书归组' },
+  }
+  return files.release([...items, guide], 1, undefined, 'cy')
 }
 async function publish(base: string, release: string) {
   const post = (path: string, body: object) =>
     permissionApiRequest(base, '/v1/admin/bundles/' + path, { method: 'POST', admin: true, body })
   const pre = await post('preflight', { release })
   expect(pre.status, JSON.stringify(pre.body).slice(0, 320)).toBe(200)
-  expect(pre.body.counts).toMatchObject({ shared: 2, failed: 0 })
+  expect(pre.body.counts).toMatchObject({ shared: 3, failed: 0 })
   expect((await post('publish', { release, digest: pre.body.digest, targetUserId: null })).status).toBe(201)
 }
 async function open(page: Page, runtime: Runtime) {
@@ -75,7 +83,7 @@ async function open(page: Page, runtime: Runtime) {
   return { cookie, workspace, id }
 }
 async function shots(page: Page, name: string) {
-  const panel = page.getByTestId('editor-sound-panel')
+  const panel = page.getByTestId(name === 'selection' ? 'selection-panel' : 'editor-sound-panel')
   for (const width of [390, 820, 1440]) {
     await page.setViewportSize({ width, height: 856 })
     for (const colorScheme of ['light', 'dark'] as const) {
@@ -126,7 +134,14 @@ async function apply(page: Page) {
   await expect(first).toHaveAttribute('data-version-id', version!)
   await expect(by('external-item-author').first()).toHaveValue('QA 保留')
   await expect(by('panel')).toHaveAttribute('data-current-revision', '')
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/bundles') || r.method() === 'POST') requests.push(r.url())
+  })
   await shots(page, 'matched')
+  expect(requests).toEqual([])
+  await expect(by('external-item-author').first()).toHaveValue('QA 保留')
+  await expect(by('profile')).toHaveValue('natural')
   await by('save').click()
   await expect(by('panel')).toHaveAttribute('data-current-revision', '1')
   await page.reload()
@@ -162,6 +177,8 @@ test('CY-014 仅匹配启用的空位，保存重开、撤权和本项目选镜'
       'href',
       '/workbench/cy/projects/' + user.id + '/library?workspaceId=' + user.workspace + '#auto-select',
     )
+    await exerciseLibrary(page)
+    await restore(page)
     await page.getByTestId('editor-sound-external-remove').last().click()
     await revokeEntitlement(runtime.api.base, user.cookie, user.workspace, 'cy')
     await page.getByRole('button', { name: '自动匹配动作音效', exact: true }).click()
@@ -173,3 +190,58 @@ test('CY-014 仅匹配启用的空位，保存重开、撤权和本项目选镜'
     files.close()
   }
 })
+
+async function restore(page: Page) {
+  const by = (id: string) => page.getByTestId('editor-sound-' + id)
+  const first = by('external-item').first()
+  const version = await first.getAttribute('data-version-id')
+  await by('shot-toggle').first().check()
+  await by('profile').selectOption('soft')
+  await page.getByRole('button', { name: '还原全部音效' }).press('Enter', { timeout: 2500 })
+  await expect(by('external-item')).toHaveCount(0)
+  await expect(by('shot-toggle').first()).not.toBeChecked()
+  await expect(by('profile')).toHaveValue('natural')
+  await page.getByRole('button', { name: '撤销还原' }).click()
+  await expect(first).toHaveAttribute('data-version-id', version!)
+  await expect(by('profile')).toHaveValue('soft')
+  await expect(by('shot-toggle').first()).toBeChecked()
+  await by('shot-toggle').first().uncheck()
+  await by('profile').selectOption('natural')
+  await expect(by('panel')).toHaveAttribute('data-current-revision', '1')
+}
+
+async function exerciseLibrary(page: Page) {
+  const pick = page.getByRole('link', { name: '素材库选镜' })
+  const opened = page.context().waitForEvent('page')
+  await pick.click()
+  const library = await opened
+  const fixture = await createCy002Fixtures()
+  try {
+    const field = (id: string) => library.getByTestId(id)
+    await expect(field('selection-panel')).toBeInViewport()
+    const guide = field('cy-guide')
+    await guide.getByText('选镜分类说明', { exact: true }).click({ timeout: 2500 })
+    await expect(guide).toContainText('翻书')
+    await field('upload-book-id').fill(fixture.singleBook)
+    await waitForCompare(library, () => field('library-file-input').setInputFiles(fixture.singleFile))
+    await field('compare-category').selectOption('flip')
+    await waitForUpload(library)
+    const search = library.getByRole('searchbox', { name: '搜索素材或文件名' })
+    await search.fill('不存在')
+    await expect(field('library-items-empty')).toBeVisible()
+    await search.fill('单页')
+    await search.press('Enter')
+    await expect(field('library-item')).toHaveCount(1)
+    await field('library-item').getByRole('button', { name: '填入选镜条件' }).click()
+    await expect(field('selection-book-id')).toHaveValue(fixture.singleBook)
+    await waitForPrepare(library)
+    await expect(field('job-card')).toHaveCount(1)
+    await shots(library, 'selection')
+    await field('job-cancel').click()
+    await expect(field('job-card')).toHaveAttribute('data-status', 'cancelled')
+  } finally {
+    await library.close()
+    await rm(fixture.root, { recursive: true, force: true })
+  }
+  await expect(page.getByTestId('editor-sound-external-item')).toHaveCount(2)
+}

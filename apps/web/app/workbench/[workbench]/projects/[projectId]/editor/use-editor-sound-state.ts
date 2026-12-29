@@ -102,6 +102,25 @@ export function withExport(state: SoundState, exported: SoundExportRecord): Soun
   return { ...state, exports: [...state.exports, exported], active }
 }
 
+function useSoundRestore(draft: SoundDraft, reset: (next: SoundDraft) => void) {
+  const [undo, setUndo] = useState<{ before: SoundDraft; after: SoundDraft } | null>(null)
+  const canUndo = undo !== null && undo.after === draft
+  function restore() {
+    if (canUndo) {
+      reset(undo.before)
+      setUndo(null)
+      return
+    }
+    const after: SoundDraft = {
+      ...draftFromPlan(null),
+      externalSounds: draft.externalSounds.filter((item) => item.actionId === 'music'),
+    }
+    setUndo({ before: draft, after })
+    reset(after)
+  }
+  return { restore, canUndo }
+}
+
 export function useSoundDraft() {
   const [draft, setDraft] = useState<SoundDraft>(() => draftFromPlan(null))
   const externalSequence = useRef(1)
@@ -139,7 +158,8 @@ export function useSoundDraft() {
       externalSounds: removeExternalDraft(current.externalSounds, key),
     }))
   }, [])
-  return { draft, reset, setProfile, toggleShot, addExternal, updateExternal, removeExternal }
+  const restoration = useSoundRestore(draft, reset)
+  return { draft, reset, setProfile, toggleShot, addExternal, updateExternal, removeExternal, restoration }
 }
 
 export function useSoundSelection() {
