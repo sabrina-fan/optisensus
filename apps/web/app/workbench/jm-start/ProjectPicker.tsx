@@ -3,20 +3,24 @@
 import { useRouter } from 'next/navigation.js'
 import { useRef, useState, useTransition } from 'react'
 import type { ProjectSummary } from '../../../lib/workbench-model.ts'
+import {
+  type BeforeProjectChange,
+  useBeforeProjectChange,
+  useProjectChangeBusy,
+} from '../[workbench]/projects/[projectId]/narration/project-change.ts'
 import styles from './start.module.css'
 
 export type ProjectPickerProps = {
   projects: readonly Pick<ProjectSummary, 'id' | 'name'>[]
   current: string
-  onBeforeProjectChange?: (change: {
-    currentProjectId: string
-    projectId: string
-    href: string
-  }) => boolean | Promise<boolean>
+  onBeforeProjectChange?: (change: Parameters<BeforeProjectChange>[0]) => boolean | Promise<boolean>
 }
 
-export function ProjectPicker({ projects, current, onBeforeProjectChange }: ProjectPickerProps) {
+function useProjectNavigation({ current, onBeforeProjectChange }: ProjectPickerProps) {
   const router = useRouter()
+  const busy = useProjectChangeBusy()
+  const workspaceGuard = useBeforeProjectChange()
+  const beforeChange = onBeforeProjectChange ?? workspaceGuard
   const checking = useRef(false)
   const [pending, startTransition] = useTransition()
   const [failed, setFailed] = useState(false)
@@ -24,19 +28,20 @@ export function ProjectPicker({ projects, current, onBeforeProjectChange }: Proj
   function changeProject(select: HTMLSelectElement) {
     const projectId = select.value
     select.value = current
-    if (checking.current || pending || !projectId || projectId === current) return
+    if (busy || checking.current || pending || !projectId || projectId === current) return
 
     const source = window.location.href
     const url = new URL(source)
     url.searchParams.set('projectId', projectId)
     const href = url.pathname + url.search + url.hash
-    const active = () => select.isConnected && window.location.href === source && select.value === current
+    const active = () =>
+      select.isConnected && !select.disabled && window.location.href === source && select.value === current
     checking.current = true
     setFailed(false)
     startTransition(async () => {
       try {
-        const allowed = onBeforeProjectChange
-          ? await onBeforeProjectChange({ currentProjectId: current, projectId, href })
+        const allowed = beforeChange
+          ? await beforeChange({ currentProjectId: current, projectId, href })
           : true
         if (!active()) return
         if (!allowed) {
@@ -55,12 +60,19 @@ export function ProjectPicker({ projects, current, onBeforeProjectChange }: Proj
     })
   }
 
+  return { busy, pending, failed, changeProject }
+}
+
+export function ProjectPicker(props: ProjectPickerProps) {
+  const { current, projects } = props
+  const { busy, pending, failed, changeProject } = useProjectNavigation(props)
   return (
     <div className={styles.selection}>
       <select
         aria-label="当前项目"
-        aria-busy={pending}
-        aria-disabled={pending}
+        disabled={busy}
+        aria-busy={busy || pending}
+        aria-disabled={busy || pending}
         className={styles.picker}
         title={projects.find((project) => project.id === current)?.name}
         value={current}
