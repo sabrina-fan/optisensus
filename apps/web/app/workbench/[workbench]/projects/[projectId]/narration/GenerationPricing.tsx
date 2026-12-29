@@ -8,6 +8,7 @@ import type { BudgetView } from '../../../../../../lib/narration-spending.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import { modelStatusText } from '../../../../../../lib/narration-format.ts'
 import type { NarrationGenerationState } from './use-narration-generation.ts'
+import styles from './narration.module.css'
 
 type Pricing = { budget: BudgetView | null; reason: string | null }
 const PricingContext = createContext<Pricing>({ budget: null, reason: '等待核对授权' })
@@ -74,13 +75,12 @@ function priceIssue(budget: BudgetView | null, generation: NarrationGenerationSt
   return null
 }
 
-function CostItems({ items }: { items: string[] }) {
-  return items.map((item, index) => (
-    <span key={index} style={{ display: 'inline-block', maxWidth: '100%' }}>
-      {item}
-      {index < items.length - 1 && ' · '}
+function CostItem({ label, value }: { label: string; value: string }) {
+  return (
+    <span className={styles.costItem}>
+      <span className={styles.costLabel}>{label}</span> <bdi className={styles.costValue}>{value}</bdi>
     </span>
-  ))
+  )
 }
 
 type SegmentPrice = {
@@ -107,17 +107,21 @@ export function CostSummary({ task }: { task: JmTask | null }) {
   const { budget, reason } = useContext(PricingContext)
   if (!task) return null
   const current = reason ? null : budget
-  const items = current
-    ? [
-        '预计 ' + yuan(current.estimated_total_cny),
-        '预留 ' + yuan(current.reserved_total_cny),
-        '任务可用 ' + yuan(current.available_amount_cny),
-      ]
-    : ['待核价']
-  items.push(task.libraryName ?? '未套用人物与音色')
   return (
-    <small data-testid="jm-cost-summary">
-      <CostItems items={items} />
+    <small data-testid="jm-cost-summary" className={styles.costSummary}>
+      {current ? (
+        <>
+          <CostItem label="预计" value={yuan(current.estimated_total_cny)} />
+          <CostItem label=" · 预留" value={yuan(current.reserved_total_cny)} />
+          <CostItem label=" · 任务可用" value={yuan(current.available_amount_cny)} />
+        </>
+      ) : (
+        <span className={styles.costLabel}>待核价</span>
+      )}
+      <span className={styles.costLibrary} title="人物与音色">
+        {' · '}
+        <bdi>{task.libraryName ?? '未套用人物与音色'}</bdi>
+      </span>
     </small>
   )
 }

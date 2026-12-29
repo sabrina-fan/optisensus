@@ -42,8 +42,8 @@
   display: none;
 }
 .panel:popover-open {
-  scroll-padding-block: 80px 20px;
-  gap: 18px;
+  scroll-padding-block: 88px 28px;
+  gap: 16px;
   position: fixed;
   inset: 0 0 0 auto;
   width: min(740px, 100vw);
@@ -61,12 +61,13 @@
   background: var(--os-color-scrim);
 }
 .panel:popover-open .bar {
-  z-index: 2;
+  z-index: 3;
   position: sticky;
   top: 0;
   background: var(--os-color-surface);
-  padding: 16px 0;
+  padding: 14px 0;
   border-bottom: 1px solid var(--os-color-border);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--os-color-bg) 12%, transparent);
 }
 @keyframes arrive {
   from {
@@ -77,7 +78,10 @@
 
 .panel:popover-open li[aria-current='true'] {
   border-color: var(--os-color-accent);
-  box-shadow: 0 0 0 2px var(--os-color-accent-soft);
+  background: var(--os-color-accent-soft);
+  box-shadow:
+    inset 3px 0 0 var(--os-color-accent),
+    0 0 0 2px var(--os-color-accent-soft);
 }
 .panel :is(summary, button):not(:disabled) {
   cursor: pointer;
@@ -88,7 +92,8 @@
 }
 .panel:popover-open .bar strong {
   font-size: 18px;
-  line-height: 1.4;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
 }
 .bar .trigger {
   min-height: 36px;

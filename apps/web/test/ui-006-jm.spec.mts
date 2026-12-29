@@ -127,15 +127,30 @@ test('授权列表加载失败后保留输入，重试不新建任务', async ({
 })
 
 test('只读入口可折叠侧栏并查看授权，不能写任务或派单', async ({ page }) => {
+  const taskId = await createGenerationTaskViaApi(services, {
+    name: '只读查看山谷',
+    segments: [{ text: '沿着山谷向前走。', duration: 5 }],
+    profileKey: WEB_GEN_PROFILE,
+  })
+  const writes: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && new URL(request.url()).pathname.includes('/jm/'))
+      writes.push(request.method())
+  })
   const blocked = await open(page, false)
+  await expect(page.getByRole('heading', { name: '选择任务查看作品' })).toBeVisible()
+  await expect(page.getByTestId('narration-task-save')).toHaveCount(0)
+  await expect(page.getByTestId('narration-task-generate')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '管理人物与音色' })).toBeDisabled()
   await expect(page.getByTestId('narration-task-new')).toBeDisabled()
+  await openGenerationTask(page, services, taskId)
   await expect(page.getByTestId('narration-task-save')).toBeDisabled()
   await expect(page.getByTestId('narration-task-generate')).toBeDisabled()
   await page.getByRole('button', { name: /折叠任务/u }).click()
   await page.getByRole('button', { name: /展开任务/u }).click()
   await page.getByRole('link', { name: '模型授权', exact: true }).click()
   await expect(page.getByTestId('narration-models-panel')).toBeInViewport()
+  expect(writes).toEqual([])
   expect(blocked).toEqual([])
 })
 

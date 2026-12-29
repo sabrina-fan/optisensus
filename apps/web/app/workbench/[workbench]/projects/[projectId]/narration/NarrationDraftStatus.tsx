@@ -13,13 +13,15 @@ function DraftMessage({ state }: { state: NarrationDraftController['status'] }):
 }
 
 export function NarrationDraftStatus({ draft }: { draft: NarrationDraftController }) {
+  const message = DraftMessage({ state: draft.status })
   return (
     <div
       className={draft.conflict ? styles.draftConflict : styles.draftBar}
       data-testid="narration-draft-status"
       data-state={draft.status}
+      title={message}
     >
-      <span>{DraftMessage({ state: draft.status })}</span>
+      <span>{message}</span>
       {draft.conflict ? (
         <div className={styles.actions}>
           <button
