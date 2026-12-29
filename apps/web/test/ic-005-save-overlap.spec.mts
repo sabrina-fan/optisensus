@@ -1,6 +1,27 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { asRecord, parseCanvas } from '../lib/canvas-archive-wire.ts'
 import { login, withAssistant } from './support/qa-ica-browser.mts'
+
+async function delayFirstSaveReceipt(page: Page) {
+  const writes: number[] = []
+  await page.route('**/document', async (route) => {
+    const response = await route.fetch()
+    const body: unknown = await response.json()
+    const canvas = parseCanvas(asRecord(body)?.canvas)
+    if (!canvas) throw new Error('未收到有效画布回执')
+    writes.push(canvas.document.nodes.length)
+    console.log(
+      '写回响应',
+      response.status(),
+      canvas.document.nodes.map((n) => n.type),
+      canvas.document.edges.length,
+    )
+    // 仅延迟浏览器收到的回执，让既有草稿的自动保存计时器在视频请求期间到期。
+    if (writes.length === 1) await page.clock.fastForward(3000)
+    await route.fulfill({ response })
+  })
+  return writes
+}
 
 test('IC-005 视频写回回执前自动保存到期，刷新仍保留图片、视频及两条连线', async ({ page }, info) => {
   await withAssistant(page, async (h, origin) => {
@@ -28,23 +49,7 @@ test('IC-005 视频写回回执前自动保存到期，刷新仍保留图片、�
     await expect(movie).toContainText('本地编码')
     await page.clock.runFor(20)
     await expect(movie).toContainText('导出完成')
-    const writes: number[] = []
-    await page.route('**/document', async (route) => {
-      const response = await route.fetch()
-      const body: unknown = await response.json()
-      const canvas = parseCanvas(asRecord(body)?.canvas)
-      if (!canvas) throw new Error('未收到有效画布回执')
-      writes.push(canvas.document.nodes.length)
-      console.log(
-        '写回响应',
-        response.status(),
-        canvas.document.nodes.map((n) => n.type),
-        canvas.document.edges.length,
-      )
-      // 仅延迟浏览器收到的回执，让既有草稿的自动保存计时器在视频请求期间到期。
-      if (writes.length === 1) await page.clock.fastForward(3000)
-      await route.fulfill({ response })
-    })
+    const writes = await delayFirstSaveReceipt(page)
     await button('写回视频节点').click()
     await expect(movie).toContainText('已写回视频节点')
     await expect(by('director-save-status')).toContainText('已保存')
