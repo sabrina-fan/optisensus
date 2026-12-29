@@ -54,10 +54,10 @@ export function ManuscriptDraftPanel({ state }: { state: ManuscriptWorkspaceStat
   return (
     <div className={styles.draftColumn} data-testid="manuscript-draft-panel">
       <ManuscriptImportPanel state={state} />
-      <ManuscriptCueEditor state={state} />
+      {state.draft.analyzed && <ManuscriptCueEditor state={state} />}
       <ManuscriptInsertionEditor state={state} />
-      <ManuscriptPlanPreview state={state} />
-      <SaveActions state={state} />
+      {state.timeline && <ManuscriptPlanPreview state={state} />}
+      {state.draft.source && <SaveActions state={state} />}
     </div>
   )
 }

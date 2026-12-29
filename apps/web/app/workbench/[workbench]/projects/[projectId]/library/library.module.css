@@ -575,3 +575,16 @@
     min-width: 0;
   }
 }
+
+@media (max-width: 760px) {
+  .panel + .panel .fields {
+    grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .panel + .panel .fields > :first-child {
+    grid-column: auto;
+  }
+  .panel + .panel .field select {
+    padding-inline: 4px;
+  }
+}

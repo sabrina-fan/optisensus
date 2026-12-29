@@ -117,11 +117,11 @@ export function ManuscriptInsertionEditor({ state }: { state: ManuscriptWorkspac
     <section className={styles.panel} data-testid="manuscript-insertion-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>第三步 · 定时插图</p>
-          <h2>按起止帧安排插图播放时段</h2>
-          <p className={styles.note}>
+          <h2>定时插图</h2>
+          <details className={styles.note}>
+            <summary>插图时段规则</summary>
             同一时间线可添加多张图片并设置不同显示时长；时段不能重叠，片尾不足 0.65 秒时自动贴合片尾。
-          </p>
+          </details>
         </div>
         <button
           type="button"
@@ -135,10 +135,10 @@ export function ManuscriptInsertionEditor({ state }: { state: ManuscriptWorkspac
       </div>
       {state.assetOptions.length === 0 ? (
         <p className={styles.warning} data-testid="manuscript-no-image-assets">
-          项目中没有可用图片素材，请先在素材库上传图片后再添加定时插图。
+          请先在素材库上传图片。
         </p>
       ) : null}
-      {insertions.length === 0 ? (
+      {insertions.length === 0 && state.assetOptions.length === 0 ? null : insertions.length === 0 ? (
         <p className={styles.emptyNote} data-testid="manuscript-insertions-empty">
           尚未添加定时插图；保存后按完整原片顺序保留。
         </p>

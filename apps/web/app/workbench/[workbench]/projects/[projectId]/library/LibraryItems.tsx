@@ -104,14 +104,13 @@ type FilterProps = {
 function FilterBar({ options, bookId, purpose, category, onBookId, onPurpose, onCategory }: FilterProps) {
   return (
     <>
-      {' '}
       <div className={styles.fields}>
         <label className={styles.field}>
           按书筛选
           <input
             data-testid="filter-book-id"
             value={bookId}
-            placeholder="16 位图书编号或留空"
+            placeholder="图书编号"
             onChange={(event) => onBookId(event.target.value.trim())}
           />
         </label>
@@ -131,7 +130,7 @@ function FilterBar({ options, bookId, purpose, category, onBookId, onPurpose, on
           options={options.categories}
           onChange={onCategory}
         />
-      </div>{' '}
+      </div>
       {(bookId || purpose || category) && (
         <div className={styles.actions}>
           <ActionButton

@@ -99,7 +99,6 @@ function ScriptItem({
             {unmatched ? '未配对' : '已有同名原片'}
           </span>
         </div>
-        <span className={styles.hint}>源名：{script.stem}</span>
       </div>
       <pre className={styles.preview} data-testid="pairing-script-content">
         {contentPreview(script.content)}
@@ -127,19 +126,13 @@ export function PairingScriptList({
   const unmatchedNames = unmatched.map((item) => item.fileName).join('、')
   return (
     <section className={styles.panel} data-testid="pairing-script-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>文案库</p>
-          <h2>同名文案（{scripts.length}）</h2>
-          <p className={styles.note}>TXT 与 MD 均可匹配；改名后立即重新配对，已选文案占用时不可移除。</p>
-        </div>
-      </div>
+      <h2>文案</h2>
       <div className={styles.unmatchedBox} data-testid="pairing-unmatched-list" data-count={unmatched.length}>
         未配对文案：{unmatched.length > 0 ? unmatchedNames : '无'}
       </div>
       {scripts.length === 0 ? (
         <p className={styles.note} data-testid="pairing-script-empty">
-          尚未上传文案，可多选 TXT 或 MD。
+          尚未导入文案。
         </p>
       ) : (
         <div className={styles.scriptList}>

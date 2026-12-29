@@ -65,8 +65,7 @@ export function ManuscriptCueEditor({ state }: { state: ManuscriptWorkspaceState
     <section className={styles.panel} data-testid="manuscript-cue-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>第二步 · 人工核对</p>
-          <h2>逐条核对字幕与标点</h2>
+          <h2>字幕核对</h2>
           <p className={styles.note}>
             可对照听到的字幕与自动匹配结果修订最终字幕；人工修订会随修订快照保留。
           </p>

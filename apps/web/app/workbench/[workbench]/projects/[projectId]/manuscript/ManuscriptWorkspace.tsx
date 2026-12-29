@@ -80,11 +80,9 @@ function StatusBar({ state }: { state: ReturnType<typeof useManuscriptWorkspace>
       data-revision={manuscript?.currentRevision ?? ''}
     >
       <span>
-        当前最新修订 <strong>{manuscript?.currentRevision ?? '—'}</strong>
+        最新修订 <strong>{manuscript?.currentRevision ?? '—'}</strong>
       </span>
-      <span className={styles.statusDescription}>
-        {latest ? latest.description : '尚未保存原稿；完成导入、自动匹配与插图编排后可保存初版修订 0。'}
-      </span>
+      <span className={styles.statusDescription}>{latest ? latest.description : '尚未保存'}</span>
     </div>
   )
 }
@@ -101,7 +99,7 @@ function WorkspaceBody({
   const showHistory = manuscript.initialized
   return (
     <>
-      <div className={styles.layout}>
+      <div className={styles.layout} data-history={showHistory}>
         <div className={styles.column}>
           {canWrite ? (
             <ManuscriptDraftPanel state={state} />

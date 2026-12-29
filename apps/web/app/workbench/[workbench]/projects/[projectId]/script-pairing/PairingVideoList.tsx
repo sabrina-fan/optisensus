@@ -60,7 +60,7 @@ function ChoiceRow({
   const autoName = autoScriptName(video, scripts)
   return (
     <label className={styles.field}>
-      <span>文案选择（同名多份时请手动选择）</span>
+      <span>配对文案</span>
       <select
         className={styles.select}
         data-testid="pairing-choice-select"
@@ -123,7 +123,10 @@ function PairingSummary({
         ? styles.mutedBadge
         : styles.badge
   return (
-    <>
+    <div
+      data-testid={video.pairing.candidates.length ? 'pairing-candidates' : undefined}
+      data-count={video.pairing.candidates.length}
+    >
       <p
         className={styles.pairingLine}
         data-testid="pairing-status"
@@ -139,25 +142,7 @@ function PairingSummary({
               : '已关闭自动配对'}
         </span>
       </p>
-      {video.pairing.candidates.length > 0 ? (
-        <div
-          className={styles.row}
-          data-testid="pairing-candidates"
-          data-count={video.pairing.candidates.length}
-        >
-          {video.pairing.candidates.map((candidate) => (
-            <span
-              key={candidate.scriptId}
-              className={styles.mutedBadge}
-              data-script-id={candidate.scriptId}
-              data-format={candidate.format}
-            >
-              {candidate.fileName}
-            </span>
-          ))}
-        </div>
-      ) : null}
-    </>
+    </div>
   )
 }
 
@@ -165,7 +150,7 @@ function VideoMeta({ video }: { video: ScriptPairingVideoView }) {
   return (
     <div className={styles.videoMeta}>
       <span className={styles.fileName}>{video.fileName}</span>
-      <span className={styles.mutedBadge}>匹配名称：{video.stem}</span>
+
       <span className={styles.hint}>
         {video.contentType.split('/').at(-1)?.toUpperCase()} · {video.byteSize} 字节
       </span>
@@ -177,7 +162,7 @@ function NonDraftNote({ video }: { video: ScriptPairingVideoView }) {
   if (video.pairing.status === 'ambiguous') {
     return (
       <p className={styles.warningBox} data-testid="pairing-ambiguous-note">
-        同名多份待选择：请在上方选择采用哪份 TXT/MD，或改为“不使用文案”后进入缺稿转写。
+        请选择一份同名文案，或选“不使用文案”转写原声。
       </p>
     )
   }
@@ -215,9 +200,13 @@ function VideoCard({
       data-manuscript={String(video.manuscript !== null)}
       data-draft-status={video.draft?.status ?? ''}
     >
-      <VideoMeta video={video} />
-      <PairingSummary video={video} scripts={scripts} />
-      <ChoiceRow video={video} scripts={scripts} canWrite={canWrite} busy={busy} onChoice={onChoice} />
+      <div className={styles.match}>
+        <div>
+          <VideoMeta video={video} />
+          <PairingSummary video={video} scripts={scripts} />
+        </div>
+        <ChoiceRow video={video} scripts={scripts} canWrite={canWrite} busy={busy} onChoice={onChoice} />
+      </div>
       <PairedScriptPreview video={video} scripts={scripts} />
       {video.manuscript !== null ? (
         <p className={styles.preview} data-testid="pairing-manuscript-preview">
@@ -267,18 +256,10 @@ export function PairingVideoList({
 }) {
   return (
     <section className={styles.panel} data-testid="pairing-video-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>原片配稿</p>
-          <h2>原片与配稿（{videos.length}）</h2>
-          <p className={styles.note}>
-            每段原片独立匹配同名 TXT 或 MD。可选用原声提取句子和词的时间，逐句对照文案校订。
-          </p>
-        </div>
-      </div>
+      <h2>原片</h2>
       {videos.length === 0 ? (
         <p className={styles.note} data-testid="pairing-video-empty">
-          尚未上传原片，可在上方多选原片与文案。
+          导入原片后，在此逐条选择文案或填写手稿。
         </p>
       ) : (
         <div className={styles.videoList}>

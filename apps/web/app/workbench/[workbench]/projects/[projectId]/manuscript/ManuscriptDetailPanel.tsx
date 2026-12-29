@@ -153,7 +153,6 @@ function DetailHeader({
     <>
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>保存结果</p>
           <h2 data-testid="manuscript-detail-title">
             修订 {detail.revision} · {summary.description}
           </h2>

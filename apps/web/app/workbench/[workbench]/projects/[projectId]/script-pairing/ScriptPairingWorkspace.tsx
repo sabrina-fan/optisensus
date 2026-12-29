@@ -30,22 +30,23 @@ function WorkspaceMessages({ state, canWrite }: { state: WorkspaceState; canWrit
       ) : null}
       {!canWrite ? (
         <p className={styles.readonlyNote} data-testid="pairing-readonly-note">
-          当前账号为只读成员：可查看原片配对、底稿证据与校订结果，不能上传、改名、选择文案、保存手稿、转写或保存校订。
+          只读成员可查看配对、底稿与校订结果。
         </p>
       ) : null}
     </>
   )
 }
 
-function WorkspaceToolbar({ state }: { state: WorkspaceState }) {
+function WorkspaceToolbar({ state, canWrite }: { state: WorkspaceState; canWrite: boolean }) {
   return (
-    <div className={styles.rowBetween}>
+    <div className={styles.boardTools}>
+      {state.board && <PairingUploadPanel uploads={state.uploads} canWrite={canWrite} busy={state.busy} />}
       <p className={styles.note}>
-        原片 {state.board?.videos.length ?? 0} 个 · 文案 {state.board?.scripts.length ?? 0} 份 · 未配对文案{' '}
-        {state.board?.unmatchedScripts.length ?? 0} 份
+        原片 {state.board?.videos.length ?? 0} · 文案 {state.board?.scripts.length ?? 0} · 未配对{' '}
+        {state.board?.unmatchedScripts.length ?? 0}
       </p>
       <ActionButton
-        label="刷新原片配稿"
+        label="刷新"
         testId="pairing-refresh-board"
         variant="secondary"
         busy={state.loading}
@@ -70,7 +71,7 @@ export function ScriptPairingWorkspace({
   return (
     <div className={styles.page} data-testid="script-pairing-workspace" data-can-write={String(canWrite)}>
       <WorkspaceMessages state={state} canWrite={canWrite} />
-      <WorkspaceToolbar state={state} />
+      <WorkspaceToolbar state={state} canWrite={canWrite} />
       {state.loading && !board ? (
         <p className={styles.note} data-testid="pairing-loading">
           正在加载原片、文案与底稿…
@@ -79,31 +80,30 @@ export function ScriptPairingWorkspace({
       {board ? (
         <>
           <div className={styles.topGrid}>
-            <div className={styles.stack}>
-              <PairingUploadPanel uploads={state.uploads} canWrite={canWrite} busy={state.busy} />
-              <PairingModelPanel model={state.model} canWrite={canWrite} busy={state.busy} />
-            </div>
-            <PairingScriptList
+            <PairingVideoList
+              videos={board.videos}
               scripts={board.scripts}
-              unmatched={board.unmatchedScripts}
+              model={state.model}
               canWrite={canWrite}
               busy={state.busy}
-              onRename={(scriptId, fileName) => void state.renameScript(scriptId, fileName)}
-              onRemove={(scriptId) => void state.removeScript(scriptId)}
+              onChoice={state.selectChoice}
+              onSaveManuscript={(videoId, text) => void state.saveManuscript(videoId, text)}
+              onTranscribe={(videoId, scriptId) => void state.transcribe(videoId, scriptId)}
+              onRefreshDraft={(videoId) => void state.refreshDraft(videoId)}
+              onSaveCorrections={(videoId, sentences) => void state.saveCorrections(videoId, sentences)}
             />
+            <div className={styles.stack}>
+              <PairingScriptList
+                scripts={board.scripts}
+                unmatched={board.unmatchedScripts}
+                canWrite={canWrite}
+                busy={state.busy}
+                onRename={(scriptId, fileName) => void state.renameScript(scriptId, fileName)}
+                onRemove={(scriptId) => void state.removeScript(scriptId)}
+              />
+              <PairingModelPanel model={state.model} canWrite={canWrite} busy={state.busy} />
+            </div>
           </div>
-          <PairingVideoList
-            videos={board.videos}
-            scripts={board.scripts}
-            model={state.model}
-            canWrite={canWrite}
-            busy={state.busy}
-            onChoice={state.selectChoice}
-            onSaveManuscript={(videoId, text) => void state.saveManuscript(videoId, text)}
-            onTranscribe={(videoId, scriptId) => void state.transcribe(videoId, scriptId)}
-            onRefreshDraft={(videoId) => void state.refreshDraft(videoId)}
-            onSaveCorrections={(videoId, sentences) => void state.saveCorrections(videoId, sentences)}
-          />
         </>
       ) : null}
     </div>

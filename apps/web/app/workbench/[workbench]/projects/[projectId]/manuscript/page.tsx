@@ -1,3 +1,4 @@
+import layout from '../library/copy-layout.module.css'
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
@@ -10,7 +11,6 @@ import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/wo
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { ManuscriptWorkspace } from './ManuscriptWorkspace.tsx'
-import styles from './manuscript.module.css'
 
 export const metadata: Metadata = {
   title: '原稿校对与定时插图 · Optisensus',
@@ -119,7 +119,7 @@ function ManuscriptPageMeta({
   project: { id: string; name: string; canWrite: boolean }
 }) {
   return (
-    <dl className="meta">
+    <dl className={layout.context}>
       <div>
         <dt>工作空间</dt>
         <dd data-testid="manuscript-workspace-name">{detail.workspace.name}</dd>
@@ -148,24 +148,20 @@ function ManuscriptPageView({
   navigation: ReturnType<typeof buildShellNavigation>
 }) {
   return (
-    <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}>
+    <WorkbenchShell
+      mainClassName={layout.main}
+      navigation={navigation}
+      activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}
+    >
       <section
-        className={`os-card workbench-card detail-card ${styles.card}`}
+        className={`os-card workbench-card detail-card ${layout.shell}`}
         data-testid="manuscript-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
-          <div>
-            <p className="eyebrow">CY · 原稿校对</p>
-            <h1>原稿校对 · 定时插图与修订</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：导入 DOCX、TXT、MD
-              或粘贴文案，浏览器优先解析正文并核对段落顺序与中文标点；自动匹配工程剪辑字幕后允许人工修订，按精确帧落点安排插图并版本化保存。
-            </p>
-          </div>
+        <header className={layout.heading}>
+          <h1>原稿校对</h1>
           <a
             className="os-button os-button--ghost back-link"
             href={`/workbench/cy?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
@@ -173,7 +169,7 @@ function ManuscriptPageView({
           >
             返回工作台
           </a>
-        </div>
+        </header>
         <ManuscriptPageMeta detail={detail} project={project} />
         <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="manuscript" />
         <ManuscriptWorkspace
