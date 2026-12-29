@@ -1,13 +1,13 @@
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
-import { cookies } from 'next/headers.js'
-import { redirect } from 'next/navigation.js'
-import { readSessionCookie, resolveBusinessApiBase } from '../../../../../../lib/api-base.ts'
 import { frameJobsBasePath, type FrameVersionKey } from '../../../../../../lib/frame-jobs-model.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
-import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
-import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
+import {
+  loadProjectPage,
+  type ProjectPageProps,
+  type ProjectPageContext,
+} from '../../../../../../lib/project-page-access.ts'
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import layout from './frame-layout.module.css'
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic'
 
 type PageProps = {
-  params: Promise<{ workbench: string; projectId: string }>
+  params: ProjectPageProps['params']
   searchParams: Promise<{
     workspaceId?: string | string[]
     jobId?: string | string[]
@@ -34,20 +34,6 @@ type PageProps = {
 type PageQuery = PageProps['searchParams'] extends Promise<infer T> ? T : never
 
 type FrameProject = { id: string; name: string; version: number; canWrite: boolean }
-
-type LoadedFrameJobsPage =
-  | { kind: 'redirect'; to: string }
-  | { kind: 'unavailable'; message: string }
-  | { kind: 'denied' }
-  | {
-      kind: 'ready'
-      detail: WorkbenchDetail
-      project: FrameProject
-      navigation: ReturnType<typeof buildShellNavigation>
-      initialJobId: string
-      initialVersion: FrameVersionKey
-      studio: boolean
-    }
 
 function queryString(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined
@@ -62,64 +48,17 @@ function initialVersionOf(query: PageQuery): FrameVersionKey {
   return queryString(query.version) === 'v2' ? 'v2' : 'v1'
 }
 
-async function loadCyAccess(
-  baseUrl: string,
-  cookie: string,
-  workbench: string,
-  workspaceId: string | undefined,
-) {
-  const access = await loadWorkbenchAccess(baseUrl, cookie, workbench, workspaceId)
-  if (access.kind !== 'data') return access
-  return access.data.workbench === 'cy' ? access : ({ kind: 'denied' } as const)
-}
-
-async function resolveFrameJobsPage(
-  params: { workbench: string; projectId: string },
-  query: PageQuery,
-): Promise<LoadedFrameJobsPage> {
-  const cookie = readSessionCookie(await cookies())
-  if (!cookie) return { kind: 'redirect', to: '/login' }
-  const baseUrl = resolveBusinessApiBase()
-  if (!baseUrl) return { kind: 'unavailable', message: '业务服务配置错误，请稍后重试' }
-  const access = await loadCyAccess(baseUrl, cookie, params.workbench, queryString(query.workspaceId))
-  if (access.kind === 'redirect' || access.kind === 'unavailable' || access.kind === 'denied') return access
-  const project = access.data.projects.find((entry) => entry.id === params.projectId)
-  if (!project) return { kind: 'denied' }
-  const listed = await loadWorkspaceList(baseUrl, cookie)
-  if (listed.kind === 'redirect') return listed
-  const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
-  return {
-    kind: 'ready',
-    detail: access.data,
-    project: {
-      id: project.id,
-      name: project.name,
-      version: project.version,
-      canWrite: project.canWrite,
-    },
-    navigation,
-    initialJobId: initialJobIdOf(query),
-    initialVersion: initialVersionOf(query),
-    studio: queryString(query.studio) === '1',
-  }
-}
-
 export default async function FrameJobsPage({ params, searchParams }: PageProps) {
-  const loaded = await resolveFrameJobsPage(await params, await searchParams)
-  if (loaded.kind === 'redirect') {
-    redirect(loaded.to)
-    return null
-  }
+  const query = await searchParams
+  const loaded = await loadProjectPage(await params, query.workspaceId, 'cy')
   if (loaded.kind === 'denied') return <FrameJobsDenied />
   if (loaded.kind === 'unavailable') return <FrameJobsUnavailable message={loaded.message} />
   return (
     <FrameJobsPageView
-      detail={loaded.detail}
-      project={loaded.project}
-      navigation={loaded.navigation}
-      initialJobId={loaded.initialJobId}
-      initialVersion={loaded.initialVersion}
-      studio={loaded.studio}
+      {...loaded.context}
+      initialJobId={initialJobIdOf(query)}
+      initialVersion={initialVersionOf(query)}
+      studio={queryString(query.studio) === '1'}
     />
   )
 }
@@ -232,24 +171,18 @@ function FrameJobsPageView({
   detail,
   project,
   navigation,
+  activeKey,
   initialJobId,
   initialVersion,
   studio,
-}: {
-  detail: WorkbenchDetail
-  project: FrameProject
-  navigation: ReturnType<typeof buildShellNavigation>
+}: ProjectPageContext & {
   initialJobId: string
   initialVersion: FrameVersionKey
   studio: boolean
 }) {
   const base = frameJobsBasePath(detail.workspace.id, project.id)
   return (
-    <WorkbenchShell
-      mainClassName={layout.main}
-      navigation={navigation}
-      activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}
-    >
+    <WorkbenchShell mainClassName={layout.main} navigation={navigation} activeKey={activeKey}>
       <section
         className={`os-card workbench-card detail-card ${layout.shell}`}
         data-testid="frame-jobs-page"

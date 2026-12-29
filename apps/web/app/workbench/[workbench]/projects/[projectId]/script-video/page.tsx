@@ -1,12 +1,12 @@
 import type { Metadata } from 'next'
 import { AppShell, StateView } from '@optisensus/ui'
-import { cookies } from 'next/headers.js'
-import { redirect } from 'next/navigation.js'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
-import { readSessionCookie, resolveBusinessApiBase } from '../../../../../../lib/api-base.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
-import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
-import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
+import {
+  loadProjectPage,
+  type ProjectPageProps,
+  type ProjectPageContext,
+} from '../../../../../../lib/project-page-access.ts'
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { ScriptVideoWorkspace } from './ScriptVideoWorkspace.tsx'
 import styles from './script-video.module.css'
@@ -19,63 +19,14 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic'
 
-type ScriptVideoPageProps = {
-  params: Promise<{ workbench: string; projectId: string }>
-  searchParams: Promise<{ workspaceId?: string | string[] }>
-}
+type ScriptProject = ProjectPageContext['project']
 
-type ScriptProject = { id: string; name: string; canWrite: boolean }
-type ShellNavigation = ReturnType<typeof buildShellNavigation>
-
-type LoadedScriptVideoPage =
-  | { kind: 'redirect'; to: string }
-  | { kind: 'unavailable'; message: string }
-  | { kind: 'denied' }
-  | { kind: 'ready'; detail: WorkbenchDetail; project: ScriptProject; navigation: ShellNavigation }
-
-function workspaceIdOf(query: { workspaceId?: string | string[] }): string | undefined {
-  return Array.isArray(query.workspaceId) ? undefined : query.workspaceId
-}
-
-function projectViewOf(project: { id: string; name: string; canWrite: boolean }): ScriptProject {
-  return { id: project.id, name: project.name, canWrite: project.canWrite }
-}
-
-async function resolveScriptVideoPage(
-  params: { workbench: string; projectId: string },
-  query: { workspaceId?: string | string[] },
-): Promise<LoadedScriptVideoPage> {
-  const cookie = readSessionCookie(await cookies())
-  if (!cookie) return { kind: 'redirect', to: '/login' }
-  const baseUrl = resolveBusinessApiBase()
-  if (!baseUrl) return { kind: 'unavailable', message: '业务服务配置错误，请稍后重试' }
-  const access = await loadWorkbenchAccess(baseUrl, cookie, params.workbench, workspaceIdOf(query))
-  if (access.kind !== 'data') return access
-  if (access.data.workbench !== 'ic') return { kind: 'denied' }
-  const project = access.data.projects.find((entry) => entry.id === params.projectId)
-  if (!project) return { kind: 'denied' }
-  const listed = await loadWorkspaceList(baseUrl, cookie)
-  if (listed.kind === 'redirect') return listed
-  const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
-  return {
-    kind: 'ready',
-    detail: access.data,
-    project: projectViewOf(project),
-    navigation,
-  }
-}
-
-export default async function ScriptVideoPage({ params, searchParams }: ScriptVideoPageProps) {
-  const loaded = await resolveScriptVideoPage(await params, await searchParams)
-  if (loaded.kind === 'redirect') {
-    redirect(loaded.to)
-    return null
-  }
+export default async function ScriptVideoPage({ params, searchParams }: ProjectPageProps) {
+  const query = await searchParams
+  const loaded = await loadProjectPage(await params, query.workspaceId, 'ic')
   if (loaded.kind === 'denied') return <ScriptVideoDenied />
   if (loaded.kind === 'unavailable') return <ScriptVideoUnavailable message={loaded.message} />
-  return (
-    <ScriptVideoPageView detail={loaded.detail} project={loaded.project} navigation={loaded.navigation} />
-  )
+  return <ScriptVideoPageView {...loaded.context} />
 }
 
 function ScriptVideoDenied() {
@@ -140,16 +91,7 @@ function ScriptVideoPageMeta({ detail, project }: { detail: WorkbenchDetail; pro
   )
 }
 
-function ScriptVideoPageView({
-  detail,
-  project,
-  navigation,
-}: {
-  detail: WorkbenchDetail
-  project: ScriptProject
-  navigation: ShellNavigation
-}) {
-  const shellKey = workbenchNavigationKey(detail.workspace.id, 'ic')
+function ScriptVideoPageView({ detail, project, navigation, activeKey }: ProjectPageContext) {
   const backHref = `/workbench/ic?workspaceId=${encodeURIComponent(detail.workspace.id)}`
   const cardProps = {
     'data-testid': 'script-video-page',
@@ -158,7 +100,7 @@ function ScriptVideoPageView({
     'data-can-write': String(project.canWrite),
   }
   return (
-    <WorkbenchShell navigation={navigation} activeKey={shellKey}>
+    <WorkbenchShell navigation={navigation} activeKey={activeKey}>
       <section className={styles.card} {...cardProps}>
         <header className={styles.header}>
           <div>

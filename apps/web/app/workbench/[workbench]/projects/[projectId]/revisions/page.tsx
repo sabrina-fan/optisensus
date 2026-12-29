@@ -1,12 +1,8 @@
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
-import { cookies } from 'next/headers.js'
-import { redirect } from 'next/navigation.js'
-import { readSessionCookie, resolveBusinessApiBase } from '../../../../../../lib/api-base.ts'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../../../../lib/shell-config.ts'
-import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../lib/shell-navigation.ts'
-import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
+import { loadProjectPage, type ProjectPageProps } from '../../../../../../lib/project-page-access.ts'
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { EditRevisionWorkspace } from './EditRevisionWorkspace.tsx'
@@ -21,7 +17,7 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic'
 
 type PageProps = {
-  params: Promise<{ workbench: string; projectId: string }>
+  params: ProjectPageProps['params']
   searchParams: Promise<{
     workspaceId?: string | string[]
     editId?: string | string[]
@@ -118,27 +114,15 @@ function approvalHref(workspaceId: string, projectId: string, editId: string | u
 async function resolvePageContext(props: PageProps) {
   const route = await props.params
   const query = await props.searchParams
-  const cookie = readSessionCookie(await cookies())
-  if (!cookie) return redirect('/login')
-  const baseUrl = resolveBusinessApiBase()
-  if (!baseUrl) return { kind: 'unavailable' as const }
-  const access = await loadWorkbenchAccess(baseUrl, cookie, route.workbench, queryString(query.workspaceId))
-  if (access.kind === 'redirect') return redirect(access.to)
-  if (access.kind !== 'data' || access.data.workbench !== 'cy') return { kind: 'denied' as const }
-  const project = access.data.projects.find((entry) => entry.id === route.projectId)
+  const loaded = await loadProjectPage(route, queryString(query.workspaceId), 'cy')
+  if (loaded.kind === 'unavailable' && loaded.source === 'configuration')
+    return { kind: 'unavailable' as const }
+  if (loaded.kind !== 'ready') return { kind: 'denied' as const }
+  const { detail, project } = loaded.context
   const editId = queryString(query.editId)
-  if (!project) return { kind: 'denied' as const }
-  const back = approvalHref(access.data.workspace.id, project.id, editId, query.studio === '1')
+  const back = approvalHref(detail.workspace.id, project.id, editId, query.studio === '1')
   if (!editId) return { kind: 'missing' as const, back }
-  const listed = await loadWorkspaceList(baseUrl, cookie)
-  return {
-    kind: 'ok' as const,
-    detail: access.data,
-    project,
-    editId,
-    back,
-    navigation: listed.kind === 'data' ? buildShellNavigation(listed.data) : [],
-  }
+  return { kind: 'ok' as const, ...loaded.context, editId, back }
 }
 
 function renderNonOk(ctx: Exclude<Awaited<ReturnType<typeof resolvePageContext>>, { kind: 'ok' }>) {
@@ -183,10 +167,7 @@ export default async function EditRevisionsPage(props: PageProps) {
   const ctx = await resolvePageContext(props)
   if (ctx.kind !== 'ok') return renderNonOk(ctx)
   return (
-    <WorkbenchShell
-      navigation={ctx.navigation}
-      activeKey={workbenchNavigationKey(ctx.detail.workspace.id, 'cy')}
-    >
+    <WorkbenchShell navigation={ctx.navigation} activeKey={ctx.activeKey}>
       <section
         className={`os-card workbench-card detail-card ${styles.card}`}
         data-testid="revisions-page"
