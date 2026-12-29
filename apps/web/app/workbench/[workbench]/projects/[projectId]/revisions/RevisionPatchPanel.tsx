@@ -200,7 +200,7 @@ function PatchPromptControls({
           onClick={onSubmit}
           data-testid="rev-generate-patch-button"
         >
-          {busy === 'generate' ? '正在生成补丁预览…' : '生成补丁预览'}
+          {busy === 'generate' ? '正在生成预览…' : '生成改片预览'}
         </button>
       </div>
     </>
@@ -211,14 +211,14 @@ export function RevisionPatchPanel(props: Props) {
   const { data, canWrite, busy, onApply, onReject } = props
   const s = usePatchDraft(props)
   return (
-    <section className={styles.panel} data-testid="rev-patch-panel">
+    <section className={styles.panel} id="cy-preview" tabIndex={-1} data-testid="rev-patch-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>CY-007-B · 结构化配方补丁</p>
-          <h2>模板与模型生成补丁（禁止任意 Shell）</h2>
+          <p className={styles.eyebrow}>02 · 预览后确认</p>
+          <h2>改片预览</h2>
         </div>
         <span className={styles.badge} data-testid="rev-patch-count">
-          {data.patches.length} 个补丁
+          {data.patches.length} 个方案
         </span>
       </div>
       <PatchConfigSelectors
