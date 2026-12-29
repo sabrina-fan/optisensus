@@ -93,6 +93,11 @@ function prepare(f: Fixture) {
   const unmapped = read(f, 'apply', [])
   assert.equal(unmapped.thisRun.targetsCreated, 0)
   assert.ok(unmapped.units.some((u) => u.reasonCodes.includes('IC_OWNER_MAPPING_REQUIRED')))
+  const unverified = read(f, 'verify', [], 1)
+  const ownership = unverified.checks.find((check) => check.id === 'ic_owner_bindings')
+  assert.equal(ownership?.expected, 1)
+  assert.equal(ownership?.actual, 0)
+  assert.equal(ownership?.status, 'failed')
   const options = [...f.bindings, ...cy.flatMap((u, i) => binding(u, f.targets[i]!))]
   const mapped = read(f, 'plan', options)
   assert.notEqual(mapped.batchId, unbound.batchId)
@@ -129,6 +134,7 @@ test(
     assert.equal(applied.summary.missingReferences, 1)
     const verified = read(f, 'verify', options)
     for (const [name, count] of [
+      ['ic_owner_bindings', 1],
       ['target_personal_assets', 1],
       ['target_canvas_projects', 1],
       ['target_cy_studio_imports', 2],

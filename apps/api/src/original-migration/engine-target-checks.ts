@@ -17,6 +17,23 @@ function created(mappings: CreatedMappings, kind: string): CreatedMappings {
   return mappings.filter((mapping) => mapping.status === 'created' && mapping.targetKind === kind)
 }
 
+function icOwnerCheck(
+  units: readonly MigrationUnitReport[],
+  deps: MigrationDeps,
+): MigrationCheckReport | null {
+  const sqlite = units.filter((u) => u.kind === 'ic-sqlite')
+  if (!sqlite.length || (!deps.access && !sqlite.some((u) => u.metrics.ic_owner_mapped !== undefined)))
+    return null
+  const actual = sqlite.filter((u) => u.metrics.ic_owner_mapped === 1).length
+  return {
+    id: 'ic_owner_bindings',
+    status: actual === sqlite.length ? 'passed' : 'failed',
+    expected: sqlite.length,
+    actual,
+    detail: 'one verified source account per IC database; retained originals alone are insufficient',
+  }
+}
+
 function unavailable(id: string, expected: number, detail: string): MigrationCheckReport {
   return { id, status: 'failed', expected, actual: 0, detail }
 }
@@ -219,6 +236,7 @@ export async function targetChecks(input: {
 }): Promise<MigrationCheckReport[]> {
   const { mappings, request, deps, artifacts } = input
   const checks: (MigrationCheckReport | null)[] = [
+    icOwnerCheck(input.units, deps),
     await checkCanvas(mappings, request, deps),
     await checkPrompts(mappings, request, deps),
     await checkWorkflows(mappings, request, deps),
