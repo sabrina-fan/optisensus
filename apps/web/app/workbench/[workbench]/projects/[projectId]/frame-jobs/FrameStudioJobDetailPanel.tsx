@@ -1,4 +1,5 @@
 'use client'
+import { FrameUsageSummary } from './FrameUsageSummary.tsx'
 import { rawQuantity, usageText, usageUnit } from '../../../../../../lib/usage-amount.ts'
 
 import type { StudioJobEvent, StudioJobView } from '../../../../../../lib/frame-studio-api.ts'
@@ -242,6 +243,7 @@ export function JobDetailPanel(props: JobDetailPanelProps) {
         onCancel={props.onCancel}
         onRetry={props.onRetry}
       />
+      <FrameUsageSummary status={job.status} reservations={job.reservations} />
       <PreviewBox
         preview={props.preview}
         previewBusy={props.previewBusy}
