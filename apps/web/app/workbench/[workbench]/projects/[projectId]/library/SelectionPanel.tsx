@@ -7,7 +7,7 @@ import { SelectionJobCard } from './SelectionJobCard.tsx'
 import { SelectionSceneEditor } from './SelectionSceneEditor.tsx'
 import { isSelectableItem, type SelectionFormState } from './selection-model.ts'
 import styles from './library.module.css'
-import type { RefObject } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import type { useSelectionController } from './useSelectionController.ts'
 
 function SelectionHeader() {
@@ -170,21 +170,21 @@ function JobList({
   )
 }
 
-export function SelectionPanel({
-  workspaceId,
-  controller,
-  bookField,
-  items,
-  options,
-  canWrite,
-}: {
+type SelectionPanelProps = {
   workspaceId: string
   controller: ReturnType<typeof useSelectionController>
   items: readonly LibraryItem[]
   bookField: RefObject<HTMLInputElement | null>
   options: LibraryOptions
   canWrite: boolean
-}) {
+}
+
+export function SelectionPanel(props: SelectionPanelProps) {
+  const { workspaceId, controller, bookField, items, options, canWrite } = props
+  const section = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (location.hash === '#auto-select') section.current?.scrollIntoView({ block: 'start' })
+  }, [])
   const matched = items.filter((item) =>
     isSelectableItem(item, controller.form.bookId.trim(), controller.form.purpose),
   ).length
@@ -199,7 +199,13 @@ export function SelectionPanel({
     </>
   )
   return (
-    <section className={styles.panel} id="auto-select" tabIndex={-1} data-testid="selection-panel">
+    <section
+      ref={section}
+      className={styles.selection}
+      id="auto-select"
+      tabIndex={-1}
+      data-testid="selection-panel"
+    >
       {canWrite ? <SelectionHeader /> : <h2>选镜资料</h2>}
       <CyBundlePicker workspaceId={workspaceId} kind="cy-guide" />
       {canWrite ? (
