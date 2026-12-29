@@ -1,7 +1,14 @@
-import { expect, type Page } from '@playwright/test'
+import type { WorkflowRun } from '../lib/workflow-types.ts'
+import { expect, test, type Page, type Request } from '@playwright/test'
 import { permissionApiRequest, createSessionAccount, createProject } from './support/permissions-web-api.mts'
 import { login } from './support/qa-ica-browser.mts'
-import { expectRunStatus, refreshRun, decideStep } from './support/sh-005-workflow-web-flow.mts'
+import {
+  expectRunStatus,
+  expectStepStatus,
+  refreshRun,
+  resumeRun,
+  decideStep,
+} from './support/sh-005-workflow-web-flow.mts'
 import type { WorkflowWebServices } from './support/sh-005-workflow-web-services.mts'
 
 export const recipes = {
@@ -26,7 +33,7 @@ export async function fixture(s: WorkflowWebServices, wb: Wb) {
     admin(roles + '/assign', { workbench: wb, entitlementId, userId, role })
   await assign(manager.userId, 'admin')
   await assign(user.userId, 'member')
-  await createProject(s.apiBase, user.cookie, space, wb, '创作项目')
+  const project = await createProject(s.apiBase, user.cookie, space, wb, '创作项目')
   const summary = async () => {
     const r = await permissionApiRequest(
       s.apiBase,
@@ -40,7 +47,8 @@ export async function fixture(s: WorkflowWebServices, wb: Wb) {
       ledgerEntries: unknown[]
     }
   }
-  return { s, wb, user, manager, assign, summary, space }
+  const workflows = `/v1/workbench/workspaces/${space}/workbenches/${wb}/projects/${project.id}/workflows`
+  return { s, wb, user, manager, assign, summary, space, workflows, version: 1, executions: 0 }
 }
 export type Fixture = Awaited<ReturnType<typeof fixture>>
 async function home(p: Page, f: Fixture, manager = false) {
@@ -65,13 +73,88 @@ export async function missing(manager: Page, member: Page, f: Fixture) {
       await expect(page.getByText('已发布版本 v1')).toBeVisible()
     }
   }
-  await member.getByRole('button', { name: '运行已发布版本' }).click()
-  await expectRunStatus(member, 'failed')
-  const run = member.getByTestId('workflow-run')
-  await expect(run).toContainText('BUDGET_ACCOUNT_MISSING')
-  const id = await run.getAttribute('data-run-id')
-  expect(id).toBeTruthy()
-  return id!
+  return expectBudgetFailure(member, f, 'BUDGET_ACCOUNT_MISSING')
+}
+
+const recovery = {
+  BUDGET_ACCOUNT_MISSING:
+    '请先由工作台管理员为运行人配置预算账户并核对任务定价，再点击「仅恢复未完成步骤」。',
+  PRICING_RULE_MISSING: '请先由工作台管理员配置任务定价，再点击「仅恢复未完成步骤」。',
+  BUDGET_EXCEEDED: '请由工作台管理员核对可用额度。预算充足后，点击「仅恢复未完成步骤」。',
+}
+const reasons = {
+  BUDGET_ACCOUNT_MISSING: '用户预算账户未配置',
+  PRICING_RULE_MISSING: '任务定价或结算规则未配置',
+  BUDGET_EXCEEDED: '用户预算不足，暂停提交',
+}
+type BudgetTarget = Pick<Fixture, 's' | 'wb' | 'workflows' | 'version' | 'executions' | 'summary'>
+
+const firstSteps = {
+  ic: ['node-source', '取源片首帧节点'],
+  cy: ['draft-preview', '生成剪辑预览'],
+  jm: ['segment-1', '生成第 1 段尾帧'],
+} as const
+
+async function budgetPost(page: Page, f: BudgetTarget, id?: string) {
+  const writes: Request[] = []
+  const collect = (request: Request) => {
+    if (request.method() !== 'GET' && request.url().includes('/workflows/')) writes.push(request)
+  }
+  page.on('request', collect)
+  try {
+    if (id) await resumeRun(page, id)
+    else await page.getByRole('button', { name: '运行已发布版本', exact: true }).click()
+    await expectRunStatus(page, 'failed')
+    expect(writes).toHaveLength(1)
+    const request = writes[0]!
+    expect(request.method()).toBe('POST')
+    const response = await request.response()
+    if (!response) throw Error('工作流请求未收到响应')
+    expect(response.status()).toBe(id ? 200 : 201)
+    const { run } = (await response.json()) as { run: WorkflowRun }
+    const base = f.s.webBase + f.workflows.replace('/v1/', '/api/') + '/'
+    expect(request.url()).toBe(base + (id ? 'runs/' + id + '/resume' : run.workflowId + '/runs'))
+    expect(run).toMatchObject({ workbench: f.wb, status: 'failed', workflowVersion: f.version })
+    if (id) expect(run.runId).toBe(id)
+    expect(run.runId).toBeTruthy()
+    await expect(page.getByTestId('workflow-run')).toHaveAttribute('data-run-id', run.runId)
+    return run
+  } finally {
+    page.off('request', collect)
+  }
+}
+
+export async function expectBudgetFailure(
+  page: Page,
+  f: BudgetTarget,
+  code: keyof typeof recovery,
+  id?: string,
+) {
+  const run = await budgetPost(page, f, id)
+  const [stepId, title] = firstSteps[f.wb]
+  const failed = run.steps.filter((step) => step.status === 'failed')
+  expect(failed.map((step) => step.stepId)).toEqual(f.wb === 'ic' ? ['node-source', 'node-style'] : [stepId])
+  for (const step of failed) expect(step.error).toMatchObject({ code, message: reasons[code] })
+  const banner = page.getByTestId('workflow-run').getByTestId('workflow-failure-banner')
+  await expect(banner.getByText('下一步 · 检查「' + title + '」', { exact: true })).toBeVisible()
+  await expect(banner.getByText(recovery[code], { exact: true })).toBeVisible()
+  await banner.screenshot({ path: test.info().outputPath(f.wb + '-' + code + '-hint.png') })
+  await expectStepStatus(page, stepId, 'failed')
+  const step = page.getByTestId('workflow-steps').getByTestId('workflow-step-' + stepId)
+  const button = step.getByRole('button', { name: '查看' + title + '的步骤详情', exact: true })
+  await button.press('Enter')
+  const dialog = page.getByRole('dialog', { name: title, exact: true })
+  const reason = dialog.getByTestId('workflow-step-error-' + stepId)
+  await expect(reason).toBeVisible()
+  await expect(reason).toHaveText('失败原因：' + code + ' · ' + reasons[code])
+  await page.screenshot({ path: test.info().outputPath(f.wb + '-' + code + '.png'), animations: 'disabled' })
+  await page.keyboard.press('Escape')
+  await expect(button).toBeFocused()
+  expect(f.s.simulator.executions.size).toBe(f.executions)
+  const summary = await f.summary()
+  expect(summary).toMatchObject({ reservations: [], ledgerEntries: [] })
+  if (!id) expect(summary.accounts).toEqual([])
+  return run.runId
 }
 export async function openBoth(p: Page) {
   for (const [field, button, amount] of [

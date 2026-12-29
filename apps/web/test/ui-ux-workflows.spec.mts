@@ -56,15 +56,35 @@ async function reject(page: Page, s: WorkflowWebServices, bench: WorkflowWorkben
   await expectRunStatus(page, 'failed')
 }
 
+const rejectedSteps = {
+  ic: ['node-style', '取风格参考帧节点'],
+  cy: ['approval-gate', '人工审批确认'],
+  jm: ['review-gate', '分段复核确认'],
+} as const
+
+function stepDetail(page: Page, bench: WorkflowWorkbench) {
+  const [id, title] = rejectedSteps[bench]
+  const step = page.getByRole('region', { name: '时间线', exact: true }).getByTestId('workflow-step-' + id)
+  return {
+    button: step.getByRole('button', { name: '查看' + title + '的步骤详情', exact: true }),
+    dialog: page.getByRole('dialog', { name: title, exact: true }),
+  }
+}
+
 async function inspectRun(page: Page, bench: WorkflowWorkbench) {
   const run = page.getByTestId('workflow-run')
   await expect(run).toBeFocused()
   await expect(run).toContainText('下一步')
-  const detail = run.getByRole('button', { name: /查看.*详情/ }).first()
+  await expectStepStatus(
+    page,
+    rejectedSteps[bench][0],
+    bench === 'ic' ? 'running' : 'waiting_confirmation',
+    bench === 'ic' ? 2 : 0,
+  )
+  const { button: detail, dialog } = stepDetail(page, bench)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await detail.press('Enter')
-  const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText('任务')
   await expect(dialog.getByRole('button', { name: '关闭' })).toBeFocused()
@@ -134,16 +154,18 @@ async function diagnostics(page: Page, bench: WorkflowWorkbench, id: string) {
   expect(
     await number.evaluate((field: HTMLInputElement) => field.selectionEnd! - field.selectionStart!),
   ).toBe(id.length)
-  const failed = page.getByTestId(
+  const [stepId, title] = rejectedSteps[bench]
+  await expectStepStatus(page, stepId, 'failed', bench === 'ic' ? 1 : 0)
+  await expect(run.getByText('下一步 · 检查「' + title + '」', { exact: true })).toBeVisible()
+  const { button, dialog } = stepDetail(page, bench)
+  await button.click()
+  const reason = dialog.getByTestId('workflow-step-error-' + stepId)
+  await expect(reason).toBeVisible()
+  await expect(reason).toHaveText(
     bench === 'ic'
-      ? 'workflow-step-node-style'
-      : bench === 'cy'
-        ? 'workflow-step-approval-gate'
-        : 'workflow-step-review-gate',
+      ? /^失败原因：PROVIDER_ERROR(?: · .+)?$/u
+      : '失败原因：WORKFLOW_CONFIRM_REJECTED · 确认步骤被退回',
   )
-  await failed.getByRole('button', { name: /步骤详情/ }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText(bench === 'ic' ? 'PROVIDER_ERROR' : 'WORKFLOW_CONFIRM_REJECTED')
   if (bench !== 'ic') await expect(dialog).toContainText('审核人')
   await expect(dialog).toHaveCSS('opacity', '1')
   await page.screenshot({ path: test.info().outputPath(bench + '-rejected.png'), animations: 'disabled' })

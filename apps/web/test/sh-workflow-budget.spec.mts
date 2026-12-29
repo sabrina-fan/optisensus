@@ -5,6 +5,7 @@ import {
   fixture,
   selectMember,
   missing,
+  expectBudgetFailure,
   openBoth,
   price,
   finish,
@@ -65,15 +66,10 @@ for (const wb of ['ic', 'cy', 'jm'] as const) {
         const id = await missing(manager, page, f)
         await selectMember(manager, f)
         await openBoth(manager)
-        await resumeRun(page, id)
-        await expect(page.getByTestId('workflow-run')).toContainText('PRICING_RULE_MISSING')
-        expect(s.simulator.executions.size).toBe(0)
+        await expectBudgetFailure(page, f, 'PRICING_RULE_MISSING', id)
         if (wb === 'ic') {
           await price(manager, 'node_frame', 1, '4.000000')
-          await resumeRun(page, id)
-          await expect(page.getByTestId('workflow-run')).toContainText('BUDGET_EXCEEDED')
-          expect(s.simulator.executions.size).toBe(0)
-          expect((await f.summary()).reservations).toHaveLength(0)
+          await expectBudgetFailure(page, f, 'BUDGET_EXCEEDED', id)
         }
         for (const task of recipes[wb]) await price(manager, task, wb === 'ic' ? 2 : 1)
         expect(await manager.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
