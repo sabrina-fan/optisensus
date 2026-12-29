@@ -50,9 +50,8 @@ function PairingFileInput({
   const label = KIND_LABEL[kind]
   return (
     <label className={styles.pairingInput}>
-      <span>
-        {label}文件（已选 {count} 个）
-      </span>
+      <span>＋ 选择{label}</span>
+      <small>已选 {count} 个</small>
       <input
         type="file"
         multiple
@@ -331,7 +330,7 @@ export function StudioCreationPairing({
       </div>
       <PairingInputs
         pairing={pairing}
-        disabled={disabled || !canWrite}
+        disabled={disabled}
         onPick={pairing.addFiles}
         onClear={pairing.clear}
       />
@@ -343,7 +342,7 @@ export function StudioCreationPairing({
       {pairing.pairing ? <PairingCounts pairing={pairing.pairing} /> : null}
       {pairing.pairing ? <PairingRejections pairing={pairing.pairing} /> : null}
       {pairing.pairing ? <PairingUnused pairing={pairing.pairing} /> : null}
-      <PairingRows pairing={pairing} disabled={disabled || !canWrite} />
+      <PairingRows pairing={pairing} disabled={disabled} />
     </section>
   )
 }

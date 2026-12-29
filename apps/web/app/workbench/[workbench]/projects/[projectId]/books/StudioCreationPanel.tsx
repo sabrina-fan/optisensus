@@ -123,7 +123,7 @@ export function StudioCreationPanel({ workspaceId, base, book, draft, canWrite, 
   return (
     <section
       className={styles.panel}
-      id="queue"
+      id={catalog ? undefined : 'queue'}
       tabIndex={-1}
       data-testid="book-studio-creation-panel"
       data-busy={feedback.busy ?? ''}

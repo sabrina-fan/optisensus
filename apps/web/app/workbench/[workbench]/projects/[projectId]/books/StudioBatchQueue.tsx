@@ -121,9 +121,15 @@ export function BatchPanel({
   onSubmit: () => void
 }) {
   return (
-    <div className={styles.creationBatch} data-testid="creation-batch">
+    <section
+      id="queue"
+      tabIndex={-1}
+      aria-labelledby="queue-title"
+      className={styles.creationBatch}
+      data-testid="creation-batch"
+    >
       <div className={styles.creationBlockHead}>
-        <strong>批量创作（最多 30 条）</strong>
+        <strong id="queue-title">批量创作（最多 30 条）</strong>
         <span data-testid="creation-batch-count">队列 {batch.entries.length}/30</span>
       </div>
       {batch.entries.length === 0 ? (
@@ -145,6 +151,6 @@ export function BatchPanel({
         <span>完成后自动加入工程剪辑（保留成片、摘要与批次顺序）</span>
       </label>
       <p className={styles.hint}>批量共 {catalog.styles.length} 款风格图鉴，指定风格按队列内选择顺序轮换。</p>
-    </div>
+    </section>
   )
 }

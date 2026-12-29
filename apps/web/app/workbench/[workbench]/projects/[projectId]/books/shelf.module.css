@@ -24,7 +24,9 @@
   max-width: 100%;
   min-width: 0;
 }
-.toolbar select {
+.toolbar label select {
+  min-height: 2.75rem;
+  font-size: 0.9rem;
   max-width: 100%;
   min-width: 0;
 }
@@ -220,5 +222,15 @@
     display: block;
     font-size: 0.85rem;
     max-width: 16rem;
+  }
+}
+
+@container (max-width: 520px) {
+  .heading .toolbar {
+    flex-basis: 100%;
+    gap: 0.65rem;
+  }
+  .toolbar label:first-child {
+    flex: 1 1 8rem;
   }
 }
