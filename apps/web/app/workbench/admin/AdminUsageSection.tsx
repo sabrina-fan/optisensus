@@ -80,7 +80,12 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
     )
   }
   return (
-    <div className={`${styles.tableWrap} ${amount.wrap}`}>
+    <div
+      className={`${styles.tableWrap} ${amount.wrap}`}
+      role="region"
+      aria-label="用量账本流水表格"
+      tabIndex={0}
+    >
       <table aria-label="用量账本流水" className={styles.table} data-testid="admin-usage-ledger">
         <thead>
           <tr>

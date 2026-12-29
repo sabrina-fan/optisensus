@@ -383,3 +383,19 @@
   font-size: 13px;
   color: var(--os-color-text);
 }
+
+/* Admin table wrappers: keyboard-scrollable on narrow screens. */
+.tableWrap {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+.tableWrap:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 2px;
+  border-radius: var(--os-radius-xs);
+}
+@media (max-width: 640px) {
+  .table {
+    min-width: 560px;
+  }
+}
