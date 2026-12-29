@@ -1,0 +1,38 @@
+.picker {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+}
+.bar a {
+  color: var(--os-color-accent);
+  font-weight: 650;
+  text-underline-offset: 4px;
+  padding: 8px 0;
+}
+.picker :is(button, a, select, summary):focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 3px;
+}
+.picker select {
+  max-width: 100%;
+  min-height: 36px;
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-sm);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bar button:enabled:active {
+    transform: translateY(1px);
+  }
+}
