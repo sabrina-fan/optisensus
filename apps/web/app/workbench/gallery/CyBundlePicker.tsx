@@ -159,6 +159,10 @@ function Results({
 export function CyBundlePicker(props: Props) {
   return <Picker key={props.workspaceId + props.kind} {...props} />
 }
+function linkedStyle(rows: BundleSummary[], target: string) {
+  const key = normalized(target)
+  return rows.find((row) => row.id === target) ?? rows.find((row) => normalized(row.key) === key)
+}
 function usePicker({ workspaceId, kind }: Props) {
   const [query, setQuery] = useState('')
   const [rows, list] = useState<BundleSummary[]>([])
@@ -192,8 +196,7 @@ function usePicker({ workspaceId, kind }: Props) {
       list(found)
       allow(data.canWrite)
       if (target) {
-        const row =
-          found.find((r) => r.id === target) ?? found.find((r) => normalized(r.key) === normalized(target))
+        const row = linkedStyle(found, target)
         if (!row) return '风格已下架或不在此工作台'
         show(await current(row))
       }

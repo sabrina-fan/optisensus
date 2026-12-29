@@ -24,6 +24,7 @@ function FlowItem({
         type="button"
         className={selected ? styles.listItemActive : styles.listItem}
         data-testid="edit-list-item"
+        aria-pressed={selected}
         data-edit-id={flow.editId}
         data-stage={flow.stage}
         data-version={String(flow.version)}

@@ -1,3 +1,4 @@
+import { startEditApprovalWebServices } from './support/cy-006-edit-approval-web-services.mts'
 import { test, expect, type Page } from '@playwright/test'
 import { bundleFixture, bundleItem } from '../../api/test/support/bundle-fixtures.mts'
 import { syntheticNarratedVideo } from '../../api/test/support/sound-http-fixtures.mts'
@@ -297,3 +298,98 @@ async function unavailable(page: Page, project: string, writes: string[]) {
   await page.screenshot({ path: evidence + 'withdrawn.png' })
   expect(writes).toEqual([])
 }
+
+type Review = Awaited<ReturnType<typeof startEditApprovalWebServices>>
+async function reviewPair(page: Page, s: Review) {
+  const blocked: string[] = []
+  await blockExternal(page, s.webBase, blocked, [new URL(s.platform.url).origin])
+  await login(page, s.webBase, s.cookie)
+  const base =
+    '/v1/workbench/workspaces/' + s.workspaceId + '/workbenches/cy/projects/' + s.projectId + '/edits'
+  for (const animationSnapshotId of [s.snapshotId, s.secondSnapshotId]) {
+    const result = await permissionApiRequest(s.apiBase, base, {
+      method: 'POST',
+      cookie: s.cookie,
+      body: { animationSnapshotId, proposalId: s.proposalId },
+    })
+    expect(result.status, result.text.slice(0, 140)).toBe(201)
+  }
+  return {
+    blocked,
+    url: s.webBase + '/workbench/cy/projects/' + s.projectId + '/edit-approvals?workspaceId=' + s.workspaceId,
+  }
+}
+async function roundTrip(page: Page, id: string, version: string, studio: string, width: number) {
+  const detail = page.getByTestId('edit-detail')
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
+  await page.getByTestId('edit-open-revisions-link').press('Enter')
+  await expect(page.getByTestId('revisions-page')).toHaveAttribute('data-edit-id', id)
+  const back = page.getByTestId('back-to-edit-approvals')
+  const target = new URL((await back.getAttribute('href'))!, page.url())
+  console.log('改片往返', id, version, studio, width, page.url(), target.href)
+  expect.soft(new URL(page.url()).searchParams.get('studio') ?? '').toBe(studio)
+  expect.soft(target.searchParams.get('editId')).toBe(id)
+  expect.soft(target.searchParams.get('studio') ?? '').toBe(studio)
+  await back.press('Enter')
+  for (const step of ['返回', '重开']) {
+    if (step === '重开') await page.reload()
+    await expect(detail).toHaveAttribute('data-edit-id', id)
+    await expect(detail).toHaveAttribute('data-version', version)
+    await expect(detail).toHaveAttribute('data-paused', 'true')
+    await expect(page.locator('[data-testid="edit-list-item"][aria-pressed="true"]')).toHaveAttribute(
+      'data-edit-id',
+      id,
+    )
+    await expect(detail).toBeFocused()
+    await expect(detail).toBeInViewport()
+    await page.screenshot({
+      path: evidence + 'approval-' + (studio || 'normal') + '-' + width + '-' + step + '.png',
+    })
+  }
+}
+test('CY-006 非默认流程改片往返保留工作室、版本与焦点，检查点只写一次', async ({ page }) => {
+  const s = await startEditApprovalWebServices()
+  try {
+    const { url, blocked } = await reviewPair(page, s)
+    const writes: string[] = []
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && !r.url().endsWith('/read-grants')) writes.push(new URL(r.url()).pathname)
+    })
+    const first = page.getByTestId('edit-list-item').first(),
+      detail = page.getByTestId('edit-detail')
+    await page.goto(url)
+    await expect(page.getByTestId('edit-list-item')).toHaveCount(2)
+    const id = (await first.getAttribute('data-edit-id'))!
+    await expect(detail).toHaveAttribute(
+      'data-edit-id',
+      (await page.getByTestId('edit-list-item').last().getAttribute('data-edit-id'))!,
+    )
+    await first.click()
+    await expect(detail).toHaveAttribute('data-edit-id', id)
+    await page.getByTestId('edit-rechoose-button').click()
+    await expect(detail).toHaveAttribute('data-version', '2')
+    await page.getByTestId('edit-pause-button').click()
+    await expect(detail).toHaveAttribute('data-paused', 'true')
+    const version = (await detail.getAttribute('data-version'))!
+    for (const studio of ['1', '']) {
+      await page.goto(url + (studio ? '&studio=1' : ''))
+      await page.locator('[data-testid="edit-list-item"][data-edit-id="' + id + '"]').click()
+      await expect(detail).toHaveAttribute('data-edit-id', id)
+      for (const width of [390, 1440]) await roundTrip(page, id, version, studio, width)
+    }
+    await page.goto(url + '&editId=missing')
+    await expect(page.getByTestId('edit-load-error')).toBeVisible()
+    await expect(detail).toHaveAttribute('data-edit-id', '')
+    const endpoint =
+      '/api/workbench/workspaces/' +
+      s.workspaceId +
+      '/workbenches/cy/projects/' +
+      s.projectId +
+      '/edits/' +
+      id
+    expect(writes).toEqual([endpoint + '/rechoose', endpoint + '/pause'])
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
