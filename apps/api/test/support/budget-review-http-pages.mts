@@ -88,7 +88,7 @@ export async function checkReviewPages(h: TaskHarness) {
   }
   bodyOf(await h.usage(await h.scenario('ic'), 'GET', path + next), 400)
   const boundary = first.reviews.at(-1)!
-  const body = reviewActionBody(sc, sc.project.id, 'release', 'page-boundary', undefined, boundary.version)
+  const body = reviewActionBody(sc, 'release', 'page-boundary', undefined, boundary.version)
   bodyOf(await h.usage(sc, 'POST', '/reviews/' + boundary.reviewId + '/actions', body), 200)
   assert.deepEqual(ids(await get(next)), ids(second))
   const released = await get('&status=released')

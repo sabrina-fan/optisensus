@@ -12,6 +12,7 @@ import { currentTraceId } from './observability-context.js'
 import { TaskError } from './task-policy.js'
 import {
   normalizedReviewDigest,
+  type ReviewActionEntryInput,
   replayReviewAction,
   reviewActionAmounts,
   reviewActionPayload,
@@ -112,18 +113,7 @@ export type BudgetReviewActionDb = {
     projectId: string,
     rows: readonly BudgetReservationRecord[],
   ): Promise<CaseSnapshot>
-  createAction(
-    tx: BusinessTransaction,
-    input: {
-      readonly taskId: string
-      readonly first: BudgetReservationRecord
-      readonly reason: string
-      readonly idempotencyKey: string
-      readonly actionId: string
-      readonly payload: Record<string, unknown>
-      readonly now: Date
-    },
-  ): Promise<LedgerEntryRecord>
+  createAction(tx: BusinessTransaction, input: ReviewActionEntryInput): Promise<LedgerEntryRecord>
 }
 
 function actionError(error: unknown, fallback: string): never {
@@ -320,7 +310,6 @@ async function finishAction(
     snapshot,
   })
   const entry = await db.createAction(tx, {
-    taskId: afterRows[0]!.taskId,
     first: afterRows[0]!,
     reason: plan.reason,
     idempotencyKey: input.idempotencyKey,

@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { budgetReviewRequestDigest, type BudgetReviewAction } from './budget-review-state.js'
-import type { BudgetReservationRecord, LedgerEntryRecord } from './budget-records.js'
+import { ledgerScope, type BudgetReservationRecord, type LedgerEntryRecord } from './budget-records.js'
 import { TaskError } from './task-policy.js'
 import { ledgerEntryView } from './usage-record-views.js'
 import {
@@ -233,5 +234,33 @@ export function reviewActionPayload(input: {
     reviewVersion: input.snapshot.state.version,
     createdAt: input.request.now.toISOString(),
     result: reviewResult(input.snapshot),
+  }
+}
+
+export type ReviewActionEntryInput = {
+  readonly first: BudgetReservationRecord
+  readonly reason: string
+  readonly idempotencyKey: string
+  readonly actionId: string
+  readonly payload: Record<string, unknown>
+  readonly now: Date
+}
+
+export function reviewActionEntry(input: ReviewActionEntryInput) {
+  return {
+    id: `bldg_${randomUUID()}`,
+    ...ledgerScope(input.first),
+    taskId: input.first.taskId,
+    reservationId: null,
+    kind: 'review_action',
+    reservedDelta: 0n,
+    settledDelta: 0n,
+    reversedDelta: 0n,
+    idempotencyKey: `review-action:${input.actionId}`,
+    reason: input.reason,
+    createdAt: input.now,
+    reviewActionId: input.actionId,
+    reviewActionKey: input.idempotencyKey,
+    reviewAction: input.payload,
   }
 }

@@ -23,6 +23,7 @@ import {
   snapshotGroup,
   type CaseSnapshot,
 } from './usage-review-reconciliation.js'
+import { reviewActionEntry } from './usage-review-action.js'
 import { memberLedger } from './usage-record-views.js'
 import { budgetReviewDetailResult } from './usage-review-queue.js'
 import { executeBudgetReviewAction, type BudgetReviewActionDb } from './usage-review-workflow.js'
@@ -400,24 +401,7 @@ const reviewActionDb: BudgetReviewActionDb = {
     closeReviewCase(tx, taskId, target, now, force ? { forceVersion: true } : {}),
   snapshot: (tx, scope, projectId, rows) => buildCaseSnapshot(tx, scope, projectId, rows),
   async createAction(tx, input) {
-    const row = await tx.ledgerEntry.create({
-      data: {
-        id: `bldg_${randomUUID()}`,
-        ...ledgerScope(input.first),
-        taskId: input.taskId,
-        reservationId: null,
-        kind: 'review_action',
-        reservedDelta: 0n,
-        settledDelta: 0n,
-        reversedDelta: 0n,
-        idempotencyKey: `review-action:${input.actionId}`,
-        reason: input.reason,
-        createdAt: input.now,
-        reviewActionId: input.actionId,
-        reviewActionKey: input.idempotencyKey,
-        reviewAction: input.payload,
-      },
-    })
+    const row = await tx.ledgerEntry.create({ data: reviewActionEntry(input) })
     return toLedgerEntry(row)
   },
 }

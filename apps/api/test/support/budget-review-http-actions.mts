@@ -34,7 +34,7 @@ async function assertSameKeyConcurrency(h: TaskHarness, sc: TaskScenario, u: Usa
     taskKind: 'review_same_key_frame',
     intentKey: 'usage-review-same-key-1',
   })
-  const releaseBody = reviewActionBody(sc, sc.project.id, 'release', 'review-concurrent-same-key')
+  const releaseBody = reviewActionBody(sc, 'release', 'review-concurrent-same-key')
   const same = await Promise.all([
     h.usage(sc, 'POST', `/reviews/${pending.reviewId}/actions`, releaseBody),
     h.usage(sc, 'POST', `/reviews/${pending.reviewId}/actions`, releaseBody),
@@ -63,13 +63,13 @@ async function assertCompetingConcurrency(h: TaskHarness, sc: TaskScenario, u: U
       sc,
       'POST',
       `/reviews/${pending.reviewId}/actions`,
-      reviewActionBody(sc, sc.project.id, 'release', 'review-competing-release'),
+      reviewActionBody(sc, 'release', 'review-competing-release'),
     ),
     h.usage(
       sc,
       'POST',
       `/reviews/${pending.reviewId}/actions`,
-      reviewActionBody(sc, sc.project.id, 'settle', 'review-competing-settle', amounts),
+      reviewActionBody(sc, 'settle', 'review-competing-settle', amounts),
     ),
   ])
   assert.deepEqual(
@@ -130,7 +130,7 @@ async function settleApproved(h: TaskHarness, sc: TaskScenario, fixture: SettleF
     sc,
     'POST',
     `/reviews/${fixture.pending.reviewId}/actions`,
-    reviewActionBody(sc, sc.project.id, 'settle', 'review-approved-settle-1', approvedAmounts),
+    reviewActionBody(sc, 'settle', 'review-approved-settle-1', approvedAmounts),
   )
   const settled = bodyOf(response, 200) as unknown as ReviewActionResult
   assert.equal(settled.review.status, 'settled')
@@ -146,7 +146,6 @@ async function settleApproved(h: TaskHarness, sc: TaskScenario, fixture: SettleF
 async function reversePartially(h: TaskHarness, sc: TaskScenario, fixture: SettleFixture) {
   const body = reviewActionBody(
     sc,
-    sc.project.id,
     'reverse',
     'review-reverse-partial-1',
     [{ reservationId: fixture.feeId, amount: 100 }],
@@ -171,7 +170,6 @@ async function reversePartially(h: TaskHarness, sc: TaskScenario, fixture: Settl
 async function reverseRemaining(h: TaskHarness, sc: TaskScenario, fixture: SettleFixture): Promise<void> {
   const body = reviewActionBody(
     sc,
-    sc.project.id,
     'reverse',
     'review-reverse-full-1',
     [
@@ -203,7 +201,6 @@ async function assertOverReversalRejected(
     `/reviews/${fixture.pending.reviewId}/actions`,
     reviewActionBody(
       sc,
-      sc.project.id,
       'reverse',
       'review-reverse-over-1',
       [{ reservationId: fixture.feeId, amount: 1 }],
@@ -243,7 +240,7 @@ export async function checkReviewVersion(h: TaskHarness) {
   const submit = (body: unknown) => h.usage(sc, 'POST', '/reviews/' + pending.reviewId + '/actions', body)
   const initial = await read()
   const expectedVersion = initial.review.version
-  const review = { ...reviewActionBody(sc, sc.project.id, 'review', 'manual-confirm'), expectedVersion }
+  const review = { ...reviewActionBody(sc, 'review', 'manual-confirm'), expectedVersion }
   for (const version of [undefined, 0, -1, 1.5, '1', null, Number.MAX_SAFE_INTEGER + 1]) {
     bodyOf(await submit({ ...review, expectedVersion: version }), 400)
   }

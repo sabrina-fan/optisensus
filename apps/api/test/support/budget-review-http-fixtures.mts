@@ -118,7 +118,6 @@ export async function reviewDetail(
 
 export function reviewActionBody(
   sc: TaskScenario,
-  projectId: string,
   action: 'review' | 'release' | 'settle' | 'reverse',
   idempotencyKey: string,
   amounts?: readonly Record<string, unknown>[],
@@ -126,7 +125,7 @@ export function reviewActionBody(
 ) {
   return {
     entitlementId: openingIdFor(sc.group.namespace),
-    projectId,
+    projectId: sc.project.id,
     expectedVersion,
     action,
     reason: `synthetic_${action}_reason`,
