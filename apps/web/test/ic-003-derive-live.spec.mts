@@ -4,7 +4,6 @@ import { parseImportArchive } from '../../api/src/imports/index.ts'
 import type { CanvasProject, CanvasDeriveInput } from '../lib/canvas-archive-client.ts'
 import { withBoard, type Live } from './ic-003-derive-live-env.mts'
 import { login } from './support/qa-ica-browser.mts'
-import { revokeEntitlement } from './support/permissions-web-api.mts'
 import { archive, digest, footage, decoded } from './ic-003-derive-live-media.mts'
 
 test.use({ viewport: { width: 1600, height: 960 }, trace: 'off', video: 'off' })
@@ -352,7 +351,7 @@ async function access(page: Page, env: Live, id: string, shot: Shot) {
   await login(page, env.origin, env.owner.account.cookie)
   await page.goto(url)
   const dialog = await edit(page, 'scene', '视频')
-  await revokeEntitlement(env.base, env.owner.account.cookie, env.owner.workspaceId, 'ic')
+  await env.revokeIc()
   await submit(page, dialog.getByRole('button', { name: '分离完整音轨' }), 403)
   await expect(dialog.getByRole('alert')).toBeVisible()
   await expect(page.getByTestId('board-node')).toHaveCount(4)

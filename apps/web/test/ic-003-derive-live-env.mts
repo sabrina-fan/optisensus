@@ -16,6 +16,7 @@ import { createSyntheticGroup } from '../../api/test/support/projects-http-flow.
 import {
   createActiveAccount,
   inviteMember,
+  revokeEntitlement,
   acceptInvitation,
 } from '../../api/test/support/permissions-http-flow.mts'
 import { login } from './support/qa-ica-browser.mts'
@@ -27,7 +28,7 @@ export type Live = {
   readerCookie: string
   owner: SyntheticGroup
   containerName: string
-  base: string
+  revokeIc: () => Promise<void>
   origin: string
 }
 async function startMedia(steps: CleanupStep[]) {
@@ -100,7 +101,7 @@ export async function withBoard(page: Page, run: (env: Live) => Promise<void>) {
       owner,
       containerName: env.container.containerName,
       readerCookie: reader.cookie,
-      base: env.base,
+      revokeIc: () => revokeEntitlement(ctx, owner.account.cookie, owner.workspaceId, 'ic'),
       origin,
     })
   } finally {
