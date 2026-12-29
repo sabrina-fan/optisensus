@@ -11,25 +11,25 @@ import type { Board } from './use-board.ts'
 import { kinds, type Kind, type Point } from './board-model.ts'
 import styles from './Board.module.css'
 
+type CreativeProps = { state: CanvasWorkspaceController; b: Board; cyHref: string | undefined }
 export function CreativeLinks({
+  cyHref,
   state,
   b,
   trigger,
   close,
-}: {
-  state: CanvasWorkspaceController
-  b: Board
+}: CreativeProps & {
   trigger: RefObject<HTMLButtonElement | null>
   close: () => void
 }) {
   const panel = useToolPopup(trigger, close)
   return (
     <div className={styles.links} ref={panel}>
-      <CreativeActions state={state} b={b} />
+      <CreativeActions cyHref={cyHref} state={state} b={b} />
     </div>
   )
 }
-function CreativeActions({ state, b }: { state: CanvasWorkspaceController; b: Board }) {
+function CreativeActions({ state, b, cyHref }: CreativeProps) {
   const [source, set] = useState<'assets' | 'prompts' | 'delivery' | 'drafts' | null>(null)
   const workspace = state.activeWorkspace
   if (!workspace) return null
@@ -43,7 +43,7 @@ function CreativeActions({ state, b }: { state: CanvasWorkspaceController; b: Bo
             {link.label}
           </a>
         ))}
-      <a href={'/workbench/cy' + query}>工程剪辑 · 选择 CY 项目</a>
+      {cyHref && <a href={cyHref}>工程剪辑 · 选择 CY 项目</a>}
       {workspace.detail && (
         <>
           <CreativeSourceButtons source={source} onSelect={set} />

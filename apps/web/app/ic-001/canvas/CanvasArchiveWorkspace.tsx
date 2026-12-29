@@ -120,6 +120,11 @@ function CanvasPanels(
   )
 }
 
+function editingHref({ navigation, workspaceId }: CanvasArchiveWorkspaceProps) {
+  const group = navigation?.find((item) => item.id === workspaceId)
+  return group?.workbenches.find((item) => item.key === workbenchNavigationKey(workspaceId, 'cy'))?.href
+}
+
 function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
   const { workspaceId, controller } = props
   const [dirty, changed] = useState(false)
@@ -146,6 +151,7 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
             <CanvasBoard
               key={active.id + ':' + active.version}
               canvas={active}
+              cyHref={editingHref(props)}
               state={controller}
               changed={changed}
               layers={layers}
@@ -221,6 +227,8 @@ function CanvasLibrary(
         state={controller}
       />
       <BundleShelf
+        canvasId={collection.detailLoading ? undefined : collection.canvas?.id}
+        canWrite={controller.canWrite}
         workspace={workspaceId}
         projects={projects}
         disabled={!controller.canWrite || controller.busy !== null}
