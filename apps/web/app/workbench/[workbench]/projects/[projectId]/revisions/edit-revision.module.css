@@ -67,8 +67,8 @@
 }
 
 .tagHistorical {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--os-color-warning-bg);
+  color: var(--os-color-warning);
 }
 
 .tagMuted {
@@ -125,7 +125,7 @@
   width: 100%;
   max-height: 260px;
   border-radius: 6px;
-  background: #0f172a;
+  background: var(--os-color-surface-muted);
 }
 
 .list {
@@ -171,9 +171,11 @@
 }
 
 .conflictBox {
-  border: 1px solid #d97706;
-  background: #fffbeb;
-  color: #78350f;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--os-color-warning-border);
+  background: var(--os-color-warning-bg);
+  color: var(--os-color-warning);
   padding: 12px;
   border-radius: 8px;
   display: grid;
@@ -181,7 +183,7 @@
 }
 
 .code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--os-font-mono);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
@@ -231,4 +233,129 @@
   margin: 0;
   padding: 0;
   min-width: 0;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--os-color-border);
+  padding-bottom: 12px;
+}
+.steps a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 38px;
+  padding-inline: 16px;
+  border-radius: var(--os-radius-pill);
+  color: var(--os-color-accent-soft-text);
+  background: var(--os-color-accent-soft);
+  text-decoration: none;
+  font: 600 13px/1.5 var(--os-font-sans);
+}
+.steps a:hover {
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
+}
+.card :is(summary, a, button, section, select, textarea, input):focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 3px;
+}
+.panel {
+  scroll-margin-block-start: 80px;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.panel h2,
+.panel h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.45;
+}
+.panel h3 {
+  margin-block: 6px 10px;
+  font-size: 15px;
+}
+.diagnostics {
+  min-width: 0;
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.diagnostics summary {
+  cursor: pointer;
+  padding-block: 6px;
+}
+.diagnostics summary:hover {
+  color: var(--os-color-accent);
+}
+.diagnostics .code {
+  display: block;
+  margin-block: 6px;
+  user-select: text;
+}
+.field,
+.field input,
+.field select,
+.chip,
+.item,
+.list,
+.actions,
+.row {
+  min-width: 0;
+}
+.chip {
+  flex-wrap: wrap;
+}
+.field textarea {
+  line-height: 1.7;
+  resize: vertical;
+}
+.item {
+  gap: 10px;
+}
+.diffList {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  padding: 12px 14px 12px 30px;
+  border-radius: var(--os-radius-sm);
+  line-height: 1.65;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .steps a {
+    transition:
+      background-color var(--os-motion-fast) var(--os-ease),
+      color var(--os-motion-fast) var(--os-ease);
+  }
+  .diagnostics[open] .code {
+    animation: reveal var(--os-motion-fast) var(--os-ease);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+@media (max-width: 600px) {
+  .steps a {
+    flex: 1;
+    padding-inline: 5px;
+  }
+  .panel {
+    padding: 14px;
+  }
+  .panelHead {
+    flex-wrap: wrap;
+  }
+  .actions button {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .field input,
+  .field select {
+    min-height: 40px;
+  }
 }

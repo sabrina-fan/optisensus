@@ -1,5 +1,6 @@
 'use client'
 
+import { useLayoutEffect, useRef } from 'react'
 import { formatIso } from '../../../../../../lib/edit-revision-model.ts'
 import type {
   CompletedFrameJobSummary,
@@ -23,7 +24,7 @@ export function FrameJobsSection({
 }) {
   return (
     <div>
-      <h3>已完成的历史取帧（仅作定位）</h3>
+      <h3>历史取帧</h3>
       {jobs.length === 0 ? (
         <p className={styles.note}>暂无已完成的取帧任务。</p>
       ) : (
@@ -39,9 +40,12 @@ export function FrameJobsSection({
                 <strong>{job.fileName}</strong>
                 <span className={styles.tagHistorical}>历史截图 · 仅作定位</span>
               </div>
-              <span className={styles.code}>
-                {job.requestedSeconds}s · PTS {job.pts} · 版本 {job.sourceVersionId}
-              </span>
+              <details className={styles.diagnostics}>
+                <summary>{job.requestedSeconds} 秒 · 取帧信息</summary>
+                <span className={styles.code}>
+                  PTS {job.pts} · 版本 {job.sourceVersionId}
+                </span>
+              </details>
               <div className={styles.actions}>
                 <button
                   type="button"
@@ -98,17 +102,34 @@ export function DraftAttachmentsBar({
 export function ConflictDialog({
   data,
   targetRevision,
+  pending,
   onResolve,
   onCancel,
 }: {
   data: RevisionWorkspaceData
+  pending: boolean
   targetRevision: number
   onResolve: (choice: ConflictResolution) => void
   onCancel: () => void
 }) {
+  const cancel = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    cancel.current?.focus()
+  }, [])
   return (
-    <div className={styles.conflictBox} data-testid="rev-conflict-dialog">
-      <strong>检测到目标修订冲突，请先选择版本</strong>
+    <fieldset
+      className={styles.conflictBox}
+      data-testid="rev-conflict-dialog"
+      aria-labelledby="cy-conflict-title"
+      disabled={pending}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !pending) {
+          event.preventDefault()
+          onCancel()
+        }
+      }}
+    >
+      <strong id="cy-conflict-title">检测到目标修订冲突，请先选择版本</strong>
       <span className={styles.note}>
         当前活动修订已更新至 R{data.currentRevision.revision}（流程 v{data.edit.version}
         ），历史截图不会自动切换编辑目标。
@@ -130,11 +151,11 @@ export function ConflictDialog({
         >
           保留为历史修订 R{targetRevision} 定位批注
         </button>
-        <button type="button" className="os-button os-button--ghost" onClick={onCancel}>
+        <button ref={cancel} type="button" className="os-button os-button--ghost" onClick={onCancel}>
           取消
         </button>
       </div>
-    </div>
+    </fieldset>
   )
 }
 
@@ -168,7 +189,7 @@ function SavedAnnotationItem({
       </p>
       <div className={styles.chipList}>
         {ann.attachments.map((att) => (
-          <span
+          <div
             key={att.id}
             className={styles.chip}
             data-testid="rev-saved-attachment"
@@ -177,7 +198,12 @@ function SavedAnnotationItem({
             data-height={String(att.height)}
           >
             <span>{att.kind === 'static' ? '静图 · ' + att.fileName : att.label}</span>
-            {att.kind !== 'static' && <span>{att.marker}</span>}
+            {att.kind !== 'static' && (
+              <details className={styles.diagnostics}>
+                <summary>定位标记</summary>
+                <span className={styles.code}>{att.marker}</span>
+              </details>
+            )}
             <button
               type="button"
               className="os-button os-button--ghost"
@@ -187,7 +213,7 @@ function SavedAnnotationItem({
             >
               移除附件
             </button>
-          </span>
+          </div>
         ))}
       </div>
     </li>
@@ -238,7 +264,7 @@ export function PlayerSection({
   if (!videoUrl)
     return (
       <p className={styles.note} data-testid="rev-no-video">
-        当前修订暂无可播放成片或样片，可直接引用下方已完成的 FRAME-03 取帧或先去 CY-006 确认样片。
+        当前版本暂无可播放视频。可引用下方历史截图定位，或返回审批流程确认样片。
       </p>
     )
   return (
@@ -299,7 +325,7 @@ export function TargetSelectors({
         </select>
       </label>
       <div className={styles.field}>
-        <span>当前活动编辑目标</span>
+        <span>当前编辑版本</span>
         <p className={styles.code} data-testid="rev-active-target">
           R{data.currentRevision.revision} · 流程 v{data.edit.version} · {data.currentRevision.assetFileName}
         </p>

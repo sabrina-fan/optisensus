@@ -190,7 +190,7 @@ function useAnnotationDraft(props: Props) {
       body: insertMarkerIntoBody(draft.body, item.marker),
       attachments: [...draft.attachments, item],
     })
-    onNotice(`已附历史取帧（仅作定位）：${item.marker}`)
+    onNotice('已附历史取帧，仅用于定位。')
   }
   const capture = async (file?: File) => {
     if (draft.attachments.length >= 3) return onError('每条批注最多绑定 3 张附件')
@@ -211,7 +211,7 @@ function useAnnotationDraft(props: Props) {
         body: file ? draft.body : insertMarkerIntoBody(draft.body, item.marker),
         attachments: [...draft.attachments, item],
       })
-      onNotice(file ? '已添加静图，保存后可在改片时勾选此批注' : `已从播放器附图：${item.marker}`)
+      onNotice(file ? '已添加静图，保存后可在改片时勾选此批注' : '已附上当前画面与时间码。')
     } catch (error) {
       onError(error instanceof Error ? error.message : '附图失败')
     } finally {
@@ -240,7 +240,7 @@ function AnnotationInput({ props, s }: AnnotationFields) {
     <>
       {' '}
       <label className={styles.field}>
-        <span>批注内容（自动绑定 [cy-frame] 标记）</span>
+        <span>批注内容 · 附图自动记录时间与版本</span>
         <textarea
           rows={3}
           onPaste={(event) => {
@@ -253,7 +253,7 @@ function AnnotationInput({ props, s }: AnnotationFields) {
           value={s.draft.body}
           disabled={!canWrite}
           onChange={(e) => s.persist({ ...s.draft, body: e.target.value })}
-          placeholder="描述问题位置与修改要求，移除附件会同步清理对应标记"
+          placeholder="这一帧有什么问题，希望怎么改？"
           data-testid="rev-annotation-input"
         />
       </label>
@@ -278,6 +278,7 @@ function AnnotationInput({ props, s }: AnnotationFields) {
 
 function AnnotationFormBody({ props, s }: AnnotationFields) {
   const { data, canWrite, busy, conflictPrompt, onCancelConflict } = props
+  const save = useRef<HTMLButtonElement>(null)
   const saveDisabled = !canWrite || busy !== null || s.draft.body.trim().length === 0
   return (
     <>
@@ -297,13 +298,18 @@ function AnnotationFormBody({ props, s }: AnnotationFields) {
           data={data}
           targetRevision={s.draft.targetRevision}
           onResolve={(c) => void s.submit(c)}
-          onCancel={onCancelConflict}
+          pending={busy !== null}
+          onCancel={() => {
+            onCancelConflict()
+            save.current?.focus()
+          }}
         />
       ) : null}
       <div className={styles.actions}>
         <button
           type="button"
           className="os-button os-button--primary"
+          ref={save}
           disabled={saveDisabled}
           onClick={() => void s.submit()}
           data-testid="rev-save-annotation-button"
@@ -319,11 +325,11 @@ export function RevisionAnnotationsPanel(props: Props) {
   const { data, canWrite, busy, onRemoveSavedAttachment } = props
   const s = useAnnotationDraft(props)
   return (
-    <section className={styles.panel} data-testid="rev-annotations-panel">
+    <section className={styles.panel} id="cy-annotate" tabIndex={-1} data-testid="rev-annotations-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>CY-007 · 取帧批注</p>
-          <h2>播放器附图与版本批注</h2>
+          <p className={styles.eyebrow}>01 · 标记画面</p>
+          <h2>取帧批注</h2>
         </div>
         <span className={styles.badge} data-testid="rev-annotation-count">
           {data.annotations.length} 条批注

@@ -36,14 +36,10 @@ export function PatchCard({
         <strong>{patch.summary}</strong>
         <span className={pending ? styles.tagActive : styles.tagMuted}>{patchStatusLabel(patch.status)}</span>
       </div>
-      <span className={styles.code}>
-        基线 R{patch.baseRevision}（v{patch.baseFlowVersion}）· 模板 {patch.templateId}@v
-        {patch.templateVersion}（{shortDigest(patch.templateSnapshotHash)}）
+      <span className={styles.note}>
+        依据 R{patch.baseRevision} · 模板 v{patch.templateVersion}
       </span>
-      <span className={styles.code}>
-        模型 {patch.modelInvocation.profileKey} · {patch.modelInvocation.modelId} · 调用{' '}
-        {patch.modelInvocation.invocationId}
-      </span>
+      <PatchDiagnostics patch={patch} />
       <ul className={styles.diffList} data-testid="rev-patch-diff">
         {patch.diff.map((entry) => (
           <li key={entry.field}>{summarizeDiffEntry(entry)}</li>
@@ -105,7 +101,7 @@ function PatchCardActions({
           onClick={onApply}
           data-testid="rev-patch-apply-button"
         >
-          审批并应用补丁
+          确认并应用改片
         </button>
         <button
           type="button"
@@ -114,7 +110,7 @@ function PatchCardActions({
           onClick={onReject}
           data-testid="rev-patch-reject-button"
         >
-          驳回补丁
+          驳回方案
         </button>
       </div>
     </div>
@@ -140,7 +136,7 @@ export function PatchConfigSelectors({
     <div className={styles.stack}>
       <div className={styles.row}>
         <label className={styles.field}>
-          <span>版本化模板</span>
+          <span>改片模板</span>
           <select
             value={templateId}
             onChange={(event) => {
@@ -158,9 +154,12 @@ export function PatchConfigSelectors({
         </label>
         <ModelSelector data={data} profileKey={profileKey} onProfileChange={onProfileChange} />
       </div>
-      <span className={styles.code} data-testid="rev-template-resolved">
-        当前使用模板 {templateId}@v{templateVersion}
-      </span>
+      <details className={styles.diagnostics}>
+        <summary>当前模板 · v{templateVersion}</summary>
+        <span className={styles.code} data-testid="rev-template-resolved">
+          当前使用模板 {templateId}@v{templateVersion}
+        </span>
+      </details>
     </div>
   )
 }
@@ -268,7 +267,7 @@ function ModelSelector({
 }) {
   return (
     <label className={styles.field}>
-      <span>SH-004 授权模型</span>
+      <span>已授权模型</span>
       <select
         value={profileKey}
         onChange={(event) => onProfileChange(event.target.value)}
@@ -286,5 +285,21 @@ function ModelSelector({
         ))}
       </select>
     </label>
+  )
+}
+
+function PatchDiagnostics({ patch }: { patch: RevisionPatch }) {
+  return (
+    <details className={styles.diagnostics}>
+      <summary>模板与调用记录</summary>
+      <span className={styles.code}>
+        基线 R{patch.baseRevision}（v{patch.baseFlowVersion}）· 模板 {patch.templateId}@v
+        {patch.templateVersion}（{shortDigest(patch.templateSnapshotHash)}）
+      </span>
+      <span className={styles.code}>
+        模型 {patch.modelInvocation.profileKey} · {patch.modelInvocation.modelId} · 调用{' '}
+        {patch.modelInvocation.invocationId}
+      </span>
+    </details>
   )
 }

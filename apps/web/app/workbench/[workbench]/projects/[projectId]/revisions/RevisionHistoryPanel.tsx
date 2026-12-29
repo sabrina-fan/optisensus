@@ -23,23 +23,31 @@ function RevisionListItem({
         <strong>
           R{rev.revision} · {revisionActionLabel(rev.action)} · {rev.recipe.title}
         </strong>
-        <span className={isCurrent ? styles.tagActive : styles.tagMuted}>流程 v{rev.flowVersion}</span>
+        <span className={isCurrent ? styles.tagActive : styles.tagMuted}>
+          {isCurrent ? '当前 · ' : ''}流程 v{rev.flowVersion}
+        </span>
       </div>
-      <span className={styles.note}>{rev.summary}</span>
-      <span className={styles.code}>
-        模板 v{rev.templateVersion}（{shortDigest(rev.templateSnapshotHash)}）· 素材 {rev.assetFileName}（
-        {shortDigest(rev.assetSha256)}）
+      <span className={styles.note}>
+        {rev.assetFileName} · {formatIso(rev.createdAt)}
       </span>
-      <span className={styles.code}>
-        快照 {rev.animationSnapshotId}（{shortDigest(rev.animationSnapshotDigest)}）·{' '}
-        {formatIso(rev.createdAt)}
-      </span>
-      {rev.renders.length > 0 ? (
-        <div className={styles.note} data-testid="rev-historical-renders">
-          历史渲染：
-          {rev.renders.map((r) => `${r.mode} ${r.renderId} (${shortDigest(r.outputSha256)})`).join('；')}
-        </div>
-      ) : null}
+      <details className={styles.diagnostics}>
+        <summary>素材与渲染记录</summary>
+        <span className={styles.note}>{rev.summary}</span>
+        <span className={styles.code}>
+          模板 v{rev.templateVersion}（{shortDigest(rev.templateSnapshotHash)}）· 素材 {rev.assetFileName}（
+          {shortDigest(rev.assetSha256)}）
+        </span>
+        <span className={styles.code}>
+          快照 {rev.animationSnapshotId}（{shortDigest(rev.animationSnapshotDigest)}）·{' '}
+          {formatIso(rev.createdAt)}
+        </span>
+        {rev.renders.length > 0 ? (
+          <div className={styles.note} data-testid="rev-historical-renders">
+            历史渲染：
+            {rev.renders.map((r) => `${r.mode} ${r.renderId} (${shortDigest(r.outputSha256)})`).join('；')}
+          </div>
+        ) : null}
+      </details>
     </li>
   )
 }
@@ -47,7 +55,7 @@ function RevisionListItem({
 function ApprovalHistorySection({ approvals }: { approvals: RevisionWorkspaceData['approvals'] }) {
   return (
     <div>
-      <h3>CY-006 审批历史（全量追溯）</h3>
+      <h3>审批记录</h3>
       {approvals.length === 0 ? (
         <p className={styles.note}>暂无审批记录。</p>
       ) : (
@@ -56,16 +64,24 @@ function ApprovalHistorySection({ approvals }: { approvals: RevisionWorkspaceDat
             <li key={app.id} className={styles.item} data-testid="rev-approval-item" data-status={app.status}>
               <div className={styles.itemHead}>
                 <strong>
-                  {app.stage} · {app.decision} · v{app.version}
+                  {app.stage === 'screenshots' ? '截图' : '样片'} ·{' '}
+                  {app.decision === 'approved' ? '通过' : '驳回'} · v{app.version}
                 </strong>
                 <span className={app.status === 'active' ? styles.tagActive : styles.tagMuted}>
-                  {app.status}
+                  {
+                    { active: '有效', invalidated: '已失效', revoked: '已撤销', rejected: '已驳回' }[
+                      app.status
+                    ]
+                  }
                 </span>
               </div>
-              <span className={styles.code}>
-                审核人 {app.actorUserId} · 快照 {shortDigest(app.snapshotDigest)}
-                {app.invalidationReason ? ` · 失效原因：${app.invalidationReason}` : ''}
-              </span>
+              <details className={styles.diagnostics}>
+                <summary>审核人与快照</summary>
+                <span className={styles.code}>
+                  审核人 {app.actorUserId} · 快照 {shortDigest(app.snapshotDigest)}
+                  {app.invalidationReason ? ` · 失效原因：${app.invalidationReason}` : ''}
+                </span>
+              </details>
             </li>
           ))}
         </ul>
@@ -90,12 +106,15 @@ function UndoControls({
     <>
       <label className={styles.field}>
         <span>撤销原因</span>
+        <span className={styles.note}>
+          {canUndo ? '撤销将生成新修订，本轮审批随之失效。' : '这是首个修订，还没有可恢复的上一版。'}
+        </span>
         <input
           type="text"
           value={reason}
           disabled={!canWrite || !canUndo}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="填写撤销原因，撤销将生成新修订并使本轮旧审批失效"
+          placeholder="为什么要恢复上一版？"
           data-testid="rev-undo-reason-input"
         />
       </label>
@@ -130,11 +149,11 @@ export function RevisionHistoryPanel({
 }) {
   const canUndo = data.revisions.length > 1 && data.currentRevision.parentRevision !== null
   return (
-    <section className={styles.panel} data-testid="rev-history-panel">
+    <section className={styles.panel} id="cy-versions" tabIndex={-1} data-testid="rev-history-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>版本链与可追溯历史</p>
-          <h2>成片、素材与审批历史</h2>
+          <p className={styles.eyebrow}>03 · 对照与撤销</p>
+          <h2>版本历史</h2>
         </div>
         <span className={styles.badge} data-testid="rev-revision-count">
           {data.revisions.length} 个修订

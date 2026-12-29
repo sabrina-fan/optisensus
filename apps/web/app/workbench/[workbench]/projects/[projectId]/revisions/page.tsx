@@ -71,12 +71,9 @@ function RevisionsHeader({
     <>
       <div className="head">
         <div>
-          <p className="eyebrow">CY-007 · 取帧批注与版本改片</p>
-          <h1>取帧批注、版本化改片与撤销</h1>
-          <p className="lede">
-            项目「{project.name}」·
-            历史截图仅作定位，冲突先选版本，改片仅允许结构化配方补丁并经预览审批后应用。
-          </p>
+          <p className="eyebrow">CY · {project.name}</p>
+          <h1>取帧批注与改片</h1>
+          <p className="lede">暂停在要改的画面，附图写下意见。核对改片预览后再确认应用。</p>
         </div>
         <a
           className="os-button os-button--ghost back-link"
@@ -86,22 +83,25 @@ function RevisionsHeader({
           返回审批流程
         </a>
       </div>
-      <dl className="meta">
-        <div>
-          <dt>工作空间</dt>
-          <dd>{detail.workspace.name}</dd>
-        </div>
-        <div>
-          <dt>项目</dt>
-          <dd>{project.name}</dd>
-        </div>
-        <div>
-          <dt>操作权限</dt>
-          <dd data-testid="revisions-permission" data-can-write={String(project.canWrite)}>
-            {permissionLabel(project.canWrite)}
-          </dd>
-        </div>
-      </dl>
+      <details className={styles.diagnostics}>
+        <summary>项目与权限 · {permissionLabel(project.canWrite)}</summary>
+        <dl className="meta">
+          <div>
+            <dt>工作空间</dt>
+            <dd>{detail.workspace.name}</dd>
+          </div>
+          <div>
+            <dt>项目</dt>
+            <dd>{project.name}</dd>
+          </div>
+          <div>
+            <dt>操作权限</dt>
+            <dd data-testid="revisions-permission" data-can-write={String(project.canWrite)}>
+              {permissionLabel(project.canWrite)}
+            </dd>
+          </div>
+        </dl>
+      </details>
     </>
   )
 }
@@ -118,8 +118,8 @@ async function resolvePageContext(props: PageProps) {
   if (access.kind !== 'data' || access.data.workbench !== 'cy') return { kind: 'denied' as const }
   const project = access.data.projects.find((entry) => entry.id === route.projectId)
   const editId = queryString(query.editId)
-  if (!project || !editId)
-    return { kind: 'missing' as const, detail: access.data, projectId: route.projectId }
+  if (!project) return { kind: 'denied' as const }
+  if (!editId) return { kind: 'missing' as const, detail: access.data, projectId: route.projectId }
   const listed = await loadWorkspaceList(baseUrl, cookie)
   return {
     kind: 'ok' as const,
@@ -157,8 +157,8 @@ function renderNonOk(ctx: Exclude<Awaited<ReturnType<typeof resolvePageContext>>
       shellTestId="revisions-missing-shell"
       testId="revisions-missing-edit"
       kind="empty"
-      title="缺少关联的审批流程编号"
-      description="请从 CY-006 截图与样片审批页面进入取帧批注与改片。"
+      title="先选择要改的作品"
+      description="在截图与样片审批中打开对应的审批记录，再进入取帧批注与改片。"
       action={{
         label: '返回审批流程',
         href: `/workbench/cy/projects/${encodeURIComponent(ctx.projectId)}/edit-approvals?workspaceId=${encodeURIComponent(ctx.detail.workspace.id)}`,
@@ -187,6 +187,7 @@ export default async function EditRevisionsPage(props: PageProps) {
         <RevisionsHeader detail={ctx.detail} project={ctx.project} />
         <CyProjectNav workspaceId={ctx.detail.workspace.id} projectId={ctx.project.id} current="revisions" />
         <EditRevisionWorkspace
+          key={ctx.editId + ctx.project.id}
           workspaceId={ctx.detail.workspace.id}
           projectId={ctx.project.id}
           editId={ctx.editId}

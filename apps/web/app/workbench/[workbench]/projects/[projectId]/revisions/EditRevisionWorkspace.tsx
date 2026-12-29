@@ -78,6 +78,13 @@ export function EditRevisionWorkspace({
   const state = useEditRevisionWorkspace(base)
   return (
     <div className={styles.page} data-testid="rev-workspace" data-can-write={String(canWrite)}>
+      {state.data && (
+        <nav aria-label="改片步骤" className={styles.steps}>
+          <a href="#cy-annotate">取帧批注</a>
+          <a href="#cy-preview">改片预览</a>
+          <a href="#cy-versions">版本历史</a>
+        </nav>
+      )}
       {state.error ? (
         <FormMessage kind="error" testId="rev-error">
           {state.error}
@@ -88,9 +95,20 @@ export function EditRevisionWorkspace({
           {state.notice}
         </FormMessage>
       ) : null}
+      {state.error && !state.data && !state.loading && (
+        <div>
+          <button
+            type="button"
+            className="os-button os-button--secondary"
+            onClick={() => window.location.reload()}
+          >
+            重新加载改片
+          </button>
+        </div>
+      )}
       {state.loading && !state.data ? (
         <p className={styles.note} data-testid="rev-loading">
-          正在加载取帧批注、版本修订、模板与补丁记录…
+          正在加载批注与版本记录…
         </p>
       ) : state.data ? (
         <RevisionWorkspaceBody

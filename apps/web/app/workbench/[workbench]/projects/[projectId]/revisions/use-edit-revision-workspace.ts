@@ -73,7 +73,7 @@ function useGeneratePatch(base: string, data: RevisionWorkspaceData | null, run:
       return run(
         'generate',
         () => submitRevisionDraft(actor, base, request, data),
-        '已生成结构化配方补丁预览，审批后应用',
+        '预览已生成。请核对改动，再确认应用或驳回。',
         '生成补丁失败',
       )
     },
@@ -94,7 +94,7 @@ function usePatchActions(base: string, data: RevisionWorkspaceData | null, run: 
             expectedFlowVersion: data.edit.version,
             ...(note.trim() ? { note: note.trim() } : {}),
           }),
-        '已审批应用补丁，生成新修订并使 CY-006 旧确认失效',
+        '改片已应用。新版本需要重新审批，旧确认已失效。',
         '应用补丁失败',
       )
     },
@@ -103,7 +103,7 @@ function usePatchActions(base: string, data: RevisionWorkspaceData | null, run: 
 
   const rejectPatch = useCallback(
     (patchId: string, reason: string) =>
-      run('reject', () => rejectRevisionPatch(base, patchId, reason), '已驳回该补丁预览', '驳回补丁失败'),
+      run('reject', () => rejectRevisionPatch(base, patchId, reason), '已驳回此改片方案', '驳回补丁失败'),
     [base, run],
   )
 
