@@ -1,3 +1,4 @@
+import type { PageSlot } from './book-studio-pages.js'
 import type { CreationVoice } from './book-creation-voice.js'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -63,10 +64,11 @@ export function exportBundle(
   bookId: string,
   palette: StudioPalette,
   audioBytes: Buffer,
+  pageSlots?: readonly PageSlot[],
 ): { srtBytes: Buffer; zipBytes: Buffer } {
   const locked = draft.locked!
   const srtBytes = Buffer.from(buildSrt(locked.captions, locked.fps), 'utf8')
-  const zipBytes = buildProjectZip({ bookId, draft, palette, srtBytes, audioBytes })
+  const zipBytes = buildProjectZip({ bookId, draft, palette, srtBytes, audioBytes, pageSlots })
   return { srtBytes, zipBytes }
 }
 
@@ -102,11 +104,14 @@ function visualSources({ gallery, gallerySummary, styleIds, referenceVideo }: St
       }
     : {}
 }
-function projectManifest(input: {
+type ProjectSnapshot = {
+  pageSlots: readonly PageSlot[] | undefined
   bookId: string
   draft: StudioDraft
   palette: StudioPalette
-}): Record<string, unknown> {
+}
+
+function projectManifest(input: ProjectSnapshot): Record<string, unknown> {
   const draft = input.draft
   const locked = draft.locked!
   const palette = input.palette
@@ -135,18 +140,18 @@ function projectManifest(input: {
     },
     locked,
     scenes: draft.scenes,
+    ...(input.pageSlots ? { pageSlots: input.pageSlots } : {}),
     approved: draft.approved,
     captions: locked.captions,
   }
 }
 
-function buildProjectZip(input: {
-  bookId: string
-  draft: StudioDraft
-  palette: StudioPalette
-  srtBytes: Buffer
-  audioBytes: Buffer
-}): Buffer {
+function buildProjectZip(
+  input: ProjectSnapshot & {
+    srtBytes: Buffer
+    audioBytes: Buffer
+  },
+): Buffer {
   const manifest = projectManifest(input)
   const draft = input.draft
   return zipProject([
