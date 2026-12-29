@@ -1,5 +1,7 @@
 'use client'
 
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
+
 import type { TrimRange } from './audio-trim-runtime.ts'
 import { PanelHeader, PanelHint } from './PanelChrome.tsx'
 import { selectionTimeline, type SelectionTimeline } from './timing.ts'
@@ -122,12 +124,20 @@ export function TimingPanel(props: { duration: number; selection: TrimRange }) {
       data-start={props.selection.start.toFixed(2)}
       data-end={props.selection.end.toFixed(2)}
     >
-      <PanelHeader title="时间轴与偏移" meta="选区与视频裁剪共享" />
-      <PanelHint>
-        半开帧区间按 ceil(start×30−ε) 与 ceil(end×30−ε) 计算；音频采样窗口为
-        round(t×48000)；字幕按选区平移裁剪；偏移测量使用合成视频 0.25/0.75/1.25 s 的三处提示音。
-      </PanelHint>
-      <div className={styles.timingLayout}>
+      <WorkspaceLayout
+        variant="management"
+        label="时间轴对照"
+        actions={<OffsetReader measure={measure} onRun={() => void run()} />}
+        toolbar={
+          <>
+            <PanelHeader title="时间轴与偏移" meta="选区与视频裁剪共享" />
+            <PanelHint>
+              半开帧区间按 ceil(start×30−ε) 与 ceil(end×30−ε) 计算；音频采样窗口为
+              round(t×48000)；字幕按选区平移裁剪；偏移测量使用合成视频 0.25/0.75/1.25 s 的三处提示音。
+            </PanelHint>
+          </>
+        }
+      >
         <div className={styles.timingMetrics}>
           {safe.ok ? (
             <>
@@ -140,8 +150,7 @@ export function TimingPanel(props: { duration: number; selection: TrimRange }) {
             </p>
           )}
         </div>
-        <OffsetReader measure={measure} onRun={() => void run()} />
-      </div>
+      </WorkspaceLayout>
     </section>
   )
 }

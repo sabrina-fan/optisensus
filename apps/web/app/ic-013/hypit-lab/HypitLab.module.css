@@ -39,7 +39,7 @@
   justify-content: space-between;
 }
 .heading {
-  margin-bottom: 24px;
+  margin-bottom: 8px;
 }
 .heading nav a {
   padding-block: 7px;
@@ -60,16 +60,8 @@
 .hint {
   max-width: 74ch;
 }
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(290px, 2fr) minmax(0, 3fr);
-  gap: 20px 32px;
-  grid-template-rows: auto 1fr;
-}
-.previewPanel {
-  grid-column: 2;
-  grid-row: 1/3;
-  min-width: 0;
+.exportPanel {
+  margin-top: 20px;
 }
 .previewLayout {
   display: flex;
@@ -250,20 +242,16 @@
   margin-block: 8px;
 }
 @media (max-width: 760px) {
-  .workspace,
   .twoColumns,
   .compileGrid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
-  }
-  .previewPanel {
-    grid-area: auto;
   }
   .previewStage {
     margin: auto;
   }
   .heading {
     gap: 4px;
-    margin-bottom: 16px;
+    margin-bottom: 4px;
   }
 }

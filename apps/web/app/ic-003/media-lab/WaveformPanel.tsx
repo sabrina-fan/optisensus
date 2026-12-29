@@ -1,5 +1,7 @@
 'use client'
 
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
+
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { FIXTURES } from './document.ts'
 import { PanelHeader, PanelHint } from './PanelChrome.tsx'
@@ -293,41 +295,42 @@ export function WaveformPanel() {
       data-peaks-checksum={panel.signature}
       data-current-time={panel.currentTime.toFixed(3)}
     >
-      <WaveformHeader panel={panel} />
-      <WaveformView
-        peaks={panel.peaks}
-        progressPct={panel.progressPct}
-        currentTime={panel.currentTime}
-        duration={panel.duration}
-        onSeek={panel.handleSeek}
-        onSeekKey={panel.handleSeekKey}
-      />
-      <WaveformToolbar
-        playing={panel.playing}
-        ready={panel.waveform.status === 'ready'}
-        source={panel.source}
-        currentTime={panel.currentTime}
-        duration={panel.duration}
-        barCount={barCount}
-        onToggle={panel.handleToggle}
-        onSwitch={panel.handleSwitch}
-      />
-      <WaveformAudioElement
-        source={panel.source}
-        audioRef={panel.audioRef}
-        onTimeUpdate={panel.setCurrentTime}
-        onPlay={() => panel.setPlaying(true)}
-        onPause={() => panel.setPlaying(false)}
-        onEnded={() => panel.setPlaying(false)}
-      />
-      <WaveformStatusLines
-        waveform={panel.waveform}
-        signature={panel.signature}
-        barCount={barCount}
-        switchedFrom={panel.switchedFrom}
-        activeLabel={panel.active.label}
-        message={panel.message}
-      />
+      <WorkspaceLayout variant="editor" label="音频波形试听" toolbar={<WaveformHeader panel={panel} />}>
+        <WaveformView
+          peaks={panel.peaks}
+          progressPct={panel.progressPct}
+          currentTime={panel.currentTime}
+          duration={panel.duration}
+          onSeek={panel.handleSeek}
+          onSeekKey={panel.handleSeekKey}
+        />
+        <WaveformToolbar
+          playing={panel.playing}
+          ready={panel.waveform.status === 'ready'}
+          source={panel.source}
+          currentTime={panel.currentTime}
+          duration={panel.duration}
+          barCount={barCount}
+          onToggle={panel.handleToggle}
+          onSwitch={panel.handleSwitch}
+        />
+        <WaveformAudioElement
+          source={panel.source}
+          audioRef={panel.audioRef}
+          onTimeUpdate={panel.setCurrentTime}
+          onPlay={() => panel.setPlaying(true)}
+          onPause={() => panel.setPlaying(false)}
+          onEnded={() => panel.setPlaying(false)}
+        />
+        <WaveformStatusLines
+          waveform={panel.waveform}
+          signature={panel.signature}
+          barCount={barCount}
+          switchedFrom={panel.switchedFrom}
+          activeLabel={panel.active.label}
+          message={panel.message}
+        />
+      </WorkspaceLayout>
     </section>
   )
 }

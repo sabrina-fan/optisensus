@@ -1,5 +1,7 @@
 'use client'
 
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
+
 import type { TrimRange } from './audio-trim-runtime.ts'
 import {
   VideoActions,
@@ -23,15 +25,21 @@ function VideoWorkspace(props: {
   const { panel } = props
   const running = panel.verify.verify.state === 'running'
   return (
-    <div className={styles.videoWorkspace}>
-      <VideoPreview
-        videoRef={panel.videoRef}
-        ready={panel.ready}
-        duration={props.duration}
-        onDuration={props.onDuration}
-        onReady={panel.markReady}
-        onEnded={panel.markEnded}
-      />
+    <WorkspaceLayout
+      variant="editor"
+      label="视频选区裁剪"
+      toolbar={<VideoHeader duration={props.duration} />}
+      player={
+        <VideoPreview
+          videoRef={panel.videoRef}
+          ready={panel.ready}
+          duration={props.duration}
+          onDuration={props.onDuration}
+          onReady={panel.markReady}
+          onEnded={panel.markEnded}
+        />
+      }
+    >
       <div className={styles.videoRail}>
         <VideoTimelineBlock
           duration={props.duration}
@@ -58,7 +66,7 @@ function VideoWorkspace(props: {
           onCancel={panel.actions.handleCancel}
         />
       </div>
-    </div>
+    </WorkspaceLayout>
   )
 }
 
@@ -71,7 +79,6 @@ export function VideoTrimPanel(props: VideoTrimPanelProps) {
       data-ready={panel.ready ? 'true' : 'false'}
       data-duration={props.duration}
     >
-      <VideoHeader duration={props.duration} />
       {props.duration > 0 ? (
         <>
           <VideoWorkspace
@@ -89,6 +96,7 @@ export function VideoTrimPanel(props: VideoTrimPanelProps) {
         </>
       ) : (
         <>
+          <VideoHeader duration={props.duration} />
           <p className={styles.muted}>等待合成视频元数据…</p>
         </>
       )}
