@@ -118,7 +118,8 @@ async function runCatalogCommand(input: {
 
 function requirePlannedUnit(unit: CatalogUnit | undefined, mapping: MigrationProjectMapping) {
   const workbench = unit?.workbench
-  const target = workbench === 'remake' || workbench === 'popost' ? 'ic' : workbench
+  const target =
+    workbench === 'script-video' || workbench === 'remake' || workbench === 'popost' ? 'ic' : workbench
   if (
     !unit ||
     target !== mapping.workbench ||

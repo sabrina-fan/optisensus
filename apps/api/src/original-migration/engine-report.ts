@@ -23,6 +23,7 @@ import {
   type MigrationRollbackReport,
   type MigrationRunSummary,
   type MigrationSummary,
+  type MigrationUnitReport,
   type StoredItem,
 } from './types.ts'
 
@@ -94,6 +95,7 @@ function evidenceCheck(
 async function checkTargets(
   input: ReportInput,
   mappings: readonly MigrationMappingReport[],
+  units: readonly MigrationUnitReport[],
 ): Promise<MigrationCheckReport[]> {
   const { batch, ledger, command, request, deps, artifacts } = input
   const live =
@@ -105,6 +107,7 @@ async function checkTargets(
   if (command === 'report' || command === 'plan') {
     const unchecked = await targetChecks({
       mappings: live,
+      units,
       request,
       deps: { platform: deps.platform },
       artifacts,
@@ -116,7 +119,7 @@ async function checkTargets(
       detail: 'offline command; use verify to check business targets',
     }))
   }
-  return targetChecks({ mappings: live, request, deps, artifacts })
+  return targetChecks({ mappings: live, units, request, deps, artifacts })
 }
 
 type ReportInput = {
@@ -158,7 +161,7 @@ export async function buildReport(input: ReportInput): Promise<MigrationReport> 
   ]
   const evidence = evidenceCheck(ledger, batch.id, mappings)
   if (evidence !== null) checks.push(evidence)
-  checks.push(...(await checkTargets(input, mappings)))
+  checks.push(...(await checkTargets(input, mappings, units)))
   checks.push(...(input.extraChecks ?? []))
   const summary: MigrationSummary = summaryOf(items, units, mappings)
   return {

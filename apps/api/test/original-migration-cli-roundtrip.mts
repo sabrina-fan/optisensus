@@ -10,6 +10,8 @@ import { createRolePasswords } from '../../../infrastructure/database/support/pa
 import type { MigrationReport, MigrationUnitReport } from '../src/original-migration/index.ts'
 import { cleanEnv, cliArgs, runCli } from './original-migration-cli-support.mts'
 import { syntheticDatabaseName } from './support/identity-http-fixtures.mts'
+import { writeScriptVideo } from './original-migration-fixtures.mts'
+import { writeJson } from './support/original-migration-files.mts'
 import { dualSource } from './support/original-migration-ic-dual.mts'
 
 const { connectAccessStore } = (await import(
@@ -74,7 +76,7 @@ async function setup(t: TestContext) {
 }
 
 type Fixture = Awaited<ReturnType<typeof setup>>
-function read(f: Fixture, command: string, options: string[], status = 0) {
+function read(f: Pick<Fixture, 'invoke'>, command: string, options: string[], status = 0) {
   const result = f.invoke(command, options)
   assert.equal(result.status, status, result.stderr)
   return JSON.parse(result.stdout) as MigrationReport
@@ -183,3 +185,105 @@ async function database(t: TestContext) {
   })
   return { batch, runtimeEnv, access }
 }
+
+async function projectRoute(t: TestContext) {
+  const root = await mkdtemp(join(tmpdir(), 'p0-route-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { access, batch, runtimeEnv } = await database(t)
+  const { entitlements, workspace, membership } = batch.business
+  const grant = (workbench: string) => entitlements.find((e) => e.workbench === workbench)!
+  const ns = (workbench: string) => String(grant(workbench).ownerNamespace)
+  const scope = {
+    workspaceId: String(workspace.id),
+    userId: String(membership.userId),
+    ownerNamespace: ns('ic'),
+  }
+  const source = join(root, 'source')
+  const cache = join(root, 'cache')
+  await writeScriptVideo(source)
+  await writeJson(source, 'jm/task.json', {
+    id: 'historical',
+    name: '授权任务',
+    script: '旧稿不能回传到报告',
+    segments: [],
+    status: 'draft',
+  })
+  for (const workbench of ['ic', 'jm']) {
+    await access.createProject({
+      id: 'mapped-' + workbench,
+      workspaceId: scope.workspaceId,
+      workbench,
+      ownerNamespace: ns(workbench),
+      name: '同名目标',
+    })
+  }
+  const namespaces = ['ic', 'cy', 'jm'].flatMap((w) => ['--workbench-namespace', w + '=' + ns(w)])
+  const env = cleanEnv(runtimeEnv)
+  delete env.OPTISENSUS_IMPORTS_DATABASE_URL
+  function invoke(command: string, options: string[], rawScope = scope) {
+    const result = runCli(
+      cliArgs(command, source, cache, rawScope, [...namespaces, ...options, '--json']),
+      env,
+    )
+    assert.doesNotMatch(result.stdout + result.stderr, /旧稿不能回传|postgresql:|Synthetic row/u)
+    return result
+  }
+  const user = await access.membershipFor(scope.workspaceId, scope.userId)
+  assert.ok(user)
+  async function role(view: boolean) {
+    const grants = view ? { ...user!.grants, [String(grant('jm').id)]: 'viewer' as const } : user!.grants
+    assert.ok(await access.setGrants(scope.workspaceId, scope.userId, grants))
+  }
+  return { invoke, role }
+}
+
+test(
+  'CLI 显式绑定即梦与脚本视频项目，核对业务目标、授权、重入与回滚后可读性',
+  { timeout: 180000 },
+  async (t) => {
+    const route = await projectRoute(t)
+    const plan = read(route, 'plan', [])
+    const task = plan.units.find((u) => u.kind === 'jm-task')!
+    const script = plan.units.find((u) => u.kind === 'script-video')!
+    assert.ok(task && script)
+    const options = [...binding(task, 'mapped-jm'), ...binding(script, 'mapped-ic')]
+    assert.equal(
+      route.invoke('apply', binding(task, 'mapped-ic')).stderr.trim(),
+      'MIGRATION_PROJECT_NOT_AUTHORIZED',
+    )
+    const different = { ...script, sourceDigest: '0'.repeat(64) }
+    assert.equal(
+      route.invoke('apply', binding(different, 'mapped-ic')).stderr.trim(),
+      'MIGRATION_PROJECT_SOURCE_MISMATCH',
+    )
+    const unbound = read(route, 'apply', [])
+    assert.equal(unbound.thisRun.targetsCreated, 0)
+    assert.equal(unbound.units.filter((u) => u.reasonCodes.includes('PROJECT_MAPPING_MISSING')).length, 2)
+    const unverified = read(route, 'verify', [], 1)
+    assert.equal(unverified.checks.filter((c) => c.status === 'failed').length, 2)
+    const applied = read(route, 'apply', options)
+    assert.equal(applied.thisRun.targetsCreated, 2)
+    assert.deepEqual(applied.failures, [])
+    const first = read(route, 'verify', options)
+    const repeat = read(route, 'apply', options)
+    assert.equal(repeat.thisRun.targetsCreated, 0)
+    assert.equal(repeat.thisRun.targetsReused, 2)
+    await route.role(true)
+    for (const action of ['apply', 'verify', 'rollback'])
+      assert.equal(route.invoke(action, options).stderr.trim(), 'MIGRATION_SCOPE_GRANT_INVALID')
+    await route.role(false)
+    const rolled = read(route, 'rollback', options)
+    assert.equal(rolled.rollback?.removed, 0)
+    const rechecked = read(route, 'verify', options)
+    const offline = read(route, 'report', options)
+    for (const id of ['target_jm_tasks', 'target_script_video_copies']) {
+      for (const report of [applied, first, repeat, rolled, rechecked]) {
+        const result = report.checks.find((c) => c.id === id)
+        assert.equal(result?.expected, 1)
+        assert.equal(result?.actual, 1)
+        assert.equal(result?.status, 'passed')
+      }
+      assert.equal(offline.checks.find((c) => c.id === id)?.status, 'skipped')
+    }
+  },
+)

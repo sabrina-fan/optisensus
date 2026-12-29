@@ -230,7 +230,14 @@ async function connectionFor(
 ): Promise<ConnectedMigration> {
   const scope = requestedScope(args)
   if (MUTATING_COMMANDS.has(command))
-    return depsForMutation(scope, platform, bindings, args.projectMappings.length > 0)
+    return depsForMutation(
+      scope,
+      platform,
+      bindings,
+      args.projectMappings.some(
+        ({ sourceKind }) => sourceKind !== 'jm-task' && sourceKind !== 'script-video',
+      ),
+    )
   return { deps: { platform }, scope, close: async () => undefined }
 }
 

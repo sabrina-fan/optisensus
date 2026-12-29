@@ -1,11 +1,13 @@
 import type { MigrationDeps } from './adapter-types.ts'
 import type { ArtifactStore } from './artifact-store.ts'
+import { verifyProjectTargets } from './engine-project-verify.ts'
 import { verifyCyStudioImports } from './engine-cy-verify.ts'
 import {
   ownerNamespaceFor,
   type MigrationCheckReport,
   type MigrationMappingReport,
   type MigrationRequest,
+  type MigrationUnitReport,
 } from './types.ts'
 import { deterministicId, sha256 } from './util.ts'
 
@@ -210,6 +212,7 @@ async function checkPersonalAssets(
 
 export async function targetChecks(input: {
   readonly mappings: readonly MigrationMappingReport[]
+  readonly units: readonly MigrationUnitReport[]
   readonly request: MigrationRequest
   readonly deps: MigrationDeps
   readonly artifacts: ArtifactStore
@@ -222,6 +225,7 @@ export async function targetChecks(input: {
     await checkBooks(mappings, request, deps),
     await checkJmLibraries(mappings, request, deps),
     await checkPersonalAssets(mappings, request, deps),
+    ...(await verifyProjectTargets(input)),
     ...(await verifyCyStudioImports({ deps, scope: request.scope, mappings, artifacts })),
   ]
   return checks.filter((check): check is MigrationCheckReport => check !== null)

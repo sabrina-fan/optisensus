@@ -7,6 +7,8 @@ import type {
 
 const commands = new Set<MigrationCommand>(['plan', 'apply', 'verify', 'rollback', 'report'])
 const projectKinds = {
+  'jm-task': 'jm',
+  'script-video': 'ic',
   'cy-job': 'cy',
   'cy-studio-project': 'cy',
   'popost-zip': 'ic',
