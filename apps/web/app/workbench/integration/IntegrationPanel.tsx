@@ -1,5 +1,7 @@
 'use client'
 
+import styles from './integration.module.css'
+
 import { SettlementCheck } from './SettlementCheck.tsx'
 import { useRouter } from 'next/navigation.js'
 import { useEffect, useState } from 'react'
@@ -251,20 +253,15 @@ export function IntegrationPanel({
       user={{ name: user.name, email: user.email }}
     >
       <section
-        className="os-card workbench-card integration-card"
+        className={styles.integration}
         data-testid="integration-page"
         data-state={selection ? 'ready' : 'empty'}
       >
-        <div className="head">
-          <div>
-            <p className="eyebrow">INTEGRATION · 本地合成联调</p>
-            <h1>本地合成联调入口</h1>
-            <p className="lede">
-              仅使用本机合成数据、本机模拟供应商与测试存储；不连接真实 COS、模型、付费任务或生产数据库。
-            </p>
-          </div>
-          <span className="gallery-auth-badge">本地合成 · {selection ? '已就绪' : '待准备'}</span>
-        </div>
+        <header>
+          <h1>本地合成联调入口</h1>
+          <span>{selection ? '已就绪' : '待准备'}</span>
+          <p>仅使用本机合成数据、测试存储和模拟供应商，不连接生产服务或付费任务。</p>
+        </header>
         {selection ? (
           <IntegrationBody
             key={JSON.stringify([user.id, scopeOf(selection)])}

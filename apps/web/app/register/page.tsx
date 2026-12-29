@@ -1,3 +1,4 @@
+import styles from './closed.module.css'
 import { AuthScreen } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { AUTH_BRAND } from '../../lib/shell-config.ts'
@@ -11,14 +12,14 @@ export default function RegisterPage() {
   return (
     <AuthScreen
       brand={AUTH_BRAND}
-      eyebrow="IDENTITY · 公开注册"
+      eyebrow="账号访问"
       title="公开注册已关闭"
-      lede="账号由管理员统一分配，请使用管理员提供的邮箱与初始密码登录后修改密码。"
+      lede="请联系管理员分配账号。使用分配的邮箱和初始密码登录后，请修改密码。"
       testId="register-closed"
     >
-      <p className="auth-links">
-        <a href="/login">前往登录</a>
-      </p>
+      <a className={`os-button os-button--primary ${styles.login}`} href="/login">
+        前往登录
+      </a>
     </AuthScreen>
   )
 }
