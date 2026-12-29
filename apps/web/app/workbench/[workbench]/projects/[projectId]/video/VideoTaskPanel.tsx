@@ -311,7 +311,7 @@ function TaskList({
         </svg>
         <strong>还没有生成任务</strong>
         <p className={styles.metaText}>
-          {canWrite ? '填写提示词并确认费用后，在这里查看进度和播放视频。' : '此浏览器暂无可查看的任务。'}
+          {canWrite ? '确认费用后，任务会显示在这里。' : '此浏览器暂无可查看的任务。'}
         </p>
       </div>
     )
@@ -362,7 +362,7 @@ export function VideoTaskPanel({
       <div className={styles.panelHead}>
         <div>
           <h2>任务与结果</h2>
-          <p className={styles.metaText}>任务记录保存在此浏览器，生成中会自动更新。</p>
+          <p className={styles.metaText}>此浏览器 · 生成中自动更新</p>
         </div>
         <span className={styles.badge} data-testid="video-task-count">
           {tasks.length} 个任务

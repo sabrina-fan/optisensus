@@ -7,29 +7,11 @@ import styles from './video.module.css'
 export function NoModelsPanel() {
   return (
     <section className={styles.panel} data-testid="video-model-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <h2>生成参数</h2>
-          <p className={styles.metaText}>这里只显示已授权的视频模型。</p>
-        </div>
-      </div>
+      <h2>视频生成模型</h2>
       <p className={styles.readonlyNote} data-testid="video-no-models">
         暂无可用的视频模型。请联系管理员检查模型授权和视频参数配置。
       </p>
     </section>
-  )
-}
-
-export function PanelHeader({ count }: { count: number }) {
-  return (
-    <div className={styles.panelHead}>
-      <div>
-        <h2>生成参数</h2>
-      </div>
-      <span className={styles.badge} data-testid="video-model-count">
-        {count} 个模型
-      </span>
-    </div>
   )
 }
 
@@ -62,7 +44,9 @@ export function ModelSelector({
 }) {
   return (
     <label className={styles.field}>
-      <span className={styles.fieldLabel}>视频生成模型</span>
+      <span className={styles.fieldLabel}>
+        视频生成模型 <small data-testid="video-model-count">{policies.length} 个模型</small>
+      </span>
       <select
         className={styles.select}
         data-testid="video-model-select"

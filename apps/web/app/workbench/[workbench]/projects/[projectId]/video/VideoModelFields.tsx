@@ -85,6 +85,7 @@ function LongTextField({ name, field, label, hint, value, disabled, onChange }: 
       <span className={styles.fieldLabel}>
         {label}
         {field.required ? <span className={styles.requiredMark}> *</span> : null}
+        <small>{hint}</small>
       </span>
       <textarea
         className={styles.textarea}
@@ -95,7 +96,6 @@ function LongTextField({ name, field, label, hint, value, disabled, onChange }: 
         placeholder={name === 'prompt' ? '描述画面主体、动作、镜头与光线…' : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
-      <span className={styles.fieldHint}>{hint}</span>
     </label>
   )
 }
@@ -344,13 +344,7 @@ export function ReferenceRows({
   onAssetChange: (id: string, assetId: string) => void
   onRemove: (id: string) => void
 }) {
-  if (draft.references.length === 0) {
-    return (
-      <p className={styles.metaText} data-testid="video-reference-empty">
-        可从项目素材中选择参考，角色由当前模型决定。
-      </p>
-    )
-  }
+  if (!draft.references.length) return null
   return (
     <ul className={styles.referenceList} data-testid="video-references">
       {draft.references.map((reference, index) => (
