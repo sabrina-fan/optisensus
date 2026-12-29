@@ -1,0 +1,34 @@
+.form {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin-top: 12px;
+}
+.form label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 145px;
+  min-width: 0;
+  font-size: 14px;
+}
+.form :is(input, select) {
+  padding: 8px 10px;
+  min-width: 0;
+  width: 100%;
+  height: var(--os-control-height);
+  border-radius: var(--os-radius-sm);
+  border: 1px solid var(--os-color-border-strong);
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  font: inherit;
+}
+.form input::placeholder {
+  color: var(--os-color-text-subtle);
+}
+.form input[readonly] {
+  background: var(--os-color-surface-muted);
+  border-color: var(--os-color-border);
+}

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import {
   bases,
   inputs,
@@ -6,10 +6,11 @@ import {
   type PriceHistory,
   type PriceVersion,
 } from '../../../lib/model-settings-prices.ts'
-import styles from './prices.module.css'
+import styles from './Versions.module.css'
 
 type VersionActions = {
   history: PriceHistory
+  busy: boolean
   edit: (row: PriceVersion, enabled: boolean, button: HTMLButtonElement) => void
 }
 
@@ -34,7 +35,7 @@ function VersionCell({ column, children }: { column: number; children: ReactNode
   )
 }
 
-function VersionRow({ row, history, edit }: VersionActions & { row: PriceVersion }) {
+function VersionRow({ row, history, edit, busy }: VersionActions & { row: PriceVersion }) {
   return (
     <tr>
       <VersionCell column={0}>
@@ -71,11 +72,15 @@ function VersionRow({ row, history, edit }: VersionActions & { row: PriceVersion
       <td>
         {row.priceSource === 'admin' && row.channel === history.channel && row.modelId === history.modelId ? (
           <div>
-            <button type="button" onClick={(event) => edit(row, true, event.currentTarget)}>
+            <button type="button" disabled={busy} onClick={(event) => edit(row, true, event.currentTarget)}>
               更新
             </button>
             {row.enabled && (
-              <button type="button" onClick={(event) => edit(row, false, event.currentTarget)}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={(event) => edit(row, false, event.currentTarget)}
+              >
                 停用
               </button>
             )}
@@ -87,16 +92,24 @@ function VersionRow({ row, history, edit }: VersionActions & { row: PriceVersion
     </tr>
   )
 }
+
 export function Versions({
   history,
+  busy,
   edit,
   jump,
-}: VersionActions & { jump: (button: HTMLButtonElement) => void }) {
+  headingRef,
+}: VersionActions & {
+  jump: (button: HTMLButtonElement) => void
+  headingRef: RefObject<HTMLHeadingElement | null>
+}) {
   return (
-    <section>
+    <section aria-busy={busy || undefined}>
       <div className={styles.listHead}>
-        <h2>价格版本 · {history.prices.length}</h2>
-        <button className={styles.jump} type="button" onClick={(e) => jump(e.currentTarget)}>
+        <h2 ref={headingRef} tabIndex={-1}>
+          价格版本 · {history.prices.length}
+        </h2>
+        <button className={styles.jump} disabled={busy} type="button" onClick={(e) => jump(e.currentTarget)}>
           前往估价表单
         </button>
       </div>
@@ -117,7 +130,7 @@ export function Versions({
             </thead>
             <tbody>
               {history.prices.map((row) => (
-                <VersionRow key={row.priceVersion} row={row} history={history} edit={edit} />
+                <VersionRow key={row.priceVersion} row={row} history={history} busy={busy} edit={edit} />
               ))}
             </tbody>
           </table>

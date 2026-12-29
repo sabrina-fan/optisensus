@@ -1,49 +1,6 @@
-main.main {
-  max-width: 1496px;
-  justify-content: flex-start;
-}
-.main .prices {
-  width: 100%;
-  margin-block: 0;
-}
-.toolbar {
-  display: grid;
-  gap: 16px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--os-color-border);
-}
-.history,
-.editor {
-  container-type: inline-size;
+.history {
+  container: price-versions / inline-size;
   min-width: 0;
-}
-.editor {
-  padding: 5px;
-}
-
-.prices .query {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  margin-top: 0;
-  max-width: 48rem;
-}
-.prices .fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
-}
-.date {
-  grid-column: 1 / -1;
-}
-.actions {
-  grid-column: 1/-1;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.actions p {
-  margin: 0;
 }
 .history table {
   width: 100%;
@@ -86,15 +43,20 @@ main.main {
   font: inherit;
   font-weight: 600;
 }
-.history button:hover,
-.jump:hover {
+.history button:hover:not(:disabled),
+.jump:hover:not(:disabled) {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.history button:disabled,
+.jump:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
 }
 .column {
   display: none;
 }
-@container (max-width: 780px) {
+@container price-versions (max-width: 780px) {
   .history :is(table, caption, tbody) {
     display: block;
   }
@@ -126,30 +88,17 @@ main.main {
     margin-bottom: 2px;
   }
 }
-@container (max-width: 680px) {
-  .prices .fields {
-    gap: 12px;
-  }
+@container price-versions (max-width: 680px) {
   .history tr {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 }
-@container (min-width: 650px) {
-  .prices .fields {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .date {
-    grid-column: span 2;
-  }
-}
-@container (max-width: 300px) {
-  .prices .fields,
+@container price-versions (max-width: 300px) {
   .history tr {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
 .listHead {
   display: flex;
   flex-wrap: wrap;

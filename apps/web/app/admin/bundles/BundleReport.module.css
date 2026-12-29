@@ -1,0 +1,32 @@
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+.table :is(th, td) {
+  padding: 10px 6px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--os-color-border);
+}
+.table th {
+  color: var(--os-color-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--os-color-surface-muted);
+}
+.table th:nth-child(2) {
+  width: 6em;
+}
+.table th:last-child {
+  width: 30%;
+}
+.table td:first-child {
+  font: 13px/1.65 var(--os-font-mono);
+}
+@container workspace (max-width: 580px) {
+  .table th:last-child {
+    width: 26%;
+  }
+}

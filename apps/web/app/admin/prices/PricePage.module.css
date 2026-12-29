@@ -1,0 +1,67 @@
+main.main {
+  max-width: 1496px;
+  justify-content: flex-start;
+}
+.main .page {
+  width: 100%;
+  margin-inline: auto;
+  margin-block: 0;
+  --workspace-frame-gap: 12px;
+  color: var(--os-color-text);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  accent-color: var(--os-color-accent);
+}
+.page :where(h1, h2, h3, p) {
+  margin: 0;
+}
+.page h1 {
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.25;
+}
+.page h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+.page :where(p) {
+  color: var(--os-color-text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  margin-top: 6px;
+}
+.page a {
+  color: var(--os-color-accent);
+  text-underline-offset: 3px;
+  font-size: 14px;
+}
+.page :focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 3px;
+}
+.page [role='alert'] {
+  color: var(--os-color-danger);
+}
+.page [role='status'] {
+  color: var(--os-color-success);
+}
+.toolbar {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--os-color-border);
+}
+.toolbar header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.toolbar .query {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 0;
+  max-width: 48rem;
+}
