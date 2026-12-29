@@ -1,10 +1,9 @@
 .looks {
-  grid-area: looks;
   display: grid;
   gap: 6px;
-  padding: 10px 14px 12px;
+  padding: 0 0 14px;
   border: 0;
-  border-top: 1px solid var(--os-color-border);
+
   border-radius: 0;
   background: transparent;
 }
@@ -54,7 +53,6 @@
 }
 @container (max-width: 710px) {
   .looks {
-    grid-area: looks;
     margin-top: 0;
     padding: 10px 12px;
     border: 0;

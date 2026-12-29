@@ -111,6 +111,8 @@ function TaskPanelHeader({
   busy,
   onNew,
   tasks,
+  projectNavigation,
+  activeTaskId,
   moreOpen,
   onToggleMore,
   moreButton,
@@ -151,7 +153,7 @@ function TaskPanelHeader({
         aria-controls="jm-rail-more"
         onClick={onToggleMore}
       >
-        {moreOpen ? '收起' : '更多'}
+        {moreOpen ? '收起' : projectNavigation && activeTaskId ? '切换任务与更多' : '更多'}
       </button>
       <div className={studio.count}>
         全部任务 <span>{tasks.length}</span>

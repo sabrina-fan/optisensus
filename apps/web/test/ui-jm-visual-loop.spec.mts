@@ -153,6 +153,10 @@ function verifyFrame(m: ReturnType<typeof measureEditor>, state: string, width: 
 
 async function capture(page: Page, state: string) {
   const metrics = []
+  if (['export-2', 'long'].includes(state)) {
+    await expect(page.getByTestId('jm-cost-summary')).toContainText('预计')
+    if (phase === 'after') await expect(page.getByText('本段暂无视频')).toBeVisible()
+  }
   for (const width of [390, 820, 1440]) {
     const height = width === 390 ? 844 : 900
     await page.setViewportSize({ width, height })
@@ -286,6 +290,12 @@ test('口播 2 段 · 同任务同状态前后留图', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^预览第 2 段/u })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('jm-preview-line')).toHaveText(raw.segments[1]!.text)
   await capture(page, 'export-2')
+  if (phase === 'after') {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: '试看本段' }).press('Enter')
+    await expect(page.getByRole('button', { name: '查看人物参考' })).toBeVisible()
+    await capture(page, 'expanded')
+  }
 })
 
 test('长稿第 7 段、同名侧栏、草稿恢复、保存重开与费用零额外派单', async ({ page }) => {

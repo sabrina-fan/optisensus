@@ -1,3 +1,4 @@
+import { createTourWithOutfits } from './support/jm-008-reference-web-common.mts'
 import { test, expect } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { loginNarration } from './support/jm-001-narration-web-flow.mts'
@@ -91,5 +92,24 @@ test('切项目保护未保存稿，取消保留，确认离开后按项目隔�
   await expect(page.getByTestId('narration-task-script')).toHaveValue('')
   await page.getByRole('combobox', { name: '当前项目' }).selectOption(s.projectId)
   await expect(page.getByTestId('narration-task-script')).toHaveValue('新稿只在主项目')
+  expect(submitOperationCount(s)).toBe(0)
+})
+
+test('带看切段显示对应区域与机位，切换不写入', async ({ page }) => {
+  await createTourWithOutfits(page)
+  const preview = page.getByRole('region', { name: '分镜预览' })
+  const writes: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET') writes.push(new URL(r.url()).pathname)
+  })
+  for (const index of [1, 2, 0]) {
+    await page.getByLabel('当前分镜').selectOption(String(index))
+    for (const field of ['area', 'camera']) {
+      const option = page.getByTestId('tour-plan-' + field + '-' + index).locator('option:checked')
+      await expect(preview).toContainText(await option.innerText())
+    }
+    await expect(preview.getByRole('button', { name: '第 ' + (index + 1) + ' 段回执与重做' })).toBeVisible()
+  }
+  expect(writes).toEqual([])
   expect(submitOperationCount(s)).toBe(0)
 })

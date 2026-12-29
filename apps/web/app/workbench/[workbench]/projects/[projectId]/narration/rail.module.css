@@ -28,7 +28,7 @@
   justify-content: space-between;
   padding: 0 6px;
   font: 600 12px var(--os-font-mono);
-  color: #ceb695;
+  color: var(--os-color-text-muted);
   letter-spacing: 0.08em;
 }
 .title h1 {
@@ -46,27 +46,27 @@
   padding: 4px 8px;
   border: 0;
   border-radius: 9px;
-  color: #261809;
-  background: #ebba77;
+  color: var(--os-color-accent-soft-text);
+  background: var(--os-color-accent-soft);
   font-weight: 650;
   font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
 }
 .create:hover {
-  background: #facd90;
+  background: var(--os-color-border);
 }
 .create + .create {
-  background: #493626;
-  color: #ffdaa6;
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
 }
 .create + .create:hover {
-  background: #5c442f;
+  background: var(--os-color-border);
 }
 .count span {
   padding: 3px 7px;
   border-radius: 999px;
-  background: #fff1c916;
+  background: var(--os-color-surface);
 }
 .scroll {
   flex: 1 1 auto;
@@ -106,20 +106,20 @@
 .code {
   margin-inline-start: 3px;
   font: 10.5px/1.5 var(--os-font-mono);
-  color: #e1c398;
+  color: inherit;
   white-space: nowrap;
 }
 .item[aria-current] {
-  border-color: #ebba77;
-  background: #403224;
-  color: #f7d4a2;
+  box-shadow: inset 3px 0 var(--os-color-accent);
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
   font-weight: 600;
 }
 .item:hover,
 .tools > a:hover,
 .tools > button:hover,
 .remove:hover {
-  background: #ffffff20;
+  background: var(--os-color-border);
 }
 .info {
   overflow-wrap: anywhere;
@@ -143,7 +143,7 @@
   right: 0;
   border: 0;
   background: none;
-  color: #d4bfa3;
+  color: var(--os-color-text-muted);
   font-size: 17px;
   cursor: pointer;
   border-radius: 6px;
@@ -162,7 +162,7 @@
   display: flex;
   align-items: center;
   justify-content: start;
-  color: #ddc9ac;
+  color: var(--os-color-text);
   font: 500 12px/1.5 var(--os-font-sans);
   padding: 7px;
   background: none;
@@ -173,7 +173,7 @@
   cursor: pointer;
 }
 .empty {
-  color: #cfbda4;
+  color: var(--os-color-text-muted);
   font-size: 12px;
   line-height: 1.7;
   margin: 0 6px;
@@ -195,7 +195,7 @@
   clip-path: inset(50%);
 }
 .sidebar :is(button, a):focus-visible {
-  outline-color: #ffd494;
+  outline-color: var(--os-color-focus);
 }
 .sidebar button:disabled {
   opacity: 0.6;
@@ -209,7 +209,7 @@
   background: none;
   border: none;
   padding: 0 6px;
-  color: #ddc9ac;
+  color: var(--os-color-text);
   font-size: 12px;
 }
 
@@ -286,14 +286,14 @@
     border: 1px solid color-mix(in srgb, var(--jm-light) 28%, transparent);
     border-radius: 8px;
     background: transparent;
-    color: #f4dfc2;
+    color: var(--os-color-text);
     font: 600 11px/1.2 var(--os-font-sans);
     white-space: nowrap;
     cursor: pointer;
   }
   .moreToggle[aria-expanded='true'] {
-    background: #403224;
-    color: #f7d4a2;
+    background: var(--os-color-accent-soft);
+    color: var(--os-color-accent-soft-text);
   }
   .scroll {
     grid-column: 1/-1;
@@ -436,5 +436,15 @@
   .tools > button {
     padding-inline: 6px;
     font-size: 10.5px;
+  }
+}
+
+@container workspace (max-width:940px) {
+  .sidebar[data-more='closed']:has(.projectRail):has(.item[aria-current])
+    :is(.scroll, .creation, [data-jm-new-project]) {
+    display: none;
+  }
+  .sidebar[data-more='closed']:has(.projectRail):has(.item[aria-current]) .moreToggle {
+    grid-column: 2/-1;
   }
 }

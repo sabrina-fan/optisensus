@@ -237,17 +237,27 @@ function EditorFieldsTail(props: EditorFieldsProps) {
   )
 }
 
+function referenceLibrary({ currentTask, libraries, canWrite, references }: NarrationEditorProps) {
+  if (!canWrite || references.locked) return undefined
+  const person = currentTask?.media.person
+  return libraries.find(
+    (item) =>
+      item.ready &&
+      item.id === person?.sourceLibraryId &&
+      item.assetRevision === person.sourceLibraryRevision &&
+      item.media.person?.sha256 === person.sha256,
+  )?.id
+}
 function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
-  const { form, currentTask, libraries } = props
-  const selectedLibrary = libraries.find((item) => item.id === form.libraryId)
-  const fields = { form, disabled, onFieldChange: props.onFieldChange, kindLocked: currentTask !== null }
+  const { form, currentTask } = props
   const planned = form.script === currentTask?.script && props.segmentDrafts.length > 0
+  const fields = { form, disabled, onFieldChange: props.onFieldChange, kindLocked: currentTask !== null }
   return (
     <div
       className={studio.desk}
+      data-planned={planned}
       data-new={!currentTask}
       data-empty={!currentTask && !form.script.trim()}
-      data-planned={String(planned)}
     >
       <div className={studio.column}>
         <ModeFields {...fields} />
@@ -257,7 +267,9 @@ function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled
         key={currentTask?.id ?? 'new'}
         tour={form.kind === 'tour'}
         script={form.script}
-        savedScript={currentTask?.script}
+        planned={planned}
+        person={referenceLibrary(props)}
+        scenes={props.tour.detail?.task_id === currentTask?.id ? props.tour.detail?.segments : undefined}
         drafts={props.segmentDrafts}
         disabled={disabled}
         onChange={props.onSegmentFieldChange}
@@ -265,28 +277,50 @@ function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled
         speed={Number(form.speed)}
       >
         <RunPanel props={props} disabled={disabled} />
-        <StudioLooks
-          workspaceId={props.workspaceId}
-          projectId={props.projectId}
-          tour={form.kind === 'tour'}
-        />
       </StoryboardPreview>
-      <section className={studio.cast} id="jm-cast">
-        <LibraryFields
-          canWrite={props.canWrite}
-          libraries={libraries}
-          form={form}
-          currentTask={props.currentTask}
-          selectedLibrary={selectedLibrary}
-          disabled={disabled || props.references.locked}
-          onFieldChange={props.onFieldChange}
-          onApplyLibrary={props.onApplyLibrary}
-        />
-      </section>
+      <MediaSettings props={props} disabled={disabled} planned={planned} />
     </div>
   )
 }
 
+function MediaSettings({
+  props,
+  disabled,
+  planned,
+}: {
+  props: NarrationEditorProps
+  disabled: boolean
+  planned: boolean
+}) {
+  const { form, currentTask, libraries } = props
+  const selectedLibrary = libraries.find((item) => item.id === form.libraryId)
+  const applied = currentTask?.media.person && currentTask.media.voice && planned
+  return (
+    <details
+      className={studio.cast}
+      id="jm-cast"
+      open={!applied}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.open) return
+        event.currentTarget.open = false
+        event.currentTarget.querySelector('summary')?.focus()
+      }}
+    >
+      <summary>人物、音色与画面设置</summary>
+      <StudioLooks workspaceId={props.workspaceId} projectId={props.projectId} tour={form.kind === 'tour'} />
+      <LibraryFields
+        canWrite={props.canWrite}
+        libraries={libraries}
+        form={form}
+        currentTask={props.currentTask}
+        selectedLibrary={selectedLibrary}
+        disabled={disabled || props.references.locked}
+        onFieldChange={props.onFieldChange}
+        onApplyLibrary={props.onApplyLibrary}
+      />
+    </details>
+  )
+}
 function EditorFields(props: EditorFieldsProps) {
   const { form, currentTask, disabled } = props
   return (
