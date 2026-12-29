@@ -19,8 +19,11 @@ import type {
   JmTaskPrompts,
   NarrationNotice,
 } from '../../../../../../lib/narration-types.ts'
+import { runAuthoringTask, type AuthoringLease, type AuthoringScope } from './authoring-scope.ts'
+import { useLatestRequest } from './use-latest-request.ts'
 
 export type PromptsOptions = {
+  authoring: AuthoringScope
   workspaceId: string
   projectId: string
   canWrite: boolean
@@ -74,20 +77,43 @@ type ActionRunner = {
   applyPrompts: (data: JmTaskPrompts) => Promise<void>
 }
 
-async function runAction(options: PromptsOptions, work: () => Promise<NarrationNotice>): Promise<void> {
-  options.setNotice(null)
-  options.setBusy(true)
-  try {
-    options.setNotice(await work())
-  } catch (error: unknown) {
-    options.setNotice({ tone: 'error', text: errorMessageOf(error) })
-  } finally {
-    options.setBusy(false)
-  }
+type PromptsActionResult = {
+  task: JmTask
+  prompts: JmTaskPrompts
+  notice: NarrationNotice
+}
+
+async function runAction(
+  runner: ActionRunner,
+  key: string,
+  work: (lease: AuthoringLease) => Promise<PromptsActionResult>,
+): Promise<void> {
+  const { options } = runner
+  await runAuthoringTask({
+    scope: options.authoring,
+    key: `prompts:${key}`,
+    exclusive: true,
+    start: () => {
+      options.setNotice(null)
+      options.setBusy(true)
+    },
+    work,
+    success: async (result, lease) => {
+      options.setCurrentTask(result.task)
+      await runner.applyPrompts(result.prompts)
+      if (!options.authoring.isActive(lease)) return
+      options.onPersisted?.(result.task)
+      await options.reloadTasks().catch(() => undefined)
+      if (!options.authoring.isActive(lease)) return
+      options.setNotice(result.notice)
+    },
+    failure: (error) => options.setNotice({ tone: 'error', text: errorMessageOf(error) }),
+    finish: () => options.setBusy(false),
+  })
 }
 
 async function executeSavePrompts(
-  runner: ActionRunner,
+  options: PromptsOptions,
   input: {
     task: JmTask
     shootingMode: JmShootingMode
@@ -95,72 +121,93 @@ async function executeSavePrompts(
     edits: { index: number; text: string }[]
     message: string
   },
-): Promise<NarrationNotice> {
-  const { workspaceId, projectId, setCurrentTask, reloadTasks } = runner.options
+): Promise<PromptsActionResult> {
+  const { workspaceId, projectId } = options
   const data = await saveNarrationPrompts(workspaceId, projectId, input.task.id, {
     expectedVersion: input.task.version,
     shooting_mode: input.shootingMode,
     wardrobe: input.wardrobe,
     edits: input.edits,
   })
-  setCurrentTask(data.task)
-  await runner.applyPrompts(data)
-  runner.options.onPersisted?.(data.task)
-  await reloadTasks().catch(() => undefined)
-  return { tone: 'ok', text: `${input.message}（v${data.task.version}）` }
+  return {
+    task: data.task,
+    prompts: data,
+    notice: { tone: 'ok', text: `${input.message}（v${data.task.version}）` },
+  }
 }
 
 async function executeUploadFirstSegment(
-  runner: ActionRunner,
+  options: PromptsOptions,
   task: JmTask,
   file: File,
-): Promise<NarrationNotice> {
-  const { workspaceId, projectId, setCurrentTask, reloadTasks } = runner.options
+  lease: AuthoringLease,
+): Promise<PromptsActionResult> {
+  const { workspaceId, projectId } = options
   const contentType = file.type.length > 0 ? file.type : 'video/mp4'
   const ticket = await createFirstSegmentUpload(workspaceId, projectId, task.id, {
     fileName: file.name,
     contentType,
     byteSize: file.size,
   })
+  if (!options.authoring.isActive(lease)) throw new Error('任务已切换')
   if (!ticket.uploadGrant) throw new Error('上传凭证缺失')
   await uploadParts(file, { ...ticket, uploadGrant: ticket.uploadGrant })
+  if (!options.authoring.isActive(lease)) throw new Error('任务已切换')
   const completed = await completeFirstSegmentUpload(workspaceId, projectId, task.id, {
     expectedVersion: task.version,
     uploadId: ticket.uploadId,
     sha256: await sha256OfBlob(file),
   })
-  setCurrentTask(completed.task)
-  await reloadTasks().catch(() => undefined)
-  await runner.applyPrompts(await fetchNarrationPrompts(workspaceId, projectId, completed.task.id))
-  runner.options.onPersisted?.(completed.task)
+  if (!options.authoring.isActive(lease)) throw new Error('任务已切换')
+  const prompts = await fetchNarrationPrompts(workspaceId, projectId, completed.task.id)
   const text = completed.cache_invalidated
     ? `已更换首段视频，旧尾帧缓存已失效（v${completed.task.version}）`
     : `已绑定首段视频（v${completed.task.version}）`
-  return { tone: 'ok', text }
+  return { task: completed.task, prompts, notice: { tone: 'ok', text } }
 }
 
-async function executeExtractTailFrame(runner: ActionRunner, task: JmTask): Promise<NarrationNotice> {
-  const { workspaceId, projectId, setCurrentTask, reloadTasks } = runner.options
+async function executeExtractTailFrame(
+  options: PromptsOptions,
+  task: JmTask,
+  lease: AuthoringLease,
+): Promise<PromptsActionResult> {
+  const { workspaceId, projectId } = options
   const result = await extractNarrationTailFrame(workspaceId, projectId, task.id, task.version)
-  setCurrentTask(result.task)
-  await reloadTasks().catch(() => undefined)
-  await runner.applyPrompts(await fetchNarrationPrompts(workspaceId, projectId, result.task.id))
-  runner.options.onPersisted?.(result.task)
+  if (!options.authoring.isActive(lease)) throw new Error('任务已切换')
+  const prompts = await fetchNarrationPrompts(workspaceId, projectId, result.task.id)
   return {
-    tone: 'ok',
-    text: result.cache_hit ? '已命中同尺寸 PNG 尾帧缓存' : `已提取同尺寸 PNG 尾帧（v${result.task.version}）`,
+    task: result.task,
+    prompts,
+    notice: {
+      tone: 'ok',
+      text: result.cache_hit
+        ? '已命中同尺寸 PNG 尾帧缓存'
+        : `已提取同尺寸 PNG 尾帧（v${result.task.version}）`,
+    },
   }
 }
 
 function usePromptsPreview(workspaceId: string, projectId: string) {
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [previewUrl, setPreviewUrlState] = useState<string | null>(null)
+  const requests = useLatestRequest()
+  const setPreviewUrl = useCallback(
+    (url: string | null) => {
+      requests.invalidate()
+      setPreviewUrlState(url)
+    },
+    [requests],
+  )
   const syncPreview = useCallback(
     async (taskId: string, cacheReady: boolean) => {
-      if (!cacheReady) return setPreviewUrl(null)
+      const ticket = requests.begin()
+      if (!cacheReady) {
+        if (requests.isCurrent(ticket)) setPreviewUrlState(null)
+        return
+      }
       const grant = await fetchTailFrameReadGrant(workspaceId, projectId, taskId).catch(() => null)
-      setPreviewUrl(grant?.url ?? null)
+      if (requests.isCurrent(ticket)) setPreviewUrlState(grant?.url ?? null)
     },
-    [projectId, workspaceId],
+    [projectId, requests, workspaceId],
   )
   return { previewUrl, setPreviewUrl, syncPreview }
 }
@@ -250,24 +297,30 @@ function usePromptRequest(
   const taskVersion = currentTask?.version
   const [attempt, retry] = useState(0)
   const [failure, setFailure] = useState<{ id: string; version: number; message: string } | null>(null)
+  const requests = useLatestRequest()
   useEffect(() => {
     setFailure(null)
-    if (!taskId || taskVersion === undefined) return clear()
-    let cancelled = false
+    if (!taskId || taskVersion === undefined) {
+      requests.invalidate()
+      return clear()
+    }
+    const ticket = requests.begin()
     void fetchNarrationPrompts(workspaceId, projectId, taskId)
       .then((data) => {
-        if (cancelled) return
+        if (!requests.isCurrent(ticket)) return
         if (data.task.id !== taskId || data.task.version !== taskVersion)
           throw new Error('任务版本已变化，请重新打开原任务。')
         return applyPrompts(data)
       })
       .catch((error: unknown) => {
-        if (!cancelled) setFailure({ id: taskId, version: taskVersion, message: errorMessageOf(error) })
+        if (requests.isCurrent(ticket)) {
+          setFailure({ id: taskId, version: taskVersion, message: errorMessageOf(error) })
+        }
       })
     return () => {
-      cancelled = true
+      requests.invalidate()
     }
-  }, [applyPrompts, clear, projectId, taskId, taskVersion, workspaceId, attempt])
+  }, [applyPrompts, clear, projectId, requests, taskId, taskVersion, workspaceId, attempt])
   return {
     promptLoadError:
       failure && failure.id === taskId && failure.version === taskVersion ? failure.message : null,
@@ -297,8 +350,8 @@ export function useNarrationPrompts(options: PromptsOptions): NarrationPromptsSt
   const runner: ActionRunner = { options, applyPrompts }
   const saveWithEdits = (edits: { index: number; text: string }[], message: string) => {
     if (!canWrite || !currentTask || !prompts) return
-    void runAction(options, () =>
-      executeSavePrompts(runner, { task: currentTask, shootingMode, wardrobe, edits, message }),
+    void runAction(runner, 'save', () =>
+      executeSavePrompts(options, { task: currentTask, shootingMode, wardrobe, edits, message }),
     )
   }
 
@@ -319,10 +372,15 @@ export function useNarrationPrompts(options: PromptsOptions): NarrationPromptsSt
     },
     uploadFirstSegment: (file) => {
       if (canWrite && currentTask)
-        void runAction(options, () => executeUploadFirstSegment(runner, currentTask, file))
+        void runAction(runner, 'upload', (lease) =>
+          executeUploadFirstSegment(options, currentTask, file, lease),
+        )
     },
     extractTailFrame: () => {
-      if (canWrite && currentTask) void runAction(options, () => executeExtractTailFrame(runner, currentTask))
+      if (canWrite && currentTask)
+        void runAction(runner, 'extract-tail', (lease) =>
+          executeExtractTailFrame(options, currentTask, lease),
+        )
     },
     refreshPrompts,
   }

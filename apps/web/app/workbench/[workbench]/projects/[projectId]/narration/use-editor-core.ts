@@ -1,5 +1,7 @@
 import { useSearchParams } from 'next/navigation.js'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { AuthoringScope, AuthoringTarget } from './authoring-scope.ts'
+import { useAuthoringScope } from './use-authoring-scope.ts'
 import { emptyNarrationForm, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
@@ -22,6 +24,7 @@ export type NarrationEditorOptions = {
 
 export type EditorContext = EditorCoreState & NarrationEditorOptions & { cny: boolean }
 export type EditorCoreState = {
+  authoring: AuthoringScope
   form: NarrationForm
   setForm: (update: NarrationForm | ((previous: NarrationForm) => NarrationForm)) => void
   currentTask: JmTask | null
@@ -35,13 +38,38 @@ export type EditorCoreState = {
   draft: NarrationDraftController
 }
 
-export function useEditorCore(options: NarrationEditorOptions): EditorCoreState {
-  const query = useSearchParams()
-  const kind = !query.get('taskId') && query.get('kind') === 'tour' ? 'tour' : 'narration'
+function editorKindOf(query: { get(name: string): string | null }): NarrationForm['kind'] {
+  const taskId = query.get('taskId')
+  const kind = query.get('kind')
+  return !taskId && kind === 'tour' ? 'tour' : 'narration'
+}
+
+function useEditorLocalState(kind: NarrationForm['kind']) {
   const [form, setForm] = useState<NarrationForm>(() => ({ ...emptyNarrationForm(), kind }))
   const [currentTask, setCurrentTask] = useState<JmTask | null>(null)
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  useEffect(() => {
+    setBusy(false)
+  }, [currentTask?.id, currentTask?.round_key])
+  return { form, setForm, currentTask, setCurrentTask, busy, setBusy, formError, setFormError }
+}
+
+function editorAuthoringTarget(options: NarrationEditorOptions, currentTask: JmTask | null): AuthoringTarget {
+  return {
+    actor: options.actor,
+    workspaceId: options.workspaceId,
+    projectId: options.projectId,
+    taskId: currentTask?.id ?? null,
+    taskVersion: currentTask?.version ?? 0,
+    roundKey: currentTask?.round_key ?? null,
+  }
+}
+
+export function useEditorCore(options: NarrationEditorOptions): EditorCoreState {
+  const query = useSearchParams()
+  const local = useEditorLocalState(editorKindOf(query))
+  const authoring = useAuthoringScope(editorAuthoringTarget(options, local.currentTask))
   const draftRef = useRef<NarrationDraftController | null>(null)
   const onPersisted = (task: JmTask): void => {
     const activeDraft = draftRef.current
@@ -49,17 +77,19 @@ export function useEditorCore(options: NarrationEditorOptions): EditorCoreState 
   }
   const segmentation = useNarrationSegmentation({
     ...options,
-    currentTask,
-    setBusy,
-    setForm,
-    setCurrentTask,
+    authoring,
+    currentTask: local.currentTask,
+    setBusy: local.setBusy,
+    setForm: local.setForm,
+    setCurrentTask: local.setCurrentTask,
     onPersisted,
   })
   const promptsState = useNarrationPrompts({
     ...options,
-    currentTask,
-    setCurrentTask,
-    setBusy,
+    authoring,
+    currentTask: local.currentTask,
+    setCurrentTask: local.setCurrentTask,
+    setBusy: local.setBusy,
     onPersisted,
   })
   const draft = useNarrationDraft({
@@ -68,27 +98,21 @@ export function useEditorCore(options: NarrationEditorOptions): EditorCoreState 
     projectId: options.projectId,
     models: options.models,
     canWrite: options.canWrite,
-    currentTask,
-    form,
+    currentTask: local.currentTask,
+    form: local.form,
     segmentDrafts: segmentation.segmentDrafts,
     promptsState,
     segmentation: { applyDraft: segmentation.applyDraft },
-    setCurrentTask,
-    setForm,
-    setBusy,
-    setFormError,
+    setCurrentTask: local.setCurrentTask,
+    setForm: local.setForm,
+    setBusy: local.setBusy,
+    setFormError: local.setFormError,
     setNotice: options.setNotice,
   })
   draftRef.current = draft
   return {
-    form,
-    setForm,
-    currentTask,
-    setCurrentTask,
-    busy,
-    setBusy,
-    formError,
-    setFormError,
+    authoring,
+    ...local,
     segmentation,
     promptsState,
     draft,

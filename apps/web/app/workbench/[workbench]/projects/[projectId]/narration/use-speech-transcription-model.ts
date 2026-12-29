@@ -12,6 +12,7 @@ import {
 } from '../../../../../../lib/jm-transcription-form.ts'
 import type { JmTranscribePayload } from '../../../../../../lib/jm-transcription-types.ts'
 import { buildTranscribePayload } from '../../../../../../lib/jm-transcription-form.ts'
+import { useLatestRequest } from './use-latest-request.ts'
 
 export type SpeechTranscriptionModelState = {
   profiles: ModelCapability[]
@@ -45,30 +46,31 @@ function useSpeechProfiles(workspaceId: string) {
   const [error, setError] = useState<string | null>(null)
   const [selectedKey, setSelectedKey] = useState('')
   const [parameterValues, setParameterValues] = useState<Record<string, string | boolean>>({})
+  const requests = useLatestRequest()
 
   useEffect(() => {
-    let active = true
+    const ticket = requests.begin()
     setLoading(true)
     setError(null)
     fetchModelCapabilities(modelSettingsBase(workspaceId, 'jm'), 'speech.transcribe')
       .then((loaded) => {
-        if (!active) return
+        if (!requests.isCurrent(ticket)) return
         setProfiles(loaded)
         const first = chooseFirst(loaded)
         setSelectedKey(first?.profileKey ?? '')
         setParameterValues(valuesFor(first))
       })
       .catch((cause: unknown) => {
-        if (!active) return
+        if (!requests.isCurrent(ticket)) return
         setError(cause instanceof Error ? cause.message : '语音模型能力加载失败')
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (requests.isCurrent(ticket)) setLoading(false)
       })
     return () => {
-      active = false
+      requests.invalidate()
     }
-  }, [workspaceId])
+  }, [workspaceId, requests])
 
   const selectProfile = (key: string): void => {
     setSelectedKey(key)

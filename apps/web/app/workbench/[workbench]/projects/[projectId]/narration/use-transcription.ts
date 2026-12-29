@@ -20,6 +20,7 @@ export function useTranscription(input: {
   workspaceId: string
   projectId: string
   currentTaskId: string
+  roundKey?: string | null
   script: string
   canWrite: boolean
   onScriptChange: (value: string) => void
@@ -46,6 +47,7 @@ export function useTranscription(input: {
     workspaceId: input.workspaceId,
     projectId: input.projectId,
     taskId: input.currentTaskId,
+    roundKey: input.roundKey ?? null,
     canWrite: input.canWrite,
     model,
     applyTranscription: state.applyTranscription,
@@ -55,6 +57,7 @@ export function useTranscription(input: {
     workspaceId: input.workspaceId,
     projectId: input.projectId,
     taskId: input.currentTaskId,
+    roundKey: input.roundKey ?? null,
     canWrite: input.canWrite,
     script: input.script,
     onScriptChange: input.onScriptChange,

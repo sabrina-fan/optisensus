@@ -6,6 +6,7 @@ import { fetchNarrationRounds } from '../../../../../../lib/narration-round-clie
 import type { JmRoundHistory } from '../../../../../../lib/narration-round-types.ts'
 import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
 import { useTaskRoundActions } from './task-round-actions.ts'
+import { useLatestRequest } from './use-latest-request.ts'
 import { RestartConfirm, RoundHistoryCard, RoundPanelActions } from './TaskRoundParts.tsx'
 import styles from './narration.module.css'
 
@@ -30,30 +31,32 @@ function useRoundHistory(
   const [loaded, setLoaded] = useState(false)
   const taskId = currentTask?.id ?? null
   const roundKey = currentTask?.round_key ?? ''
+  const requests = useLatestRequest()
   useEffect(() => {
     if (!taskId) {
+      requests.invalidate()
       setRounds([])
       setLoaded(false)
       return
     }
-    let cancelled = false
+    const ticket = requests.begin()
     setLoaded(false)
     void fetchNarrationRounds(workspaceId, projectId, taskId)
       .then((view) => {
-        if (cancelled) return
+        if (!requests.isCurrent(ticket)) return
         setRounds(view.rounds)
         setLoaded(true)
       })
       .catch((error: unknown) => {
-        if (cancelled) return
+        if (!requests.isCurrent(ticket)) return
         setRounds([])
         setLoaded(true)
         setNotice({ tone: 'error', text: errorMessageOf(error) })
       })
     return () => {
-      cancelled = true
+      requests.invalidate()
     }
-  }, [projectId, roundKey, setNotice, taskId, workspaceId])
+  }, [projectId, requests, roundKey, setNotice, taskId, workspaceId])
   return { rounds, loaded, setRounds }
 }
 

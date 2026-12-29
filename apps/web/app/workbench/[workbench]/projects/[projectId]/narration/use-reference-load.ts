@@ -5,6 +5,7 @@ import { fetchReferenceState } from '../../../../../../lib/jm-reference-client.t
 import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import { EMPTY_ROLE_ERRORS, type ReferenceStorage } from './use-reference-storage.ts'
+import { useLatestRequest } from './use-latest-request.ts'
 
 type ReferenceLoadOptions = {
   workspaceId: string
@@ -29,34 +30,36 @@ export function useReferenceLoad(storage: ReferenceStorage, options: ReferenceLo
   const { workspaceId, projectId, currentTask } = options
   const taskId = currentTask?.id ?? null
   const taskVersion = currentTask?.version ?? 0
-  const { refreshNonce, previewEpoch, previousTaskId, setLoading, setState, setError } = storage
+  const { refreshNonce, previewRequests, previousTaskId, setLoading, setState, setError } = storage
+  const requests = useLatestRequest()
   const reset = useEffectEvent(() => resetReferenceStorage(storage))
   useEffect(() => {
-    previewEpoch.current += 1
+    previewRequests.invalidate()
     if (previousTaskId.current !== taskId) {
       previousTaskId.current = taskId
       reset()
     }
     if (!taskId) {
+      requests.invalidate()
       setLoading(false)
       return
     }
-    let cancelled = false
+    const ticket = requests.begin()
     setLoading(true)
     fetchReferenceState(workspaceId, projectId, taskId)
       .then((loaded) => {
-        if (cancelled) return
+        if (!requests.isCurrent(ticket)) return
         setState(loaded)
         setError(null)
       })
       .catch((loadError: unknown) => {
-        if (!cancelled) setError(errorMessageOf(loadError))
+        if (requests.isCurrent(ticket)) setError(errorMessageOf(loadError))
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (requests.isCurrent(ticket)) setLoading(false)
       })
     return () => {
-      cancelled = true
+      requests.invalidate()
     }
   }, [
     projectId,
@@ -64,10 +67,11 @@ export function useReferenceLoad(storage: ReferenceStorage, options: ReferenceLo
     taskId,
     taskVersion,
     workspaceId,
-    previewEpoch,
+    previewRequests,
     previousTaskId,
     setLoading,
     setState,
     setError,
+    requests,
   ])
 }

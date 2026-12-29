@@ -4,6 +4,8 @@ import {
 } from '../../../../../../lib/narration-round-client.ts'
 import type { JmRoundDownload, JmRoundHistory } from '../../../../../../lib/narration-round-types.ts'
 
+export type PreparedRoundDownload = { blob: Blob; fileName: string }
+
 export function triggerBlobDownload(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
@@ -16,23 +18,22 @@ export function triggerBlobDownload(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export async function downloadRoundRecord(input: {
+export async function prepareRoundRecordDownload(input: {
   workspaceId: string
   projectId: string
   taskId: string
   round: JmRoundHistory
-}): Promise<string> {
+}): Promise<PreparedRoundDownload> {
   const result = await fetchNarrationRoundRecord(
     input.workspaceId,
     input.projectId,
     input.taskId,
     input.round.roundKey,
   )
-  triggerBlobDownload(
-    new Blob([JSON.stringify(result.record, null, 2)], { type: 'application/json' }),
-    result.fileName,
-  )
-  return result.fileName
+  return {
+    blob: new Blob([JSON.stringify(result.record, null, 2)], { type: 'application/json' }),
+    fileName: result.fileName,
+  }
 }
 
 function fallbackMediaName(round: JmRoundHistory, download: JmRoundDownload): string {
@@ -40,13 +41,13 @@ function fallbackMediaName(round: JmRoundHistory, download: JmRoundDownload): st
   return `${round.name}-第${round.roundNumber}轮-第${download.segmentIndex ?? 1}段.mp4`
 }
 
-export async function downloadRoundMedia(input: {
+export async function prepareRoundMediaDownload(input: {
   workspaceId: string
   projectId: string
   taskId: string
   round: JmRoundHistory
   download: JmRoundDownload
-}): Promise<string> {
+}): Promise<PreparedRoundDownload> {
   const { download } = input
   if (download.kind !== 'full_video' && download.kind !== 'segment') {
     throw new Error('下载类型无效')
@@ -65,6 +66,5 @@ export async function downloadRoundMedia(input: {
   const response = await fetch(grant.url, { method: grant.method })
   if (!response.ok) throw new Error('历史媒体下载失败，请稍后重试')
   const fileName = download.fileName ?? fallbackMediaName(input.round, download)
-  triggerBlobDownload(await response.blob(), fileName)
-  return fileName
+  return { blob: await response.blob(), fileName }
 }

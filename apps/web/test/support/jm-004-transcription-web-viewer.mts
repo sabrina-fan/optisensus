@@ -18,6 +18,10 @@ export async function assertViewerReadonly(
   services: NarrationWebServices,
   traffic: ModelTraffic,
 ): Promise<void> {
+  const item = page.getByTestId('narration-task-item').first()
+  const taskId = await item.getAttribute('data-task-id')
+  expect(taskId).toBeTruthy()
+  await clickAndAwait(page, item, 'GET', `/jm/tasks/${taskId}`, 200)
   await expect(page.getByTestId('transcription-readonly')).toBeVisible()
   await expect(page.getByTestId('narration-transcription')).toHaveAttribute('data-can-write', 'false')
   await expect(page.getByTestId('transcription-file-input')).toBeDisabled()
@@ -25,10 +29,6 @@ export async function assertViewerReadonly(
   await expect(page.getByTestId('transcription-keywords-input')).toBeDisabled()
   await expect(page.getByTestId('transcription-start-button')).toBeDisabled()
   await expect(page.getByTestId('transcription-punctuation-preview')).toBeDisabled()
-  const item = page.getByTestId('narration-task-item').first()
-  const taskId = await item.getAttribute('data-task-id')
-  expect(taskId).toBeTruthy()
-  await clickAndAwait(page, item, 'GET', `/jm/tasks/${taskId}`, 200)
   await expect(page.getByTestId('transcription-original-text')).toHaveText(TEN_SECOND_ORIGINAL)
   await expect(page.getByTestId('transcription-player')).toHaveCount(0)
   await expect(page.getByTestId('transcription-player-empty')).toContainText('只读成员可查看转写文本')

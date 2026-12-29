@@ -15,6 +15,7 @@ import type {
 import { triggerBrowserDownload } from '../../../../../../lib/delivery-download.ts'
 import { issueSegmentTransferGrant } from '../../../../../../lib/jm-review-client.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
+import { runAuthoringTask, type AuthoringScope } from './authoring-scope.ts'
 import {
   attemptNotice,
   downloadFailureNotice,
@@ -47,6 +48,7 @@ export type GenerationActionDeps = {
   options: GenerationOptions
   dataState: GenerationDataState
   taskId: string
+  scope: AuthoringScope
   keys: Map<string, string>
   action: string | null
   stopReason: string
@@ -66,21 +68,39 @@ function newKey(): string {
   return `web-gen:${id}`
 }
 
-function mapKey(mode: KeyMode, segmentIndex: number): string {
-  return `${mode}:${segmentIndex}`
+function mapKey(deps: GenerationActionDeps, mode: KeyMode, segmentIndex: number): string {
+  return [deps.taskId, deps.options.currentTask?.round_key ?? '', mode, segmentIndex].join('\0')
 }
 
-function takeKey(keys: Map<string, string>, mode: KeyMode, segmentIndex: number): string {
-  const key = mapKey(mode, segmentIndex)
-  const existing = keys.get(key)
+function takeKey(deps: GenerationActionDeps, mode: KeyMode, segmentIndex: number): string {
+  const key = mapKey(deps, mode, segmentIndex)
+  const existing = deps.keys.get(key)
   if (existing !== undefined) return existing
   const created = newKey()
-  keys.set(key, created)
+  deps.keys.set(key, created)
   return created
 }
 
-function dropKey(keys: Map<string, string>, mode: KeyMode, segmentIndex: number): void {
-  keys.delete(mapKey(mode, segmentIndex))
+function dropKey(deps: GenerationActionDeps, mode: KeyMode, segmentIndex: number): void {
+  deps.keys.delete(mapKey(deps, mode, segmentIndex))
+}
+
+function trackedRequest<T>(
+  request: Promise<T>,
+  deps: GenerationActionDeps,
+  mode: KeyMode,
+  segmentIndex: number,
+): Promise<T> {
+  return request.then(
+    (result) => {
+      dropKey(deps, mode, segmentIndex)
+      return result
+    },
+    (error: unknown) => {
+      if (jmGenerationErrorInfo(error).status !== 0) dropKey(deps, mode, segmentIndex)
+      throw error
+    },
+  )
 }
 
 function expectedTaskVersion(data: JmGenerationView | null, task: JmTask | null): number {
@@ -88,7 +108,13 @@ function expectedTaskVersion(data: JmGenerationView | null, task: JmTask | null)
 }
 
 function blocked(deps: GenerationActionDeps): boolean {
-  return !deps.options.canWrite || deps.options.busy || deps.action !== null || deps.taskId.length === 0
+  return (
+    !deps.options.canWrite ||
+    deps.options.busy ||
+    deps.action !== null ||
+    deps.scope.busy ||
+    deps.taskId.length === 0
+  )
 }
 
 async function syncChanged(options: GenerationOptions): Promise<void> {
@@ -109,73 +135,92 @@ export function runSubmit(
   expectedPriceVersion?: string,
 ): void {
   if (blocked(deps)) return
-  const idempotencyKey = takeKey(deps.keys, mode, segmentIndex)
-  deps.setAction(`${mode}-${segmentIndex}`)
-  deps.setNotice(null)
   const request = mode === 'generate' ? submitJmGeneration : replaceJmGeneration
-  const input = {
-    ...(expectedPriceVersion ? { expectedPriceVersion } : {}),
-    segmentIndex,
-    expectedVersion: expectedTaskVersion(deps.dataState.data, deps.options.currentTask),
-    idempotencyKey,
-  }
-  void request(deps.options.workspaceId, deps.options.projectId, deps.taskId, input)
-    .then(async (result) => {
-      dropKey(deps.keys, mode, segmentIndex)
+  void runAuthoringTask({
+    scope: deps.scope,
+    key: `${mode}-${segmentIndex}`,
+    exclusive: true,
+    start: () => {
+      deps.setAction(`${mode}-${segmentIndex}`)
+      deps.setNotice(null)
+    },
+    work: () => {
+      const idempotencyKey = takeKey(deps, mode, segmentIndex)
+      const input = {
+        ...(expectedPriceVersion ? { expectedPriceVersion } : {}),
+        segmentIndex,
+        expectedVersion: expectedTaskVersion(deps.dataState.data, deps.options.currentTask),
+        idempotencyKey,
+      }
+      return trackedRequest(
+        request(deps.options.workspaceId, deps.options.projectId, deps.taskId, input),
+        deps,
+        mode,
+        segmentIndex,
+      )
+    },
+    success: async (result) => {
       deps.dataState.setData(result.generation)
       deps.setNotice(attemptNotice(result.attempt, result.replayed, mode))
       await syncChanged(deps.options)
-    })
-    .catch(async (error: unknown) => {
-      if (jmGenerationErrorInfo(error).status !== 0) dropKey(deps.keys, mode, segmentIndex)
-      await failAction(deps, error)
-    })
-    .finally(() => {
-      deps.setAction(null)
-    })
+    },
+    failure: (error) => failAction(deps, error),
+    finish: () => deps.setAction(null),
+  })
 }
 
 export function runStop(deps: GenerationActionDeps): void {
   if (blocked(deps) || deps.dataState.data?.stopped === true) return
-  deps.setAction('stop')
-  deps.setNotice(null)
   const reason = deps.stopReason.trim()
   const input = reason.length > 0 ? { reason } : {}
-  void stopJmGeneration(deps.options.workspaceId, deps.options.projectId, deps.taskId, input)
-    .then(async (result) => {
+  void runAuthoringTask({
+    scope: deps.scope,
+    key: 'stop',
+    exclusive: true,
+    start: () => {
+      deps.setAction('stop')
+      deps.setNotice(null)
+    },
+    work: () => stopJmGeneration(deps.options.workspaceId, deps.options.projectId, deps.taskId, input),
+    success: async (result) => {
       deps.dataState.setData(result.generation)
       deps.setStopReason('')
       deps.setNotice(stopNotice(result.generation.stopReason, result.generation.activeJimeng))
       await syncChanged(deps.options)
-    })
-    .catch((error: unknown) => failAction(deps, error))
-    .finally(() => {
-      deps.setAction(null)
-    })
+    },
+    failure: (error) => failAction(deps, error),
+    finish: () => deps.setAction(null),
+  })
 }
 
 function previewBlocked(deps: GenerationActionDeps): boolean {
-  return deps.options.busy || deps.action !== null || deps.taskId.length === 0
+  return deps.options.busy || deps.action !== null || deps.scope.busy || deps.taskId.length === 0
 }
 
 export function runPreviewRemake(deps: GenerationActionDeps, segmentIndex: number): void {
   if (previewBlocked(deps)) return
-  deps.setAction(`remake-preview-${segmentIndex}`)
-  deps.setNotice(null)
-  void fetchJmRemakePreview(deps.options.workspaceId, deps.options.projectId, deps.taskId, segmentIndex)
-    .then((preview) => {
+  void runAuthoringTask({
+    scope: deps.scope,
+    key: `remake-preview-${segmentIndex}`,
+    exclusive: true,
+    start: () => {
+      deps.setAction(`remake-preview-${segmentIndex}`)
+      deps.setNotice(null)
+    },
+    work: () =>
+      fetchJmRemakePreview(deps.options.workspaceId, deps.options.projectId, deps.taskId, segmentIndex),
+    success: (preview) => {
       deps.setRemakePreview(preview)
       deps.setNotice(remakePreviewNotice(preview, deps.cny))
-    })
-    .catch((error: unknown) => failAction(deps, error))
-    .finally(() => {
-      deps.setAction(null)
-    })
+    },
+    failure: (error) => failAction(deps, error),
+    finish: () => deps.setAction(null),
+  })
 }
 
 export function runCancelRemake(deps: GenerationActionDeps, segmentIndex: number): void {
-  if (deps.options.busy || deps.action !== null) return
-  dropKey(deps.keys, 'remake', segmentIndex)
+  if (deps.options.busy || deps.action !== null || deps.scope.busy) return
+  dropKey(deps, 'remake', segmentIndex)
   deps.setRemakePreview(null)
   deps.setNotice(null)
 }
@@ -183,61 +228,64 @@ export function runCancelRemake(deps: GenerationActionDeps, segmentIndex: number
 export function runConfirmRemake(deps: GenerationActionDeps, preview: JmRemakePreview): void {
   if (blocked(deps) || !preview.eligible) return
   const segmentIndex = preview.segmentIndex
-  const idempotencyKey = takeKey(deps.keys, 'remake', segmentIndex)
-  deps.setAction(`remake-${segmentIndex}`)
-  deps.setNotice(null)
-  const input: GenerationRemakeInput = {
-    segmentIndex,
-    expectedVersion: preview.taskVersion,
-    idempotencyKey,
-    previewSignature: preview.previewSignature,
-  }
-  void remakeJmGeneration(deps.options.workspaceId, deps.options.projectId, deps.taskId, input)
-    .then(async (result) => {
-      dropKey(deps.keys, 'remake', segmentIndex)
+  void runAuthoringTask({
+    scope: deps.scope,
+    key: `remake-${segmentIndex}`,
+    exclusive: true,
+    start: () => {
+      deps.setAction(`remake-${segmentIndex}`)
+      deps.setNotice(null)
+    },
+    work: () => {
+      const idempotencyKey = takeKey(deps, 'remake', segmentIndex)
+      const input: GenerationRemakeInput = {
+        segmentIndex,
+        expectedVersion: preview.taskVersion,
+        idempotencyKey,
+        previewSignature: preview.previewSignature,
+      }
+      return trackedRequest(
+        remakeJmGeneration(deps.options.workspaceId, deps.options.projectId, deps.taskId, input),
+        deps,
+        'remake',
+        segmentIndex,
+      )
+    },
+    success: async (result) => {
       deps.setRemakePreview(null)
       deps.dataState.setData(result.generation)
       deps.setNotice(remakeSuccessNotice(result.attempt))
       await syncChanged(deps.options)
-    })
-    .catch(async (error: unknown) => {
+    },
+    failure: async (error) => {
       const info = jmGenerationErrorInfo(error)
       deps.setNotice(remakeFailureNotice(segmentIndex, info))
       if (info.status !== 0) {
-        dropKey(deps.keys, 'remake', segmentIndex)
         deps.setRemakePreview(null)
         deps.dataState.reload()
         await syncChanged(deps.options)
       }
-    })
-    .finally(() => {
-      deps.setAction(null)
-    })
+    },
+    finish: () => deps.setAction(null),
+  })
 }
 
-async function downloadSegmentAction(
+async function downloadSegmentArchive(
   deps: GenerationActionDeps,
   segmentIndex: number,
   versionNumber: number | null,
-): Promise<void> {
-  try {
-    const grant = await issueSegmentTransferGrant(
-      deps.options.workspaceId,
-      deps.options.projectId,
-      deps.taskId,
-      segmentIndex - 1,
-    )
-    const response = await fetch(grant.url, { method: grant.method, cache: 'no-store' })
-    if (!response.ok) throw new Error(`成片文件下载失败（${response.status}）`)
-    const blobUrl = URL.createObjectURL(await response.blob())
-    const fileName = `segment-${segmentIndex}-v${versionNumber ?? 'current'}.mp4`
-    triggerBrowserDownload(blobUrl, fileName)
-    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
-    deps.setNotice(downloadNotice(segmentIndex, fileName))
-  } catch (error: unknown) {
-    deps.setNotice(downloadFailureNotice(segmentIndex, jmGenerationErrorInfo(error).message))
-  } finally {
-    deps.setAction(null)
+): Promise<{ blob: Blob; fileName: string }> {
+  const grant = await issueSegmentTransferGrant(
+    deps.options.workspaceId,
+    deps.options.projectId,
+    deps.taskId,
+    segmentIndex - 1,
+  )
+  const response = await fetch(grant.url, { method: grant.method, cache: 'no-store' })
+  if (!response.ok) throw new Error(`成片文件下载失败（${response.status}）`)
+  return {
+    blob: await response.blob(),
+    fileName: `segment-${segmentIndex}-v${versionNumber ?? 'current'}.mp4`,
   }
 }
 
@@ -247,7 +295,23 @@ export function runDownloadSegment(
   versionNumber: number | null,
 ): void {
   if (previewBlocked(deps)) return
-  deps.setAction(`download-${segmentIndex}`)
-  deps.setNotice(null)
-  void downloadSegmentAction(deps, segmentIndex, versionNumber)
+  void runAuthoringTask({
+    scope: deps.scope,
+    key: `download-${segmentIndex}`,
+    exclusive: true,
+    start: () => {
+      deps.setAction(`download-${segmentIndex}`)
+      deps.setNotice(null)
+    },
+    work: () => downloadSegmentArchive(deps, segmentIndex, versionNumber),
+    success: ({ blob, fileName }) => {
+      const blobUrl = URL.createObjectURL(blob)
+      triggerBrowserDownload(blobUrl, fileName)
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+      deps.setNotice(downloadNotice(segmentIndex, fileName))
+    },
+    failure: (error) =>
+      deps.setNotice(downloadFailureNotice(segmentIndex, jmGenerationErrorInfo(error).message)),
+    finish: () => deps.setAction(null),
+  })
 }

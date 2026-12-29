@@ -16,6 +16,7 @@ import {
   parseRoundsEnvelope,
 } from '../lib/narration-round-parse.ts'
 import type { JmTask, JmTaskPrompts } from '../lib/narration-types.ts'
+import { LatestRequestGate } from '../app/workbench/[workbench]/projects/[projectId]/narration/latest-request.ts'
 
 function taskFixture(overrides: Partial<JmTask> = {}): JmTask {
   return {
@@ -330,4 +331,17 @@ test('JM-015 历史列表不得显示其他任务的轮次', async (t) => {
   const history = (task: string) => fetchNarrationRounds('space', 'project', task)
   assert.equal((await history('task-a')).taskId, 'task-a')
   await assert.rejects(history('task-b'), { code: 'NARRATION_RESPONSE_INVALID' })
+})
+
+test('JM-015 最新请求凭证只允许最后一次读取写入，失效后旧回执永久作废', () => {
+  const gate = new LatestRequestGate()
+  const first = gate.begin()
+  const second = gate.begin()
+  assert.equal(gate.isCurrent(first), false, '后一次读取必须取代前一次读取')
+  assert.equal(gate.isCurrent(second), true)
+  gate.invalidate()
+  assert.equal(gate.isCurrent(second), false, '任务切换或卸载后旧回执不得再写入')
+  const third = gate.begin()
+  assert.equal(gate.isCurrent(second), false)
+  assert.equal(gate.isCurrent(third), true)
 })

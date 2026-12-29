@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { bundleClient, type BundleSummary } from '../../../../../../lib/bundles.ts'
 import { directory, imageURL, groups } from './jm-presets.ts'
 import { ToolButton } from './StudioTool.tsx'
+import { useLatestRequest } from './use-latest-request.ts'
 import css from './looks.module.css'
 
 function Sample({ src }: { src: string }) {
@@ -12,20 +13,21 @@ function Sample({ src }: { src: string }) {
 export function StudioLooks({ workspaceId, tour }: { workspaceId: string; tour: boolean }) {
   const client = useMemo(() => bundleClient(workspaceId, 'jm'), [workspaceId])
   const [rows, setRows] = useState<BundleSummary[]>([])
+  const requests = useLatestRequest()
   useEffect(() => {
-    let live = true
+    const ticket = requests.begin()
     void client
       .list()
       .then(({ items }) => {
-        if (live) setRows(items.filter((row) => row.visibility === 'shared'))
+        if (requests.isCurrent(ticket)) setRows(items.filter((row) => row.visibility === 'shared'))
       })
       .catch(() => {
-        if (live) setRows([])
+        if (requests.isCurrent(ticket)) setRows([])
       })
     return () => {
-      live = false
+      requests.invalidate()
     }
-  }, [client])
+  }, [client, requests])
   return (
     <section aria-label="画面素材" className={css.looks}>
       <div className={css.links}>

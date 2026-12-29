@@ -20,8 +20,10 @@ import { uploadParts } from '../../../../../../lib/narration-upload.ts'
 import { sha256OfBlob } from '../../../../../../lib/upload-stream.ts'
 import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
 import type { ReferenceStorage } from './use-reference-storage.ts'
+import { runAuthoringTask, type AuthoringLease, type AuthoringScope } from './authoring-scope.ts'
 
 type RoleActionOptions = {
+  authoring: AuthoringScope
   workspaceId: string
   projectId: string
   currentTask: JmTask | null
@@ -34,60 +36,70 @@ type RoleActionOptions = {
 
 type RoleMutationRunner = (
   role: ReferenceRole,
-  work: () => Promise<ReferenceMutationResult>,
+  work: (lease: AuthoringLease) => Promise<ReferenceMutationResult>,
   noticeOf: (result: ReferenceMutationResult) => string,
 ) => Promise<void>
 
 function useRoleMutation(storage: ReferenceStorage, options: RoleActionOptions): RoleMutationRunner {
-  const { canWrite, currentTask, setBusy, setNotice, reloadTasks, onTaskChanged } = options
+  const { authoring, canWrite, currentTask, setBusy, setNotice, reloadTasks, onTaskChanged } = options
   return useCallback(
     async (
       role: ReferenceRole,
-      work: () => Promise<ReferenceMutationResult>,
+      work: (lease: AuthoringLease) => Promise<ReferenceMutationResult>,
       noticeOf: (result: ReferenceMutationResult) => string,
     ): Promise<void> => {
       if (!canWrite || !currentTask) return
-      setNotice(null)
-      storage.setRoleErrors((previous) => ({ ...previous, [role]: null }))
-      setBusy(true)
-      try {
-        const result = await work()
-        storage.setState(result.state)
-        storage.setLastResults((previous) => ({ ...previous, [role]: result }))
-        storage.setPreviewUrls((previous) => {
-          const next = { ...previous }
-          delete next[role]
-          return next
-        })
-        await onTaskChanged()
-        await reloadTasks().catch(() => undefined)
-        setNotice({ tone: 'ok', text: noticeOf(result) })
-      } catch (mutationError: unknown) {
-        const message = errorMessageOf(mutationError)
-        storage.setRoleErrors((previous) => ({ ...previous, [role]: message }))
-        setNotice({ tone: 'error', text: message })
-      } finally {
-        setBusy(false)
-      }
+      await runAuthoringTask({
+        scope: authoring,
+        key: `reference-${role}`,
+        exclusive: true,
+        start: () => {
+          setNotice(null)
+          storage.setRoleErrors((previous) => ({ ...previous, [role]: null }))
+          setBusy(true)
+        },
+        work,
+        success: async (result, lease) => {
+          storage.setState(result.state)
+          storage.setLastResults((previous) => ({ ...previous, [role]: result }))
+          storage.setPreviewUrls((previous) => {
+            const next = { ...previous }
+            delete next[role]
+            return next
+          })
+          await onTaskChanged()
+          if (!authoring.isActive(lease)) return
+          await reloadTasks().catch(() => undefined)
+          if (!authoring.isActive(lease)) return
+          setNotice({ tone: 'ok', text: noticeOf(result) })
+        },
+        failure: (mutationError) => {
+          const message = errorMessageOf(mutationError)
+          storage.setRoleErrors((previous) => ({ ...previous, [role]: message }))
+          setNotice({ tone: 'error', text: message })
+        },
+        finish: () => setBusy(false),
+      })
     },
-    [canWrite, currentTask, onTaskChanged, reloadTasks, setBusy, setNotice, storage],
+    [authoring, canWrite, currentTask, onTaskChanged, reloadTasks, setBusy, setNotice, storage],
   )
 }
 
 function useUploadAction(options: RoleActionOptions, runRoleMutation: RoleMutationRunner) {
-  const { workspaceId, projectId, currentTask, canWrite } = options
+  const { authoring, workspaceId, projectId, currentTask, canWrite } = options
   return useCallback(
     (role: ReferenceRole, file: File, crop: ReferenceCrop | null, trim: ReferenceTrim | null) => {
       if (!canWrite || !currentTask) return
       void runRoleMutation(
         role,
-        async () => {
+        async (lease) => {
           const contentType = file.type.length > 0 ? file.type : 'application/octet-stream'
           const ticket = await createReferenceUpload(workspaceId, projectId, currentTask.id, role, {
             fileName: file.name,
             contentType,
             byteSize: file.size,
           })
+          if (!authoring.isActive(lease)) throw new Error('任务已切换')
           const { uploadGrant } = ticket
           if (!uploadGrant) throw new Error('上传凭证缺失')
           await uploadParts(
@@ -100,6 +112,7 @@ function useUploadAction(options: RoleActionOptions, runRoleMutation: RoleMutati
             },
             '参考素材',
           )
+          if (!authoring.isActive(lease)) throw new Error('任务已切换')
           return completeReferenceUpload(workspaceId, projectId, currentTask.id, role, ticket.uploadId, {
             expectedVersion: currentTask.version,
             sha256: await sha256OfBlob(file),
@@ -110,7 +123,7 @@ function useUploadAction(options: RoleActionOptions, runRoleMutation: RoleMutati
         (result) => referenceMutationNotice(role, result),
       )
     },
-    [canWrite, currentTask, projectId, runRoleMutation, workspaceId],
+    [authoring, canWrite, currentTask, projectId, runRoleMutation, workspaceId],
   )
 }
 
@@ -155,26 +168,28 @@ function useAttachRemoveActions(options: RoleActionOptions, runRoleMutation: Rol
 }
 
 function usePreviewAction(storage: ReferenceStorage, options: RoleActionOptions) {
-  const { workspaceId, projectId, currentTask, canWrite, setNotice } = options
+  const { authoring, workspaceId, projectId, currentTask, canWrite, setNotice } = options
   return useCallback(
     (role: ReferenceRole) => {
       if (!canWrite || !currentTask) return
       const task = currentTask
       setNotice(null)
-      const epoch = storage.previewEpoch.current
+      const request = storage.previewRequests.begin()
+      const ticket = authoring.capture()
+      const current = () =>
+        authoring.isCurrent(ticket) && authoring.isTask(task.id) && storage.previewRequests.isCurrent(request)
       void fetchReferenceReadGrant(workspaceId, projectId, task.id, role)
         .then((grant) => {
-          if (epoch === storage.previewEpoch.current)
-            storage.setPreviewUrls((previous) => ({ ...previous, [role]: grant.url }))
+          if (current()) storage.setPreviewUrls((previous) => ({ ...previous, [role]: grant.url }))
         })
         .catch((grantError: unknown) => {
-          if (epoch !== storage.previewEpoch.current) return
+          if (!current()) return
           const message = errorMessageOf(grantError)
           storage.setRoleErrors((previous) => ({ ...previous, [role]: message }))
           setNotice({ tone: 'error', text: message })
         })
     },
-    [canWrite, currentTask, projectId, setNotice, storage, workspaceId],
+    [authoring, canWrite, currentTask, projectId, setNotice, storage, workspaceId],
   )
 }
 

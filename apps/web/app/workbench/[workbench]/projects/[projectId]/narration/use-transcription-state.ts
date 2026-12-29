@@ -10,6 +10,7 @@ import type {
   JmTranscriptionState,
   JmTranscriptionView,
 } from '../../../../../../lib/jm-transcription-types.ts'
+import { useLatestRequest } from './use-latest-request.ts'
 
 export type TranscriptionStateValue = {
   benchmark: JmBenchmark | null
@@ -43,33 +44,35 @@ function useLoadedState(input: TaskInput): LoadedState {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const requests = useLatestRequest()
   useEffect(() => {
     if (!input.taskId) {
+      requests.invalidate()
       setBenchmark(null)
       setTranscription(null)
       setLoading(false)
       setError(null)
       return
     }
-    let active = true
+    const ticket = requests.begin()
     setLoading(true)
     setError(null)
     fetchTranscriptionState(input.workspaceId, input.projectId, input.taskId)
       .then((state: JmTranscriptionState) => {
-        if (!active) return
+        if (!requests.isCurrent(ticket)) return
         setBenchmark(state.benchmark)
         setTranscription(state.transcription)
       })
       .catch((cause: unknown) => {
-        if (active) setError(transcriptionErrorMessage(cause))
+        if (requests.isCurrent(ticket)) setError(transcriptionErrorMessage(cause))
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (requests.isCurrent(ticket)) setLoading(false)
       })
     return () => {
-      active = false
+      requests.invalidate()
     }
-  }, [input.workspaceId, input.projectId, input.taskId, reloadKey])
+  }, [input.workspaceId, input.projectId, input.taskId, reloadKey, requests])
   const reload = useCallback(() => setReloadKey((current) => current + 1), [])
   return {
     benchmark,
@@ -93,17 +96,18 @@ function useActivePolling(
   setError: (message: string | null) => void,
 ): void {
   const succeededRef = useRef(onSucceeded)
+  const requests = useLatestRequest()
   useEffect(() => {
     succeededRef.current = onSucceeded
   }, [onSucceeded])
   useEffect(() => {
     if (!input.active || !input.taskId) return
-    let cancelled = false
+    const ticket = requests.begin()
     let timer: ReturnType<typeof setTimeout> | undefined
     async function tick(): Promise<void> {
       try {
         const state = await fetchTranscriptionState(input.workspaceId, input.projectId, input.taskId)
-        if (cancelled) return
+        if (!requests.isCurrent(ticket)) return
         apply(state)
         const current = state.transcription
         if (current && isActiveTranscriptionStatus(current.status)) {
@@ -114,17 +118,26 @@ function useActivePolling(
         }
         if (current?.status === 'succeeded') succeededRef.current?.()
       } catch (cause) {
-        if (!cancelled) setError(transcriptionErrorMessage(cause))
+        if (requests.isCurrent(ticket)) setError(transcriptionErrorMessage(cause))
       }
     }
     timer = setTimeout(() => {
       void tick()
     }, 700)
     return () => {
-      cancelled = true
+      requests.invalidate()
       if (timer !== undefined) clearTimeout(timer)
     }
-  }, [input.workspaceId, input.projectId, input.taskId, input.active, input.reloadKey, apply, setError])
+  }, [
+    input.workspaceId,
+    input.projectId,
+    input.taskId,
+    input.active,
+    input.reloadKey,
+    apply,
+    setError,
+    requests,
+  ])
 }
 
 function usePreviewGrant(
@@ -136,22 +149,26 @@ function usePreviewGrant(
   const [previewError, setPreviewError] = useState<string | null>(null)
   const hasBenchmark = benchmark !== null
   const sha256 = benchmark?.sha256 ?? ''
+  const requests = useLatestRequest()
   useEffect(() => {
     setPreviewUrl(null)
     setPreviewError(null)
-    if (!input.taskId || !canWrite || !hasBenchmark) return
-    let active = true
+    if (!input.taskId || !canWrite || !hasBenchmark) {
+      requests.invalidate()
+      return
+    }
+    const ticket = requests.begin()
     issuePreviewReadGrant(input.workspaceId, input.projectId, input.taskId)
       .then((grant) => {
-        if (active) setPreviewUrl(grant.url)
+        if (requests.isCurrent(ticket)) setPreviewUrl(grant.url)
       })
       .catch((cause: unknown) => {
-        if (active) setPreviewError(transcriptionErrorMessage(cause))
+        if (requests.isCurrent(ticket)) setPreviewError(transcriptionErrorMessage(cause))
       })
     return () => {
-      active = false
+      requests.invalidate()
     }
-  }, [input.workspaceId, input.projectId, input.taskId, canWrite, hasBenchmark, sha256])
+  }, [input.workspaceId, input.projectId, input.taskId, canWrite, hasBenchmark, sha256, requests])
   return { previewUrl, previewError }
 }
 

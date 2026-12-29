@@ -1,5 +1,6 @@
 import { segmentChange } from './jm-preset-segment.ts'
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
+import { useLatestRequest } from './use-latest-request.ts'
 import { bundleClient, type BundleResource, type BundleSummary } from '../../../../../../lib/bundles.ts'
 import {
   applyPreset,
@@ -37,8 +38,10 @@ export function useDirectory(editor: PresetEditor, group: Group) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [epoch, reload] = useState(0)
+  const requests = useLatestRequest()
   useEffect(() => {
-    let cancelled = false
+    const ticket = requests.begin()
+    const current = () => requests.isCurrent(ticket)
     setRows([])
     setDetails([])
     setLoading(true)
@@ -46,24 +49,24 @@ export function useDirectory(editor: PresetEditor, group: Group) {
     void client
       .list()
       .then(async ({ items }) => {
-        if (cancelled) return
+        if (!current()) return
         const type = group === 'jm-camera' ? 'jm-scene' : group
         if (type === 'jm-scene' || type === 'jm-wardrobe') {
-          const data = await metadata(client, directory(items, type), () => cancelled)
-          if (!cancelled) setDetails(data)
+          const data = await metadata(client, directory(items, type), () => !current())
+          if (current()) setDetails(data)
         }
-        if (!cancelled) setRows(items)
+        if (current()) setRows(items)
       })
       .catch((e) => {
-        if (!cancelled) setError(reason(e))
+        if (current()) setError(reason(e))
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (current()) setLoading(false)
       })
     return () => {
-      cancelled = true
+      requests.invalidate()
     }
-  }, [client, group, epoch])
+  }, [client, group, epoch, requests])
   return { client, rows, details, loading, error, refresh: () => reload((x) => x + 1) }
 }
 
@@ -82,19 +85,13 @@ export function usePreview(client: PresetClient, editor: PresetEditor) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const ticket = useRef(0)
+  const requests = useLatestRequest()
   const latest = useRef(editor)
   useLayoutEffect(() => {
     latest.current = editor
   }, [editor])
-  useEffect(
-    () => () => {
-      ticket.current++
-    },
-    [],
-  )
   function clear(keepSelection = false) {
-    ticket.current++
+    requests.invalidate()
     if (!keepSelection) setSelected(undefined)
     setMessage('')
     setError('')
@@ -102,26 +99,26 @@ export function usePreview(client: PresetClient, editor: PresetEditor) {
   }
   async function read(row: BundleSummary, apply: boolean | number = false) {
     clear(apply !== false)
-    const request = ticket.current
+    const request = requests.begin()
     setBusy(true)
     try {
       const detail = await preview(client, row)
-      if (ticket.current !== request) return
+      if (!requests.isCurrent(request)) return
       if (apply !== false) {
         requireCurrent(editor, latest.current, detail)
         const change =
           typeof apply === 'number' ? segmentChange(editor, detail, apply) : () => applyPreset(editor, detail)
         await client.copy(detail.id, 'jm-' + detail.id)
-        if (ticket.current !== request) return
+        if (!requests.isCurrent(request)) return
         requireCurrent(editor, latest.current, detail)
         change()
         setMessage(successMessage(editor, apply))
       }
       setSelected(detail)
     } catch (e) {
-      if (ticket.current === request) setError(reason(e))
+      if (requests.isCurrent(request)) setError(reason(e))
     } finally {
-      if (ticket.current === request) setBusy(false)
+      if (requests.isCurrent(request)) setBusy(false)
     }
   }
   return { selected, busy, message, error, read, clear }

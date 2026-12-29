@@ -207,6 +207,7 @@ function usePanelState(props: PanelProps) {
     workspaceId: props.workspaceId,
     projectId: props.projectId,
     currentTaskId,
+    roundKey: props.currentTask?.round_key ?? null,
     script: props.script,
     canWrite: props.canWrite,
     onScriptChange: props.onScriptChange,

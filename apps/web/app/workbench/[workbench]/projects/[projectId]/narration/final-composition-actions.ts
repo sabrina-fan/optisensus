@@ -6,6 +6,7 @@ import {
   issueFinalCompositionReadGrant,
 } from '../../../../../../lib/jm-final-client.ts'
 import type { JmFinalCompositionsState } from '../../../../../../lib/jm-final-types.ts'
+import { runAuthoringTask, type AuthoringScope } from './authoring-scope.ts'
 
 export type FinalCompositionNotice = {
   tone: 'ok' | 'error'
@@ -26,6 +27,7 @@ export type FinalCompositionRuntime = {
   projectId: string
   taskId: string
   taskVersion: number
+  scope: AuthoringScope
   canWrite: boolean
   busy: boolean
   data: JmFinalCompositionsState | null
@@ -40,7 +42,7 @@ export type FinalCompositionRuntime = {
 }
 
 function composeBlocked(runtime: FinalCompositionRuntime): boolean {
-  return !runtime.canWrite || runtime.busy || runtime.action !== null
+  return !runtime.canWrite || runtime.busy || runtime.action !== null || runtime.scope.busy
 }
 
 function composeFailureNotice(error: unknown): FinalCompositionNotice {
@@ -66,64 +68,75 @@ export async function runComposeAction(runtime: FinalCompositionRuntime): Promis
     })
     return
   }
-  runtime.setAction('compose')
-  runtime.setNotice(null)
-  try {
-    const result = await composeFinalVersion(runtime.workspaceId, runtime.projectId, runtime.taskId, {
-      expectedVersion: runtime.taskVersion,
-      ...(runtime.authorization === 'preserve'
-        ? {
-            licenseAuthorized: false as const,
-            materialAuthorized: true as const,
-            watermarkMode: 'preserve' as const,
-          }
-        : { licenseAuthorized: true as const }),
-      watermarkErase: false,
-    })
-    runtime.setData(result.state)
-    runtime.setAuthorization(null)
-    runtime.setNotice({
-      tone: 'ok',
-      text: `已生成成片 v${result.composition.versionNumber}（${result.composition.output.durationSeconds.toFixed(1)} 秒），已写入项目资产并完成归档。`,
-    })
-    runtime.onChanged()
-  } catch (cause: unknown) {
-    runtime.setNotice(composeFailureNotice(cause))
-  } finally {
-    runtime.setAction(null)
-  }
+  await runAuthoringTask({
+    scope: runtime.scope,
+    key: 'final-compose',
+    exclusive: true,
+    start: () => {
+      runtime.setAction('compose')
+      runtime.setNotice(null)
+    },
+    work: () =>
+      composeFinalVersion(runtime.workspaceId, runtime.projectId, runtime.taskId, {
+        expectedVersion: runtime.taskVersion,
+        ...(runtime.authorization === 'preserve'
+          ? {
+              licenseAuthorized: false as const,
+              materialAuthorized: true as const,
+              watermarkMode: 'preserve' as const,
+            }
+          : { licenseAuthorized: true as const }),
+        watermarkErase: false,
+      }),
+    success: (result) => {
+      runtime.setData(result.state)
+      runtime.setAuthorization(null)
+      runtime.setNotice({
+        tone: 'ok',
+        text: `已生成成片 v${result.composition.versionNumber}（${result.composition.output.durationSeconds.toFixed(1)} 秒），已写入项目资产并完成归档。`,
+      })
+      runtime.onChanged()
+    },
+    failure: (cause) => runtime.setNotice(composeFailureNotice(cause)),
+    finish: () => runtime.setAction(null),
+  })
 }
 
 export async function runPreviewAction(
   runtime: FinalCompositionRuntime,
   compositionId: string,
 ): Promise<void> {
-  if (runtime.action !== null) return
-  runtime.setAction(`preview-${compositionId}`)
-  runtime.setNotice(null)
-  try {
-    const grant = await issueFinalCompositionReadGrant(
-      runtime.workspaceId,
-      runtime.projectId,
-      runtime.taskId,
-      compositionId,
-      'preview',
-    )
-    runtime.setPreview({ compositionId, versionId: grant.versionId, url: grant.url })
-  } catch (cause: unknown) {
-    runtime.setNotice({
-      tone: 'error',
-      text: `成片预览授权失败：${finalErrorInfo(cause).message}`,
-    })
-  } finally {
-    runtime.setAction(null)
-  }
+  if (runtime.action !== null || runtime.scope.busy) return
+  await runAuthoringTask({
+    scope: runtime.scope,
+    key: `final-preview-${compositionId}`,
+    exclusive: true,
+    start: () => {
+      runtime.setAction(`preview-${compositionId}`)
+      runtime.setNotice(null)
+    },
+    work: () =>
+      issueFinalCompositionReadGrant(
+        runtime.workspaceId,
+        runtime.projectId,
+        runtime.taskId,
+        compositionId,
+        'preview',
+      ),
+    success: (grant) => runtime.setPreview({ compositionId, versionId: grant.versionId, url: grant.url }),
+    failure: (cause) =>
+      runtime.setNotice({
+        tone: 'error',
+        text: `成片预览授权失败：${finalErrorInfo(cause).message}`,
+      }),
+    finish: () => runtime.setAction(null),
+  })
 }
 
-async function fetchGrantBlobUrl(url: string, method: string): Promise<string> {
+async function fetchGrantBlob(url: string, method: string): Promise<Blob> {
   const response = await fetch(url, { method, cache: 'no-store' })
   if (!response.ok) throw new Error(`成片文件下载失败（${response.status}）`)
-  return URL.createObjectURL(await response.blob())
+  return response.blob()
 }
 
 export async function runDownloadAction(
@@ -131,27 +144,36 @@ export async function runDownloadAction(
   compositionId: string,
   fileName: string,
 ): Promise<void> {
-  if (runtime.action !== null) return
-  runtime.setAction(`download-${compositionId}`)
-  runtime.setNotice(null)
-  try {
-    const grant = await issueFinalCompositionReadGrant(
-      runtime.workspaceId,
-      runtime.projectId,
-      runtime.taskId,
-      compositionId,
-      'transfer',
-    )
-    const blobUrl = await fetchGrantBlobUrl(grant.url, 'GET')
-    triggerBrowserDownload(blobUrl, fileName)
-    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
-    runtime.setNotice({ tone: 'ok', text: `已开始下载成片 ${fileName}。` })
-  } catch (cause: unknown) {
-    runtime.setNotice({
-      tone: 'error',
-      text: `成片下载失败：${finalErrorInfo(cause).message}`,
-    })
-  } finally {
-    runtime.setAction(null)
-  }
+  if (runtime.action !== null || runtime.scope.busy) return
+  await runAuthoringTask({
+    scope: runtime.scope,
+    key: `final-download-${compositionId}`,
+    exclusive: true,
+    start: () => {
+      runtime.setAction(`download-${compositionId}`)
+      runtime.setNotice(null)
+    },
+    work: async () => {
+      const grant = await issueFinalCompositionReadGrant(
+        runtime.workspaceId,
+        runtime.projectId,
+        runtime.taskId,
+        compositionId,
+        'transfer',
+      )
+      return fetchGrantBlob(grant.url, 'GET')
+    },
+    success: (blob) => {
+      const blobUrl = URL.createObjectURL(blob)
+      triggerBrowserDownload(blobUrl, fileName)
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+      runtime.setNotice({ tone: 'ok', text: `已开始下载成片 ${fileName}。` })
+    },
+    failure: (cause) =>
+      runtime.setNotice({
+        tone: 'error',
+        text: `成片下载失败：${finalErrorInfo(cause).message}`,
+      }),
+    finish: () => runtime.setAction(null),
+  })
 }

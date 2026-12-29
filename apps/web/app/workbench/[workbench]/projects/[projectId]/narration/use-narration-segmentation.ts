@@ -10,10 +10,12 @@ import {
 } from '../../../../../../lib/narration-client.ts'
 import { formFromTask, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmTask, NarrationNotice, NarrationSegmentInput } from '../../../../../../lib/narration-types.ts'
+import { runAuthoringTask, type AuthoringScope } from './authoring-scope.ts'
 
 export type SegmentDraft = { text: string; duration: string }
 
 export type SegmentationOptions = {
+  authoring: AuthoringScope
   workspaceId: string
   projectId: string
   models: readonly ModelCapability[]
@@ -51,14 +53,6 @@ function segmentInputsOf(drafts: readonly SegmentDraft[]): NarrationSegmentInput
   })
 }
 
-async function applyTask(options: SegmentationOptions, task: JmTask, successText: string): Promise<void> {
-  options.setCurrentTask(task)
-  options.setForm(formFromTask(task, options.models))
-  options.onPersisted?.(task)
-  await options.reloadTasks().catch(() => undefined)
-  options.setNotice({ tone: 'ok', text: `${successText}（v${task.version}）` })
-}
-
 function paceError(error: unknown) {
   if (
     error instanceof Error &&
@@ -78,41 +72,31 @@ async function runAction(
 ): Promise<void> {
   const task = options.currentTask
   if (!options.canWrite || !task) return
-  options.setNotice(null)
-  options.setBusy(true)
-  try {
-    await applyTask(options, await action(task), successText)
-  } catch (error) {
-    options.setNotice({ tone: 'error', text: describeError(error) })
-  } finally {
-    options.setBusy(false)
-  }
+  await runAuthoringTask({
+    scope: options.authoring,
+    key: 'segmentation',
+    exclusive: true,
+    start: () => {
+      options.setNotice(null)
+      options.setBusy(true)
+    },
+    work: () => action(task),
+    success: async (saved, lease) => {
+      options.setCurrentTask(saved)
+      options.setForm(formFromTask(saved, options.models))
+      options.onPersisted?.(saved)
+      await options.reloadTasks().catch(() => undefined)
+      if (!options.authoring.isActive(lease)) return
+      options.setNotice({ tone: 'ok', text: `${successText}（v${saved.version}）` })
+    },
+    failure: (error) => options.setNotice({ tone: 'error', text: describeError(error) }),
+    finish: () => options.setBusy(false),
+  })
 }
 
-function usePaceCalibration(options: SegmentationOptions) {
-  const calibrating = useRef(false)
-  return () => {
-    if (calibrating.current) return
-    calibrating.current = true
-    void runAction(
-      options,
-      (current) =>
-        calibrateNarrationPace(options.workspaceId, options.projectId, current.id, current.version),
-      '参考语速已校准并应用',
-      paceError,
-    ).finally(() => {
-      calibrating.current = false
-    })
-  }
-}
-
-export function useNarrationSegmentation(options: SegmentationOptions): NarrationSegmentationState {
-  const [segmentDrafts, setSegmentDrafts] = useState<SegmentDraft[]>(() =>
-    draftsFromTask(options.currentTask),
-  )
-  const calibrate = usePaceCalibration(options)
+function useSegmentationDraftState(task: JmTask | null) {
+  const [segmentDrafts, setSegmentDrafts] = useState<SegmentDraft[]>(() => draftsFromTask(task))
   const draftOverrideRef = useRef<{ taskId: string; drafts: SegmentDraft[] } | null>(null)
-  const task = options.currentTask
   useEffect(() => {
     const override = draftOverrideRef.current
     draftOverrideRef.current = null
@@ -134,7 +118,11 @@ export function useNarrationSegmentation(options: SegmentationOptions): Narratio
       previous.map((row, position) => (position === index ? { ...row, [field]: value } : row)),
     )
   }
+  return { segmentDrafts, setSegmentField, applyDraft }
+}
 
+export function useNarrationSegmentation(options: SegmentationOptions): NarrationSegmentationState {
+  const { segmentDrafts, setSegmentField, applyDraft } = useSegmentationDraftState(options.currentTask)
   return {
     segmentDrafts,
     setSegmentField,
@@ -146,7 +134,15 @@ export function useNarrationSegmentation(options: SegmentationOptions): Narratio
         '已按目标时长完成均衡分段',
       )
     },
-    calibrate,
+    calibrate: () => {
+      void runAction(
+        options,
+        (current) =>
+          calibrateNarrationPace(options.workspaceId, options.projectId, current.id, current.version),
+        '参考语速已校准并应用',
+        paceError,
+      )
+    },
     saveSegments: () => {
       void runAction(
         options,
