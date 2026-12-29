@@ -66,7 +66,7 @@ export function DirectorCanvasLinkInvalid() {
   )
 }
 
-export function DirectorCanvasAccessDenied({ canvasHref }: { canvasHref: string }) {
+function DirectorCanvasAccessDenied({ canvasHref }: { canvasHref: string }) {
   return (
     <DirectorStatusPage
       kind="forbidden"
@@ -81,7 +81,7 @@ export function DirectorCanvasAccessDenied({ canvasHref }: { canvasHref: string 
   )
 }
 
-export function DirectorPasswordChangeRequired() {
+function DirectorPasswordChangeRequired() {
   return (
     <DirectorStatusPage
       kind="forbidden"
@@ -93,7 +93,7 @@ export function DirectorPasswordChangeRequired() {
   )
 }
 
-export function DirectorSessionExpired() {
+function DirectorSessionExpired() {
   return (
     <DirectorStatusPage
       kind="forbidden"
@@ -105,7 +105,7 @@ export function DirectorSessionExpired() {
   )
 }
 
-export function DirectorPermissionUnavailable({ retryHref }: { retryHref: string }) {
+function DirectorPermissionUnavailable({ retryHref }: { retryHref: string }) {
   return (
     <DirectorStatusPage
       kind="unavailable"
