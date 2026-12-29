@@ -230,3 +230,18 @@ test('只从目录展示已存节点关系，空稿无缩略图，按作品打�
     })
   }
 })
+
+test('JM 单项目进入即显示任务栏和文案，无自动创建或派单', async ({ page }, info) => {
+  const id = await createWorkspace(services.apiBase, owner.email, '潮声录音棚')
+  await grantEntitlement(services.apiBase, owner.cookie, id, 'jm')
+  await createProject(services.apiBase, owner.cookie, id, 'jm', '海岸漫步')
+  const writes: string[] = []
+  page.on('request', (r) => {
+    if (!['GET', 'HEAD'].includes(r.method())) writes.push(r.method() + ' ' + new URL(r.url()).pathname)
+  })
+  await page.goto(services.webBase + '/workbench/jm?workspaceId=' + id, { waitUntil: 'networkidle' })
+  await page.screenshot({ path: info.outputPath('jm-single.png') })
+  await expect(page.getByTestId('narration-task-panel')).toBeVisible()
+  await expect(page.getByTestId('narration-task-script')).toBeEditable()
+  expect(writes).toEqual([])
+})

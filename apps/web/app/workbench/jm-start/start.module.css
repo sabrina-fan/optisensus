@@ -18,3 +18,44 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+.navigation {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 32px;
+  font-size: 13px;
+}
+.navigation > button {
+  flex: none;
+  background: transparent;
+  border: 0;
+  color: var(--jm-light);
+  padding: 4px;
+  font-size: 13px;
+}
+.navigation > button:hover {
+  text-decoration: underline;
+}
+.picker {
+  flex: 1;
+  background: var(--jm-dark);
+  color: var(--jm-light);
+  border: 1px solid #ceb69580;
+  border-radius: 6px;
+  min-height: 34px;
+  padding-inline: 4px;
+}
+.editor {
+  max-height: calc(100dvh - var(--os-topbar-height));
+  overflow: auto;
+}
+.editor :global(.os-panel) {
+  top: 0;
+}
+.management {
+  container-type: inline-size;
+  padding: 24px clamp(14px, 4vw, 64px);
+  max-width: 1150px;
+  margin: auto;
+}
