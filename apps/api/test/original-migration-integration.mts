@@ -1,0 +1,344 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { databaseAdminUrl, provisionTestSpace, summarizeSpace, syntheticBatch } from '@optisensus/database'
+import { startTestPostgres } from '../../../infrastructure/database/support/container.mts'
+import { createRolePasswords } from '../../../infrastructure/database/support/passwords.mts'
+const { connectAssetStore } = (await import(
+  new URL('../dist/asset-store.js', import.meta.url).href
+)) as typeof import('../src/asset-store.ts')
+const { connectBookStore } = (await import(
+  new URL('../dist/book-store.js', import.meta.url).href
+)) as typeof import('../src/book-store.ts')
+const { connectCanvasStore } = (await import(
+  new URL('../dist/canvas-store.js', import.meta.url).href
+)) as typeof import('../src/canvas-store.ts')
+const { connectJmStore } = (await import(
+  new URL('../dist/jm-store.js', import.meta.url).href
+)) as typeof import('../src/jm-store.ts')
+const { LocalObjectStorePlatform, MigrationLedger, runOriginalMigration } = (await import(
+  new URL('../dist/original-migration/index.js', import.meta.url).href
+)) as typeof import('../src/original-migration/index.ts')
+const { connectPopostStore } = (await import(
+  new URL('../dist/popost/store.js', import.meta.url).href
+)) as typeof import('../src/popost/store.ts')
+const { connectPromptStore } = (await import(
+  new URL('../dist/prompt-store.js', import.meta.url).href
+)) as typeof import('../src/prompt-store.ts')
+const { connectScriptVideoStore } = (await import(
+  new URL('../dist/script-video/store.js', import.meta.url).href
+)) as typeof import('../src/script-video/store.ts')
+const { connectWorkflowStore } = (await import(
+  new URL('../dist/workflow-store.js', import.meta.url).href
+)) as typeof import('../src/workflow-store.ts')
+import { syntheticDatabaseName } from './support/identity-http-fixtures.mts'
+import { createOriginalMigrationFixture } from './original-migration-fixtures.mts'
+import type { LocalObjectStorePlatform as LocalObjectStorePlatformType } from '../src/original-migration/index.ts'
+
+import type { MigrationReport } from '../src/original-migration/index.ts'
+import { assertFirstImport, assertRollbackReport } from './support/original-migration-report.mts'
+
+async function businessRowDigests(adminUrl: string, database: string): Promise<Record<string, string>> {
+  const summary = await summarizeSpace(adminUrl, database)
+  return Object.fromEntries(
+    Object.entries(summary.tables).map(([key, value]) => [key, `${value.count}:${value.digest}`]),
+  )
+}
+
+async function connectStores(env: Awaited<ReturnType<typeof provisionTestSpace>>['runtimeEnv']) {
+  const canvas = await connectCanvasStore(env.OPTISENSUS_CANVAS_DATABASE_URL!)
+  const asset = await connectAssetStore(env.OPTISENSUS_ASSETS_DATABASE_URL!)
+  const books = await connectBookStore(env.OPTISENSUS_BOOKS_DATABASE_URL!)
+  const jm = await connectJmStore(env.OPTISENSUS_JM_DATABASE_URL!, env.OPTISENSUS_ASSETS_DATABASE_URL!)
+  const workflows = await connectWorkflowStore(env.OPTISENSUS_WORKFLOWS_DATABASE_URL!)
+  const prompts = await connectPromptStore(env.OPTISENSUS_CANVAS_DATABASE_URL!)
+  const scriptVideo = await connectScriptVideoStore(env.OPTISENSUS_PROJECT_DATABASE_URL!)
+  const popost = await connectPopostStore(env.OPTISENSUS_PROJECT_DATABASE_URL!)
+  return { canvas, asset, books, jm, workflows, prompts, scriptVideo, popost }
+}
+
+function migrationRequest(fixture: string, cache: string) {
+  return {
+    sources: [fixture],
+    scope: {
+      workspaceId: 'ws-original-integration',
+      ownerNamespace: 'ns-original-integration-ic',
+      ownerNamespaces: {
+        ic: 'ns-original-integration-ic',
+        cy: 'ns-original-integration-cy',
+        jm: 'ns-original-integration-jm',
+      },
+      userId: 'user-original-integration',
+    },
+    paths: {
+      ledgerFile: join(cache, 'migration-ledger.sqlite'),
+      artifactsDir: join(cache, 'artifacts'),
+      objectStoreDir: join(cache, 'object-store'),
+    },
+  }
+}
+
+type Scenario = {
+  request: ReturnType<typeof migrationRequest>
+  deps: Awaited<ReturnType<typeof connectStores>> & { platform: LocalObjectStorePlatformType }
+}
+
+async function assertBooks(first: MigrationReport, { request, deps: { books } }: Scenario) {
+  const bookMappings = first.mappings.filter(
+    (mapping) => mapping.targetKind === 'book' && mapping.status === 'created',
+  )
+  let bookPages = 0
+  for (const mapping of bookMappings) {
+    const detail = await books.detail(
+      {
+        workspaceId: request.scope.workspaceId,
+        ownerNamespace: request.scope.ownerNamespaces.cy,
+        workbench: 'cy',
+      },
+      mapping.targetId,
+    )
+    assert.ok(detail !== null)
+    bookPages += detail.book.pageCount
+  }
+  assert.equal(bookPages, 27)
+}
+
+async function checkTasks(first: MigrationReport, { request, deps: { jm } }: Scenario) {
+  const jmTaskIds = first.mappings
+    .filter((mapping) => mapping.targetKind === 'jm_task')
+    .map((mapping) => mapping.targetId)
+  const loadJmTasks = async () => {
+    const tasks = []
+    for (const taskId of jmTaskIds) {
+      const task = await jm.taskByIdInWorkspace(taskId, {
+        workspaceId: request.scope.workspaceId,
+        ownerNamespace: request.scope.ownerNamespaces.jm,
+        workbench: 'jm',
+      })
+      assert.ok(task)
+      tasks.push(task)
+    }
+    return tasks
+  }
+  const tasksAfterFirst = await loadJmTasks()
+  assert.equal(tasksAfterFirst.length, 17)
+  const appliedTasks = tasksAfterFirst.filter((task) => task.libraryId !== null)
+  assert.equal(appliedTasks.length, 4)
+  assert.ok(
+    appliedTasks.every(
+      (task) => task.materialRevision !== null && /^[a-f0-9]{16}$/u.test(task.materialRevision),
+    ),
+  )
+  return { loadJmTasks, tasksAfterFirst }
+}
+
+async function checkRepeatAndVerify(
+  scenario: Scenario,
+  first: MigrationReport,
+  readRows: () => ReturnType<typeof businessRowDigests>,
+) {
+  const { request, deps } = scenario
+  const { platform } = deps
+  const rowsAfterFirst = await readRows()
+  await assertBooks(first, scenario)
+  const { loadJmTasks, tasksAfterFirst } = await checkTasks(first, scenario)
+  const versionsAfterFirst = platform.versionCount()
+  const holdsAfterFirst = platform.holdCount()
+  const batchHoldsAfterFirst = platform.batchHoldCount(first.batchId)
+  assert.ok(holdsAfterFirst > 0)
+  assert.equal(batchHoldsAfterFirst, holdsAfterFirst)
+
+  const second = await runOriginalMigration('apply', request, deps)
+  assert.equal(second.summary.files, 967)
+  assert.equal(second.summary.mapped, 45)
+  assert.equal(second.summary.targetsCreated, 52)
+  assert.equal(second.summary.targetsRetained, 52)
+  assert.equal(second.thisRun.targetsCreated, 0)
+  assert.equal(second.thisRun.targetsReused, 52)
+  assert.equal(second.thisRun.targetsCandidate, 51)
+  assert.equal(second.failures.length, 0)
+  assert.equal(platform.versionCount(), versionsAfterFirst)
+  assert.equal(platform.holdCount(), holdsAfterFirst)
+  assert.deepEqual(await readRows(), rowsAfterFirst)
+  const tasksAfterSecond = await loadJmTasks()
+  assert.equal(tasksAfterSecond.length, 17)
+  assert.deepEqual(tasksAfterSecond, tasksAfterFirst)
+
+  const verified = await runOriginalMigration('verify', request, deps)
+  assert.equal(verified.command, 'verify')
+  assert.equal(verified.summary.targetsCreated, 52)
+  assert.equal(verified.summary.targetsRetained, 52)
+  assert.equal(verified.thisRun.targetsCreated, 0)
+  assert.equal(verified.thisRun.targetsReused, 0)
+  assert.equal(verified.thisRun.targetsCandidate, 0)
+  assert.equal(verified.failures.length, 0)
+  assert.ok(verified.checks.every((check) => check.status === 'passed'))
+  assert.equal(platform.holdCount(), holdsAfterFirst)
+  assert.deepEqual(await readRows(), rowsAfterFirst)
+
+  return { verified, loadJmTasks, tasksAfterFirst, holdsAfterFirst }
+}
+
+async function editTargets(verified: MigrationReport, { request, deps: { canvas, prompts, jm } }: Scenario) {
+  const canvasScope = {
+    workspaceId: request.scope.workspaceId,
+    ownerNamespace: request.scope.ownerNamespaces.ic,
+    workbench: 'ic' as const,
+  }
+  const promptScope = { ...canvasScope, canManage: true }
+  const jmScope = {
+    workspaceId: request.scope.workspaceId,
+    ownerNamespace: request.scope.ownerNamespaces.jm,
+    workbench: 'jm' as const,
+  }
+  const createdCanvasIds = verified.mappings
+    .filter((mapping) => mapping.targetKind === 'canvas_project' && mapping.status === 'created')
+    .map((mapping) => mapping.targetId)
+  const modifiedCanvasId = createdCanvasIds[0]!
+  const removedCanvasId = createdCanvasIds[1]!
+  const canvasBefore = await canvas.open({ scope: canvasScope, projectId: modifiedCanvasId })
+  const modifiedCanvas = await canvas.rename({
+    scope: canvasScope,
+    projectId: modifiedCanvasId,
+    expectedVersion: canvasBefore.version,
+    name: 'user-edited-canvas',
+  })
+  const createdPromptId = verified.mappings.find(
+    (mapping) => mapping.targetKind === 'prompt' && mapping.status === 'created',
+  )!.targetId
+  const promptBefore = await prompts.getPrompt({ scope: promptScope, promptId: createdPromptId })
+  const modifiedPrompt = await prompts.updatePrompt({
+    scope: promptScope,
+    promptId: createdPromptId,
+    expectedVersion: promptBefore.version,
+    changes: { title: 'user-edited-prompt' },
+  })
+  const createdLibraryId = verified.mappings.find(
+    (mapping) => mapping.targetKind === 'jm_library' && mapping.status === 'created',
+  )!.targetId
+  const modifiedLibrary = await jm.renameLibrary(createdLibraryId, 'user-edited-library', jmScope, new Date())
+  return {
+    canvasScope,
+    promptScope,
+    jmScope,
+    modifiedCanvasId,
+    removedCanvasId,
+    createdPromptId,
+    createdLibraryId,
+    modifiedCanvas,
+    modifiedPrompt,
+    modifiedLibrary,
+  }
+}
+
+type Edits = Awaited<ReturnType<typeof editTargets>>
+
+function assertEvidence(
+  first: MigrationReport,
+  request: Scenario['request'],
+  { modifiedCanvasId, createdPromptId, createdLibraryId }: Edits,
+) {
+  const evidenceLedger = new MigrationLedger(request.paths.ledgerFile)
+  try {
+    const evidence = evidenceLedger.listTargetEvidence(first.batchId)
+    assert.equal(evidence.length, 13)
+    for (const [targetKind, targetId] of [
+      ['canvas_project', modifiedCanvasId],
+      ['prompt', createdPromptId],
+      ['jm_library', createdLibraryId],
+    ] as const) {
+      assert.ok(evidence.some((item) => item.targetKind === targetKind && item.targetId === targetId))
+    }
+  } finally {
+    evidenceLedger.close()
+  }
+}
+
+async function assertEditsPreserved({ canvas, prompts, jm }: Scenario['deps'], edits: Edits) {
+  const {
+    canvasScope,
+    promptScope,
+    jmScope,
+    modifiedCanvasId,
+    removedCanvasId,
+    createdPromptId,
+    createdLibraryId,
+    modifiedCanvas,
+    modifiedPrompt,
+    modifiedLibrary,
+  } = edits
+  const canvasAfter = await canvas.open({ scope: canvasScope, projectId: modifiedCanvasId })
+  assert.equal(canvasAfter.name, modifiedCanvas.name)
+  assert.equal(canvasAfter.version, modifiedCanvas.version)
+  const promptAfter = await prompts.getPrompt({ scope: promptScope, promptId: createdPromptId })
+  assert.equal(promptAfter.title, modifiedPrompt.title)
+  assert.equal(promptAfter.version, modifiedPrompt.version)
+  const libraryAfter = await jm.libraryById(createdLibraryId, jmScope)
+  assert.equal(libraryAfter?.name, modifiedLibrary.name)
+  assert.equal(libraryAfter?.status, 'active')
+  await assert.rejects(canvas.open({ scope: canvasScope, projectId: removedCanvasId }))
+}
+
+async function checkRollback(
+  scenario: Scenario,
+  first: MigrationReport,
+  previous: Awaited<ReturnType<typeof checkRepeatAndVerify>>,
+) {
+  const { request, deps } = scenario
+  const { platform } = deps
+  const { verified, loadJmTasks, tasksAfterFirst, holdsAfterFirst } = previous
+  const edits = await editTargets(verified, scenario)
+  assertEvidence(first, request, edits)
+  const rolledBack = await runOriginalMigration('rollback', request, deps)
+  assertRollbackReport(rolledBack, edits, holdsAfterFirst)
+  assert.equal(platform.holdCount(), holdsAfterFirst)
+  assert.equal(platform.batchHoldCount(first.batchId), holdsAfterFirst)
+  await assertEditsPreserved(deps, edits)
+  assert.deepEqual(await loadJmTasks(), tasksAfterFirst)
+  const ledger = new MigrationLedger(request.paths.ledgerFile)
+  try {
+    assert.equal(ledger.getBatch(first.batchId)?.status, 'rolled_back')
+  } finally {
+    ledger.close()
+  }
+}
+
+test('合成矩阵隔离导入、幂等、回滚与隐私报告', { timeout: 180_000 }, async () => {
+  const root = await mkdtemp(join(tmpdir(), 'optisensus-original-migration-integration-'))
+  const fixture = await createOriginalMigrationFixture(join(root, 'source'))
+  const cache = join(root, 'cache')
+  const sourceZip = join(fixture, 'ic/standard-01.zip')
+  const originalZip = await readFile(sourceZip)
+  const container = await startTestPostgres()
+  let platform: LocalObjectStorePlatformType | undefined
+  const stores: { disconnect: () => Promise<unknown> }[] = []
+  try {
+    const space = await provisionTestSpace({
+      adminUrl: container.adminUrl,
+      database: syntheticDatabaseName(),
+      passwords: createRolePasswords(),
+      batch: syntheticBatch('origdatamigration'),
+    })
+    const connected = await connectStores(space.runtimeEnv)
+    stores.push(...Object.values(connected))
+    platform = new LocalObjectStorePlatform(join(cache, 'object-store'))
+    const deps = { platform, ...connected }
+    const request = migrationRequest(fixture, cache)
+    const scenario = { request, deps }
+    const first = await runOriginalMigration('apply', request, deps)
+    assertFirstImport(first, root)
+    const adminUrl = databaseAdminUrl(container.adminUrl, space.database)
+    const previous = await checkRepeatAndVerify(scenario, first, () =>
+      businessRowDigests(adminUrl, space.database),
+    )
+    await checkRollback(scenario, first, previous)
+    assert.deepEqual(await readFile(sourceZip), originalZip)
+  } finally {
+    await Promise.allSettled(stores.map((store) => store.disconnect()))
+    platform?.close()
+    await container.stop().catch(() => undefined)
+    await rm(root, { recursive: true, force: true })
+  }
+})

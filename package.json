@@ -29,6 +29,7 @@
     "test:risks:db": "pnpm --filter @optisensus/database build && pnpm --filter @optisensus/api build && node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=180000 apps/api/test/permissions-http.test.mts apps/api/test/jm-009-budget-http.test.mts apps/api/test/jm-write-concurrency-http.test.mts apps/api/test/jm-write-concurrency-transcription-http.test.mts apps/api/test/tasks-usage-http.test.mts apps/api/test/tasks-usage-ledger-http.test.mts apps/api/test/frame-jobs-recovery-http.test.mts apps/api/test/frame-jobs-settlement-http.test.mts apps/api/test/worker-outbox.test.mts apps/api/test/worker-recovery.test.mts",
     "test:risks:load": "pnpm --filter @optisensus/database build && pnpm --filter @optisensus/api build && node tools/dev/node-test.mts --test-concurrency=1 --test-timeout=960000 apps/api/test/qa-load-capacity.test.mts apps/api/test/qa-load-retry.test.mts apps/api/test/qa-load-recovery.test.mts apps/api/test/qa-load-metrics.test.mts",
     "test:media": "node tools/dev/node-test.mts --test-timeout=60000 devices/media/preview.test.mts",
+    "migration:original": "node tools/original-data-migration/cli.mts",
     "migration:plan": "node tools/migration/run.mts plan",
     "migration:verify": "node tools/migration/run.mts verify",
     "migration:gate": "node tools/migration/run.mts gate",
