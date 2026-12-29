@@ -1,6 +1,6 @@
 'use client'
 
-import { ProjectChange } from './project-change.ts'
+import { ProjectChange, ProjectChangeBusy } from './project-change.ts'
 import { useStudioEntry } from './use-studio-entry.ts'
 import { useState } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
@@ -285,7 +285,7 @@ function TaskSidebar({
       projectNavigation={
         projectNavigation && (
           <ProjectChange.Provider value={editor.beforeProjectChange}>
-            {projectNavigation}
+            <ProjectChangeBusy.Provider value={editor.busy}>{projectNavigation}</ProjectChangeBusy.Provider>
           </ProjectChange.Provider>
         )
       }

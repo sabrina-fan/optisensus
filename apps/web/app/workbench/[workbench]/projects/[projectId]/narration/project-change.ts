@@ -14,3 +14,9 @@ export const ProjectChange = createContext<BeforeProjectChange | undefined>(unde
 export function useBeforeProjectChange() {
   return useContext(ProjectChange)
 }
+
+export const ProjectChangeBusy = createContext(false)
+
+export function useProjectChangeBusy(): boolean {
+  return useContext(ProjectChangeBusy)
+}
