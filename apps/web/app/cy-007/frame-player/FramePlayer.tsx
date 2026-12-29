@@ -6,7 +6,7 @@ import { selectPlayerVersion } from './selection.ts'
 import type { FramePlayerConfig } from './samples.ts'
 import { EvidenceLog } from './EvidenceLog.tsx'
 import { PlayerSessionView } from './PlayerSessionView.tsx'
-import { VersionSelector } from './VersionSelector.tsx'
+import { VersionMarkers, VersionSelector } from './VersionSelector.tsx'
 import styles from './FramePlayer.module.css'
 
 function PlayerHeader() {
@@ -21,13 +21,20 @@ function PlayerHeader() {
   )
 }
 
-function UnavailablePlayerPanel({ message }: { message: string }) {
+function UnavailablePlayerPanel({
+  message,
+  versions,
+}: {
+  message: string
+  versions: FramePlayerConfig['versions']
+}) {
   return (
     <section className={styles.section} aria-label="播放器不可用">
       <div className={styles.statusBox} data-testid="frame-status" data-state="blocked">
-        <p data-testid="attach-status">{message}</p>
-        <p className={styles.reason} data-testid="not-executed-reason">
-          未执行依据：{message}
+        <p role="alert" data-testid="selection-prompt">
+          <span data-testid="not-executed-reason">
+            未执行依据：<span data-testid="attach-status">{message}</span>
+          </span>
         </p>
       </div>
       <p className={styles.hint} data-testid="observation-source" data-mode="none">
@@ -36,6 +43,7 @@ function UnavailablePlayerPanel({ message }: { message: string }) {
       <button type="button" className={styles.primaryButton} data-testid="attach-button" disabled>
         附上当前帧
       </button>
+      <VersionMarkers versions={versions} />
     </section>
   )
 }
@@ -94,7 +102,7 @@ export function FramePlayer({ config }: { config: FramePlayerConfig }) {
           onAttach={recordEvidence}
         />
       ) : (
-        <UnavailablePlayerPanel message={selection.userPrompt} />
+        <UnavailablePlayerPanel message={selection.userPrompt} versions={config.versions} />
       )}
       <EvidenceLog records={records} />
     </main>

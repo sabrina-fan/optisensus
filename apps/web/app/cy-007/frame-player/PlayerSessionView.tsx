@@ -1,3 +1,5 @@
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
+import { CurrentVersionSummary, VersionMarkers } from './VersionSelector.tsx'
 import type {
   AttachEvidence,
   AttachGateResult,
@@ -97,20 +99,6 @@ function PlayerVideo({ version, session }: { version: MediaVersion; session: Pla
   )
 }
 
-function VideoStage({
-  version,
-  config,
-  session,
-}: Omit<PlayerSessionViewProps, 'selection' | 'onAttach'> & { session: PlayerSession }) {
-  return (
-    <section className={styles.section} aria-label="播放器">
-      <ObservationBanner version={version} config={config} />
-      <PlayerVideo version={version} session={session} />
-      <PlaybackControls session={session} />
-    </section>
-  )
-}
-
 function FrameStatus({ gate }: { gate: AttachGateResult }) {
   const statusState = gate.waiting ? 'waiting' : gate.enabled ? 'ready' : 'blocked'
   return (
@@ -184,23 +172,40 @@ function AttachButton({ enabled, onAttach }: { enabled: boolean; onAttach: () =>
   )
 }
 
-function SessionEvidencePanel({ session }: { session: PlayerSession }) {
+function FrameTimeline({ session }: { session: PlayerSession }) {
   return (
-    <section className={styles.section} aria-label="定位结果与附图">
-      <FrameStatus gate={session.gate} />
-      {session.position?.ok === true && <PositionDetails position={session.position} />}
-      {session.observed !== null && <ObservedDisplayNotice observed={session.observed} />}
-      <AttachButton enabled={session.gate.enabled} onAttach={session.handleAttach} />
-    </section>
+    <>
+      <PlaybackControls session={session} />
+      <section className={styles.attach} aria-label="定位结果与附图">
+        <FrameStatus gate={session.gate} />
+        <AttachButton enabled={session.gate.enabled} onAttach={session.handleAttach} />
+      </section>
+    </>
   )
 }
 
 export function PlayerSessionView({ version, selection, config, onAttach }: PlayerSessionViewProps) {
   const session = usePlayerSession(version, selection, config, onAttach)
   return (
-    <>
-      <VideoStage version={version} config={config} session={session} />
-      <SessionEvidencePanel session={session} />
-    </>
+    <WorkspaceLayout
+      variant="timeline"
+      label="画面观测"
+      player={<PlayerVideo version={version} session={session} />}
+      timeline={<FrameTimeline session={session} />}
+      tools={{
+        label: '版本与定位',
+        placement: 'after',
+        children: (
+          <div className={styles.details}>
+            <CurrentVersionSummary selection={selection} />
+            {session.position?.ok === true && <PositionDetails position={session.position} />}
+            {session.observed !== null && <ObservedDisplayNotice observed={session.observed} />}
+            <VersionMarkers versions={config.versions} />
+          </div>
+        ),
+      }}
+    >
+      <ObservationBanner version={version} config={config} />
+    </WorkspaceLayout>
   )
 }

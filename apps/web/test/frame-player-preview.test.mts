@@ -260,3 +260,41 @@ test('视频未加载或无可解尺寸时提示等待并禁用附图', { timeou
     await broken.context.close()
   }
 })
+
+test('定位时间线在切宽和换主题后保持同一播放器、附图证据与键盘焦点', { timeout: 40000 }, async () => {
+  const active = requireHarness()
+  const { context, page, blocked } = await active.openPreview()
+  try {
+    await page.goto(active.previewUrl(), { waitUntil: 'domcontentloaded' })
+    await waitState(page, 'frame-status', 'ready')
+    const timeline = page.getByRole('region', { name: '时间线' })
+    const slider = timeline.getByRole('slider', { name: '定位时间（秒）' })
+    assert.equal(await slider.isVisible(), true)
+    const video = page.getByTestId('player-video')
+    const original = await video.elementHandle()
+    const position = await text(page, 'exact-position')
+    await page.getByTestId('attach-button').press('Enter')
+    await page.getByTestId('evidence-record').waitFor()
+    await slider.focus()
+    const requests: string[] = []
+    page.on('request', (request) => {
+      if (request.resourceType() === 'media' || request.method() === 'POST') requests.push(request.url())
+    })
+    for (const width of [390, 820, 1440]) {
+      await page.setViewportSize({ width, height: 844 })
+      for (const colorScheme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+        await page.locator('html[data-theme="' + colorScheme + '"]').waitFor()
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+        assert.equal(await slider.evaluate((node) => node === document.activeElement), true)
+        assert.equal(await video.evaluate((node, initial) => node === initial, original), true)
+        assert.equal(await text(page, 'exact-position'), position)
+        assert.equal(await page.getByTestId('evidence-record').count(), 1)
+      }
+    }
+    assert.deepEqual(requests, [])
+    assert.deepEqual(blocked, [])
+  } finally {
+    await context.close()
+  }
+})
