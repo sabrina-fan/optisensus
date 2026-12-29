@@ -420,11 +420,6 @@
   flex-wrap: wrap;
   gap: 12px;
 }
-.visionGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 34%);
-  gap: 24px;
-}
 .visionForm,
 .visionEvidence {
   display: grid;
@@ -502,9 +497,6 @@
   font-variant-numeric: tabular-nums;
 }
 @container (max-width: 680px) {
-  .visionGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .visionMotion {
     flex-wrap: wrap;
     gap: 4px;
@@ -596,9 +588,6 @@
     align-items: center;
     white-space: nowrap;
     width: 100%;
-  }
-  .visionGrid {
-    gap: 12px;
   }
   .visionHead h2 {
     font-size: 16px;

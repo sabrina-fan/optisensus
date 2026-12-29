@@ -152,7 +152,7 @@ test('CY-005 参考片首屏可选视频，项目导航支持键盘', async ({ p
     await expect.poll(() => preview.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBe(640)
     await expect.poll(() => preview.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(2)
     await playFrame(preview)
-    await matrix(page, 'research')
+    await verifyResearchLayout(page, preview)
     await expect.soft(video).toBeInViewport({ ratio: 1, timeout: 1000 })
     await navigation(page, preview)
     await expect(video).toHaveValue(clip.assetId + ':' + clip.versionId)
@@ -243,4 +243,31 @@ async function inspectFlows(page: Page) {
   await expect(selected).toHaveAttribute('data-edit-id', id!)
   page.off('request', record)
   expect(calls).toEqual([])
+}
+
+async function verifyResearchLayout(page: Page, preview: Locator) {
+  const research = page.getByRole('region', { name: '双片研究设置' })
+  const player = page.getByRole('region', { name: '播放器', exact: true })
+  await expect(player.locator('video')).toBeVisible()
+  const script = research.getByLabel('口播文案（选填）')
+  const text = '第一次试拍｜保留手写草稿与选区'
+  await script.fill(text)
+  await script.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(4, 10))
+  const frame = await preview.elementHandle()
+  const pausedAt = await preview.evaluate((v: HTMLVideoElement) => v.currentTime)
+  const requests: string[] = []
+  function watch(r: import('@playwright/test').Request) {
+    if (['xhr', 'fetch'].includes(r.resourceType())) requests.push(r.url())
+  }
+  page.on('request', watch)
+  await matrix(page, 'research')
+  page.off('request', watch)
+  expect(requests).toEqual([])
+  await expect(script).toHaveValue(text)
+  expect(await script.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([
+    4, 10,
+  ])
+  await expect(research.getByRole('checkbox')).not.toBeChecked()
+  expect(await preview.evaluate((v, old) => v === old, frame)).toBe(true)
+  expect(await preview.evaluate((v: HTMLVideoElement) => v.currentTime)).toBe(pausedAt)
 }
