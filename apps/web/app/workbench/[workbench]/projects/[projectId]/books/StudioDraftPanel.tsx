@@ -1,5 +1,6 @@
 'use client'
 
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import type { StudioBookDetail, StudioDraft } from '../../../../../../lib/book-studio-client.ts'
 import { editingActionsFor, productionActionsFor } from './book-studio-actions.ts'
 import { canPublishDraft, chosenLayoutOf, isLayoutStale } from './book-studio-format.ts'
@@ -174,15 +175,24 @@ function DraftEditor(props: DraftEditorProps) {
       data-stage={draft.stage}
     >
       <StudioCitations book={book} source={draft} />
-      <div className={styles.draftGrid}>
-        <DraftScriptColumn
-          draft={draft}
-          busy={busy}
-          canWrite={canWrite}
-          form={form}
-          editing={editing}
-          onLock={production.lock}
-        />
+      <WorkspaceLayout
+        variant="editor"
+        label="选镜与出片"
+        tools={{
+          label: '文案与配音',
+          placement: 'before',
+          children: (
+            <DraftScriptColumn
+              draft={draft}
+              busy={busy}
+              canWrite={canWrite}
+              form={form}
+              editing={editing}
+              onLock={production.lock}
+            />
+          ),
+        }}
+      >
         <DraftProductionColumn
           base={base}
           bookId={book.id}
@@ -195,7 +205,7 @@ function DraftEditor(props: DraftEditorProps) {
           chosenLayout={chosenLayout}
           production={production}
         />
-      </div>
+      </WorkspaceLayout>
     </div>
   )
 }

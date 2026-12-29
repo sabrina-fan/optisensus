@@ -52,6 +52,63 @@ async function views(page: Page, name: string, anchor: Locator) {
   }
 }
 
+const editorTargets = {
+  books: {
+    tools: '文案与配音',
+    main: '选镜与出片',
+    input: 'book-studio-script-input',
+    scene: 'book-studio-layout-panel',
+  },
+  animation: {
+    tools: '动画编辑工具',
+    main: '动画舞台',
+    input: 'animation-frames',
+    scene: 'animation-snapshot-detail',
+  },
+}
+
+async function editorRegions(page: Page, kind: keyof typeof editorTargets) {
+  const book = kind === 'books'
+  const target = editorTargets[kind]
+  const tools = page.getByRole('region', { name: target.tools, exact: true })
+  const main = page.getByRole('region', { name: target.main, exact: true })
+  const input = page.getByTestId(target.input)
+  const scene = page.getByTestId(target.scene)
+  await expect(tools).toBeVisible()
+  await expect(main).toBeVisible()
+  await expect(tools.getByTestId(target.input)).toHaveCount(1)
+  await expect(main.getByTestId(target.scene)).toHaveCount(1)
+  const field = await input.elementHandle()
+  const panel = await scene.elementHandle()
+  const value = await input.inputValue()
+  const fetches: string[] = []
+  const watch = (request: import('@playwright/test').Request) => {
+    const path = new URL(request.url()).pathname
+    if (path.includes('/api/')) fetches.push(path)
+  }
+  page.on('request', watch)
+  try {
+    for (const { width, height } of viewports) {
+      await page.setViewportSize({ width, height })
+      const t = await tools.boundingBox()
+      const m = await main.boundingBox()
+      if (!t || !m) throw new Error('缺少工具或场景')
+      const [first, second] = book ? [t, m] : [m, t]
+      if (width === 1440) expect(first.x + first.width).toBeLessThanOrEqual(second.x + 1)
+      else expect(first.y + first.height).toBeLessThanOrEqual(second.y + 1)
+    }
+    await views(page, kind + '-layout', book ? tools : main)
+    await expect(input).toHaveValue(value)
+    expect(await input.evaluate((el, original) => el === original, field)).toBe(true)
+    expect(await scene.evaluate((el, original) => el === original, panel)).toBe(true)
+    expect(fetches).toEqual([])
+  } finally {
+    page.off('request', watch)
+    await field.dispose()
+    await panel.dispose()
+  }
+}
+
 function writes(page: Page) {
   const paths: string[] = []
   page.on('request', (r) => {
@@ -136,6 +193,7 @@ test('CY-015 长书名与批量移除、清空后键盘留在队列', async ({ p
     await expect(by('book-studio-book-title')).toHaveText(book)
     await views(page, 'long', by('book-studio-book'))
     await prepareDraft(page)
+    await editorRegions(page, 'books')
     await by('creation-mode-pick').click()
     await by('creation-style-STY-02').locator('input').check()
     await page.getByRole('link', { name: '批量队列', exact: true }).press('Enter')
@@ -196,6 +254,8 @@ test('CY-003 快照附近打开音效并返回，保留编辑值与画面', asyn
     const stage = page.getByTestId('animation-snapshot-detail')
     const frames = page.getByTestId('animation-frames')
     await frames.fill('4')
+    await expect(stage.getByRole('img')).toBeVisible()
+    await editorRegions(page, 'animation')
     const changes = writes(page)
     const sound = page.getByTestId('cy-sound')
     const summary = sound.locator('summary').first()
