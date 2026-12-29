@@ -8,9 +8,12 @@ import { BudgetCapEditor } from './BudgetCapEditor.tsx'
 import { plannedCredits } from '../../../../../../lib/narration-segment-budget.ts'
 import type { BudgetFields } from '../../../../../../lib/narration-form.ts'
 import { formatAmount } from '../../../../../../lib/narration-format.ts'
-import type { JmTaskBudgetRequest, JmTaskBudgetRow } from '../../../../../../lib/narration-budget-types.ts'
+import type {
+  JmTaskBudget,
+  JmTaskBudgetRequest,
+  JmTaskBudgetRow,
+} from '../../../../../../lib/narration-budget-types.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
-import type { BudgetView } from '../../../../../../lib/narration-spending.ts'
 import styles from './narration.module.css'
 
 const ROW_STATE_LABELS: Readonly<Record<string, string>> = {
@@ -23,7 +26,7 @@ const ROW_STATE_LABELS: Readonly<Record<string, string>> = {
   imported: '已有片段',
 }
 
-function budgetStatus(budget: BudgetView) {
+function budgetStatus(budget: JmTaskBudget) {
   return budget.rows.some((row) => !cnyIssue(budget, row))
     ? '按段核对，可提交符合条件的分段'
     : '暂无可提交分段'
@@ -35,7 +38,7 @@ function BudgetStatusHeader({
   disabled,
   onRefresh,
 }: {
-  budget: BudgetView | null
+  budget: JmTaskBudget | null
   loading: boolean
   disabled: boolean
   onRefresh: () => void
@@ -82,7 +85,7 @@ function creditText(value: number | null) {
   return value === null ? '待估' : formatAmount(value) + ' 积分'
 }
 
-function CreditSummary({ budget }: { budget: BudgetView }) {
+function CreditSummary({ budget }: { budget: JmTaskBudget }) {
   const plan = budget.credit_plan
   return (
     <div data-testid="narration-credit-plan" className={styles.metaText}>
@@ -118,7 +121,7 @@ function BudgetSegmentRow({
   onReserve,
 }: {
   row: JmTaskBudgetRow
-  budget: BudgetView
+  budget: JmTaskBudget
   disabled: boolean
   onReserve: (index: number, signature: string) => void
 }) {
@@ -191,7 +194,7 @@ function BudgetRequestList({
 
 type NarrationBudgetPanelProps = {
   currentTask: JmTask | null
-  budget: BudgetView | null
+  budget: JmTaskBudget | null
   budgetCapDraft: BudgetFields
   budgetLoading: boolean
   budgetConflict: (() => void) | null

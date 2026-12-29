@@ -61,10 +61,7 @@ export async function saveAction(context: EditorContext, tour: TourEditorState):
   context.setNotice(null)
   const model = selectedModelOf(context.models, context.form.modelProfileKey)
   const taskBefore = context.currentTask
-  const form = {
-    ...context.form,
-    budgetCny: context.form.budgetCny ?? (taskBefore ? '' : '100'),
-  }
+  const { form } = context
   const hadDraft = context.draft.hasDraft()
   const tourFields = context.form.kind === 'tour' ? { tour_settings: context.form.tourSettings } : {}
   if (taskBefore) {

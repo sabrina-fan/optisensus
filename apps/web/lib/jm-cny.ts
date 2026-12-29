@@ -1,7 +1,9 @@
 import { parseCnyInput, readCny, formatCny, cnyFromMicros, type Cny } from './cny.ts'
 
 export type TaskMoney = { budget_cny?: Cny | null; spent_cny?: Cny | null }
-export type BudgetInput = ({ budget: number; budget_cny?: never } | { budget_cny: Cny; budget?: never }) & {
+export type BudgetInput = {
+  budget_cny: Cny
+  budget?: never
   credit_budget?: number
 }
 

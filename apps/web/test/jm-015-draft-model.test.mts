@@ -5,7 +5,7 @@ import {
   fetchNarrationRoundRecord,
   fetchNarrationRounds,
 } from '../lib/narration-round-client.ts'
-import { emptyNarrationForm } from '../lib/narration-form.ts'
+import { buildNarrationPayload, emptyNarrationForm } from '../lib/narration-form.ts'
 import { draftSnapshotToRaw, parseDraftEnvelope, parseDraftSnapshot } from '../lib/narration-draft-parse.ts'
 import { editorBaselineOf, snapshotFromState } from '../lib/narration-draft-model.ts'
 import { buildMergedUpdatePayload } from '../lib/narration-save-merge.ts'
@@ -100,7 +100,7 @@ function mergePayload(task: JmTask, prompts: JmTaskPrompts, overrides: Record<st
     name: task.name,
     script: task.script,
     speed: '1',
-    budget: '300',
+    budgetCny: '0.0003',
   }
   return buildMergedUpdatePayload({
     form,
@@ -139,6 +139,26 @@ test('JM-015 草稿快照序列化保留表单、分段与提示词草稿并可�
   })
   assert.equal(parseDraftSnapshot({ ...raw, schema: 2 }), undefined)
   assert.equal(parseDraftSnapshot({ ...raw, segments: [{ text: '第一段' }] }), undefined)
+})
+
+test('JM-015 旧草稿保留文案，缺少人民币金额时不推断币种或自动填入默认金额', () => {
+  const base = { ...emptyNarrationForm(), name: '历史草稿', script: '保留这行文案。' }
+  const snapshot = { schema: 1, segments: [], prompts: null }
+  const legacy = { ...base, budget: '731', budgetCny: undefined }
+  const restored = parseDraftSnapshot({ ...snapshot, form: legacy })
+  assert.ok(restored)
+  assert.equal(restored.form.script, base.script)
+  assert.equal(restored.form.budgetCny, '')
+  assert.equal(buildNarrationPayload(restored.form, undefined).ok, false)
+  assert.equal(Object.hasOwn(restored.form, 'budget'), false)
+  const current = parseDraftSnapshot({ ...snapshot, form: { ...legacy, budgetCny: '0.000731' } })
+  assert.ok(current)
+  const saved = buildNarrationPayload(current.form, undefined)
+  assert.ok(saved.ok)
+  assert.deepEqual(saved.value.budget_cny, { currency: 'CNY', amount: '0.000731' })
+  assert.equal(Object.hasOwn(saved.value, 'budget'), false)
+  assert.equal(parseDraftSnapshot({ ...snapshot, form: { ...legacy, budget: 731 } }), undefined)
+  assert.equal(parseDraftSnapshot({ ...snapshot, form: { ...legacy, budgetCny: 731 } }), undefined)
 })
 
 test('JM-015 草稿信封支持空草稿与版本 1 校验', () => {

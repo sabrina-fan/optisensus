@@ -118,7 +118,7 @@ export function TaskSettings({ form, disabled, kindLocked, onFieldChange }: Basi
           type="text"
           inputMode="decimal"
           required
-          value={form.budgetCny ?? (kindLocked ? '' : '100')}
+          value={form.budgetCny}
           disabled={disabled}
           onChange={(event) => onFieldChange('budgetCny', event.target.value)}
         />
