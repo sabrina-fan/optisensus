@@ -1,3 +1,4 @@
+import { screenSizes } from './support/ui-ux-block-sizes.mts'
 import { test, expect, type Page, type Locator, type Request } from '@playwright/test'
 import { loginOwner, selectModel, fillPrompt } from './support/ic-008-video-flow.mts'
 import { setupVideoRuntime, IC008_MODELS } from './support/ic-008-video-runtime.mts'
@@ -171,16 +172,6 @@ async function inspectWidths(page: Page, label: string) {
   }
 }
 
-async function* screenSizes(page: Page) {
-  for (const width of [1440, 820, 390]) {
-    await page.setViewportSize({ width, height: 844 })
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
-      yield { width, colorScheme }
-    }
-  }
-}
 test('项目视频只滑到声明时长，切到底部不重挂或发请求', async ({ page }) => {
   const s = await setupVideoRuntime()
   try {
