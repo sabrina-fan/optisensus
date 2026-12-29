@@ -1,3 +1,4 @@
+import { screenSizes } from './support/ui-ux-block-sizes.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -123,4 +124,41 @@ test('IC-013 新草稿默认关闭语音转写，分析不携带转写档案', a
   expect(capture.analyze[0]).not.toHaveProperty('speech')
   expect(capture.analyze[0]).not.toHaveProperty('speechVersion')
   expect(blocked).toEqual([])
+})
+
+test('参考片与素材切换宽度后保留原片与改编目标，不派单', async ({ page }) => {
+  const { blocked, capture } = await openStudio(page, 'hypit-resize@example.test', '参考片布局')
+  await choosePersonalSource(page)
+  const goal = page.getByLabel('改编目标')
+  await goal.fill('保留海边场景')
+  const video = page.getByRole('region', { name: '参考片与素材' }).getByTestId('hypit-source-video')
+  await expect(video).toBeVisible()
+  const original = await video.elementHandle()
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.duration)).toBeGreaterThan(1.2)
+  await video.evaluate((el: HTMLVideoElement) => {
+    el.currentTime = 1.2
+  })
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.seeking)).toBe(false)
+  const link = page.getByLabel('授权视频链接')
+  const url = 'https://media.example.invalid/shore.mp4'
+  const imports: unknown[] = []
+  await page.route('**/hypit/import', (route) => {
+    imports.push(route.request().postDataJSON())
+    return route.fulfill({ json: { source: { assetId: 'asset_link', versionId: 'av_link' } } })
+  })
+  await link.fill(url)
+  for await (const { width } of screenSizes(page)) {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    expect(await video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeCloseTo(1.2, 1)
+    await expect(link).toHaveValue(url)
+    await expect(goal).toHaveValue('保留海边场景')
+    expect(await video.evaluate((node, old) => node === old, original)).toBe(true)
+  }
+  expect(imports).toEqual([])
+  await page.getByRole('button', { name: '导入链接' }).press('Enter')
+  await expect(page.getByRole('status')).toContainText('已导入原片')
+  expect(imports).toEqual([{ url }])
+  expect(blocked).toEqual([])
+  expect(capture.analyze).toEqual([])
+  expect(capture.generate).toEqual([])
 })
