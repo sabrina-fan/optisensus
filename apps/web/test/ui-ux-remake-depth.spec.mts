@@ -1,7 +1,15 @@
 import { expect, test, type Page, type Locator } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
 import { setupDepthRuntime, createDepthCanvas, IC016_EMAIL } from './support/ic-016-depth-runtime.mts'
-import { loginAs, openRemakeWorkbench, openCanvasWorkbench } from './support/ic-016-depth-ui.mts'
+import {
+  fillDepthForm,
+  submitDepthForm,
+  expectAction,
+  waitForJobDetail,
+  loginAs,
+  openRemakeWorkbench,
+  openCanvasWorkbench,
+} from './support/ic-016-depth-ui.mts'
 
 async function contrast(label: Locator) {
   return label.evaluate((element) => {
@@ -78,6 +86,7 @@ test('参考片可由键盘选择，画布深度项目标签在明暗主题中�
     await openCanvasWorkbench(page, runtime, canvas.id)
     await inspect(page, 'canvas')
     await expect(page.getByLabel('深度任务项目')).toHaveValue(runtime.projectId)
+    await depthFlow(page, runtime.projectId)
     expect(blocked).toEqual([])
   } finally {
     await runtime.close()
@@ -106,4 +115,72 @@ async function navigate(page: Page) {
   await expect(target).toBeFocused()
   await expect(target.getByTestId('depth-profile-key')).toBeInViewport()
   await expect(page.getByTestId('replica-name-input')).toHaveValue('雨夜追踪')
+}
+
+async function depthFlow(page: Page, projectId: string) {
+  const panel = page.getByTestId('canvas-depth-panel')
+  await page.setViewportSize({ width: 390, height: 900 })
+  const project = page.getByLabel('深度任务项目')
+  await expect.soft(project.locator('option:checked')).not.toContainText(projectId, { timeout: 500 })
+  await expect.soft(panel.getByTestId('depth-target-asset')).toBeHidden({ timeout: 500 })
+  await expect
+    .soft(panel.getByTestId('depth-source-select').locator('option:checked'))
+    .toHaveText('合成深度源片.mp4', { timeout: 500 })
+  expect.soft(await panel.innerText()).not.toContain('MP-005-D')
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  await expect.soft(panel.getByTestId('depth-submit-button')).toBeInViewport({ timeout: 500 })
+  await panel.getByText('来源与版本详情', { exact: true }).press('Enter', { timeout: 2500 })
+  await expect(panel.getByTestId('depth-target-asset')).toBeVisible()
+  await expect(panel.getByTestId('depth-target-summary')).toContainText(projectId)
+  await page.keyboard.press('Space')
+  await panel.getByRole('button', { name: 'MediaKit 逐帧校准' }).click()
+  await expect(panel.getByTestId('depth-submit-button')).toHaveCount(0)
+  await panel.getByRole('button', { name: '原参数 · 高级' }).click()
+  await fillDepthForm(page, { profileKey: 'depth-missing', frameCount: 3 })
+  await submitDepthForm(page)
+  const jobId = await expectAction(page, { state: 'error', code: 'MODEL_DEPTH_FRAMES_INVALID' })
+  await waitForJobDetail(page, { status: 'failed', jobId })
+  await expect(panel.getByTestId('depth-result')).toHaveCount(0)
+  await expect(panel.getByTestId('depth-job-id')).toBeHidden()
+  const failure = panel.getByTestId('depth-job-detail')
+  await failure.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await expect(failure.getByTestId('depth-job-outcome')).toBeInViewport()
+  expect((await panel.innerText()).match(/模型返回的深度帧缺失或不完整/gu)).toHaveLength(1)
+  await page.screenshot({ path: '../../.cache/ux-remake-depth/failure-dark-390.png' })
+  await panel.getByText('任务与调用详情', { exact: true }).press('Enter')
+  await expect(panel.getByTestId('depth-job-id')).toContainText(jobId)
+  await expect(panel.getByTestId('depth-job-id')).toBeVisible()
+  await recover(page, panel, jobId)
+}
+
+async function recover(page: Page, panel: Locator, failedId: string) {
+  await fillDepthForm(page, { profileKey: 'depth-track', frameCount: 6 })
+  await submitDepthForm(page)
+  const jobId = await expectAction(page, { state: 'success', code: '' })
+  expect(jobId).not.toBe(failedId)
+  await waitForJobDetail(page, { jobId, status: 'succeeded' })
+  const download = panel.getByTestId('depth-video-download')
+  await expect(download).toHaveAttribute('href', /^blob:/u)
+  const video = panel.getByTestId('depth-video-preview')
+  await expect
+    .poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState > 0 || !!el.error))
+    .toBe(true)
+  if (await video.evaluate((el: HTMLVideoElement) => !!el.error)) {
+    await expect(panel.getByText('浏览器无法预览此视频，可下载后在本机播放。')).toBeVisible()
+    await expect(video).toBeHidden()
+    await expect(download).toBeVisible()
+  } else await expect(video).toBeVisible()
+  await expect(panel.getByTestId('depth-writeback-status')).toHaveAttribute('data-status', 'written')
+  await expect(panel.getByTestId('depth-job-id')).toBeHidden()
+  await page.setViewportSize({ width: 820, height: 900 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await panel
+    .getByTestId('depth-job-detail')
+    .evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  await page.screenshot({ path: '../../.cache/ux-remake-depth/success-light-820.png' })
+  await expect(panel.getByTestId('depth-job-item')).toHaveCount(2)
+  await panel.locator('[data-testid="depth-job-item"][data-job-id="' + failedId + '"]').click()
+  await expect(panel.getByTestId('depth-job-outcome')).toBeVisible()
+  await expect(panel.getByTestId('depth-result')).toHaveCount(0)
 }

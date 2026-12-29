@@ -62,7 +62,7 @@ function ParametersInput(props: { value: string; onChange: (value: string) => vo
   return (
     <TextInput
       id="depth-parameters"
-      label="模型参数（JSON）"
+      label="参数（JSON）"
       testId="depth-parameters"
       value={props.value}
       onChange={props.onChange}
@@ -92,7 +92,7 @@ function NumericFields(props: {
       />
       <TextInput
         id="depth-frame-interval-ms"
-        label="帧间隔（毫秒）"
+        label="间隔（毫秒）"
         testId="depth-frame-interval-ms"
         type="number"
         min={1}
@@ -154,7 +154,7 @@ function FormActions(props: {
 
 function DepthHelp() {
   return (
-    <details className={styles.fieldWide} style={{ overflowWrap: 'anywhere' }}>
+    <details className={styles.diagnostics}>
       <summary>MediaKit 逐帧深度</summary>
       <p>
         选择已授权的深度配置，在模型参数中填写下方格式。帧数和间隔由服务器按 30 fps
@@ -170,6 +170,30 @@ function DepthHelp() {
   )
 }
 
+function RequestOptions({
+  draft,
+  disabled,
+  onPatch,
+}: {
+  draft: DepthFormDraft
+  disabled: boolean
+  onPatch: (patch: DraftPatch) => void
+}) {
+  return (
+    <details className={styles.diagnostics}>
+      <summary>请求标识</summary>
+      <TextInput
+        id="depth-idempotency-key"
+        label="幂等键（可选）"
+        testId="depth-idempotency-key"
+        value={draft.idempotencyKey}
+        onChange={(value) => onPatch({ idempotencyKey: value })}
+        disabled={disabled}
+        placeholder="留空自动生成"
+      />
+    </details>
+  )
+}
 export function DepthJobForm(props: {
   trigger: 'canvas' | 'remake'
   draft: DepthFormDraft
@@ -191,33 +215,28 @@ export function DepthJobForm(props: {
       <div className={styles.formGrid}>
         <TextInput
           id="depth-profile-key"
-          label="模型配置（profileKey）"
+          label="模型配置"
           testId="depth-profile-key"
           value={draft.profileKey}
           onChange={(value) => onPatch({ profileKey: value })}
           disabled={formDisabled}
         />
         <NumericFields draft={draft} disabled={formDisabled} onPatch={onPatch} />
-        <DepthHelp />
+
         <ParametersInput
           value={draft.parameters}
           onChange={(value) => onPatch({ parameters: value })}
           disabled={formDisabled}
-        />
-        <TextInput
-          id="depth-idempotency-key"
-          label="幂等键（可选）"
-          testId="depth-idempotency-key"
-          value={draft.idempotencyKey}
-          onChange={(value) => onPatch({ idempotencyKey: value })}
-          disabled={formDisabled}
-          placeholder="留空自动生成"
         />
         <MotionInput
           value={draft.cameraMotion}
           onChange={(value) => onPatch({ cameraMotion: value })}
           disabled={formDisabled}
         />
+        <div className={styles.options}>
+          <RequestOptions draft={draft} disabled={formDisabled} onPatch={onPatch} />
+          <DepthHelp />
+        </div>
       </div>
       <FormActions
         disabled={formDisabled}

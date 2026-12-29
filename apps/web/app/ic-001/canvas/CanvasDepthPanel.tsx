@@ -53,7 +53,10 @@ function ProjectSelect(props: {
       >
         {props.projects.map((project) => (
           <option key={project.id} value={project.id}>
-            {project.name}（{project.id}）
+            {project.name}
+            {props.projects.some((item) => item.id !== project.id && item.name === project.name)
+              ? ' · ' + project.id.slice(-8)
+              : ''}
           </option>
         ))}
       </select>
@@ -81,7 +84,7 @@ export function CanvasDepthPanel(props: {
       data-canvas-version={String(canvas.version)}
       data-project-id={projectId}
     >
-      <h3>云深度任务与轨迹回写</h3>
+      <h3>云深度处理</h3>
       {projects.length === 0 ? (
         <p className={styles.empty} data-testid="canvas-depth-no-project">
           当前工作空间暂无项目，无法提交深度任务。
@@ -98,7 +101,7 @@ export function CanvasDepthPanel(props: {
             key={canvas.id}
             testId="canvas-depth-job-panel"
             heading="深度视频与相机轨迹"
-            hint="选择视频节点。回写成功后，画布会新增深度视频、轨迹节点与连线，并保存为新版本。"
+            hint="回写成功后，深度视频和轨迹会连入画布并保存新版本。"
             workspaceId={workspaceId}
             workbench="ic"
             projectId={projectId}

@@ -133,6 +133,10 @@ function useDepthJobPanelState(props: DepthJobPanelProps) {
 
 export function DepthJobPanel(props: DepthJobPanelProps) {
   const state = useDepthJobPanelState(props)
+  const job = state.detailProps.job
+  const failedHere =
+    job?.status === 'failed' && job.id === state.status.jobId && state.status.code === job.error?.code
+  const status = <StatusLine status={state.status} />
   return (
     <section
       className={styles.panel}
@@ -144,10 +148,10 @@ export function DepthJobPanel(props: DepthJobPanelProps) {
     >
       <PanelHeader heading={props.heading} hint={props.hint} />
       <TargetInputs {...state.targetProps} />
-      <StatusLine status={state.status} hint={props.hint} />
+      {!failedHere && status}
       <ActionRow {...state.actionProps} />
+      <DetailSlot {...state.detailProps}>{failedHere && status}</DetailSlot>
       <JobList {...state.listProps} />
-      <DetailSlot {...state.detailProps} />
     </section>
   )
 }
