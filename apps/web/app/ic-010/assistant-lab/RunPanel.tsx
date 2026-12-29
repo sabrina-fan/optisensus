@@ -1,18 +1,22 @@
 'use client'
+import { useMemo, useState } from 'react'
 import { EmbeddedPanel } from './EmbeddedRunPanel.tsx'
 import { LabConversation, LabMediaConversation } from './LabConversation.tsx'
 import type { AssistantRunProps } from './run-panel-types.ts'
 import { useRunPanelState } from './use-run-panel.ts'
 
-function conversationKey(props: AssistantRunProps, state: ReturnType<typeof useRunPanelState>) {
+function conversationKey(
+  props: AssistantRunProps,
+  state: ReturnType<typeof useRunPanelState>,
+  profileSwitch: number,
+) {
   return JSON.stringify([
     props.workspaceId,
     props.canvas?.id,
     props.canvas?.version,
     state.selectedGrantId,
     state.grant?.revision,
-    state.profileKey,
-    state.profile?.configVersion,
+    profileSwitch,
   ])
 }
 
@@ -23,7 +27,19 @@ export function RunPanel(props: AssistantRunProps) {
     canvas,
     grants: props.grants,
   })
-  if (props.embedded) return <EmbeddedPanel {...props} settings={state} />
+  const [profileSwitch, setProfileSwitch] = useState(0)
+  const settings = useMemo(
+    () => ({
+      ...state,
+      profileSwitch,
+      setProfileKey: (key: string) => {
+        if (key !== state.profileKey) setProfileSwitch((value) => value + 1)
+        state.setProfileKey(key)
+      },
+    }),
+    [state, profileSwitch],
+  )
+  if (props.embedded) return <EmbeddedPanel {...props} settings={settings} />
   if (state.media && canvas && state.profile)
     return (
       <LabMediaConversation
@@ -33,14 +49,13 @@ export function RunPanel(props: AssistantRunProps) {
           canvas.id,
           canvas.version,
           state.media.id,
-          state.profileKey,
-          state.profile.configVersion,
+          profileSwitch,
         ])}
         {...props}
         canvas={canvas}
         profile={state.profile}
-        settings={state}
+        settings={settings}
       />
     )
-  return <LabConversation key={conversationKey(props, state)} {...props} settings={state} />
+  return <LabConversation key={conversationKey(props, state, profileSwitch)} {...props} settings={settings} />
 }

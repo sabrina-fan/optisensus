@@ -16,7 +16,12 @@ const canvas = {
   deletedAt: null,
   document: syntheticCanvasDocument(),
 }
-async function open(page: Page, url: string, role = 'ic-user-a') {
+async function open(
+  page: Page,
+  url: string,
+  role = 'ic-user-a',
+  waitUntil: 'networkidle' | 'domcontentloaded' = 'networkidle',
+) {
   const stats = { status: 200, writes: 0 }
   const root = url + '/api/ic/canvas/space/canvases'
   await page.context().addCookies([{ url, name: 'better-auth.session_token', value: role }])
@@ -29,7 +34,7 @@ async function open(page: Page, url: string, role = 'ic-user-a') {
       : r.fulfill({ status: stats.status, json: { message: '画布无法访问', code: 'ACCESS_ERROR' } }),
   )
   await page.route(root + '/scene', (r) => r.fulfill({ json: { status: 'ok', canvas } }))
-  await page.goto(url + '/ic-010/assistant-lab?workspaceId=space', { waitUntil: 'networkidle' })
+  await page.goto(url + '/ic-010/assistant-lab?workspaceId=space', { waitUntil })
   await expect(page.getByTestId('canvas-name')).toHaveText(name)
   return stats
 }
@@ -85,7 +90,7 @@ test('IC-010 长名换行，窄屏可直接写消息，键盘查看节点后返�
   expect(state.writes).toBe(0)
 })
 
-async function mockLabTurn(page: Page) {
+async function mockLabTurn(page: Page, secondProfile = false) {
   await page.route('**/assistant/history', (r) => r.fulfill({ json: { status: 'ok', sessions: [] } }))
   await page.route('**/models/system-prompts', (r) => r.fulfill({ json: { status: 'ok', skillOptions: [] } }))
   const profile = fullCapabilities({
@@ -95,9 +100,15 @@ async function mockLabTurn(page: Page) {
     capabilities: ['text.generate'],
     parameters: {},
   })
-  await page.route('**/models/capabilities?*', (r) =>
-    r.fulfill({ json: { status: 'ok', profiles: [profile] } }),
-  )
+  const alternate = fullCapabilities({
+    profileKey: 'lab-alt',
+    purpose: 'text.generate',
+    modelId: 'chat-02',
+    capabilities: ['text.generate'],
+    parameters: {},
+  })
+  const profiles = secondProfile ? [profile, alternate] : [profile]
+  await page.route('**/models/capabilities?*', (r) => r.fulfill({ json: { status: 'ok', profiles } }))
   const grant = {
     id: 'lab-read',
     canvasId: 'scene',
@@ -199,4 +210,97 @@ test('IC-010 从验收页进入同空间画布，键盘切换助手功能保留�
   await expect(input).toHaveValue('画布内未发消息')
   await expect(page.getByTestId('assistant-options-toggle')).toBeVisible()
   expect(runs).toEqual([])
+})
+
+async function holdCapabilities(page: Page) {
+  let release!: () => void
+  let started!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const requestStarted = new Promise<void>((resolve) => {
+    started = resolve
+  })
+  await page.route('**/models/capabilities?*', async (route) => {
+    started()
+    await held
+    await route.fallback()
+  })
+  return { release, started: requestStarted }
+}
+
+test('IC-010 独立页首次能力加载前输入在加载后保留，显式切换模型按 conversationKey 重置', async ({
+  page,
+  site,
+}) => {
+  await mockLabTurn(page, true)
+  const held = await holdCapabilities(page)
+  await open(page, site.url, 'ic-user-a', 'domcontentloaded')
+  const runs: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/assistant/run')) runs.push(request.url())
+  })
+  const input = page.getByTestId('assistant-message')
+  await held.started
+  await expect(page.getByTestId('model-profile-select')).toBeDisabled()
+  await input.fill('首载输入')
+  await expect(input).toHaveValue('首载输入')
+  await expect(input).toBeFocused()
+  held.release()
+  await expect(page.getByTestId('model-profile-select')).toHaveValue('lab-chat')
+  await expect(page.getByTestId('model-profile-select')).toBeEnabled()
+  await expect(page.getByTestId('assistant-message')).toHaveCount(1)
+  await expect(input).toHaveValue('首载输入')
+  expect(runs).toEqual([])
+  await page.getByTestId('model-profile-select').selectOption('lab-alt')
+  await expect(page.getByTestId('model-profile-select')).toHaveValue('lab-alt')
+  await expect(page.getByTestId('model-capability-meta')).toContainText('chat-02')
+  await expect(input).toHaveValue('')
+  expect(runs).toEqual([])
+})
+
+test('IC-010 画布助手首次能力加载前输入加载后保留，同空间切 tab 保稿且显式切换模型重置', async ({
+  page,
+  site,
+}) => {
+  await mockLabTurn(page, true)
+  const held = await holdCapabilities(page)
+  await page.context().addCookies([{ url: site.url, name: 'better-auth.session_token', value: 'ic-user-a' }])
+  const root = site.url + '/api/ic/canvas/space/canvases'
+  await page.route(root, (r) => r.fulfill({ json: { status: 'ok', canvases: [canvas] } }))
+  await page.route(root + '/scene', (r) => r.fulfill({ json: { status: 'ok', canvas } }))
+  await page.goto(site.url + '/ic-001/canvas?workspaceId=space', { waitUntil: 'domcontentloaded' })
+  const trigger = page.getByRole('button', { name: '画布助手', exact: true })
+  await expect(trigger).toBeVisible({ timeout: 5000 })
+  await trigger.press('Enter')
+  const input = page.getByTestId('assistant-message')
+  await expect(input).toBeVisible()
+  await held.started
+  await expect(page.getByTestId('model-profile-select')).toBeDisabled()
+  await input.fill('能力加载前草稿')
+  await expect(input).toHaveValue('能力加载前草稿')
+  await expect(input).toBeFocused()
+  held.release()
+  await expect(page.getByTestId('model-profile-select')).toHaveValue('lab-chat')
+  await expect(page.getByTestId('assistant-message')).toHaveCount(1)
+  await expect(input).toHaveValue('能力加载前草稿')
+  await expect(input).toBeFocused()
+  const runs: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/assistant/run')) runs.push(request.url())
+  })
+  for (const key of ['grant', 'change', 'audit', 'chat']) {
+    const tab = page.getByTestId('assistant-tab-' + key)
+    await tab.press('Enter')
+    await expect(tab).toHaveAttribute('aria-pressed', 'true')
+    await expect(tab).toBeFocused()
+    await expect(page.getByTestId('assistant-' + (key === 'chat' ? 'run' : key) + '-panel')).toBeVisible()
+  }
+  await expect(input).toHaveValue('能力加载前草稿')
+  await expect(page.getByTestId('assistant-run-panel')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: '关闭画布助手' })).toBeVisible()
+  expect(runs).toEqual([])
+  await page.getByTestId('model-profile-select').selectOption('lab-alt')
+  await expect(page.getByTestId('model-profile-select')).toHaveValue('lab-alt')
+  await expect(page.getByTestId('assistant-message')).toHaveValue('')
 })
