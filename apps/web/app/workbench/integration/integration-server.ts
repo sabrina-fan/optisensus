@@ -1,4 +1,4 @@
-import { asRecord, readJsonRecord, type JsonRecord } from '../../../lib/identity-client.ts'
+import { asRecord, type JsonRecord } from '../../../lib/identity-client.ts'
 import type {
   ProjectSummary,
   WorkbenchEntry,
@@ -15,7 +15,8 @@ import {
   type IntegrationResult,
 } from './integration-failure.ts'
 
-const SERVER_TIMEOUT_MS = 5000
+import { readWorkbenchIdentity, readWorkbenchList, type WorkbenchRead } from '../workbench-read.ts'
+
 const IDENTIFIER = /^[A-Za-z0-9._:-]{1,128}$/u
 
 type IntegrationPageUser = { id: string; name: string; email: string }
@@ -30,28 +31,16 @@ type IntegrationWorkspaceLoad =
   | { kind: 'redirect'; to: '/login' | '/change-password' }
   | { kind: 'error'; error: IntegrationFailure }
 
-async function requestServer(
-  baseUrl: string,
-  path: string,
-  cookie: string,
-): Promise<IntegrationResult<JsonRecord>> {
-  const timeout = AbortSignal.timeout(SERVER_TIMEOUT_MS)
-  let response: Response
-  try {
-    response = await fetch(`${baseUrl}${path}`, {
-      method: 'GET',
-      headers: { Accept: 'application/json', Cookie: cookie },
-      cache: 'no-store',
-      redirect: 'error',
-      signal: timeout,
+function classifyRead(read: WorkbenchRead): IntegrationResult<JsonRecord> {
+  if (read.kind === 'transport') {
+    return classifyTransportFailure({
+      cancelled: false,
+      timedOut: read.timedOut || isTimeoutError(read.error),
     })
-  } catch (error) {
-    return classifyTransportFailure({ cancelled: false, timedOut: timeout.aborted || isTimeoutError(error) })
   }
-  const payload = await readJsonRecord(response)
-  if (timeout.aborted) return classifyTransportFailure({ cancelled: false, timedOut: true })
-  const result = classifyIntegrationResponse(response.status, payload)
-  if (result.kind === 'data' && response.status !== 200) {
+  if (read.timedOut) return classifyTransportFailure({ cancelled: false, timedOut: true })
+  const result = classifyIntegrationResponse(read.status, read.payload)
+  if (result.kind === 'data' && read.status !== 200) {
     return { kind: 'error', error: integrationFailure('invalid-response', '业务响应异常，请稍后重试') }
   }
   return result
@@ -68,7 +57,7 @@ export async function loadIntegrationIdentity(
   baseUrl: string,
   cookie: string,
 ): Promise<IntegrationIdentityLoad> {
-  const result = await requestServer(baseUrl, '/v1/workbench', cookie)
+  const result = classifyRead(await readWorkbenchIdentity(baseUrl, cookie))
   if (result.kind === 'redirect') return result
   if (result.kind === 'error') return result
   if (result.kind === 'cancelled') {
@@ -195,7 +184,7 @@ export async function loadIntegrationWorkspaces(
   baseUrl: string,
   cookie: string,
 ): Promise<IntegrationWorkspaceLoad> {
-  const result = await requestServer(baseUrl, '/v1/workbench/workbenches', cookie)
+  const result = classifyRead(await readWorkbenchList(baseUrl, cookie))
   if (result.kind === 'redirect') return result
   if (result.kind === 'error') return result
   if (result.kind === 'cancelled') {

@@ -1,4 +1,4 @@
-import { cache } from 'react'
+import { readWorkbenchIdentity } from './workbench-read.ts'
 import { asRecord, type JsonRecord } from '../../lib/identity-client.ts'
 
 type WorkbenchData = {
@@ -33,29 +33,16 @@ function parseWorkbench(payload: unknown): WorkbenchData | undefined {
   return user && entry ? { user, entry, ordinaryUser: account?.role === 'user' } : undefined
 }
 
-async function requestWorkbench(baseUrl: string, cookie: string): Promise<LoadResult> {
-  let status = 0
-  let payload: unknown
-  try {
-    const response = await fetch(`${baseUrl}/v1/workbench`, {
-      method: 'GET',
-      headers: { Accept: 'application/json', Cookie: cookie },
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(5000),
-    })
-    status = response.status
-    payload = await response.json().catch(() => undefined)
-  } catch {
+export async function loadWorkbench(baseUrl: string, cookie: string): Promise<LoadResult> {
+  const result = await readWorkbenchIdentity(baseUrl, cookie)
+  if (result.kind === 'transport') {
     return { kind: 'unavailable', message: '业务服务暂不可用，请稍后重试' }
   }
+  const { status, payload } = result
   if (status === 401) return { kind: 'redirect', to: '/login' }
-  if (status === 403 && asRecord(payload)?.code === 'PASSWORD_CHANGE_REQUIRED') {
+  if (status === 403 && payload?.code === 'PASSWORD_CHANGE_REQUIRED') {
     return { kind: 'redirect', to: '/change-password' }
   }
   const data = status === 200 ? parseWorkbench(payload) : undefined
   return data ? { kind: 'data', data } : { kind: 'unavailable', message: '工作台暂时无法进入，请稍后重试' }
 }
-
-// 同一次服务端渲染中，布局与页面共享同一次会话读取。
-export const loadWorkbench = cache(requestWorkbench)

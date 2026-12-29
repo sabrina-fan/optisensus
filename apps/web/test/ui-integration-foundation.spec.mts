@@ -1,3 +1,13 @@
+import {
+  entryPath,
+  version,
+  asset,
+  user,
+  workspacesPayload,
+  taskAccepted,
+  taskSucceeded,
+  emptyUsage,
+} from './support/integration-foundation-fixtures.mts'
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -10,7 +20,7 @@ import { root, webDir, webEntry } from './support/identity-fixtures.mts'
 test.use({ trace: 'off', viewport: { width: 1440, height: 900 } })
 
 type Reply = { status?: number; json?: unknown; body?: string; contentType?: string; delayMs?: number }
-type ReplySequence = Reply | Reply[]
+type ReplySequence = Reply | Reply[] | ((cookie: string) => Reply)
 type ApiRequest = { method: string; path: string; body: string }
 type SequenceKey = 'identity' | 'workspaces' | 'assets' | 'assetDetail' | 'taskCreate' | 'reconcile' | 'usage'
 type SyntheticApi = Record<SequenceKey, ReplySequence> & {
@@ -25,82 +35,6 @@ const evidenceDir = resolve(
 )
 mkdirSync(evidenceDir, { recursive: true })
 
-const entryPath = '/workbench/integration?workspaceId=ws-synth&workbench=ic&projectId=project-one'
-const version = {
-  versionId: 'av-synth-1',
-  fileName: '合成样片.png',
-  versionNumber: 1,
-  byteSize: 24,
-  contentType: 'image/png',
-  sha256: 'a'.repeat(64),
-  createdAt: '2026-12-29T00:00:00Z',
-}
-const asset = {
-  id: 'asset-synth-1',
-  projectId: 'project-one',
-  name: '合成样片',
-  category: 'image',
-  purpose: 'reference',
-  status: 'active',
-  versionCount: 1,
-  currentVersion: version,
-  canWrite: true,
-}
-const user = { id: 'user-synth-1', name: '合成用户', email: 'synth@example.test' }
-const workspacesPayload = {
-  status: 'ok',
-  workspaces: [
-    {
-      id: 'ws-synth',
-      name: '合成空间',
-      workbenches: [
-        {
-          workbench: 'ic',
-          label: 'IC 工作台',
-          role: 'member',
-          entitlementId: 'ent-synth-1',
-          canConfigure: false,
-          canManageMembers: false,
-          canWrite: true,
-          projects: [
-            {
-              id: 'project-one',
-              name: '合成项目一',
-              updatedAt: '2026-12-29T00:00:00Z',
-              version: 1,
-              canWrite: true,
-            },
-          ],
-        },
-      ],
-    },
-  ],
-}
-function taskPayload(status: string, progress: number, executionId: string | null, usageId: string | null) {
-  return {
-    status: 'ok',
-    task: {
-      id: 'tsk-synth-1',
-      status,
-      progress,
-      executionId,
-      usageId,
-      source: { objectVersion: 'obj-av-synth-1' },
-      writePolicy: { contentType: 'image/png', maxBytes: 65536 },
-    },
-  }
-}
-const taskAccepted = taskPayload('accepted', 0, null, null)
-const taskSucceeded = taskPayload('succeeded', 100, 'exec-synth-1', 'usage-synth-1')
-const emptyUsage = {
-  status: 'ok',
-  totals: { limitAmount: 0, reservedAmount: 0, settledAmount: 0, reversedAmount: 0, availableAmount: 0 },
-  counts: { accounts: 0, reservations: 0, ledgerEntries: 0 },
-  accounts: [],
-  reservations: [],
-  ledgerEntries: [],
-}
-
 const ROUTES: readonly [SequenceKey, RegExp][] = [
   ['identity', /^GET \/v1\/workbench$/u],
   ['workspaces', /^GET \/v1\/workbench\/workbenches$/u],
@@ -111,7 +45,7 @@ const ROUTES: readonly [SequenceKey, RegExp][] = [
   ['usage', /^GET .*\/usage\/summary$/u],
 ]
 
-function nextReply(sequence: ReplySequence): Reply {
+function nextReply(sequence: Reply | Reply[]): Reply {
   if (!Array.isArray(sequence)) return sequence
   if (sequence.length > 1) return sequence.shift() ?? { status: 500 }
   return sequence[0] ?? { status: 500, json: { message: '合成服务响应序列已耗尽' } }
@@ -145,6 +79,7 @@ async function startSyntheticApi(
       return sendReply(response, { json: { user: { email: user.email, mustChangePassword: true } } })
     const key = ROUTES.find(([, pattern]) => pattern.test(`${method} ${path}`))?.[0]
     const sequence = key ? api[key] : undefined
+    if (typeof sequence === 'function') return sendReply(response, sequence(request.headers.cookie ?? ''))
     const reply = sequence ? nextReply(sequence) : { status: 404, json: { message: '未配置合成路由' } }
     return sendReply(response, reply)
   }
@@ -265,6 +200,8 @@ test('首败：服务端超时应区分为超时，并可在原地址重试恢�
       await expect(unavailable).toHaveAttribute('data-error-kind', 'timeout')
       await expect(unavailable).not.toContainText('业务服务暂不可用')
       await expect(unavailable).toContainText('超时')
+      expect(pathSuffix(api, '/v1/workbench')).toHaveLength(1)
+      expect(pathSuffix(api, '/v1/workbench/workbenches')).toHaveLength(0)
       await captureMatrix(page, 'page-timeout')
       const retry = page.getByTestId('integration-retry')
       await expect(retry).toHaveAttribute('href', entryPath)
@@ -273,6 +210,8 @@ test('首败：服务端超时应区分为超时，并可在原地址重试恢�
       await expect(page.getByTestId('integration-page')).toHaveAttribute('data-state', 'ready')
       await expect(page.getByTestId('integration-asset')).toContainText('合成样片')
       expect(pathSuffix(api, '/v1/workbench')).toHaveLength(2)
+      expect(pathSuffix(api, '/v1/workbench/workbenches')).toHaveLength(1)
+      await capture(page, 'page-recovered')
     },
   )
 })
@@ -425,4 +364,47 @@ test('客户端读写超时按超时分类，不混作服务可用并可原址�
       )
     },
   )
+})
+
+test('同次渲染共享一次身份读取，切换会话后顶栏和联调内容均只显示当前用户', async ({ page }) => {
+  const other = { id: 'second', name: '另一位用户', email: 'other@example.test' }
+  const identity = (cookie: string) => {
+    const account = cookie === 'better-auth.session_token=second' ? other : user
+    return { json: { status: 'ok', user: account, entry: { id: 'workbench', protected: true } } }
+  }
+  await withIntegration(page, { identity }, async (api, { origin }) => {
+    for (const [index, account] of [user, other, user].entries()) {
+      const value = account === other ? 'second' : 'synthetic-session'
+      await page.context().addCookies([{ name: 'better-auth.session_token', value, url: origin }])
+      await page.goto(origin + entryPath)
+      await expect(page.getByTestId('integration-page')).toContainText(account.name + ' · 合成项目一')
+      await expect(page.locator('.os-user')).toHaveAttribute(
+        'aria-label',
+        '当前登录账号：' + account.name + '，' + account.email,
+      )
+      await expect(page.locator('body')).not.toContainText(account === other ? user.name : other.name)
+      expect(pathSuffix(api, '/v1/workbench')).toHaveLength(index + 1)
+    }
+    expect(api.requests.filter((request) => request.method !== 'GET')).toEqual([])
+  })
+})
+
+test('联调与工作台各自校验身份，缺少受保护入口不能进入工作台', async ({ page }) => {
+  await withIntegration(page, {}, async (api, { origin }) => {
+    await page.goto(origin + entryPath)
+    await expect(page.getByTestId('integration-page')).toHaveAttribute('data-state', 'ready')
+    await expect(page.locator('.os-user')).toHaveCount(0)
+    await page.goto(origin + '/workbench')
+    await expect(page.getByTestId('workbench-unavailable')).toBeVisible()
+    api.identity = {
+      json: { status: 'ok', user: { ...user, email: null }, entry: { id: 'workbench', protected: true } },
+    }
+    await page.goto(origin + entryPath)
+    await expect(page.getByTestId('integration-unavailable')).toHaveAttribute(
+      'data-error-kind',
+      'invalid-response',
+    )
+    expect(pathSuffix(api, '/v1/workbench')).toHaveLength(3)
+    expect(pathSuffix(api, '/v1/workbench/workbenches')).toHaveLength(1)
+  })
 })
