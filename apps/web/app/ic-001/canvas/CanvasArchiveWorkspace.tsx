@@ -137,6 +137,7 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
       <BoardDeriveScope controller={controller} dirty={dirty}>
         <CanvasStudio
           activeId={active?.id}
+          startInLibrary={!props.canvasId}
           dirty={dirty}
           layerSlot={setLayers}
           library={<CanvasPanels {...props} dirty={dirty} browsing={browsing} />}
@@ -173,46 +174,20 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
 }
 
 export function CanvasArchiveWorkspace(props: CanvasArchiveWorkspaceProps) {
-  const controller = useCanvasWorkspace({
-    workspaceId: props.workspaceId,
-    // An empty target requests the catalogue without opening its first entry.
-    canvasId: props.canvasId ?? '',
-    workspaces: props.workspaces,
-  })
-  useCanvasVisit(props.workspaceId, props.canvasId, controller.collection)
-  return <CanvasWorkspaceBody {...props} controller={controller} />
-}
-
-function useCanvasVisit(workspace: string, requested: string | undefined, collection: CanvasCollection) {
-  const { canvas, canvases, selectedId, selectCanvas, listLoading, actionState } = collection
+  const controller = useCanvasWorkspace(props)
+  const { canvas, canvases } = controller.collection
   const current = canvas?.id
-  const key = 'ic:recent-canvas:' + workspace
+  const first = canvases[0]?.id
   useEffect(() => {
-    if (!current) return
-    if (!requested) {
-      const url = new URL(window.location.href)
-      url.searchParams.set('workspaceId', workspace)
-      url.searchParams.set('canvasId', current)
-      window.history.replaceState(window.history.state, '', url)
-    }
-    try {
-      sessionStorage.setItem(key, current)
-    } catch {
-      /* Storage may be disabled. */
-    }
-  }, [current, key, workspace, requested])
-  const canResume =
-    !requested && !listLoading && !selectedId && actionState.state !== 'error' && canvases.length === 1
-  useEffect(() => {
-    if (!canResume) return
-    const only = canvases[0]
-    if (!only || only.status !== 'active' || only.deletedAt) return
-    try {
-      if (sessionStorage.getItem(key) === only.id) void selectCanvas(only.id)
-    } catch {
-      /* Keep the catalogue open without a known previous selection. */
-    }
-  }, [canResume, canvases, key, selectCanvas])
+    // A legacy workspace URL opens its first draft. Preserve a deliberate switch on refresh.
+    if (props.canvasId || !current) return
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('workspaceId')) return
+    if (current === first && !url.searchParams.has('canvasId')) return
+    url.searchParams.set('canvasId', current)
+    window.history.replaceState(window.history.state, '', url)
+  }, [props.canvasId, current, first])
+  return <CanvasWorkspaceBody {...props} controller={controller} />
 }
 
 function CanvasLibrary(

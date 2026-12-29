@@ -83,13 +83,14 @@ function SidebarNav({ section, dirty, close }: { section: string; dirty: boolean
 
 type StudioProps = {
   activeId: string | undefined
+  startInLibrary: boolean
   dirty: boolean
   children: ReactNode
   library: ReactNode
   layerSlot: (el: HTMLDivElement | null) => void
 }
 
-function useStudioNavigation(activeId: StudioProps['activeId']) {
+function useStudioNavigation(activeId: StudioProps['activeId'], startInLibrary: boolean) {
   const [compact, collapse] = useState(false)
   const deck = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLElement>(null)
@@ -99,11 +100,15 @@ function useStudioNavigation(activeId: StudioProps['activeId']) {
     const root = deck.current
     if (!root) return
     root.scrollLeft = 0
-    if (dock.current) dock.current.scrollTop = 0
-    select('canvas-layers')
-  }, [activeId])
+    const pane = dock.current
+    if (!pane) return
+    const section = startInLibrary ? 'canvas-library' : 'canvas-layers'
+    const target = pane.querySelector('#' + section)
+    if (target) pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top
+    select(section)
+  }, [activeId, startInLibrary])
   useLayoutEffect(() => {
-    if (deck.current) deck.current.scrollLeft = 0
+    if (compact && deck.current) deck.current.scrollLeft = 0
   }, [compact])
 
   function back() {
@@ -122,8 +127,11 @@ function useStudioNavigation(activeId: StudioProps['activeId']) {
   return { deck, dock, compact, collapse, section, select, back, escape }
 }
 
-export function CanvasStudio({ activeId, dirty, children, library, layerSlot }: StudioProps) {
-  const { deck, dock, compact, collapse, section, select, back, escape } = useStudioNavigation(activeId)
+export function CanvasStudio({ activeId, startInLibrary, dirty, children, library, layerSlot }: StudioProps) {
+  const { deck, dock, compact, collapse, section, select, back, escape } = useStudioNavigation(
+    activeId,
+    startInLibrary,
+  )
   if (!activeId) return <>{library}</>
   return (
     <div ref={deck} className={styles.studio} data-compact={compact} onKeyDown={escape}>
