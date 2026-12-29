@@ -57,10 +57,12 @@ function ParametersInput({
 }
 
 export function VoiceFields({
+  toggle,
   voice,
   disabled,
   onChange,
 }: {
+  toggle: (enabled: boolean) => void
   voice: PopostVoice
   disabled: boolean
   onChange: (patch: Partial<PopostVoice>) => void
@@ -73,7 +75,7 @@ export function VoiceFields({
           data-testid="popost-voice-enabled"
           checked={voice.enabled}
           disabled={disabled}
-          onChange={(event) => onChange({ enabled: event.target.checked })}
+          onChange={(event) => toggle(event.target.checked)}
         />
         开启旁白（有上传配音的镜头保留原音轨）
       </label>

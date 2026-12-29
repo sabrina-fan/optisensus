@@ -45,6 +45,7 @@ async function openProjectAction(core: PopostWorkspaceCore, popostId: string): P
     ...current,
     action: { state: 'running', label: '打开工程', message: '正在打开工程…', code: null },
     detail: null,
+    mutedChoice: null,
     previewUrl: null,
     previewRenderId: null,
     inspectRenderId: null,
@@ -257,6 +258,22 @@ function sceneAction(core: PopostWorkspaceCore, mutate: (spec: PopostSpec) => Po
   })
 }
 
+// The last choice belongs to this editor only. It must never enter a muted snapshot or handoff.
+function toggleNarration(core: PopostWorkspaceCore, enabled: boolean) {
+  core.setState((current) => {
+    const { draft } = current
+    const { voice } = draft.spec
+    if (enabled === voice.enabled) return current
+    const choice = enabled ? current.mutedChoice : { voice: null, profileKey: null }
+    const next = { ...voice, ...choice, enabled }
+    return {
+      ...current,
+      mutedChoice: enabled ? null : { voice: voice.voice, profileKey: voice.profileKey },
+      draft: { ...draft, spec: { ...draft.spec, voice: next } },
+    }
+  })
+}
+
 function importDraft(core: PopostWorkspaceCore, draft: PopostDraft) {
   core.createKey.current = requestKeyOf('create')
   if (core.previewUrlRef.current) URL.revokeObjectURL(core.previewUrlRef.current)
@@ -264,6 +281,7 @@ function importDraft(core: PopostWorkspaceCore, draft: PopostDraft) {
   core.setState((current) => ({
     ...current,
     detail: null,
+    mutedChoice: null,
     draft,
     previewUrl: null,
     previewRenderId: null,
@@ -317,6 +335,7 @@ export function createPopostActions(core: PopostWorkspaceCore) {
         if (next.format === 'graphic') delete next.dub
         return next
       }),
+    toggleNarration: (enabled: boolean) => toggleNarration(core, enabled),
     updateVoice: (patch: Partial<PopostVoice>) =>
       sceneAction(core, (spec) => ({ ...spec, voice: { ...spec.voice, ...patch } })),
     updateScene: (index: number, patch: Partial<PopostScene>) =>
