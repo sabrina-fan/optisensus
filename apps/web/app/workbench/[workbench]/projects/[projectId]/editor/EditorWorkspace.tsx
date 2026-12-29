@@ -1,6 +1,10 @@
 'use client'
 
 import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
+import { soundBasePath } from '../../../../../../lib/sound-client.ts'
+import { useEditorPreview } from './use-editor-preview.ts'
+import { useEditorSound } from './use-editor-sound.ts'
+import { SoundPlayhead } from './EditorSoundTrack.tsx'
 import room from './room.module.css'
 import { FormMessage, ResizablePanel } from '@optisensus/ui'
 import { useMemo } from 'react'
@@ -122,9 +126,12 @@ function EditorReadyContent({
   canWrite,
 }: ReadyProps) {
   const viewed = state.viewDetail ?? latest
+  const preview = useEditorPreview(assetsBase, viewed, canWrite)
+  const sound = useEditorSound(soundBasePath(workspaceId, projectId), latest.revision)
   return (
-    <>
+    <SoundPlayhead preview={preview} detail={viewed} sound={sound}>
       <EditorPreviewPanel
+        preview={preview}
         tools={timelineTools(
           state,
           assetOptions,
@@ -157,13 +164,14 @@ function EditorReadyContent({
       </EditorPreviewPanel>
       <EditorInspection detail={viewed} />
       <EditorSoundPanel
+        state={sound}
         workspaceId={workspaceId}
         projectId={projectId}
         canWrite={canWrite}
         editorRevision={latest.revision}
         assets={state.assets}
       />
-    </>
+    </SoundPlayhead>
   )
 }
 
@@ -271,27 +279,7 @@ function ProjectEditor({ workspaceId, projectId, projectName, canWrite }: Worksp
   const assetOptions = useMemo(() => editorAssetOptions(state.assets), [state.assets])
   return (
     <div className={room.workspace} data-testid="editor-workspace" data-can-write={String(canWrite)}>
-      {state.editor && (
-        <nav className={room.actions} aria-label="工程交付" id="cut" tabIndex={-1}>
-          <EditorStatusBar revision={state.editor.currentRevision} />
-          {state.notice && (
-            <span className={room.saved} role="status" data-testid="editor-notice">
-              {state.notice}
-            </span>
-          )}
-          {state.editor.initialized && (
-            <a href="#project-sound" aria-label="音效与配乐">
-              音效<span>与配乐</span>
-            </a>
-          )}
-          <a href="#handoff" aria-label="工程交接">
-            <span>工程</span>交接
-          </a>
-          <a href="#export" aria-label="成片与工程导出">
-            <span>成片与工程</span>导出
-          </a>
-        </nav>
-      )}
+      <EditorActions state={state} workspaceId={workspaceId} projectId={projectId} />
       <WorkspaceMessages state={state} canWrite={canWrite} />
       {state.loading && !state.editor ? (
         <p className={styles.note} data-testid="editor-loading">
@@ -315,5 +303,44 @@ function ProjectEditor({ workspaceId, projectId, projectName, canWrite }: Worksp
         canWrite={canWrite}
       />
     </div>
+  )
+}
+
+function EditorActions({
+  state,
+  workspaceId,
+  projectId,
+}: Pick<ReadyProps, 'state' | 'workspaceId' | 'projectId'>) {
+  if (!state.editor) return null
+  return (
+    <nav className={room.actions} aria-label="工程交付" id="cut" tabIndex={-1}>
+      <EditorStatusBar revision={state.editor.currentRevision} />
+      {state.notice && (
+        <span className={room.saved} role="status" data-testid="editor-notice">
+          {state.notice}
+        </span>
+      )}
+      {state.editor.initialized && (
+        <>
+          <a
+            target="_blank"
+            rel="noopener"
+            aria-label="素材库选镜"
+            href={cyProjectLink(workspaceId, projectId, 'library') + '#auto-select'}
+          >
+            <span>素材库</span>选镜
+          </a>
+          <a href="#project-sound" aria-label="音效与配乐">
+            音效<span>与配乐</span>
+          </a>
+        </>
+      )}
+      <a href="#handoff" aria-label="工程交接">
+        <span>工程</span>交接
+      </a>
+      <a href="#export" aria-label="成片与工程导出">
+        <span>成片与工程</span>导出
+      </a>
+    </nav>
   )
 }

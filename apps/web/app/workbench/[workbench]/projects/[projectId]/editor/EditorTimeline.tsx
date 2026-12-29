@@ -1,5 +1,6 @@
 'use client'
 
+import { EditorSoundTrack } from './EditorSoundTrack.tsx'
 import { AssetPicture } from '../../../../cy-start/AssetPicture.tsx'
 import { ResizablePanel } from '@optisensus/ui'
 import { useState, useRef, useLayoutEffect, useEffect, useMemo, type DragEvent } from 'react'
@@ -53,14 +54,6 @@ function Clips({ ranges, count }: { ranges: readonly Interval[]; count: number }
   ))
 }
 
-function seekFrame(preview: TimelineProps['preview'], fps: number, next: number) {
-  const video = preview.videoRef.current
-  if (!video || !preview.metadataReady) return
-  video.pause()
-  video.currentTime = Math.round((next / fps) * 1e6) / 1e6
-  preview.onTimeUpdate(video.currentTime)
-}
-
 function ShotList({ detail, preview }: Pick<TimelineProps, 'detail' | 'preview'>) {
   const { fps } = detail.snapshot.source
   const shots = useMemo(
@@ -85,7 +78,7 @@ function ShotList({ detail, preview }: Pick<TimelineProps, 'detail' | 'preview'>
               preview.currentFrame >= fromFrame && preview.currentFrame < toFrame ? 'true' : undefined
             }
             disabled={!preview.metadataReady}
-            onClick={() => seekFrame(preview, fps, fromFrame)}
+            onClick={() => preview.seek(fromFrame)}
           >
             <span>
               {String(index + 1).padStart(2, '0')}　{(fromFrame / fps).toFixed(3)} s
@@ -166,6 +159,7 @@ function TimelineTracks({ detail, preview, tools }: TimelineProps) {
         <Clips ranges={subtitles} count={frameCount} />
       </div>
       <div className={styles.audio}>{detail.snapshot.audio.fileName}</div>
+      <EditorSoundTrack count={frameCount} />
       <i className={styles.cursor} style={{ left: (preview.currentFrame / frameCount) * 100 + '%' }} />
       {hover !== null && (
         <i className={styles.target} style={{ left: (hover / frameCount) * 100 + '%' }}>
@@ -232,7 +226,7 @@ export function EditorTimeline({ detail, preview, tools }: TimelineProps) {
     if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth) el.scrollLeft = x - el.clientWidth / 2
   }, [frame, frameCount, zoom])
   const laneWidth = useMemo(() => ({ width: zoom * 100 + '%' }), [zoom])
-  const seek = (next: number) => seekFrame(preview, fps, next)
+  const { seek } = preview
   return (
     <section className={styles.timeline} aria-label="工程时间轴">
       <div className={styles.bar}>
@@ -258,6 +252,7 @@ export function EditorTimeline({ detail, preview, tools }: TimelineProps) {
           <span>画面</span>
           <span>字幕</span>
           <span>原音轨</span>
+          <span>音效</span>
         </div>
         <div ref={scroll} className={styles.scroll}>
           <div className={styles.lanes} style={laneWidth}>

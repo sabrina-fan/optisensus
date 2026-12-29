@@ -88,6 +88,16 @@ export function useEditorPreview(assetsBase: string, detail: EditorRevisionDetai
     (seconds: number) => setCurrentFrame(frameAtTime(seconds, fps, frameCount)),
     [fps, frameCount],
   )
+  const seek = useCallback(
+    (next: number) => {
+      const video = videoRef.current
+      if (!video || !metadataReady || next < 0 || next >= frameCount) return
+      video.pause()
+      video.currentTime = Math.round((next / fps) * 1e6) / 1e6
+      onTimeUpdate(video.currentTime)
+    },
+    [fps, frameCount, metadataReady, onTimeUpdate],
+  )
   const onLoadedMetadata = useCallback(() => setMetadataReady(true), [])
   return {
     preview: proxy.preview,
@@ -101,6 +111,7 @@ export function useEditorPreview(assetsBase: string, detail: EditorRevisionDetai
     currentFrame,
     videoRef,
     ensure: proxy.ensure,
+    seek,
     onTimeUpdate,
     onLoadedMetadata,
   }

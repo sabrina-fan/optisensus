@@ -1,5 +1,6 @@
 'use client'
 
+import { SoundLocate } from './EditorSoundTrack.tsx'
 import {
   effectiveActionsOf,
   formatDb,
@@ -52,6 +53,7 @@ function SoundActionRow({
         {action.shotIndex + 1} · {stateLabel}
         {active ? ` · ${formatDb(gain)}` : ''}
       </span>
+      <SoundLocate frame={action.frame} />
       <SoundCredits action={action} plan={plan} />
     </li>
   )

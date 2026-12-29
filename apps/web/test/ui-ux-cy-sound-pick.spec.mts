@@ -1,3 +1,4 @@
+import { downloadExportItem } from './support/editor-delivery-web-verify.mts'
 import { rm } from 'node:fs/promises'
 import { createCy002Fixtures } from './support/cy-002-library-scenarios.mts'
 import { waitForCompare, waitForPrepare, waitForUpload } from './support/cy-002-library-web-flow.mts'
@@ -8,7 +9,7 @@ import {
   syntheticNarratedVideo,
 } from '../../api/test/support/sound-http-fixtures.mts'
 import { ffmpegPathForTests, ffprobePathForTests } from '../../api/test/support/hypit-fixtures.mts'
-import { initializeRevisionZero } from './support/cy-001-editor-flow.mts'
+import { initializeRevisionZero, waitReadyPreview } from './support/cy-001-editor-flow.mts'
 import {
   startEditorRuntime,
   closeParts,
@@ -83,7 +84,10 @@ async function open(page: Page, runtime: Runtime) {
   return { cookie, workspace, id }
 }
 async function shots(page: Page, name: string) {
-  const panel = page.getByTestId(name === 'selection' ? 'selection-panel' : 'editor-sound-panel')
+  const panel =
+    name === 'timeline'
+      ? page.getByRole('region', { name: '工程时间轴' })
+      : page.getByTestId(name === 'selection' ? 'selection-panel' : 'editor-sound-panel')
   for (const width of [390, 820, 1440]) {
     await page.setViewportSize({ width, height: 856 })
     for (const colorScheme of ['light', 'dark'] as const) {
@@ -149,6 +153,7 @@ async function apply(page: Page) {
   await expect(first).toHaveAttribute('data-version-id', version!)
   await expect(by('external-item-author').first()).toHaveValue('QA 保留')
 }
+test.use({ hasTouch: true })
 test('CY-014 仅匹配启用的空位，保存重开、撤权和本项目选镜', async ({ page }) => {
   const files = bundleFixture()
   const runtime = await startEditorRuntime({
@@ -171,6 +176,7 @@ test('CY-014 仅匹配启用的空位，保存重开、撤权和本项目选镜'
     page.setDefaultTimeout(12000)
     await publish(runtime.api.base, sounds(files))
     const user = await open(page, runtime)
+    await timeline(page)
     await apply(page)
     const link = page.getByRole('link', { name: '素材库选镜' })
     await expect(link).toHaveAttribute(
@@ -178,6 +184,7 @@ test('CY-014 仅匹配启用的空位，保存重开、撤权和本项目选镜'
       '/workbench/cy/projects/' + user.id + '/library?workspaceId=' + user.workspace + '#auto-select',
     )
     await exerciseLibrary(page)
+    await savedExport(page, runtime)
     await restore(page)
     await page.getByTestId('editor-sound-external-remove').last().click()
     await revokeEntitlement(runtime.api.base, user.cookie, user.workspace, 'cy')
@@ -244,4 +251,76 @@ async function exerciseLibrary(page: Page) {
     await rm(fixture.root, { recursive: true, force: true })
   }
   await expect(page.getByTestId('editor-sound-external-item')).toHaveCount(2)
+}
+
+async function timeline(page: Page) {
+  await waitReadyPreview(page)
+  const head = page.getByRole('slider', { name: '工程播放头' })
+  const video = page.getByTestId('editor-preview-video')
+  const marks = page.getByRole('button', { name: /^定位音效/ })
+  const shot = page.getByTestId('editor-sound-shot')
+  const writes: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST') writes.push(request.url())
+  })
+  await shots(page, 'timeline')
+  await expect(marks).toHaveCount(4)
+  await marks.nth(2).press('Enter')
+  await expect(head).toHaveValue('36')
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeCloseTo(1.2, 3)
+  await expect(shot.last()).toHaveAttribute('aria-current', 'true')
+  await shots(page, 'timeline')
+  await expect(marks.nth(2)).toHaveAttribute('aria-current', 'true')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await marks.first().tap()
+  await expect(head).toHaveValue('6')
+  await expect(shot.first()).toHaveAttribute('aria-current', 'true')
+  const mute = page.getByTestId('editor-sound-shot-toggle').first()
+  await mute.check()
+  await expect(marks.first()).toHaveAccessibleName(/已关闭/)
+  await mute.uncheck()
+  await expect(marks.first()).not.toHaveAccessibleName(/已关闭/)
+  await page
+    .getByTestId('editor-sound-action')
+    .last()
+    .getByRole('button', { name: /定位/ })
+    .press('Space')
+  await expect(head).toHaveValue('48')
+  await expect(marks.last()).toHaveAttribute('aria-current', 'true')
+  await head.press('ArrowLeft')
+  await expect(head).toHaveValue('47')
+  await expect(marks.last()).not.toHaveAttribute('aria-current', 'true')
+  expect(writes).toEqual([])
+}
+
+async function savedExport(page: Page, runtime: Runtime) {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const draft = page.getByTestId('editor-draft-subtitle-text').first()
+  await draft.fill('未保存的字幕')
+  await page.getByRole('link', { name: '成片与工程导出' }).press('Enter')
+  await expect(page.getByTestId('editor-export-target')).toContainText('当前查看修订 0')
+  runtime.platform.failNext('writeComplete')
+  await page.getByTestId('editor-export-create').click()
+  const record = page.getByTestId('editor-export-record')
+  await expect(record).toHaveAttribute('data-revision', '0', { timeout: 30000 })
+  const failed = record.locator('[data-kind="video"]')
+  const retry = failed.getByTestId('editor-export-retry')
+  await expect(retry).toBeVisible()
+  await expect(record.getByTestId('editor-export-download')).toHaveCount(2)
+  const subtitle = await downloadExportItem(page, record, 'subtitle')
+  expect(subtitle.bytes.toString()).toContain('初版字幕：保留原音轨')
+  const itemId = await failed.getAttribute('data-item-id')
+  await record.screenshot({ path: '../../.cache/ux-cy-sound-pick/retry.png' })
+  const posts: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST') posts.push(new URL(r.url()).pathname)
+  })
+  await retry.press('Enter')
+  await expect(record.getByTestId('editor-export-download')).toHaveCount(3, { timeout: 30000 })
+  expect(posts).toHaveLength(1)
+  expect(posts[0]?.endsWith('/items/' + itemId + '/retry')).toBe(true)
+  await expect(failed).toContainText('尝试 2 次')
+  await expect(record.locator('[data-kind="subtitle"]')).toContainText('尝试 1 次')
+  await expect(record.locator('[data-kind="project"]')).toContainText('尝试 1 次')
+  await expect(draft).toHaveValue('未保存的字幕')
 }

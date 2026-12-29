@@ -251,6 +251,9 @@
   }
 }
 .saved {
+  flex: 1 1 0;
+  min-width: 0;
+  line-height: 1.4;
   color: var(--os-color-success);
   margin-right: auto;
 }
