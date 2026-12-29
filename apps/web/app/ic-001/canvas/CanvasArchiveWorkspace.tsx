@@ -4,7 +4,8 @@ import { AppShell, type ShellWorkspaceGroup } from '@optisensus/ui'
 import { WORKBENCH_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { WorkbenchShell } from '../../workbench/WorkbenchShell.tsx'
 import { workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
-import { useEffect, useState } from 'react'
+import { DirectorEntry, type OpenDirector } from '../../ic-005/director-lab/CanvasDirectors.tsx'
+import { useEffect, useState, useRef } from 'react'
 import { BoardDeriveScope } from './BoardDerive.tsx'
 import { CanvasStudio } from './CanvasStudio.tsx'
 import { CanvasSources } from './BoardTools.tsx'
@@ -128,6 +129,7 @@ function editingHref({ navigation, workspaceId }: CanvasArchiveWorkspaceProps) {
 
 function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
   const { workspaceId, controller } = props
+  const director = useRef<OpenDirector | null>(null)
   const [dirty, changed] = useState(false)
   const active = controller.collection.canvas
   const browsing = !active && controller.collection.canvases.length > 0
@@ -141,26 +143,28 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
       data-can-write={String(controller.canWrite)}
     >
       <BoardDeriveScope controller={controller} dirty={dirty}>
-        <CanvasStudio
-          activeId={active?.id}
-          startInLibrary={!props.canvasId}
-          dirty={dirty}
-          layerSlot={setLayers}
-          library={<CanvasPanels {...props} dirty={dirty} browsing={browsing} />}
-        >
-          {active && (
-            <CanvasSources key={workspaceId + ':' + active.id} state={controller}>
-              <CanvasBoard
-                key={active.id + ':' + active.version}
-                canvas={active}
-                cyHref={editingHref(props)}
-                state={controller}
-                changed={changed}
-                layers={layers}
-              />
-            </CanvasSources>
-          )}
-        </CanvasStudio>
+        <DirectorEntry.Provider value={director}>
+          <CanvasStudio
+            activeId={active?.id}
+            startInLibrary={!props.canvasId}
+            dirty={dirty}
+            layerSlot={setLayers}
+            library={<CanvasPanels {...props} dirty={dirty} browsing={browsing} />}
+          >
+            {active && (
+              <CanvasSources key={workspaceId + ':' + active.id} state={controller}>
+                <CanvasBoard
+                  key={active.id + ':' + active.version}
+                  canvas={active}
+                  cyHref={editingHref(props)}
+                  state={controller}
+                  changed={changed}
+                  layers={layers}
+                />
+              </CanvasSources>
+            )}
+          </CanvasStudio>
+        </DirectorEntry.Provider>
       </BoardDeriveScope>
     </div>
   )

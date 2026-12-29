@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { DirectorEntry } from '../../ic-005/director-lab/CanvasDirectors.tsx'
 import { BoardIcon } from './BoardIcon.tsx'
 import { Preview, mediaSource } from './BoardMedia.tsx'
 import { icons } from './BoardTools.tsx'
@@ -85,6 +87,7 @@ function nodeLayout({ position, width, height }: CanvasNode, k: number) {
 }
 
 export function Nodes({ b, nodes, edit }: Props) {
+  const activate = useDirectorActivation(b, edit)
   return nodes.map((node) => {
     const selected = b.current.selection.includes(node.id)
     const k = b.view.k
@@ -100,6 +103,7 @@ export function Nodes({ b, nodes, edit }: Props) {
         data-testid="board-node"
         data-node={node.id}
         data-kind={node.type}
+        aria-keyshortcuts={node.type === 'director' ? 'Enter' : undefined}
         data-selected={selected}
         data-dim={!!b.highlight && node.type !== b.highlight}
         aria-label={node.title}
@@ -108,11 +112,14 @@ export function Nodes({ b, nodes, edit }: Props) {
           if (b.surface.current) b.reveal(b.surface.current, e.currentTarget, e.target)
           if (e.target === e.currentTarget && !selected) b.select([node.id])
         }}
-        onDoubleClick={() => edit(node.id)}
+        onDoubleClick={(e) => {
+          if (node.type !== 'director' || !(e.target instanceof Element && e.target.closest('button, a')))
+            activate(node, e.currentTarget)
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && e.target === e.currentTarget) {
             e.preventDefault()
-            edit(node.id)
+            activate(node, e.currentTarget)
           }
         }}
       >
@@ -200,4 +207,15 @@ export function Edges({ nodes, b }: Omit<Props, 'edit'>) {
       )}
     </svg>
   )
+}
+
+function useDirectorActivation(b: Board, edit: (id: string) => void) {
+  const director = useContext(DirectorEntry)
+  return (node: CanvasNode, origin: HTMLElement) => {
+    if (node.type !== 'director') return edit(node.id)
+    if (b.dirty) return b.report('请先保存画布修改，再进入导演台')
+    if (b.locked || !director?.current) return b.report('当前无法编辑导演台，请核对画布写入权限')
+    origin.focus({ preventScroll: true })
+    director.current(origin, node.id, b.report)
+  }
 }

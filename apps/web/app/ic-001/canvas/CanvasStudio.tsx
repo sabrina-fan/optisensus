@@ -142,7 +142,8 @@ export function CanvasStudio({ activeId, startInLibrary, dirty, children, librar
       <div
         data-studio-rail
         className={styles.rail}
-        onFocusCapture={() => {
+        onFocusCapture={({ target }) => {
+          if (target.closest('dialog')) return
           collapse(false)
           deck.current?.setAttribute('data-rail-active', '')
         }}
