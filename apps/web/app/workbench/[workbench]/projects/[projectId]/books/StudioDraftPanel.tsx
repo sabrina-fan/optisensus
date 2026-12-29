@@ -12,7 +12,7 @@ import { ScriptPanel } from './StudioScriptPanel.tsx'
 import type { StudioRun } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
 
-export type EditorForm = {
+type EditorForm = {
   script: string
   setScript: (value: string) => void
   category: string
