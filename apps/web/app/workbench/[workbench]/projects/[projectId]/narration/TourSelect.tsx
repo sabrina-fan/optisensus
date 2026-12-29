@@ -1,0 +1,51 @@
+import type { TourOption } from '../../../../../../lib/narration-tour-form.ts'
+import ui from './tour-layout.module.css'
+type SettingsSelectProps = {
+  label: string
+  testId: string
+  value: string
+  options: readonly TourOption[]
+  disabled: boolean
+  onChange: (value: string) => void
+}
+
+export function TourSelect({ label, testId, value, options, disabled, onChange }: SettingsSelectProps) {
+  return (
+    <label className={ui.choice}>
+      <span>{label}</span>
+      <select
+        className={ui.menu}
+        data-testid={testId}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {options.map(({ value: id, label: text }) => (
+          <option key={id} value={id}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+export function TourChoice({ label, testId, value, options, disabled, onChange }: SettingsSelectProps) {
+  return (
+    <fieldset className={ui.switches} disabled={disabled} data-testid={testId}>
+      <legend>{label}</legend>
+      {options.map((option) => (
+        <label key={option.value}>
+          <input
+            type="radio"
+            name={testId}
+            value={option.value}
+            checked={value === option.value}
+            onChange={() => onChange(option.value)}
+          />
+          <span>{option.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}

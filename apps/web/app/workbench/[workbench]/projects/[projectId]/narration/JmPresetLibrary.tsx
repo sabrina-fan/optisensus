@@ -1,4 +1,4 @@
-import { useToolOpen } from './StudioTool.tsx'
+import { usePresetEntry, useToolOpen } from './StudioTool.tsx'
 import { PresetPreview } from './PresetPreview.tsx'
 import { useState } from 'react'
 import type { BundleResource, BundleSummary } from '../../../../../../lib/bundles.ts'
@@ -188,7 +188,7 @@ export function JmPresetLibrary(editor: PresetEditor) {
   const drawer = useToolOpen('presets')
   const [open, setOpen] = useState(false)
   const tour = editor.form.kind === 'tour'
-  const [group, setGroup] = useState<Group>(tour ? 'jm-tour' : 'jm-scene')
+  const [group, setGroup] = usePresetGroup(tour)
   const tabs: Group[] = tour
     ? ['jm-tour', 'jm-wardrobe', 'jm-scene', 'jm-camera', 'copy']
     : ['jm-scene', 'jm-wardrobe', 'jm-camera', 'copy']
@@ -225,4 +225,15 @@ export function JmPresetLibrary(editor: PresetEditor) {
       )}
     </details>
   )
+}
+
+function usePresetGroup(tour: boolean) {
+  const [group, setGroup] = useState<Group>(tour ? 'jm-tour' : 'jm-scene')
+  const entry = usePresetEntry()
+  const [previousEntry, setPreviousEntry] = useState(entry)
+  if (entry !== previousEntry) {
+    setPreviousEntry(entry)
+    if (entry) setGroup(entry)
+  }
+  return [group, setGroup] as const
 }

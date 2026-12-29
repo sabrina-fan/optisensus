@@ -68,7 +68,7 @@ export function SegmentCosts({ item }: { item: Row | Request }) {
       ) : (
         <span>账本结算 {yuan(item.settled_amount_cny)}</span>
       )}
-      {item.reversed_amount > 0 && <span>冲正 {yuan(item.reversed_amount_cny)}</span>}
+      {item.reversed_amount > 0 && <span>退款冲正 {yuan(item.reversed_amount_cny)}</span>}
       {item.price_version != null && <span>价格版本 {item.price_version}</span>}
     </span>
   )

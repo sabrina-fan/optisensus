@@ -1,0 +1,123 @@
+.settings,
+.group,
+.segment {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  container-type: inline-size;
+}
+.settings,
+.segment {
+  padding: 12px 0;
+}
+.segment {
+  border-top: 1px solid var(--os-color-border);
+  list-style: none;
+}
+.choice,
+.switches,
+.notes label {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+}
+.choice > span,
+.switches legend {
+  flex: none;
+  width: 6em;
+}
+.menu {
+  width: 0;
+  flex: 1;
+  background: transparent;
+  color: var(--os-color-text);
+  font: 550 14px/1.5 var(--os-font-sans);
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--os-color-border);
+  border-radius: 0;
+  min-height: 40px;
+  text-overflow: ellipsis;
+}
+.menu:disabled,
+.switches:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.pair,
+.notes {
+  display: grid;
+  gap: 10px 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.notes label {
+  display: grid;
+  gap: 5px;
+}
+.notes textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+.switches {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  gap: 2px;
+  min-height: 40px;
+}
+.switches legend {
+  float: left;
+  padding: 0;
+  line-height: 40px;
+}
+.switches label {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+}
+.switches input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: inherit;
+}
+.switches span {
+  display: block;
+  padding: 10px 3px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  border-radius: 6px;
+}
+.switches input:checked + span {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  font-weight: 600;
+}
+.switches input:focus-visible + span {
+  outline: 2px solid var(--os-color-focus);
+}
+.summary summary {
+  cursor: pointer;
+  font-size: 14px;
+  padding-block: 6px;
+}
+@container (max-width:620px) {
+  .pair,
+  .notes {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .settings,
+  .group,
+  .segment {
+    gap: 6px;
+  }
+}

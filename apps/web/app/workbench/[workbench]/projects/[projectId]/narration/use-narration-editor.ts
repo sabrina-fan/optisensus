@@ -1,3 +1,4 @@
+import { useNewDrafts } from './use-studio-entry.ts'
 import { useJmCny } from './JmMoney.tsx'
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
 import { budgetFields, formFromTask, type NarrationForm } from '../../../../../../lib/narration-form.ts'
@@ -23,7 +24,7 @@ export type NarrationEditorState = NarrationSegmentationState &
     currentTask: JmTask | null
     busy: boolean
     formError: string | null
-    startNew: () => void
+    startNew: (kind: NarrationForm['kind']) => void
     openTask: (taskId: string) => void
     save: () => void
     applyLibrary: (measure?: boolean) => void
@@ -109,5 +110,6 @@ export function useNarrationEditor(options: NarrationEditorOptions): NarrationEd
     busy: core.busy,
     formError: core.formError,
     ...contextHandlers,
+    ...useNewDrafts(context, contextHandlers.startNew),
   }
 }

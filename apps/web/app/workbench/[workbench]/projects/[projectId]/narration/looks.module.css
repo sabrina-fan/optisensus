@@ -1,0 +1,43 @@
+.looks {
+  padding: 10px 20px 14px;
+  border-bottom: 1px solid var(--os-color-border);
+}
+.links,
+.samples {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.samples button[aria-haspopup] {
+  position: relative;
+  flex: 1;
+  background: var(--os-color-surface-muted);
+  padding: 0;
+  overflow: hidden;
+  min-height: 40px;
+}
+.samples img {
+  width: 100%;
+  height: 90px;
+  object-fit: contain;
+}
+.samples img + span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 3px 8px;
+  color: var(--jm-light);
+  background: var(--jm-dark);
+}
+@media (min-width: 1000px) {
+  .looks:has(img) {
+    padding-top: 8px;
+  }
+}
+
+@container (max-width:710px) {
+  .looks {
+    grid-area: 5/1;
+    padding-inline: 12px;
+  }
+}

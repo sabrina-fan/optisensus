@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import type { Group } from './jm-presets.ts'
 import { StudioIcon } from './StudioIcon.tsx'
 import css from './tools.module.css'
 
@@ -29,7 +30,12 @@ const titles = {
   output: '合成与下载',
 }
 type Tool = keyof typeof titles
-type Selection = { tool: Tool; trigger: HTMLButtonElement; index?: number | undefined }
+type Selection = {
+  tool: Tool
+  trigger: HTMLButtonElement
+  group?: Group | undefined
+  index?: number | undefined
+}
 const Tools = createContext<{
   selected: Selection | null
   choose: (selection: Selection) => void
@@ -72,11 +78,13 @@ export function ToolButton({
   children,
   index,
   inline,
+  group,
 }: {
   tool: Tool
   children?: ReactNode
   index?: number
   inline?: boolean
+  group?: Group
 }) {
   const context = useContext(Tools)
   return (
@@ -87,9 +95,9 @@ export function ToolButton({
       aria-controls={'jm-' + tool}
       aria-haspopup="dialog"
       aria-expanded={context?.selected?.tool === tool}
-      onClick={(event) => context?.choose({ tool, trigger: event.currentTarget, index })}
+      onClick={(event) => context?.choose({ tool, trigger: event.currentTarget, index, group })}
     >
-      <StudioIcon name={tool} />
+      {!group && <StudioIcon name={tool} />}
       {children ?? titles[tool]}
     </button>
   )
@@ -128,6 +136,11 @@ export function StudioTool({ tool, children }: { tool: Tool; children: ReactNode
       }}
     >
       <header className={css.bar}>
+        {!selected && (
+          <a href="#jm-index" className={css.back}>
+            工具目录
+          </a>
+        )}
         <strong id={'jm-title-' + tool}>{titles[tool]}</strong>
         <ToolButton tool={tool} inline>
           展开工具
@@ -161,4 +174,44 @@ export function useReceiptTarget(index: number) {
 
 export function useToolOpen(tool: Tool) {
   return useContext(Tools)?.selected?.tool === tool
+}
+
+export function usePresetEntry() {
+  const selection = useContext(Tools)?.selected
+  return selection?.tool === 'presets' ? selection.group : undefined
+}
+
+// 在同一视口内切换工具。页内和抽屉共享控件、文件选择和授权请求。
+export function StudioShelf({ tour, children }: { tour: boolean; children: ReactNode }) {
+  return (
+    <section
+      aria-label="制作工具"
+      className={css.shelf}
+      onScroll={({ currentTarget }) =>
+        currentTarget.toggleAttribute(
+          'data-browsing',
+          currentTarget.scrollLeft > currentTarget.clientWidth / 2,
+        )
+      }
+    >
+      <details id="jm-index" tabIndex={-1}>
+        <summary>全部制作工具</summary>
+        <nav aria-label="工具目录" className={css.directory}>
+          {(Object.keys(titles) as Tool[])
+            .filter((tool) => tour || tool !== 'tour')
+            .map((tool) => (
+              <a key={tool} href={'#jm-' + tool}>
+                <StudioIcon name={tool} />
+                {titles[tool]}
+              </a>
+            ))}
+          <a href="#jm-models">
+            <StudioIcon name="model" />
+            授权与预算
+          </a>
+        </nav>
+      </details>
+      {children}
+    </section>
+  )
 }

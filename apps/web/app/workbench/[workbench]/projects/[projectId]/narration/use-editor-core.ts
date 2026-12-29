@@ -1,3 +1,4 @@
+import { useSearchParams } from 'next/navigation.js'
 import { useRef, useState } from 'react'
 import { emptyNarrationForm, type NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
@@ -8,6 +9,7 @@ import { useNarrationPrompts, type NarrationPromptsState } from './use-narration
 import { useNarrationSegmentation, type NarrationSegmentationState } from './use-narration-segmentation.ts'
 
 export type NarrationEditorOptions = {
+  returnScope: string | null
   workspaceId: string
   projectId: string
   models: readonly ModelCapability[]
@@ -33,7 +35,9 @@ export type EditorCoreState = {
 }
 
 export function useEditorCore(options: NarrationEditorOptions): EditorCoreState {
-  const [form, setForm] = useState<NarrationForm>(emptyNarrationForm)
+  const query = useSearchParams()
+  const kind = !query.get('taskId') && query.get('kind') === 'tour' ? 'tour' : 'narration'
+  const [form, setForm] = useState<NarrationForm>(() => ({ ...emptyNarrationForm(), kind }))
   const [currentTask, setCurrentTask] = useState<JmTask | null>(null)
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)

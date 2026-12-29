@@ -1,0 +1,312 @@
+'use client'
+
+import { useStudioEntry } from './use-studio-entry.ts'
+import { useState } from 'react'
+import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
+import type { NarrationNotice } from '../../../../../../lib/narration-types.ts'
+import { LibraryManager } from './LibraryManager.tsx'
+import { NarrationEditor } from './NarrationEditor.tsx'
+import { NarrationModelsPanel } from './NarrationModelsPanel.tsx'
+import { NarrationTaskList } from './NarrationTaskList.tsx'
+import studio from './studio.module.css'
+import styles from './narration.module.css'
+import { useNarrationData } from './use-narration-data.ts'
+import { useNarrationEditor } from './use-narration-editor.ts'
+import { useNarrationRecycle } from './use-narration-recycle.ts'
+
+type NarrationDataState = ReturnType<typeof useNarrationData>
+type EditorState = ReturnType<typeof useNarrationEditor>
+
+function NoticeBar({ notice }: { notice: NarrationNotice | null }) {
+  if (!notice) return null
+  return (
+    <p
+      className={notice.tone === 'ok' ? styles.noticeOk : styles.noticeError}
+      role={notice.tone === 'ok' ? 'status' : 'alert'}
+      data-testid="narration-notice"
+      data-tone={notice.tone}
+    >
+      {notice.text}
+    </p>
+  )
+}
+
+function WorkspaceStatus({ loading, error, retry }: Pick<NarrationDataState, 'loading' | 'error' | 'retry'>) {
+  if (loading) {
+    return (
+      <p className={styles.metaText} data-testid="narration-loading">
+        正在加载授权模型、预算、素材库与口播任务…
+      </p>
+    )
+  }
+  if (!error) return null
+  return (
+    <p className={styles.noticeError} data-testid="narration-load-error">
+      {error}{' '}
+      <button type="button" className={styles.ghostButton} onClick={retry}>
+        重新加载任务与授权
+      </button>
+    </p>
+  )
+}
+
+function editorPromptProps(editor: EditorState) {
+  return {
+    promptLoadError: editor.promptLoadError,
+    refreshPrompts: editor.refreshPrompts,
+    prompts: editor.prompts,
+    shootingMode: editor.shootingMode,
+    wardrobe: editor.wardrobe,
+    promptDrafts: editor.promptDrafts,
+    tailFramePreviewUrl: editor.previewUrl,
+    onShootingModeChange: editor.setShootingMode,
+    onWardrobeChange: editor.setWardrobe,
+    onPromptDraftChange: editor.setPromptDraft,
+    onResetSegmentPrompt: editor.resetSegmentPrompt,
+    onSavePrompts: editor.savePrompts,
+    onUploadFirstSegment: editor.uploadFirstSegment,
+    onExtractTailFrame: editor.extractTailFrame,
+  }
+}
+
+function editorBudgetProps(editor: EditorState) {
+  return {
+    budget: editor.budget,
+    budgetCapDraft: editor.budgetCapDraft,
+    budgetLoading: editor.budgetLoading,
+    budgetConflict: editor.budgetConflict,
+    onBudgetCapDraftChange: editor.setBudgetCapDraft,
+    onRefreshBudget: editor.refreshBudget,
+    onSaveBudgetCap: editor.saveBudgetCap,
+    onReserveSegmentBudget: editor.reserveSegment,
+    onReleaseBudgetRequest: editor.releaseBudgetRequest,
+  }
+}
+
+function NarrationEditorPanel({
+  children,
+  workspaceId,
+  projectId,
+  models,
+  libraries,
+  canWrite,
+  editor,
+  setNotice,
+}: {
+  workspaceId: string
+  projectId: string
+  models: readonly ModelCapability[]
+  libraries: NarrationDataState['libraries']
+  canWrite: boolean
+  children: React.ReactNode
+  editor: EditorState
+  setNotice: (notice: NarrationNotice | null) => void
+}) {
+  return (
+    <NarrationEditor
+      modelPanel={children}
+      workspaceId={workspaceId}
+      projectId={projectId}
+      models={models}
+      libraries={libraries}
+      form={editor.form}
+      currentTask={editor.currentTask}
+      segmentDrafts={editor.segmentDrafts}
+      busy={editor.busy}
+      formError={editor.formError}
+      canWrite={canWrite}
+      onFieldChange={editor.setField}
+      onModelChange={editor.setModel}
+      onParameterChange={editor.setParameter}
+      onSegmentFieldChange={editor.setSegmentField}
+      onSave={editor.save}
+      onApplyLibrary={editor.applyLibrary}
+      onGenerate={editor.generate}
+      onTranscriptionSucceeded={editor.syncTaskAfterTranscription}
+      onSegmentTaskChanged={editor.syncTaskAfterSegment}
+      onGenerationTaskChanged={editor.syncTaskAfterGeneration}
+      onPlan={editor.plan}
+      onCalibrate={editor.calibrate}
+      onSaveSegments={editor.saveSegments}
+      tour={editor.tour}
+      onTourFieldChange={editor.setTourField}
+      {...editorPromptProps(editor)}
+      {...editorBudgetProps(editor)}
+      references={editor.references}
+      onOpenTask={editor.openTask}
+      draft={editor.draft}
+      onRestartTask={editor.syncTaskAfterRestart}
+      onSyncTaskTemplate={editor.syncTaskAfterTemplate}
+      setNotice={setNotice}
+    />
+  )
+}
+
+type RecycleState = ReturnType<typeof useNarrationRecycle>
+
+const emptyModels: readonly ModelCapability[] = []
+
+type ContentProps = {
+  projectNavigation?: React.ReactNode
+  children: React.ReactNode
+  workspaceId: string
+  projectId: string
+  canWrite: boolean
+  notice: NarrationNotice | null
+  setNotice: (notice: NarrationNotice | null) => void
+  data: NarrationDataState
+  editor: EditorState
+  recycle: RecycleState
+}
+function ViewerStart({ data }: { data: NarrationDataState }) {
+  if (data.loading || data.error) return null
+  const available = data.tasks.length > 0
+  return (
+    <section className={studio.viewer}>
+      <h2>{available ? '选择任务查看作品' : '项目里还没有任务'}</h2>
+      <p>
+        {available
+          ? '从任务列表打开口播或带看，查看分镜、成片和历史版本。'
+          : '当前为只读。可以返回工作台切换项目，或联系项目管理员申请编辑权限。'}
+      </p>
+    </section>
+  )
+}
+
+function WorkspaceContent(props: ContentProps) {
+  const { workspaceId, projectId, canWrite, notice, setNotice, data, editor } = props
+  const models = data.models?.models ?? emptyModels
+  const browsing = !canWrite && !editor.currentTask
+  const modelPanel = (
+    <section id="jm-models" tabIndex={-1}>
+      {!browsing && <a href="#jm-index">返回工具目录</a>}
+      <NarrationModelsPanel models={data.models} onRefresh={data.reloadModels} setNotice={setNotice} />
+    </section>
+  )
+  return (
+    <div className={styles.page} data-testid="narration-workspace">
+      <div className={styles.layout}>
+        <TaskSidebar {...props} />
+        <div className={studio.main}>
+          {props.children}
+          <NoticeBar notice={notice} />
+          <WorkspaceStatus {...data} />
+          {browsing && <ViewerStart data={data} />}
+          <div hidden={browsing}>
+            <NarrationEditorPanel
+              workspaceId={workspaceId}
+              projectId={projectId}
+              models={models}
+              libraries={data.libraries}
+              canWrite={canWrite}
+              editor={editor}
+              setNotice={setNotice}
+            >
+              {!browsing && modelPanel}
+            </NarrationEditorPanel>
+          </div>
+          {browsing && modelPanel}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function StudioWorkspace({
+  returnScope,
+  workspaceId,
+  projectId,
+  children,
+  projectNavigation,
+  canWrite,
+}: {
+  returnScope: string | null
+  workspaceId: string
+  projectId: string
+  projectNavigation?: React.ReactNode
+  children: React.ReactNode
+  canWrite: boolean
+}) {
+  const data = useNarrationData(workspaceId, projectId)
+  const [notice, setNotice] = useState<NarrationNotice | null>(null)
+  const models = data.models?.models ?? []
+  const editor = useNarrationEditor({
+    returnScope,
+    workspaceId,
+    projectId,
+    models,
+    canWrite,
+    setNotice,
+    reloadTasks: data.reloadTasks,
+    reloadModels: data.reloadModels,
+  })
+  useStudioEntry(data, editor.openTask, () =>
+    setNotice({ tone: 'error', text: '当前项目找不到该任务，请从任务列表重新选择。' }),
+  )
+  const recycle = useNarrationRecycle({
+    workspaceId,
+    projectId,
+    canWrite,
+    busy: editor.busy,
+    setNotice,
+    reloadTasks: data.reloadTasks,
+    reloadTrash: data.reloadTrash,
+    clearDeletedTask: editor.clearDeletedTask,
+  })
+  return (
+    <WorkspaceContent
+      projectNavigation={projectNavigation}
+      workspaceId={workspaceId}
+      projectId={projectId}
+      canWrite={canWrite}
+      notice={notice}
+      setNotice={setNotice}
+      data={data}
+      editor={editor}
+      recycle={recycle}
+    >
+      {children}
+    </WorkspaceContent>
+  )
+}
+
+function TaskSidebar({
+  workspaceId,
+  projectId,
+  canWrite,
+  data,
+  editor,
+  recycle,
+  projectNavigation,
+}: ContentProps) {
+  return (
+    <NarrationTaskList
+      projectNavigation={projectNavigation}
+      tasks={data.tasks}
+      trash={data.trash}
+      activeTaskId={editor.currentTask?.id ?? null}
+      canWrite={canWrite}
+      busy={editor.busy || recycle.recycleBusy}
+      trashOpen={recycle.trashOpen}
+      pending={recycle.pending}
+      onNew={editor.startNew}
+      onOpen={editor.openTask}
+      onToggleTrash={recycle.toggleTrash}
+      onRequestDelete={recycle.requestDelete}
+      onRequestRestore={recycle.requestRestore}
+      onRequestPurge={recycle.requestPurge}
+      onConfirm={recycle.confirmRecycle}
+      onCancelConfirm={recycle.cancelConfirm}
+    >
+      <LibraryManager
+        workspaceId={workspaceId}
+        projectId={projectId}
+        purpose={editor.form.kind}
+        disabled={!canWrite || editor.references.locked || editor.busy || data.loading || recycle.recycleBusy}
+        libraries={data.libraries}
+        defaultLibraryId={data.defaultLibraryId}
+        reload={data.reloadLibraries}
+      />
+    </NarrationTaskList>
+  )
+}
