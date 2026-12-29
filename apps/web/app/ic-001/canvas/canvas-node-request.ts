@@ -96,16 +96,12 @@ function visualSize(plan: Plan, profile: Profile, meta: Meta, parameters: Meta, 
   if (plan.kind === 'video' && profile.generation !== undefined) {
     const spec = publishedVideo(profile.generation, profile.provider)
     if (!spec) throw new Error('模型视频档案无效')
-    if (spec.resolutions.length) return publishedSize(spec, plan, profile, meta, parameters, count)
+    if (spec.resolutions.length) return publishedSize(spec, plan, profile, meta, parameters)
   }
   if (plan.kind === 'video' && profile.provider === 'seedance')
     return seedanceSize(meta, parameters, plan.references, count)
-  const size = dimensions(meta)
-  if (size.aspectRatio && profile.parameters?.aspectRatio?.type === 'enum')
-    parameters.aspectRatio = size.aspectRatio
-  return size
+  return legacySize(meta, profile, parameters)
 }
-
 export type VideoOptions = Partial<Record<'seconds' | 'watermark' | 'generateAudio' | 'mode', string>>
 
 export function nodeRequest(
@@ -136,8 +132,8 @@ function publishedSize(
   profile: Profile,
   meta: Meta,
   parameters: Meta,
-  count: number,
 ) {
+  const count = Number(meta.count ?? 1)
   const refs = plan.references
   if (
     count > spec.maxCount ||
@@ -145,23 +141,8 @@ function publishedSize(
     refs.some((r) => !spec.roles.some((role) => role === r.role))
   )
     throw new Error('数量或参考素材超出档案范围')
-  const size = dimensions(meta)
-  const quality = field(meta.vquality).replace(/p$/u, '')
-  const resolution = quality ? quality + 'p' : (size.resolution ?? spec.resolutions[0])
-  if (
-    !resolution ||
-    !spec.resolutions.includes(resolution) ||
-    (size.resolution && size.resolution !== resolution)
-  )
-    throw new Error('模型不支持该分辨率')
-  if (parameters.draft && resolution !== '480p') throw new Error('草稿仅支持 480p')
-  const local = profile.provider === 'jimeng'
-  if (local) {
-    const issue = publishedModeError(profile.generation, refs, parameters.prompt)
-    if (issue) throw new Error(issue)
-  }
-  const aspectRatio = (local ? size.aspectRatio : frameRatio(size.aspectRatio, refs)) ?? spec.aspectRatios[0]
-  if (aspectRatio && !spec.aspectRatios.includes(aspectRatio)) throw new Error('模型不支持该比例')
+  const { resolution, size } = publishedResolution(spec.resolutions, meta, parameters)
+  const aspectRatio = publishedRatio(profile, refs, parameters, size.aspectRatio, spec.aspectRatios)
   if (Object.keys(parameters).some((k) => !Object.hasOwn(profile.parameters ?? {}, k)))
     throw new Error('模型未发布该视频参数')
   return { resolution, ...(aspectRatio ? { aspectRatio } : {}) }
@@ -207,21 +188,8 @@ function dimensions(meta: Meta) {
 function videoDuration(secondsValue: unknown, profile: Profile) {
   const seconds = Number(secondsValue)
   if (!Number.isFinite(seconds) || (seconds <= 0 && seconds !== -1)) throw new Error('视频时长无效')
-  if (
-    !profile.generation &&
-    profile.provider === 'seedance' &&
-    seconds !== -1 &&
-    (!Number.isInteger(seconds) || seconds < 4 || seconds > 30)
-  )
-    throw new Error('直连视频时长无效')
-  const field = profile.parameters?.durationSec ?? profile.parameters?.duration
-  if (
-    field &&
-    ((field.type === 'integer' && !Number.isInteger(seconds)) ||
-      seconds < (field.min ?? -Infinity) ||
-      seconds > (field.max ?? Infinity))
-  )
-    throw new Error('视频时长超出档案范围')
+  checkLegacyDuration(seconds, profile)
+  checkBounds(seconds, profile.parameters ?? {})
   return durationParameter(seconds, profile.parameters ?? {})
 }
 
@@ -233,8 +201,7 @@ function durationParameter(seconds: number, fields: ModelCapability['parameters'
 }
 
 function videoParameters(parameters: Meta, meta: Meta, profile: Profile) {
-  const seconds = meta.seconds ?? (profile.generation ? profile.parameters?.durationSec?.default : undefined)
-  if (seconds !== undefined) Object.assign(parameters, videoDuration(seconds, profile))
+  applyDuration(meta, profile, parameters)
   videoFlags(parameters, meta, profile)
   if (meta.negativePrompt) parameters.negativePrompt = field(meta.negativePrompt)
   if (meta.vquality && !profile.generation && profile.provider !== 'seedance')
@@ -286,7 +253,7 @@ function durationValues(fields: ModelCapability['parameters']) {
     const min = duration.min
     return Array.from({ length: duration.max - min + 1 }, (_, i) => String(min + i))
   }
-  return duration?.type === 'enum' ? (duration.enum ?? []) : []
+  return duration?.enum ?? []
 }
 
 type Choice = { key: keyof VideoOptions; label: string; values: string[] }
@@ -359,4 +326,64 @@ export function describeRequest(body: Record<string, unknown>) {
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+function publishedResolution(resolutions: string[], meta: Meta, parameters: Meta) {
+  const size = dimensions(meta)
+  const quality = field(meta.vquality).replace(/p$/u, '')
+  const resolution = quality ? quality + 'p' : (size.resolution ?? resolutions[0])
+  if (!resolution || !resolutions.includes(resolution) || (size.resolution && size.resolution !== resolution))
+    throw new Error('模型不支持该分辨率')
+  if (parameters.draft && resolution !== '480p') throw new Error('草稿仅支持 480p')
+  return { resolution, size }
+}
+
+function publishedRatio(
+  profile: Profile,
+  refs: Plan['references'],
+  parameters: Meta,
+  ratio: string | undefined,
+  ratios: string[],
+) {
+  const local = profile.provider === 'jimeng'
+  if (local) {
+    const issue = publishedModeError(profile.generation, refs, parameters.prompt)
+    if (issue) throw new Error(issue)
+  }
+  const aspectRatio = (local ? ratio : frameRatio(ratio, refs)) ?? ratios[0]
+  if (aspectRatio && !ratios.includes(aspectRatio)) throw new Error('模型不支持该比例')
+  return aspectRatio
+}
+
+function legacySize(meta: Meta, profile: Profile, parameters: Meta) {
+  const size = dimensions(meta)
+  if (size.aspectRatio && profile.parameters?.aspectRatio?.type === 'enum')
+    parameters.aspectRatio = size.aspectRatio
+  return size
+}
+
+function checkLegacyDuration(seconds: number, profile: Profile) {
+  if (
+    !profile.generation &&
+    profile.provider === 'seedance' &&
+    seconds !== -1 &&
+    (!Number.isInteger(seconds) || seconds < 4 || seconds > 30)
+  )
+    throw new Error('直连视频时长无效')
+}
+
+function checkBounds(seconds: number, fields: ModelCapability['parameters']) {
+  const field = fields.durationSec ?? fields.duration
+  if (
+    field &&
+    ((field.type === 'integer' && !Number.isInteger(seconds)) ||
+      seconds < (field.min ?? -Infinity) ||
+      seconds > (field.max ?? Infinity))
+  )
+    throw new Error('视频时长超出档案范围')
+}
+
+function applyDuration(meta: Meta, profile: Profile, parameters: Meta) {
+  const seconds = meta.seconds ?? (profile.generation ? profile.parameters?.durationSec?.default : undefined)
+  if (seconds !== undefined) Object.assign(parameters, videoDuration(seconds, profile))
 }

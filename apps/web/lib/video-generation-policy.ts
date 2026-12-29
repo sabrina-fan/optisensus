@@ -33,17 +33,10 @@ function videoKinds(kinds: unknown) {
 export function publishedVideo(raw: unknown, provider?: string) {
   const config = asRecord(raw)
   const local = provider === 'jimeng'
-  if (!config || Object.keys(config).length !== (local ? 8 : 7)) return
-  const modes = config.modes
-  if (
-    local &&
-    (!list(modes, 4, (m) => ['text2video', 'image2video', 'frames2video', 'multimodal2video'].includes(m)) ||
-      !modes.length ||
-      config.maxCount !== 1)
-  )
-    return
-  const { kinds, referenceRoles, maxCount, maxReferences, aspectRatios, resolutions, workflows } = config
-  if (!videoKinds(kinds) || !Array.isArray(workflows)) return
+  if (!config) return
+  if (!validShape(config, local)) return
+  const { referenceRoles, maxCount, maxReferences, aspectRatios, resolutions } = config
+
   if (!videoRoles(referenceRoles) || !limit(maxCount, 1, 10) || !limit(maxReferences, 0, local ? 12 : 8))
     return
   if (
@@ -51,13 +44,7 @@ export function publishedVideo(raw: unknown, provider?: string) {
     !list(resolutions, 16, (v) => resolutionPattern.test(v))
   )
     return
-  if (
-    local &&
-    (!resolutions.length ||
-      resolutions.some((r) => !['720p', '1080p'].includes(r)) ||
-      referenceRoles.includes('mask'))
-  )
-    return
+  if (!supportedOutput(resolutions, referenceRoles, local)) return
   return { roles: referenceRoles, maxReferences, maxCount, aspectRatios, resolutions }
 }
 
@@ -124,18 +111,15 @@ export function outputResolution(policy: VideoModelPolicy, draft: VideoFormDraft
 export function publishedModeError(raw: unknown, refs: readonly { role: string }[], prompt: unknown) {
   const modes = asRecord(raw)?.modes
   if (!Array.isArray(modes)) return '模型未发布视频模式'
-  const first = refs.filter((r) => r.role === 'first_frame').length
-  const last = refs.filter((r) => r.role === 'last_frame').length
-  if ((first || last) && (first !== 1 || last > 1 || first + last !== refs.length)) return '首尾帧组合无效'
-  const mode = last ? 'frames2video' : first ? 'image2video' : refs.length ? 'multimodal2video' : 'text2video'
+  const mode = modeFor(refs)
+  if (!mode) return '首尾帧组合无效'
   if (!modes.includes(mode)) return '模型未发布该参考模式'
   if (mode !== 'multimodal2video' && (typeof prompt !== 'string' || !prompt.trim())) return '此模式需要提示词'
   return undefined
 }
 
 export function validateScene(
-  policy: VideoModelPolicy,
-  draft: VideoFormDraft,
+  { policy, draft }: { policy: VideoModelPolicy; draft: VideoFormDraft },
   parameters: Record<string, unknown>,
   refs: VideoGenerationReference[],
   assets: readonly VideoAsset[],
@@ -152,13 +136,53 @@ export function validateScene(
       parameters.prompt,
     )
     if (error) errors.push(error)
-    const media = refs.map((r) => assets.find((a) => a.id === r.assetId)?.contentType)
-    const count = (prefix: string) => media.filter((m) => m?.startsWith(prefix)).length
-    if (count('image/') > 9 || count('video/') > 3 || count('audio/') > 3)
-      errors.push('混合参考最多 9 张图、3 段视频和 3 段音频')
-    if (refs.length && count('audio/') === refs.length) errors.push('请至少提供一张图或一段视频')
+    checkMedia(refs, assets, errors)
     return
   }
   const issue = sceneError(draft, parameters, refs, assets)
   if (issue) errors.push(issue)
+}
+
+function supportedModes(config: Record<string, unknown>) {
+  const modes = config.modes
+  if (
+    !list(modes, 4, (m) => ['text2video', 'image2video', 'frames2video', 'multimodal2video'].includes(m)) ||
+    !modes.length ||
+    config.maxCount !== 1
+  )
+    return false
+  return true
+}
+
+function supportedOutput(resolutions: string[], roles: string[], local: boolean) {
+  if (!local) return true
+  return (
+    resolutions.length > 0 &&
+    resolutions.every((r) => ['720p', '1080p'].includes(r)) &&
+    !roles.includes('mask')
+  )
+}
+
+function validShape(config: Record<string, unknown>, local: boolean) {
+  return (
+    Object.keys(config).length === (local ? 8 : 7) &&
+    (!local || supportedModes(config)) &&
+    videoKinds(config.kinds) &&
+    Array.isArray(config.workflows)
+  )
+}
+
+function modeFor(refs: readonly { role: string }[]) {
+  const first = refs.filter((r) => r.role === 'first_frame').length
+  const last = refs.filter((r) => r.role === 'last_frame').length
+  if ((first || last) && (first !== 1 || last > 1 || first + last !== refs.length)) return undefined
+  return last ? 'frames2video' : first ? 'image2video' : refs.length ? 'multimodal2video' : 'text2video'
+}
+
+function checkMedia(refs: VideoGenerationReference[], assets: readonly VideoAsset[], errors: string[]) {
+  const media = refs.map((r) => assets.find((a) => a.id === r.assetId)?.contentType)
+  const count = (prefix: string) => media.filter((m) => m?.startsWith(prefix)).length
+  if (count('image/') > 9 || count('video/') > 3 || count('audio/') > 3)
+    errors.push('混合参考最多 9 张图、3 段视频和 3 段音频')
+  if (refs.length && count('audio/') === refs.length) errors.push('请至少提供一张图或一段视频')
 }

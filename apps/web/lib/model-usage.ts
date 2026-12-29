@@ -27,10 +27,7 @@ export function parseModelUsage(value: unknown): ModelUsage | null | undefined {
   if (!row) return undefined
   const usage: ModelUsage = {}
   for (const [key, field] of Object.entries(row)) {
-    // Raw credits are independent observations, never a CNY counter.
-    if (key === 'creditCount' && typeof field === 'number' && Number.isFinite(field)) continue
-    if (key === 'creditSource' && field === 'jimeng.credit_count') continue
-    if (key === 'creditToProviderFeeMicros' && validCounter(field) && field > 0) continue
+    if (creditObservation(key, field)) continue
     if (key === 'providerFeeCny') {
       const cny = providerFee(field, row.providerFeeMicros)
       if (cny === undefined) return undefined
@@ -38,8 +35,20 @@ export function parseModelUsage(value: unknown): ModelUsage | null | undefined {
       continue
     }
     if (!counter(key) || !validCounter(field)) return undefined
-    if (key === 'providerFeeMicros' && row.providerFeeCny === null) continue
+    if (ignoredFee(key, row.providerFeeCny)) continue
     usage[key] = field
   }
   return usage
+}
+
+function creditObservation(key: string, field: unknown) {
+  // Raw credits are independent observations, never a CNY counter.
+  if (key === 'creditCount' && typeof field === 'number' && Number.isFinite(field)) return true
+  if (key === 'creditSource' && field === 'jimeng.credit_count') return true
+  if (key === 'creditToProviderFeeMicros' && validCounter(field) && field > 0) return true
+  return false
+}
+
+function ignoredFee(key: string, amount: unknown) {
+  return key === 'providerFeeMicros' && amount === null
 }

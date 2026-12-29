@@ -327,6 +327,7 @@ export async function videoHistory(path: string) {
       throw invalidResponse(status)
     return {
       taskId: row.taskId,
+      cancellable: row.cancellable !== false,
       model: row.model,
       idempotencyKey: row.idempotencyKey,
       fee: parseVideoFee(row.fee),

@@ -1,7 +1,7 @@
 'use client'
 
 import { VideoFeeLine } from '../../../../../../lib/VideoOrderHistory.tsx'
-import { recoverableVideoTasks } from '../../../../../../lib/video-generation-tasks.ts'
+import { jimengIssue, recoverableVideoTasks } from '../../../../../../lib/video-generation-tasks.ts'
 import {
   VIDEO_REFERENCE_ROLE_LABELS,
   VIDEO_TASK_STATUS_LABELS,
@@ -40,7 +40,7 @@ function TaskStatusLine({ task }: { task: VideoTaskRecord }) {
         data-testid="video-task-status"
         data-status={task.status}
       >
-        {VIDEO_TASK_STATUS_LABELS[task.status]}
+        {taskStatusLabel(task)}
       </span>
       <span>{task.profileDisplayName}</span>
       <span>
@@ -204,6 +204,7 @@ function hasPendingInvocation(task: VideoTaskRecord): boolean {
 }
 
 function retryable(task: VideoTaskRecord): boolean {
+  if (task.invocation && jimengIssue(task.invocation)) return false
   return task.status === 'failed' || task.status === 'cancelled'
 }
 
@@ -378,4 +379,12 @@ export function VideoTaskPanel({
       <TaskList tasks={tasks} canWrite={canWrite} busyKey={busyKey} callbacks={callbacks} />
     </section>
   )
+}
+
+function taskStatusLabel(task: VideoTaskRecord) {
+  const code = task.invocation && jimengIssue(task.invocation)?.code
+  if (code === 'JIMENG_UNKNOWN') return '待人工确认'
+  if (code === 'JIMENG_NEED_LOGIN') return '等待登录'
+  if (code === 'JIMENG_VIDEO_UNAVAILABLE') return '等待归档'
+  return VIDEO_TASK_STATUS_LABELS[task.status]
 }

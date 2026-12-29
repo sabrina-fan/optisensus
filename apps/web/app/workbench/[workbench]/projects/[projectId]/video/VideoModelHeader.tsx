@@ -86,3 +86,30 @@ export function ReferenceTitle({ policy, draft }: { policy: VideoModelPolicy; dr
     </div>
   )
 }
+
+export function ratioLabel(ratio: string) {
+  if (ratio === 'adaptive') return '自适应'
+  if (ratio === '16:9') return '横屏 16:9'
+  if (ratio === '9:16') return '竖屏 9:16'
+  return ratio
+}
+
+export function FormErrors({ errors }: { errors: readonly string[] }) {
+  if (errors.length === 0) return null
+  if (errors.length === 1 && errors[0] === '已取消本次提交，未发起生成') {
+    return (
+      <p role="status" className={styles.metaText}>
+        {errors[0]}
+      </p>
+    )
+  }
+  return (
+    <ul role="alert" className={styles.errorList} data-testid="video-form-errors">
+      {errors.map((message, index) => (
+        <li key={`${index}-${message}`} data-testid="video-form-error">
+          {message}
+        </li>
+      ))}
+    </ul>
+  )
+}

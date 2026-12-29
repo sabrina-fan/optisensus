@@ -146,7 +146,12 @@ function History({ path, workspaceId, projectId, workbench, onReceipt }: Props &
               查询原单
             </button>
           )}
-          {row.invocationId && ['running', 'pending', 'accepted'].includes(row.status) && (
+          {!row.cancellable && (
+            <p>
+              本机即梦通道不支持撤销，提交后不可取消。{row.status === 'unknown' && '结果不明，需人工确认。'}
+            </p>
+          )}
+          {row.cancellable && row.invocationId && ['running', 'pending', 'accepted'].includes(row.status) && (
             <button type="button" disabled={busy} onClick={() => void check(row, true)}>
               取消生成
             </button>

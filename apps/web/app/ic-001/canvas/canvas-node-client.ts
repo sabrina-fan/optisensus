@@ -100,7 +100,7 @@ function receipt(invocation: ModelInvocation, profile: ModelCapability, id: stri
   return {
     id: invocation.invocationId,
     status: invocation.status,
-    output: jimengIssue(invocation)?.message ?? invocation.error?.code ?? output,
+    output: receiptText(invocation, output),
   }
 }
 
@@ -426,4 +426,8 @@ export function nodeErrorMessage(error: unknown) {
   if (!(error instanceof Error)) return '节点生成失败'
   const code = field(asRecord(error)?.code)
   return code ? code + ' · ' + error.message : error.message
+}
+
+function receiptText(invocation: ModelInvocation, output: string) {
+  return jimengIssue(invocation)?.message ?? invocation.error?.code ?? output
 }

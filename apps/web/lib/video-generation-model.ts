@@ -305,7 +305,7 @@ export function validateVideoDraft(
   const references = validateReferences(policy, draft, assets, errors)
   const resolution = outputResolution(policy, draft, errors)
   if (policy.resolutions?.length && parameters) {
-    validateScene(policy, draft, parameters, references, assets, errors)
+    validateScene({ policy, draft }, parameters, references, assets, errors)
   }
   if (errors.length > 0) return { ok: false, errors }
   if (parameters === undefined) return { ok: false, errors: ['生成参数不合法'] }

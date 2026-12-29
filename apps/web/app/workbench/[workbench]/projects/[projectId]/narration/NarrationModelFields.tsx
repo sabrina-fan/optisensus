@@ -58,15 +58,7 @@ export function NarrationModelFields({
           {missingModel ? (
             <option value={form.modelProfileKey}>{form.modelProfileKey}（平台当前不可见）</option>
           ) : null}
-          {models.map((model) => (
-            <option
-              key={model.profileKey}
-              value={model.profileKey}
-              disabled={model.provider === 'jimeng' && !model.available}
-            >
-              {model.displayName}（{model.profileKey}）· {modelStatusText(model)}
-            </option>
-          ))}
+          {models.map(modelOption)}
         </select>
       </label>
       {selected ? <SelectedModelInfo model={selected} /> : null}
@@ -88,5 +80,17 @@ export function NarrationModelFields({
         </p>
       )}
     </div>
+  )
+}
+
+function modelOption(model: ModelCapability) {
+  return (
+    <option
+      key={model.profileKey}
+      value={model.profileKey}
+      disabled={model.provider === 'jimeng' && !model.available}
+    >
+      {model.displayName}（{model.profileKey}）· {modelStatusText(model)}
+    </option>
   )
 }
