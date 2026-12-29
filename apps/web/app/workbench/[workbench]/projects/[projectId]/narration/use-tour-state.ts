@@ -74,6 +74,7 @@ function resultFromDetail(detail: JmTourDetail): TourLastResult | null {
 }
 
 function useTourCatalog(
+  requested: boolean,
   workspaceId: string,
   projectId: string,
 ): {
@@ -82,8 +83,11 @@ function useTourCatalog(
 } {
   const [catalog, setCatalog] = useState<TourCatalog | null>(null)
   const [catalogError, setCatalogError] = useState<string | null>(null)
+  const needed = requested && !catalog
   useEffect(() => {
+    if (!needed) return
     let cancelled = false
+    setCatalogError(null)
     fetchTourCatalog(workspaceId, projectId)
       .then((value) => {
         if (!cancelled) setCatalog(value)
@@ -94,7 +98,7 @@ function useTourCatalog(
     return () => {
       cancelled = true
     }
-  }, [workspaceId, projectId])
+  }, [needed, workspaceId, projectId])
   return { catalog, catalogError }
 }
 
@@ -283,7 +287,7 @@ function optimizeGuard(
 
 export function useTourState(options: TourStateOptions): TourEditorState {
   const { workspaceId, projectId, currentTask, form, canWrite, busy } = options
-  const { catalog, catalogError } = useTourCatalog(workspaceId, projectId)
+  const { catalog, catalogError } = useTourCatalog(form.kind === 'tour', workspaceId, projectId)
   const state = useTourDetail(workspaceId, projectId, currentTask)
   const { detail, planRows, setPlanRows } = state
 

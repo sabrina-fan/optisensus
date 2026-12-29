@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { Group } from './jm-presets.ts'
+import { useToolTabOrder } from './use-tool-tab-order.ts'
 import { StudioIcon } from './StudioIcon.tsx'
 import css from './tools.module.css'
 
@@ -183,8 +184,10 @@ export function usePresetEntry() {
 
 // 在同一视口内切换工具。页内和抽屉共享控件、文件选择和授权请求。
 export function StudioShelf({ tour, children }: { tour: boolean; children: ReactNode }) {
+  const shelf = useToolTabOrder(useContext(Tools)?.selected?.tool)
   return (
     <section
+      ref={shelf}
       aria-label="制作工具"
       className={css.shelf}
       onScroll={({ currentTarget }) =>
@@ -194,7 +197,7 @@ export function StudioShelf({ tour, children }: { tour: boolean; children: React
         )
       }
     >
-      <details id="jm-index" tabIndex={-1}>
+      <details id="jm-index">
         <summary>全部制作工具</summary>
         <nav aria-label="工具目录" className={css.directory}>
           {(Object.keys(titles) as Tool[])
