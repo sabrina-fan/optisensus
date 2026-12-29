@@ -12,7 +12,7 @@ import { AssetDatabaseService } from './asset-database.service.js'
 import { EditApprovalBindingService } from './edit-approval-binding.service.js'
 import { EditApprovalDatabaseService } from './edit-approval-database.service.js'
 import { EditApprovalError } from './edit-approval/errors.js'
-import { flowSnapshotOf, persistResult } from './edit-approval-http-helpers.js'
+import { flowSnapshotOf, editedRecord } from './edit-approval-http-helpers.js'
 import type { EditApprovalHttpScope } from './edit-approval-http-support.js'
 import { editApprovalScopeOf } from './edit-approval-http-support.js'
 import { reviseFlow } from './edit-approval/flow-controls.js'
@@ -206,12 +206,12 @@ export class EditRevisionResourcesService {
     return { snapshotPayload, storedSnapshot }
   }
 
-  async reviseLinkedFlow(
+  async prepareLinkedFlow(
     scope: EditApprovalHttpScope,
     flow: EditApprovalFlowRecord,
     animationSnapshotId: string,
     now: string,
-  ): Promise<EditApprovalFlowRecord> {
+  ) {
     try {
       const resolvedFlow = await this.approvalBinding.resolve(scope, {
         animationSnapshotId,
@@ -223,19 +223,19 @@ export class EditRevisionResourcesService {
         scope.userId,
         now,
       )
-      const approvalStore = await this.approvalDb.store()
-      return await persistResult(approvalStore, editApprovalScopeOf(scope), flow, revised, {
-        actorUserId: scope.userId,
-        now,
-      })
+      return {
+        scope: editApprovalScopeOf(scope),
+        expectedVersion: flow.version,
+        record: editedRecord(flow, revised, scope.userId, now),
+        event: revised.event,
+      }
     } catch (error) {
       if (!(error instanceof EditApprovalError)) throw error
-      if (
-        error.code === 'EDIT_APPROVAL_VERSION_MISMATCH' ||
-        error.code === 'EDIT_APPROVAL_CONFLICT' ||
-        error.code === 'EDIT_APPROVAL_NO_CHANGE'
-      ) {
+      if (error.code === 'EDIT_APPROVAL_VERSION_MISMATCH' || error.code === 'EDIT_APPROVAL_CONFLICT') {
         throw new EditRevisionError('EDIT_REVISION_STALE', '修订版本已过期，请刷新后重试')
+      }
+      if (error.code === 'EDIT_APPROVAL_NO_CHANGE') {
+        throw new EditRevisionError('EDIT_REVISION_PATCH_NO_CHANGE', '新版本输入与当前版本一致，无需换版')
       }
       if (error.code === 'EDIT_APPROVAL_NOT_FOUND') {
         throw new EditRevisionError('EDIT_REVISION_FLOW_NOT_FOUND', '关联的审批流程不存在或无权访问')

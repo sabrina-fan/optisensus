@@ -1,7 +1,11 @@
 import { withEditActivity } from './edit-approval-removal.js'
 import { randomUUID } from 'node:crypto'
 import { EditApprovalError } from './edit-approval/errors.js'
-import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
+import {
+  connectGeneratedClient,
+  type BusinessTransaction,
+  type ConnectedBusinessClient,
+} from '@optisensus/database'
 import {
   editApprovalCheckpointCreateRow,
   editApprovalCheckpointRecord,
@@ -26,7 +30,7 @@ type EditApprovalCreateInput = {
   event: EditApprovalEventDraft
 }
 
-type EditApprovalSaveInput = {
+export type EditApprovalSaveInput = {
   scope: EditApprovalScope
   expectedVersion: number
   record: EditApprovalFlowRecord
@@ -155,32 +159,30 @@ async function createFlow(
   }
 }
 
-async function saveFlow(
-  client: ConnectedBusinessClient,
+export async function saveFlowInTransaction(
+  tx: BusinessTransaction,
   input: EditApprovalSaveInput,
 ): Promise<EditApprovalSaveResult> {
   const scope = checkedScope(input.scope)
   if (input.record.scope.workbench !== scope.workbench) throw new Error('审批数据范围无效')
   const record = { ...input.record, scope }
-  const outcome = await client.$transaction(async (tx) => {
-    const updated = await tx.projectEditApprovalFlow.updateMany({
-      where: { ...scopeWhere(scope), removedAt: null, id: record.id, version: input.expectedVersion },
-      data: flowUpdateData(record),
-    })
-    if (updated.count !== 1) {
-      const existing = await tx.projectEditApprovalFlow.findFirst({
-        where: { ...scopeWhere(scope), removedAt: null, id: record.id },
-      })
-      return existing
-        ? ({ kind: 'stale', currentVersion: oldVersionOf(existing) } as const)
-        : ({ kind: 'not_found' } as const)
-    }
-    const eventRow = await tx.projectEditApprovalEvent.create({
-      data: eventRowFor(scope, record.id, input.event),
-    })
-    return { kind: 'saved', record, event: editApprovalEventRecord(eventRow) } as const
+
+  const where = { ...scopeWhere(scope), removedAt: null, id: record.id }
+  const updated = await tx.projectEditApprovalFlow.updateMany({
+    where: { ...where, version: input.expectedVersion },
+    data: flowUpdateData(record),
   })
-  return outcome
+  if (updated.count !== 1) {
+    const existing = await tx.projectEditApprovalFlow.findFirst({ where, select: { version: true } })
+    if (!existing) return { kind: 'not_found' }
+    const currentVersion = oldVersionOf(existing)
+    if (currentVersion === input.expectedVersion) throw new Error('审批流程未写入')
+    return { kind: 'stale', currentVersion }
+  }
+  const eventRow = await tx.projectEditApprovalEvent.create({
+    data: eventRowFor(scope, record.id, input.event),
+  })
+  return { kind: 'saved', record, event: editApprovalEventRecord(eventRow) } as const
 }
 
 class CheckpointConflictError extends Error {
@@ -273,7 +275,7 @@ export async function connectEditApprovalStore(projectUrl: string): Promise<Edit
     remove: (scope, id, version, userId) => removeEdit(client, checkedScope(scope), id, version, userId),
     createFlow: (input) => createFlow(client, input),
     ...visibleFlowQueries(client),
-    saveFlow: (input) => saveFlow(client, input),
+    saveFlow: (input) => client.$transaction((tx) => saveFlowInTransaction(tx, input)),
     async findActiveCheckpoint(scope, flowId) {
       const row = await client.projectEditApprovalCheckpoint.findFirst({
         where: { ...checkpointScopeWhere(scope, flowId), status: 'active' },
