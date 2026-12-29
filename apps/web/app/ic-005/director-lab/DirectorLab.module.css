@@ -6,13 +6,6 @@
   margin-bottom: 14px;
 }
 
-.eyebrow {
-  margin: 0 0 4px;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: var(--os-color-accent-soft-text);
-}
-
 .title {
   margin: 0 0 8px;
   font-size: 26px;
@@ -312,12 +305,6 @@
   gap: 8px 12px;
 }
 
-.meta {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--os-color-accent-soft-text);
-}
-
 .viewportPanel {
   grid-area: preview;
   display: grid;
@@ -428,12 +415,6 @@
 .sectionHead h3 {
   margin: 0;
   font-size: 15px;
-}
-
-.loadGrid {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .loadStatusBox {
@@ -611,6 +592,7 @@
   box-shadow: inset 3px 0 0 #2f7ff0;
 }
 
+.loadGrid,
 .cameraFields {
   display: flex;
   flex-direction: column;
@@ -918,9 +900,6 @@
 .header {
   composes: header from '../../lab-warm.module.css';
 }
-.eyebrow {
-  composes: eyebrow from '../../lab-warm.module.css';
-}
 .title {
   composes: title from '../../lab-warm.module.css';
 }
@@ -930,9 +909,6 @@
 .panel {
   composes: surface panelPad from '../../lab-warm.module.css';
 }
-.card {
-  composes: surface from '../../lab-warm.module.css';
-}
 .footer {
   composes: footer from '../../lab-warm.module.css';
 }
@@ -941,9 +917,6 @@
 }
 .hint {
   composes: hint from '../../lab-warm.module.css';
-}
-.meta {
-  composes: muted from '../../lab-warm.module.css';
 }
 .summary {
   composes: muted from '../../lab-warm.module.css';

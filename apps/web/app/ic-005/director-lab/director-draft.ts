@@ -30,7 +30,7 @@ export async function directorWriter(workspaceId: string) {
   return rememberWriter(workspaceId, await checkWriter(workspaceId))
 }
 
-async function checkWriter(workspaceId: string) {
+export async function checkWriter(workspaceId: string) {
   const reply = await requestJson('/api/workbench/workbenches', { signal: AbortSignal.timeout(6000) })
   if (!reply.ok) {
     if ([401, 403].includes(reply.error.status)) return null

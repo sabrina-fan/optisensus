@@ -2,10 +2,11 @@ import { openCanvas, saveCanvasDocument, type CanvasProject } from '../../../lib
 import { rememberWriter, watchAccess } from './director-offline.ts'
 import { errorMessage } from './capture.ts'
 import { asRecord } from '../../../lib/canvas-archive-wire.ts'
-import { directorUser, directorWriter, type DirectorDraft } from './director-draft.ts'
+import { checkWriter, directorUser, directorWriter, type DirectorDraft } from './director-draft.ts'
 import type { LabDocument } from './model.ts'
 
 export const writeBlocks = {
+  503: '已收到写回回执，但暂时无法核对权限，请刷新画布确认版本。',
   412: '画布版本已变化，请返回画布后重新打开导演台',
   403: '无权写入当前画布，请刷新页面核对权限',
 }
@@ -67,21 +68,40 @@ export class DirectorSave {
     this.notify({ text: message + detail, retry, version: this.version, dirty: this.dirty })
   }
 
-  private block(code: WriteBlock): never {
+  private block(code: WriteBlock, hide = code === 403 && this.dirty): never {
     this.blocked = code
-    this.options.onBlock(code, code === 403 && this.dirty)
+    this.options.onBlock(code, hide)
     throw new Error(writeBlocks[code])
+  }
+
+  private ensureActive() {
+    if (this.stopped || this.blocked) throw new Error('导演台已关闭或不可写')
+  }
+
+  // 保存发生在服务端。旧会话的成功回执不能推进新会话的版本，也不能清除它的草稿。
+  private async verifyReceipt() {
+    this.ensureActive()
+    const { workspaceId, userId } = this.options
+    const actor = await checkWriter(workspaceId).catch(() => undefined)
+    this.ensureActive()
+    if (actor === undefined) this.block(503, true)
+    if (actor !== userId) {
+      rememberWriter(workspaceId, null)
+      this.block(403, true)
+    }
   }
 
   private async reconcile() {
     const { workspaceId, canvas } = this.options
     const result = await openCanvas(workspaceId, canvas.id)
+    this.ensureActive()
     if (!result.ok) this.fail(result.error)
     const remote = result.value
     if (remote.id !== canvas.id || remote.status !== 'active') this.block(403)
     this.remote = remote
     if (remote.version === this.version) return
     if (remote.version !== this.version + 1) this.block(412)
+    await this.verifyReceipt()
     this.confirmReceipt(remote)
   }
 
@@ -146,13 +166,16 @@ export class DirectorSave {
     if (!this.confirmed && this.version > canvas.version) this.block(412)
     await this.authorize(shot)
     if (this.check) await this.reconcile()
-    if (this.stopped || this.confirmed === next) return
+    this.ensureActive()
+    if (this.confirmed === next) return
     this.check = true
     this.pending = { document: next, shot }
     const saved = await saveCanvasDocument(workspaceId, canvas.id, this.version, this.document(next))
+    this.ensureActive()
     if (!saved.ok) this.fail(saved.error)
     if (saved.value.id !== canvas.id || saved.value.version !== this.version + 1)
       throw new Error('画布版本不匹配')
+    await this.verifyReceipt()
     this.accept(next, shot)
   }
 
@@ -163,7 +186,8 @@ export class DirectorSave {
       return this.flush(next, shot)
     }
     if (this.blocked) throw new Error(writeBlocks[this.blocked])
-    if (this.stopped || this.confirmed === next) return
+    this.ensureActive()
+    if (this.confirmed === next) return
     this.active = this.write(next, shot)
     try {
       await this.active
@@ -200,6 +224,7 @@ export class DirectorSave {
   }
 
   edit(next: LabDocument) {
+    if (this.stopped || this.blocked === 403 || this.blocked === 503) return
     this.current = next
     if (next === this.confirmed) return
     this.dirty = true
@@ -219,9 +244,11 @@ export class DirectorSave {
       const saved = await saveCanvasDocument(workspaceId, canvas.id, this.version, this.document(next), [
         declaration,
       ])
+      this.ensureActive()
       if (!saved.ok) this.fail(saved.error)
       if (saved.value.id !== canvas.id || saved.value.version !== this.version + 1)
         throw new Error('画布版本不匹配')
+      await this.verifyReceipt()
       const { nodes, edges, media } = saved.value.document
       this.current = { ...next, nodes, edges, media }
       this.accept(this.current)
@@ -245,7 +272,7 @@ export class DirectorSave {
   pause(value: boolean) {
     this.paused = value
     if (value) window.clearTimeout(this.timer)
-    else if (this.dirty && !this.check && !this.active && !this.blocked) this.schedule()
+    else if (!this.stopped && this.dirty && !this.check && !this.active && !this.blocked) this.schedule()
   }
 
   private offline = () => {
