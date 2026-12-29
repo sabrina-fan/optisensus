@@ -36,6 +36,10 @@ function isCurrentGeneration(query: QueryContext, operation: GenerationOperation
   )
 }
 
+function isRejectedSubmission(task: Draft['task'], key: string, status: number): boolean {
+  return task?.status === 'submitting' && task.request.idempotencyKey === key && status >= 400 && status < 500
+}
+
 async function requestGenerationResponse(
   query: QueryContext,
   operation: GenerationOperation,
@@ -47,17 +51,19 @@ async function requestGenerationResponse(
   try {
     if (previous) {
       return previous.id
-        ? collectVideoGeneration(project.workspaceId, project.projectId, previous.id)
-        : recoverVideoGeneration(path, request)
+        ? await collectVideoGeneration(project.workspaceId, project.projectId, previous.id)
+        : await recoverVideoGeneration(path, request)
     }
     const confirmation = await confirmVideoGeneration(path, request)
     if (!isCurrentGeneration(query, operation)) throw new Error('已停止生成')
     operation.patch({ task: { request, status: 'submitting' } })
-    return submitVideoGeneration(path, request, confirmation)
+    return await submitVideoGeneration(path, request, confirmation)
   } catch (error) {
     const failure = videoClientErrorOf(error)
     if (!isCurrentGeneration(query, operation)) return null
-    if (!previous && failure.status >= 400 && failure.status < 500) operation.patch({ task: null })
+    if (!previous && isRejectedSubmission(operation.read().task, request.idempotencyKey, failure.status)) {
+      operation.patch({ task: null })
+    }
     throw failure
   }
 }
