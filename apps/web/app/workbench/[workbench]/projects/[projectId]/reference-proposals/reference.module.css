@@ -609,3 +609,64 @@
     font-size: 0.8rem;
   }
 }
+.choice {
+  margin: 0;
+  color: var(--os-color-accent);
+  font-size: 0.9rem;
+}
+.gallery {
+  min-width: 0;
+  order: 2;
+  border-top: 1px solid var(--os-color-border);
+  padding-block: 0.6rem;
+}
+.library {
+  position: static;
+  color: inherit;
+  border: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+.library:modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(94vw, 1540px);
+  max-width: 96vw;
+  max-height: 92dvh;
+  padding: clamp(12px, 2vw, 26px);
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  border-radius: var(--os-radius-md);
+  overscroll-behavior: contain;
+}
+.library::backdrop {
+  background: rgb(0 0 0/0.58);
+}
+.libraryTitle {
+  display: none;
+}
+.library:modal .libraryTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.library:modal :global(.gallery-layout) {
+  display: none;
+}
+.library:modal :global(.gallery-project-bar),
+.library:modal :global(.gallery-readonly) {
+  display: none;
+}
+.library:modal [data-testid='cy-style'] > summary {
+  display: none;
+}
+@container (max-width:500px) {
+  .visionHead button {
+    padding-inline: 8px;
+    font-size: 0.78rem;
+  }
+}

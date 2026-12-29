@@ -4,7 +4,7 @@ import { bundleClient, type BundleSummary, type BundleResource } from '../../../
 import css from './styles.module.css'
 
 const size = 24
-function normalized(value: string) {
+export function normalized(value: string) {
   return value.normalize('NFKC').trim().toLowerCase()
 }
 function groupOf(row: BundleSummary) {
@@ -53,6 +53,10 @@ function Tile({ row, workspaceId, choose }: { row: BundleSummary; workspaceId: s
 }
 function useIndex({ rows, change }: Props) {
   const [query, search] = useState('')
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.has('gallery')) search(params.get('style') ?? '')
+  }, [])
   const [group, chooseGroup] = useState('')
   const [mode, chooseMode] = useState('')
   const [page, jump] = useState(1)
@@ -169,6 +173,14 @@ function BackBar({ back, selected }: { back: () => void; selected: BundleResourc
       <button type="button" onClick={() => void copyId()}>
         {copied || '复制编号'}
       </button>
+      {copied === '复制失败' && (
+        <input
+          aria-label="手动复制编号"
+          readOnly
+          value={selected.key}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+      )}
     </div>
   )
 }

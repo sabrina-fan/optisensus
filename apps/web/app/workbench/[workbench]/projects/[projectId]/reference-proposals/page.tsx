@@ -11,7 +11,6 @@ import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/wo
 import { type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { ReferenceWorkspace } from './ReferenceWorkspace.tsx'
-import { GalleryPanel } from '../../../../gallery/GalleryPanel.tsx'
 import styles from './reference.module.css'
 
 export const metadata: Metadata = {
@@ -133,14 +132,12 @@ function ReferencePageView({
       >
         <ReviewHeader detail={detail} project={project} current="reference-proposals" />
         <ReferenceWorkspace
+          key={project.id}
+          detail={detail}
           workspaceId={detail.workspace.id}
           projectId={project.id}
           canWrite={project.canWrite}
         />
-        <details className="os-card workbench-card" data-testid="style-gallery-section">
-          <summary>风格图鉴与授权模板</summary>
-          <GalleryPanel detail={detail} />
-        </details>
       </section>
     </WorkbenchShell>
   )

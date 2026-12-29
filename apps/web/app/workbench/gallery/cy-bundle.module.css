@@ -166,3 +166,12 @@
     order: 3;
   }
 }
+
+@container (max-width:630px) {
+  .picker[data-testid='cy-style'] .detail video {
+    max-height: 32dvh;
+  }
+  .picker[data-testid='cy-style'] .detail > fieldset {
+    padding-block: 0;
+  }
+}

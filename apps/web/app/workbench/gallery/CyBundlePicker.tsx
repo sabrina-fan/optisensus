@@ -1,5 +1,5 @@
 'use client'
-import { StyleBrowser } from './StyleBrowser.tsx'
+import { StyleBrowser, normalized } from './StyleBrowser.tsx'
 import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react'
 import { bundleClient, type BundleSummary, type BundleResource } from '../../../lib/bundles.ts'
 import { projectEditorHref } from '../../../lib/editor-delivery-model.ts'
@@ -192,7 +192,8 @@ function usePicker({ workspaceId, kind }: Props) {
       list(found)
       allow(data.canWrite)
       if (target) {
-        const row = found.find((r) => r.id === target)
+        const row =
+          found.find((r) => r.id === target) ?? found.find((r) => normalized(r.key) === normalized(target))
         if (!row) return '风格已下架或不在此工作台'
         show(await current(row))
       }
@@ -292,7 +293,8 @@ function useStyleTarget(kind: Props['kind']) {
   const target = useRef('')
   useEffect(() => {
     if (kind !== 'cy-style' || !root.current) return
-    target.current = new URLSearchParams(window.location.search).get('cyStyle') ?? ''
+    const params = new URLSearchParams(window.location.search)
+    target.current = params.get('cyStyle') ?? (params.has('gallery') ? params.get('style') : null) ?? ''
     if (target.current) root.current.open = true
   }, [kind])
   return { root, target }
