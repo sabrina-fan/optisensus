@@ -144,9 +144,14 @@ async function tasksOf(
 ): Promise<ScriptVideoTaskRecord[]> {
   const rows: Row[] = await client.scriptVideoTask.findMany({
     where: { ...scopeWhere(scope), copyId, version },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
-  return rows.map(taskRecord)
+  // itemKey 是从 1 开始、至少两位的行号。按数字排，避免 100 排在 99 前或同毫秒任务按随机 ID 排序。
+  return rows
+    .map(taskRecord)
+    .sort(
+      (a, b) =>
+        Number(a.itemKey) - Number(b.itemKey) || Number(a.kind === 'video') - Number(b.kind === 'video'),
+    )
 }
 
 type TaskKey = {
