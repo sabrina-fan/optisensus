@@ -134,6 +134,42 @@ function successRun(profile = chatProfile) {
   }
 }
 
+async function holdRun(page: Page) {
+  let releaseRun!: () => void
+  let startedRun!: () => void
+  const heldRun = new Promise<void>((resolveRun) => {
+    releaseRun = resolveRun
+  })
+  const runStarted = new Promise<void>((resolveStarted) => {
+    startedRun = resolveStarted
+  })
+  let runCalls = 0
+  await page.route('**/assistant/run', async (route) => {
+    runCalls += 1
+    startedRun()
+    await heldRun
+    await route.fulfill({ json: successRun() }).catch(() => undefined)
+  })
+  return { started: runStarted, release: () => releaseRun(), calls: () => runCalls }
+}
+
+async function installRevoke(page: Page, state: { grants: LabGrant[] }) {
+  let revokeCalls = 0
+  await page.route('**/assistant/grants/lab-read/revoke', (route) => {
+    revokeCalls += 1
+    state.grants = [
+      {
+        ...activeGrant,
+        status: 'revoked' as const,
+        revision: 2,
+        revokedAt: '2026-01-02T00:00:00Z',
+      },
+    ]
+    return route.fulfill({ json: { status: 'ok', grant: state.grants[0] } })
+  })
+  return () => revokeCalls
+}
+
 test('IC-010 首次能力返回前明确新建对话，迟到的能力与历史加载不得恢复旧记录', async ({ page, site }) => {
   const historyPages: string[] = []
   await configureLab(page, site.url, { profiles: [chatProfile] })
@@ -270,34 +306,8 @@ test('IC-010 主动切换记录清除当前草稿并忽略迟到历史回执', a
 test('IC-010 重复点击只提交一次，撤权中止迟到回执且不追加业务副作用', async ({ page, site }) => {
   const state = await configureLab(page, site.url, { grants: [activeGrant] })
   await page.route('**/assistant/history', (route) => route.fulfill({ json: { status: 'ok', sessions: [] } }))
-  let revokeCalls = 0
-  await page.route('**/assistant/grants/lab-read/revoke', (route) => {
-    revokeCalls += 1
-    state.grants = [
-      {
-        ...activeGrant,
-        status: 'revoked' as const,
-        revision: 2,
-        revokedAt: '2026-01-02T00:00:00Z',
-      },
-    ]
-    return route.fulfill({ json: { status: 'ok', grant: state.grants[0] } })
-  })
-  let releaseRun!: () => void
-  let startedRun!: () => void
-  const heldRun = new Promise<void>((resolveRun) => {
-    releaseRun = resolveRun
-  })
-  const runStarted = new Promise<void>((resolveStarted) => {
-    startedRun = resolveStarted
-  })
-  let runCalls = 0
-  await page.route('**/assistant/run', async (route) => {
-    runCalls += 1
-    startedRun()
-    await heldRun
-    await route.fulfill({ json: successRun() }).catch(() => undefined)
-  })
+  const revokeCalls = await installRevoke(page, state)
+  const hold = await holdRun(page)
   let failedRuns = 0
   page.on('requestfailed', (request) => {
     if (request.url().endsWith('/assistant/run')) failedRuns += 1
@@ -313,8 +323,8 @@ test('IC-010 重复点击只提交一次，撤权中止迟到回执且不追加�
     button.click()
     button.click()
   })
-  await runStarted
-  expect(runCalls).toBe(1)
+  await hold.started
+  expect(hold.calls()).toBe(1)
 
   await page.getByTestId('grant-revoke-lab-read').click()
   await expect(page.getByTestId('grant-row-lab-read')).toHaveAttribute('data-status', 'revoked')
@@ -322,13 +332,13 @@ test('IC-010 重复点击只提交一次，撤权中止迟到回执且不追加�
   try {
     await expect.poll(() => failedRuns, { timeout: 2500 }).toBe(1)
   } finally {
-    releaseRun()
+    hold.release()
   }
   await page.waitForTimeout(300)
   await expect(page.getByTestId('run-result')).toHaveCount(0)
   await expect(page.getByTestId('run-error')).toHaveCount(0)
-  expect(runCalls).toBe(1)
-  expect(revokeCalls).toBe(1)
+  expect(hold.calls()).toBe(1)
+  expect(revokeCalls()).toBe(1)
 })
 
 test('IC-010 运行失败保持草稿，重试复用幂等键，390/820/1440 明暗主题和键盘无额外请求', async ({

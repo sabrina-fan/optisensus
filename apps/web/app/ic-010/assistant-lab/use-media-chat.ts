@@ -1,7 +1,15 @@
 import { confirmVideo, parseVideoQuote } from '../../../lib/video-price.ts'
 import { turnPayload, type Reasoning } from './reasoning.ts'
 import { checkedSource, type Checked } from './hypit-check.ts'
-import { useCallback, useEffect, useState, useRef } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useState,
+  useRef,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from 'react'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { mediaCommand, runAssistant } from './assistant-api.ts'
@@ -74,6 +82,59 @@ function historyOf(record: Data): History | undefined {
 function awaiting(data: History) {
   return asRecord(data.turns.at(-1)?.tool?.result)?.status === 'awaiting_confirmation'
 }
+
+type MediaResponse = Awaited<ReturnType<typeof mediaCommand>>
+type ReceiptState = ReturnType<typeof useReceipt>
+
+function missingReceiptMessage(pointer: Cursor) {
+  return pointer.submitting
+    ? '本轮回执暂不可用。可重新输入原问题，按原请求键重试。'
+    : '无法读取本轮记录，请检查授权或刷新页面。'
+}
+
+type ReceiptContext = {
+  workspaceId: string
+  canvasId: string
+  grantId: string
+  profileKey: string
+  live: MutableRefObject<boolean>
+  remember: (value: Cursor) => void
+  setCursor: Dispatch<SetStateAction<Cursor | undefined>>
+  setHistory: Dispatch<SetStateAction<History | undefined>>
+  setError: Dispatch<SetStateAction<string>>
+}
+
+async function restoreReceipt(context: ReceiptContext, pointer: Cursor, signal?: AbortSignal) {
+  const response = await mediaCommand(
+    context.workspaceId,
+    context.canvasId,
+    'history',
+    { turnKey: pointer.key, grantId: context.grantId, profileKey: context.profileKey },
+    signal,
+  )
+  if (!context.live.current || signal?.aborted) return
+  applyReceipt(context, pointer, response)
+}
+
+function applyReceipt(context: ReceiptContext, pointer: Cursor, response: MediaResponse) {
+  if (!response.ok && response.error.code === 'ASSISTANT_CHANGE_STALE') {
+    context.setCursor(undefined)
+    context.setHistory(undefined)
+    context.setError('画布版本已变化。旧记录已隔离，请重新提问。')
+    return
+  }
+  const data = response.ok ? historyOf(response.value) : undefined
+  if (!data) {
+    context.setError(missingReceiptMessage(pointer))
+    return
+  }
+  const pending = awaiting(data)
+  const checked = checkedSource(pointer.key, pointer.decision?.body ?? pointer.checked, data.turns.at(-1))
+  context.remember(pending ? { key: pointer.key, decision: pointer.decision } : { key: pointer.key, checked })
+  context.setHistory(data)
+  context.setError('')
+}
+
 function useReceipt(input: Props) {
   const { workspaceId, canvasId, grantId, profile } = input
   const { profileKey, configVersion } = profile
@@ -91,40 +152,12 @@ function useReceipt(input: Props) {
     [storage],
   )
   const restore = useCallback(
-    async (pointer: Cursor, signal?: AbortSignal) => {
-      const response = await mediaCommand(
-        workspaceId,
-        canvasId,
-        'history',
-        {
-          turnKey: pointer.key,
-          grantId,
-          profileKey,
-        },
+    (pointer: Cursor, signal?: AbortSignal) =>
+      restoreReceipt(
+        { workspaceId, canvasId, grantId, profileKey, live, remember, setCursor, setHistory, setError },
+        pointer,
         signal,
-      )
-      if (!live.current || signal?.aborted) return
-      if (!response.ok && response.error.code === 'ASSISTANT_CHANGE_STALE') {
-        setCursor(undefined)
-        setHistory(undefined)
-        setError('画布版本已变化。旧记录已隔离，请重新提问。')
-        return
-      }
-      const data = response.ok ? historyOf(response.value) : undefined
-      if (!data) {
-        setError(
-          pointer.submitting
-            ? '本轮回执暂不可用。可重新输入原问题，按原请求键重试。'
-            : '无法读取本轮记录，请检查授权或刷新页面。',
-        )
-        return
-      }
-      const pending = awaiting(data)
-      const checked = checkedSource(pointer.key, pointer.decision?.body ?? pointer.checked, data.turns.at(-1))
-      remember(pending ? { key: pointer.key, decision: pointer.decision } : { key: pointer.key, checked })
-      setHistory(data)
-      setError('')
-    },
+      ),
     [workspaceId, canvasId, grantId, profileKey, remember],
   )
   useEffect(() => {
@@ -251,9 +284,41 @@ function resetDecision(error: { status: number; code?: string | undefined }, cur
     ([400, 403, 404, 412].includes(error.status) || error.code === 'ASSISTANT_CHANGE_STALE')
   )
 }
-function mediaDecision(input: Props, state: ReturnType<typeof useReceipt>, pending: boolean) {
+
+function decisionErrorMessage(error: { status: number; message: string }) {
+  return error.status === 503 ? '当前执行、许可或核价服务不可用，请稍后核对原单。' : error.message
+}
+
+function rejectDecision(
+  response: Extract<MediaResponse, { ok: false }>,
+  cursor: Cursor,
+  state: ReceiptState,
+) {
+  state.setError(decisionErrorMessage(response.error))
+  if (resetDecision(response.error, cursor)) state.remember({ key: cursor.key })
+}
+
+async function finishDecision(
+  input: Props,
+  state: ReceiptState,
+  pointer: Cursor,
+  response: Extract<MediaResponse, { ok: true }>,
+  signal: AbortSignal,
+) {
+  if (response.value.status === 'pending') {
+    state.setError(pendingMessage(response.value.result))
+    return
+  }
+  await state.restore(pointer, signal)
+  if (state.live.current && !signal.aborted) {
+    input.onMutated()
+    input.refresh()
+  }
+}
+
+function mediaDecision(input: Props, state: ReceiptState, pending: boolean) {
   const { workspaceId, canvasId } = input
-  const { cursor, remember, restore, setError } = state
+  const { cursor, remember, setError } = state
   return async function decide(decision: Decision, signal: AbortSignal) {
     if (!pending || !cursor) return
     if (decision.body.generationMode === 'quote') {
@@ -265,24 +330,8 @@ function mediaDecision(input: Props, state: ReturnType<typeof useReceipt>, pendi
     remember(pointer)
     const response = await mediaCommand(workspaceId, canvasId, decision.action, decision.body, signal)
     if (signal.aborted) return
-    if (!response.ok) {
-      setError(
-        response.error.status === 503
-          ? '当前执行、许可或核价服务不可用，请稍后核对原单。'
-          : response.error.message,
-      )
-      if (resetDecision(response.error, cursor)) remember({ key: cursor.key })
-      return
-    }
-    if (response.value.status === 'pending') {
-      setError(pendingMessage(response.value.result))
-      return
-    }
-    await restore(pointer, signal)
-    if (state.live.current && !signal.aborted) {
-      input.onMutated()
-      input.refresh()
-    }
+    if (!response.ok) return rejectDecision(response, cursor, state)
+    return finishDecision(input, state, pointer, response, signal)
   }
 }
 

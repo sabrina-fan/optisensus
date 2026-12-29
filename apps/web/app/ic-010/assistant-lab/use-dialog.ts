@@ -1,5 +1,14 @@
 import { interactionOf, type Interaction } from './dialog-interaction.ts'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from 'react'
 import { readDialog, type ToolMode } from './assistant-api.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import type { AssistantRunResponse } from './assistant-types.ts'
@@ -91,6 +100,152 @@ async function fetchPage(
   }
 }
 
+type DialogStore = {
+  dialogRef: MutableRefObject<Transcript>
+  sessionsRef: MutableRefObject<Session[]>
+  setSessions: Dispatch<SetStateAction<Session[]>>
+  setDialog: Dispatch<SetStateAction<Transcript>>
+}
+
+function resetDialog(store: DialogStore) {
+  store.sessionsRef.current = []
+  store.setSessions([])
+  store.dialogRef.current = empty
+  store.setDialog(empty)
+}
+
+function restoredKey(
+  requested: string | null,
+  list: Session[],
+  last: string | null,
+  previous: string | null,
+) {
+  if (requested !== null) return requested || undefined
+  if (last === null) return list[0]?.key
+  return list.find((item) => item.key === last)?.key ?? list.find((item) => item.key === previous)?.key
+}
+
+type OpenContext = {
+  enabled: boolean
+  read: ReturnType<typeof useReader>
+  dialogRef: MutableRefObject<Transcript>
+  pendingSelection: MutableRefObject<string | null>
+  commit: (next: Transcript) => void
+  cancel: () => void
+  restart: ReturnType<typeof useClientActionLifecycle<string, HistoryActivity, true>>['restart']
+  clear: () => void
+}
+
+async function openEarlier(context: OpenContext) {
+  const base = context.dialogRef.current
+  if (!base.earlier || !context.enabled) return
+  await context.restart({
+    activity: 'earlier',
+    execute: (signal) => fetchPage(context.read, base.earlier, signal),
+    onSuccess: (page) => {
+      const current = context.dialogRef.current
+      if (current.key !== base.key) return
+      context.commit({ ...current, turns: [...page.turns, ...current.turns], earlier: page.earlier })
+    },
+    onFailure: context.clear,
+    failureOf: () => true,
+  })
+}
+
+async function openKey(context: OpenContext, key: string) {
+  context.pendingSelection.current = key
+  context.cancel()
+  if (!key) {
+    context.commit(empty)
+    return
+  }
+  if (!context.enabled) return
+  await context.restart({
+    activity: 'open',
+    execute: (signal) => fetchPage(context.read, key, signal),
+    onSuccess: context.commit,
+    onFailure: context.clear,
+    failureOf: () => true,
+  })
+}
+
+type AppendContext = DialogStore & { commit: (next: Transcript) => void }
+
+function appendTurn(
+  context: AppendContext,
+  key: string,
+  question: string,
+  response: AssistantRunResponse,
+  sourceKey = context.dialogRef.current.key,
+) {
+  const current = context.dialogRef.current
+  if (current.key !== sourceKey) return
+  const { reply: answer, checkpointThrough, contextStart } = response
+  const title =
+    context.sessionsRef.current.find((item) => item.key === current.key)?.title ??
+    Array.from(question).slice(0, 18).join('')
+  const nextSessions = [
+    { key, title },
+    ...context.sessionsRef.current.filter((item) => item.key !== current.key),
+  ]
+  context.sessionsRef.current = nextSessions
+  context.setSessions(nextSessions)
+  const number = (current.turns.at(-1)?.number ?? 0) + 1
+  context.commit({
+    ...current,
+    interaction: response.interaction,
+    key,
+    contextStart,
+    checkpointThrough,
+    turns: [...current.turns, { number, question, answer }],
+  })
+}
+
+type RestoreDialogInput = {
+  enabled: boolean
+  slot: string
+  read: ReturnType<typeof useReader>
+  restart: ReturnType<typeof useClientActionLifecycle<string, HistoryActivity, true>>['restart']
+  commit: (next: Transcript) => void
+  pendingSelection: MutableRefObject<string | null>
+  store: DialogStore
+}
+
+function useRestoreDialog({
+  enabled,
+  slot,
+  read,
+  restart,
+  commit,
+  pendingSelection,
+  store,
+}: RestoreDialogInput) {
+  useEffect(() => {
+    if (!enabled) return
+    void restart({
+      activity: 'restore',
+      execute: async (signal) => {
+        const list = rows<Session>((await read(undefined, signal)).sessions, 'key', 'title')
+        const key = restoredKey(
+          pendingSelection.current,
+          list,
+          sessionStorage.getItem(slot),
+          sessionStorage.getItem(slot + ':previous'),
+        )
+        const restored = await fetchPage(read, key ?? '', signal)
+        return { list, restored }
+      },
+      onSuccess: ({ list, restored }) => {
+        store.sessionsRef.current = list
+        store.setSessions(list)
+        commit(restored)
+      },
+      onFailure: () => resetDialog(store),
+      failureOf: () => true,
+    })
+  }, [enabled, slot, read, restart, commit, pendingSelection, store])
+}
+
 export function useDialog(input: Input) {
   const read = useReader(input)
   const enabled = !!input.canvasId && !!input.profile
@@ -103,6 +258,7 @@ export function useDialog(input: Input) {
   const pendingSelection = useRef<string | null>(null)
   dialogRef.current = dialog
   sessionsRef.current = sessions
+  const store = useMemo<DialogStore>(() => ({ dialogRef, sessionsRef, setSessions, setDialog }), [])
 
   const remember = useCallback(
     (key: string) => {
@@ -121,107 +277,18 @@ export function useDialog(input: Input) {
   )
 
   const { restart } = history
-  useEffect(() => {
-    if (!enabled) return
-    void restart({
-      activity: 'restore',
-      execute: async (signal) => {
-        const list = rows<Session>((await read(undefined, signal)).sessions, 'key', 'title')
-        const requested = pendingSelection.current
-        const last = sessionStorage.getItem(slot)
-        const previous = sessionStorage.getItem(slot + ':previous')
-        const key =
-          requested !== null
-            ? requested || undefined
-            : last === null
-              ? list[0]?.key
-              : (list.find((item) => item.key === last)?.key ??
-                list.find((item) => item.key === previous)?.key)
-        const restored = await fetchPage(read, key ?? '', signal)
-        return { list, restored }
-      },
-      onSuccess: ({ list, restored }) => {
-        sessionsRef.current = list
-        setSessions(list)
-        commit(restored)
-      },
-      onFailure: () => {
-        sessionsRef.current = []
-        setSessions([])
-        dialogRef.current = empty
-        setDialog(empty)
-      },
-      failureOf: () => true,
-    })
-  }, [enabled, slot, read, restart, commit])
+  useRestoreDialog({ enabled, slot, read, restart, commit, pendingSelection, store })
 
-  async function open(key: string, prepend = false) {
-    if (prepend) {
-      const base = dialogRef.current
-      if (!base.earlier || !enabled) return
-      await restart({
-        activity: 'earlier',
-        execute: (signal) => fetchPage(read, base.earlier, signal),
-        onSuccess: (page) => {
-          const current = dialogRef.current
-          if (current.key !== base.key) return
-          commit({ ...current, turns: [...page.turns, ...current.turns], earlier: page.earlier })
-        },
-        onFailure: () => {
-          sessionsRef.current = []
-          setSessions([])
-          dialogRef.current = empty
-          setDialog(empty)
-        },
-        failureOf: () => true,
-      })
-      return
-    }
-    pendingSelection.current = key
-    history.cancel()
-    if (!key) {
-      commit(empty)
-      return
-    }
-    if (!enabled) return
-    await restart({
-      activity: 'open',
-      execute: (signal) => fetchPage(read, key, signal),
-      onSuccess: commit,
-      onFailure: () => {
-        sessionsRef.current = []
-        setSessions([])
-        dialogRef.current = empty
-        setDialog(empty)
-      },
-      failureOf: () => true,
-    })
-  }
-
-  function append(
-    key: string,
-    question: string,
-    response: AssistantRunResponse,
-    sourceKey = dialogRef.current.key,
-  ) {
-    const current = dialogRef.current
-    if (current.key !== sourceKey) return
-    const { reply: answer, checkpointThrough, contextStart } = response
-    const title =
-      sessionsRef.current.find((item) => item.key === current.key)?.title ??
-      Array.from(question).slice(0, 18).join('')
-    const nextSessions = [{ key, title }, ...sessionsRef.current.filter((item) => item.key !== current.key)]
-    sessionsRef.current = nextSessions
-    setSessions(nextSessions)
-    const number = (current.turns.at(-1)?.number ?? 0) + 1
-    commit({
-      ...current,
-      interaction: response.interaction,
-      key,
-      contextStart,
-      checkpointThrough,
-      turns: [...current.turns, { number, question, answer }],
-    })
+  const clear = () => resetDialog(store)
+  const openContext: OpenContext = {
+    enabled,
+    read,
+    dialogRef,
+    pendingSelection,
+    commit,
+    cancel: history.cancel,
+    restart,
+    clear,
   }
 
   return {
@@ -231,7 +298,8 @@ export function useDialog(input: Input) {
     loading: history.busy,
     failed: history.error === true,
     remember,
-    append,
-    open,
+    append: (key: string, question: string, response: AssistantRunResponse, sourceKey?: string) =>
+      appendTurn({ ...store, commit }, key, question, response, sourceKey),
+    open: (key: string, prepend = false) => (prepend ? openEarlier(openContext) : openKey(openContext, key)),
   }
 }
