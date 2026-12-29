@@ -1,39 +1,25 @@
-import { createApiClient } from '../../api/test/support/identity-http-client.mts'
-import * as identity from '../../api/test/support/identity-http-fixtures.mts'
 import * as roles from '../../api/test/support/permissions-http-flow.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { resolve } from 'node:path'
-import { freePort, startOnPort, type RunningProcess } from '../../../tools/dev/services-harness.mts'
+import { type RunningProcess } from '../../../tools/dev/services-harness.mts'
 import * as tasks from '../../api/test/support/tasks-http-harness.mts'
 import * as reviews from '../../api/test/support/budget-review-http-fixtures.mts'
 import { usageClient } from '../../api/test/support/usage-http-harness.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { login } from './support/qa-ica-browser.mts'
-import { root, webDir, webEntry } from './support/identity-fixtures.mts'
-
-const evidence = resolve(root, '.cache/qa-budget-panel-live-1229')
+import {
+  startLive,
+  panel,
+  button,
+  matrix,
+  evidence,
+  permissions,
+  loseReceipt,
+} from './qa-budget-review-support.mts'
 let h: tasks.TaskHarness, sc: tasks.TaskScenario, web: RunningProcess, origin: string
 test.use({ trace: 'off' })
 test.beforeAll(async () => {
-  const port = await freePort()
-  origin = 'http://127.0.0.1:' + port
-  h = await tasks.startTaskHarness({ extraEnv: { OPTISENSUS_PUBLIC_WEB_URL: origin } })
-  sc = await h.scenario('ic')
-  web = await startOnPort(port, {
-    args: [webEntry],
-    cwd: webDir,
-    env: () => ({
-      ...process.env,
-      NODE_ENV: 'production',
-      NEXT_TELEMETRY_DISABLED: '1',
-      OPTISENSUS_WEB_HOST: '127.0.0.1',
-      OPTISENSUS_WEB_PORT: String(port),
-      OPTISENSUS_API_BASE_URL: h.base,
-      OPTISENSUS_PUBLIC_WEB_URL: origin,
-    }),
-    health: () => origin + '/api/health',
-    label: 'BPA-06 管理待核',
-  })
+  ;({ h, sc, web, origin } = await startLive())
 })
 test.afterAll(async () => {
   try {
@@ -48,8 +34,6 @@ test.beforeEach(async ({ page }) => {
   await blockExternal(page, origin, blocked)
 })
 test.afterEach(() => expect(blocked).toEqual([]))
-const panel = (page: Page) => page.getByRole('region', { name: '预算待核' })
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 async function admin(page: Page, cookie = sc.group.account.cookie) {
   await login(page, origin, cookie)
   await page.goto(
@@ -59,6 +43,9 @@ async function admin(page: Page, cookie = sc.group.account.cookie) {
 async function open(page: Page, model: string, history = false) {
   await button(page, '查看预算待核').click({ timeout: 8000 })
   if (history) await button(page, '查看全部记录').click({ timeout: 5000 })
+  await selectReview(page, model)
+}
+async function selectReview(page: Page, model: string) {
   await panel(page)
     .getByText(model, { exact: false })
     .locator('../..')
@@ -117,29 +104,6 @@ test('旧账币种未知须按原始整数结算，不能推断人民币', async
   await balance(pending, [0, 450, 100], [0, 1200, 0])
 })
 
-async function matrix(page: Page) {
-  for (const width of [390, 820, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme })
-      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
-      await page.evaluate(async () => {
-        await document.fonts.ready
-        window.scrollTo(0, 0)
-      })
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      const suffix = width + '-' + colorScheme + '.png'
-      await page.screenshot({
-        path: resolve(evidence, 'full-' + suffix),
-        animations: 'disabled',
-        fullPage: true,
-      })
-      const clip = await panel(page).boundingBox()
-      if (!clip) throw Error('未显示待核面板')
-      await page.screenshot({ path: resolve(evidence, 'panel-' + suffix), clip, fullPage: true })
-    }
-  }
-}
 type Totals = [number, number, number]
 async function balance(pending: reviews.PendingReview, fee: Totals, duration: Totals) {
   const execution = h.simulator.executions.get(pending.executionId)!
@@ -195,23 +159,6 @@ async function create(model: string, cny = false) {
   return reviews.createPendingReview(h, client, sc, { model, taskKind: model, intentKey: model + '-01' })
 }
 
-async function loseReceipt(page: Page) {
-  const session = await page.context().newCDPSession(page)
-  await session.send('Fetch.enable', {
-    patterns: [{ urlPattern: origin + '/*/reviews/*/actions', requestStage: 'Response' }],
-  })
-  return {
-    done: new Promise<number | undefined>((resolveLoss, reject) => {
-      session.once('Fetch.requestPaused', (event) => {
-        session
-          .send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'ConnectionReset' })
-          .then(() => session.detach())
-          .then(() => resolveLoss(event.responseStatusCode), reject)
-      })
-    }),
-  }
-}
-
 test('真实核实回执丢失同键重试，旧页面处置冲突，释放一次', async ({ page }) => {
   const model = 'release_frame'
   const pending = await create(model)
@@ -223,7 +170,7 @@ test('真实核实回执丢失同键重试，旧页面处置冲突，释放一�
   await open(page, model)
   await button(page, '标记已核实').click()
   await confirm(page)
-  const lost = await loseReceipt(page)
+  const lost = await loseReceipt(page, origin)
   await button(page, '确认标记已核实').click()
   await expect(button(page, '按原记录重试')).toBeVisible()
   expect(await lost.done).toBe(200)
@@ -299,22 +246,8 @@ test('明确人民币六位小数，明确零计数，冲正不越额', async ({
   expect((await balance(pending, [0, 450, 100], [0, 0, 0])).actions).toHaveLength(2)
 })
 
-function permissions(): roles.PermissionContext {
-  return {
-    client: createApiClient(h.base),
-    authUrl: h.space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
-    identityUrl: h.space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
-    identity: { ...identity.identityConfig, environment: 'test' },
-    probes: [],
-    output: () => h.output(),
-    adminToken: identity.adminToken,
-    sessionSecret: identity.sessionSecret,
-    privatePem: identity.privatePem,
-  }
-}
-
 test('另一空间没有待核数据，切换时取消确认且不写入', async ({ page }) => {
-  const ctx = permissions()
+  const ctx = permissions(h)
   const { account } = sc.group
   const other = await roles.createWorkspace(ctx, '另一个合成空间', account.email)
   await roles.grantEntitlement(ctx, account.cookie, other, 'ic')
@@ -337,7 +270,7 @@ test('另一空间没有待核数据，切换时取消确认且不写入', async
 })
 
 test('管理员打开后降为只读，真实拒绝并清理。普通成员和只读角色不能进入', async ({ page }) => {
-  const ctx = permissions()
+  const ctx = permissions(h)
   const { account, workspaceId } = sc.group
   const viewer = await roles.createActiveAccount(ctx, 'reviewer-029@example.test', '合成复核员')
   await roles.inviteMember(ctx, account.cookie, workspaceId, viewer.email, 'admin')
@@ -399,4 +332,56 @@ test('缺依据、币种精度溢出和敏感依据均不入账', async ({ page 
   await expect(panel(page)).toContainText('拒绝')
   expect((await balance(pending, [300, 0, 0], [1000, 0, 0])).actions).toHaveLength(0)
   expect(h.output().includes('synthetic-audit-029')).toBe(false)
+})
+
+test('两位管理员核对同一笔，旧版本释放被拒，重读并再次确认才生效', async ({ page, browser }) => {
+  const model = 'stale_release'
+  const pending = await create(model)
+  const ctx = permissions(h)
+  const second = await roles.createActiveAccount(ctx, 'second-029@example.test', '第二名合成管理员')
+  await roles.inviteMember(ctx, sc.group.account.cookie, sc.group.workspaceId, second.email, 'admin')
+  const other = await browser.newPage({ serviceWorkers: 'block' })
+  try {
+    await blockExternal(other, origin, blocked)
+    await admin(other, second.cookie)
+    const posts: { expectedVersion: number; idempotencyKey: string }[] = []
+    other.on('request', (r) => {
+      if (r.url().endsWith('/actions')) posts.push(r.postDataJSON())
+    })
+    await open(other, model)
+    await button(other, '释放预占').click()
+    await confirm(other)
+    const initial = await reviews.reviewDetail(h, sc, pending.reviewId)
+    await admin(page)
+    await open(page, model)
+    await button(page, '标记已核实').click()
+    await confirm(page)
+    await post(page, '确认标记已核实')
+    const reviewed = await balance(pending, [300, 0, 0], [1000, 0, 0])
+    expect(reviewed.review.version).toBeGreaterThan(initial.review.version)
+    const response = other.waitForResponse((r) => r.url().endsWith('/actions'))
+    await button(other, '确认释放预占').click()
+    expect((await response).status()).toBe(409)
+    await expect(panel(other)).toContainText('冲突')
+    await expect(button(other, '按原记录重试')).toHaveCount(0)
+    const unchanged = await balance(pending, [300, 0, 0], [1000, 0, 0])
+    expect(unchanged.review).toEqual(reviewed.review)
+    expect(unchanged.actions).toEqual(reviewed.actions)
+    expect(unchanged.ledgerEntries).toEqual(reviewed.ledgerEntries)
+    await button(other, '重新加载').click()
+    await selectReview(other, model)
+    await button(other, '释放预占').click()
+    await expect(other.getByLabel('核实依据')).toHaveValue('')
+    await confirm(other)
+    expect(posts).toHaveLength(1)
+    await post(other, '确认释放预占')
+    expect(posts.map((p) => p.expectedVersion)).toEqual([initial.review.version, reviewed.review.version])
+    expect(posts[0]?.idempotencyKey).not.toEqual(posts[1]?.idempotencyKey)
+    expect((await balance(pending, [0, 0, 0], [0, 0, 0])).actions.map((a) => a.action)).toEqual([
+      'review',
+      'release',
+    ])
+  } finally {
+    await other.close()
+  }
 })
