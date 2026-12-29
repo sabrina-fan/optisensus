@@ -1,3 +1,4 @@
+import { inspectImageLayout } from './ic-007-image-layout.mts'
 import { registerImageResumeTests } from './support/ic-007-image-resume.mts'
 import assert from 'node:assert/strict'
 import { expect, test } from '@playwright/test'
@@ -42,9 +43,7 @@ test.beforeAll(async () => {
   runtime = await setupImageCreationRuntime()
 })
 
-test.afterAll(async () => {
-  await runtime?.close()
-})
+test.afterAll(() => runtime?.close())
 
 test('合法生成保留提示词、参考图、比例与数量，核对实际张数、归档和用量并刷新保留', async ({ page }) => {
   const blocked = await blockLocal(page, runtime)
@@ -99,6 +98,7 @@ test('合法生成保留提示词、参考图、比例与数量，核对实际�
   await expectSucceededTask(page, expected, false)
   await assertArchivedAssets(runtime, artifacts)
   await captureImageScreenshot(page, '02-success-after-reload.png')
+  await inspectImageLayout(page)
   expect(blocked).toEqual([])
 })
 

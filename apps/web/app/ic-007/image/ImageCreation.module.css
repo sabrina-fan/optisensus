@@ -6,6 +6,8 @@
   color: var(--os-color-text);
   font-family: var(--os-font-sans);
   overflow-wrap: anywhere;
+  --workspace-rail: clamp(290px, 26vw, 388px);
+  --workspace-gap: 6px;
   --pad: clamp(16px, 2vw, 32px);
 }
 .header {
@@ -243,33 +245,22 @@
   border-color: var(--os-color-danger-border);
 }
 
-.layout {
-  display: grid;
-  grid-template-columns: clamp(350px, 32vw, 456px) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  align-items: start;
-}
-.sidebar,
-.references {
-  grid-column: 1;
-  min-width: 0;
-  padding: 0 var(--pad);
+.sidebar {
+  padding-inline: 12px;
 }
 .mainColumn {
-  grid-area: 1 / 2 / 3 / 3;
   min-width: 0;
   padding: 0 var(--pad) 48px;
   background: var(--os-color-bg);
   border-left: 1px solid var(--os-color-border);
-  align-self: stretch;
+  min-height: 100%;
 }
 .panel,
 .references {
   padding-block: 18px;
   min-width: 0;
 }
-.panel + .panel,
-.references {
+.panel + .panel {
   border-top: 1px solid var(--os-color-border);
 }
 .sidebar .panel + .panel {
@@ -743,9 +734,6 @@
   }
 }
 @media (max-width: 760px) {
-  .layout {
-    display: block;
-  }
   .header {
     padding-block: 10px;
   }
@@ -781,9 +769,7 @@
   .references {
     padding-block: 12px;
   }
-  .references {
-    border: 0;
-  }
+
   .page :is(select, input:not([type='checkbox']), textarea) {
     font-size: 16px;
   }
@@ -870,4 +856,10 @@
   background: none;
   border-color: var(--os-color-border-strong);
   color: var(--os-color-text);
+}
+
+@container workspace (max-width: 940px) {
+  .references {
+    padding-inline: var(--pad);
+  }
 }
