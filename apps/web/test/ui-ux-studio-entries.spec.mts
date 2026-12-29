@@ -1,0 +1,155 @@
+import { expect, test } from '@playwright/test'
+import { loginBrowserAccount } from './support/permissions-web-browser.mts'
+import { blockExternal } from './support/identity-web-support.mts'
+import { startWebServices, type WebServices } from './support/identity-web-services.mts'
+import {
+  acceptInvitation,
+  inviteMember,
+  createProject,
+  createSessionAccount,
+  createWorkspace,
+  grantEntitlement,
+  permissionApiRequest,
+  type SessionAccount,
+} from './support/permissions-web-api.mts'
+
+let services: WebServices
+let owner: SessionAccount
+let space: string
+let target: string
+test.use({ reducedMotion: 'reduce' })
+test.beforeAll(async () => {
+  services = await startWebServices()
+  const api = services.apiBase
+  owner = await createSessionAccount(api, 'entries@example.test', '创作成员')
+  space = await createWorkspace(api, owner.email, '潮汐工作室')
+  for (const bench of ['ic', 'cy', 'jm'] as const) {
+    await grantEntitlement(api, owner.cookie, space, bench)
+    for (const name of ['沿岸公路', '海风来信']) await createProject(api, owner.cookie, space, bench, name)
+  }
+  for (const name of ['深海序章', '日落分镜', '潮间带', '灯塔手稿']) {
+    const created = await permissionApiRequest(
+      api,
+      '/v1/workbench/workspaces/' + space + '/workbenches/ic/canvases',
+      { method: 'POST', cookie: owner.cookie, body: { name } },
+    )
+    expect(created.status).toBe(201)
+    if (name === '潮间带') target = (created.body.canvas as { id: string }).id
+  }
+})
+test.afterAll(async () => {
+  await services?.close()
+})
+test.beforeEach(async ({ page }) => {
+  await blockExternal(page, services.webBase, services.blocked)
+  await loginBrowserAccount(page, services.webBase, owner.email)
+})
+test.afterEach(() => expect(services.blocked).toEqual([]))
+function detail(bench: string) {
+  return services.webBase + '/workbench/' + bench + '?workspaceId=' + space
+}
+
+test('三台作品和工具随宽度与主题重排，画布列表只读取一次', async ({ page }, info) => {
+  const methods: string[] = []
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/ic/canvas/' + space + '/canvases')) methods.push(r.method())
+  })
+  for (const bench of ['ic', 'cy', 'jm']) {
+    await page.goto(detail(bench), { waitUntil: 'networkidle' })
+    for (const width of [1440, 820, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme })
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        await page.screenshot({
+          path: info.outputPath(bench + '-' + width + '-' + colorScheme + '.png'),
+          animations: 'disabled',
+        })
+      }
+    }
+  }
+  expect(methods).toEqual(['GET'])
+})
+test('选择指定画布后直接编辑、保存并从详情重开', async ({ page }) => {
+  await page.goto(detail('ic'))
+  const link = page.getByRole('region', { name: '最近画布' }).getByRole('link', { name: /潮间带/ })
+  await expect(link).toBeVisible()
+  await link.press('Enter')
+  await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', target)
+  await page.getByRole('button', { name: '添加文本', exact: true }).click()
+  await page.getByRole('button', { name: '保存画布', exact: true }).click()
+  await expect(page.getByTestId('canvas-action-status')).toHaveAttribute('data-state', 'success')
+  await page.goBack()
+  await link.click()
+  await expect(page.getByTestId('board-node')).toHaveCount(1)
+})
+
+test('从我的画布直接新建，只写一次并打开新作', async ({ page }) => {
+  await page.goto(detail('ic'))
+  const create = page.getByRole('button', { name: '新建画布', exact: true })
+  await expect(create).toBeEnabled()
+  const posts: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/canvases')) posts.push(r.url())
+  })
+  const result = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/canvases'))
+  await create.press('Enter')
+  expect((await result).status()).toBe(201)
+  await expect(page.getByTestId('canvas-name-input')).toHaveValue('未命名画布')
+  await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', /.+/)
+  expect(new URL(page.url()).searchParams.get('canvasId')).toBe(
+    await page.getByTestId('canvas-detail').getAttribute('data-canvas-id'),
+  )
+  await expect(page.getByTestId('board')).toBeVisible()
+  expect(posts).toHaveLength(1)
+})
+
+test('只读成员可以选择作品，不能创建画布或项目', async ({ page }) => {
+  const api = services.apiBase
+  const viewer = await createSessionAccount(api, 'visitor@example.test', '只读成员')
+  await acceptInvitation(
+    api,
+    viewer.cookie,
+    await inviteMember(api, owner.cookie, space, viewer.email, 'viewer'),
+  )
+  await loginBrowserAccount(page, services.webBase, viewer.email)
+  for (const bench of ['ic', 'cy', 'jm']) {
+    await page.goto(detail(bench))
+    await expect(page.getByTestId('detail-permission')).toHaveText('只读')
+    await expect(page.getByRole('button', { name: /新建画布|新建项目|新建图片工作流/ })).toHaveCount(0)
+    if (bench === 'ic') await expect(page.getByRole('link', { name: /潮间带/ })).toBeVisible()
+  }
+})
+
+test('超过三张画布也可直接打开旧作，作品列表不加载逐份工程', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/api/ic/canvas/' + space + '/canvases/')) requests.push(request.url())
+  })
+  await page.goto(detail('ic'))
+  const first = page.getByRole('link', { name: /深海序章/ })
+  await expect(first).toBeVisible()
+  expect(requests).toEqual([])
+  await first.press('Enter')
+  await expect(page.getByTestId('canvas-name-input')).toHaveValue('深海序章')
+})
+
+test('读取失败可手动重试，拒绝后不显示作品或新建', async ({ page }) => {
+  const url = services.webBase + '/api/ic/canvas/' + space + '/canvases'
+  const list = page.getByRole('region', { name: '最近画布' })
+  const attempts: string[] = []
+  page.on('request', (r) => {
+    if (r.url() === url) attempts.push(r.method())
+  })
+  await page.route(url, (route) => route.fulfill({ status: 503 }), { times: 1 })
+  await page.goto(detail('ic'))
+  await list.getByRole('button', { name: '重试' }).press('Enter')
+  await expect(list.getByRole('link', { name: /潮间带/ })).toBeVisible()
+  await page.route(url, (route) => route.fulfill({ status: 403 }), { times: 1 })
+  await page.reload()
+  await expect(list).toContainText('无权查看画布')
+  await expect(list.getByRole('link')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '新建画布' })).toHaveCount(0)
+  expect(attempts).toEqual(['GET', 'GET', 'GET'])
+})

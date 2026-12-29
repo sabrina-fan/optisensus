@@ -11,12 +11,12 @@ import { BundleShelf } from '../bundles/BundleShelf.tsx'
 import { CyStart } from '../cy-start/CyStart.tsx'
 import { IcStart } from '../ic-start/IcStart.tsx'
 import { JmStart } from '../jm-start/JmStart.tsx'
+import { loadWorkbench } from '../workbench-session.ts'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 import { NewProject } from '../NewProject.tsx'
 import { workbenchNames } from '../project-links.ts'
-import { creationLinks, workspaceTools } from './project-links.ts'
+import { creationLinks } from './project-links.ts'
 import { StudioEntries } from './StudioEntries.tsx'
-import { ProjectCover } from '../ProjectCover.tsx'
 import layout from './studio-detail.module.css'
 import styles from './project-links.module.css'
 
@@ -54,13 +54,19 @@ export default async function WorkbenchDetailPage({ params, searchParams }: Page
   }
   if (result.kind === 'unavailable') return <DetailUnavailable message={result.message} />
   if (result.kind === 'denied') return <WorkbenchDenied />
-  const listed = await loadWorkspaceList(baseUrl, cookie)
+  const [listed, session] = await Promise.all([
+    loadWorkspaceList(baseUrl, cookie),
+    workbench === 'ic' ? loadWorkbench(baseUrl, cookie) : undefined,
+  ])
+  if (session?.kind === 'redirect') redirect(session.to)
+  if (session?.kind === 'unavailable') return <DetailUnavailable message={session.message} />
   if (listed.kind === 'redirect') {
     redirect(listed.to)
     return null
   }
   const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
-  return <WorkbenchDetailView detail={result.data} navigation={navigation} />
+  const scope = JSON.stringify([session?.data.user.id, result.data.workspace.id, workbench])
+  return <WorkbenchDetailView key={scope} detail={result.data} navigation={navigation} />
 }
 
 function WorkbenchDenied() {
@@ -214,25 +220,7 @@ function recentProject(detail: WorkbenchDetail) {
 function WorkspaceTools({ detail }: { detail: WorkbenchDetail }) {
   if (detail.workbench === 'cy') return <CyStart detail={detail} />
   if (detail.workbench === 'jm') return <JmStart detail={recentProject(detail)} />
-  const tools = workspaceTools(detail.workbench, detail.workspace.id)
-  if (!tools.length) return null
-  return (
-    <nav className={layout.canvas} aria-label="画布创作">
-      <ProjectCover kind="ic" />
-      <div>
-        <h2>画布项目</h2>
-        {tools.map(({ href, label, primary }) =>
-          primary ? (
-            <IcStart key={href} detail={detail} href={href} />
-          ) : (
-            <a key={href} className="detail-library-link" href={href}>
-              {label}
-            </a>
-          ),
-        )}
-      </div>
-    </nav>
-  )
+  return <IcStart detail={detail} />
 }
 
 function ProjectRows({
