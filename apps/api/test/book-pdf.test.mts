@@ -1,3 +1,4 @@
+import { chineseBookPdf } from './support/book-cmap-fixture.mts'
 import assert from 'node:assert/strict'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { test } from 'node:test'
@@ -224,4 +225,26 @@ test('CY-010 书名回退与 -210 截断规则、方向判定', async () => {
   assert.equal(orientationFor(800, 800), 'square')
   assert.equal(orientationFor(600, 800), 'portrait')
   assert.equal(orientationFor(800, 600), 'landscape')
+})
+
+test('CY-011 离线解码 UniGB 中文，纯图页保留旋转且不产生文字', async () => {
+  const bytes = await chineseBookPdf()
+  const { pages } = await inspectPdf(bytes, 'chinese.pdf')
+  assert.deepEqual(
+    pages.map((p) => [p.text, p.rotation]),
+    [
+      ['一森', 0],
+      ['', 90],
+    ],
+  )
+})
+
+test('CY-011 中文页图和封面分别绘制一与森，不重复绘制缺字框', async () => {
+  const bytes = await chineseBookPdf()
+  for (const mode of ['cover', 'page'] as const) {
+    const rendered = await renderPdfPage(bytes, 1, mode)
+    const line = await textInk(rendered.bytes, { x0: 72, y0: 44, x1: 120, y1: 116 })
+    const trees = await textInk(rendered.bytes, { x0: 120, y0: 44, x1: 168, y1: 116 })
+    assert.ok(line.count > 0 && trees.count > line.count * 2, mode)
+  }
 })

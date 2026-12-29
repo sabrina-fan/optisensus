@@ -15,10 +15,7 @@ const PAGE_MAX_WIDTH = 1500
 const PAGE_MAX_SCALE = 2
 const MAX_CANVAS_SIDE = 8192
 const MAX_CANVAS_PIXELS = 10_000_000
-const STANDARD_FONT_DATA_URL = `${join(
-  dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')),
-  'standard_fonts',
-)}${sep}`
+const pdfJsRoot = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'))
 
 type PdfJsModule = typeof import('pdfjs-dist/legacy/build/pdf.mjs')
 type StructuralPage = { page: number; rotation: number }
@@ -192,7 +189,10 @@ async function openPdfJs(
     data: new Uint8Array(bytes),
     isEvalSupported: false,
     disableFontFace: true,
-    standardFontDataUrl: STANDARD_FONT_DATA_URL,
+    standardFontDataUrl: join(pdfJsRoot, 'standard_fonts') + sep,
+    cMapUrl: join(pdfJsRoot, 'cmaps') + sep,
+    cMapPacked: true,
+    useWorkerFetch: false,
   })
   try {
     return { task, doc: await task.promise }
