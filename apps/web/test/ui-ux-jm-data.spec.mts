@@ -13,10 +13,7 @@ import { clickAndAwait } from './support/sh-004-models-web-flow.mts'
 
 import { blockExternal } from './support/identity-web-support.mts'
 import { permissionApiRequest } from './support/permissions-web-api.mts'
-import {
-  startNarrationWebServices as startWeb,
-  type NarrationWebServices as Services,
-} from './support/jm-001-narration-web-services.mts'
+import * as web from './support/jm-001-narration-web-services.mts'
 import { configureSegmentReviewBudgets } from './support/jm-001-narration-web-fixtures.mts'
 import * as generation from './support/jm-010-generation-web-flow.mts'
 import * as steps from './support/jm-010-generation-web-steps.mts'
@@ -40,9 +37,8 @@ async function enter(h: Harness, page: Page, origin: string, root: string) {
     flowAdminRequest(h.context(), '/v1/admin/bundles/' + name, { method: 'POST', body })
   await publish(root, owner, admin)
   await login(page, origin, sc.group.account.cookie)
-  const url = new URL('/workbench/jm/projects/' + sc.project.id + '/narration', origin)
-  url.searchParams.set('workspaceId', sc.group.workspaceId)
-  await page.goto(url.href)
+  const path = `/workbench/jm/projects/${sc.project.id}/narration`
+  await page.goto(origin + path + '?workspaceId=' + sc.group.workspaceId)
   await expect(page.getByTestId('narration-task-new')).toBeEnabled()
 }
 
@@ -79,10 +75,12 @@ async function checkNarration(page: Page) {
   const button = (name: string) => panel.getByRole('button', { name, exact: true })
   const tool = page.getByRole('button', { name: '使用模板', exact: true })
   await tool.click()
-  await pictures(page, 'drawer')
   await expect(panel.getByLabel('检索预设')).toBeVisible()
   await expect(button('车内侧面')).toHaveCount(0)
   await button('花园').click()
+  const image = panel.getByRole('img', { name: '花园', exact: true })
+  await image.evaluate((el: HTMLImageElement) => el.decode())
+  await pictures(page, 'drawer')
   await button('选用并留存此版本').click()
   await expect(panel.getByRole('status')).toContainText('已选用')
   await page.keyboard.press('Escape')
@@ -134,11 +132,18 @@ async function saveAll(page: Page) {
   await plan(page, 'factory')
   const notes = page.getByTestId('tour-plan-notes-1')
   await notes.fill('第二段先经过门厅')
+  const prompt = page.getByTestId('narration-prompt-text-2')
+  await prompt.fill('保留第二段手稿')
   await page.getByTestId('narration-task-name').fill('改名并保存路线')
+  await page.route('**/jm/tasks/*', (r) => r.fulfill({ status: 503, json: {} }), { times: 1 })
+  await page.getByTestId('narration-task-save').click()
+  await expect(page.getByTestId('narration-notice')).toContainText('路线已保存')
   await page.getByTestId('narration-task-save').click()
   await expect(page.getByTestId('narration-task-item').filter({ hasText: '改名并保存路线' })).toBeVisible()
   await page.reload()
   await page.getByTestId('narration-task-item').first().click()
+  await expect(page.getByTestId('narration-task-version')).toHaveText('v4')
+  await expect(prompt).toHaveValue('保留第二段手稿')
   await expect(notes).toHaveValue('第二段先经过门厅')
   await checkReceipt(page, true)
 }
@@ -200,14 +205,12 @@ async function checkQuick(page: Page) {
   const snapshot = requests.slice()
   await pictures(page, 'quick')
   expect(requests).toEqual(snapshot)
-  await expect(panel.getByRole('button', { name: '花园', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  const garden = panel.getByRole('button', { name: '花园', exact: true })
+  await expect(garden).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('narration-task-scene')).toHaveValue('第1版花园')
 }
-const studio = test.extend<{ s: Services; bundle: { page: Page; root: string } }>({
+const studio = test.extend<{ s: web.NarrationWebServices; bundle: { page: Page; root: string } }>({
   bundle: async ({ page }, use) => {
     const files = bundleFixture()
     try {
@@ -219,11 +222,11 @@ const studio = test.extend<{ s: Services; bundle: { page: Page; root: string } }
   s: async ({ bundle: { page, root } }, use) => {
     const previous = process.env.OPTISENSUS_BUNDLE_ROOT
     process.env.OPTISENSUS_BUNDLE_ROOT = root
-    const screenshotDir = test.info().outputDir
+    const media = { screenshotDir: test.info().outputDir, media: true, partSizeBytes: 16384 }
     const blocked: string[] = []
-    let s: Services | undefined
+    let s: web.NarrationWebServices | undefined
     try {
-      s = await startWeb({ budgetProtocol: 'legacy', screenshotDir, media: true, partSizeBytes: 16384 })
+      s = await web.startNarrationWebServices({ ...media, budgetProtocol: 'legacy' })
       await blockExternal(page, s.webBase, blocked, [s.assetsBase])
       await use(s)
       expect(blocked).toEqual([])
@@ -251,7 +254,7 @@ for (const [name, verify] of [
     await withAssistant(page, run, { OPTISENSUS_BUNDLE_ROOT: root })
   })
 }
-function submitted(s: Services) {
+function submitted(s: web.NarrationWebServices) {
   return s.simulator.requests
     .filter((r) => r.method === 'POST')
     .map((r) => r.body as { profileKey?: string; parameters?: { prompt?: string } })
@@ -268,7 +271,7 @@ async function applyToSecond(page: Page, group: string, title: string) {
   await select('应用到本段').click()
   await expect(panel.getByRole('status')).toContainText('第 2 段')
 }
-async function verifySubmission(page: Page, s: Services) {
+async function verifySubmission(page: Page, s: web.NarrationWebServices) {
   const id = await steps.openNarrationGenerationFlow(page, s)
   const first = page.getByTestId('narration-prompt-text-1')
   const second = page.getByTestId('narration-prompt-text-2')
@@ -293,18 +296,16 @@ async function verifySubmission(page: Page, s: Services) {
   expect(submitted(s)).toEqual([unchanged, expected])
 }
 
-studio(
-  'JM-DATA 模拟网关收到第二段三项预设，首段不变，选款与重开零派单',
-  async ({ bundle: { page, root }, s }) => {
-    await configureSegmentReviewBudgets(s)
-    generation.seedGenerationWebProfiles(s)
-    await generation.seedGenerationWebUsage(s)
-    await publish(root, s.ownerUserId, (name, body) =>
-      permissionApiRequest(s.apiBase, '/v1/admin/bundles/' + name, { method: 'POST', body, admin: true }),
-    )
-    await verifySubmission(page, s)
-  },
-)
+const gatewayCase = 'JM-DATA 模拟网关收到第二段三项预设，首段不变，选款与重开零派单'
+studio(gatewayCase, async ({ bundle: { page, root }, s }) => {
+  await configureSegmentReviewBudgets(s)
+  generation.seedGenerationWebProfiles(s)
+  await generation.seedGenerationWebUsage(s)
+  await publish(root, s.ownerUserId, (name, body) =>
+    permissionApiRequest(s.apiBase, '/v1/admin/bundles/' + name, { method: 'POST', body, admin: true }),
+  )
+  await verifySubmission(page, s)
+})
 async function cancelReview(page: Page) {
   const review = page.getByRole('button', { name: '复核片段', exact: true })
   await review.press('Enter')

@@ -71,16 +71,18 @@ type PlanInputProps = {
   testId: string
   value: string
   disabled: boolean
+  multiline?: boolean
   maxLength?: number
   onChange: (value: string) => void
 }
 
-function PlanInput({ label, testId, value, disabled, maxLength, onChange }: PlanInputProps) {
+function PlanInput({ label, testId, value, disabled, maxLength, multiline, onChange }: PlanInputProps) {
+  const Field = multiline ? 'textarea' : 'input'
   return (
     <label className={styles.field}>
       <span>{label}</span>
-      <input
-        className={styles.input}
+      <Field
+        className={multiline ? styles.textarea : styles.input}
         data-testid={testId}
         value={value}
         maxLength={maxLength}
@@ -220,7 +222,21 @@ function RouteEditFields({ index, row, catalog, disabled, onFieldChange }: Segme
   )
 }
 
-function LookEditFields({ index, row, catalog, disabled, onFieldChange }: SegmentPlanProps) {
+function SegmentCamera({ index, row, disabled, onFieldChange }: SegmentPlanProps) {
+  const fixed = fixedCamera(row.area)
+  return (
+    <PlanSelect
+      label="本段拍摄方式"
+      testId={`tour-plan-camera-${index}`}
+      value={fixed ?? row.camera}
+      options={ensureOption(CAMERA_OPTIONS, row.camera)}
+      disabled={disabled || !!fixed}
+      onChange={(value) => onFieldChange(index, 'camera', value)}
+    />
+  )
+}
+function LookEditFields(props: SegmentPlanProps) {
+  const { index, row, catalog, disabled, onFieldChange } = props
   const theme = row.theme
   const outfitOptions = ensureOption(tourOutfitOptions(catalog, theme, row.area), row.outfit_mode)
   return (
@@ -234,14 +250,7 @@ function LookEditFields({ index, row, catalog, disabled, onFieldChange }: Segmen
           disabled={disabled}
           onChange={(value) => onFieldChange(index, 'outfit_mode', value)}
         />
-        <PlanSelect
-          label="本段拍摄方式"
-          testId={`tour-plan-camera-${index}`}
-          value={fixedCamera(row.area) ?? row.camera}
-          options={ensureOption(CAMERA_OPTIONS, row.camera)}
-          disabled={disabled || !!fixedCamera(row.area)}
-          onChange={(value) => onFieldChange(index, 'camera', value)}
-        />
+        <SegmentCamera {...props} />
       </div>
       <div className={styles.twoColumns}>
         <PlanSelect
@@ -253,6 +262,7 @@ function LookEditFields({ index, row, catalog, disabled, onFieldChange }: Segmen
           onChange={(value) => onFieldChange(index, 'ending_pose', value)}
         />
         <PlanInput
+          multiline
           label="本段补充要求"
           testId={`tour-plan-notes-${index}`}
           value={row.notes}
@@ -263,6 +273,7 @@ function LookEditFields({ index, row, catalog, disabled, onFieldChange }: Segmen
       </div>
       {row.outfit_mode === 'custom' ? (
         <PlanInput
+          multiline
           label="自定义服装说明"
           testId={`tour-plan-outfit-custom-${index}`}
           value={row.outfit_custom}
