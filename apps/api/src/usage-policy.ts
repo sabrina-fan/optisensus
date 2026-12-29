@@ -1,18 +1,18 @@
 import { budgetTotals } from './usage-totals.js'
-import { accountCny, entryCny, reservationCny, termCny, legacyMicros, FEE_UNIT } from './budget-cny.js'
-import { isIdentifier } from './access-policy.js'
-import {
-  USAGE_UNITS,
-  type BudgetAccountRecord,
-  type BudgetReservationRecord,
-  type LedgerEntryRecord,
-  type PricingRuleRecord,
-  type UsageUnit,
-} from './budget-records.js'
+import { termCny, legacyMicros, FEE_UNIT } from './budget-cny.js'
+import { USAGE_UNITS, type PricingRuleRecord, type UsageUnit } from './budget-records.js'
+import { accountView, ledgerEntryView, reservationView } from './usage-record-views.js'
 import type { BudgetSummary, PricingRuleTermInput } from './usage-store.js'
-import { failure, isRecord } from './task-service-shared.js'
+import { exactFields, identifierOf, integerOf } from './usage-input.js'
+import { failure } from './task-service-shared.js'
 
-const MAX = Number.MAX_SAFE_INTEGER
+export { accountView, ledgerEntryView, reservationView }
+export {
+  parseUsageReviewActionBody,
+  parseUsageReviewDetailQuery,
+  parseUsageReviewQuery,
+} from './usage-review-input.js'
+
 const TASK_KIND = /^[a-z][a-z0-9_-]{0,63}$/u
 const BUDGET_KEYS = [
   'userId',
@@ -33,7 +33,6 @@ const TERM_KEYS = [
 ]
 const REVERSAL_KEYS = ['entitlementId', 'reservationId', 'amount', 'amountCny', 'reason', 'idempotencyKey']
 const SUMMARY_KEYS = ['userId', 'model', 'unit', 'taskId', 'projectId']
-
 export type BudgetAccountInput = {
   readonly userId: string
   readonly model: string
@@ -69,35 +68,11 @@ export type UsageSummaryQuery = {
   readonly projectId?: string
 }
 
-function exactFields(
-  value: unknown,
-  allowed: readonly string[],
-  required: readonly string[],
-): Record<string, unknown> {
-  if (!isRecord(value)) failure('INVALID_INPUT')
-  const keys = Object.keys(value)
-  if (keys.some((key) => !allowed.includes(key))) failure('INVALID_INPUT')
-  if (required.some((key) => !Object.hasOwn(value, key))) failure('INVALID_INPUT')
-  return value
-}
-
-function identifierOf(value: unknown): string {
-  if (typeof value !== 'string' || !isIdentifier(value)) failure('INVALID_INPUT')
-  return value
-}
-
 function unitOf(value: unknown): UsageUnit {
   if (typeof value !== 'string' || !(USAGE_UNITS as readonly string[]).includes(value)) {
     failure('INVALID_INPUT')
   }
   return value as UsageUnit
-}
-
-function integerOf(value: unknown, min: number): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > MAX) {
-    failure('INVALID_INPUT')
-  }
-  return value
 }
 
 function taskKindOf(value: unknown): string {
@@ -195,93 +170,6 @@ export function parseUsageSummaryQuery(query: unknown): UsageSummaryQuery {
   }
 }
 
-function iso(value: Date): string {
-  return value.toISOString()
-}
-
-function isoOrNull(value: Date | null): string | null {
-  return value === null ? null : value.toISOString()
-}
-
-export function accountView(record: BudgetAccountRecord): Record<string, unknown> {
-  const availableAmount =
-    record.limitAmount - record.reservedAmount - (record.settledAmount - record.reversedAmount)
-  return {
-    id: record.id,
-    workspaceId: record.workspaceId,
-    ownerNamespace: record.ownerNamespace,
-    workbench: record.workbench,
-    userId: record.userId,
-    model: record.model,
-    unit: record.unit,
-    limitAmount: record.limitAmount,
-    reservedAmount: record.reservedAmount,
-    settledAmount: record.settledAmount,
-    reversedAmount: record.reversedAmount,
-    availableAmount,
-    ...accountCny(record, availableAmount),
-    version: record.version,
-    createdAt: iso(record.createdAt),
-    updatedAt: iso(record.updatedAt),
-  }
-}
-
-export function reservationView(record: BudgetReservationRecord): Record<string, unknown> {
-  return {
-    id: record.id,
-    accountId: record.accountId,
-    workspaceId: record.workspaceId,
-    ownerNamespace: record.ownerNamespace,
-    projectId: record.projectId,
-    workbench: record.workbench,
-    userId: record.userId,
-    model: record.model,
-    unit: record.unit,
-    taskId: record.taskId,
-    pricingRuleId: record.pricingRuleId,
-    status: record.status,
-    estimatedAmount: record.estimatedAmount,
-    ...reservationCny(record),
-    multiplierNumerator: record.multiplierNumerator,
-    multiplierDenominator: record.multiplierDenominator,
-    settledAmount: record.settledAmount,
-    reversedAmount: record.reversedAmount,
-    measuredQuantity: record.measuredQuantity,
-    executionId: record.executionId,
-    usageId: record.usageId,
-    releaseReason: record.releaseReason,
-    version: record.version,
-    createdAt: iso(record.createdAt),
-    updatedAt: iso(record.updatedAt),
-    settledAt: isoOrNull(record.settledAt),
-    releasedAt: isoOrNull(record.releasedAt),
-  }
-}
-
-export function ledgerEntryView(record: LedgerEntryRecord): Record<string, unknown> {
-  return {
-    id: record.id,
-    accountId: record.accountId,
-    workspaceId: record.workspaceId,
-    ownerNamespace: record.ownerNamespace,
-    projectId: record.projectId,
-    workbench: record.workbench,
-    userId: record.userId,
-    model: record.model,
-    unit: record.unit,
-    taskId: record.taskId,
-    reservationId: record.reservationId,
-    kind: record.kind,
-    reservedDelta: record.reservedDelta,
-    ...entryCny(record),
-    settledDelta: record.settledDelta,
-    reversedDelta: record.reversedDelta,
-    idempotencyKey: record.idempotencyKey,
-    reason: record.reason,
-    createdAt: iso(record.createdAt),
-  }
-}
-
 export function pricingRuleView(record: PricingRuleRecord): Record<string, unknown> {
   return {
     id: record.id,
@@ -301,7 +189,7 @@ export function pricingRuleView(record: PricingRuleRecord): Record<string, unkno
       multiplierNumerator: term.multiplierNumerator,
       multiplierDenominator: term.multiplierDenominator,
     })),
-    createdAt: iso(record.createdAt),
+    createdAt: record.createdAt.toISOString(),
   }
 }
 

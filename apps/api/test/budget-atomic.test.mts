@@ -39,7 +39,7 @@ async function ledger(t: TestContext, model: string, limit: number, dual = true)
       multiplierDenominator: 1,
     })),
   })
-  return operations(store, scope, userId, request, model)
+  return { ...operations(store, scope, userId, request, model), ...reviewOperations(store, scope) }
 }
 
 function operations(
@@ -97,6 +97,20 @@ function operations(
         ownerNamespace: scope.ownerNamespace,
         workbench: scope.workbench,
         model,
+      }),
+  }
+}
+
+function reviewOperations(store: TaskStore, scope: import('../src/task-records.ts').TaskScope) {
+  return {
+    detail: (reviewId: string) => store.getBudgetReview({ ...scope, reviewId }),
+    bindRefs: (taskId: string, executionId: string, usageId: string) =>
+      store.bindReservationReferences(taskId, scope, { executionId, usageId, now: new Date() }),
+    markReview: (taskId: string, executionId: string, usageId: string) =>
+      store.markBudgetReview(taskId, scope, 'usage_reference_mismatch', {
+        executionId,
+        usageId,
+        now: new Date(),
       }),
   }
 }
@@ -207,4 +221,49 @@ test('授权期间下调预算后，预留以最新额度为准，不能留下�
   assert.equal(snapshot.ledgerEntries.length, 0)
   assert.equal(snapshot.accounts.find((a) => a.unit === FEE)?.limitAmount, 0)
   assert.equal(snapshot.accounts.find((a) => a.unit === COMPUTE)?.version, 1)
+})
+
+test('待核登记遇到已有引用冲突仍落库并保留原预留引用', async (t) => {
+  const fixture = await ledger(t, 'review-ref-conflict', 2)
+  await fixture.reserve('review-ref-conflict')
+  await fixture.bindRefs('review-ref-conflict', 'exec-review-original', 'use-review-original')
+  await fixture.markReview('review-ref-conflict', 'exec-review-conflict', 'use-review-conflict')
+  const after = await fixture.read()
+  assert.equal(after.reservations.length, 2)
+  assert.ok(
+    after.reservations.every(
+      (entry) =>
+        entry.status === 'reserved' &&
+        entry.executionId === 'exec-review-original' &&
+        entry.usageId === 'use-review-original' &&
+        entry.reviewStatus === 'review_required' &&
+        entry.reviewReason === 'usage_reference_mismatch',
+    ),
+  )
+  assert.equal(
+    after.ledgerEntries.filter(
+      (entry) => entry.kind === 'review' && entry.reason === 'usage_reference_mismatch',
+    ).length,
+    2,
+  )
+  assert.equal(after.accounts.find((entry) => entry.unit === FEE)?.reservedAmount, 1)
+  assert.equal(after.accounts.find((entry) => entry.unit === COMPUTE)?.reservedAmount, 1)
+})
+
+test('待核对账在已结算与预留之和超过安全整数时仍准确抵扣冲正', async (t) => {
+  const fixture = await ledger(t, 'review-safe-limit', Number.MAX_SAFE_INTEGER, false)
+  for (let index = 0; index < 4; index++) {
+    const taskId = 'edge-debit-' + index
+    const [row] = await fixture.reserve(taskId)
+    assert.ok(row)
+    await fixture.settle(taskId, index === 3 ? Number.MAX_SAFE_INTEGER - 3 : 1)
+    await fixture.reverse(row.id)
+  }
+  for (let index = 0; index < 4; index++) await fixture.reserve('edge-hold-' + index)
+  await fixture.markReview('edge-hold-0', 'exec-limit', 'usage-limit')
+  const reviewId = (await fixture.read()).reservations.find((row) => row.taskId === 'edge-hold-0')?.reviewId
+  assert.ok(reviewId)
+  const result = await fixture.detail(reviewId)
+  assert.equal(result.accounts[0]?.availableAmount, 0)
+  assert.equal(result.reconciliation.consistent, true)
 })

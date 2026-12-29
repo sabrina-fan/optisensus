@@ -949,6 +949,14 @@ model BudgetReservation {
   settledAt             DateTime? @map("settled_at")
   releasedAt            DateTime? @map("released_at")
 
+  reviewId         String?   @map("review_id")
+  reviewStatus     String?   @map("review_status")
+  reviewReason     String?   @map("review_reason")
+  reviewVersion    Int       @default(0) @map("review_version")
+  reviewOpenedAt   DateTime? @map("review_opened_at")
+  reviewUpdatedAt  DateTime? @map("review_updated_at")
+  reviewClosedAt   DateTime? @map("review_closed_at")
+
   feeCurrency            String?  @map("fee_currency")
   estimatedAmountCny     Decimal? @map("estimated_amount_cny") @db.Decimal(18, 6)
   settledAmountCny       Decimal? @map("settled_amount_cny") @db.Decimal(18, 6)
@@ -959,6 +967,8 @@ model BudgetReservation {
   @@index([accountId, status])
   @@index([workspaceId, ownerNamespace, workbench, userId, taskId], map: "budget_reservations_scope_user_task_idx")
   @@index([workspaceId, ownerNamespace, workbench, jmTaskId], map: "budget_reservations_jm_task_idx")
+  @@index([reviewId], map: "budget_reservations_review_id_idx")
+  @@index([workspaceId, ownerNamespace, workbench, projectId, reviewStatus, reviewUpdatedAt, reviewId], map: "budget_reservations_review_queue_idx")
   @@map("budget_reservations")
   @@schema("business")
 }
@@ -984,6 +994,10 @@ model LedgerEntry {
   reason         String?
   createdAt      DateTime @default(now()) @map("created_at")
 
+  reviewActionId  String? @map("review_action_id")
+  reviewActionKey String? @map("review_action_key")
+  reviewAction    Json?   @map("review_action")
+
   feeCurrency            String?  @map("fee_currency")
   reservedDeltaCny       Decimal? @map("reserved_delta_cny") @db.Decimal(18, 6)
   settledDeltaCny        Decimal? @map("settled_delta_cny") @db.Decimal(18, 6)
@@ -992,6 +1006,8 @@ model LedgerEntry {
   @@unique([accountId, idempotencyKey])
   @@index([workspaceId, ownerNamespace, workbench, userId, taskId], map: "ledger_entries_scope_user_task_idx")
   @@index([reservationId])
+  @@unique([taskId, reviewActionKey], map: "ledger_entries_task_review_action_key_key")
+  @@index([reviewActionId], map: "ledger_entries_review_action_id_idx")
   @@map("ledger_entries")
   @@schema("business")
 }

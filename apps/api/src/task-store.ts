@@ -5,13 +5,13 @@ import { deriveWrite, sameDerivation, type CanvasDeriveInput } from './task-stor
 import { randomUUID } from 'node:crypto'
 import {
   connectGeneratedClient,
+  type BusinessTransaction,
   type BusinessModels,
   type ConnectedBusinessClient,
 } from '@optisensus/database'
 import type {
   EventRecord,
   OutboxRecord,
-  TaskLeaseFence,
   TaskLeaseRenewOptions,
   TaskRecord,
   TaskScope,
@@ -20,10 +20,10 @@ import {
   listReservationsInScope,
   settleBudgetTransaction,
   budgetOps,
-  type BudgetTxOps,
   type ReservationScope,
 } from './budget-lifecycle.ts'
 import { findActivePricingRule } from './budget-access.ts'
+import { markBudgetReview } from './budget-reservation-refs.ts'
 import { jmBudgetMethods, type JmBudgetStore } from './task-store-jm-budget.js'
 import type {
   BudgetAccountRecord,
@@ -33,8 +33,11 @@ import type {
   SettleBudgetResult,
 } from './budget-records.ts'
 import {
+  applyBudgetReviewAction,
   budgetSummary,
   createPricingRule,
+  getBudgetReview,
+  listBudgetReviews,
   reverseReservation,
   type BudgetSummary,
   type BudgetSummaryFilter,
@@ -42,6 +45,7 @@ import {
   type ReverseReservationInput,
   type ReverseReservationResult,
   type SetBudgetAccountInput,
+  type UsageReviewStore,
 } from './usage-store.ts'
 import {
   intentCreateData,
@@ -52,53 +56,19 @@ import {
   toOutbox,
   toTask,
   uniqueViolation,
-  type Row,
   type TaskCreateInput,
   type TaskWriteInput,
 } from './task-store-codec.ts'
 import { renewalOps } from './task-store-authorization.ts'
 import { taskWorkerStoreOperations, type WorkerTaskInput } from './task-store-worker.js'
 import { taskCallBudgetMethods, type TaskCallBudgetStore } from './task-budget-call-ops.ts'
+import type { TaskTx } from './usage-task-store-types.js'
+
+export type { TaskTx } from './usage-task-store-types.js'
 
 type CreateResult =
   | { readonly kind: 'created' | 'replayed'; readonly task: TaskRecord }
   | { readonly kind: 'conflict' }
-
-export type TaskTx = BudgetTxOps &
-  ReturnType<typeof renewalOps> & {
-    findIntent(
-      scope: TaskScope,
-      operation: string,
-      intentKey: string,
-    ): Promise<{ readonly taskId: string } | null>
-    findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
-    updateTask(taskId: string, data: Row, now: Date): Promise<TaskRecord>
-    claimTask(
-      taskId: string,
-      expectedVersion: number,
-      data: Row,
-      now: Date,
-      fence?: TaskLeaseFence,
-    ): Promise<TaskRecord | null>
-    insertEvent(
-      scope: TaskScope,
-      taskId: string,
-      type: string,
-      payload: unknown,
-      now: Date,
-    ): Promise<EventRecord>
-    listEvents(scope: TaskScope, taskId: string, after: number): Promise<EventRecord[]>
-    listOutbox(taskId: string): Promise<OutboxRecord[]>
-    findOutbox(taskId: string, operation: string): Promise<OutboxRecord | null>
-    createOutbox(input: {
-      readonly taskId: string
-      readonly scope: TaskScope
-      readonly operation: string
-      readonly maxAttempts: number
-      readonly now: Date
-    }): Promise<OutboxRecord>
-    updateOutbox(outboxId: string, data: Row, now: Date, guard?: Row): Promise<number>
-  }
 
 function intentOps(client: BusinessModels): Pick<TaskTx, 'findIntent'> {
   return {
@@ -225,7 +195,7 @@ function outboxOps(
   }
 }
 
-function txOps(client: BusinessModels): TaskTx {
+function baseOps(client: BusinessModels): Omit<TaskTx, 'markBudgetReview'> {
   return {
     ...intentOps(client),
     ...taskOps(client),
@@ -236,8 +206,16 @@ function txOps(client: BusinessModels): TaskTx {
   }
 }
 
+function txOps(client: BusinessTransaction): TaskTx {
+  return {
+    ...baseOps(client),
+    markBudgetReview: (input) => markBudgetReview(client, input.taskId, input.scope, input.reason, input),
+  }
+}
+
 export type TaskStore = TaskCallBudgetStore &
-  JmBudgetStore & {
+  JmBudgetStore &
+  UsageReviewStore & {
     createCanvasDerive(input: CanvasDeriveInput): Promise<CreateResult>
     createOrGet(input: TaskCreateInput): Promise<CreateResult>
     findTask(scope: TaskScope, taskId: string): Promise<TaskRecord | null>
@@ -364,7 +342,7 @@ async function createOrGetTask(
 type OpenAccess = () => Promise<AccessStore>
 
 function connectTaskStore(client: ConnectedBusinessClient, openAccess?: OpenAccess): TaskStore {
-  const ops = txOps(client)
+  const ops = baseOps(client)
   const worker = taskWorkerStoreOperations(client)
   const writeUsage = usageAdminWriter(client, openAccess)
   const writeBudget = budgetAccountWriter(client, openAccess)
@@ -396,6 +374,9 @@ function connectTaskStore(client: ConnectedBusinessClient, openAccess?: OpenAcce
       findActivePricingRule(client, scope, taskKind, operation, model),
     reverseReservation: (input) => reverseReservation(writeUsage, input),
     budgetSummary: (filter) => budgetSummary(client, filter),
+    listBudgetReviews: (input) => listBudgetReviews(client, input),
+    getBudgetReview: (input) => getBudgetReview(client, input),
+    applyBudgetReviewAction: (input) => applyBudgetReviewAction(writeUsage, input),
     ...jmBudgetMethods(client),
     ...worker,
     disconnect: async () => {

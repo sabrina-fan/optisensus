@@ -1,6 +1,6 @@
 export { canvasDeriveDigest, type CanvasDeriveInput } from './task-store-derive-input.js'
 import { isIdentifier } from './access-policy.js'
-import type { MeasuredUsageInput } from './budget-records.js'
+import type { BudgetReservationRecord, MeasuredUsageInput } from './budget-records.js'
 import { TaskError } from './task-policy.js'
 import { isTerminalTaskStatus, type TaskRecord } from './task-records.js'
 import { taskScopeWhere, type Row } from './task-store-codec.js'
@@ -114,10 +114,7 @@ function checkUsage(task: TaskRecord, usage?: Usage) {
   if (usage && (usage.executionId !== task.executionId || usage.usageId !== task.usageId)) invalid()
 }
 
-async function account(tx: TaskTx, task: TaskRecord, now: Date, usage?: Usage) {
-  checkUsage(task, usage)
-  const rows = await tx.listReservations(task.id)
-  if (!rows.length) return
+function assertReservationOwnership(rows: readonly BudgetReservationRecord[], task: TaskRecord) {
   if (
     rows.some(
       (r) =>
@@ -129,9 +126,65 @@ async function account(tx: TaskTx, task: TaskRecord, now: Date, usage?: Usage) {
     )
   )
     invalid()
+}
+
+function reviewEventMatches(
+  event: { readonly type: string; readonly payload: unknown },
+  reason: string | undefined,
+): boolean {
+  if (event.type !== 'task.budget_review_required') return false
+  if (reason === undefined) return true
+  return (
+    typeof event.payload === 'object' &&
+    event.payload !== null &&
+    (event.payload as { reason?: unknown }).reason === reason
+  )
+}
+
+async function recordBudgetReview(
+  tx: TaskTx,
+  input: {
+    readonly task: TaskRecord
+    readonly reason: string
+    readonly executionId: string | null
+    readonly usageId: string | null
+    readonly now: Date
+    readonly dedupeReason?: string
+  },
+) {
+  await tx.markBudgetReview({
+    taskId: input.task.id,
+    scope: input.task,
+    reason: input.reason,
+    executionId: input.executionId,
+    usageId: input.usageId,
+    now: input.now,
+  })
+  const active = await tx.listReservations(input.task.id)
+  if (!active.some((row) => row.status === 'reserved')) return
+  const events = await tx.listEvents(input.task, input.task.id, 0)
+  const recorded = events.some((event) => reviewEventMatches(event, input.dedupeReason))
+  if (!recorded) {
+    await tx.insertEvent(
+      input.task,
+      input.task.id,
+      'task.budget_review_required',
+      { reason: input.reason },
+      input.now,
+    )
+  }
+}
+
+async function handleUsage(
+  tx: TaskTx,
+  task: TaskRecord,
+  rows: readonly BudgetReservationRecord[],
+  now: Date,
+  usage?: Usage,
+): Promise<boolean> {
   if (usage) {
     const result = await tx.settleBudget(task.id, { ...usage, scope: task, now })
-    if (result.kind === 'already_settled') return
+    if (result.kind === 'already_settled') return true
     if (result.kind === 'settled') {
       await tx.insertEvent(
         task,
@@ -140,23 +193,42 @@ async function account(tx: TaskTx, task: TaskRecord, now: Date, usage?: Usage) {
         { executionId: task.executionId, usageId: task.usageId },
         now,
       )
-      return
+      return true
+    }
+    if (result.kind === 'review') {
+      if (rows.some((row) => row.status === 'reserved')) {
+        await recordBudgetReview(tx, {
+          task,
+          reason: result.reason,
+          executionId: task.executionId,
+          usageId: task.usageId,
+          now,
+          dedupeReason: result.reason,
+        })
+      }
+      return true
     }
   } else if (task.status !== 'succeeded' && task.executionStatus !== 'succeeded') {
     await releaseBudgetInTx(tx, task, task.id, 'canvas.derive:' + task.status, now)
-    return
+    return true
   }
+  return false
+}
+
+async function account(tx: TaskTx, task: TaskRecord, now: Date, usage?: Usage) {
+  checkUsage(task, usage)
+  const rows = await tx.listReservations(task.id)
+  if (!rows.length) return
+  assertReservationOwnership(rows, task)
+  if (await handleUsage(tx, task, rows, now, usage)) return
   if (!rows.some((row) => row.status === 'reserved')) return
-  const events = await tx.listEvents(task, task.id, 0)
-  if (!events.some((e) => e.type === 'task.budget_review_required')) {
-    await tx.insertEvent(
-      task,
-      task.id,
-      'task.budget_review_required',
-      { reason: 'usage_detail_unconfirmed' },
-      now,
-    )
-  }
+  await recordBudgetReview(tx, {
+    task,
+    reason: 'usage_detail_unconfirmed',
+    executionId: task.executionId,
+    usageId: task.usageId,
+    now,
+  })
 }
 
 export async function claimCanvasDerive(

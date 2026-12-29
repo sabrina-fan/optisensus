@@ -10,6 +10,7 @@ type Seeder = {
 const NULL_FIELDS_BY_TABLE: Record<string, readonly string[]> = {
   hypit_build_runs: ['proof', 'output'],
   budget_reservations: ['metadata'],
+  ledger_entries: ['reviewAction'],
   remake_frame_bases: ['resultJson', 'errorJson'],
   depth_jobs: ['resultJson', 'errorJson', 'writebackJson'],
   image_workflow_items: ['invocationMetaJson', 'resultJson', 'errorJson'],

@@ -13,6 +13,9 @@ import {
   parsePricingRuleBody,
   parseReversalBody,
   parseUsageSummaryQuery,
+  parseUsageReviewActionBody,
+  parseUsageReviewDetailQuery,
+  parseUsageReviewQuery,
   pricingRuleView,
   reservationView,
 } from './usage-policy.js'
@@ -66,6 +69,14 @@ export class UsageService {
       this.requireManager(authorized, 'read_usage_summary')
     // 成员可核对协作任务的账本。个人账户、项目和工作台汇总只能查本人。
     return filters.taskId ? filters : { ...filters, userId: authorized.userId }
+  }
+
+  private reviewFilters(authorized: AuthorizedWorkbenchScope, query: unknown) {
+    const filters = parseUsageReviewQuery(query)
+    if (canManageWorkbench(authorized.role)) return filters
+    if (filters.userId && filters.userId !== authorized.userId)
+      this.requireManager(authorized, 'list_usage_reviews')
+    return { ...filters, userId: authorized.userId }
   }
 
   private async withScope<T extends AccessResult>(
@@ -199,6 +210,137 @@ export class UsageService {
         : summary.accounts.filter((account) => account.userId === authorized.userId)
       const summaryView = { ...summary, accounts }
       return { status: 200, body: budgetSummaryView(scope, filters, summaryView) }
+    })
+  }
+
+  listReviews(route: UsageRoute, query: unknown): Promise<AccessResult> {
+    const action = 'list_usage_reviews'
+    return this.withScope(route, action, 'read', async (authorized, store) => {
+      const filters = this.reviewFilters(authorized, query)
+      if (filters.projectId !== undefined && filters.projectId.length > 0) {
+        await this.workbench.authorizeProjectScope(
+          {
+            workspaceId: authorized.workspaceId,
+            workbench: authorized.workbench,
+            projectId: filters.projectId,
+            cookieHeader: route.cookieHeader,
+            action,
+          },
+          false,
+        )
+      }
+      const result = await store.listBudgetReviews({
+        workspaceId: authorized.workspaceId,
+        ownerNamespace: authorized.ownerNamespace,
+        workbench: authorized.workbench,
+        ...filters,
+      })
+      return { status: 200, body: result }
+    })
+  }
+
+  getReview(route: UsageRoute, reviewId: string, query: unknown): Promise<AccessResult> {
+    const action = 'read_usage_review'
+    return this.withScope(route, action, 'read', async (authorized, store) => {
+      const parsed = parseUsageReviewDetailQuery(query)
+      if (parsed.projectId !== undefined && parsed.projectId.length > 0) {
+        await this.workbench.authorizeProjectScope(
+          {
+            workspaceId: authorized.workspaceId,
+            workbench: authorized.workbench,
+            projectId: parsed.projectId,
+            cookieHeader: route.cookieHeader,
+            action,
+          },
+          false,
+        )
+      }
+      const result = await store.getBudgetReview({
+        workspaceId: authorized.workspaceId,
+        ownerNamespace: authorized.ownerNamespace,
+        workbench: authorized.workbench,
+        ...(parsed.projectId === undefined ? {} : { projectId: parsed.projectId }),
+        reviewId,
+      })
+      if (!canManageWorkbench(authorized.role) && result.review.userId !== authorized.userId) {
+        throw new TaskError('BUDGET_REVIEW_NOT_FOUND', '预算待核项不存在或无权访问')
+      }
+      if (parsed.projectId === undefined) {
+        const projectId = result.review.projectId
+        if (typeof projectId !== 'string') {
+          throw new TaskError('BUDGET_REVIEW_NOT_FOUND', '预算待核项不存在或无权访问')
+        }
+        if (projectId.length > 0) {
+          await this.workbench.authorizeProjectScope(
+            {
+              workspaceId: authorized.workspaceId,
+              workbench: authorized.workbench,
+              projectId,
+              cookieHeader: route.cookieHeader,
+              action,
+            },
+            false,
+          )
+        }
+      }
+      return { status: 200, body: result }
+    })
+  }
+
+  applyReviewAction(route: UsageRoute, reviewId: string, body: unknown): Promise<AccessResult> {
+    const action = 'apply_usage_review_action'
+    return this.withScope(route, action, 'manage', async (authorized, store) => {
+      const parsed = parseUsageReviewActionBody(body)
+      const scope = {
+        workspaceId: authorized.workspaceId,
+        ownerNamespace: authorized.ownerNamespace,
+        workbench: authorized.workbench,
+      }
+      let projectId = parsed.projectId
+      if (projectId === undefined) {
+        const detail = await store.getBudgetReview({ ...scope, reviewId })
+        if (typeof detail.review.projectId !== 'string') {
+          throw new TaskError('BUDGET_REVIEW_NOT_FOUND', '预算待核项不存在或无权访问')
+        }
+        projectId = detail.review.projectId
+      }
+      if (projectId.length > 0) {
+        await this.workbench.authorizeProjectScope(
+          {
+            workspaceId: authorized.workspaceId,
+            workbench: authorized.workbench,
+            projectId,
+            cookieHeader: route.cookieHeader,
+            action,
+          },
+          true,
+        )
+      }
+      const result = await store.applyBudgetReviewAction({
+        ...scope,
+        actorUserId: authorized.userId,
+        ...(parsed.entitlementId === undefined ? {} : { entitlementId: parsed.entitlementId }),
+        projectId,
+        reviewId,
+        action: parsed.action,
+        reason: parsed.reason,
+        basis: parsed.basis,
+        idempotencyKey: parsed.idempotencyKey,
+        amounts: parsed.amounts,
+        now: new Date(),
+      })
+      const targetUserId = typeof result.review.userId === 'string' ? result.review.userId : null
+      this.audit(action, authorized, targetUserId, {
+        projectId: projectId.length > 0 ? projectId : null,
+        reviewId,
+        taskId: result.action.taskId,
+        decision: parsed.action,
+        idempotencyKey: parsed.idempotencyKey,
+        traceId: result.action.traceId,
+        replayed: result.replayed,
+        amounts: parsed.amounts,
+      })
+      return { status: 200, body: result }
     })
   }
 }

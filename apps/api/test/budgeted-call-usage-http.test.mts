@@ -8,6 +8,7 @@ import {
   SYNC_MODEL,
   TOKENS_MODEL,
   account,
+  budgetApi,
   configureModelBudget,
   createRule,
   putBudget,
@@ -35,6 +36,38 @@ async function assertReviewOnly(
     false,
   )
   return view
+}
+
+type ModelReviewItem = {
+  reviewId: string
+  taskId: string
+  projectId: string
+  status: string
+  reason: string
+}
+
+type ModelReviewDetail = {
+  review: ModelReviewItem & {
+    reservations: { status: string; reviewStatus?: string }[]
+  }
+  ledgerEntries: { kind: string }[]
+  reconciliation: { consistent: boolean }
+}
+
+async function reviewQueue(
+  sc: Parameters<typeof summary>[0],
+  taskId: string,
+  status = 'pending',
+): Promise<ModelReviewItem[]> {
+  const response = await budgetApi(sc, `/reviews?taskId=${taskId}&status=${status}`)
+  assert.equal(response.status, 200, response.text)
+  return (response.body as { reviews: ModelReviewItem[] }).reviews
+}
+
+async function reviewDetail(sc: Parameters<typeof summary>[0], reviewId: string): Promise<ModelReviewDetail> {
+  const response = await budgetApi(sc, `/reviews/${reviewId}`)
+  assert.equal(response.status, 200, response.text)
+  return response.body as unknown as ModelReviewDetail
 }
 
 useBudgetHarness()
@@ -285,4 +318,70 @@ test('七单位回执中缺少必需实测，费用有实测也不能部分结�
   assert.equal(account(before, 'audio_ms').reservedAmount, 50)
   assert.equal((await harness.api(sc, `/invocations/${invocationId}`)).status, 200)
   assert.deepEqual((await summary(sc)).ledgerEntries, before.ledgerEntries)
+})
+
+test('BPA-001 供应商未知、详情缺失和引用冲突均进入通用待核队列', async () => {
+  for (const failure of ['unknown', 'detail', 'mismatch'] as const) {
+    const sc = await newModelScenario({ modelId: SYNC_MODEL })
+    await configureModelBudget(sc, SYNC_MODEL)
+    if (failure === 'unknown') harness.simulator.setNextUsageOverride({ state: 'unknown' })
+    if (failure === 'detail') harness.simulator.failNextUsageDetail(503, 'USAGE_UNAVAILABLE')
+    if (failure === 'mismatch')
+      harness.simulator.setNextUsageOverride({ usageId: 'usage_mismatch_synthetic' })
+    const response = await submit(sc, `budget-review-${failure}-1`)
+    assert.equal(response.status, 202, response.text)
+    const usageId = (response.body as { invocation: { usageId: string } }).invocation.usageId
+    const view = await summary(sc)
+    const taskId = reservationsByUsage(view, usageId)[0]!.taskId
+    const reviews = await reviewQueue(sc, taskId)
+    assert.equal(reviews.length, 1, `${failure}: 待核队列应有一条`)
+    assert.equal(reviews[0]?.status, 'review_required')
+    assert.equal(reviews[0]?.projectId, '')
+    assert.equal(
+      reviews[0]?.reason,
+      failure === 'unknown'
+        ? 'platform_usage_unknown'
+        : failure === 'detail'
+          ? 'usage_detail_unavailable:platform_unavailable'
+          : 'usage_reference_mismatch',
+    )
+    const detail = await reviewDetail(sc, reviews[0]!.reviewId)
+    assert.equal(detail.review.status, 'review_required')
+    assert.ok(detail.review.reservations.every((entry) => entry.status === 'reserved'))
+    assert.equal(detail.reconciliation.consistent, true)
+  }
+})
+
+test('BPA-001 供应商回执丢失先进入待核，迟到同键重试结算后自动关闭待核项', async () => {
+  const sc = await newModelScenario({ modelId: SYNC_MODEL })
+  await configureModelBudget(sc, SYNC_MODEL)
+  harness.simulator.loseNextResponseAfterCommit()
+  const lost = await submit(sc, 'budget-review-late-1')
+  assert.ok(lost.status >= 500, lost.text)
+  const before = await summary(sc)
+  const taskId = before.reservations[0]!.taskId
+  const pending = await reviewQueue(sc, taskId)
+  assert.equal(pending.length, 1)
+  assert.equal(pending[0]?.status, 'review_required')
+  const beforeDetail = await reviewDetail(sc, pending[0]!.reviewId)
+  assert.ok(beforeDetail.review.reservations.every((entry) => entry.status === 'reserved'))
+  assert.equal(beforeDetail.reconciliation.consistent, true)
+
+  const retried = await submit(sc, 'budget-review-late-1')
+  assert.equal(retried.status, 200, retried.text)
+  const after = await summary(sc)
+  assert.ok(
+    after.reservations
+      .filter((entry) => entry.taskId === taskId)
+      .every((entry) => entry.status === 'settled'),
+  )
+  assert.equal((await reviewQueue(sc, taskId)).length, 0)
+  const closed = await reviewQueue(sc, taskId, 'settled')
+  assert.equal(closed.length, 1)
+  assert.equal(closed[0]?.reviewId, pending[0]?.reviewId)
+  const afterDetail = await reviewDetail(sc, pending[0]!.reviewId)
+  assert.equal(afterDetail.review.status, 'settled')
+  assert.ok(afterDetail.review.reservations.every((entry) => entry.status === 'settled'))
+  assert.equal(afterDetail.ledgerEntries.filter((entry) => entry.kind === 'settle').length, 2)
+  assert.equal(afterDetail.reconciliation.consistent, true)
 })

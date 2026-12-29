@@ -1,5 +1,5 @@
 import type { VideoOrder } from './video-order-types.js'
-import { confirmedRule, reservationBase, type ReserveInput } from './task-budget-call-policy.js'
+import { confirmedRule, type ReserveInput } from './task-budget-call-policy.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { TaskError } from './task-policy.js'
@@ -20,6 +20,7 @@ import {
   incrementReserved,
   consumeReserved,
   listReservations,
+  closeReviewCase,
 } from './budget-access.js'
 import { unconfiguredBudgetAllowed, type BudgetMode, type BudgetWorkspace } from './budget-policy.js'
 import {
@@ -29,9 +30,14 @@ import {
   type ReservationScope,
   type SettlementStep,
 } from './budget-scope.js'
+import { releaseEntry, reservationRows } from './budget-reservation-rows.js'
+import { settlementConflict, type ReleaseReservationOptions } from './budget-reservation-policy.js'
+import { lockedBudget } from './budget-lock.js'
 
 export type { ReserveInput } from './task-budget-call-policy.js'
 export { listReservationsInScope, requireScopedReservations, type ReservationScope } from './budget-scope.js'
+export { releaseEntry, reservationRows }
+export { lockedBudget }
 
 export async function reservationAccounts(
   client: BusinessModels,
@@ -59,62 +65,6 @@ export async function reservationAccounts(
       throw new TaskError('BUDGET_EXCEEDED', '用户预算不足，暂停提交')
     return { account, term }
   })
-}
-
-export function reservationRows(
-  input: ReserveInput,
-  rule: PricingRuleRecord,
-  term: PricingRuleTermRecord,
-  accountId: string,
-) {
-  const scope = input.scope
-  const reservationId = `brsv_${randomUUID()}`
-  const base = reservationBase(scope, input.userId, rule, input.taskId)
-  const reservation = {
-    id: reservationId,
-    accountId,
-    ...base,
-    ...(input.attemptId && {
-      metadata: {
-        pendingSubmissions: [input.attemptId],
-        ...(input.modelKeyDigest && { modelKeyDigest: input.modelKeyDigest }),
-      },
-    }),
-    unit: term.unit,
-    feeCurrency: term.feeCurrency ?? null,
-    status: 'reserved',
-    estimatedAmount: BigInt(term.estimateAmount),
-    multiplierNumerator: BigInt(term.multiplierNumerator),
-    multiplierDenominator: BigInt(term.multiplierDenominator),
-    settledAmount: 0n,
-    reversedAmount: 0n,
-    measuredQuantity: null,
-    executionId: null,
-    usageId: null,
-    releaseReason: null,
-    version: 1,
-    createdAt: input.now,
-    updatedAt: input.now,
-    settledAt: null,
-    releasedAt: null,
-  }
-  const { pricingRuleId: _pricingRuleId, ...ledgerBase } = base
-  const ledger = {
-    id: `bldg_${randomUUID()}`,
-    accountId,
-    ...ledgerBase,
-    unit: term.unit,
-    feeCurrency: term.feeCurrency ?? null,
-    reservationId,
-    kind: 'reserve',
-    reservedDelta: BigInt(term.estimateAmount),
-    settledDelta: 0n,
-    reversedDelta: 0n,
-    idempotencyKey: `reserve:${reservationId}`,
-    reason: null,
-    createdAt: input.now,
-  }
-  return { reservation, ledger }
 }
 
 async function reserveTerm(
@@ -185,16 +135,18 @@ async function releaseReservation(
   reservation: BudgetReservationRecord,
   reason: string,
   now: Date,
-  tag?: string,
+  options: ReleaseReservationOptions = {},
 ): Promise<BudgetReservationRecord | null> {
   if (reservation.status !== 'reserved') return null
+  const enforcePlatformRejection = options.enforcePlatformRejection ?? true
   const changed = await client.budgetReservation.updateMany({
     where: {
       id: reservation.id,
       status: 'reserved',
       version: reservation.version,
       // 绑定引用不递增版本，拒绝退款必须在写入时再核对。
-      ...(reason.startsWith('platform_rejected:') && { executionId: null, usageId: null }),
+      ...(enforcePlatformRejection &&
+        reason.startsWith('platform_rejected:') && { executionId: null, usageId: null }),
     },
     data: {
       status: 'released',
@@ -207,24 +159,10 @@ async function releaseReservation(
   if (changed.count === 0) return null
   const fresh = await client.budgetReservation.findUnique({ where: { id: reservation.id } })
   if (fresh === null) throw new TaskError('RESERVATION_NOT_FOUND', '预算预留记录不存在')
-  await client.ledgerEntry.create({ data: releaseEntry(reservation, reason, now, tag) })
+  await client.ledgerEntry.create({
+    data: releaseEntry(reservation, reason, now, options.tag, options.reviewActionId),
+  })
   return toReservation(fresh)
-}
-
-export function releaseEntry(reservation: BudgetReservationRecord, reason: string, now: Date, tag?: string) {
-  return {
-    id: `bldg_${randomUUID()}`,
-    ...ledgerScope(reservation),
-    taskId: reservation.taskId,
-    reservationId: reservation.id,
-    kind: 'release',
-    reservedDelta: BigInt(-reservation.estimatedAmount),
-    settledDelta: 0n,
-    reversedDelta: 0n,
-    idempotencyKey: tag === undefined ? `release:${reservation.id}` : `release:${reservation.id}:${tag}`,
-    reason,
-    createdAt: now,
-  }
 }
 
 export async function releaseBudget(
@@ -232,32 +170,48 @@ export async function releaseBudget(
   reservations: readonly BudgetReservationRecord[],
   reason: string,
   now: Date,
-  tag?: string,
+  options: ReleaseReservationOptions & { readonly syncReview?: boolean } = {},
 ): Promise<BudgetReservationRecord[]> {
   const released: BudgetReservationRecord[] = []
   for (const reservation of reservations) {
-    const entry = await releaseReservation(client, reservation, reason, now, tag)
+    const entry = await releaseReservation(client, reservation, reason, now, options)
     if (entry !== null) released.push(entry)
   }
   for (const entry of released) await consumeReserved(client, entry, now)
+  if (options.syncReview !== false) {
+    for (const taskId of new Set(released.map((entry) => entry.taskId))) {
+      if (released.some((entry) => entry.taskId === taskId && entry.reviewId != null)) {
+        await closeReviewCase(client, taskId, 'released', now)
+      }
+    }
+  }
   return released
 }
 
-export async function settleStep(
+export async function settleReservation(
   client: BusinessModels,
   taskId: string,
-  step: SettlementStep,
-  input: MeasuredUsageInput,
+  reservation: BudgetReservationRecord,
+  input: {
+    readonly charge: number
+    readonly now: Date
+    readonly measuredQuantity?: number | null
+    readonly executionId?: string | null
+    readonly usageId?: string | null
+    readonly reviewActionId?: string | null
+    readonly idempotencyKey?: string
+  },
 ): Promise<void> {
-  const reservation = step.reservation
   const flipped = await client.budgetReservation.updateMany({
     where: { id: reservation.id, status: 'reserved', version: reservation.version },
     data: {
       status: 'settled',
-      settledAmount: BigInt(step.charge),
-      measuredQuantity: BigInt(step.measured),
-      executionId: input.executionId,
-      usageId: input.usageId,
+      settledAmount: BigInt(input.charge),
+      ...(input.measuredQuantity === undefined
+        ? {}
+        : { measuredQuantity: input.measuredQuantity === null ? null : BigInt(input.measuredQuantity) }),
+      ...(input.executionId === undefined ? {} : { executionId: input.executionId }),
+      ...(input.usageId === undefined ? {} : { usageId: input.usageId }),
       settledAt: input.now,
       version: { increment: 1 },
       updatedAt: input.now,
@@ -272,12 +226,28 @@ export async function settleStep(
       reservationId: reservation.id,
       kind: 'settle',
       reservedDelta: BigInt(-reservation.estimatedAmount),
-      settledDelta: BigInt(step.charge),
+      settledDelta: BigInt(input.charge),
       reversedDelta: 0n,
-      idempotencyKey: `settle:${reservation.id}`,
+      idempotencyKey: input.idempotencyKey ?? `settle:${reservation.id}`,
       reason: null,
       createdAt: input.now,
+      ...(input.reviewActionId ? { reviewActionId: input.reviewActionId } : {}),
     },
+  })
+}
+
+export async function settleStep(
+  client: BusinessModels,
+  taskId: string,
+  step: SettlementStep,
+  input: MeasuredUsageInput,
+): Promise<void> {
+  await settleReservation(client, taskId, step.reservation, {
+    charge: step.charge,
+    measuredQuantity: step.measured,
+    executionId: input.executionId,
+    usageId: input.usageId,
+    now: input.now,
   })
 }
 
@@ -290,26 +260,28 @@ async function settleBudget(
   if (input.scope !== undefined) assertReservationsInScope(reservations, input.scope)
   if (reservations.length === 0) return { kind: 'skipped' }
   if (reservations.every((entry) => entry.status === 'settled')) return { kind: 'already_settled' }
-  if (
-    reservations.some(
-      (entry) =>
-        (entry.executionId !== null && entry.executionId !== input.executionId) ||
-        (entry.usageId !== null && entry.usageId !== input.usageId),
-    )
-  ) {
-    return { kind: 'review', reason: 'usage_reference_mismatch' }
-  }
-  if (reservations.some((entry) => entry.status !== 'reserved')) {
-    return { kind: 'review', reason: 'reservation_state_conflict' }
-  }
+  const conflict = settlementConflict(reservations, input)
+  if (conflict !== null) return { kind: 'review', reason: conflict }
   const plan = planSettlement(reservations, input.measured)
   if (!Array.isArray(plan)) return { kind: 'review', reason: plan.review }
   for (const step of plan) {
     await settleStep(client, taskId, step, input)
   }
-  const settled = await listReservations(client, taskId)
   for (const step of plan) await consumeReserved(client, step.reservation, input.now, step.charge)
+  if (reservations.some((entry) => entry.reviewId != null)) {
+    await closeSettledReview(client, taskId, input.now)
+  }
+  const settled = await listReservations(client, taskId)
   return { kind: 'settled', reservations: settled }
+}
+
+async function closeSettledReview(client: BusinessModels, taskId: string, now: Date): Promise<void> {
+  try {
+    await closeReviewCase(client, taskId, 'settled', now)
+  } catch (error) {
+    if (error instanceof TaskError) throw new LedgerAbort('review_case_conflict')
+    throw error
+  }
 }
 
 export async function releaseBudgetInScope(
@@ -324,7 +296,7 @@ export async function releaseBudgetInScope(
     if (!options.attemptId || !(await updateCallAttempts(client, reservations, options.attemptId, 'reject')))
       return []
   }
-  return releaseBudget(client, reservations, reason, options.now, options.tag)
+  return releaseBudget(client, reservations, reason, options.now, options)
 }
 
 export type BudgetTxOps = {
@@ -376,18 +348,6 @@ export async function settleBudgetTransaction(
   }
 }
 
-// 与结算共用单任务事务锁，防止旧请求的拒绝回执覆盖已取号的预留。
-export function lockedBudget<T>(
-  client: ConnectedBusinessClient,
-  taskId: string,
-  write: (tx: BusinessTransaction) => Promise<T>,
-) {
-  return client.$transaction(async (tx) => {
-    await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`budget:${taskId}`})::bigint)::text)`
-    return write(tx)
-  })
-}
-
 export async function settleVideoHold(
   tx: BusinessTransaction,
   row: BudgetReservationRecord,
@@ -410,4 +370,42 @@ export async function settleVideoHold(
     },
   })
   if (!changed.count) throw new TaskError('BUDGET_CONFLICT', '视频预留已变更')
+}
+
+export async function lockReviewCase(
+  tx: BusinessTransaction,
+  input: {
+    readonly workspaceId: string
+    readonly ownerNamespace: string
+    readonly workbench: string
+    readonly projectId: string
+    readonly reviewId: string
+  },
+): Promise<void> {
+  const sample = await tx.budgetReservation.findFirst({
+    where: input,
+    select: { taskId: true, jmTaskId: true },
+  })
+  if (sample === null) return
+  if (typeof sample.taskId !== 'string' || sample.taskId.length === 0) {
+    throw new TaskError('BUDGET_CONFLICT', '预算待核项任务标识无效')
+  }
+  const taskId = sample.taskId
+  const jmTaskId = typeof sample.jmTaskId === 'string' && sample.jmTaskId.length > 0 ? sample.jmTaskId : null
+  if (jmTaskId !== null) {
+    await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`jm_budget:${jmTaskId}`})::bigint)::text)`
+  }
+  await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`budget:${taskId}`})::bigint)::text)`
+  // Match automatic settlement/release ordering to avoid lock inversions across units.
+  const rows = await tx.budgetReservation.findMany({
+    where: { taskId },
+    orderBy: [{ unit: 'asc' }, { accountId: 'asc' }, { id: 'asc' }],
+    select: { id: true },
+  })
+  for (const row of rows) {
+    await tx.budgetReservation.updateMany({
+      where: { id: row.id },
+      data: { version: { increment: 0 } },
+    })
+  }
 }

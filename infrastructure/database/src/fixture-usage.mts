@@ -114,6 +114,13 @@ function reservationRow(seed: UsageSeed, ruleId: string, spec: ReservationSpec):
     updatedAt: UPDATED_AT,
     settledAt: UPDATED_AT,
     releasedAt: null,
+    reviewId: null,
+    reviewStatus: null,
+    reviewReason: null,
+    reviewVersion: 0,
+    reviewOpenedAt: null,
+    reviewUpdatedAt: null,
+    reviewClosedAt: null,
   }
 }
 
@@ -136,6 +143,9 @@ function ledgerRow(seed: UsageSeed, spec: LedgerSpec): Row {
     idempotencyKey: spec.key,
     reason: spec.reason ?? null,
     createdAt: UPDATED_AT,
+    reviewActionId: null,
+    reviewActionKey: null,
+    reviewAction: null,
   }
 }
 
