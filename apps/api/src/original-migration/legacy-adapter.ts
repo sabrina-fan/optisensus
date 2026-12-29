@@ -215,7 +215,27 @@ function zipSummary(members: Map<string, Buffer>): {
   return { files: members.size, bytes, media, code }
 }
 
-export async function runPopostZipAdapter(context: AdapterContext): Promise<AdapterResult> {
+type Archive = {
+  members: Map<string, Buffer>
+  summary: ReturnType<typeof zipSummary>
+  sourceDigest: string
+}
+
+type ZipCandidate = {
+  kind: 'popost_candidate' | 'remake_candidate'
+  payload: JsonObject
+  counts: Record<string, number>
+  missing: string[]
+  unmapped: string[]
+  reason: string
+  mappingReason: string
+  preservationReason: string
+}
+
+async function preserveZip(
+  context: AdapterContext,
+  describe: (archive: Archive) => ZipCandidate,
+): Promise<AdapterResult> {
   const file = manifestFile(context.unit)
   let members: Map<string, Buffer>
   try {
@@ -224,6 +244,49 @@ export async function runPopostZipAdapter(context: AdapterContext): Promise<Adap
     return preservedResult({ unit: context.unit, reasonCodes: ['ARCHIVE_INVALID', 'ORIGINAL_RETAINED'] })
   }
   const summary = zipSummary(members)
+  const candidate = describe({ members, summary, sourceDigest: file.digest })
+  const { kind, reason } = candidate
+  const targetId = await candidateArtifact(context, candidate.payload)
+  return {
+    status: 'raw_preserved',
+    metrics: {
+      archives: 1,
+      members: summary.files,
+      member_bytes: summary.bytes,
+      media_members: summary.media,
+      ...candidate.counts,
+    },
+    targets: [target(kind, targetId, 'candidate', 'not_applicable')],
+    mappings: [
+      {
+        sourceKey: file.sourceKey,
+        targetKind: kind,
+        targetId,
+        status: 'candidate',
+        reasonCodes: [reason, candidate.mappingReason],
+      },
+    ],
+    fileOutcomes: [
+      {
+        sourceKey: file.sourceKey,
+        disposition: 'raw_preserved',
+        reasonCodes: [reason, 'ORIGINAL_PRESERVED'],
+      },
+    ],
+    missingReferenceDigests: candidate.missing,
+    unmappedFields: candidate.unmapped,
+    reasonCodes: [reason, candidate.preservationReason, 'ORIGINAL_PRESERVED'],
+    originalPreserved: true,
+  }
+}
+
+function fieldNames(prefix: string, data: JsonObject) {
+  return Object.keys(data)
+    .map((key) => safeFieldPath(prefix + '.' + key))
+    .sort()
+}
+
+function describePopost({ members, summary, sourceDigest }: Archive): ZipCandidate {
   const video = zipJson(members, 'video.json')
   const canvas = zipJson(members, 'canvas.json')
   const graphic = zipJson(members, 'social-studio-project.json')
@@ -232,25 +295,18 @@ export async function runPopostZipAdapter(context: AdapterContext): Promise<Adap
   const graphicObject = isRecord(graphic) ? graphic : {}
   const payload = {
     schema: 'original-migration.popost-candidate@1',
-    sourceDigest: file.digest,
+    sourceDigest,
     members: summary,
     format: graphic !== undefined ? 'graphic' : 'video',
-    videoKeys: Object.keys(videoObject)
-      .map((key) => safeFieldPath(`video.${key}`))
-      .sort(),
-    canvasKeys: Object.keys(canvasObject)
-      .map((key) => safeFieldPath(`canvas.${key}`))
-      .sort(),
-    graphicKeys: Object.keys(graphicObject)
-      .map((key) => safeFieldPath(`graphic.${key}`))
-      .sort(),
+    videoKeys: fieldNames('video', videoObject),
+    canvasKeys: fieldNames('canvas', canvasObject),
+    graphicKeys: fieldNames('graphic', graphicObject),
     segments: recordArray(videoObject.segments).length,
     scenes: recordArray(canvasObject.scenes).length,
     pages: recordArray(graphicObject.pages).length,
     assets: recordArray(graphicObject.assets).length,
     reviews: recordArray(graphicObject.reviews).length,
   }
-  const targetId = await candidateArtifact(context, payload)
   const unmapped =
     graphic !== undefined
       ? [
@@ -263,52 +319,20 @@ export async function runPopostZipAdapter(context: AdapterContext): Promise<Adap
           'graphic.workflowVersion',
         ]
       : ['popost.video_native_schema', 'popost.canvas_renderer']
+  const { segments, scenes, pages, assets, reviews } = payload
   return {
-    status: 'raw_preserved',
-    metrics: metrics([
-      ['archives', 1],
-      ['members', summary.files],
-      ['member_bytes', summary.bytes],
-      ['media_members', summary.media],
-      ['segments', payload.segments],
-      ['scenes', payload.scenes],
-      ['pages', payload.pages],
-      ['assets', payload.assets],
-      ['reviews', payload.reviews],
-    ]),
-    targets: [target('popost_candidate', targetId, 'candidate', 'not_applicable')],
-    mappings: [
-      {
-        sourceKey: file.sourceKey,
-        targetKind: 'popost_candidate',
-        targetId,
-        status: 'candidate',
-        reasonCodes: ['POPOST_CANDIDATE_PRESERVED', 'NO_MODEL_OR_SCRIPT_EXECUTION'],
-      },
-    ],
-    fileOutcomes: [
-      {
-        sourceKey: file.sourceKey,
-        disposition: 'raw_preserved',
-        reasonCodes: ['POPOST_CANDIDATE_PRESERVED', 'ORIGINAL_PRESERVED'],
-      },
-    ],
-    missingReferenceDigests: [],
-    unmappedFields: unmapped,
-    reasonCodes: ['POPOST_CANDIDATE_PRESERVED', 'DESIGN_AND_REVIEW_RAW_ONLY', 'ORIGINAL_PRESERVED'],
-    originalPreserved: true,
+    kind: 'popost_candidate',
+    payload,
+    counts: { segments, scenes, pages, assets, reviews },
+    missing: [],
+    unmapped,
+    reason: 'POPOST_CANDIDATE_PRESERVED',
+    mappingReason: 'NO_MODEL_OR_SCRIPT_EXECUTION',
+    preservationReason: 'DESIGN_AND_REVIEW_RAW_ONLY',
   }
 }
 
-export async function runRemakeZipAdapter(context: AdapterContext): Promise<AdapterResult> {
-  const file = manifestFile(context.unit)
-  let members: Map<string, Buffer>
-  try {
-    members = readZip(await readVerifiedSourceFile(file))
-  } catch {
-    return preservedResult({ unit: context.unit, reasonCodes: ['ARCHIVE_INVALID', 'ORIGINAL_RETAINED'] })
-  }
-  const summary = zipSummary(members)
+function describeRemake({ members, summary, sourceDigest }: Archive): ZipCandidate {
   const video = zipJson(members, 'video.json')
   const remakeMap = zipJson(members, 'remake-map.json')
   const review = zipJson(members, 'remake-review.json')
@@ -317,7 +341,7 @@ export async function runRemakeZipAdapter(context: AdapterContext): Promise<Adap
   const reviewObject = isRecord(review) ? review : {}
   const payload = {
     schema: 'original-migration.remake-candidate@1',
-    sourceDigest: file.digest,
+    sourceDigest,
     members: summary,
     segments: recordArray(videoObject.segments).length,
     shots: recordArray(mapObject.shots).length,
@@ -326,43 +350,29 @@ export async function runRemakeZipAdapter(context: AdapterContext): Promise<Adap
     reviewNotesCount: Array.isArray(reviewObject.notes) ? reviewObject.notes.length : 0,
     approvalInferred: false,
   }
-  const targetId = await candidateArtifact(context, payload)
-  const missing: string[] = []
-  if (review === undefined) missing.push(referenceDigest('remake-review.json'))
   return {
-    status: 'raw_preserved',
-    metrics: metrics([
-      ['archives', 1],
-      ['members', summary.files],
-      ['member_bytes', summary.bytes],
-      ['media_members', summary.media],
-      ['segments', payload.segments],
-      ['shots', payload.shots],
-      ['review_fields', payload.reviewKeyCount],
-      ['review_flagged', payload.reviewFlaggedCount],
-    ]),
-    targets: [target('remake_candidate', targetId, 'candidate', 'not_applicable')],
-    mappings: [
-      {
-        sourceKey: file.sourceKey,
-        targetKind: 'remake_candidate',
-        targetId,
-        status: 'candidate',
-        reasonCodes: ['REMAKE_CANDIDATE_PRESERVED', 'REVIEW_NOT_REINTERPRETED'],
-      },
-    ],
-    fileOutcomes: [
-      {
-        sourceKey: file.sourceKey,
-        disposition: 'raw_preserved',
-        reasonCodes: ['REMAKE_CANDIDATE_PRESERVED', 'ORIGINAL_PRESERVED'],
-      },
-    ],
-    missingReferenceDigests: missing,
-    unmappedFields: ['remake-map', 'remake-review', 'remake.plan_snapshot'],
-    reasonCodes: ['REMAKE_CANDIDATE_PRESERVED', 'NO_MODEL_OR_SCRIPT_EXECUTION', 'ORIGINAL_PRESERVED'],
-    originalPreserved: true,
+    kind: 'remake_candidate',
+    payload,
+    counts: {
+      segments: payload.segments,
+      shots: payload.shots,
+      review_fields: payload.reviewKeyCount,
+      review_flagged: payload.reviewFlaggedCount,
+    },
+    missing: review === undefined ? [referenceDigest('remake-review.json')] : [],
+    unmapped: ['remake-map', 'remake-review', 'remake.plan_snapshot'],
+    reason: 'REMAKE_CANDIDATE_PRESERVED',
+    mappingReason: 'REVIEW_NOT_REINTERPRETED',
+    preservationReason: 'NO_MODEL_OR_SCRIPT_EXECUTION',
   }
+}
+
+export function runPopostZipAdapter(context: AdapterContext): Promise<AdapterResult> {
+  return preserveZip(context, describePopost)
+}
+
+export function runRemakeZipAdapter(context: AdapterContext): Promise<AdapterResult> {
+  return preserveZip(context, describeRemake)
 }
 
 export async function runStandaloneMediaAdapter(context: AdapterContext): Promise<AdapterResult> {
