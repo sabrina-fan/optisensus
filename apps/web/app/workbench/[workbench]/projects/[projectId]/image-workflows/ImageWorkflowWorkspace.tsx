@@ -1,5 +1,6 @@
 'use client'
 
+import { BindingList } from './BindingList.tsx'
 import { BindingPanel } from './BindingPanel.tsx'
 import { RunComposer } from './RunComposer.tsx'
 import { RunDetail } from './RunDetail.tsx'
@@ -45,7 +46,7 @@ function Feedback({ wf }: { wf: ImageWorkflowController }) {
 function ReadonlyNote() {
   return (
     <p className={styles.readonlyNote} data-testid="image-workflow-readonly-note">
-      当前为只读成员：可查看绑定、运行历史、进度与归档，所有写操作按钮均保持禁用。
+      只读模式，可查看运行记录、结果与已绑定的模板。
     </p>
   )
 }
@@ -64,38 +65,72 @@ export function ImageWorkflowWorkspace({
   canWrite: boolean
 }) {
   const wf = useImageWorkflowWorkspace({ base, templatesBase, canvasesBase, canWrite })
-  const binding = selectedBindingOf(wf.state)
-  const run = activeRunOf(wf.state)
-  const busy = wf.state.busy !== null
   return (
     <div className={styles.page} data-testid="image-workflow-workspace">
       <Feedback wf={wf} />
       {!canWrite ? <ReadonlyNote /> : null}
-      {canWrite && !canConfigure && (
-        <p className={styles.panelNote}>
-          请选择管理员已绑定的模板，填写本次参数并运行。模板和节点映射由工作台管理员维护。
-        </p>
-      )}
-      {wf.state.loading ? null : (
-        <div className={binding && canWrite ? styles.bound : undefined}>
-          <WorkspaceColumns
-            tools={<BindingPanel wf={wf} canWrite={canWrite && canConfigure} />}
-            history={
-              <RunHistory
-                runs={wf.state.runs}
-                activeRunId={run?.runId ?? null}
-                busy={busy}
-                onSelect={wf.selectRun}
-              />
-            }
-          >
+      {canWrite && !canConfigure && <p className={styles.panelNote}>已绑定的模板可填写参数并运行。</p>}
+      {!wf.state.loading && <WorkflowContent wf={wf} canWrite={canWrite} canConfigure={canConfigure} />}
+    </div>
+  )
+}
+
+function WorkflowContent({
+  wf,
+  canWrite,
+  canConfigure,
+}: {
+  wf: ImageWorkflowController
+  canWrite: boolean
+  canConfigure: boolean
+}) {
+  const binding = selectedBindingOf(wf.state)
+  const run = activeRunOf(wf.state)
+  const canBind = canWrite && canConfigure
+  const bindings = <BindingList wf={wf} canBind={canBind} />
+  const history = (
+    <RunHistory
+      runs={wf.state.runs}
+      activeRunId={run?.runId ?? null}
+      busy={wf.state.busy !== null}
+      onSelect={wf.selectRun}
+    />
+  )
+  const detail = <RunDetail wf={wf} run={run} canWrite={canWrite} />
+  const composer = <RunComposer wf={wf} canWrite={canWrite} binding={binding} />
+  const settings = (
+    <BindingPanel wf={wf} canWrite={canBind}>
+      {canWrite && bindings}
+    </BindingPanel>
+  )
+  if (!canWrite)
+    return (
+      <div className={styles.viewer}>
+        <WorkspaceColumns
+          tools={
             <div className={styles.column}>
-              <RunComposer wf={wf} canWrite={canWrite} binding={binding} />
-              <RunDetail wf={wf} run={run} canWrite={canWrite} />
+              {history}
+              {bindings}
             </div>
-          </WorkspaceColumns>
+          }
+        >
+          <div className={styles.column}>
+            {!run && <h2>运行结果</h2>}
+            {detail}
+            {binding && composer}
+          </div>
+        </WorkspaceColumns>
+        {settings}
+      </div>
+    )
+  return (
+    <div className={binding ? styles.bound : undefined}>
+      <WorkspaceColumns tools={settings} history={history}>
+        <div className={styles.column}>
+          {composer}
+          {detail}
         </div>
-      )}
+      </WorkspaceColumns>
     </div>
   )
 }

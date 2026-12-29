@@ -59,7 +59,7 @@ export function ScriptVideoWorkspace({
           {state.detail && (
             <nav className={styles.links} aria-label="脚本视频分区">
               {state.exampleDetail && <a href="#script-example">示例</a>}
-              <a href="#script-editor">编辑副本</a>
+              <a href="#script-editor">副本详情</a>
               <a href="#script-tasks">生成任务</a>
               <a href="#script-renders">渲染与下载</a>
             </nav>

@@ -176,7 +176,7 @@ export function TasksPanel({
       </div>
       {tasks.length === 0 ? (
         <p className={styles.empty} data-testid="script-video-task-empty">
-          当前版本未开启 AI 分镜或自动生成，可启用后保存生成任务。
+          {canWrite ? '当前版本未开启 AI 分镜或自动生成，可启用后保存生成任务。' : '当前版本暂无生成任务。'}
         </p>
       ) : (
         <ul className={detailStyles.taskList}>

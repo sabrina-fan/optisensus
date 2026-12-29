@@ -366,7 +366,7 @@ export function RunDetail({
     >
       {run === null ? (
         <p className={styles.emptyNote} data-testid="image-workflow-run-empty-detail">
-          暂无运行详情；完成一次批量运行后在此查看进度、归档与查单操作。
+          {canWrite ? '暂无运行详情；完成一次批量运行后在此查看进度、归档与查单操作。' : '暂无运行详情。'}
         </p>
       ) : (
         <RunDetailBody wf={wf} run={run} canWrite={canWrite} />

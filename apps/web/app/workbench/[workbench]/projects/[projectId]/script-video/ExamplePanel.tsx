@@ -30,7 +30,11 @@ function ExampleCopyBox({
     void controller.createCopy({ exampleId, name })
   }
   return (
-    <div className={styles.copyBox} data-testid="script-video-example-copy-box">
+    <div
+      hidden={!canWrite}
+      className={canWrite ? styles.copyBox : undefined}
+      data-testid="script-video-example-copy-box"
+    >
       <label className={styles.label} htmlFor="copy-name">
         个人副本名称
       </label>
@@ -57,7 +61,6 @@ function ExampleCopyBox({
           另存个人副本
         </button>
       </div>
-      {!canWrite ? <p className={styles.small}>当前账号为只读权限，不能另存副本。</p> : null}
     </div>
   )
 }
@@ -88,7 +91,14 @@ export function ExampleDetail({
             只读示例
           </span>
         </div>
-        <p className={styles.note}>{example.description}</p>
+        {canWrite ? (
+          <p className={styles.note}>{example.description}</p>
+        ) : (
+          <details className={styles.note}>
+            <summary>示例说明</summary>
+            <p>{example.description}</p>
+          </details>
+        )}
         <ExampleCopyBox
           exampleId={example.exampleId}
           exampleTitle={example.title}
@@ -123,7 +133,7 @@ export function ExamplePanel({ controller }: { controller: ScriptVideoWorkspaceC
         </div>
         <span className={styles.badgeMuted}>只读</span>
       </div>
-      {!state.examples.length && <p className={styles.empty}>暂无示例。可从个人副本继续创作。</p>}
+      {!state.examples.length && <p className={styles.empty}>暂无示例。</p>}
       <div className={styles.exampleList}>
         {state.examples.map((example) => {
           const selected = example.exampleId === state.selectedExampleId

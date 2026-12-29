@@ -82,7 +82,7 @@ function ProjectList({ controller }: { controller: PopostWorkspaceController }) 
   if (state.projects.length === 0) {
     return (
       <p className={styles.empty} data-testid="popost-projects-empty">
-        还没有场景工程。编辑场景后点击「以当前编排创建工程」。
+        {controller.canWrite ? '还没有场景工程。编辑场景后点击「以当前编排创建工程」。' : '暂无场景工程。'}
       </p>
     )
   }

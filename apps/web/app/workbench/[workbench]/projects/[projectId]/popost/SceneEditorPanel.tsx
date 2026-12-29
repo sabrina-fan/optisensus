@@ -27,11 +27,13 @@ function EditorHead({
   return (
     <div className={styles.panelHead}>
       <div>
-        <h2>分镜编辑</h2>
+        <h2>{controller.canWrite ? '分镜编辑' : '分镜详情'}</h2>
       </div>
       <ImportProject workspace={workspace} controller={controller} onLoad={onLoad} />
       <a href="#popost-projects">最近工程</a>
-      <span className={styles.badgeMuted}>{latestVersion ? 'v' + latestVersion : '未保存'}</span>
+      <span className={styles.badgeMuted}>
+        {latestVersion ? 'v' + latestVersion : controller.canWrite ? '未保存' : '只读'}
+      </span>
     </div>
   )
 }
@@ -204,6 +206,10 @@ function invalidReference(dub: PopostSpec['dub']) {
   return !!dub && !/^[\w.:-]{1,128}$/u.test(dub.sourceVersionId)
 }
 
+function isReadOnlyExample({ canWrite, state }: PopostWorkspaceController) {
+  return !canWrite && !state.detail && !state.transfer
+}
+
 export function SceneEditorPanel(props: EditorProps) {
   const { controller, options } = props
   const state = controller.state
@@ -215,7 +221,7 @@ export function SceneEditorPanel(props: EditorProps) {
   const active = Math.min(selected, spec.scenes.length - 1)
   return (
     <section className={styles.panel} data-testid="popost-editor-panel">
-      <SceneProof spec={spec} index={active} select={select} />
+      <SceneProof example={isReadOnlyExample(controller)} spec={spec} index={active} select={select} />
       <div className={styles.edit}>
         <EditorHead controller={controller} workspace={props.scope.workspaceId} onLoad={() => select(0)} />
         <EditorNameField controller={controller} disabled={disabled} />

@@ -95,12 +95,25 @@ function PopostAction({ state, disabled }: { state: StudioController; disabled: 
   )
 }
 
-export function SourcePanel({ state, disabled }: { state: StudioController; disabled: boolean }) {
+export function SourcePanel({
+  state,
+  disabled,
+  canWrite,
+}: {
+  state: StudioController
+  disabled: boolean
+  canWrite: boolean
+}) {
   return (
     <section className={styles.panel} aria-labelledby="hypit-source-title">
       <h2 id="hypit-source-title">参考原片</h2>
       <SourceBrief state={state} disabled={disabled} />
-      <SourceTools state={state} disabled={disabled} />
+      {canWrite ? (
+        <SourceTools state={state} disabled={disabled} />
+      ) : (
+        <a href="#hypit-analysis-title">分析设置</a>
+      )}
+      <ProjectAssets state={state} disabled={disabled} />
     </section>
   )
 }
@@ -117,7 +130,6 @@ function SourceTools({ state, disabled }: { state: StudioController; disabled: b
       <div className={styles.linkRow}>
         <SourceLink state={state} disabled={disabled} />
       </div>
-      <ProjectAssets state={state} disabled={disabled} />
     </>
   )
 }

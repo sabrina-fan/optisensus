@@ -162,7 +162,7 @@ function FailedManifest({ render }: { render: PopostRender }) {
   )
 }
 
-export function ManifestPanel({ render }: { render: PopostRender | null }) {
+export function ManifestPanel({ render, canWrite }: { render: PopostRender | null; canWrite: boolean }) {
   if (render === null) {
     return (
       <section className={styles.panel} data-testid="popost-manifest-panel" data-empty="true">
@@ -171,7 +171,7 @@ export function ManifestPanel({ render }: { render: PopostRender | null }) {
             <h2>渲染清单</h2>
           </div>
         </div>
-        <p className={styles.empty}>生成预览或整片后可查看清单。</p>
+        <p className={styles.empty}>{canWrite ? '生成预览或整片后可查看清单。' : '暂无渲染清单。'}</p>
       </section>
     )
   }

@@ -1,7 +1,7 @@
 'use client'
 
 import type { CanvasConfigNode } from '../../../../../../lib/image-workflow-types.ts'
-import { BindingList } from './BindingList.tsx'
+import type { ReactNode } from 'react'
 import { configText, configNodesOf } from './image-format.ts'
 import type { ImageWorkflowController } from './image-workflow-state.ts'
 import styles from './image-workflows.module.css'
@@ -86,6 +86,11 @@ function NodeField({
   )
 }
 
+function bindingHint(canWrite: boolean, hasCanvas: boolean) {
+  if (!canWrite) return '模板绑定由工作台管理员维护。'
+  return hasCanvas ? '绑定成功后版本递增，失败回滚。' : '请选择目标画布与配置节点。'
+}
+
 function BindingForm({
   wf,
   canWrite,
@@ -114,11 +119,12 @@ function BindingForm({
       </div>
       <div className={styles.formActions}>
         <p className={styles.panelNote}>
-          {canvas ? `画布 v${canvas.version} · 绑定成功后版本递增，失败回滚。` : '请选择目标画布与配置节点。'}
+          {canvas && `画布 v${canvas.version} · `}
+          {bindingHint(canWrite, Boolean(canvas))}
         </p>
         <button
           type="button"
-          className="os-button os-button--primary"
+          className={canWrite ? 'os-button os-button--primary' : 'os-button os-button--ghost'}
           data-testid="image-workflow-bind-button"
           disabled={!canBind}
           onClick={wf.bindConfigNode}
@@ -130,19 +136,27 @@ function BindingForm({
   )
 }
 
-export function BindingPanel({ wf, canWrite }: { wf: ImageWorkflowController; canWrite: boolean }) {
+export function BindingPanel({
+  wf,
+  canWrite,
+  children,
+}: {
+  wf: ImageWorkflowController
+  canWrite: boolean
+  children?: ReactNode
+}) {
   const nodes = configNodesOf(wf.state.canvasDetail)
   const selectedNode = nodes.find((node) => node.nodeId === wf.state.selectedNodeId) ?? null
   return (
     <section className={styles.panel} data-testid="image-workflow-bindings">
       <div className={styles.panelHead}>
         <div>
-          <h2>模板与画布</h2>
+          <h2>{canWrite ? '模板与画布' : '模板与画布（只读）'}</h2>
           <p className={styles.panelNote}>运行时使用绑定的模板版本。</p>
         </div>
       </div>
       <BindingForm wf={wf} canWrite={canWrite} nodes={nodes} selectedNode={selectedNode} />
-      <BindingList wf={wf} />
+      {children}
     </section>
   )
 }
