@@ -1,6 +1,6 @@
 import { addError, createImportContext, hasErrors, type ImportContext } from './context.ts'
 import { detectJmManifest, parseJmTaskArchive } from './parse-jm.ts'
-import { parseCyBookArchive } from './parse-cy.ts'
+import { parseCyBookArchive, redactCyLocalPaths } from './parse-cy.ts'
 import { parseInfiniteCanvasArchive } from './parse-ic.ts'
 import { scanTextMembers } from './security.ts'
 import type {
@@ -90,6 +90,7 @@ function runParser(
   detection.format.version = parsed.version
   const excluded = new Set<string>([manifest])
   scanTextMembers(ctx, ctx.members, excluded)
+  if (detection.kind === 'cy') redactCyLocalPaths(ctx)
   return parsed.projects
 }
 

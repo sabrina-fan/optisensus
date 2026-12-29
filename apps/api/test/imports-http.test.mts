@@ -1,3 +1,27 @@
+import assert from 'node:assert/strict'
+import { createSyntheticGroup } from './support/projects-http-flow.mts'
+import {
+  acceptInvitation,
+  createActiveAccount,
+  inviteMember,
+  roleForbiddenBody,
+} from './support/permissions-http-flow.mts'
+import { cyArchive, sha256Hex } from './support/imports-archive-fixtures.mts'
+import {
+  assertMediaHeld,
+  assetTablesInScope,
+  confirmOkOf,
+  confirmRequest,
+  importRowsInScope,
+  mediaByMember,
+  preflightOkOf,
+  preflightRequest,
+  preflightRowsInScope,
+  projectListOf,
+  readImportedMediaBytes,
+  rejectedReportOf,
+  uploadCreateCount,
+} from './support/imports-http-fixtures.mts'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { after, before, test } from 'node:test'
@@ -152,4 +176,101 @@ test('跨空间与跨工作台不复用素材且不能读取对方导入记录�
 
 test('viewer 只读、外部成员与匿名访问被拒，篡改身份字段输入被拒', async () => {
   await runAuthorizationScenario({ ctx: importContext(), space, platform })
+})
+
+test('CY 双音频成员拒绝预检，不写项目或上传，日志路径不回显', async () => {
+  const ctx = importContext()
+  const group = await createSyntheticGroup(ctx, 'mig004-conflict', 'cy')
+  const before = uploadCreateCount(platform)
+  const archive = cyArchive({
+    audio: 'take.wav',
+    extra: [{ name: 'project/public/take.wav', data: 'different' }],
+  })
+  const response = await preflightRequest(ctx, group, archive)
+  const report = rejectedReportOf(response)
+  assert.ok(
+    report.findings.some((f) => f.code === 'AMBIGUOUS_MEDIA' && f.location === 'project/data.json#audio'),
+  )
+  assert.doesNotMatch(response.text, /Users|AppData|demo-node/u)
+  assert.deepEqual(await preflightRowsInScope(space, group), [])
+  assert.deepEqual(await importRowsInScope(space, group), [])
+  assert.deepEqual(await projectListOf(ctx, group), [])
+  assert.equal(uploadCreateCount(platform), before)
+})
+
+async function cyViewerCookie(
+  ctx: PermissionContext,
+  group: Awaited<ReturnType<typeof createSyntheticGroup>>,
+) {
+  const viewer = await createActiveAccount(ctx, 'mig004-viewer@example.test', '合成只读成员')
+  const invite = await inviteMember(ctx, group.account.cookie, group.workspaceId, viewer.email, 'viewer')
+  await acceptInvitation(ctx, viewer.cookie, invite)
+  return viewer.cookie
+}
+
+function assertCyWarnings(pre: ReturnType<typeof preflightOkOf>) {
+  const paths = pre.findings.filter((f) => f.code === 'LOCAL_PATH')
+  assert.deepEqual(
+    paths.map((f) => [f.location, f.severity, f.message]),
+    [
+      ['project/render.log:1', 'warning', '包含本机绝对路径：[REDACTED]'],
+      ['project/render.log:2', 'warning', '包含本机绝对路径：[REDACTED]'],
+    ],
+  )
+}
+
+test('CY 命名音频经授权确认后可逐字节回读，重复确认不重传且库中无日志路径', async () => {
+  const ctx = importContext()
+  const group = await createSyntheticGroup(ctx, 'mig004-named', 'cy')
+  const data = Buffer.from('synthetic wav payload')
+  const name = 'project/public/take.wav'
+  const archive = cyArchive({
+    audio: 'take.wav',
+    audioMember: false,
+    omit: ['project/render.log'],
+    extra: [
+      { name, data },
+      {
+        name: 'project/render.log',
+        data: 'render C:/Users/demo/AppData/Local/demo-node\nrender /home/synthetic-path/sample',
+      },
+    ],
+  })
+  const cookie = await cyViewerCookie(ctx, group)
+  const before = uploadCreateCount(platform)
+  const pre = preflightOkOf(await preflightRequest(ctx, group, archive))
+  assert.equal(pre.expectedWrites.uploads, 3)
+  assert.deepEqual(
+    pre.localPaths,
+    [1, 2].map((line) => ({ location: 'project/render.log:' + line, value: '[REDACTED]' })),
+  )
+  assertCyWarnings(pre)
+  for (const denied of [
+    await preflightRequest(ctx, group, archive, { cookie }),
+    await confirmRequest(ctx, group, pre.id, archive, { cookie }),
+  ]) {
+    assert.equal(denied.status, 403)
+    assert.deepEqual(denied.body, roleForbiddenBody)
+  }
+  assert.equal(uploadCreateCount(platform), before)
+  const first = confirmOkOf(await confirmRequest(ctx, group, pre.id, archive), false).imports[0]!
+  const audio = mediaByMember(first, name)
+  assert.equal(audio.sha256, sha256Hex(data))
+  assert.equal(audio.mimeType, 'audio/wav')
+  assertMediaHeld(platform, audio)
+  assert.deepEqual(await readImportedMediaBytes(ctx, group, first.project.id, audio), data)
+  const assets = await assetTablesInScope(space, group)
+  const again = confirmOkOf(await confirmRequest(ctx, group, pre.id, archive), true)
+  assert.equal(again.imports[0]?.id, first.id)
+  assert.deepEqual(await assetTablesInScope(space, group), assets)
+  assert.equal(uploadCreateCount(platform), before + 3)
+  const rows = await importRowsInScope(space, group)
+  const preflights = await preflightRowsInScope(space, group)
+  assert.equal(rows.length, 1)
+  assert.equal(preflights.length, 1)
+  assert.equal((await projectListOf(ctx, group)).length, 1)
+  assert.doesNotMatch(
+    JSON.stringify([pre, first, again, rows, preflights, assets, ctx.output()]),
+    /AppData|demo-node|synthetic-path/u,
+  )
 })

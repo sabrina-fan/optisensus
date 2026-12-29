@@ -116,11 +116,8 @@ test('CY-Studio 合法归档可预检，报告包含封面、音频、本地路�
   assert.match(cy.projects[0]?.sourceVersion ?? '', /^[a-f0-9]{64}$/u)
   assert.equal(cy.report.references.length, 3)
   assert.equal(cy.report.expectedWrites.assetRecords, 3)
-  assert.ok(
-    cy.report.localPaths.some(
-      (item) => item.location.includes('project/render.log') && item.value.includes('C:/Users/demo'),
-    ),
-  )
+  assert.deepEqual(cy.report.localPaths, [{ location: 'project/render.log:1', value: '[REDACTED]' }])
+  assert.doesNotMatch(JSON.stringify(cy.report), /Users|AppData|demo-node/u)
   const cover = cy.projects[0]?.media.find((media) => media.archiveMember === 'project/public/page-1.jpg')
   assert.equal(cover?.purpose, 'cover')
   assert.equal(cy.projects[0]?.media.find((media) => media.category === 'audio')?.mimeType, 'audio/mpeg')
@@ -378,4 +375,46 @@ test('素材引用的越界路径和无法解析字段被定位并阻断', () =>
     ),
   )
   assert.ok(bad.report.unparseableFields.some((item) => item.field === 'project/data.json#scenes[0].page'))
+})
+
+test('CY 清单的相对音频名只匹配 public 下的 basename，不能猜测或越界', () => {
+  const name = 'project/public/voice.wav'
+  const data = Buffer.from('synthetic wav')
+  const extra = [{ name, data }]
+  const named = parse(cyArchive({ audio: 'takes/voice.wav', audioMember: false, extra }), 'cy')
+  assert.equal(named.report.ready, true)
+  const reference = named.report.references.find((entry) => entry.role === 'audio')
+  assert.equal(reference?.member, name)
+  assert.equal(reference?.sha256, sha256Hex(data))
+  assert.equal(reference?.mimeType, 'audio/wav')
+  assert.deepEqual(named.projects[0]?.media.find((item) => item.category === 'audio')?.data, data)
+  const legacy = parse(cyArchive({ audio: 'audio' }), 'cy')
+  assert.equal(legacy.report.ready, true)
+  assert.equal(
+    legacy.report.references.find((entry) => entry.role === 'audio')?.member,
+    'project/public/audio',
+  )
+  for (const audio of [
+    '../voice.wav',
+    '/tmp/voice.wav',
+    'C:\\test\\voice.wav',
+    'a//voice.wav',
+    'file:/tmp/voice.wav',
+  ]) {
+    const bad = parse(cyArchive({ audio, extra }), 'cy')
+    assert.equal(bad.report.ready, false)
+    assert.ok(
+      bad.report.findings.some((f) => f.location === 'project/data.json#audio' && f.code.startsWith('PATH_')),
+    )
+    assert.equal(
+      bad.projects[0]?.media.some((item) => item.category === 'audio'),
+      false,
+    )
+  }
+  const image = parse(cyArchive({ audio: 'page-1.jpg', audioMember: false }), 'cy')
+  assert.equal(image.report.ready, false)
+  assert.ok(findingCodes(image).includes('UNPARSEABLE_FIELD'))
+  const missing = parse(cyArchive({ audio: 'other.wav', audioMember: false, extra }), 'cy')
+  assert.equal(missing.report.ready, false)
+  assert.ok(findingCodes(missing).includes('MISSING_MEDIA'))
 })
