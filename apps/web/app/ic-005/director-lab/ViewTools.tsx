@@ -17,10 +17,10 @@ const faces = [
   ['底', 90, 0, 0, -1, 0],
 ] as const
 
-function Axis({ camera }: { camera: DirectorCamera }) {
+export function Axis({ camera }: { camera: DirectorCamera }) {
   const basis = cameraBasis(camera)
   return (
-    <svg width="48" height="48" viewBox="-24 -24 48 48" aria-hidden="true">
+    <svg className={styles.axis} width="48" height="48" viewBox="-24 -24 48 48" aria-hidden="true">
       {['X', 'Y', 'Z'].map((axis, i) => {
         const x = 18 * basis.right[i]!
         const y = -18 * basis.up[i]!
@@ -101,7 +101,6 @@ export function ViewTools({
   return (
     <div className={styles.viewTools}>
       <div role="group" aria-label="三维方向">
-        <Axis camera={camera} />
         {faces.map((face) => (
           <button
             key={face[0]}

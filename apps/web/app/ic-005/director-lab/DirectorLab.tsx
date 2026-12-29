@@ -12,13 +12,8 @@ function LabHeader({ controller }: { controller: DirectorLabController }) {
   const { project } = controller
   return (
     <header className={styles.header}>
-      <p className={styles.eyebrow}>IC-005 · 三维导演台 · 本机合成样例</p>
-      <h1 className={styles.title}>角色、模型、机位取景与画布写回</h1>
-      <p className={styles.lede}>
-        从可编辑画布加载 UE 骨骼人偶或本机 FBX、OBJ 模型，调整机位后单张或批量取景。PNG
-        校验通过后写回画布图片节点，并保留导演台版本、机位与素材来源。模型加载失败时不产生失效图片。本机解析，不调用云端模型、COS
-        或付费任务。
-      </p>
+      <h1 className={styles.title}>三维导演台</h1>
+      <p className={styles.lede}>本机合成样例 · 调整角色和机位，截图写回画布。模型在本机解析。</p>
       <div
         className={styles.versionBar}
         data-testid="director-version"
