@@ -11,6 +11,10 @@ export const metadata: Metadata = {
   title: '视频估价 · Optisensus',
 }
 
+function profileKeyOf(value: unknown) {
+  return typeof value === 'string' && /^[\w.:-]{1,128}$/u.test(value) ? value : ''
+}
+
 export default async function PricePage({
   searchParams,
 }: {
@@ -18,37 +22,40 @@ export default async function PricePage({
 }) {
   const { profileKey } = await searchParams
   const catalog = await read('/v1/platform/models/admin/profiles')
-  const key = typeof profileKey === 'string' && /^[\w.:-]{1,128}$/u.test(profileKey) ? profileKey : ''
+  const key = profileKeyOf(profileKey)
   const history =
     catalog && key
       ? parsePriceHistory(await read(pricesPath + '?profileKey=' + encodeURIComponent(key)), key)
       : undefined
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY}>
-      <div className={styles.page + ' ' + local.prices}>
-        <header>
-          <h1>视频估价</h1>
-          <a href="/admin/roles">返回平台管理</a>
-        </header>
-        <section>
-          {catalog ? (
-            <ProfileSearch catalog={catalog} profileKey={key} />
-          ) : (
-            <p role="alert">模型目录暂不可用，请刷新重试。</p>
-          )}
-          {catalog && profileKey && !history && (
-            <p role="alert">无法读取价格，请确认档案已发布且支持视频生成，或稍后重试。</p>
-          )}
-          <p>
-            供应商报价优先，含零元。未报价时采用渠道和规格匹配的管理员估价。两者都缺时费用未知，以实际账单为准。
-          </p>
-        </section>
-        {history && (
-          <PriceEditor
-            key={JSON.stringify([key, history.profileVersion, history.prices.length])}
-            history={history}
-          />
+  const toolbar = (
+    <div className={local.toolbar}>
+      <header>
+        <h1>视频估价</h1>
+        <a href="/admin/roles">返回平台管理</a>
+      </header>
+      <section>
+        {catalog ? (
+          <ProfileSearch catalog={catalog} profileKey={key} />
+        ) : (
+          <p role="alert">模型目录暂不可用，请刷新重试。</p>
         )}
+        {catalog && profileKey && !history && (
+          <p role="alert">无法读取价格，请确认档案已发布且支持视频生成，或稍后重试。</p>
+        )}
+        <p>
+          供应商报价优先，含零元。未报价时采用渠道和规格匹配的管理员估价。两者都缺时费用未知，以实际账单为准。
+        </p>
+      </section>
+    </div>
+  )
+  return (
+    <AppShell mainClassName={local.main} brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY}>
+      <div className={styles.page + ' ' + local.prices}>
+        <PriceEditor
+          key={JSON.stringify([key, history?.profileVersion, history?.prices.length])}
+          history={history}
+          toolbar={toolbar}
+        />
       </div>
     </AppShell>
   )

@@ -8,6 +8,8 @@ import {
   type PriceHistory,
   type PriceVersion,
 } from '../../../lib/model-settings-prices.ts'
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
+import { Versions } from './Versions.tsx'
 import { saveEstimate } from './actions.ts'
 import shared from '../roles/roles.module.css'
 import styles from './prices.module.css'
@@ -66,35 +68,65 @@ function Editor({ history, draft, onReset }: { history: PriceHistory; draft: Dra
   )
 }
 
-export function PriceEditor({ history }: { history: PriceHistory }) {
+type PriceEditorProps = { history: PriceHistory | undefined; toolbar: ReactNode }
+
+export function PriceEditor({ history, toolbar }: PriceEditorProps) {
+  if (!history)
+    return (
+      <WorkspaceLayout variant="management" label="价格历史" toolbar={toolbar}>
+        {null}
+      </WorkspaceLayout>
+    )
+  return <PriceWorkspace history={history} toolbar={toolbar} />
+}
+
+function PriceWorkspace({ history, toolbar }: { history: PriceHistory; toolbar: ReactNode }) {
   const [draft, setDraft] = useState<Draft>({ enabled: true })
+  const [open, setOpen] = useState(true)
   const editor = useRef<HTMLDivElement>(null)
   const origin = useRef<HTMLButtonElement | null>(null)
   useEffect(() => {
-    if (!draft.row) {
-      origin.current?.focus()
-      origin.current = null
-      return
-    }
-    const field = draft.enabled ? 'unit' : 'priceVersion'
+    if (!origin.current) return
+    const field = !draft.row ? 'resolution' : draft.enabled ? 'unit' : 'priceVersion'
     editor.current?.querySelector<HTMLElement>('[name="' + field + '"]')?.focus()
   }, [draft])
   function edit(row: PriceVersion, enabled: boolean, button: HTMLButtonElement) {
     origin.current = button
+    setOpen(true)
     setDraft({ row, enabled })
   }
-  return (
-    <>
-      <div ref={editor}>
+  function jump(button: HTMLButtonElement) {
+    origin.current = button
+    setOpen(true)
+    setDraft({ ...draft })
+  }
+  function reset() {
+    origin.current?.focus()
+    origin.current = null
+    setDraft({ enabled: true })
+  }
+  const inspector = {
+    label: '估价表单',
+    open,
+    onOpenChange(next: boolean) {
+      setOpen(next)
+      if (!next) origin.current?.focus()
+    },
+    children: (
+      <div className={styles.editor} ref={editor}>
         <Editor
           key={JSON.stringify([draft.row?.priceVersion, draft.enabled])}
           draft={draft}
           history={history}
-          onReset={() => setDraft({ enabled: true })}
+          onReset={reset}
         />
       </div>
-      <Versions history={history} edit={edit} />
-    </>
+    ),
+  }
+  return (
+    <WorkspaceLayout variant="management" toolbar={toolbar} label="价格历史" inspector={inspector}>
+      <Versions history={history} edit={edit} jump={jump} />
+    </WorkspaceLayout>
   )
 }
 
@@ -246,113 +278,4 @@ function useEstimateSubmission() {
     }
   }
   return { busy, notice, submit }
-}
-type VersionActions = {
-  history: PriceHistory
-  edit: (row: PriceVersion, enabled: boolean, button: HTMLButtonElement) => void
-}
-
-const columns = [
-  '版本 / 生效时间',
-  '渠道 / 模型',
-  '规格 / 输入',
-  '单价 / 计价单位',
-  '估算 / 最低单位',
-  '来源 / 状态',
-  '操作',
-]
-
-function VersionCell({ column, children }: { column: number; children: ReactNode }) {
-  return (
-    <td>
-      <span aria-hidden="true" className={styles.column}>
-        {columns[column]}
-      </span>
-      {children}
-    </td>
-  )
-}
-
-function VersionRow({ row, history, edit }: VersionActions & { row: PriceVersion }) {
-  return (
-    <tr>
-      <VersionCell column={0}>
-        <strong>{row.priceVersion}</strong>
-        <br />
-        {row.effectiveAt.slice(0, 10)}
-        <br />
-        {row.effectiveAt.slice(11, -1)}
-      </VersionCell>
-      <VersionCell column={1}>
-        {row.channel}
-        <br />
-        {row.modelId}
-      </VersionCell>
-      <VersionCell column={2}>
-        {row.resolution}
-        <br />
-        {inputs[row.inputType]}
-      </VersionCell>
-      <VersionCell column={3}>
-        <strong>¥{row.amount}</strong>
-        <br />每 {row.perUnits} {units[row.unit]}
-      </VersionCell>
-      <VersionCell column={4}>
-        {bases[row.estimateBasis]} {row.estimateUnits}
-        <br />
-        最低 {row.minimumUnits}
-      </VersionCell>
-      <VersionCell column={5}>
-        {row.priceSource === 'admin' ? '管理员估价' : '供应商报价'}
-        <br />
-        {row.enabled ? '已启用' : '已停用'}
-      </VersionCell>
-      <td>
-        {row.priceSource === 'admin' && row.channel === history.channel && row.modelId === history.modelId ? (
-          <div>
-            <button type="button" onClick={(event) => edit(row, true, event.currentTarget)}>
-              更新
-            </button>
-            {row.enabled && (
-              <button type="button" onClick={(event) => edit(row, false, event.currentTarget)}>
-                停用
-              </button>
-            )}
-          </div>
-        ) : (
-          '只读'
-        )}
-      </td>
-    </tr>
-  )
-}
-function Versions({ history, edit }: VersionActions) {
-  return (
-    <section>
-      <h2>价格版本 · {history.prices.length}</h2>
-      {!history.prices.length ? (
-        <p>此档案暂无价格版本。</p>
-      ) : (
-        <div className={styles.history}>
-          <table>
-            <caption>按生效时间倒序展示，时间为 UTC。启停状态仅表示该版本的设置。</caption>
-            <thead>
-              <tr>
-                {columns.map((title) => (
-                  <th scope="col" key={title}>
-                    {title}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {history.prices.map((row) => (
-                <VersionRow key={row.priceVersion} row={row} history={history} edit={edit} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  )
 }
