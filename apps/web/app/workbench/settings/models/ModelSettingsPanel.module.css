@@ -11,7 +11,6 @@
 
 .panelHeader,
 .sectionHead,
-.profileHead,
 .cardHead,
 .row,
 .actions,
@@ -24,35 +23,19 @@
 
 .panelHeader,
 .sectionHead,
-.profileHead,
 .cardHead {
   align-items: flex-start;
   justify-content: space-between;
 }
 
 .sectionHead h3,
-.panelHeader h2,
-.profileHead h3,
-.cardHead h4 {
+.panelHeader h2 {
   margin: 0;
   font-size: 18px;
 }
 
-.profileHead h3 {
-  font-size: 16px;
-}
-
-.eyebrow {
-  margin: 0 0 4px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--os-color-text-muted);
-}
-
 .hint,
-.metaText,
-.subtle {
+.metaText {
   margin: 0;
   font-size: 12.5px;
   line-height: 1.55;
@@ -136,8 +119,7 @@
   align-items: start;
 }
 
-.card,
-.profileCard {
+.card {
   display: grid;
   gap: 10px;
   padding: 12px;
@@ -145,10 +127,6 @@
   background: var(--os-color-surface-raised);
   border: 1px solid var(--os-color-border);
   border-radius: var(--os-radius-sm);
-}
-
-.profileCard {
-  background: var(--os-color-surface);
 }
 
 .field {
@@ -187,7 +165,6 @@
 
 .button,
 .primaryButton,
-.dangerButton,
 .smallButton {
   padding: 6px 10px;
   font: inherit;
@@ -210,15 +187,8 @@
   border-color: var(--os-color-accent);
 }
 
-.dangerButton {
-  color: var(--os-color-danger);
-  background: var(--os-color-danger-bg);
-  border-color: var(--os-color-danger-border);
-}
-
 .button:disabled,
 .primaryButton:disabled,
-.dangerButton:disabled,
 .smallButton:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -233,17 +203,6 @@
 
 .metaGrid div {
   min-width: 0;
-}
-
-.metaGrid dt {
-  font-size: 11px;
-  color: var(--os-color-text-muted);
-}
-
-.metaGrid dd {
-  margin: 2px 0 0;
-  font-size: 13px;
-  overflow-wrap: anywhere;
 }
 
 .tableWrap {
@@ -280,8 +239,7 @@
   border-radius: 4px;
 }
 
-.list,
-.versionList {
+.list {
   display: grid;
   gap: 8px;
   margin: 0;
@@ -318,7 +276,6 @@
   gap: 4px;
 }
 
-.versionItem,
 .invocationItem {
   display: grid;
   gap: 6px;
@@ -341,31 +298,6 @@
   background: var(--os-color-surface-muted);
   border: 1px solid var(--os-color-border);
   border-radius: var(--os-radius-xs);
-}
-
-.switcher {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.switcherLink {
-  display: inline-flex;
-  padding: 5px 10px;
-  font-size: 12.5px;
-  color: var(--os-color-text);
-  text-decoration: none;
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-border);
-  border-radius: 999px;
-}
-
-.switcherLink[aria-current='page'] {
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-accent-soft);
-  border-color: var(--os-color-accent);
-  font-weight: 700;
 }
 
 .inlineForm {
@@ -448,16 +380,6 @@
   border-radius: 0;
 }
 
-.settingsPanel .section .section {
-  gap: 8px;
-  margin-top: 2px;
-  padding: 14px 0 0;
-  background: transparent;
-  border: 0;
-  border-top: 1px solid var(--os-color-border);
-  border-radius: 0;
-}
-
 .settingsPanel .section h3 {
   font-size: 15px;
   line-height: 1.35;
@@ -476,8 +398,7 @@
   line-height: 1.55;
 }
 
-.settingsPanel .card,
-.settingsPanel .profileCard {
+.settingsPanel .card {
   gap: 10px;
   padding: 14px 0 0;
   background: transparent;
@@ -487,7 +408,6 @@
 }
 
 .settingsPanel .option,
-.settingsPanel .versionItem,
 .settingsPanel .invocationItem {
   padding: 10px 0;
   background: transparent;
@@ -496,7 +416,6 @@
 }
 
 .settingsPanel .option + .option,
-.settingsPanel .versionItem + .versionItem,
 .settingsPanel .invocationItem + .invocationItem {
   border-top: 1px solid var(--os-color-border);
 }
@@ -579,10 +498,6 @@
     padding: 14px 0;
   }
 
-  .settingsPanel .section .section {
-    padding-top: 12px;
-  }
-
   .settingsPanel .grid {
     grid-template-columns: 1fr;
   }
@@ -592,8 +507,7 @@
   }
 
   .settingsPanel .button,
-  .settingsPanel .primaryButton,
-  .settingsPanel .dangerButton {
+  .settingsPanel .primaryButton {
     min-height: 40px;
   }
 }
