@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { AuditPanel } from './AuditPanel.tsx'
 import { CanvasPanel } from './CanvasPanel.tsx'
 import { ChangePanel } from './ChangePanel.tsx'
@@ -25,10 +25,9 @@ function LabHeader(props: {
 }) {
   return (
     <header className={styles.header}>
-      <p className={styles.eyebrow}>IC-010 · 画布助手验收页</p>
-      <h1 className={styles.title}>受控画布助手、独立 MCP 授权与变更审计</h1>
+      <h1 className={styles.title}>画布助手验收页</h1>
       <p className={styles.lede}>
-        新建的画布会保存到所选工作空间。运行助手会调用当前环境配置的模型，可能产生费用。日常创作请进入画布项目，在画布中打开助手。
+        新建的画布会保存到所选工作空间。运行助手会调用当前环境配置的模型，可能产生费用。日常创作请进入画布项目。
       </p>
       <div className={styles.toolbar}>
         <label className={styles.field} htmlFor="assistant-workspace">
@@ -68,20 +67,31 @@ function LabPanels(props: { lab: LabState; workspaceId: string; canWrite: boolea
   const { lab } = props
   return (
     <>
-      <CanvasPanel
-        focused={lab.focused}
-        canvases={lab.canvases}
-        selectedId={lab.selectedCanvasId}
-        canvas={lab.canvas}
-        canWrite={props.canWrite}
-        loading={lab.loading}
-        creating={lab.creating}
-        error={lab.error}
-        onSelect={lab.setSelectedCanvasId}
-        onCreate={lab.createCanvas}
-        onRefresh={() => void lab.reloadCanvases()}
-      />
+      <div className={styles.workspace}>
+        <CanvasPanel
+          focused={lab.focused}
+          canvases={lab.canvases}
+          selectedId={lab.selectedCanvasId}
+          canvas={lab.canvas}
+          canWrite={props.canWrite}
+          loading={lab.loading}
+          creating={lab.creating}
+          error={lab.error}
+          onSelect={lab.setSelectedCanvasId}
+          onCreate={lab.createCanvas}
+          onRefresh={() => void lab.reloadCanvases()}
+        />
+        <RunPanel
+          refresh={() => void lab.reloadCanvases()}
+          workspaceId={props.workspaceId}
+          canvas={lab.canvas}
+          grants={lab.grantList}
+          canWrite={props.canWrite}
+          onMutated={lab.onMutated}
+        />
+      </div>
       <GrantPanel
+        key={'grant-' + lab.canvas?.id}
         workspaceId={props.workspaceId}
         canvas={lab.canvas}
         canWrite={props.canWrite}
@@ -89,15 +99,8 @@ function LabPanels(props: { lab: LabState; workspaceId: string; canWrite: boolea
         onGrantsChange={lab.setGrantList}
         onMutated={lab.onMutated}
       />
-      <RunPanel
-        refresh={() => void lab.reloadCanvases()}
-        workspaceId={props.workspaceId}
-        canvas={lab.canvas?.id === lab.selectedCanvasId ? lab.canvas : null}
-        grants={lab.grantList}
-        canWrite={props.canWrite}
-        onMutated={lab.onMutated}
-      />
       <ChangePanel
+        key={'change-' + lab.canvas?.id}
         workspaceId={props.workspaceId}
         canvasId={lab.canvas?.id ?? ''}
         canWrite={props.canWrite}
@@ -106,6 +109,7 @@ function LabPanels(props: { lab: LabState; workspaceId: string; canWrite: boolea
         onMutated={lab.onMutated}
       />
       <AuditPanel
+        key={lab.canvas?.id}
         workspaceId={props.workspaceId}
         canvasId={lab.canvas?.id ?? ''}
         refreshKey={lab.refreshKey}
@@ -124,8 +128,32 @@ function LabFooter() {
 
 export function AssistantLab({ workspaces, initialWorkspaceId }: Props) {
   const [workspaceId, setWorkspaceId] = useState(initialWorkspaceId)
+  const previous = useRef(workspaceId)
+  useLayoutEffect(() => {
+    if (previous.current !== workspaceId)
+      document.getElementById('assistant-workspace')?.focus({ preventScroll: true })
+    previous.current = workspaceId
+  }, [workspaceId])
+  return (
+    <WorkspaceLab
+      key={workspaceId}
+      workspaces={workspaces}
+      workspaceId={workspaceId}
+      setWorkspaceId={setWorkspaceId}
+    />
+  )
+}
+function WorkspaceLab({
+  workspaceId,
+  workspaces,
+  setWorkspaceId,
+}: {
+  workspaceId: string
+  workspaces: Props['workspaces']
+  setWorkspaceId: (id: string) => void
+}) {
   const lab = useAssistantLabState(workspaceId)
-  const canWrite = workspaces.find((item) => item.id === workspaceId)?.canWrite ?? false
+  const canWrite = !lab.denied && !!workspaces.find((item) => item.id === workspaceId)?.canWrite
 
   return (
     <main
@@ -140,11 +168,6 @@ export function AssistantLab({ workspaces, initialWorkspaceId }: Props) {
         canWrite={canWrite}
         onWorkspaceChange={setWorkspaceId}
       />
-      {lab.error ? (
-        <p className={styles.errorBanner} role="alert" data-testid="assistant-lab-error">
-          {lab.error}
-        </p>
-      ) : null}
       <LabPanels lab={lab} workspaceId={workspaceId} canWrite={canWrite} />
       <LabFooter />
     </main>

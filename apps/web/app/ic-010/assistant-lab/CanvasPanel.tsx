@@ -125,7 +125,7 @@ export function CanvasPanel(props: Props) {
   return (
     <section className={styles.panel} data-testid="assistant-canvas-panel">
       <div className={styles.panelHeader}>
-        <h2 className={styles.panelTitle}>1. 画布与结构化节点</h2>
+        <h2 className={styles.panelTitle}>选择画布</h2>
         {canvas ? (
           <span
             className={styles.muted}
@@ -138,9 +138,7 @@ export function CanvasPanel(props: Props) {
           </span>
         ) : null}
       </div>
-      <p className={styles.hint}>
-        这里列出所选工作空间的画布。“新建合成画布”会添加一份包含两个文本节点和一条连线的示例。
-      </p>
+      <p className={styles.hint}>这里列出所选工作空间的画布。新建示例含两个文本节点和一条连线。</p>
       <CanvasToolbar {...props} />
       {error ? (
         <p className={styles.errorBanner} role="alert" data-testid="canvas-error">
@@ -165,9 +163,12 @@ export function CanvasPanel(props: Props) {
             <span className={styles.badge} data-testid="canvas-version">
               v{canvas.version}
             </span>
-            <span className={styles.mono}>{canvas.id}</span>
           </div>
-          <CanvasNodes canvas={canvas} focused={props.focused} />
+          <details className={styles.nodes} key={canvas.id}>
+            <summary>节点与连线</summary>
+            <p className={styles.mono}>画布 ID · {canvas.id}</p>
+            <CanvasNodes canvas={canvas} focused={props.focused} />
+          </details>
         </>
       ) : null}
     </section>
