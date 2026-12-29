@@ -64,17 +64,30 @@ function TaskStatusLine({ task }: { task: VideoTaskRecord }) {
   )
 }
 
+function TaskFee({ task }: { task: VideoTaskRecord }) {
+  if (!task.fee) return null
+  return (
+    <p
+      className={task.fee.estimate === null || task.fee.overBudget ? styles.readonlyNote : styles.taskDetail}
+    >
+      {videoFeeText(task.fee)}
+    </p>
+  )
+}
+
 function TaskInvocationDetails({ task }: { task: VideoTaskRecord }) {
   const invocation = task.invocation
   if (invocation === null) return null
   const usage = invocation.usage
   return (
     <div className={styles.taskDetailLines}>
-      <p className={styles.taskDetail} data-testid="video-task-invocation">
-        调用 <code>{invocation.invocationId}</code> · 状态 {invocation.status} · 模型配置 v
-        {invocation.configVersion}
-      </p>
-      {task.fee && <p className={styles.taskDetail}>{videoFeeText(task.fee)}</p>}
+      <details className={styles.taskDetail}>
+        <summary>调用详情</summary>
+        <p data-testid="video-task-invocation">
+          调用 <code>{invocation.invocationId}</code> · 状态 {invocation.status} · 模型配置 v
+          {invocation.configVersion}
+        </p>
+      </details>
       {usage ? (
         <div className={styles.taskDetail} data-testid="video-task-usage">
           用量：输入 {usage.inputTokens ?? '—'} / 输出 {usage.outputTokens ?? '—'} / 合计{' '}
@@ -120,11 +133,9 @@ function RecoverAction({
         disabled={!canWrite || busy}
         onClick={() => onRecover(task)}
       >
-        {busyKey === `task:${task.id}:recover` ? '恢复提交中…' : '恢复提交（同幂等键）'}
+        {busyKey === `task:${task.id}:recover` ? '恢复提交中…' : '恢复原任务'}
       </button>
-      <span className={styles.taskHint}>
-        回执丢失或服务暂不可用时可恢复，沿用同一幂等键，不会重复提交与扣费。
-      </span>
+      <span className={styles.taskHint}>沿用原任务编号恢复，不会重复扣费。</span>
     </>
   )
 }
@@ -172,7 +183,7 @@ function RetryAction({
       disabled={!canWrite || busy}
       onClick={() => onRetry(task)}
     >
-      {busyKey === `task:${task.id}:retry` ? '重新提交中…' : '新幂等键重试'}
+      {busyKey === `task:${task.id}:retry` ? '重新提交中…' : '重新生成（新任务）'}
     </button>
   )
 }
@@ -243,6 +254,7 @@ function VideoTaskItem({
         <span className={styles.taskTime}>{task.updatedAt.replace('T', ' ').slice(0, 19)}</span>
       </div>
       <TaskStatusLine task={task} />
+      <TaskFee task={task} />
       <TaskInvocationDetails task={task} />
       <TaskErrorBlock task={task} />
       <TaskActions
@@ -285,9 +297,23 @@ function TaskList({
 }) {
   if (tasks.length === 0) {
     return (
-      <p className={styles.metaText} data-testid="video-task-empty">
-        当前项目还没有视频生成任务。
-      </p>
+      <div className={styles.empty} data-testid="video-task-empty">
+        <svg aria-hidden="true" viewBox="0 0 480 220" fill="none">
+          <circle cx="335" cy="82" r="36" fill="currentColor" opacity=".48" />
+          <path fill="currentColor" opacity=".14" d="M0 147Q72 126 130 94T232 85T369 123L480 104V220H0Z" />
+          <path fill="currentColor" opacity=".28" d="M0 164C94 130 196 179 282 131S386 120 480 76V220H0Z" />
+          <path fill="currentColor" opacity=".38" d="M0 118C95 122 162 202 265 172S402 143 480 188V220H0Z" />
+          <path
+            stroke="currentColor"
+            strokeWidth="2"
+            d="M20 44V20H44M436 20H460V44M20 176V200H44M436 200H460V176M232 110H248M240 102V118"
+          />
+        </svg>
+        <strong>还没有生成任务</strong>
+        <p className={styles.metaText}>
+          {canWrite ? '填写提示词并确认费用后，在这里查看进度和播放视频。' : '此浏览器暂无可查看的任务。'}
+        </p>
+      </div>
     )
   }
   const recoverableIds = new Set(recoverableVideoTasks(tasks).map((task) => task.id))
@@ -335,10 +361,8 @@ export function VideoTaskPanel({
     <section className={styles.panel} data-testid="video-task-panel">
       <div className={styles.panelHead}>
         <div>
-          <h2>生成任务与归档结果</h2>
-          <p className={styles.metaText}>
-            任务保存在当前浏览器并持久化幂等键；进行中任务定时自动查单，也可手动查询、恢复提交或用新幂等键重试。
-          </p>
+          <h2>任务与结果</h2>
+          <p className={styles.metaText}>任务记录保存在此浏览器，生成中会自动更新。</p>
         </div>
         <span className={styles.badge} data-testid="video-task-count">
           {tasks.length} 个任务

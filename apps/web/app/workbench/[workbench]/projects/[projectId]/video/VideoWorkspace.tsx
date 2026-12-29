@@ -1,8 +1,10 @@
 'use client'
+import { useLayoutEffect, useRef } from 'react'
 import { VideoOrderHistory } from '../../../../../../lib/VideoOrderHistory.tsx'
 
 import type { VideoNotice } from '../../../../../../lib/video-generation-types.ts'
 import styles from './video.module.css'
+import type { VideoWorkspaceController } from './video-workspace-types.ts'
 import { useVideoWorkspace } from './use-video-workspace.ts'
 import { VideoModelPanel } from './VideoModelPanel.tsx'
 import { VideoTaskPanel } from './VideoTaskPanel.tsx'
@@ -12,6 +14,7 @@ function NoticeBar({ notice }: { notice: VideoNotice | null }) {
   return (
     <p
       className={notice.tone === 'ok' ? styles.noticeOk : styles.noticeError}
+      role={notice.tone === 'ok' ? 'status' : 'alert'}
       data-testid="video-notice"
       data-tone={notice.tone}
     >
@@ -32,12 +35,12 @@ function LoadStatus({
   return (
     <>
       {loading ? (
-        <p className={styles.metaText} data-testid="video-loading">
+        <p role="status" className={styles.panel} data-testid="video-loading">
           正在加载授权视频模型与项目素材…
         </p>
       ) : null}
       {error ? (
-        <div className={styles.loadError} data-testid="video-load-error">
+        <div role="alert" className={styles.loadError} data-testid="video-load-error">
           <span>{error}</span>
           <button
             type="button"
@@ -53,6 +56,33 @@ function LoadStatus({
   )
 }
 
+function VideoEditor({ state, canWrite }: { state: VideoWorkspaceController; canWrite: boolean }) {
+  return state.loading || state.loadError ? (
+    <LoadStatus loading={state.loading} error={state.loadError} onRetry={() => void state.reload()} />
+  ) : (
+    <VideoModelPanel
+      wire={state.wire}
+      policies={state.policies}
+      selectedPolicy={state.selectedPolicy}
+      draft={state.draft}
+      assets={state.assets}
+      canWrite={canWrite}
+      busy={state.busyKey !== null}
+      formErrors={state.formErrors}
+      onSelectModel={state.selectModel}
+      onCameraChange={state.setCamera}
+      onParameterChange={state.setParameter}
+      onAspectRatioChange={state.setAspectRatio}
+      onCountChange={state.setCount}
+      onAddReference={state.addReference}
+      onReferenceRoleChange={state.setReferenceRole}
+      onReferenceAssetChange={state.setReferenceAsset}
+      onRemoveReference={state.removeReference}
+      onSubmit={() => void state.submit()}
+    />
+  )
+}
+
 type WorkspaceProps = {
   workspaceId: string
   projectId: string
@@ -61,51 +91,53 @@ type WorkspaceProps = {
 }
 export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: WorkspaceProps) {
   const state = useVideoWorkspace(workspaceId, projectId, canWrite, workbench)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  const playback = useRef<HTMLButtonElement | null>(null)
+  useLayoutEffect(() => {
+    if (state.busyKey !== null) return
+    if (document.activeElement === document.body) trigger.current?.focus()
+    trigger.current = null
+  }, [state.busyKey])
   return (
-    <div className={styles.page} data-testid="video-workspace">
-      {canWrite && (
-        <VideoOrderHistory
-          workspaceId={workspaceId}
-          projectId={projectId}
-          workbench={workbench}
-          onReceipt={state.applyReceipt}
-        />
-      )}
-      <NoticeBar notice={state.notice} />
-      <LoadStatus loading={state.loading} error={state.loadError} onRetry={() => void state.reload()} />
+    <div
+      className={styles.page}
+      data-testid="video-workspace"
+      onClickCapture={(event) => {
+        const button = event.target instanceof Element ? event.target.closest('button') : null
+        trigger.current = button
+      }}
+    >
       <div className={styles.layout}>
-        <VideoModelPanel
-          wire={state.wire}
-          policies={state.policies}
-          selectedPolicy={state.selectedPolicy}
-          draft={state.draft}
-          assets={state.assets}
-          canWrite={canWrite}
-          busy={state.busyKey !== null}
-          formErrors={state.formErrors}
-          onSelectModel={state.selectModel}
-          onCameraChange={state.setCamera}
-          onParameterChange={state.setParameter}
-          onAspectRatioChange={state.setAspectRatio}
-          onCountChange={state.setCount}
-          onAddReference={state.addReference}
-          onReferenceRoleChange={state.setReferenceRole}
-          onReferenceAssetChange={state.setReferenceAsset}
-          onRemoveReference={state.removeReference}
-          onSubmit={() => void state.submit()}
-        />
-        <VideoTaskPanel
-          tasks={state.tasks}
-          canWrite={canWrite}
-          busyKey={state.busyKey}
-          preview={state.preview}
-          onRecover={(task) => void state.recoverTask(task)}
-          onRetry={(task) => void state.retryTask(task)}
-          onCollect={(task) => void state.collectTask(task, true)}
-          onPlay={(task, registration) => void state.playResult(task, registration)}
-          onDownload={(registration) => void state.downloadResult(registration)}
-          onClosePreview={state.closePreview}
-        />
+        <VideoEditor state={state} canWrite={canWrite} />
+        <div className={styles.results} id="video-results" tabIndex={-1}>
+          <NoticeBar notice={state.formErrors.includes(state.notice?.text ?? '') ? null : state.notice} />
+          <VideoTaskPanel
+            tasks={state.tasks}
+            canWrite={canWrite}
+            busyKey={state.busyKey}
+            preview={state.preview}
+            onRecover={(task) => void state.recoverTask(task)}
+            onRetry={(task) => void state.retryTask(task)}
+            onCollect={(task) => void state.collectTask(task, true)}
+            onPlay={(task, registration) => {
+              playback.current = trigger.current
+              void state.playResult(task, registration)
+            }}
+            onDownload={(registration) => void state.downloadResult(registration)}
+            onClosePreview={() => {
+              state.closePreview()
+              playback.current?.focus()
+            }}
+          />
+          {canWrite && (
+            <VideoOrderHistory
+              workspaceId={workspaceId}
+              projectId={projectId}
+              workbench={workbench}
+              onReceipt={state.applyReceipt}
+            />
+          )}
+        </div>
       </div>
     </div>
   )

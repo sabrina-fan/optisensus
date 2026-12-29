@@ -106,7 +106,6 @@ function AspectRatioField({
           </option>
         ))}
       </select>
-      <span className={styles.fieldHint}>按档案选择画面比例</span>
     </label>
   )
 }
@@ -136,7 +135,7 @@ function CountField({
         disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
       />
-      <span className={styles.fieldHint}>当前模型单次最多生成 {maxCount} 个</span>
+      <span className={styles.fieldHint}>最多 {maxCount} 个</span>
     </label>
   )
 }
@@ -238,6 +237,12 @@ function ReferenceSection({
   disabled: boolean
   callbacks: ModelFormCallbacks
 }) {
+  if (!policy.roles.length)
+    return (
+      <p className={styles.metaText} data-testid="video-reference-unsupported">
+        此模型不支持参考素材。
+      </p>
+    )
   const canAdd = canAddReference(policy, draft)
   return (
     <div className={styles.sectionBlock} data-testid="video-reference-section">
@@ -245,8 +250,10 @@ function ReferenceSection({
         <div>
           <h3>参考输入</h3>
           <p className={styles.metaText}>
-            当前模型支持 {policy.roles.length} 种参考角色，最多 {policy.maxReferences} 个参考输入。
-            {policy.resolutions && '首尾帧需选自适应比例，不可与普通参考混用。'}
+            已添加 {draft.references.length} / {policy.maxReferences} 项。
+            {policy.resolutions &&
+              policy.roles.includes('first_frame') &&
+              '首尾帧需选自适应比例，不可与普通参考混用。'}
           </p>
         </div>
         <button
@@ -259,29 +266,30 @@ function ReferenceSection({
           添加参考输入
         </button>
       </div>
-      {policy.roles.length === 0 ? (
-        <p className={styles.metaText} data-testid="video-reference-unsupported">
-          当前模型不支持参考输入。
-        </p>
-      ) : (
-        <ReferenceRows
-          policy={policy}
-          draft={draft}
-          assets={assets}
-          disabled={disabled}
-          onRoleChange={callbacks.onReferenceRoleChange}
-          onAssetChange={callbacks.onReferenceAssetChange}
-          onRemove={callbacks.onRemoveReference}
-        />
-      )}
+      <ReferenceRows
+        policy={policy}
+        draft={draft}
+        assets={assets}
+        disabled={disabled}
+        onRoleChange={callbacks.onReferenceRoleChange}
+        onAssetChange={callbacks.onReferenceAssetChange}
+        onRemove={callbacks.onRemoveReference}
+      />
     </div>
   )
 }
 
 function FormErrors({ errors }: { errors: readonly string[] }) {
   if (errors.length === 0) return null
+  if (errors.length === 1 && errors[0] === '已取消本次提交，未发起生成') {
+    return (
+      <p role="status" className={styles.metaText}>
+        {errors[0]}
+      </p>
+    )
+  }
   return (
-    <ul className={styles.errorList} data-testid="video-form-errors">
+    <ul role="alert" className={styles.errorList} data-testid="video-form-errors">
       {errors.map((message, index) => (
         <li key={`${index}-${message}`} data-testid="video-form-error">
           {message}
@@ -311,9 +319,11 @@ function SubmitActions({
         disabled={disabled}
         onClick={onSubmit}
       >
-        {busy ? '校验并提交中…' : '生成视频'}
+        {busy ? '处理中…' : '核价并生成视频'}
       </button>
-      {!available ? <span className={styles.metaText}>模型当前不可用，无法提交。</span> : null}
+      <span className={styles.metaText}>
+        {available ? '确认费用后才提交，取消也可能产生费用。' : '此模型暂不可用，请切换模型。'}
+      </span>
     </div>
   )
 }
@@ -358,7 +368,7 @@ function ModelForm({
       <SubmitActions
         available={policy.profile.available}
         busy={busy}
-        disabled={disabled || !callbacks.wire.ready}
+        disabled={disabled || !callbacks.wire.ready || !policy.profile.available}
         onSubmit={callbacks.onSubmit}
       />
     </>

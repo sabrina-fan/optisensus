@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { formatByteSize, formatDurationMs } from '../../../../../../lib/video-generation-model.ts'
 import type { VideoRegistration, VideoTaskRecord } from '../../../../../../lib/video-generation-types.ts'
 import type { VideoPreview } from './video-workspace-types.ts'
@@ -81,13 +82,16 @@ export function RegisteredResult({
       <p className={styles.resultFile}>
         <code>{version.fileName}</code> · {formatByteSize(version.byteSize)} · {version.contentType}
       </p>
-      <p className={styles.resultMeta}>
-        资产 <code>{registration.assetId}</code> · 版本 <code>{version.versionId}</code>
-      </p>
-      <p className={styles.resultMeta}>
-        SHA-256 <code title={version.sha256}>{version.sha256.slice(0, 16)}…</code>
-        {artifactSummary ? ` · ${artifactSummary}` : ''}
-      </p>
+      {artifactSummary && <p className={styles.resultMeta}>{artifactSummary}</p>}
+      <details className={styles.resultMeta}>
+        <summary>资产与版本信息</summary>
+        <p>
+          资产 <code>{registration.assetId}</code> · 版本 <code>{version.versionId}</code>
+        </p>
+        <p className={styles.resultMeta}>
+          SHA-256 <code title={version.sha256}>{version.sha256.slice(0, 16)}…</code>
+        </p>
+      </details>
       <ResultActions
         task={task}
         registration={registration}
@@ -100,8 +104,19 @@ export function RegisteredResult({
 }
 
 export function PreviewPanel({ preview, onClose }: { preview: VideoPreview; onClose: () => void }) {
+  const close = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    close.current?.focus()
+  }, [preview])
   return (
-    <section className={styles.previewPanel} data-testid="video-preview-panel">
+    <section
+      aria-label="视频播放"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !document.fullscreenElement) onClose()
+      }}
+      className={styles.previewPanel}
+      data-testid="video-preview-panel"
+    >
       <div className={styles.subHead}>
         <div>
           <h3>视频播放</h3>
@@ -112,6 +127,7 @@ export function PreviewPanel({ preview, onClose }: { preview: VideoPreview; onCl
         <button
           type="button"
           className={styles.ghostButton}
+          ref={close}
           data-testid="video-preview-close"
           onClick={onClose}
         >
@@ -121,6 +137,7 @@ export function PreviewPanel({ preview, onClose }: { preview: VideoPreview; onCl
       <video
         key={`${preview.versionId}:${preview.url}`}
         className={styles.videoPlayer}
+        aria-label={preview.fileName}
         data-testid="video-player"
         data-asset-id={preview.assetId}
         data-version-id={preview.versionId}

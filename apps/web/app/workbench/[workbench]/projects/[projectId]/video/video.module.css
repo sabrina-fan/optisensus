@@ -1,13 +1,14 @@
 .page {
-  margin-top: 22px;
+  margin-top: 18px;
   display: grid;
   gap: 16px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -25,9 +26,11 @@
 .panelHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--os-color-border);
 }
 
 .panelHead > div {
@@ -35,8 +38,8 @@
 }
 
 .panelHead h2 {
-  margin: 0 0 4px;
-  font-size: 18px;
+  margin: 0;
+  font-size: 17px;
   letter-spacing: -0.01em;
 }
 
@@ -56,14 +59,14 @@
 .metaText {
   margin: 0;
   color: var(--os-color-text-muted);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
 .selectedLine {
   margin: 0;
   color: var(--os-color-text);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -81,10 +84,8 @@
 .modelInfo {
   display: grid;
   gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+  font-size: 13px;
+  color: var(--os-color-text-muted);
 }
 
 .modelMetaLine {
@@ -106,7 +107,7 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   border: 1px solid transparent;
   border-radius: 999px;
@@ -186,7 +187,7 @@
   background: var(--os-color-warning-bg);
   border: 1px solid var(--os-color-warning-border);
   border-radius: var(--os-radius-sm);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -213,6 +214,7 @@
 .fieldLabel {
   font-weight: 600;
   color: var(--os-color-text);
+  font-size: 13px;
 }
 
 .requiredMark {
@@ -221,7 +223,7 @@
 
 .fieldHint {
   color: var(--os-color-text-muted);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -251,9 +253,11 @@
 .textarea,
 .select {
   width: 100%;
-  padding: 7px 9px;
+  min-height: 40px;
+  padding: 9px 11px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--os-color-text);
   background: var(--os-color-surface);
   border: 1px solid var(--os-color-border-strong);
@@ -262,7 +266,7 @@
 }
 
 .textarea {
-  min-height: 68px;
+  min-height: 74px;
   resize: vertical;
 }
 
@@ -310,7 +314,7 @@
   background: var(--os-color-danger-bg);
   border: 1px solid var(--os-color-danger-border);
   border-radius: var(--os-radius-sm);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -319,6 +323,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  border-top: 1px solid var(--os-color-border);
+  padding-top: 14px;
 }
 
 .primaryButton,
@@ -326,17 +332,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 7px 14px;
+  min-height: 40px;
+  padding: 8px 14px;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   border-radius: var(--os-radius-sm);
   cursor: pointer;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 .primaryButton {
-  color: var(--os-color-surface);
+  color: var(--os-color-on-accent);
   background: var(--os-color-accent);
   border: 1px solid var(--os-color-accent);
 }
@@ -373,20 +380,20 @@
 
 .taskHead {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px;
 }
 
 .taskPrompt {
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
 .taskTime {
   color: var(--os-color-text-muted);
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -402,13 +409,13 @@
 
 .taskDetailLines {
   display: grid;
-  gap: 3px;
+  gap: 6px;
 }
 
 .taskDetail {
   margin: 0;
   color: var(--os-color-text);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -420,7 +427,7 @@
   background: var(--os-color-danger-bg);
   border: 1px solid var(--os-color-danger-border);
   border-radius: var(--os-radius-xs);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -486,6 +493,7 @@
   border: 1px solid var(--os-color-accent);
   border-radius: var(--os-radius-sm);
   background: var(--os-color-surface);
+  scroll-margin-top: 78px;
 }
 
 .videoPlayer {
@@ -495,14 +503,13 @@
   background: #000;
 }
 
-@media (max-width: 1040px) {
+@media (max-width: 899px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 620px) {
-  .twoColumns,
   .referenceRow {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -511,4 +518,125 @@
 .wirePrompt {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.results {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  scroll-margin-top: 78px;
+}
+.page :is(section, details, div, ul, li, fieldset, label, select) {
+  min-width: 0;
+}
+.panel,
+.formGrid,
+.taskItem,
+.taskList,
+.results,
+.page {
+  grid-template-columns: minmax(0, 1fr);
+}
+.modelInfo summary {
+  cursor: pointer;
+  width: fit-content;
+  padding: 4px 0;
+  font-weight: 600;
+}
+.modelInfo[open] summary {
+  margin-bottom: 6px;
+}
+.modelInfo .modelMetaLine {
+  margin-top: 6px;
+}
+.panelHead h2 + p {
+  margin-top: 4px;
+}
+.actions .primaryButton {
+  flex: 1 0 auto;
+  min-height: 44px;
+  font-size: 14px;
+}
+.actions .metaText {
+  flex: 1 1 178px;
+}
+.empty {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  padding-bottom: 8px;
+}
+.empty svg {
+  width: 100%;
+  color: var(--os-color-accent);
+  background: linear-gradient(var(--os-color-accent-soft), var(--os-color-surface));
+  border-radius: var(--os-radius-sm);
+  margin-bottom: 12px;
+}
+.empty strong {
+  font-size: 15px;
+}
+.results details button {
+  min-height: 36px;
+  font-size: 13px;
+}
+.results details summary {
+  padding-block: 4px;
+}
+.results details p {
+  font-variant-numeric: tabular-nums;
+}
+.primaryButton:enabled:hover {
+  background: var(--os-color-accent-hover);
+}
+.ghostButton:enabled:hover,
+.modelInfo summary:hover {
+  color: var(--os-color-accent);
+  background: var(--os-color-accent-soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page :is(button, summary, select, textarea, input) {
+    transition:
+      background-color var(--os-motion-fast),
+      border-color var(--os-motion-fast);
+  }
+  .previewPanel,
+  .taskItem,
+  .referenceRow {
+    animation: reveal var(--os-motion-normal) var(--os-ease);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@media (max-width: 620px) {
+  .panel {
+    padding: 16px 14px;
+    gap: 12px;
+  }
+  .sectionBlock,
+  .taskItem,
+  .previewPanel {
+    padding: 12px;
+  }
+  .actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .actions .metaText {
+    flex: auto;
+  }
+  .taskHead,
+  .resultHead {
+    flex-wrap: wrap;
+  }
+  .page :is(button, select, input:not([type='checkbox'])) {
+    min-height: 42px;
+  }
+  .page :is(input, select, textarea) {
+    font-size: 16px;
+  }
 }
