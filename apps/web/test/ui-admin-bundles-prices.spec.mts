@@ -22,6 +22,30 @@ async function createEstimate(page: Page, version: string) {
   await expect(page.getByRole('row').filter({ hasText: version })).toBeVisible()
 }
 
+async function holdPricePost(page: Page, origin: string) {
+  let release = () => {}
+  let markStarted = () => {}
+  const started = new Promise<void>((resolve) => {
+    markStarted = resolve
+  })
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let count = 0
+  await page.route('**/*', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (request.method() === 'POST' && url.origin === origin && url.pathname === '/admin/prices') {
+      count++
+      markStarted()
+      await released
+      return route.continue()
+    }
+    return route.fallback()
+  })
+  return { started, release: () => release(), count: () => count }
+}
+
 test('视频估价提交期间锁定版本操作，重复提交只写一次且成功后焦点回到版本列表', async ({ page }) => {
   const services = await startModelWebServices()
   let releaseAction = () => {}
@@ -34,29 +58,8 @@ test('视频估价提交期间锁定版本操作，重复提交只写一次且�
     await createEstimate(page, 'estimate-coast')
     const postsBefore = pricePosts(services.simulator.requests)
 
-    let startedAction = () => {}
-    const actionStarted = new Promise<void>((resolve) => {
-      startedAction = resolve
-    })
-    const actionReleased = new Promise<void>((resolve) => {
-      releaseAction = resolve
-    })
-    let actionRequests = 0
-    await page.route('**/*', async (route) => {
-      const request = route.request()
-      const url = new URL(request.url())
-      if (
-        request.method() === 'POST' &&
-        url.origin === services.webBase &&
-        url.pathname === '/admin/prices'
-      ) {
-        actionRequests++
-        startedAction()
-        await actionReleased
-        return route.continue()
-      }
-      return route.fallback()
-    })
+    const hold = await holdPricePost(page, services.webBase)
+    releaseAction = hold.release
 
     const row = page.getByRole('row').filter({ hasText: 'estimate-coast' })
     const edit = row.getByRole('button', { name: '更新' })
@@ -70,7 +73,7 @@ test('视频估价提交期间锁定版本操作，重复提交只写一次且�
     const form = page.locator('form').filter({ has: page.getByLabel('价格版本') })
     const submit = form.getByRole('button', { name: /发布估价|提交中…/ })
     await submit.click()
-    await actionStarted
+    await hold.started
     await expect(submit).toBeDisabled()
     await expect(page.getByRole('button', { name: '取消' })).toBeDisabled()
     await expect(edit).toBeDisabled()
@@ -83,14 +86,14 @@ test('视频估价提交期间锁定版本操作，重复提交只写一次且�
       node.requestSubmit()
     })
     await page.waitForTimeout(100)
-    expect(actionRequests).toBe(1)
+    expect(hold.count()).toBe(1)
     expect(pricePosts(services.simulator.requests)).toBe(postsBefore)
 
     releaseAction()
     await expect(page.getByRole('table')).toContainText('race-lock')
     await expect(page.getByRole('heading', { name: /价格版本/ })).toBeFocused()
     await expect(form.getByRole('status')).toContainText('已保存价格版本 race-lock')
-    expect(actionRequests).toBe(1)
+    expect(hold.count()).toBe(1)
     expect(pricePosts(services.simulator.requests)).toBe(postsBefore + 1)
     expect(blocked).toEqual([])
   } finally {

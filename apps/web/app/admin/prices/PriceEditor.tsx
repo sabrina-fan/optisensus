@@ -38,15 +38,13 @@ export function PriceEditor({ history, toolbar }: PriceEditorProps) {
   return <PriceWorkspace history={history} toolbar={toolbar} onAccessLoss={setAccessLoss} />
 }
 
-function PriceWorkspace({
-  history,
-  toolbar,
-  onAccessLoss,
-}: {
+type PriceWorkspaceProps = {
   history: PriceHistory
   toolbar: ReactNode
   onAccessLoss: (loss: PriceAccessLoss) => void
-}) {
+}
+
+function usePriceSelection(onAccessLoss: (loss: PriceAccessLoss) => void) {
   const router = useRouter()
   const [draft, setDraft] = useState<PriceDraft>({ enabled: true })
   const [open, setOpen] = useState(true)
@@ -62,7 +60,7 @@ function PriceWorkspace({
     router.refresh()
     requestAnimationFrame(() => versionsHeading.current?.focus())
   }, [router])
-  const { busy, notice, submit } = usePriceRequest({ onSaved, onAccessLoss })
+  const request = usePriceRequest({ onSaved, onAccessLoss })
 
   useEffect(() => {
     if (!origin.current) return
@@ -71,23 +69,76 @@ function PriceWorkspace({
   }, [draft])
 
   function edit(row: PriceVersion, enabled: boolean, button: HTMLButtonElement) {
-    if (busy) return
+    if (request.busy) return
     origin.current = button
     setOpen(true)
     setDraft({ row, enabled })
   }
   function jump(button: HTMLButtonElement) {
-    if (busy) return
+    if (request.busy) return
     origin.current = button
     setOpen(true)
     setDraft({ ...draft })
   }
   function reset() {
-    if (busy) return
+    if (request.busy) return
     origin.current?.focus()
     origin.current = null
     setDraft({ enabled: true })
   }
+  return { draft, open, setOpen, formVersion, editor, origin, versionsHeading, edit, jump, reset, ...request }
+}
+
+function PriceFormPanel({
+  editor,
+  formKey,
+  draft,
+  history,
+  busy,
+  notice,
+  submit,
+  reset,
+}: {
+  editor: React.RefObject<HTMLDivElement | null>
+  formKey: string
+  draft: PriceDraft
+  history: PriceHistory
+  busy: boolean
+  notice: ReturnType<typeof usePriceRequest>['notice']
+  submit: ReturnType<typeof usePriceRequest>['submit']
+  reset: () => void
+}) {
+  return (
+    <div className={styles.editor} ref={editor}>
+      <PriceForm
+        key={formKey}
+        draft={draft}
+        history={history}
+        busy={busy}
+        notice={notice}
+        onSubmit={submit}
+        onReset={reset}
+      />
+    </div>
+  )
+}
+
+function PriceWorkspace({ history, toolbar, onAccessLoss }: PriceWorkspaceProps) {
+  const {
+    draft,
+    open,
+    setOpen,
+    formVersion,
+    editor,
+    origin,
+    versionsHeading,
+    edit,
+    jump,
+    reset,
+    busy,
+    notice,
+    submit,
+  } = usePriceSelection(onAccessLoss)
 
   const formKey = [formVersion, draft.row?.priceVersion ?? 'new', draft.enabled].join(':')
   const inspector = {
@@ -98,17 +149,16 @@ function PriceWorkspace({
       if (!next) origin.current?.focus()
     },
     children: (
-      <div className={styles.editor} ref={editor}>
-        <PriceForm
-          key={formKey}
-          draft={draft}
-          history={history}
-          busy={busy}
-          notice={notice}
-          onSubmit={submit}
-          onReset={reset}
-        />
-      </div>
+      <PriceFormPanel
+        editor={editor}
+        formKey={formKey}
+        draft={draft}
+        history={history}
+        busy={busy}
+        notice={notice}
+        submit={submit}
+        reset={reset}
+      />
     ),
   }
   return (
