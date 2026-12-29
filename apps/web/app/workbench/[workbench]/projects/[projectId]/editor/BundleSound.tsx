@@ -1,60 +1,22 @@
 'use client'
-import type { BundleResource } from '../../../../../../lib/bundles.ts'
 import { useState } from 'react'
+import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
+import { useSoundPicker, type PickerProps } from './use-editor-sound-picker.ts'
 import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
-import { projectMedia, readMedia } from '../../../../gallery/cy-assets.ts'
-import type { EditorSoundState } from './use-editor-sound.ts'
-async function replace(
-  r: BundleResource,
-  workspaceId: string,
-  projectId: string,
-  state: EditorSoundState,
-  actionId: string,
-) {
-  const { author, license, source } = r.payload
-  const media = r.media.find((m) => m.key === 'audio')
-  if (typeof author !== 'string' || typeof source !== 'string' || license !== 'CC0-1.0' || !media)
-    throw new Error('授权不完整')
-  const blob = await readMedia(workspaceId, r, 'audio')
-  const asset = await projectMedia(workspaceId, projectId, r, blob, 'audio')
-  for (const entry of state.draft.externalSounds)
-    if (entry.actionId === actionId) state.removeExternal(entry.key)
-  state.addExternal(
-    {
-      ...asset,
-      id: asset.assetId,
-      name: r.title,
-      contentType: blob.type,
-      sha256: media.sha256,
-      byteSize: blob.size,
-    },
-    { actionId, source, author, license },
-  )
-  return '已替换草稿动作音效，请保存音效修订'
-}
-export function BundleSound({
-  workspaceId,
-  projectId,
-  state,
-  canWrite,
-}: {
-  workspaceId: string
-  projectId: string
-  state: EditorSoundState
-  canWrite: boolean
-}) {
+import styles from './sound-picker.module.css'
+function Manual({ props, picker }: { props: PickerProps; picker: ReturnType<typeof useSoundPicker> }) {
   const [target, set] = useState('')
-  const actions = state.plan?.actions ?? []
-  const actionId = target || actions[0]?.id || ''
+  const actions = props.state.plan?.actions ?? []
+  const actionId = actions.find((a) => a.id === target)?.id ?? actions[0]?.id ?? ''
   return (
     <CyBundlePicker
-      workspaceId={workspaceId}
+      workspaceId={props.workspaceId}
       kind="cy-sound"
-      disabled={!canWrite || !!state.busy || !actions.some((a) => a.id === actionId)}
+      disabled={picker.disabled || !actionId}
       controls={
         <label>
           替换动作{' '}
-          <select value={actionId} onChange={(e) => set(e.target.value)}>
+          <select value={actionId} disabled={picker.disabled} onChange={(e) => set(e.target.value)}>
             {actions.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.label} · 帧 {a.frame}
@@ -66,13 +28,46 @@ export function BundleSound({
       actions={(item) =>
         item.payload.role !== 'effect' || item.payload.license !== 'CC0-1.0'
           ? []
-          : [
-              {
-                label: '替换动作音效',
-                apply: (r) => replace(r, workspaceId, projectId, state, actionId),
-              },
-            ]
+          : [{ label: '替换动作音效', apply: (item) => picker.run({ item, actionId }) }]
       }
     />
+  )
+}
+
+export function BundleSound(props: PickerProps) {
+  const picker = useSoundPicker(props)
+  const { state, workspaceId, projectId, canWrite } = props
+  const registered = state.draft.externalSounds.filter((item) => item.actionId !== 'music')
+  return (
+    <div className={styles.picker}>
+      <div className={styles.bar}>
+        {canWrite && (
+          <button
+            type="button"
+            className="os-button os-button--primary"
+            disabled={picker.disabled || !picker.cues.length}
+            onClick={() => void picker.run()}
+          >
+            {state.busy === 'pick' ? '正在匹配…' : '自动匹配动作音效'}
+          </button>
+        )}
+        <a
+          target="_blank"
+          rel="noopener"
+          href={cyProjectLink(workspaceId, projectId, 'library') + '#auto-select'}
+        >
+          素材库选镜
+        </a>
+      </div>
+      <div role="status" data-testid="sound-picker-status">
+        {picker.message ||
+          (state.draft.profile === 'off'
+            ? '已关闭动作音效'
+            : registered.length
+              ? `已配置 ${registered.length} 个动作 · 保留手选和配乐`
+              : '仅填入启用的空位，未匹配的动作沿用内置声。')}
+      </div>
+      <Manual props={props} picker={picker} />
+    </div>
   )
 }

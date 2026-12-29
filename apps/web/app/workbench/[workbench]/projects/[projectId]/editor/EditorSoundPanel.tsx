@@ -21,7 +21,7 @@ function SoundPanelHead({ state }: { state: EditorSoundState }) {
           ↑ 返回剪辑台
         </a>
         <h2>音效与配乐</h2>
-        <p className={styles.note}>仅可使用已授权音频。短配乐循环至片尾，关闭音效仍保留口播。</p>
+        <p className={styles.note}>关闭动作音效仍保留口播和配乐。</p>
       </div>
       <div className={styles.headActions}>
         <span className={styles.badge} data-testid="editor-sound-exporter">
