@@ -63,6 +63,21 @@ async function verifyAllowedScenarios(page: Page, shot: string): Promise<void> {
   assert.match(transcodeText, /8 帧/u)
 }
 
+async function verifyScenarioOnResize(page: Page) {
+  const original = page.viewportSize()!
+  const button = page.getByTestId('render-recipe-scenario-font-forbidden')
+  await button.press('Enter')
+  await waitAttr(page, 'render-recipe-result', 'code', 'RENDER_FONT_FORBIDDEN')
+  for (const width of [390, 820, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+    assert.equal(await attr(page, 'render-recipe-result', 'code'), 'RENDER_FONT_FORBIDDEN')
+    assert.equal(await attr(page, 'render-recipe-result', 'executed'), 'false')
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  }
+  await page.setViewportSize(original)
+}
+
 async function verifyBlockedScenarios(page: Page, shot: string): Promise<void> {
   const cases: [string, string, string][] = [
     ['version-mismatch', 'RENDER_VERSION_MISMATCH', 'VERSION:2'],
@@ -156,11 +171,17 @@ test('许可门禁、可注入批准、固定配方预检、AST 白名单与沙�
   try {
     const { page } = opened
     await waitAttr(page, 'render-lab', 'hydrated', 'true')
+    const primary = await page.getByTestId('render-recipe-result').boundingBox()
+    assert.ok(
+      primary && primary.y >= 0 && primary.y < page.viewportSize()!.height * 0.5,
+      '首屏直接显示工作区',
+    )
     await verifyLicenseGate(page, active.screenshotPath('01-license-gate.png'))
     await verifyInjectedApproval(page, active.screenshotPath('02-license-injectable.png'))
     await page.getByTestId('render-remotion-inject').click()
     await waitAttr(page, 'render-license-result', 'remotion-license', 'blocked')
     await verifyAllowedScenarios(page, active.screenshotPath('03-recipe-card-allowed.png'))
+    await verifyScenarioOnResize(page)
     await verifyBlockedScenarios(page, active.screenshotPath('04-recipe-remotion-blocked.png'))
     await verifyInjectedRemotionPreflight(page)
     await verifyAstGuard(page, active.screenshotPath('05-ast-whitelist.png'))

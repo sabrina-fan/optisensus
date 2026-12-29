@@ -20,17 +20,59 @@ function describeScene(scenarioId: string, approvals: LabApprovals): Scene {
   }
 }
 
-function outputSummary(output: LabOutputSpec | undefined): string {
-  if (output === undefined) return '未生成输出（门禁拒绝）'
-  return `${output.width}×${output.height} · ${output.fps}fps · ${output.frames} 帧 · ${output.durationSeconds}s · ${output.video.codec}/${output.video.pixelFormat} · ${output.audio.codec} ${output.audio.sampleRate}Hz ${output.audio.channels}ch（${output.audio.mode}）`
+function Output({ output }: { output: LabOutputSpec | undefined }) {
+  if (!output) return <p>未生成输出（门禁拒绝）</p>
+  return (
+    <dl className={styles.output}>
+      <div>
+        <dt>画面</dt>
+        <dd>
+          {output.width}×{output.height}
+        </dd>
+      </div>
+      <div>
+        <dt>时长</dt>
+        <dd>
+          {output.frames} 帧 · {output.durationSeconds}s
+        </dd>
+      </div>
+      <div>
+        <dt>帧率</dt>
+        <dd>{output.fps}fps</dd>
+      </div>
+      <div>
+        <dt>视频</dt>
+        <dd>
+          {output.video.codec}/{output.video.pixelFormat}
+        </dd>
+      </div>
+      <div>
+        <dt>音频</dt>
+        <dd>
+          {output.audio.codec} {output.audio.sampleRate}Hz {output.audio.channels}ch（{output.audio.mode}）
+        </dd>
+      </div>
+    </dl>
+  )
 }
 
-function checksSummary(checks: Record<string, boolean> | undefined): string {
-  if (checks === undefined) return '未通过预检，不进入沙箱'
-  const passed = Object.values(checks).filter(Boolean).length
-  return `${passed}/${Object.keys(checks).length} 项通过：${Object.entries(checks)
-    .map(([key, value]) => `${key}=${String(value)}`)
-    .join(' ')}`
+function Checks({ checks }: { checks: LabRecipeResult['checks'] }) {
+  if (!checks) return <p>未通过预检，不进入沙箱</p>
+  const entries = Object.entries(checks)
+  return (
+    <details>
+      <summary>
+        {entries.filter(([, ok]) => ok).length}/{entries.length} 项通过
+      </summary>
+      <ul className={styles.checks}>
+        {entries.map(([key, ok]) => (
+          <li key={key}>
+            {key}={String(ok)}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
 }
 
 function ResultPanel({ scene }: { scene: Scene }) {
@@ -39,6 +81,7 @@ function ResultPanel({ scene }: { scene: Scene }) {
   return (
     <div
       className={`${styles.result} ${blocked ? styles.resultFail : styles.resultOk}`}
+      aria-live="polite"
       data-testid="render-recipe-result"
       data-state={result.state}
       data-code={result.code ?? 'OK'}
@@ -47,8 +90,9 @@ function ResultPanel({ scene }: { scene: Scene }) {
       data-executed="false"
       data-detail={result.detail ?? 'ALLOWED'}
     >
+      <h2>{result.label}</h2>
       <p>
-        <strong>{result.label}</strong> · 状态 {result.state} · 代码 {result.code ?? 'OK'} · 已执行 false
+        <strong>{blocked ? '预检拒绝' : '预检通过'}</strong> · {result.code ?? 'OK'} · 已执行 false
       </p>
       <p className={styles.hint}>{scene.description}</p>
       <p data-testid="render-recipe-message">{result.message}</p>
@@ -59,8 +103,8 @@ function ResultPanel({ scene }: { scene: Scene }) {
           阻断码 {result.license.blockedCode ?? 'none'} · 证据 {result.license.license.evidenceRef}
         </p>
       ) : null}
-      <p className={styles.monoSmall}>输出：{outputSummary(result.output)}</p>
-      <p className={styles.monoSmall}>检查：{checksSummary(result.checks)}</p>
+      <Output output={result.output} />
+      <Checks checks={result.checks} />
     </div>
   )
 }
@@ -88,16 +132,7 @@ export function RecipePreflightSection({ approvals }: { approvals: LabApprovals 
   const [selected, setSelected] = useState('card-allowed')
   const scene = useMemo(() => describeScene(selected, approvals), [selected, approvals])
   return (
-    <section className={styles.panel} data-testid="render-recipe-section">
-      <div className={styles.panelHeader}>
-        <div>
-          <h2>2 · 固定配方预检与拒绝场景</h2>
-          <p className={styles.hint}>
-            浏览器按与 API 相同的固定配方约束示意预检；实际渲染由 API 预检与 CLI 在无网沙箱执行。所有场景
-            executed 恒为 false。
-          </p>
-        </div>
-      </div>
+    <section className={styles.workbench} aria-label="固定配方预检" data-testid="render-recipe-section">
       <ScenarioButtons selected={selected} onSelect={setSelected} />
       <ResultPanel scene={scene} />
     </section>

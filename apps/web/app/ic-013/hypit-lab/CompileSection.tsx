@@ -26,7 +26,7 @@ function problemText(state: CompileState): string {
 function statusText(state: CompileState): string {
   switch (state.status) {
     case 'idle':
-      return '选择样例并运行编译检查（浏览器端纯解析与校验，不调用真实服务）。'
+      return '等待编译检查'
     case 'loading':
       return '正在读取并校验合成项目文件…'
     case 'ready':
@@ -41,6 +41,7 @@ function StatusBanner({ state }: { state: CompileState }) {
   return (
     <div
       className={`${styles.statusBanner} ${styles[`status_${state.status}`] ?? ''}`}
+      role="status"
       data-testid="hypit-compile-status"
       data-state={state.status}
       data-code={statusCodeOf(state)}
@@ -178,7 +179,7 @@ function GateCard({ outcome }: { outcome: CompileOutcome }) {
   )
 }
 
-function OutcomeView({ state }: { state: CompileState }) {
+export function OutcomeView({ state }: { state: CompileState }) {
   const outcome = state.outcome
   if (outcome === undefined) {
     if (state.diagnostic === undefined) return null
@@ -217,19 +218,10 @@ export function CompileSection({
 }) {
   const selected = SCENARIOS.find((option) => option.id === scenario)
   return (
-    <section className={styles.panel} data-testid="hypit-compile-panel">
-      <div className={styles.panelHeader}>
-        <div>
-          <h2>3 · SVML / SVS / SVRun 编译、计划与构建门禁</h2>
-          <p className={styles.hint}>
-            从同源合成项目加载 SVML、SVS 与 SVRun，复算检查计数、6
-            个本机请求计划与重复轨道槽位门禁。随包原样例应失败且不发布残片。
-          </p>
-        </div>
-      </div>
+    <section className={styles.compilePanel} data-testid="hypit-compile-panel">
       <div className={styles.toolbar}>
         <label className={styles.inlineLabel}>
-          合成项目
+          合成项目 · SVML / SVS / SVRun
           <select
             className={styles.selectInput}
             data-testid="hypit-scenario"
@@ -255,7 +247,6 @@ export function CompileSection({
       </div>
       {selected !== undefined && <p className={styles.hint}>{selected.note}</p>}
       <StatusBanner state={state} />
-      <OutcomeView state={state} />
     </section>
   )
 }

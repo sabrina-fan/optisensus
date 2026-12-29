@@ -105,10 +105,10 @@ function RuleCards() {
 
 export function SandboxPolicySection() {
   return (
-    <section className={styles.panel} data-testid="render-sandbox-section">
+    <section id="sandbox" className={styles.panel} data-testid="render-sandbox-section">
       <div className={styles.panelHeader}>
         <div>
-          <h2>4 · 无网无凭据 Linux 沙箱策略与清理边界</h2>
+          <h2>无网无凭据 Linux 沙箱策略与清理边界</h2>
           <p className={styles.hint}>
             一次 Linux
             渲染沙箱：只读根文件系统、输入只读挂载、输出原子发布、进程组超时终止并清理；复用平台授权与通用媒体处理，不重造中台队列。

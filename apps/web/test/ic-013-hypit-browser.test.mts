@@ -275,6 +275,22 @@ async function verifyTwoTracks(page: Page, screenshotPath: string): Promise<void
   await page.getByTestId('hypit-preview-panel').screenshot({ path: screenshotPath })
 }
 
+async function verifyFrameOnResize(page: Page) {
+  const original = page.viewportSize()!
+  const frame = page.getByTestId('hypit-preview-frame')
+  const next = String(Number(await frame.inputValue()) + 1)
+  await frame.press('ArrowRight')
+  await waitAttr(page, 'hypit-preview', 'frame', next)
+  for (const width of [390, 820, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.equal(await frame.inputValue(), next)
+    assert.equal(await attr(page, 'hypit-preview', 'scenario'), 'two-tracks')
+    assert.equal(await attr(page, 'hypit-preview', 'frame'), next)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  }
+  await page.setViewportSize(original)
+}
+
 async function verifyLicense(page: Page, screenshotPath: string): Promise<void> {
   const license = await text(page, 'hypit-license')
   assert.match(license, /Hypit\.AI/u)
@@ -293,10 +309,16 @@ test('编译失败不发布、对照预览中文字体与导出清单下载', { 
   const { context, page, blocked } = await active.openPage()
   try {
     await waitAttr(page, 'hypit-lab', 'hydrated', 'true')
+    const primary = await page.getByTestId('hypit-compile-check').boundingBox()
+    assert.ok(
+      primary && primary.y >= 0 && primary.y < page.viewportSize()!.height * 0.4,
+      '首屏直接显示工作区',
+    )
     await verifyCompileFailure(page, active.screenshotPath('compile-preview-failure.png'))
     await verifyOneClipReady(page, active.screenshotPath('preview-one-clip.png'))
     await verifyExport(page, active.screenshotPath('export-manifest-preview.png'))
     await verifyTwoTracks(page, active.screenshotPath('preview-two-tracks.png'))
+    await verifyFrameOnResize(page)
     await verifyLicense(page, active.screenshotPath('license-and-boundaries.png'))
     assert.deepEqual(blocked, [])
   } finally {

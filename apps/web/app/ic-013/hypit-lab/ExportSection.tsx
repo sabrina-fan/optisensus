@@ -105,15 +105,9 @@ export function ExportSection({
   const ready = state.status === 'ready'
   const busy = exportState.status === 'loading'
   return (
-    <section className={styles.panel} data-testid="hypit-export-panel">
+    <section className={styles.exportPanel} data-testid="hypit-export-panel">
       <div className={styles.panelHeader}>
-        <div>
-          <h2>5 · 导出清单预览</h2>
-          <p className={styles.hint}>
-            浏览器计算合成项目源文件的字节数与 SHA-256 并下载清单预览 JSON；完整成片导出与许可声明由 API/CLI
-            引擎在 Linux 生成。
-          </p>
-        </div>
+        <h2>导出清单</h2>
         <button
           className={styles.primaryButton}
           type="button"
@@ -121,7 +115,7 @@ export function ExportSection({
           disabled={!ready || busy}
           onClick={onExport}
         >
-          计算摘要并下载清单预览
+          计算摘要并下载 JSON
         </button>
       </div>
       <ExportResultView exportState={exportState} />

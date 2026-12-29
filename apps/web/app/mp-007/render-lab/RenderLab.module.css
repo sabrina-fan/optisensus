@@ -1,336 +1,203 @@
 .lab {
-  composes: root from "../../lab-warm.module.css";
+  composes: root from '../../lab-warm.module.css';
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
-
-.header {
-  margin-bottom: 14px;
+.lab h1,
+.lab h2,
+.lab h3 {
+  line-height: 1.35;
+  margin: 0;
 }
-
-.eyebrow {
-  margin: 0 0 4px;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: var(--os-color-accent-soft-text);
+.heading h1 {
+  font-size: 1.625rem;
 }
-
-.title {
-  margin: 0 0 8px;
-  font-size: 25px;
-  line-height: 1.25;
+.heading span,
+.hint,
+.footer,
+.versionBar,
+.lab dt {
+  color: var(--os-color-text-muted);
 }
-
-.lede {
-  margin: 0 0 12px;
-  font-size: 14px;
-  color: var(--os-color-accent-soft-text);
-}
-
+.heading,
+.heading nav,
+.panelHeader,
+.sampleRow,
 .versionBar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  padding: 9px 12px;
-  font-size: 13px;
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-accent-soft);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 8px;
-}
-
-.panel {
-  margin-top: 14px;
-  padding: 16px;
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 10px;
-  box-shadow: 0 1px 2px rgba(18, 38, 63, 0.04);
-}
-
-.panelHeader {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.panel h2 {
-  margin: 0 0 4px;
-  font-size: 18px;
-}
-
-.panel h3 {
-  margin: 0 0 6px;
-  font-size: 14px;
-}
-
-.hint {
-  margin: 0 0 8px;
-  max-width: 900px;
-  font-size: 13px;
-  color: var(--os-color-accent-soft-text);
-}
-
-.monoSmall {
-  margin: 2px 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
-.cardGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.engineCard,
-.infoCard {
-  min-width: 0;
-  padding: 12px;
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 8px;
-}
-
-.engineAllowed {
-  border-left: 4px solid var(--os-color-success-border);
-}
-
-.engineBlocked {
-  border-left: 4px solid var(--os-color-danger-border);
-  background: var(--os-color-surface);
-}
-
-.blockedNote {
-  margin: 8px 0 0;
-  padding: 8px;
-  font-size: 12px;
-  color: var(--os-color-danger);
-  background: var(--os-color-danger-bg);
-  border: 1px solid var(--os-color-danger-border);
-  border-radius: 6px;
-}
-
-.kv {
-  display: grid;
-  gap: 3px;
-  margin: 6px 0 0;
-}
-
-.kv div {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: 8px;
-}
-
-.kv dt {
-  color: var(--os-color-accent-soft-text);
-}
-
-.kv dd {
-  min-width: 0;
-  margin: 0;
-}
-
-.kvWide {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-}
-
-.kvWide div {
-  display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
-  gap: 8px;
-}
-
-.kvWide dt {
-  color: var(--os-color-accent-soft-text);
-}
-
-.kvWide dd {
-  min-width: 0;
-  margin: 0;
-}
-
-.secondaryButton,
-.primaryButton,
-.scenarioButton,
-.scenarioActive {
-  padding: 7px 11px;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  border-radius: 7px;
-}
-
-.primaryButton {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
-}
-
-.secondaryButton,
-.scenarioButton {
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
-}
-
-.scenarioActive {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
-}
-
-.scenarioGrid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.sampleRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-bottom: 10px;
-}
-
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   align-items: center;
-  margin: 8px 0;
+  gap: 8px 18px;
+  flex-wrap: wrap;
 }
-
-.fieldLabel {
-  display: block;
-  margin-bottom: 4px;
-  font-size: 13px;
-  color: var(--os-color-accent-soft-text);
+.heading,
+.panelHeader {
+  justify-content: space-between;
 }
-
-.sourceArea {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-surface-muted);
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 6px;
-  resize: vertical;
+.heading nav a {
+  padding: 8px 0;
+  text-underline-offset: 4px;
 }
-
-.result {
-  margin-top: 8px;
-  padding: 10px;
-  font-size: 13px;
-  border: 1px solid var(--os-color-accent-soft);
-  border-radius: 8px;
-}
-
-.result p {
-  margin: 4px 0;
-}
-
-.resultOk {
-  background: var(--os-color-surface-muted);
-  border-color: var(--os-color-success-border);
-}
-
-.resultFail {
-  color: var(--os-color-danger);
-  background: var(--os-color-danger-bg);
-  border-color: var(--os-color-danger-border);
-}
-
-.twoColumns {
+.workbench {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 12px;
-  margin-top: 12px;
+  grid-template-columns: minmax(210px, 24%) minmax(0, 1fr);
+  gap: clamp(16px, 3vw, 48px);
+  margin-block: 24px;
 }
-
-.diagnosticList {
+.scenarioGrid {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+}
+.scenarioGrid button {
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+  line-height: 1.35;
+  font-size: 0.875rem;
+}
+.scenarioGrid .scenarioActive,
+.scenarioGrid .scenarioActive:hover {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  border-color: transparent;
+}
+.scenarioGrid .scenarioButton {
+  font-weight: 400;
+}
+.workbench .result {
+  border-inline-start: 1px solid var(--os-color-border);
+  padding: 6px 0 6px clamp(18px, 3vw, 48px);
+}
+.workbench h2 {
+  font-size: 1.375rem;
+}
+.resultOk strong,
+.engineAllowed h3 {
+  color: var(--os-color-success);
+}
+.resultFail strong,
+.engineBlocked h3,
+.blockedNote {
+  color: var(--os-color-danger);
+}
+.output {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 30px;
+  margin: 22px 0;
+}
+.output dd {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.result p,
+.hint {
   margin: 6px 0;
+}
+.hint {
+  max-width: 72ch;
+}
+.result summary {
+  cursor: pointer;
+  color: var(--os-color-accent);
+  padding-block: 8px;
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
   padding: 0;
   list-style: none;
 }
-
-.diagnosticList li {
+.checks,
+.monoSmall {
+  font: 0.8125rem/1.55 var(--os-font-mono);
+}
+.panel,
+.versionBar {
+  border-top: 1px solid var(--os-color-border);
+  padding-top: 20px;
+  margin-top: 26px;
+  scroll-margin-top: 8px;
+}
+.panel h2 {
+  font-size: 1.125rem;
+}
+.panel h3 {
+  font-size: 1rem;
+}
+.cardGrid,
+.twoColumns {
   display: grid;
-  gap: 2px;
-  padding: 6px 0;
-  border-top: 1px solid var(--os-color-accent-soft);
+  gap: 26px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  margin-top: 22px;
 }
-
-.footer {
-  margin-top: 18px;
-  font-size: 12px;
-  color: var(--os-color-accent-soft-text);
+.infoCard,
+.engineCard {
+  min-width: 0;
 }
-
-/* Shared warm lab primitives */
-.header { composes: header from "../../lab-warm.module.css"; }
-.eyebrow { composes: eyebrow from "../../lab-warm.module.css"; }
-.title { composes: title from "../../lab-warm.module.css"; }
-.lede { composes: lede from "../../lab-warm.module.css"; }
-.panel { composes: surface panelPad from "../../lab-warm.module.css"; }
-.infoCard { composes: surface from "../../lab-warm.module.css"; }
-.footer { composes: footer from "../../lab-warm.module.css"; }
-.hint { composes: hint from "../../lab-warm.module.css"; }
-.sampleRow { composes: muted from "../../lab-warm.module.css"; }
-.versionBar { composes: versionBar from "../../lab-warm.module.css"; }
-.primaryButton { composes: primaryButton from "../../lab-warm.module.css"; }
-.secondaryButton { composes: secondaryButton from "../../lab-warm.module.css"; }
-.resultOk { composes: ok from "../../lab-warm.module.css"; }
-.engineAllowed { composes: ok from "../../lab-warm.module.css"; }
-.resultFail { composes: fail from "../../lab-warm.module.css"; }
-.engineBlocked { composes: fail from "../../lab-warm.module.css"; }
-.blockedNote { composes: fail from "../../lab-warm.module.css"; }
-
-/* Lab theme deltas */
-.lab .scenarioActive {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-accent);
-  border-color: var(--os-color-accent);
+.kv div,
+.kvWide div {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  gap: 10px;
+  margin-block: 6px;
 }
-.lab .scenarioActive:hover {
-  background: var(--os-color-accent-hover);
-  border-color: var(--os-color-accent-hover);
+.kvWide div {
+  grid-template-columns: minmax(100px, 20%) minmax(0, 1fr);
+}
+.lab dd {
+  margin: 0;
+}
+.fieldLabel {
+  display: block;
+  margin: 12px 0 6px;
+}
+.sourceArea {
+  display: block;
+  width: 100%;
+  font: 0.875rem/1.6 var(--os-font-mono);
+  resize: vertical;
+}
+.toolbar,
+.sampleRow {
+  margin-block: 12px;
+}
+.primaryButton {
+  composes: primaryButton from '../../lab-warm.module.css';
+}
+.secondaryButton {
+  composes: secondaryButton from '../../lab-warm.module.css';
+}
+.diagnosticList {
+  padding-left: 18px;
+}
+.diagnosticList li {
+  margin-bottom: 8px;
 }
 @media (max-width: 720px) {
-.lab .twoColumns {
-    grid-template-columns: minmax(0, 1fr) !important;
-}
-.lab .twoColumns > * {
-    min-width: 0;
-}
-}
-
-.lab .engineCard {
-  background: var(--os-color-surface-raised);
-  border-color: var(--os-color-border);
-}
-.lab .scenarioButton {
-  color: var(--os-color-text);
-  background: var(--os-color-surface-raised);
-  border-color: var(--os-color-border);
-}
-.lab .scenarioActive {
-  color: var(--os-color-on-accent);
-  background: var(--os-color-accent);
-  border-color: var(--os-color-accent);
-}
-.lab .sourceArea {
-  color: var(--os-color-text);
-  background: var(--os-color-surface-muted);
-  border-color: var(--os-color-border);
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 10px;
+  }
+  .scenarioGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scenarioGrid button {
+    font-size: 0.8125rem;
+    padding: 6px 8px;
+  }
+  .workbench .result {
+    border-inline-start: 0;
+    border-top: 1px solid var(--os-color-border);
+    padding: 16px 0 0;
+  }
+  .output {
+    gap: 10px 20px;
+    margin: 12px 0;
+  }
+  .heading {
+    gap: 0;
+  }
 }

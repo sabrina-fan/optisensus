@@ -129,19 +129,15 @@ function PreviewControls({
         />
         <span className={styles.monoSmall}>{frame}</span>
       </label>
-      <p className={styles.hint}>
-        中文字体栈：{CHINESE_FONT_STACK}。此画面为浏览器内合成预览（CSS + 合成 PNG 卡片）；实际 Linux Chromium
-        截帧与 FFmpeg H.264/AAC 成片由 API/CLI 引擎生成，并在干净 Linux 容器中验证。
-      </p>
+      <details>
+        <summary>中文字体与渲染</summary>中文字体栈 {CHINESE_FONT_STACK}。浏览器仅预览合成图，正式截帧与成片由
+        Linux 引擎生成。
+      </details>
     </div>
   )
 }
 
 function BlockedPreview({ state }: { state: CompileState }) {
-  let message = '选择场景并运行编译检查后显示合成预览。'
-  if (state.status === 'loading') message = '正在校验项目，暂不发布预览。'
-  const diagnostic = state.diagnostic
-  if (diagnostic !== undefined) message = `${diagnostic.code} · ${diagnostic.message}；未发布预览或残片。`
   return (
     <div
       className={styles.previewBlocked}
@@ -149,8 +145,11 @@ function BlockedPreview({ state }: { state: CompileState }) {
       data-published="false"
       data-state={state.status}
     >
-      <strong>预览未发布</strong>
-      <p>{message}</p>
+      {state.status === 'idle'
+        ? '编译通过后显示合成预览'
+        : state.status === 'loading'
+          ? '正在校验项目…'
+          : '预览未发布'}
     </div>
   )
 }
@@ -167,15 +166,7 @@ export function PreviewSection({
   const outcome = state.outcome
   const ready = state.status === 'ready' && outcome !== undefined && outcome.gate.ok
   return (
-    <section className={styles.panel} data-testid="hypit-preview-panel">
-      <div className={styles.panelHeader}>
-        <div>
-          <h2>4 · 中文字体合成预览</h2>
-          <p className={styles.hint}>
-            仅当编译与槽位校验通过后才显示预览；样例失败或越界时不渲染、不导出，避免发布残片。
-          </p>
-        </div>
-      </div>
+    <section className={styles.previewPanel} aria-label="中文合成预览" data-testid="hypit-preview-panel">
       {ready ? (
         <div className={styles.previewLayout}>
           <PreviewStage outcome={outcome} frame={frame} />
