@@ -3,6 +3,7 @@ import { BundleDraft } from './BundleDraft.tsx'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { bundleClient, type BundleSummary, type BundleResource } from '../../../lib/bundles.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
+import { UE_BUNDLE_MODEL_FILE, ueBundleModelOf } from '../../../lib/ue-bundle-model.ts'
 import type { CanvasProjectOption } from './canvas-archive-model.ts'
 import { boardFile } from './bundle-archive.ts'
 import styles from './CanvasArchive.module.css'
@@ -27,6 +28,7 @@ const groups = new Map([
   ['ic-hypit', 'Hypit'],
   ['ic-showcase', '展示'],
   ['ic-director', '导演台'],
+  ['ic-model', '模型'],
   ['ic-lesson', '教程'],
   ['ic-guide', '指南'],
   ['ic-directory', '内置资源索引'],
@@ -37,9 +39,11 @@ function labelText(value: unknown) {
 
 function Materials({ row, workspace }: { row: BundleResource; workspace: string }) {
   const labels = asRecord(row.payload.labels)
+  const media = row.media.filter((m) => !m.contentType.startsWith('model/'))
+  if (!media.length) return null
   return (
     <div className={shelf.materials}>
-      {row.media.map((m) => {
+      {media.map((m) => {
         const url = bundleClient(workspace, 'ic').mediaURL(row.id, m.key)
         const label = labelText(labels?.[m.key]) || m.key
         return (
@@ -59,12 +63,77 @@ function Materials({ row, workspace }: { row: BundleResource; workspace: string 
   )
 }
 
+function ModelDetails({ row, workspace }: { row: BundleResource; workspace: string }) {
+  const model = ueBundleModelOf(row)
+  if (!model) return <p role="alert">模型名称、摘要或许可信息与内部登记不一致，已阻止下载。</p>
+  const href = bundleClient(workspace, 'ic').mediaURL(row.id, 'model')
+  return (
+    <section aria-label="共享模型信息">
+      <p>
+        <a href={href} download={UE_BUNDLE_MODEL_FILE}>
+          下载受控原件
+        </a>
+      </p>
+      <p>
+        <b>作者</b> {model.author}
+      </p>
+      <p>
+        <b>来源</b>{' '}
+        <a href={model.source} target="_blank" rel="noopener noreferrer">
+          Sketchfab
+        </a>{' '}
+        · {model.source}
+      </p>
+      <p>
+        <b>许可</b>{' '}
+        <a href={model.licenseUrl} target="_blank" rel="noopener noreferrer">
+          {model.license}
+        </a>{' '}
+        · {model.licenseUrl}
+      </p>
+      <p>
+        <b>内部授权</b> {model.usage}
+      </p>
+      <p>
+        <b>文件</b> GLB · {model.bytes} 字节
+      </p>
+      <p>
+        <b>SHA-256</b> <code>{model.sha256}</code>
+      </p>
+      <p>请在登录后的可编辑画布中进入三维导演台，将该模型添加到工程。</p>
+    </section>
+  )
+}
+
+function ProjectSummary({ value, mediaCount }: { value: unknown; mediaCount: number }) {
+  const project = asRecord(value)
+  if (!project || !Array.isArray(project.nodes) || !Array.isArray(project.connections)) return null
+  return (
+    <>
+      <p>
+        {project.nodes.length} 个节点 · {project.connections.length} 条连线 · {mediaCount} 份媒体
+      </p>
+      <details>
+        <summary>节点与提示词</summary>
+        {project.nodes.map((v: unknown, i: number) => {
+          const node = asRecord(v)
+          const meta = asRecord(node?.metadata)
+          return (
+            <p key={i}>
+              <b>{labelText(node?.title)}</b> {labelText(meta?.content) || labelText(meta?.prompt)}
+            </p>
+          )
+        })}
+      </details>
+    </>
+  )
+}
+
 function Content({
   row,
   workspace,
   director,
 }: Pick<Options, 'workspace' | 'director'> & { row: BundleResource }) {
-  const project = asRecord(row.payload.project)
   const docs = asRecord(row.payload.documents)
   return (
     <>
@@ -73,27 +142,10 @@ function Content({
         {row.source === 'tutorial' ? '补充教程' : '无限画布'} · v{row.version} · 只读
         {row.payload.timeSource === 'copy' ? ' · 原件无日期，复制时记录副本时间' : ''}
       </small>
-      {project && Array.isArray(project.nodes) && Array.isArray(project.connections) && (
-        <>
-          <p>
-            {project.nodes.length} 个节点 · {project.connections.length} 条连线 · {row.media.length} 份媒体
-          </p>
-          <details>
-            <summary>节点与提示词</summary>
-            {project.nodes.map((v: unknown, i: number) => {
-              const node = asRecord(v)
-              const meta = asRecord(node?.metadata)
-              return (
-                <p key={i}>
-                  <b>{labelText(node?.title)}</b> {labelText(meta?.content) || labelText(meta?.prompt)}
-                </p>
-              )
-            })}
-          </details>
-        </>
-      )}
+      <ProjectSummary value={row.payload.project} mediaCount={row.media.length} />
       {typeof row.payload.referenceStatus === 'string' && <p>{row.payload.referenceStatus}</p>}
       {row.kind === 'ic-director' && director}
+      {row.kind === 'ic-model' && <ModelDetails row={row} workspace={workspace} />}
       {row.kind === 'ic-directory' && <p>内部检索，仅列元数据。未载入模板代码、音效或字体文件。</p>}
       {docs &&
         Object.entries(docs).map(([title, content]) => (

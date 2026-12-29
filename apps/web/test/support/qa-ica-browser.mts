@@ -30,6 +30,7 @@ export async function withAssistant(
   page: Page,
   run: (h: Harness, origin: string) => Promise<void>,
   env: Record<string, string> = {},
+  webEnv: Record<string, string> = {},
 ) {
   const h = await startRemakePlanHarness()
   let web: Awaited<ReturnType<typeof startOnPort>> | undefined
@@ -44,6 +45,7 @@ export async function withAssistant(
       cwd: process.cwd(),
       env: (p) => ({
         ...process.env,
+        ...webEnv,
         NODE_ENV: 'production',
         NEXT_TELEMETRY_DISABLED: '1',
         OPTISENSUS_WEB_PORT: String(p),

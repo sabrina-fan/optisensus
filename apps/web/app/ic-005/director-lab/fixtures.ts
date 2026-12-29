@@ -1,5 +1,6 @@
 import { defaultRig } from './ue-controls.ts'
 import type { AssetKind } from './model.ts'
+import { UE_BUNDLE_MODEL } from '../../../lib/ue-bundle-model.ts'
 
 export type FixtureModel = {
   key: string
@@ -17,9 +18,9 @@ export const UE_ACTOR: FixtureModel = {
   kind: 'character',
   label: 'UE 人偶',
   path: defaultRig,
-  mimeType: 'model/gltf-binary',
-  bytes: 750464,
-  sha256: '5622c6150467fb96ff70d30eb3393286131c8523feaa3b78f80515d499cb1a14',
+  mimeType: UE_BUNDLE_MODEL.mimeType,
+  bytes: UE_BUNDLE_MODEL.bytes,
+  sha256: UE_BUNDLE_MODEL.sha256,
   color: '#4f8ef7',
 }
 

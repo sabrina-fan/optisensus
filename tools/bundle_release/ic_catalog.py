@@ -16,6 +16,24 @@ from .prepare import Item, Media
 
 Index = dict[Name, Member]
 
+UE_MODEL_PATH = "InfiniteCanvas/web/public/director/models/ue-mannequin-retopology.glb"
+UE_MODEL_KEY = "ue-mannequin-retopology"
+UE_MODEL_BYTES = 750464
+UE_MODEL_SHA256 = "5622c6150467fb96ff70d30eb3393286131c8523feaa3b78f80515d499cb1a14"
+UE_MODEL_META = {
+    "key": UE_MODEL_KEY,
+    "title": "UE 人偶（重拓扑）",
+    "author": "William Luque",
+    "source": "https://sketchfab.com/3d-models/ue-mannequin-retopology-5394d9f894374a2ab7c57a21929ce4c2",
+    "license": "Sketchfab Standard License",
+    "licenseUrl": "https://sketchfab.com/licenses",
+    "usage": "仅限经授权的公司内部导演台使用。模型由受控服务提供，禁止独立分发。",
+    "mimeType": "model/gltf-binary",
+    "bytes": UE_MODEL_BYTES,
+    "sha256": UE_MODEL_SHA256,
+    "version": 1,
+}
+
 
 def showcases(index: Index) -> Iterator[Item]:
     public = "InfiniteCanvas/web/public/"
@@ -81,6 +99,42 @@ def dependency(bundle: Bundle, m: Member, path: Path, flags: set[str]) -> str | 
     return reason
 
 
+def director_model(bundle: Bundle, m: Member) -> Item:
+    if bundle.source == "ic" and m.name == (UE_MODEL_PATH,) and m.category in {"shared", "review"}:
+        if m.size == UE_MODEL_BYTES and m.sha256 == UE_MODEL_SHA256:
+            return Item(
+                UE_MODEL_KEY,
+                "ic-model",
+                "UE 人偶（重拓扑）",
+                {"labels": {"model": "UE 人偶（重拓扑）"}, "model": UE_MODEL_META},
+                (m,),
+                media=(Media("model", m, "model/gltf-binary"),),
+                reviewed=(m.id,),
+            )
+        return Item(
+            m.id,
+            "ic-license",
+            "导演台人体模型",
+            {},
+            (m,),
+            visibility="hold",
+            reason="model_integrity",
+        )
+    return Item(
+        m.id, "ic-license", "导演台人体模型", {}, (m,), visibility="hold", reason="standalone_license"
+    )
+
+
+def inventory_reason(bundle: Bundle, m: Member, outer: str, flags: set[str]) -> str | None:
+    if "static_only" in flags:
+        return "static_only"
+    if flags & {"director_showcase", "hypit_showcase", "popost_showcase"}:
+        return "display_support"
+    if len(m.name) > 1 or bundle.source == "tutorial" or outer.startswith("InfiniteCanvas/视频工程与画布/"):
+        return "unreferenced"
+    return None
+
+
 def remaining(bundle: Bundle, rows: list[Item]) -> Iterator[Item]:
     used = {m.id for row in rows for m in (*row.sources, *(media.member for media in row.media))}
     for m in bundle.members:
@@ -96,20 +150,9 @@ def remaining(bundle: Bundle, rows: list[Item]) -> Iterator[Item]:
             yield Item(m.id, "ic-inventory", "未发布", {}, (m,), visibility="excluded", reason=reason)
             continue
         if path.suffix == ".glb" and "director_showcase" in flags:
-            yield Item(
-                m.id, "ic-license", "导演台人体模型", {}, (m,), visibility="hold", reason="standalone_license"
-            )
+            yield director_model(bundle, m)
             continue
-        elif "static_only" in flags:
-            reason = "static_only"
-        elif flags & {"director_showcase", "hypit_showcase", "popost_showcase"}:
-            reason = "display_support"
-        elif (
-            len(m.name) > 1
-            or bundle.source == "tutorial"
-            or outer.startswith("InfiniteCanvas/视频工程与画布/")
-        ):
-            reason = "unreferenced"
+        reason = inventory_reason(bundle, m, outer, flags)
         if reason:
             yield Item(m.id, "ic-inventory", "未发布", {}, (m,), visibility="excluded", reason=reason)
 

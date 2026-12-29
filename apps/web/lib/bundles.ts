@@ -67,6 +67,15 @@ function errorText(status: number) {
   if (status === 409) return '资料已更新，请重新打开后再操作。'
   return '暂时无法读取资料，请刷新列表核对。'
 }
+export class BundleClientError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'BundleClientError'
+  }
+}
 async function send(path: string, body?: object) {
   const res = await fetch(path, {
     cache: 'no-store',
@@ -77,7 +86,7 @@ async function send(path: string, body?: object) {
       ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
       : {}),
   })
-  if (!res.ok) throw new Error(errorText(res.status))
+  if (!res.ok) throw new BundleClientError(res.status, errorText(res.status))
   return (await readJsonRecord(res)) ?? invalid()
 }
 export function bundleClient(workspaceId: string, workbench: WorkbenchKind) {
