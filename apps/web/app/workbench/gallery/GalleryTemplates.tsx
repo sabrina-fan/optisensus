@@ -13,7 +13,7 @@ import {
 } from '../../../lib/gallery-model.ts'
 import { useSelection } from '../../../lib/gallery-selection.ts'
 
-function TemplateCard({ template }: { template: GalleryTemplateView }) {
+export function TemplateCard({ template }: { template: GalleryTemplateView }) {
   return (
     <li
       className="gallery-template-card"

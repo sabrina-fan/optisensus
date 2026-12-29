@@ -60,7 +60,11 @@ function projectReply(url: string) {
   return { status: 404, body: '{}' }
 }
 
-async function withGallery(page: Page, run: (base: string) => Promise<void>) {
+async function withGallery(
+  page: Page,
+  run: (base: string) => Promise<void>,
+  beforeOpen?: () => Promise<void>,
+) {
   await withUpstream(reply, async (api) => {
     const web = await startOnFreePort({
       args: [webEntry],
@@ -87,6 +91,7 @@ async function withGallery(page: Page, run: (base: string) => Promise<void>) {
       await page.goto(origin + '/workbench/cy/projects/prj-1/reference-proposals?workspaceId=ws')
       const section = page.getByTestId('style-gallery-section')
       await expect(section).toBeVisible()
+      await beforeOpen?.()
       if (!(await section.evaluate((element) => element.hasAttribute('open')))) {
         await section.locator(':scope > summary').click()
       }
@@ -253,4 +258,43 @@ test('CY-009 乙成片加载失败不沿用甲来源，甲创建晚到不解除�
     await expect(field('task')).toHaveCount(1)
     await expect(field('task-create')).toBeEnabled()
   })
+})
+
+test('CY-009 · 管理区按需读取，查找和切换视图保留草稿且不发请求', async ({ page }) => {
+  const calls: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/gallery/'))
+      calls.push(r.method() + ' ' + new URL(r.url()).pathname.split('/').pop())
+  })
+  await withGallery(
+    page,
+    async () => {
+      const expected = ['GET entries', 'GET history-clips', 'GET tasks', 'GET templates']
+      expect([...calls].sort()).toEqual(expected)
+      const draft = page.getByTestId('gallery-template-name')
+      await draft.fill('未保存名称')
+      const query = page.getByTestId('gallery-search-input')
+      await query.fill('无匹配')
+      await expect(page.getByTestId('gallery-entries-empty')).toBeVisible()
+      await query.fill('opus-001')
+      const entry = page.getByTestId('gallery-entry')
+      await expect(entry.getByTestId('gallery-entry-auth')).toBeVisible()
+      await expect(entry.locator('code')).toHaveCount(0)
+      await entry.locator('summary').press('Enter')
+      await expect(entry.locator('code')).toHaveText('OPUS-001')
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+      await entry.getByRole('button', { name: '复制条目编号' }).press('Enter')
+      await expect(entry.getByRole('status')).toHaveText('已复制')
+      await page.getByRole('button', { name: '网格视图' }).press('Space')
+      await page.setViewportSize({ width: 390, height: 844 })
+      await expect(page.getByRole('button', { name: '列表视图' })).toBeFocused()
+      await expect(entry.locator('code')).toBeVisible()
+      await expect(draft).toHaveValue('未保存名称')
+      expect([...calls].sort()).toEqual(expected)
+    },
+    async () => {
+      await page.waitForLoadState('load')
+      expect(calls).toEqual([])
+    },
+  )
 })

@@ -136,7 +136,6 @@
 }
 .management :global(.gallery-section),
 .management :global(.gallery-template-card),
-.management :global(.gallery-entry),
 .management :global(.gallery-clip-card),
 .management :global(.gallery-task-row),
 .management :global(.gallery-task-detail) {
@@ -189,4 +188,23 @@
   .browser fieldset button {
     min-height: 44px;
   }
+}
+
+.source {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.source > p {
+  margin: 0;
+}
+.source[data-reference-allowed='true'] :global(.gallery-entry-state) {
+  color: var(--os-color-accent);
+}
+.source :global(.gallery-media-chip) {
+  white-space: normal;
+  padding: 0;
+  background: transparent;
+  border: none;
 }
