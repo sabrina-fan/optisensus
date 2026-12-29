@@ -19,7 +19,6 @@ import styles from './frame-studio.module.css'
 import type { FrameProofState, SourceSelection } from './frame-studio-workspace-model.ts'
 
 export type PlayerPanelProps = FrameControls & {
-  children?: React.ReactNode
   canWrite: boolean
   selectedSource: SourceSelection | null
   base: string
@@ -78,7 +77,7 @@ function PlayerVideoBox({ selectedSource, base, videoRef }: VideoBoxProps) {
   )
 }
 
-function VideoInfo({ selectedSource, sourceKindLabel, videoError }: PlayerPanelProps) {
+export function VideoInfo({ selectedSource, sourceKindLabel, videoError }: PlayerPanelProps) {
   return (
     <>
       <p className={styles.mono} data-testid="studio-player-source">
@@ -146,7 +145,7 @@ function PositionDetails(props: LocateControlsProps) {
   )
 }
 
-function LocateControls(props: LocateControlsProps) {
+export function LocateControls(props: LocateControlsProps) {
   const { probe, display, pointInput, onPointInput, onLocate, busy, mappingError, proof } = props
   const disabled = !pointInput || busy || probe === null || !display || mappingError.length > 0
   return (
@@ -274,9 +273,11 @@ function ScreenshotSpec({ display }: { display: StudioDisplay }) {
   )
 }
 
-export function PlayerPanel(props: PlayerPanelProps) {
+export function PlayerPanel(
+  props: PlayerPanelProps & { expanded: boolean; setExpanded: (next: boolean) => void },
+) {
   return (
-    <section className={styles.panel} data-testid="studio-player-panel">
+    <section className={styles.preview}>
       <div className={styles.panelHead}>
         <div>
           <h2>逐帧预览</h2>
@@ -285,27 +286,18 @@ export function PlayerPanel(props: PlayerPanelProps) {
           </p>
         </div>
       </div>
-      <div className={styles.playerGrid}>
-        <div className={styles.videoBox}>
-          <FrameViewport
-            key={props.selectedSource?.versionId}
-            probe={props.probe}
-            mapping={props.mapping}
-            busy={props.busy}
-            observation={props.observation}
-            onFrame={props.onFrame}
-          >
-            <PlayerVideoBox
-              selectedSource={props.selectedSource}
-              base={props.base}
-              videoRef={props.videoRef}
-            />
-          </FrameViewport>
-          <VideoInfo {...props} />
-        </div>
-        <LocateControls {...props} />
-        {props.children}
-      </div>
+      <FrameViewport
+        key={props.selectedSource?.versionId}
+        expanded={props.expanded}
+        setExpanded={props.setExpanded}
+        probe={props.probe}
+        mapping={props.mapping}
+        busy={props.busy}
+        observation={props.observation}
+        onFrame={props.onFrame}
+      >
+        <PlayerVideoBox selectedSource={props.selectedSource} base={props.base} videoRef={props.videoRef} />
+      </FrameViewport>
     </section>
   )
 }

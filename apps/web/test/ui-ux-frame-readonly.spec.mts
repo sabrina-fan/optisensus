@@ -4,7 +4,7 @@ import {
   waitForJobSucceeded,
 } from './support/frame-studio-web-flow-checks.mts'
 import { startFrameWebServices } from './support/frame-jobs-web-services.mts'
-import { openFrameJobs, watchFrameJobs } from './support/frame-jobs-web-fixtures.mts'
+import { openAfterHistory, watchFrameJobs } from './support/frame-jobs-web-fixtures.mts'
 import { clickReconcile, expectJobStatus, readJobIdentity } from './support/frame-jobs-web-common.mts'
 import { assertSucceededOutput } from './support/frame-jobs-web-submit-checks.mts'
 
@@ -24,6 +24,7 @@ async function screenshots(page: Page, info: TestInfo, mode: string) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
       await page.setViewportSize({ width, height: 900 })
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       await page.screenshot({ path: info.outputPath(mode + theme + width + '.png'), fullPage: true })
       expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     }
@@ -51,6 +52,9 @@ test('CY 只读先看取帧记录，按编号找回、返回和撤权不产生�
     await page.goto(path)
     await expect(by('frame-jobs-page')).toHaveAttribute('data-can-write', 'false')
     await expect(by('frame-history-empty')).toBeVisible()
+    await expect(
+      page.getByRole('region', { name: '取帧记录与恢复' }).getByTestId('frame-recover-input'),
+    ).toBeVisible({ timeout: 1000 })
     await screenshots(page, info, 'history')
     await expect.soft(by('frame-composer')).toHaveCount(0, { timeout: 500 })
     await expect.soft(by('frame-event-panel')).toHaveCount(0, { timeout: 500 })
@@ -90,7 +94,7 @@ test('CY 取帧结果在任务编号与附图操作之前，参数可用键盘�
     const project = await s.createProject(
       '高原日出与沿海长镜头对照 4K 25fps ProjectVersion0123456789'.repeat(2),
     )
-    await openFrameJobs(page, s, project.id)
+    await openAfterHistory(page, s, project.id)
     const watch = watchFrameJobs(page)
     const by = (id: string) => page.getByTestId(id)
     await expect(by('frame-attach-submit')).toBeEnabled()
@@ -149,9 +153,10 @@ test('CY 编辑取帧在预览旁确认附图、键盘提交与查看结果', as
     const submit = by('studio-submit')
     await attach.press('Enter')
     await expect(submit).toBeEnabled()
-    await screenshots(page, info, 'attached')
+    await checkTimeline(page, info)
     for (const width of [390, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 })
+      await checkPanelOrder(page, width)
       await attach.scrollIntoViewIfNeeded()
       const y = async (id: string) => by(id).evaluate((e) => e.getBoundingClientRect().top)
       expect.soft(await y('studio-submit')).toBeLessThan(await y('studio-attachments-panel'))
@@ -182,3 +187,43 @@ test('CY 编辑取帧在预览旁确认附图、键盘提交与查看结果', as
     await s.close()
   }
 })
+
+async function checkTimeline(page: Page, info: TestInfo) {
+  const player = page.getByRole('region', { name: '播放器', exact: true }).getByTestId('studio-player')
+  await expect(player).toBeVisible({ timeout: 1000 })
+  const timeline = page.getByRole('region', { name: '时间线', exact: true })
+  const slider = timeline.getByRole('slider', { name: '取帧时间轴' })
+  await expect(timeline.getByTestId('studio-point-seconds')).toBeVisible()
+  await slider.focus()
+  const node = await player.elementHandle()
+  const time = await player.evaluate((v: HTMLVideoElement) => v.currentTime)
+  const requests: string[] = []
+  const record = (r: import('@playwright/test').Request) => {
+    if (r.url().includes('/api/')) requests.push(r.method() + ' ' + new URL(r.url()).pathname)
+  }
+  page.on('request', record)
+  await screenshots(page, info, 'attached')
+  await expect(slider).toBeFocused()
+  expect(await node!.evaluate((el) => el.isConnected)).toBe(true)
+  expect(await player.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(time, 4)
+  page.off('request', record)
+  expect(requests).toEqual([])
+}
+
+async function checkPanelOrder(page: Page, width: number) {
+  const bounds = async (id: string) =>
+    page.getByTestId('studio-' + id).evaluate((el) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect()
+      return { left, right, top, bottom }
+    })
+  const source = await bounds('source-panel')
+  const player = await bounds('player')
+  const job = await bounds('job-panel')
+  if (width === 1440) {
+    expect(source.left).toBeGreaterThanOrEqual(player.right)
+    expect(job.top).toBeGreaterThanOrEqual(source.bottom)
+  } else {
+    expect(player.top).toBeGreaterThanOrEqual(source.bottom)
+    expect(job.top).toBeGreaterThanOrEqual((await bounds('attachments-panel')).bottom)
+  }
+}

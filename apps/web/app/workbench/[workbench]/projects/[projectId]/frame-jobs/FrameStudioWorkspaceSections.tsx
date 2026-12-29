@@ -12,7 +12,7 @@ import type { StudioNoticeState } from './frame-studio-workspace-state.ts'
 import { AttachmentsPanel } from './FrameStudioAttachmentsPanel.tsx'
 import { HistoryPanel } from './FrameStudioHistoryPanel.tsx'
 import { JobDetailPanel } from './FrameStudioJobDetailPanel.tsx'
-import { PlayerPanel } from './FrameStudioPlayerPanel.tsx'
+import type { PlayerPanelProps } from './FrameStudioPlayerPanel.tsx'
 import { SourcePanel } from './FrameStudioSourcePanel.tsx'
 import { SubmitPanel } from './FrameStudioSubmitPanel.tsx'
 
@@ -77,45 +77,49 @@ export function StudioSourceSection(view: StudioWorkspaceView) {
   )
 }
 
-function StudioPlayerSection({ view }: { view: StudioWorkspaceView }) {
+export function studioPlayerProps(view: StudioWorkspaceView): PlayerPanelProps {
   const { parts, derived, core, flow } = view
+  return {
+    canWrite: view.canWrite,
+    selectedSource: derived.currentSource,
+    base: view.base,
+    videoRef: parts.player.videoRef,
+    sourceKindLabel: derived.sourceKindLabel,
+    readiness: parts.source.readiness,
+    probe: derived.probe,
+    display: derived.display,
+    pointInput: parts.player.pointInput,
+    onPointInput: core.locateActions.handlePointInput,
+    onLocate: flow.handlers.locate,
+    onFrame: core.locateActions.locateFrame,
+    busy: derived.busy,
+    mapping: parts.player.mapping,
+    point: parts.player.point,
+    mappingError: parts.player.mappingError,
+    proof: parts.player.proof,
+    observation: parts.player.observation,
+    callbackSupported: parts.player.callbackSupported,
+    videoError: parts.player.videoError,
+    onAttachCurrent: flow.handlers.attachCurrent,
+    attachDisabledReason: derived.attachDisabledReason,
+  }
+}
+
+export function StudioSubmission({ view }: { view: StudioWorkspaceView }) {
+  const { parts, derived, flow } = view
   return (
-    <PlayerPanel
-      canWrite={view.canWrite}
-      selectedSource={derived.currentSource}
-      base={view.base}
-      videoRef={parts.player.videoRef}
-      sourceKindLabel={derived.sourceKindLabel}
-      readiness={parts.source.readiness}
-      probe={derived.probe}
-      display={derived.display}
-      pointInput={parts.player.pointInput}
-      onPointInput={core.locateActions.handlePointInput}
-      onLocate={flow.handlers.locate}
-      onFrame={core.locateActions.locateFrame}
-      busy={derived.busy}
-      mapping={parts.player.mapping}
-      point={parts.player.point}
-      mappingError={parts.player.mappingError}
-      proof={parts.player.proof}
-      observation={parts.player.observation}
-      callbackSupported={parts.player.callbackSupported}
-      videoError={parts.player.videoError}
-      onAttachCurrent={flow.handlers.attachCurrent}
-      attachDisabledReason={derived.attachDisabledReason}
-    >
-      {view.canWrite && (
-        <SubmitPanel
-          attachments={parts.attachments.attachmentState.items}
-          previewUrls={parts.attachments.attachmentPreviews}
-          hasJob={Boolean(parts.jobs.activeJob)}
-          submitBusy={parts.jobs.submitBusy}
-          submitDisabledReason={derived.submitDisabledReason}
-          attachmentValidation={derived.attachmentValidation}
-          onSubmit={flow.handlers.submit}
-        />
-      )}
-    </PlayerPanel>
+    <>
+      <SubmitPanel
+        attachments={parts.attachments.attachmentState.items}
+        previewUrls={parts.attachments.attachmentPreviews}
+        hasJob={Boolean(parts.jobs.activeJob)}
+        submitBusy={parts.jobs.submitBusy}
+        submitDisabledReason={derived.submitDisabledReason}
+        attachmentValidation={derived.attachmentValidation}
+        onSubmit={flow.handlers.submit}
+      />
+      <StudioAttachmentSection view={view} />
+    </>
   )
 }
 
@@ -141,15 +145,6 @@ function StudioAttachmentSection({ view }: { view: StudioWorkspaceView }) {
         </p>
       ) : null}
     </>
-  )
-}
-
-export function StudioEditorColumn({ view }: { view: StudioWorkspaceView }) {
-  return (
-    <div className={styles.mainColumn}>
-      <StudioPlayerSection view={view} />
-      {view.canWrite && <StudioAttachmentSection view={view} />}
-    </div>
   )
 }
 

@@ -1,15 +1,6 @@
 .page {
   margin-top: 22px;
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
-  gap: 18px;
-  align-items: start;
+  --workspace-rail: 60%;
   min-width: 0;
 }
 
@@ -523,12 +514,6 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 920px) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .panelHead,
 .jobHead,
 .subHead {
@@ -561,11 +546,6 @@
 }
 .historyItem:hover {
   border-color: var(--os-color-accent);
-}
-@media (min-width: 921px) {
-  .grid {
-    grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
-  }
 }
 .parameters summary {
   cursor: pointer;
