@@ -124,8 +124,29 @@ test('CY-008 · 版本筛选、回收确认与恢复下载保持焦点和版本�
     await tabs(page)
     await recycle(page)
     expect(writes).toEqual(['recycle', 'restore', 'access'])
+    await inspectPreview(page)
+    expect(writes).toEqual(['recycle', 'restore', 'access', 'access'])
     expect(blocked).toEqual([])
   } finally {
     await s.close()
   }
 })
+
+async function inspectPreview(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const trigger = page.getByTestId('history-create-preview')
+  await trigger.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await trigger.press('Enter')
+  const video = page.getByTestId('history-preview-video')
+  const url = page.getByTestId('history-access-url')
+  await expect(video).toBeVisible()
+  await expect(video).toBeInViewport({ ratio: 1, timeout: 2000 })
+  await expect(url).toBeHidden()
+  const disclosure = page.getByText('链接详情', { exact: true })
+  await disclosure.press('Enter')
+  await expect(url).toHaveText((await video.getAttribute('src'))!)
+  await expect(page.getByTestId('history-access-expiry')).toHaveAttribute('data-expires-at', /T/u)
+  await disclosure.press('Space')
+  await expect(url).toBeHidden()
+  await expect(disclosure).toBeFocused()
+}
