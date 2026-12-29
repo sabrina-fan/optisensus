@@ -1,5 +1,6 @@
 'use client'
 
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { FormMessage } from '@optisensus/ui'
 import {
   pauseIntervalLabel,
@@ -233,30 +234,38 @@ export function EditorPreviewPanel({
   onViewLatest: () => void
 }) {
   const grants = useEditorGrants(assetsBase, detail)
+  const showPlayer = canWrite || preview.ready
   return (
-    <div className={room.cutroom}>
-      <div className={room.desk} data-review={!canWrite && !preview.ready}>
-        <TimelineAssets base={assetsBase} tools={tools} detail={detail} preview={preview} />
-        <section className={room.monitor} data-testid="editor-preview-panel">
-          {(canWrite || preview.ready) && (
-            <EditorPreviewStage detail={detail} preview={preview} grants={grants} />
-          )}
-          <div className={room.strip}>
-            <PreviewHeader
-              detail={detail}
-              latestRevision={latestRevision}
-              busy={busy}
-              onViewLatest={onViewLatest}
-            />
-            <PreviewAction preview={preview} canWrite={canWrite} />
-          </div>
-          <PreviewNotices preview={preview} grants={grants} canWrite={canWrite} />
-        </section>
-        {children}
+    <WorkspaceLayout
+      variant="timeline"
+      label="修订与预览操作"
+      tools={{
+        label: '镜头与素材',
+        placement: 'after',
+        children: <TimelineAssets base={assetsBase} tools={tools} detail={detail} preview={preview} />,
+      }}
+      player={showPlayer && <EditorPreviewStage detail={detail} preview={preview} grants={grants} />}
+      inspector={{ label: '修订检查器', open: true, children }}
+      timeline={
+        <>
+          <EditorTimeline key={detail.revision} detail={detail} preview={preview} tools={tools} />
+          <PreviewWarnings warnings={preview.warnings} />
+        </>
+      }
+    >
+      <div data-testid="editor-preview-panel" className={room.monitor} data-review={!showPlayer}>
+        <div className={room.strip}>
+          <PreviewHeader
+            detail={detail}
+            latestRevision={latestRevision}
+            busy={busy}
+            onViewLatest={onViewLatest}
+          />
+          <PreviewAction preview={preview} canWrite={canWrite} />
+        </div>
+        <PreviewNotices preview={preview} grants={grants} canWrite={canWrite} />
       </div>
-      <EditorTimeline key={detail.revision} detail={detail} preview={preview} tools={tools} />
-      <PreviewWarnings warnings={preview.warnings} />
-    </div>
+    </WorkspaceLayout>
   )
 }
 

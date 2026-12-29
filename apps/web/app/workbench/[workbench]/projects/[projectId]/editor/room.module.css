@@ -3,11 +3,6 @@
   border-radius: 0;
   box-shadow: none;
 }
-.cutroom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
-}
 .cut :is(button, a, summary, input, select):focus-visible {
   outline: 2px solid var(--os-color-focus);
   outline-offset: 2px;
@@ -94,44 +89,44 @@
 .actions a:hover {
   text-decoration: underline;
 }
-.desk {
-  display: flex;
-  gap: 0;
+.workspace [data-layout='timeline'] {
+  --workspace-rail: auto;
+  --workspace-gap: 0px;
   border-block: 1px solid var(--os-color-border);
-  block-size: clamp(270px, calc(100dvh - var(--os-topbar-height) - 341px), 850px);
-  min-width: 0;
 }
-.desk > :global(.os-panel) {
+.workspace [data-placement='after']:empty {
+  display: none;
+}
+.workspace [data-layout='timeline'] [data-overlay] {
+  padding-inline: 0;
+}
+.workspace :global(.os-panel) {
   background: transparent;
   border: 0;
   border-radius: 0;
 }
-.desk :global(.os-panel-content) {
+.workspace :global(.os-panel-content) {
   padding: 0.65rem;
   overscroll-behavior: contain;
 }
-.desk :global(.os-panel-content) section {
+.workspace :global(.os-panel-content) section {
   padding: 0;
   gap: 0.75rem;
   grid-template-columns: minmax(0, 1fr);
 }
-.desk :global(.os-button) {
+.workspace [data-layout='timeline'] :global(.os-button) {
   min-height: 32px;
   padding: 0.4rem 0.55rem;
   font-size: 0.76rem;
 }
-.desk :is(input, select, textarea) {
+.workspace [data-layout='timeline'] :is(input, select, textarea) {
   max-width: 100%;
   min-width: 0;
 }
 .monitor {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  display: grid;
   gap: 0.4rem;
-  padding: 0.5rem 0.7rem 0.2rem;
-  border-inline: 1px solid var(--os-color-border);
+  min-width: 0;
 }
 .strip {
   justify-content: space-between;
@@ -154,7 +149,7 @@
   font: 0.72rem var(--os-font-mono);
 }
 .screen {
-  flex: 1;
+  height: clamp(210px, calc(100dvh - var(--os-topbar-height) - 405px), 790px);
   min-height: 0;
   background: #161310;
   display: grid;
@@ -176,19 +171,6 @@
   margin-bottom: 0.8rem;
 }
 @container (max-width:880px) {
-  .desk {
-    display: contents;
-  }
-  .desk > :global(.os-panel):has([aria-expanded='true']) {
-    min-width: 100%;
-  }
-  .desk :global(.os-panel-content) {
-    max-height: 28rem;
-  }
-  .monitor {
-    padding: 0;
-    border: 0;
-  }
   .setup {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.8rem;
@@ -196,30 +178,63 @@
   .source > span {
     height: 24dvh;
   }
-  .desk > :global(.os-panel)[data-side='right'] {
-    order: 2;
+}
+@container workspace (width > 940px) {
+  .workspace :global(.os-panel) {
+    height: 0;
+    min-height: 100%;
+  }
+  .workspace [data-layout='timeline'] [data-overlay] > section {
+    height: 100%;
+  }
+}
+@container workspace (max-width:940px) {
+  .workspace [data-layout='timeline'] :has(> section > .monitor) {
+    row-gap: 2px;
+  }
+  .workspace [data-layout='timeline'] section:has(> :is(.monitor, .screen)),
+  .workspace [data-placement='after'] {
+    padding-block: 0;
+    overflow: visible;
+  }
+  /* 参数区沿用原有收放按钮，窄屏也直接跟在时间轴和镜头之后。 */
+  .workspace [data-layout='timeline'] [data-overlay] > button {
+    display: none;
+  }
+  .workspace [data-layout='timeline'] [data-overlay] > section {
+    position: static;
+    max-block-size: none;
+    padding: 0;
+    box-shadow: none;
+  }
+  .workspace :global(.os-panel):has([aria-expanded='true']) {
+    min-width: 100%;
+  }
+  .workspace :global(.os-panel-content) {
+    max-height: 28rem;
+  }
+  .workspace :global(.os-panel)[data-side='right'] {
     border-top: 1px solid var(--os-color-border);
   }
-  .desk > :global(.os-panel) :global(.os-panel-grip) {
+  .workspace :global(.os-panel) :global(.os-panel-grip) {
     display: none;
   }
 
-  .desk > :global(.os-panel)[data-side='left'] {
-    order: 1;
+  .workspace :global(.os-panel)[data-side='left'] {
     border-top: 1px solid var(--os-color-border);
     flex-direction: row;
     align-items: center;
   }
-  .desk > :global(.os-panel)[data-side='left'] > header {
+  .workspace :global(.os-panel)[data-side='left'] > header {
     flex-direction: column;
     flex: none;
     gap: 4px;
     font-size: 0.75rem;
   }
-  .desk > :global(.os-panel)[data-side='left'] strong {
+  .workspace :global(.os-panel)[data-side='left'] strong {
     margin: 0;
   }
-  .desk > :global(.os-panel)[data-side='left'] :global(.os-panel-content) {
+  .workspace :global(.os-panel)[data-side='left'] :global(.os-panel-content) {
     min-width: 0;
     flex: 1;
     padding: 5px 10px 5px 4px;
@@ -228,12 +243,10 @@
     max-height: 5rem;
   }
   .monitor,
-  .desk,
   .workspace {
     gap: 0.4rem;
   }
   .screen {
-    flex: none;
     height: clamp(220px, 44dvh, 490px);
   }
 }
@@ -260,7 +273,7 @@
   margin-right: 0;
 }
 @container (max-width:530px) {
-  .desk > :global(.os-panel)[data-side='left'] :global(.os-panel-content) {
+  .workspace :global(.os-panel)[data-side='left'] :global(.os-panel-content) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
@@ -280,21 +293,12 @@
     min-height: 40px;
     padding-inline: 0.45rem;
   }
-  .cutroom {
-    gap: 0.3rem;
-  }
-  .desk > :global(.os-panel)[data-side='left'] > header {
+  .workspace :global(.os-panel)[data-side='left'] > header {
     font-size: 0.7rem;
   }
 }
 
-.desk[data-review='true'] {
-  block-size: auto;
-}
-.desk[data-review='true'] .monitor {
-  padding-block: 0.75rem;
-}
-.desk[data-review='true'] .info h2 {
+.monitor[data-review='true'] .info h2 {
   white-space: normal;
   overflow-wrap: anywhere;
 }
