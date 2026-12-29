@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { manageCanvas } from '../../../lib/canvas-archive-client.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
+import { UpdatedTime } from '../[workbench]/StudioEntries.tsx'
 import { workspaceTools } from '../[workbench]/project-links.ts'
 import { useRecentCanvases } from './useRecentCanvases.ts'
 import styles from './library.module.css'
@@ -66,8 +67,6 @@ export function IcStart({ detail }: { detail: WorkbenchDetail }) {
   )
 }
 
-const updated = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
-
 function CanvasList({
   recent,
   reload,
@@ -92,9 +91,7 @@ function CanvasList({
           <a href={'/ic-001/canvas?' + new URLSearchParams({ workspaceId, canvasId: id })}>
             <strong>{name}</strong>
             <small>版本 {version}</small>
-            <time dateTime={updatedAt}>
-              {Number.isFinite(Date.parse(updatedAt)) ? updated.format(new Date(updatedAt)) : '—'}
-            </time>
+            <UpdatedTime value={updatedAt} />
             <span>打开</span>
           </a>
         </li>

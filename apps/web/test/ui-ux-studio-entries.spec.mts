@@ -181,3 +181,18 @@ test('CY 选择工程后宽窄切换仍打开选中工程的正式取帧台', as
   await expect(page).toHaveURL(services.webBase + path)
   await expect(page.getByTestId('frame-studio-workspace')).toBeVisible()
 })
+
+test('画布与项目更新时间按同一浏览器时区显示', async ({ page }) => {
+  await page.goto(detail('ic'))
+  await expect(page.getByRole('link', { name: /潮间带/ })).toBeVisible()
+  for (const group of ['最近画布', '项目快捷入口']) {
+    const time = page.getByRole('region', { name: group }).locator('time').first()
+    const expected = await time.evaluate((node) =>
+      new Date(node.getAttribute('datetime')!).toLocaleString('zh-CN', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }),
+    )
+    await expect(time).toHaveText(expected)
+  }
+})
