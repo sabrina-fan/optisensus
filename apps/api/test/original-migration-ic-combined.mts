@@ -27,10 +27,10 @@ const { createIcSourceAdapters } = (await load(
   'original-migration/ic-source-adapters',
 )) as typeof import('../src/original-migration/ic-source-adapters.ts')
 
-async function setup(t: TestContext) {
+async function setup(t: TestContext, wal = false) {
   const root = await mkdtemp(join(tmpdir(), 'ic-combined-'))
   const source = join(root, 'source.db')
-  dualSource(source)
+  dualSource(source, wal)
   const request = requestOf(source, join(root, 'cache'))
   const platform = new LocalObjectStorePlatform(request.paths.objectStoreDir)
   t.after(() => platform.close())
@@ -204,11 +204,17 @@ test('个人写入失败仍保留画布、独立 ZIP 和媒体持有；重入只
   assert.equal(db.status, 'rejected')
   assert.ok(db.targets.some((t) => t.kind === 'canvas_project' && t.status === 'created'))
   assert.ok(db.reasonCodes.includes('PERSONAL_ITEM_1_WRITE_FAILED'))
+  const check = await runOriginalMigration('verify', both, deps)
+  assert.ok(check.checks.some((c) => c.status === 'failed' && c.id === 'failed_items'))
   assert.equal(platform.holdCount(), 1)
   assert.equal(platform.versionCount(), 1)
   const options = { adapters: createIcSourceAdapters(personalAssets, policy) }
   const recovered = await runOriginalMigration('apply', both, deps, options)
   assert.equal(recovered.thisRun.rejected, 0)
+  assert.equal(
+    (await runOriginalMigration('verify', both, deps)).checks.find((c) => c.id === 'failed_items')?.status,
+    'passed',
+  )
   assert.equal(recovered.thisRun.targetsCreated, 1)
   assert.equal(recovered.thisRun.targetsReused, 2)
   const again = await runOriginalMigration('apply', both, deps, options)
@@ -242,4 +248,42 @@ test('画布故障保留个人回执，重试只创建画布', async (t) => {
   assert.equal(retry.thisRun.targetsReused, 1)
   assert.equal(retry.thisRun.rejected, 0)
   assert.deepEqual(await deps.personalAssets.snapshot(scope), before)
+})
+
+test('IC 以 WAL 保存并已关闭的单文件快照能同时迁移授权账号的画布与个人资料', async (t) => {
+  const { request, policy, deps } = await setup(t, true)
+  const original = await readFile(request.sources[0]!)
+  assert.deepEqual([...original.subarray(18, 20)], [2, 2])
+  const adapters = createIcSourceAdapters(deps.personalAssets, policy)
+  const applied = await runOriginalMigration('apply', request, deps, { adapters })
+  const unit = applied.units[0]!
+  assert.ok(!unit.reasonCodes.includes('IC_OWNER_UNVERIFIED'))
+  assert.equal(unit.metrics.personal_items, 2)
+  assert.equal(unit.metrics.personal_created, 1)
+  assert.equal(unit.metrics.personal_missing, 1)
+  assert.equal(applied.thisRun.targetsCreated, 2)
+  const verified = await runOriginalMigration('verify', request, deps)
+  assert.equal(verified.checks.find((c) => c.id === 'target_personal_assets')?.actual, 1)
+  assert.deepEqual(
+    (await deps.personalAssets.snapshot({ ...request.scope, workbench: 'ic' })).entries.map((e) => e.content),
+    ['private-chosen'],
+  )
+  assert.deepEqual(await readFile(request.sources[0]!), original)
+})
+
+test('IC 仅选择数据库文件时仍拒绝旁存的未归并日志，保留原件且不写半份快照', async (t) => {
+  const { request, policy, deps } = await setup(t, true)
+  const journal = request.sources[0]! + '-wal'
+  await writeFile(journal, 'pending')
+  const adapters = createIcSourceAdapters(deps.personalAssets, policy)
+  const stopped = await runOriginalMigration('apply', request, deps, { adapters })
+  assert.equal(stopped.thisRun.targetsCreated, 0)
+  assert.equal(stopped.thisRun.rejected, 1)
+  assert.ok(stopped.units[0]!.reasonCodes.includes('IC_CHECKPOINT_REQUIRED'))
+  assert.ok((await runOriginalMigration('verify', request, deps)).failures.length > 0)
+  assert.equal(await readFile(journal, 'utf8'), 'pending')
+  await rm(journal)
+  const retry = await runOriginalMigration('apply', request, deps, { adapters })
+  assert.equal(retry.thisRun.targetsCreated, 2)
+  assert.equal(retry.failures.length, 0)
 })

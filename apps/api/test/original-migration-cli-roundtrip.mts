@@ -137,6 +137,8 @@ test(
       assert.equal(check?.status, 'passed')
     }
     const report = read(f, 'report', options)
+    assert.equal(report.checks.find((c) => c.id === 'target_canvas_projects')?.status, 'skipped')
+    assert.ok(!report.checks.some((c) => c.status === 'failed'))
     assert.deepEqual(report.mappings, applied.mappings)
     assert.deepEqual(report.units, applied.units)
     assert.deepEqual(read(f, 'plan', options).units, applied.units)
@@ -147,6 +149,9 @@ test(
     const rolled = read(f, 'rollback', options)
     assert.equal(rolled.rollback?.removed, 1)
     assert.equal(rolled.rollback.retained, 3)
+    assert.ok(!rolled.checks.some((c) => c.status === 'failed'))
+    assert.equal(rolled.checks.find((c) => c.id === 'target_personal_assets')?.actual, 1)
+    assert.equal(f.invoke('apply', options).stderr.trim(), 'MIGRATION_BATCH_ROLLED_BACK')
     assert.equal(sha(await readFile(f.path)), f.sourceDigest)
   },
 )

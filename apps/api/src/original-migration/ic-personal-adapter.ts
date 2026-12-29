@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite'
+import { withIcSnapshot } from './ic-snapshot.ts'
 import { selectIcOwner, type IcSourcePolicy } from './ic-source-identity.ts'
 import type { Adapter, AdapterContext, AdapterResult, AdapterMapping } from './adapter-types.ts'
 import { fileOutcomes, manifestFile, preservedResult, rejectedResult, target } from './adapter-util.ts'
@@ -95,9 +95,7 @@ async function fromSqlite(
   data: Buffer,
   policy?: IcSourcePolicy,
 ): Promise<AdapterResult> {
-  const db = new DatabaseSync(':memory:')
-  try {
-    db.deserialize(data)
+  return withIcSnapshot(context, data, async (db) => {
     const owner = await selectIcOwner(db, context, policy, true)
     if ('retained' in owner) return owner.retained
     const { selection } = owner
@@ -122,9 +120,7 @@ async function fromSqlite(
       reasonCodes,
       fileOutcomes: fileOutcomes(context.unit, status, reasonCodes),
     }
-  } finally {
-    db.close()
-  }
+  })
 }
 
 export function createIcPersonalAdapter(store: PersonalStore, policy?: IcSourcePolicy): Adapter {

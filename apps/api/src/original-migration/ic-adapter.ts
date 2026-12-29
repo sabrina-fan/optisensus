@@ -1,7 +1,5 @@
 import { selectIcOwner, type IcSourcePolicy } from './ic-source-identity.ts'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { withIcSnapshot } from './ic-snapshot.ts'
 import { parseCanvasArchiveProjects } from '../canvas-archive-package.ts'
 import { importCanvasArchive } from '../canvas-archive-import.ts'
 import { parseImportArchive } from '../imports/index.ts'
@@ -281,21 +279,14 @@ async function sqliteResult(context: AdapterContext, data: SqliteRows): Promise<
 async function importIcSqlite(context: AdapterContext, policy?: IcSourcePolicy): Promise<AdapterResult> {
   const file = fileOf(context.unit)
   const bytes = await readVerifiedSourceFile(file)
-  const temporary = await mkdtemp(join(context.paths.objectStoreDir, 'sqlite-'))
-  const copy = join(temporary, 'source.sqlite')
-  let db: DatabaseSync | undefined
   try {
-    await writeFile(copy, bytes, { mode: 0o600 })
-    db = new DatabaseSync(copy, { readOnly: true })
-
-    const owner = await selectIcOwner(db, context, policy, false)
-    if ('retained' in owner) return owner.retained
-    return await sqliteResult(context, await readAndImportIcRows(context, owner.selection))
+    return await withIcSnapshot(context, bytes, async (db) => {
+      const owner = await selectIcOwner(db, context, policy, false)
+      if ('retained' in owner) return owner.retained
+      return sqliteResult(context, await readAndImportIcRows(context, owner.selection))
+    })
   } catch (error) {
     return preservedResult({ unit: context.unit, reasonCodes: [safeErrorCode(error), 'ORIGINAL_RETAINED'] })
-  } finally {
-    db?.close()
-    await rm(temporary, { recursive: true, force: true })
   }
 }
 

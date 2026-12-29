@@ -220,9 +220,10 @@ export function referencedArtifacts(
 export function failuresOf(items: readonly StoredItem[]): { sourceKey: string; code: string }[] {
   return [
     ...new Set(
-      items
-        .filter((item) => item.errorCode !== null)
-        .map((item) => `${item.sourceKey}\u0000${item.errorCode}`),
+      items.flatMap((item) => {
+        const error = item.errorCode ?? (item.disposition === 'rejected' ? 'MIGRATION_ITEM_REJECTED' : null)
+        return error === null ? [] : [item.sourceKey + '\u0000' + error]
+      }),
     ),
   ].map((value) => {
     const [sourceKey = '', code = 'MIGRATION_ITEM_FAILED'] = value.split('\u0000')

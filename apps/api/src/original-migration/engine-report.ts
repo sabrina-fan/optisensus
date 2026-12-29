@@ -91,7 +91,35 @@ function evidenceCheck(
   }
 }
 
-export async function buildReport(input: {
+async function checkTargets(
+  input: ReportInput,
+  mappings: readonly MigrationMappingReport[],
+): Promise<MigrationCheckReport[]> {
+  const { batch, ledger, command, request, deps, artifacts } = input
+  const live =
+    batch.status === 'rolled_back'
+      ? mappings.filter(
+          (m) => ledger.rollbackResult(batch.id, m.targetKind, m.targetId)?.status !== 'removed',
+        )
+      : mappings
+  if (command === 'report' || command === 'plan') {
+    const unchecked = await targetChecks({
+      mappings: live,
+      request,
+      deps: { platform: deps.platform },
+      artifacts,
+    })
+    return unchecked.map((c) => ({
+      ...c,
+      status: 'skipped',
+      actual: null,
+      detail: 'offline command; use verify to check business targets',
+    }))
+  }
+  return targetChecks({ mappings: live, request, deps, artifacts })
+}
+
+type ReportInput = {
   ledger: MigrationLedger
   artifacts: ArtifactStore
   batch: BatchRecord
@@ -101,8 +129,10 @@ export async function buildReport(input: {
   extraChecks?: readonly MigrationCheckReport[]
   rollback?: MigrationRollbackReport
   thisRun?: MigrationRunSummary
-}): Promise<MigrationReport> {
-  const { ledger, artifacts, batch, command, request, deps } = input
+}
+
+export async function buildReport(input: ReportInput): Promise<MigrationReport> {
+  const { ledger, artifacts, batch, command, deps } = input
   const items = ledger.listItems(batch.id)
   const units = ledger.listUnits(batch.id)
   const mappings = ledger.listMappings(batch.id)
@@ -111,13 +141,24 @@ export async function buildReport(input: {
   const failures = failuresOf(items)
   const checks: MigrationCheckReport[] = [
     sourceCheck(items),
-    artifactCheck(artifactRecords.length, verifiedArtifacts),
+    batch.status === 'planned'
+      ? {
+          id: 'artifact_hashes',
+          status: 'skipped',
+          expected: null,
+          actual: null,
+          detail: 'originals not archived until apply',
+        }
+      : artifactCheck(
+          new Set(items.filter((i) => i.artifactKind !== 'none').map((i) => i.digest)).size,
+          verifiedArtifacts,
+        ),
     failedCheck(failures),
     holdsCheck(deps, batch.id),
   ]
   const evidence = evidenceCheck(ledger, batch.id, mappings)
   if (evidence !== null) checks.push(evidence)
-  checks.push(...(await targetChecks({ mappings, request, deps, artifacts })))
+  checks.push(...(await checkTargets(input, mappings)))
   checks.push(...(input.extraChecks ?? []))
   const summary: MigrationSummary = summaryOf(items, units, mappings)
   return {
