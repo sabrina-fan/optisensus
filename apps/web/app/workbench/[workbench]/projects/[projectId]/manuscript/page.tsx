@@ -103,6 +103,7 @@ function ManuscriptPageView({ detail, project, navigation, activeKey }: ProjectP
         <ManuscriptPageMeta detail={detail} project={project} />
         <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="manuscript" />
         <ManuscriptWorkspace
+          key={`${detail.workspace.id}:${project.id}`}
           workspaceId={detail.workspace.id}
           projectId={project.id}
           canWrite={project.canWrite}

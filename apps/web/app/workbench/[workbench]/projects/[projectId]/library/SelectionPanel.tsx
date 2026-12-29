@@ -128,7 +128,7 @@ function JobList({
   jobs,
   items,
   canWrite,
-  busyJobId,
+  busyJobIds,
   onCommit,
   onCancel,
   onClear,
@@ -136,7 +136,7 @@ function JobList({
   jobs: readonly LibraryJob[]
   items: readonly LibraryItem[]
   canWrite: boolean
-  busyJobId: string
+  busyJobIds: ReadonlySet<string>
   onCommit: (jobId: string) => void
   onCancel: (jobId: string) => void
   onClear: () => void
@@ -161,7 +161,7 @@ function JobList({
           job={job}
           items={items}
           canWrite={canWrite}
-          busy={busyJobId === job.id}
+          busy={busyJobIds.has(job.id)}
           onCommit={onCommit}
           onCancel={onCancel}
         />
@@ -188,7 +188,7 @@ export function SelectionPanel(props: SelectionPanelProps) {
   const matched = items.filter((item) =>
     isSelectableItem(item, controller.form.bookId.trim(), controller.form.purpose),
   ).length
-  const busy = controller.preparing || controller.busyJobId.length > 0
+  const busy = controller.preparing || controller.busyJobIds.size > 0
   function patch(next: Partial<SelectionFormState>): void {
     controller.setForm((previous) => ({ ...previous, ...next }))
   }
@@ -223,7 +223,7 @@ export function SelectionPanel(props: SelectionPanelProps) {
         jobs={controller.jobs}
         items={items}
         canWrite={canWrite}
-        busyJobId={controller.busyJobId}
+        busyJobIds={controller.busyJobIds}
         onCommit={(jobId) => {
           void controller.runTransition(jobId, 'commit')
         }}

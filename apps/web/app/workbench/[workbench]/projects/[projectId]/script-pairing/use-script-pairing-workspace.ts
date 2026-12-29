@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   chooseScriptPairing,
   fetchScriptPairingBoard,
@@ -17,6 +17,7 @@ import type {
   ScriptPairingBoard,
 } from '../../../../../../lib/script-pairing-types.ts'
 import { scriptPairingAssetsBase } from '../../../../../../lib/script-pairing-upload.ts'
+import { usePairingOperation, type PairingOperation } from './use-pairing-operation.ts'
 import { useScriptPairingModel, type ScriptPairingModelState } from './use-script-pairing-model.ts'
 import { useScriptPairingUploads, type ScriptPairingUploadsState } from './use-script-pairing-uploads.ts'
 
@@ -65,19 +66,25 @@ function useScriptPairingBoard(base: string): BoardData {
   const [board, setBoardState] = useState<ScriptPairingBoard | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const baseRef = useRef(base)
+  baseRef.current = base
+  const sequence = useRef(0)
 
   useEffect(() => {
     let active = true
+    const mine = (sequence.current += 1)
+    const current = (): boolean => active && sequence.current === mine
+    setBoardState(null)
+    setLoading(true)
+    setLoadError(null)
     const load = async (): Promise<void> => {
-      setLoading(true)
-      setLoadError(null)
       try {
         const next = await fetchScriptPairingBoard(base)
-        if (active) setBoardState(next)
+        if (current()) setBoardState(next)
       } catch (cause) {
-        if (active) setLoadError(scriptPairingErrorText(cause, '原片配稿加载失败'))
+        if (current()) setLoadError(scriptPairingErrorText(cause, '原片配稿加载失败'))
       } finally {
-        if (active) setLoading(false)
+        if (current()) setLoading(false)
       }
     }
     void load()
@@ -86,12 +93,20 @@ function useScriptPairingBoard(base: string): BoardData {
     }
   }, [base])
 
-  const setBoard = (next: ScriptPairingBoard): void => setBoardState(next)
+  const setBoard = useCallback(
+    (next: ScriptPairingBoard): void => {
+      if (baseRef.current !== base) return
+      sequence.current += 1
+      setBoardState(next)
+      setLoading(false)
+      setLoadError(null)
+    },
+    [base],
+  )
   return { board, setBoard, loading, loadError }
 }
 
 type BoardSetters = {
-  busy: (value: boolean) => void
   board: (board: ScriptPairingBoard) => void
   error: (value: string | null) => void
   notice: (value: string | null) => void
@@ -103,42 +118,44 @@ async function performBoardAction({
   failure,
   setters,
   reload,
+  current,
 }: {
   action: () => Promise<ScriptPairingBoard>
   success: string
   failure: string
   setters: BoardSetters
-  reload?: () => Promise<void>
+  reload?: () => Promise<ScriptPairingBoard | undefined>
+  current: () => boolean
 }): Promise<void> {
   setters.error(null)
   setters.notice(null)
-  setters.busy(true)
   try {
-    setters.board(await action())
+    const next = await action()
+    if (!current()) return
+    setters.board(next)
     setters.notice(success)
   } catch (cause) {
+    if (!current()) return
     setters.error(scriptPairingErrorText(cause, failure))
-    if (reload) await reload()
-  } finally {
-    setters.busy(false)
+    if (reload) {
+      const next = await reload()
+      if (next && current()) setters.board(next)
+    }
   }
 }
 
-async function reloadBoardQuietly(
-  base: string,
-  setBoard: (board: ScriptPairingBoard) => void,
-): Promise<void> {
+async function reloadBoardQuietly(base: string): Promise<ScriptPairingBoard | undefined> {
   try {
-    setBoard(await fetchScriptPairingBoard(base))
+    return await fetchScriptPairingBoard(base)
   } catch {
     // 保留当前面板，错误信息已在操作处展示。
+    return undefined
   }
 }
 
 type RunnerState = {
   error: string | null
   notice: string | null
-  busy: boolean
   run: (
     action: () => Promise<ScriptPairingBoard>,
     success: string,
@@ -152,43 +169,56 @@ type RunnerState = {
 function useScriptPairingRunner({
   base,
   setBoard,
+  operation,
 }: {
   base: string
   setBoard: (board: ScriptPairingBoard) => void
+  operation: PairingOperation
 }): RunnerState {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const setters: BoardSetters = { busy: setBusy, board: setBoard, error: setError, notice: setNotice }
-  const reload = (): Promise<void> => reloadBoardQuietly(base, setBoard)
+  const setters: BoardSetters = { board: setBoard, error: setError, notice: setNotice }
 
-  const run = (
+  useEffect(() => {
+    setError(null)
+    setNotice(null)
+  }, [base])
+
+  const run = async (
     action: () => Promise<ScriptPairingBoard>,
     success: string,
     reloadOnFailure = false,
-  ): Promise<void> =>
-    performBoardAction({
-      action,
-      success,
-      failure: '操作失败',
-      setters,
-      ...(reloadOnFailure ? { reload } : {}),
-    })
+  ): Promise<void> => {
+    await operation.run((current) =>
+      performBoardAction({
+        action,
+        success,
+        failure: '操作失败',
+        setters,
+        current,
+        ...(reloadOnFailure ? { reload: () => reloadBoardQuietly(base) } : {}),
+      }),
+    )
+  }
 
-  const refreshBoard = (): Promise<void> =>
-    performBoardAction({
-      action: () => fetchScriptPairingBoard(base),
-      success: '已刷新原片配稿。',
-      failure: '刷新原片配稿失败',
-      setters,
-    })
+  const refreshBoard = async (): Promise<void> => {
+    await operation.run((current) =>
+      performBoardAction({
+        action: () => fetchScriptPairingBoard(base),
+        success: '已刷新原片配稿。',
+        failure: '刷新原片配稿失败',
+        setters,
+        current,
+      }),
+    )
+  }
 
   const notify = (text: string): void => {
     setError(null)
     setNotice(text)
   }
 
-  return { error, notice, busy, run, refreshBoard, notify, reportError: setError }
+  return { error, notice, run, refreshBoard, notify, reportError: setError }
 }
 
 function useScriptPairingActions({
@@ -256,14 +286,16 @@ export function useScriptPairingWorkspace(
   canWrite: boolean,
 ): ScriptPairingWorkspaceState {
   const base = `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/cy/projects/${encodeURIComponent(projectId)}/script-pairings`
+  const operation = usePairingOperation(`${workspaceId}\0${projectId}\0${base}`)
   const { board, setBoard, loading, loadError } = useScriptPairingBoard(base)
   const model = useScriptPairingModel(workspaceId, canWrite)
-  const runner = useScriptPairingRunner({ base, setBoard })
+  const runner = useScriptPairingRunner({ base, setBoard, operation })
   const uploads = useScriptPairingUploads({
     base,
     assetsBase: scriptPairingAssetsBase(workspaceId, projectId),
     acceptBoard: setBoard,
     message: runner.notify,
+    operation,
   })
   const actions = useScriptPairingActions({
     base,
@@ -277,7 +309,7 @@ export function useScriptPairingWorkspace(
     loadError,
     error: runner.error,
     notice: runner.notice,
-    busy: runner.busy || uploads.busy,
+    busy: operation.busy,
     uploads,
     model,
     refreshBoard: runner.refreshBoard,

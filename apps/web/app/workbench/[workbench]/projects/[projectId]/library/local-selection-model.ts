@@ -10,14 +10,14 @@ import type {
   SelectedLocalFile,
 } from '../../../../../../lib/library-types.ts'
 
-export type UploadPlan = {
+type UploadPlan = {
   bookId: string | null
   rows: { local: SelectedLocalFile; category: string }[]
 }
 
 export type PlanResult = { ok: true; value: UploadPlan } | { ok: false; error: string }
 
-export type UploadOutcome = {
+type UploadOutcome = {
   uploaded: number
   reused: number
   result: LibraryComparison
@@ -96,16 +96,21 @@ export function buildUploadPlan(input: PlanInput): PlanResult {
   return { ok: true, value: { bookId: parsedBook.value, rows } }
 }
 
-export async function performUpload(
-  base: string,
-  plan: UploadPlan,
-  purpose: string,
-  manifest: readonly SelectedLocalFile[],
-  onItemsChanged: () => Promise<void>,
-): Promise<UploadOutcome> {
+type UploadRequest = {
+  base: string
+  plan: UploadPlan
+  purpose: string
+  manifest: readonly SelectedLocalFile[]
+  onItemsChanged: () => Promise<void>
+  isCurrent: () => boolean
+}
+
+export async function performUpload(request: UploadRequest): Promise<UploadOutcome | null> {
+  const { base, plan, purpose, manifest, onItemsChanged, isCurrent } = request
   let uploaded = 0
   let reused = 0
   for (const row of plan.rows) {
+    if (!isCurrent()) return null
     const result = await uploadLibraryFile(base, {
       file: row.local,
       category: row.category,
@@ -115,7 +120,9 @@ export async function performUpload(
     if (result.uploaded) uploaded += 1
     else reused += 1
   }
+  if (!isCurrent()) return null
   await onItemsChanged()
+  if (!isCurrent()) return null
   const result = await compareLibraryFiles(base, manifest)
   return { uploaded, reused, result }
 }

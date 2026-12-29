@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { fetchEditorState } from '../../../../../../lib/editor-client.ts'
 import { editorSeedOf, type ManuscriptTimelineSeed } from '../../../../../../lib/manuscript-model.ts'
 import { fetchManuscriptRevision, fetchManuscriptState } from '../../../../../../lib/manuscript-client.ts'
@@ -51,6 +51,30 @@ async function loadDocuments(base: string, editorBase: string, assetsBase: strin
   return { state, editorSeed: editorSeedOf(editor), assets }
 }
 
+type DocumentsDispatch = Dispatch<SetStateAction<DocumentsState>>
+
+type RequestControl = {
+  active: boolean
+  identity: number
+  revision: number
+  reload: number
+}
+
+function useRequestControl() {
+  const control = useRef<RequestControl>({ active: true, identity: 0, revision: 0, reload: 0 })
+  useEffect(() => {
+    const requestControl = control.current
+    requestControl.active = true
+    return () => {
+      requestControl.active = false
+      requestControl.identity += 1
+      requestControl.revision += 1
+      requestControl.reload += 1
+    }
+  }, [])
+  return control
+}
+
 function loadedState(previous: DocumentsState, loaded: LoadedDocuments): DocumentsState {
   return {
     ...previous,
@@ -58,101 +82,122 @@ function loadedState(previous: DocumentsState, loaded: LoadedDocuments): Documen
     viewDetail: loaded.state.active,
     editorSeed: loaded.editorSeed,
     assets: loaded.assets,
+    loadError: null,
+    viewError: null,
+    viewBusy: false,
     epoch: previous.epoch + 1,
   }
 }
-
-type DocumentsDispatch = Dispatch<SetStateAction<DocumentsState>>
 
 function useInitialLoad(
   base: string,
   editorBase: string,
   assetsBase: string,
   setState: DocumentsDispatch,
+  control: { current: RequestControl },
 ): void {
   useEffect(() => {
-    let cancelled = false
-    setState((previous) => ({ ...previous, loading: true, loadError: null }))
+    const requestControl = control.current
+    const identity = (requestControl.identity += 1)
+    requestControl.revision += 1
+    const reload = (requestControl.reload += 1)
+    const current = (): boolean =>
+      requestControl.active && identity === requestControl.identity && reload === requestControl.reload
+    setState((previous) => ({ ...INITIAL_DOCUMENTS, epoch: previous.epoch }))
     loadDocuments(base, editorBase, assetsBase)
       .then((loaded) => {
-        if (!cancelled) setState((previous) => loadedState(previous, loaded))
+        if (!current()) return
+        setState((previous) => ({ ...loadedState(previous, loaded), loading: false }))
       })
       .catch((cause: unknown) => {
-        if (cancelled) return
+        if (!current()) return
         setState((previous) => ({
           ...previous,
           loadError: errorMessageOf(cause, '原稿校对加载失败'),
+          loading: false,
         }))
       })
-      .finally(() => {
-        if (!cancelled) setState((previous) => ({ ...previous, loading: false }))
-      })
     return () => {
-      cancelled = true
+      if (requestControl.identity === identity) requestControl.identity += 1
     }
-  }, [base, editorBase, assetsBase, setState])
+  }, [base, editorBase, assetsBase, control, setState])
 }
 
-function useReloadAll(
-  base: string,
-  editorBase: string,
-  assetsBase: string,
-  setState: DocumentsDispatch,
-): () => Promise<string | null> {
+type DocumentActionContext = {
+  base: string
+  editorBase: string
+  assetsBase: string
+  active: ManuscriptRevisionDetail | null
+  control: { current: RequestControl }
+  identity: number
+  setState: DocumentsDispatch
+}
+
+function createReloadAction(context: DocumentActionContext): () => Promise<string | null> {
   return async () => {
-    setState((previous) => ({ ...previous, loading: true, loadError: null }))
+    const token = (context.control.current.reload += 1)
+    const current = () =>
+      context.control.current.active &&
+      context.identity === context.control.current.identity &&
+      token === context.control.current.reload
+    if (!current()) return null
+    context.setState((previous) => ({ ...previous, loading: true, loadError: null }))
     try {
-      const loaded = await loadDocuments(base, editorBase, assetsBase)
-      setState((previous) => loadedState(previous, loaded))
+      const loaded = await loadDocuments(context.base, context.editorBase, context.assetsBase)
+      if (!current()) return null
+      context.control.current.revision += 1
+      context.setState((previous) => ({ ...loadedState(previous, loaded), loading: false }))
       return null
     } catch (cause) {
+      if (!current()) return null
       const message = errorMessageOf(cause, '原稿校对重新加载失败')
-      setState((previous) => ({ ...previous, loadError: message }))
+      context.setState((previous) => ({ ...previous, loadError: message, loading: false }))
       return message
-    } finally {
-      setState((previous) => ({ ...previous, loading: false }))
     }
   }
 }
 
-function useRevisionNavigation(
-  base: string,
-  manuscript: ManuscriptState | null,
-  setState: DocumentsDispatch,
-): { selectRevision: (revision: number) => void; viewLatest: () => void } {
+function createSelectionActions(context: DocumentActionContext) {
+  const { active: activeDetail, control, identity, setState } = context
   const selectRevision = (revision: number) => {
-    const active = manuscript?.active ?? null
+    if (!control.current.active || identity !== control.current.identity) return
+    const token = (control.current.revision += 1)
+    const current = () =>
+      control.current.active && identity === control.current.identity && token === control.current.revision
+    const active = activeDetail
     if (active && active.revision === revision) {
-      setState((previous) => ({ ...previous, viewDetail: active, viewError: null }))
+      setState((previous) => ({ ...previous, viewDetail: active, viewError: null, viewBusy: false }))
       return
     }
-    setState((previous) => ({ ...previous, viewBusy: true }))
-    fetchManuscriptRevision(base, revision)
-      .then((detail) => setState((previous) => ({ ...previous, viewDetail: detail, viewError: null })))
-      .catch((cause: unknown) =>
+    setState((previous) => ({ ...previous, viewBusy: true, viewError: null }))
+    void fetchManuscriptRevision(context.base, revision)
+      .then((detail) => {
+        if (!current()) return
+        setState((previous) => ({ ...previous, viewDetail: detail, viewError: null, viewBusy: false }))
+      })
+      .catch((cause: unknown) => {
+        if (!current()) return
         setState((previous) => ({
           ...previous,
           viewError: errorMessageOf(cause, '原稿修订加载失败'),
-        })),
-      )
-      .finally(() => setState((previous) => ({ ...previous, viewBusy: false })))
+          viewBusy: false,
+        }))
+      })
   }
+
   const viewLatest = () => {
+    control.current.revision += 1
     setState((previous) => ({
       ...previous,
       viewDetail: previous.manuscript?.active ?? null,
       viewError: null,
+      viewBusy: false,
     }))
   }
-  return { selectRevision, viewLatest }
-}
 
-export function useManuscriptDocuments(base: string, editorBase: string, assetsBase: string) {
-  const [state, setState] = useState<DocumentsState>(INITIAL_DOCUMENTS)
-  useInitialLoad(base, editorBase, assetsBase, setState)
-  const reloadAll = useReloadAll(base, editorBase, assetsBase, setState)
-  const { selectRevision, viewLatest } = useRevisionNavigation(base, state.manuscript, setState)
   const applyState = (manuscript: ManuscriptState) => {
+    if (!control.current.active || identity !== control.current.identity) return
+    control.current.revision += 1
     setState((previous) =>
       loadedState(previous, {
         state: manuscript,
@@ -161,6 +206,26 @@ export function useManuscriptDocuments(base: string, editorBase: string, assetsB
       }),
     )
   }
+
+  return { selectRevision, viewLatest, applyState }
+}
+
+export function useManuscriptDocuments(base: string, editorBase: string, assetsBase: string) {
+  const [state, setState] = useState<DocumentsState>(INITIAL_DOCUMENTS)
+  const control = useRequestControl()
+  const identity = control.current.identity
+  useInitialLoad(base, editorBase, assetsBase, setState, control)
+  const context: DocumentActionContext = {
+    base,
+    editorBase,
+    assetsBase,
+    active: state.manuscript?.active ?? null,
+    control,
+    identity,
+    setState,
+  }
+  const reloadAll = createReloadAction(context)
+  const { selectRevision, viewLatest, applyState } = createSelectionActions(context)
   return { ...state, applyState, reloadAll, selectRevision, viewLatest }
 }
 

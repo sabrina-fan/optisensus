@@ -5,7 +5,10 @@
 .shell:global(.detail-card) {
   max-width: none;
   min-width: 0;
-  padding: clamp(14px, 1.55vw, 24px);
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
@@ -90,12 +93,6 @@
     opacity: 0;
     transform: translateY(-3px);
   }
-}
-.shell:global(.detail-card) {
-  background: transparent;
-  box-shadow: none;
-  border: 0;
-  padding: 6px;
 }
 .shell > nav {
   margin-block: 8px;

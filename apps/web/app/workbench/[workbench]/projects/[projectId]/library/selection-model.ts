@@ -1,6 +1,18 @@
 import { prepareLibrarySelection } from '../../../../../../lib/library-client.ts'
 import type { LibraryItem, SelectionSceneInput } from '../../../../../../lib/library-types.ts'
-import type { SceneDraft } from './SelectionSceneEditor.tsx'
+
+export type SceneDraft = {
+  id: string
+  kind: string
+  text: string
+  from: string
+  to: string
+  speechText: string
+}
+
+export function newSceneDraft(): SceneDraft {
+  return { id: crypto.randomUUID(), kind: 'book', text: '翻页', from: '0', to: '30', speechText: '' }
+}
 
 export type SelectionFormState = {
   bookId: string

@@ -188,7 +188,7 @@ type ItemsProps = {
   items: readonly LibraryItem[]
   options: LibraryOptions
   canWrite: boolean
-  busyItemId: string
+  busyItemIds: ReadonlySet<string>
   onFill: (item: LibraryItem) => void
   onDelete: (itemId: string) => void
 }
@@ -199,7 +199,7 @@ export function LibraryItems({
   items,
   options,
   canWrite,
-  busyItemId,
+  busyItemIds,
   onFill,
   onDelete,
 }: ItemsProps) {
@@ -239,7 +239,7 @@ export function LibraryItems({
               key={item.id}
               item={item}
               canWrite={canWrite}
-              busy={busyItemId === item.id}
+              busy={busyItemIds.has(item.id)}
               onFill={onFill}
               onDelete={onDelete}
             />

@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import {
   batchStudioCreation,
   retryStudioCreationBatch,
@@ -40,7 +40,10 @@ type CreationActionContext = {
 
 type CreationActionsInput = Omit<CreationActionContext, 'catalog'>
 
+type CurrentCheck = () => boolean
+
 type ReadyRequest = { draftId: string; request: Record<string, unknown> }
+type RetryBatchResult = Awaited<ReturnType<typeof retryStudioCreationBatch>>
 
 function readyRequestOf(ctx: CreationActionContext): ReadyRequest | null {
   const { selection, feedback } = ctx
@@ -73,27 +76,29 @@ function newBatchId(): string {
   return `web-${Date.now().toString(36)}-${Math.floor(Math.random() * 46656).toString(36)}`
 }
 
-async function runPlanAction(ctx: CreationActionContext): Promise<void> {
+async function runPlanAction(ctx: CreationActionContext, current: CurrentCheck): Promise<void> {
   const ready = readyRequestOf(ctx)
   if (ready === null) return
   ctx.feedback.setBusy('plan')
   try {
     const plan = await planStudioCreation(ctx.base, ctx.book.id, ready.draftId, ready.request)
+    if (!current()) return
     ctx.selection.setPlan(plan)
     ctx.feedback.setNotice(`已生成创作计划：${plan.styleId} ${plan.styleName}（版式 ${plan.layoutName}）。`)
   } catch (caught) {
-    ctx.feedback.setError(errorText(caught))
+    if (current()) ctx.feedback.setError(errorText(caught))
   } finally {
-    ctx.feedback.setBusy(null)
+    if (current()) ctx.feedback.setBusy(null)
   }
 }
 
-async function submitSingleAction(ctx: CreationActionContext): Promise<void> {
+async function submitSingleAction(ctx: CreationActionContext, current: CurrentCheck): Promise<void> {
   const ready = readyRequestOf(ctx)
   if (ready === null) return
   ctx.feedback.setBusy('create')
   try {
     const result = await createStudioCreation(ctx.base, ctx.book.id, ready.draftId, ready.request)
+    if (!current()) return
     ctx.selection.setPlan(null)
     ctx.onApplyBook(result.book)
     ctx.feedback.setNotice(
@@ -103,9 +108,9 @@ async function submitSingleAction(ctx: CreationActionContext): Promise<void> {
     )
     ctx.catalogState.refresh()
   } catch (caught) {
-    ctx.feedback.setError(errorText(caught))
+    if (current()) ctx.feedback.setError(errorText(caught))
   } finally {
-    ctx.feedback.setBusy(null)
+    if (current()) ctx.feedback.setBusy(null)
   }
 }
 
@@ -136,7 +141,7 @@ function applyBatchResult(
   ctx.batchState.setBatch(batch)
 }
 
-async function submitBatchAction(ctx: CreationActionContext): Promise<void> {
+async function submitBatchAction(ctx: CreationActionContext, current: CurrentCheck): Promise<void> {
   ctx.feedback.setError(null)
   ctx.feedback.setNotice(null)
   if (!ctx.canWrite) return
@@ -153,6 +158,7 @@ async function submitBatchAction(ctx: CreationActionContext): Promise<void> {
       items,
       enroll: ctx.batch.enroll,
     })
+    if (!current()) return
     ctx.onApplyBook(result.book)
     ctx.batch.clear()
     ctx.selection.setPlan(null)
@@ -166,13 +172,17 @@ async function submitBatchAction(ctx: CreationActionContext): Promise<void> {
     ctx.catalogState.refresh()
     void ctx.batchState.refreshStatus()
   } catch (caught) {
-    ctx.feedback.setError(errorText(caught))
+    if (current()) ctx.feedback.setError(errorText(caught))
   } finally {
-    ctx.feedback.setBusy(null)
+    if (current()) ctx.feedback.setBusy(null)
   }
 }
 
-async function confirmRunAction(ctx: CreationActionContext, run: CreationRun): Promise<void> {
+async function confirmRunAction(
+  ctx: CreationActionContext,
+  run: CreationRun,
+  current: CurrentCheck,
+): Promise<void> {
   ctx.feedback.setError(null)
   ctx.feedback.setNotice(null)
   if (!ctx.canWrite) return
@@ -188,23 +198,26 @@ async function confirmRunAction(ctx: CreationActionContext, run: CreationRun): P
   ctx.feedback.setBusy(`confirm:${run.id}`)
   try {
     const result = await confirmStudioCreation(ctx.base, ctx.book.id, run.id, body)
+    if (!current()) return
     ctx.batch.clearCheck(run.id)
     ctx.onApplyBook(result.book)
     ctx.feedback.setNotice('已确认自由创作的模型与计费条件，渲染完成并生成可播放成片。')
     if (run.batchId !== null) {
       await ctx.batchState.load(run.batchId).catch(() => undefined)
+      if (!current()) return
       void ctx.batchState.refreshStatus()
     }
     ctx.catalogState.refresh()
   } catch (caught) {
+    if (!current()) return
     ctx.feedback.setError(errorText(caught))
     ctx.catalogState.refresh()
   } finally {
-    ctx.feedback.setBusy(null)
+    if (current()) ctx.feedback.setBusy(null)
   }
 }
 
-async function reloadBatch(ctx: CreationActionContext): Promise<void> {
+async function reloadBatch(ctx: CreationActionContext, current: CurrentCheck): Promise<void> {
   ctx.feedback.setError(null)
   const batchId = ctx.batchState.batch?.id ?? null
   if (batchId === null) {
@@ -212,11 +225,39 @@ async function reloadBatch(ctx: CreationActionContext): Promise<void> {
     return
   }
   const ok = await ctx.batchState.load(batchId)
+  if (!current()) return
   await ctx.batchState.refreshStatus()
+  if (!current()) return
   if (ok) ctx.feedback.setNotice(`已刷新批次 ${batchId}。`)
 }
 
-async function retryBatchAction(ctx: CreationActionContext, indexes?: number[]): Promise<void> {
+function retryBodyOf(indexes: number[] | undefined): { items?: number[] } {
+  return indexes === undefined || indexes.length === 0 ? {} : { items: indexes }
+}
+
+function retryNoticeOf(indexes: number[] | undefined, result: RetryBatchResult): string {
+  const { summary } = result.batch
+  const scope = indexes === undefined ? '失败条目' : `第 ${indexes.join('、')} 条`
+  return `已补交${scope}：批次完成 ${summary.completed}/${summary.total} 条，失败 ${summary.failed} 条，已入工程 ${summary.enrolled} 条。`
+}
+
+function applyRetryResult(
+  ctx: CreationActionContext,
+  indexes: number[] | undefined,
+  result: RetryBatchResult,
+): void {
+  ctx.onApplyBook(result.book)
+  ctx.batchState.setBatch(result.batch)
+  ctx.feedback.setNotice(retryNoticeOf(indexes, result))
+  ctx.catalogState.refresh()
+  void ctx.batchState.refreshStatus()
+}
+
+async function retryBatchAction(
+  ctx: CreationActionContext,
+  indexes: number[] | undefined,
+  current: CurrentCheck,
+): Promise<void> {
   ctx.feedback.setError(null)
   ctx.feedback.setNotice(null)
   if (!ctx.canWrite) return
@@ -227,68 +268,87 @@ async function retryBatchAction(ctx: CreationActionContext, indexes?: number[]):
   }
   ctx.feedback.setBusy('retry')
   try {
-    const body = indexes === undefined || indexes.length === 0 ? {} : { items: indexes }
-    const result = await retryStudioCreationBatch(ctx.base, ctx.book.id, batchId, body)
-    ctx.onApplyBook(result.book)
-    ctx.batchState.setBatch(result.batch)
-    const { summary } = result.batch
-    const scope = indexes === undefined ? '失败条目' : `第 ${indexes.join('、')} 条`
-    ctx.feedback.setNotice(
-      `已补交${scope}：批次完成 ${summary.completed}/${summary.total} 条，失败 ${summary.failed} 条，已入工程 ${summary.enrolled} 条。`,
-    )
-    ctx.catalogState.refresh()
-    void ctx.batchState.refreshStatus()
+    const result = await retryStudioCreationBatch(ctx.base, ctx.book.id, batchId, retryBodyOf(indexes))
+    if (!current()) return
+    applyRetryResult(ctx, indexes, result)
   } catch (caught) {
+    if (!current()) return
     ctx.feedback.setError(errorText(caught))
     if (batchId.length > 0) await ctx.batchState.load(batchId).catch(() => undefined)
   } finally {
-    ctx.feedback.setBusy(null)
+    if (current()) ctx.feedback.setBusy(null)
+  }
+}
+
+async function removeRunAction(
+  ctx: CreationActionContext,
+  run: CreationRun,
+  current: CurrentCheck,
+): Promise<void> {
+  ctx.feedback.setBusy('remove:' + run.id)
+  ctx.feedback.setError(null)
+  ctx.feedback.setNotice(null)
+  try {
+    await removeStudioRun(ctx.base, ctx.book.id, run)
+    if (!current()) return
+    ctx.batch.clearCheck(run.id)
+    ctx.catalogState.forget(run.id)
+    const batch = ctx.batchState.batch
+    if (batch && run.batchId === batch.id) {
+      ctx.batchState.setBatch({ ...batch, items: batch.items.filter((item) => item.runId !== run.id) })
+    }
+    ctx.feedback.setNotice('任务已移除，素材和已导出的成片已保留。')
+  } finally {
+    if (current()) ctx.feedback.setBusy(null)
   }
 }
 
 export function useCreationActions(input: CreationActionsInput) {
-  const inFlight = useRef(false)
+  const identity = `${input.base}\0${input.book.id}`
+  const identityRef = useRef(identity)
+  identityRef.current = identity
+  const mounted = useRef(true)
+  const sequence = useRef(0)
+  const inFlight = useRef<{ identity: string; token: number } | null>(null)
+  const resetBusy = input.feedback.setBusy
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      inFlight.current = null
+    }
+  }, [])
+  useEffect(() => {
+    inFlight.current = null
+    resetBusy(null)
+  }, [identity, resetBusy])
+  const current = (): boolean => mounted.current && identityRef.current === identity
   const ctx: CreationActionContext = {
     ...input,
     catalog: input.catalogState.catalog,
   }
-  async function runExclusive(action: () => Promise<void>): Promise<void> {
-    if (inFlight.current) return
-    inFlight.current = true
+  async function runExclusive(action: (current: CurrentCheck) => Promise<void>): Promise<void> {
+    if (!current() || inFlight.current?.identity === identity) return
+    const token = (sequence.current += 1)
+    inFlight.current = { identity, token }
     try {
-      await action()
+      await action(current)
     } finally {
-      inFlight.current = false
+      if (inFlight.current?.token === token) inFlight.current = null
     }
   }
   return {
-    runPlan: () => void runExclusive(() => runPlanAction(ctx)),
-    submitSingle: () => void runExclusive(() => submitSingleAction(ctx)),
+    runPlan: () => void runExclusive((isCurrent) => runPlanAction(ctx, isCurrent)),
+    submitSingle: () => void runExclusive((isCurrent) => submitSingleAction(ctx, isCurrent)),
     addToBatch: () => {
-      if (!inFlight.current) addBatchAction(ctx)
+      if (current() && inFlight.current?.identity !== identity) addBatchAction(ctx)
     },
-    submitBatch: () => void runExclusive(() => submitBatchAction(ctx)),
-    removeRun: (run: CreationRun) =>
-      runExclusive(async () => {
-        ctx.feedback.setBusy('remove:' + run.id)
-        ctx.feedback.setError(null)
-        ctx.feedback.setNotice(null)
-        try {
-          await removeStudioRun(ctx.base, ctx.book.id, run)
-          ctx.batch.clearCheck(run.id)
-          ctx.catalogState.forget(run.id)
-          const batch = ctx.batchState.batch
-          if (batch && run.batchId === batch.id) {
-            ctx.batchState.setBatch({ ...batch, items: batch.items.filter((item) => item.runId !== run.id) })
-          }
-          ctx.feedback.setNotice('任务已移除，素材和已导出的成片已保留。')
-        } finally {
-          ctx.feedback.setBusy(null)
-        }
-      }),
-    confirmRun: (run: CreationRun) => void runExclusive(() => confirmRunAction(ctx, run)),
-    retryBatch: (indexes?: number[]) => void runExclusive(() => retryBatchAction(ctx, indexes)),
-    refreshBatch: () => void runExclusive(() => reloadBatch(ctx)),
+    submitBatch: () => void runExclusive((isCurrent) => submitBatchAction(ctx, isCurrent)),
+    removeRun: (run: CreationRun) => runExclusive((isCurrent) => removeRunAction(ctx, run, isCurrent)),
+    confirmRun: (run: CreationRun) => void runExclusive((isCurrent) => confirmRunAction(ctx, run, isCurrent)),
+    retryBatch: (indexes?: number[]) =>
+      void runExclusive((isCurrent) => retryBatchAction(ctx, indexes, isCurrent)),
+    refreshBatch: () => void runExclusive((isCurrent) => reloadBatch(ctx, isCurrent)),
   }
 }
 

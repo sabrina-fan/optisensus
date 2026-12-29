@@ -1,26 +1,10 @@
 'use client'
 
 import { ActionButton } from '@optisensus/ui'
+import { newSceneDraft, type SceneDraft } from './selection-model.ts'
 import styles from './library.module.css'
 
-export type SceneDraft = {
-  id: string
-  kind: string
-  text: string
-  from: string
-  to: string
-  speechText: string
-}
-
 const SCENE_KINDS = ['book', 'hook', 'end', 'explain', 'page', 'focus', 'proof'] as const
-
-function nextId(): string {
-  return crypto.randomUUID()
-}
-
-export function newSceneDraft(): SceneDraft {
-  return { id: nextId(), kind: 'book', text: '翻页', from: '0', to: '30', speechText: '' }
-}
 
 function SceneSelectField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (

@@ -58,10 +58,13 @@ export function useScriptPairingModel(workspaceId: string, canWrite: boolean): S
   const [values, setValues] = useState<Record<string, string | boolean>>({})
 
   useEffect(() => {
+    setCapabilities([])
+    setSelectedKey('')
+    setValues({})
+    setError(null)
+    setLoading(true)
     if (!enabled) return
     let active = true
-    setLoading(true)
-    setError(null)
     fetchModelCapabilities(modelSettingsBase(workspaceId, 'cy'), 'speech.transcribe')
       .then((profiles) => {
         if (!active) return
