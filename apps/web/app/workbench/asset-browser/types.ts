@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 export type AssetEntry = { id: string; title: string }
 export type AssetView = 'list' | 'grid'
-export type AssetAccess = 'write' | 'read' | 'revoked'
+type AssetAccess = 'write' | 'read' | 'revoked'
 
 export type AssetSlots<T> = {
   kind?: (entry: T) => string
