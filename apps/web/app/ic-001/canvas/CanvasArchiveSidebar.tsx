@@ -20,7 +20,7 @@ export function CanvasListPanel({
   return (
     <section className={styles.panel}>
       <div className={styles.panelHeader}>
-        <h2>画布列表</h2>
+        <h2>作品</h2>
         <span className={styles.muted}>{canvases.length} 个</span>
       </div>
       {listLoading ? (
@@ -45,11 +45,13 @@ export function CanvasListPanel({
                 data-testid="canvas-item"
                 data-canvas-id={item.id}
                 data-version={String(item.version)}
+                aria-current={item.id === selectedId ? 'true' : undefined}
                 data-selected={String(item.id === selectedId)}
                 onClick={() => void onSelect(item.id)}
                 disabled={busy !== null}
               >
                 <span className={styles.canvasName}>{item.name}</span>
+                <time dateTime={item.updatedAt}>{item.updatedAt.slice(0, 10)}</time>
                 <span className={styles.mono}>v{item.version}</span>
               </button>
             </li>
@@ -77,16 +79,24 @@ function ImportControls({
 }) {
   return (
     <div className={styles.importControls}>
-      <input
-        ref={fileInputRef}
-        className={styles.fileInput}
-        data-testid="archive-file-input"
-        aria-label="选择画布归档文件（ZIP）"
-        type="file"
-        accept=".zip,application/zip"
-        onChange={onFileChange}
-        disabled={!canWrite || busy !== null}
-      />
+      <label className={styles.zipPicker}>
+        <span>选择 ZIP 文件</span>
+        <input
+          ref={fileInputRef}
+          className={styles.fileInput}
+          data-testid="archive-file-input"
+          aria-label="选择画布归档文件（ZIP）"
+          type="file"
+          accept=".zip,application/zip"
+          onChange={onFileChange}
+          disabled={!canWrite || busy !== null}
+        />
+      </label>
+      {selectedFile && (
+        <span className={styles.filename} title={selectedFile.name}>
+          {selectedFile.name}
+        </span>
+      )}
       <button
         type="button"
         className={styles.primaryButton}
@@ -106,7 +116,7 @@ function ImportStatusBlock({ canWrite, importStatus }: { canWrite: boolean; impo
     <>
       {!canWrite ? <p className={styles.hint}>当前角色只读，不能导入或编辑画布，仅可查看与导出。</p> : null}
       <p className={styles.status} data-testid="archive-import-status" data-state={importStatus.state}>
-        {importStatus.message || '等待选择归档文件'}
+        {importStatus.message}
       </p>
       {importStatus.state === 'success' && report ? <SuccessReportPanel report={report} /> : null}
       {importStatus.state === 'error' && report ? (
@@ -136,9 +146,9 @@ export function ArchiveImportPanel({
   return (
     <section className={styles.panel}>
       <div className={styles.panelHeader}>
-        <h2>导入画布归档</h2>
+        <h2>导入画布</h2>
+        <span className={styles.muted}>v3 ZIP · 新建副本</span>
       </div>
-      <p className={styles.hint}>选择定制版 v3 ZIP 归档；通过校验后上传媒体并在当前工作空间创建画布。</p>
       <ImportControls
         canWrite={canWrite}
         busy={busy}

@@ -26,10 +26,7 @@ function CanvasDetailHeading({ canvas }: { canvas: CanvasProject }) {
   return (
     <>
       <div className={styles.detailHeader}>
-        <div>
-          <p className={styles.eyebrow}>画布项目</p>
-          <h2 data-testid="canvas-detail-name">{canvas.name}</h2>
-        </div>
+        <h2 data-testid="canvas-detail-name">{canvas.name}</h2>
         <span
           className={styles.versionBadge}
           data-testid="canvas-version"
@@ -52,11 +49,14 @@ function CanvasDetailHeading({ canvas }: { canvas: CanvasProject }) {
           <dd data-testid="canvas-media-count">{document.media.length}</dd>
         </div>
       </dl>
-      <p className={styles.metaLine}>
-        <span className={styles.mono}>ID：{canvas.id}</span>
-        <span>创建：{canvas.createdAt}</span>
-        <span>更新：{canvas.updatedAt}</span>
-      </p>
+      <details className={styles.metadata}>
+        <summary>画布信息</summary>
+        <p className={styles.metaLine}>
+          <span className={styles.mono}>ID：{canvas.id}</span>
+          <span>创建：{canvas.createdAt}</span>
+          <span>更新：{canvas.updatedAt}</span>
+        </p>
+      </details>
     </>
   )
 }
@@ -109,7 +109,7 @@ function CanvasViewportField({
 }) {
   return (
     <div className={styles.fieldGroup}>
-      <label htmlFor="canvas-viewport-k">视口缩放 k</label>
+      <label htmlFor="canvas-viewport-k">缩放倍数</label>
       <div className={styles.inlineControls}>
         <input
           id="canvas-viewport-k"
@@ -170,7 +170,7 @@ function CanvasExportRow({ busy, exported }: { busy: BusyState; exported: Canvas
         data-testid="archive-export-status"
         data-state={exported.exportStatus.state}
       >
-        {exported.exportStatus.message || '导出 ZIP 包含 projects.json 与全部媒体。'}
+        {exported.exportStatus.message}
       </p>
     </div>
   )
@@ -191,7 +191,6 @@ function CanvasDetailPanel(props: {
   const { canvas, canWrite, busy, actionState, editor, exported, frame } = props
   const document = canvas.document
   const nodes = document.nodes
-  const groups = groupsOf(nodes)
   const generation = {
     workspaceId: props.workspaceId,
     canvas,
@@ -212,7 +211,7 @@ function CanvasDetailPanel(props: {
         <CanvasViewportField canWrite={canWrite} busy={busy} editor={editor} />
       </div>
       <p className={styles.status} data-testid="canvas-action-status" data-state={actionState.state}>
-        {actionState.message || '编辑画布名称、视口缩放或背景后保存，版本随写入递增。'}
+        {actionState.message}
       </p>
       <CanvasExportRow busy={busy} exported={exported} />
       <CanvasDirectors key={JSON.stringify([props.workspaceId, canvas.id, canvas.version])} {...generation} />
@@ -227,13 +226,24 @@ function CanvasDetailPanel(props: {
         projects={props.projects}
         onSettled={props.onDepthSettled}
       />
+      <CanvasInventory document={canvas.document} />
+    </section>
+  )
+}
+
+function CanvasInventory({ document }: { document: CanvasProject['document'] }) {
+  const { nodes } = document
+  const groups = groupsOf(nodes)
+  return (
+    <details className={styles.inventory}>
+      <summary>节点、连线与媒体明细</summary>
       <div className={styles.viewGrid}>
         <GroupsSection groups={groups} />
         <EdgesSection edges={document.edges} />
         <MediaSection media={document.media} />
       </div>
       <NodesSection nodes={nodes} />
-    </section>
+    </details>
   )
 }
 
@@ -258,28 +268,40 @@ export function CanvasDetailArea(props: {
       </section>
     )
   }
-  if (!canvas) {
-    return (
-      <section className={styles.panel} data-testid="canvas-detail-empty">
-        <h2>开始创作</h2>
-        <p className={styles.muted}>
-          {rest.canWrite ? '新建空白画布，或从左侧导入 ZIP 归档。' : '在画布列表中选择要查看的作品。'}
-        </p>
-      </section>
-    )
-  }
+  if (!canvas) return <CanvasStart canWrite={rest.canWrite} />
+  return <CanvasDetailPanel canvas={canvas} {...rest} />
+}
+
+function CanvasStart({ canWrite }: { canWrite: boolean }) {
   return (
-    <CanvasDetailPanel
-      canvas={canvas}
-      workspaceId={rest.workspaceId}
-      projects={rest.projects}
-      onDepthSettled={rest.onDepthSettled}
-      canWrite={rest.canWrite}
-      busy={rest.busy}
-      actionState={rest.actionState}
-      editor={rest.editor}
-      exported={rest.exported}
-      frame={rest.frame}
-    />
+    <section className={styles.panel} data-testid="canvas-detail-empty">
+      <svg
+        className={styles.sketch}
+        viewBox="0 0 216 130"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M66 39C111 39 85 75 129 75M66 105C112 105 91 75 129 75" />
+        <g fill="var(--os-color-surface)">
+          <rect x="4" y="15" width="62" height="48" rx="7" />
+          <rect x="4" y="86" width="62" height="38" rx="7" />
+          <rect x="129" y="44" width="83" height="62" rx="7" />
+        </g>
+        <path d="M14 53l15-17 12 11 7-6 9 12H14Z" fill="var(--os-color-accent-soft)" />
+        <circle cx="45" cy="29" r="4" />
+        <path d="M16 100h35m-35 10h21M164 65v20l17-10Z" />
+        <g fill="currentColor">
+          <circle cx="66" cy="39" r="2" />
+          <circle cx="66" cy="105" r="2" />
+          <circle cx="129" cy="75" r="2" />
+        </g>
+      </svg>
+      <h2>{canWrite ? '开始创作' : '选择画布'}</h2>
+      <p className={styles.muted}>{canWrite ? '在画布上连接文字、图片、音频和视频' : '从列表打开已有作品'}</p>
+    </section>
   )
 }
