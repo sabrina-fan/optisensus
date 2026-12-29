@@ -29,6 +29,7 @@ export async function seedFreeCreation(
       parameters: {},
     })
     simulator.publish(namespace, profile.profileKey, {})
+    simulator.setModelCost(freeModelCost(profile.profileKey))
     await configureWebModelBudget(runtime.api.base, account, {
       workspaceId,
       workbench: 'cy',
@@ -48,10 +49,9 @@ export async function seedFreeCreation(
   }
 }
 
-export function freeModelCost() {
-  // 每个临时模拟器同时只为一个档案报价，切换档案时同步切换测试价目。
+export function freeModelCost(profileKey = 'free-default') {
   return {
-    profileKey: 'free-default',
+    profileKey,
     priceVersion: 'cy-book-v1',
     estimatedCny: { currency: 'CNY' as const, amount: '0.002400' },
     calculatedCny: { currency: 'CNY' as const, amount: '0.002200' },
