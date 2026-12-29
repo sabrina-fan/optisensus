@@ -5,6 +5,7 @@ import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import { removeNodes, curve, kinds, portPoint, type Kind } from './board-model.ts'
 import type { Board } from './use-board.ts'
 import styles from './Board.module.css'
+import zoom from './BoardThumbnail.module.css'
 
 function unlink(b: Board, id: string, port: string) {
   const edges = b.current.edges.filter((e) => e.toNodeId !== id || e.toPortId !== port)
@@ -12,21 +13,26 @@ function unlink(b: Board, id: string, port: string) {
   b.commit({ ...b.current, edges, selection: [id] })
   b.report('已断开输入连线')
 }
+// 保持端口圆心与曲线端点重合，只移动命中框。窄节点中间留出可点选区域。
+function portStyle(node: CanvasNode, point: { x: number; y: number }, input: boolean, k: number) {
+  const target = Math.max(24, 24 / k)
+  const inward = Math.min((target - 24) / 2, (node.width - target - 8 / k) / 2)
+  const shift = input ? inward : -inward
+  return {
+    left: point.x - node.position.x + shift,
+    top: point.y - node.position.y,
+    width: target,
+    height: target,
+    '--port-shift': -shift + 'px',
+    '--port-scale': Math.min(node.width / 32, Math.max(1, 0.74 / k)),
+  }
+}
+
 function Ports({ node, b }: { node: CanvasNode; b: Board }) {
   return node.ports.map((port) => {
     const point = portPoint(node, port.id)
     const input = port.direction === 'input'
-    // Grow the hit area inward on zoom-out so adjacent ports don't cover each other.
-    const target = Math.max(24, 24 / b.view.k)
-    const shift = ((input ? 1 : -1) * (target - 24)) / 2
-    const style = {
-      left: point.x - node.position.x + shift,
-      top: point.y - node.position.y,
-      width: target,
-      height: target,
-      '--port-shift': -shift + 'px',
-      '--port-scale': Math.max(1, 0.74 / b.view.k),
-    }
+    const style = portStyle(node, point, input, b.view.k)
     const start = () =>
       b.setLink({ node: node.id, port: port.id, point: { x: point.x + 82, y: point.y + 28 } })
     return (
@@ -60,19 +66,37 @@ function Ports({ node, b }: { node: CanvasNode; b: Board }) {
   })
 }
 type Props = { b: Board; nodes: CanvasNode[]; edit: (id: string) => void }
+function needsThumbnail(node: CanvasNode, k: number) {
+  if (node.type === 'group') return false
+  const scale = node.type === 'text' ? 1 : Math.min(k, 1)
+  return node.width * scale < 162 || node.height * scale < 100 || k < 0.55
+}
+
+function nodeLayout({ position, width, height }: CanvasNode, k: number) {
+  return {
+    left: position.x,
+    top: position.y,
+    width,
+    height,
+    '--edit-size': 24 / k + 'px',
+    '--node-center': height / 2 + 'px',
+    '--icon-size': Math.min(18 / k, width * 0.5, height * 0.8) + 'px',
+  }
+}
+
 export function Nodes({ b, nodes, edit }: Props) {
   return nodes.map((node) => {
-    const {
-      position: { x, y },
-      width,
-      height,
-    } = node
     const selected = b.current.selection.includes(node.id)
+    const k = b.view.k
+    const compact = needsThumbnail(node, k)
     return (
       <article
         key={node.id}
-        className={styles.node}
-        style={{ left: x, top: y, width, height }}
+        className={compact ? styles.node + ' ' + zoom.compact : styles.node}
+        style={nodeLayout(node, k)}
+        title={compact ? node.title : undefined}
+        data-short={compact && node.height * k < 80}
+        data-mini={compact && node.width * k < 48}
         data-testid="board-node"
         data-node={node.id}
         data-kind={node.type}
@@ -114,7 +138,7 @@ export function Nodes({ b, nodes, edit }: Props) {
 
 function Actions({ node, b, edit }: Omit<Props, 'nodes'> & { node: CanvasNode }) {
   return (
-    <div className={styles.hover}>
+    <div className={styles.hover + ' ' + zoom.tools}>
       <button aria-label="属性" title="属性" onClick={() => edit(node.id)}>
         <BoardIcon name="属性" />
       </button>

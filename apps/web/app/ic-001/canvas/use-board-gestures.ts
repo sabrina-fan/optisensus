@@ -52,7 +52,14 @@ function commands(e: KeyboardEvent, b: Board) {
   e.preventDefault()
 }
 
-function useWheel(b: Board) {
+// macOS 会在 Ctrl + 主键按下后另发 contextmenu，避免菜单覆盖正在进行的扩选。
+function keepPrimaryGesture(event: MouseEvent) {
+  if (event.button !== 0 || !event.ctrlKey) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+function useSurfaceEvents(b: Board) {
   const { surface, setView } = b
   useEffect(() => {
     const element = surface.current
@@ -69,7 +76,11 @@ function useWheel(b: Board) {
       setView((v) => wheelZoomViewport(v, point, e.deltaY))
     }
     element.addEventListener('wheel', zoom, { passive: false })
-    return () => element.removeEventListener('wheel', zoom)
+    element.addEventListener('contextmenu', keepPrimaryGesture)
+    return () => {
+      element.removeEventListener('wheel', zoom)
+      element.removeEventListener('contextmenu', keepPrimaryGesture)
+    }
   }, [surface, setView])
 }
 
@@ -90,7 +101,7 @@ type GestureView = {
   setMenu: (value: (Point & { node?: string }) | null) => void
 }
 export function useGestures(b: Board) {
-  useWheel(b)
+  useSurfaceEvents(b)
   const drag = useRef<Drag | null>(null)
   const linkGesture = useRef<LinkGesture | null>(null)
   const space = useRef(false)
@@ -109,6 +120,12 @@ export function useGestures(b: Board) {
     setMenu,
   }
   const cancel = () => cancelGesture(b, view)
+  function escape() {
+    // 正在操作时先恢复手势开始前的选择，空闲时才清选。
+    if (!drag.current && !b.link && !menu && !wiring) b.select([])
+    cancel()
+    b.surface.current?.focus({ preventScroll: true })
+  }
   function mode(link: boolean, panMode: boolean) {
     cancel()
     setPan(panMode)
@@ -118,7 +135,7 @@ export function useGestures(b: Board) {
     b,
     drag,
     { show, showBox, cancel },
-    (button) => pan || space.current || button === 1,
+    (button) => pan !== space.current || button === 1,
   )
   return {
     pan,
@@ -133,7 +150,7 @@ export function useGestures(b: Board) {
     down: (e: SurfaceEvent) => beginGesture(b, view, down, e),
     move: (e: SurfaceEvent) => moveGesture(view, b, e),
     up: (e: SurfaceEvent) => endGesture(view, b, e),
-    key: (e: KeyboardEvent) => keyAction(e, b, space, cancel),
+    key: (e: KeyboardEvent) => keyAction(e, b, space, escape),
     release: () => {
       space.current = false
     },
@@ -212,7 +229,14 @@ function pointerStart(
   { show, showBox, cancel }: { show: (v: Preview) => void; showBox: (v: Box) => void; cancel: () => void },
   panning: (button: number) => boolean,
 ) {
-  function nodeDrag(node: string, extend: boolean) {
+  function nodeDrag(node: string, e: SurfaceEvent) {
+    const extend = e.shiftKey || e.ctrlKey || e.metaKey
+    // 默认聚焦会触发节点的键盘选择，将刚取消的节点重新选中。
+    if (extend) {
+      e.preventDefault()
+      e.currentTarget.focus({ preventScroll: true })
+    }
+
     const selection = pickNode(b, node, extend)
     b.select(selection)
     const move = movement(b.current.nodes, selection)
@@ -223,10 +247,12 @@ function pointerStart(
       else show(next)
     }
   }
-  function marquee(origin: Point) {
+  function marquee(origin: Point, extend: boolean) {
+    const initial = extend ? b.current.selection : []
+    if (!extend) b.select([])
     return (delta: Point, finish: boolean) => {
       const area = rectangle(origin, delta)
-      if (finish) b.select(inside(area, b))
+      if (finish) b.select([...new Set([...initial, ...inside(area, b)])])
       else showBox(area)
     }
   }
@@ -247,12 +273,11 @@ function pointerStart(
       update = (delta: Point) => b.setView(panViewport(start, delta))
       revert = () => b.setView(start)
     } else if (node) {
-      update = nodeDrag(node, e.shiftKey)
+      update = nodeDrag(node, e)
       revert = () => b.select(previous)
     } else {
-      update = marquee(origin)
+      update = marquee(origin, e.shiftKey)
       revert = () => b.select(previous)
-      b.select([])
     }
     cancel()
     // Preserve the native click target until movement makes this a drag.
@@ -288,17 +313,27 @@ function endLink(e: SurfaceEvent, b: Board, connected?: () => void) {
   b.offer({ source: { ...b.link, point }, anchor: { x: e.clientX, y: e.clientY } })
 }
 
-function keyAction(e: KeyboardEvent, b: Board, space: { current: boolean }, cancel: () => void) {
+function ownsKeyboardInput(e: KeyboardEvent) {
+  return (
+    e.defaultPrevented ||
+    e.nativeEvent.isComposing ||
+    e.nativeEvent.keyCode === 229 ||
+    (e.target instanceof Element &&
+      !!e.target.closest('input,textarea,select,[contenteditable],dialog,[data-panel]'))
+  )
+}
+
+function keyAction(e: KeyboardEvent, b: Board, space: { current: boolean }, escape: () => void) {
+  if (ownsKeyboardInput(e)) return
   if (e.key === 'Escape') {
-    cancel()
-    b.surface.current?.focus()
+    e.preventDefault()
+    escape()
     return
   }
-  if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')) return
   if (e.key === ' ' && e.target === e.currentTarget) {
     space.current = true
     e.preventDefault()
-  } else commands(e, b)
+  } else if (!e.altKey) commands(e, b)
 }
 function nodeLink(e: SurfaceEvent, b: Board, done: () => void) {
   if (!(e.target instanceof Element) || e.target.closest('button,a,video,audio')) return false
