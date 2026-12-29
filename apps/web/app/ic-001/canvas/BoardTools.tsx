@@ -22,6 +22,7 @@ import type { CanvasWorkspaceController } from './use-canvas-workspace.ts'
 import type { Board } from './use-board.ts'
 import { kinds, type Kind, type Point } from './board-model.ts'
 import styles from './Board.module.css'
+import studio from './CanvasStudio.module.css'
 
 type CreativeProps = { state: CanvasWorkspaceController; b: Board; cyHref: string | undefined }
 export function CreativeLinks({
@@ -35,8 +36,36 @@ export function CreativeLinks({
   close: () => void
 }) {
   const panel = useToolPopup(trigger, close)
+  useLayoutEffect(() => {
+    const surface = b.surface.current
+    const popup = panel.current
+    if (!surface || !popup) return
+    const selected = surface.querySelector('article[data-selected="true"]')
+    if (!selected) return
+    const place = () => {
+      const area = surface.getBoundingClientRect()
+      const node = selected.getBoundingClientRect()
+      const left = node.left - area.left
+      const right = area.right - node.right
+      // Leave a gutter beside the selected node and keep the form wide enough to use.
+      const width = Math.max(left, right) - 20
+      if (width >= 320) {
+        popup.style.setProperty('--free-width', width + 'px')
+        popup.dataset.side = left > right ? 'left' : 'right'
+        return
+      }
+      const above = node.top - area.top
+      const below = area.bottom - node.bottom
+      popup.style.setProperty('--free-height', Math.max(above, below) - 20 + 'px')
+      popup.dataset.side = above > below ? 'above' : 'below'
+    }
+    const watch = new ResizeObserver(place)
+    watch.observe(surface)
+    place()
+    return () => watch.disconnect()
+  }, [b.surface, panel])
   return (
-    <div className={styles.links} ref={panel}>
+    <div className={styles.links + ' ' + studio.creative} ref={panel}>
       <CreativeActions cyHref={cyHref} state={state} b={b} />
     </div>
   )
@@ -47,14 +76,16 @@ function CreativeActions({ state, b, cyHref }: CreativeProps) {
   const query = '?workspaceId=' + encodeURIComponent(workspace.id)
   return (
     <>
-      {workspaceTools('ic', workspace.id)
-        .slice(1)
-        .map((link) => (
-          <a key={link.href} href={link.href}>
-            {link.label}
-          </a>
-        ))}
-      {cyHref && <a href={cyHref}>工程剪辑 · 选择 CY 项目</a>}
+      <nav className={studio.destinations} aria-label="创作入口">
+        {workspaceTools('ic', workspace.id)
+          .slice(1)
+          .map((link) => (
+            <a key={link.href} href={link.href}>
+              {link.label}
+            </a>
+          ))}
+        {cyHref && <a href={cyHref}>工程剪辑 · 选择 CY 项目</a>}
+      </nav>
       {workspace.detail && <SourcePicker board={b} detail={workspace.detail} />}
       <CreativeProjectLinks projects={workspace.projects} workspaceId={workspace.id} query={query} />
       {!workspace.projects?.length && <p>视频创作、图片工作流和脚本视频需要先建立项目。</p>}
@@ -198,11 +229,13 @@ function SourcePicker({ board, detail }: { board: Board; detail: WorkbenchDetail
   }
   return (
     <>
-      {sources.map(([key, label]) => (
-        <button key={key} type="button" aria-expanded={active === key} onClick={() => void choose(key)}>
-          {label}
-        </button>
-      ))}
+      <div className={studio.sources} role="group" aria-label="创作来源">
+        {sources.map(([key, label]) => (
+          <button key={key} type="button" aria-expanded={active === key} onClick={() => void choose(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
       {error && <p role="alert">{error}</p>}
       <div ref={slot} />
     </>
