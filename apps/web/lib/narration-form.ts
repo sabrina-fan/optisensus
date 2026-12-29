@@ -166,7 +166,7 @@ export function budgetFields(task: JmTask | null): BudgetFields {
   }
 }
 
-export function parseBudget(raw: string, unit: '微元' | '积分' = '微元'): NarrationFormResult<number> {
+function parseBudget(raw: string, unit: '微元' | '积分' = '微元'): NarrationFormResult<number> {
   const text = raw.trim()
   if (!text) return { ok: false, message: unit === '积分' ? '请填写积分上限' : '请填写预算' }
   const value = Number(text)
