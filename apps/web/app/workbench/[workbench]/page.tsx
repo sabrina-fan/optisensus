@@ -9,6 +9,8 @@ import { loadWorkbenchAccess, loadWorkspaceList } from '../../../lib/workbench-a
 import { permissionLabel, roleLabel, type WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { BundleShelf } from '../bundles/BundleShelf.tsx'
 import { CyStart } from '../cy-start/CyStart.tsx'
+import { JmStart } from '../jm-start/JmStart.tsx'
+import jm from '../jm-start/start.module.css'
 import { IcStart } from '../ic-start/IcStart.tsx'
 import { loadWorkbench } from '../workbench-session.ts'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
@@ -26,10 +28,10 @@ export const dynamic = 'force-dynamic'
 
 type PageProps = {
   params: Promise<{ workbench: string }>
-  searchParams: Promise<{ workspaceId?: string | string[] }>
+  searchParams: Promise<{ workspaceId?: string | string[]; projectId?: string | string[] }>
 }
 
-function queryWorkspaceId(value: string | string[] | undefined): string | undefined {
+function queryId(value: string | string[] | undefined): string | undefined {
   if (value === undefined) return undefined
   return typeof value === 'string' ? value : ''
 }
@@ -44,20 +46,25 @@ export default async function WorkbenchDetailPage({ params, searchParams }: Page
   }
   const baseUrl = resolveBusinessApiBase()
   if (!baseUrl) return <DetailUnavailable message="业务服务配置错误，请稍后重试" />
-  const result = await loadWorkbenchAccess(baseUrl, cookie, workbench, queryWorkspaceId(query.workspaceId))
+  const result = await loadWorkbenchAccess(baseUrl, cookie, workbench, queryId(query.workspaceId))
   if (result.kind === 'redirect') {
     redirect(result.to)
     return null
   }
   if (result.kind === 'unavailable') return <DetailUnavailable message={result.message} />
   if (result.kind === 'denied') return <WorkbenchDenied />
-  return renderStudio(baseUrl, cookie, result.data)
+  return renderStudio(baseUrl, cookie, result.data, queryId(query.projectId))
 }
 
-async function renderStudio(baseUrl: string, cookie: string, detail: WorkbenchDetail) {
+async function renderStudio(
+  baseUrl: string,
+  cookie: string,
+  detail: WorkbenchDetail,
+  projectId: string | undefined,
+) {
   const [listed, session] = await Promise.all([
     loadWorkspaceList(baseUrl, cookie),
-    detail.workbench === 'ic' ? loadWorkbench(baseUrl, cookie) : undefined,
+    detail.workbench !== 'cy' ? loadWorkbench(baseUrl, cookie) : undefined,
   ])
   if (session?.kind === 'redirect') redirect(session.to)
   if (session?.kind === 'unavailable') return <DetailUnavailable message={session.message} />
@@ -67,7 +74,7 @@ async function renderStudio(baseUrl: string, cookie: string, detail: WorkbenchDe
   }
   const navigation = listed.kind === 'data' ? buildShellNavigation(listed.data) : []
   const scope = JSON.stringify([session?.data.user.id, detail.workspace.id, detail.workbench])
-  return <WorkbenchDetailView scope={scope} detail={detail} navigation={navigation} />
+  return <WorkbenchDetailView scope={scope} projectId={projectId} detail={detail} navigation={navigation} />
 }
 
 function WorkbenchDenied() {
@@ -160,11 +167,13 @@ function Settings({ detail }: { detail: WorkbenchDetail }) {
 
 function WorkbenchDetailView({
   scope,
+  projectId,
   detail,
   navigation,
 }: {
   detail: WorkbenchDetail
   scope: string
+  projectId: string | undefined
   navigation: ReturnType<typeof buildShellNavigation>
 }) {
   const ordered = recentFirst(detail)
@@ -175,18 +184,21 @@ function WorkbenchDetailView({
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
       <section
-        className={layout.studio}
+        className={detail.workbench === 'jm' ? undefined : layout.studio}
         data-testid="workbench-detail"
         data-workspace-id={detail.workspace.id}
         data-workbench={detail.workbench}
         data-role={detail.role}
       >
         <StudioEntries>
-          <DetailHeader detail={detail} />
-          {detail.workbench === 'ic' && <IcStart detail={detail} />}
-          {detail.workbench === 'cy' && <CyStart detail={ordered} />}
-          <StudioProjects detail={ordered} />
-          <Settings detail={detail} />
+          {detail.workbench === 'jm' && <JmStart detail={ordered} projectId={projectId} />}
+          <div className={detail.workbench === 'jm' ? jm.management : undefined}>
+            <DetailHeader detail={detail} />
+            {detail.workbench === 'ic' && <IcStart detail={detail} />}
+            {detail.workbench === 'cy' && <CyStart detail={ordered} />}
+            <StudioProjects detail={ordered} />
+            <Settings detail={detail} />
+          </div>
         </StudioEntries>
         <BundleShelf detail={detail} />
       </section>

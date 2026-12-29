@@ -1,6 +1,5 @@
 import { permissionLabel, type WorkbenchDetail, type ProjectSummary } from '../../../lib/workbench-model.ts'
 import { cyProjectLink } from '../cy-start/cy-links.ts'
-import { JmStart } from '../jm-start/JmStart.tsx'
 import { NewProject } from '../NewProject.tsx'
 import { UpdatedTime } from './StudioEntries.tsx'
 import { creationLinks } from './project-links.ts'
@@ -21,8 +20,9 @@ const actions = {
   jm: [['narration', '口播任务', 'jm-narration']],
 } as const
 
-function ProjectLinks({ detail, projectId }: { detail: WorkbenchDetail; projectId: string }) {
+function ProjectLinks({ detail, project }: { detail: WorkbenchDetail; project: ProjectSummary }) {
   const { workbench, workspace } = detail
+  const projectId = project.id
   const extra = creationLinks(workbench, workspace.id, projectId)
   const href = (tool: string) =>
     '/workbench/' +
@@ -38,6 +38,11 @@ function ProjectLinks({ detail, projectId }: { detail: WorkbenchDetail; projectI
       {actions[workbench].map(([path, label, id]) => (
         <a
           key={path}
+          aria-label={
+            workbench === 'jm'
+              ? project.name + ' ' + (project.canWrite && detail.canWrite ? '打开制作台' : '只读查看')
+              : undefined
+          }
           href={path === 'frame-jobs' ? cyProjectLink(workspace.id, projectId, path) : href(path)}
           data-testid={'detail-' + id + '-link'}
         >
@@ -75,11 +80,7 @@ function ProjectRows({ detail, projects }: { detail: WorkbenchDetail; projects: 
             data-project-id={project.id}
             data-can-write={String(canWrite)}
           >
-            {detail.workbench === 'jm' ? (
-              <JmStart project={project} workspaceId={detail.workspace.id} canWrite={canWrite} />
-            ) : (
-              <span className={styles.title}>{project.name}</span>
-            )}
+            <span className={styles.title}>{project.name}</span>
             <div className={styles.meta}>
               <UpdatedTime value={project.updatedAt} />
               <small>版本 {project.version}</small>
@@ -87,7 +88,7 @@ function ProjectRows({ detail, projects }: { detail: WorkbenchDetail; projects: 
                 {permissionLabel(canWrite)}
               </span>
             </div>
-            <ProjectLinks detail={detail} projectId={project.id} />
+            <ProjectLinks detail={detail} project={project} />
           </li>
         )
       })}
@@ -95,7 +96,7 @@ function ProjectRows({ detail, projects }: { detail: WorkbenchDetail; projects: 
   )
 }
 
-const titles = { jm: '口播与场景带看', cy: '最近项目', ic: '图片工作流项目' }
+const titles = { jm: '项目管理', cy: '最近项目', ic: '图片工作流项目' }
 
 export function StudioProjects({ detail }: { detail: WorkbenchDetail }) {
   const { workbench, projects, workspace } = detail
@@ -106,7 +107,7 @@ export function StudioProjects({ detail }: { detail: WorkbenchDetail }) {
         <h2>
           {titles[workbench]} <small data-testid="detail-project-count">{projects.length} 个项目</small>
         </h2>
-        {detail.canWrite && (
+        {detail.canWrite && (workbench !== 'jm' || projects.length === 0) && (
           <NewProject workspaceId={workspace.id} workspaceName={workspace.name} workbench={workbench} />
         )}
       </div>
