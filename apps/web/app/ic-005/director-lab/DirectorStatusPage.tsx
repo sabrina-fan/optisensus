@@ -2,7 +2,7 @@ import { AppShell } from '@optisensus/ui'
 import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import styles from './director-status.module.css'
 
-export type DirectorStatusKind = 'forbidden' | 'unavailable' | 'loading' | 'empty'
+type DirectorStatusKind = 'forbidden' | 'unavailable' | 'loading' | 'empty'
 
 export type DirectorStatusAction = {
   label: string
