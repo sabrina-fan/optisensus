@@ -1,3 +1,8 @@
+import { asRecord } from '../lib/identity-client.ts'
+import { loginNarration } from './support/jm-001-narration-web-flow.mts'
+import { openNarrationPage } from './support/jm-004-transcription-web-flow.mts'
+import * as reviewFlow from './support/jm-013-segment-review-web-flow.mts'
+
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
@@ -9,22 +14,12 @@ import { clickAndAwait } from './support/sh-004-models-web-flow.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { permissionApiRequest } from './support/permissions-web-api.mts'
 import {
-  startNarrationWebServices,
-  type NarrationWebServices,
+  startNarrationWebServices as startWeb,
+  type NarrationWebServices as Services,
 } from './support/jm-001-narration-web-services.mts'
 import { configureSegmentReviewBudgets } from './support/jm-001-narration-web-fixtures.mts'
-import {
-  seedGenerationWebProfiles,
-  seedGenerationWebUsage,
-  reloadAndOpenGenerationTask,
-  WEB_GEN_PROFILE,
-} from './support/jm-010-generation-web-flow.mts'
-import {
-  openNarrationGenerationFlow,
-  submitFirstNarrationSegment,
-  extractTailFrameForSecondSegment,
-  submitSecondNarrationSegment,
-} from './support/jm-010-generation-web-steps.mts'
+import * as generation from './support/jm-010-generation-web-flow.mts'
+import * as steps from './support/jm-010-generation-web-steps.mts'
 
 type Admin = (name: string, body: object) => Promise<{ status: number; body: unknown }>
 async function publish(root: string, owner: string, admin: Admin) {
@@ -45,9 +40,9 @@ async function enter(h: Harness, page: Page, origin: string, root: string) {
     flowAdminRequest(h.context(), '/v1/admin/bundles/' + name, { method: 'POST', body })
   await publish(root, owner, admin)
   await login(page, origin, sc.group.account.cookie)
-  await page.goto(
-    origin + '/workbench/jm/projects/' + sc.project.id + '/narration?workspaceId=' + sc.group.workspaceId,
-  )
+  const url = new URL('/workbench/jm/projects/' + sc.project.id + '/narration', origin)
+  url.searchParams.set('workspaceId', sc.group.workspaceId)
+  await page.goto(url.href)
   await expect(page.getByTestId('narration-task-new')).toBeEnabled()
 }
 
@@ -57,16 +52,18 @@ async function pictures(page: Page, name: string) {
     for (const colorScheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: width === 390 ? 'reduce' : 'no-preference' })
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
-      await page.screenshot({
-        path: test.info().outputPath(name + '-' + width + '-' + colorScheme + '.png'),
-        animations: 'disabled',
-      })
-      const drawer = page.getByRole('dialog')
-      expect(await drawer.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+      const path = test.info().outputPath(`${name}-${width}-${colorScheme}.png`)
+      await page.screenshot({ path, animations: 'disabled' })
+      const drawers = page.getByRole('dialog')
+      await expect(drawers).toHaveCount(name === 'review-dialog' ? 2 : 1)
+      for (const drawer of await drawers.all())
+        expect(await drawer.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
     }
   }
 }
-async function plan(page: Page) {
+async function plan(page: Page, theme?: string) {
+  if (theme) await page.getByRole('radio', { name: '场景带看' }).check()
+  if (theme && theme !== 'factory') await page.getByTestId('tour-theme').selectOption(theme)
   const field = (key: string) => page.getByTestId('narration-' + key)
   await field('task-name').fill('海边的一天')
   await field('task-script').fill(
@@ -97,10 +94,7 @@ async function checkNarration(page: Page) {
   const original = await first.inputValue()
   await second.fill('保留手写镜头')
   await page.getByRole('button', { name: '选预设', exact: true }).click()
-  await button('服装').click()
-  await button('蓝外套').click()
-  await panel.getByLabel('应用到分段').selectOption('1')
-  await button('应用到本段').click()
+  await applyToSecond(page, '服装', '蓝外套')
   await expect(second).toHaveValue(/保留手写镜头.*浅蓝外套/su)
   await pictures(page, 'chosen')
   await page.keyboard.press('Escape')
@@ -116,35 +110,20 @@ async function checkNarration(page: Page) {
   await expect(first).toHaveValue(original)
 }
 async function checkTour(page: Page) {
-  await page.getByRole('radio', { name: '场景带看' }).check()
-  await plan(page)
+  await plan(page, 'factory')
   const panel = page.getByTestId('jm-presets')
-  const button = (name: string) => panel.getByRole('button', { name, exact: true })
   const outfit = page.getByTestId('tour-plan-outfit-custom-1')
   const first = await page.getByTestId('tour-plan-outfit-0').inputValue()
   await page.getByTestId('tour-plan-notes-1').fill('保留镜头备注')
   await page.getByRole('button', { name: '选预设', exact: true }).click()
-  await button('服装').click()
-  await button('蓝外套').click()
-  await expect(panel.getByLabel('应用到分段')).toBeVisible()
-  await panel.getByLabel('应用到分段').selectOption('1')
-  await button('应用到本段').click()
+  await applyToSecond(page, '服装', '蓝外套')
   await expect(outfit).toHaveValue('浅蓝外套')
   await expect(panel.getByLabel('应用到分段')).toHaveValue('1')
-  await button('场景').click()
-  await button('花园').click()
-  await panel.getByLabel('应用到分段').selectOption('1')
-  await button('应用到本段').click()
+  await applyToSecond(page, '场景', '花园')
   await expect(page.getByTestId('tour-plan-notes-1')).toHaveValue(/保留镜头备注.*第1版花园/su)
-  await button('机位').click()
-  await button('手持自拍').click()
-  await panel.getByLabel('应用到分段').selectOption('1')
-  await button('应用到本段').click()
+  await applyToSecond(page, '机位', '手持自拍')
   await expect(page.getByTestId('tour-plan-camera-1')).toHaveValue('selfie')
-  await page.keyboard.press('Escape')
-  await clickAndAwait(page, page.getByTestId('tour-plan-save'), 'PUT', '/tour', 200)
-  await page.reload()
-  await page.getByTestId('narration-task-item').first().click()
+  await saveRoute(page)
   await expect(outfit).toHaveValue('浅蓝外套')
   await expect(outfit).toBeEditable()
   await expect(page.getByTestId('tour-plan-outfit-0')).toHaveValue(first)
@@ -152,8 +131,7 @@ async function checkTour(page: Page) {
   await expect(page.getByTestId('tour-plan-notes-1')).toHaveValue(/保留镜头备注.*第1版花园/su)
 }
 async function saveAll(page: Page) {
-  await page.getByRole('radio', { name: '场景带看' }).check()
-  await plan(page)
+  await plan(page, 'factory')
   const notes = page.getByTestId('tour-plan-notes-1')
   await notes.fill('第二段先经过门厅')
   await page.getByTestId('narration-task-name').fill('改名并保存路线')
@@ -162,19 +140,15 @@ async function saveAll(page: Page) {
   await page.reload()
   await page.getByTestId('narration-task-item').first().click()
   await expect(notes).toHaveValue('第二段先经过门厅')
+  await checkReceipt(page, true)
 }
 async function checkCamera(page: Page) {
-  await page.getByRole('radio', { name: '场景带看' }).check()
-  await page.getByTestId('tour-theme').selectOption('coast')
-  await plan(page)
+  await plan(page, 'coast')
   await page.getByTestId('tour-plan-area-0').selectOption('cafe')
   await page.getByTestId('tour-plan-ending-pose-0').selectOption('seated')
   await page.getByTestId('tour-plan-area-1').selectOption('car_inside')
   await page.getByTestId('tour-plan-notes-1').fill('保留车内备注')
-  const panel = page.getByTestId('jm-presets')
-  const btn = (name: string) => panel.getByRole('button', { name, exact: true })
-  await page.getByRole('button', { name: '选预设', exact: true }).click()
-  await btn('机位').click()
+  const { panel, btn } = await cameras(page)
   await expect(btn('车内侧面')).toBeVisible()
   await btn('车内侧面').click()
   await expect(btn('应用到本段')).toBeDisabled()
@@ -185,16 +159,11 @@ async function checkCamera(page: Page) {
   await expect(notes).toHaveValue(/保留车内备注.*车内侧面/su)
   await expect(page.getByTestId('tour-plan-camera-1')).toHaveValue('follow')
   await expect(page.getByTestId('tour-plan-notes-0')).not.toHaveValue(/车内侧面/u)
-  await page.keyboard.press('Escape')
-  await clickAndAwait(page, page.getByTestId('tour-plan-save'), 'PUT', '/tour', 200)
-  await page.reload()
-  await page.getByTestId('narration-task-item').first().click()
+  await saveRoute(page)
   await expect(notes).toHaveValue(/保留车内备注.*车内侧面/su)
 }
 async function pools(page: Page) {
-  await page.getByRole('radio', { name: '场景带看' }).check()
-  await page.getByTestId('tour-theme').selectOption('villa')
-  await plan(page)
+  await plan(page, 'villa')
   await page.getByTestId('tour-plan-area-0').selectOption('pool_edge')
   await page.getByTestId('tour-plan-area-1').selectOption('pool_inside')
   const first = page.getByTestId('tour-plan-camera-0')
@@ -203,10 +172,7 @@ async function pools(page: Page) {
   await expect(second).toHaveValue('selfie')
   await expect(first).toBeDisabled()
   await expect(second).toBeDisabled()
-  await page.getByRole('button', { name: '选预设', exact: true }).click()
-  const panel = page.getByTestId('jm-presets')
-  const btn = (name: string) => panel.getByRole('button', { name, exact: true })
-  await btn('机位').click()
+  const { panel, btn } = await cameras(page)
   await expect(btn('固定机位')).toHaveCount(0)
   await btn('手持自拍').click()
   await expect(btn('应用到本段')).toBeDisabled()
@@ -241,6 +207,33 @@ async function checkQuick(page: Page) {
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('narration-task-scene')).toHaveValue('第1版花园')
 }
+const studio = test.extend<{ s: Services; bundle: { page: Page; root: string } }>({
+  bundle: async ({ page }, use) => {
+    const files = bundleFixture()
+    try {
+      await use({ page, root: files.root })
+    } finally {
+      files.close()
+    }
+  },
+  s: async ({ bundle: { page, root } }, use) => {
+    const previous = process.env.OPTISENSUS_BUNDLE_ROOT
+    process.env.OPTISENSUS_BUNDLE_ROOT = root
+    const screenshotDir = test.info().outputDir
+    const blocked: string[] = []
+    let s: Services | undefined
+    try {
+      s = await startWeb({ budgetProtocol: 'legacy', screenshotDir, media: true, partSizeBytes: 16384 })
+      await blockExternal(page, s.webBase, blocked, [s.assetsBase])
+      await use(s)
+      expect(blocked).toEqual([])
+    } finally {
+      if (previous === undefined) delete process.env.OPTISENSUS_BUNDLE_ROOT
+      else process.env.OPTISENSUS_BUNDLE_ROOT = previous
+      await s?.close()
+    }
+  },
+})
 for (const [name, verify] of [
   ['泳池内外跟随自拍按段约束', pools],
   ['主保存同时保留改名和逐段路线', saveAll],
@@ -249,43 +242,20 @@ for (const [name, verify] of [
   ['直接选用场景，单段套用服装、保存和重开不覆盖其他镜头或人物音色', checkNarration],
   ['带看仅换第二段服装、场景与自拍机位，路线保存重开不丢备注', checkTour],
 ] as const) {
-  test('JM-DATA ' + name, async ({ page }) => {
-    const files = bundleFixture()
-    try {
-      await withAssistant(
-        page,
-        async (h, origin) => {
-          await enter(h, page, origin, files.root)
-          await verify(page)
-          expect(h.modelSimulator.requests.filter((r) => r.method === 'POST')).toEqual([])
-        },
-        { OPTISENSUS_BUNDLE_ROOT: files.root },
-      )
-    } finally {
-      files.close()
+  studio('JM-DATA ' + name, async ({ bundle: { page, root } }) => {
+    const run = async (h: Harness, origin: string) => {
+      await enter(h, page, origin, root)
+      await verify(page)
+      expect(h.modelSimulator.requests.filter((r) => r.method === 'POST')).toEqual([])
     }
+    await withAssistant(page, run, { OPTISENSUS_BUNDLE_ROOT: root })
   })
 }
-async function withGeneration(root: string) {
-  const previous = process.env.OPTISENSUS_BUNDLE_ROOT
-  process.env.OPTISENSUS_BUNDLE_ROOT = root
-  try {
-    return await startNarrationWebServices({
-      budgetProtocol: 'legacy',
-      screenshotDir: test.info().outputDir,
-      media: true,
-      partSizeBytes: 16384,
-    })
-  } finally {
-    if (previous === undefined) delete process.env.OPTISENSUS_BUNDLE_ROOT
-    else process.env.OPTISENSUS_BUNDLE_ROOT = previous
-  }
-}
-function submitted(s: NarrationWebServices) {
+function submitted(s: Services) {
   return s.simulator.requests
     .filter((r) => r.method === 'POST')
     .map((r) => r.body as { profileKey?: string; parameters?: { prompt?: string } })
-    .filter((b) => b?.profileKey === WEB_GEN_PROFILE && b.parameters?.prompt)
+    .filter((b) => b?.profileKey === generation.WEB_GEN_PROFILE && b.parameters?.prompt)
     .map((b) => b.parameters?.prompt)
 }
 async function applyToSecond(page: Page, group: string, title: string) {
@@ -293,12 +263,13 @@ async function applyToSecond(page: Page, group: string, title: string) {
   const select = (name: string) => panel.getByRole('button', { name, exact: true })
   await select(group).click()
   await select(title).click()
+  await expect(panel.getByLabel('应用到分段')).toBeVisible()
   await panel.getByLabel('应用到分段').selectOption('1')
   await select('应用到本段').click()
   await expect(panel.getByRole('status')).toContainText('第 2 段')
 }
-async function verifySubmission(page: Page, s: NarrationWebServices) {
-  const id = await openNarrationGenerationFlow(page, s)
+async function verifySubmission(page: Page, s: Services) {
+  const id = await steps.openNarrationGenerationFlow(page, s)
   const first = page.getByTestId('narration-prompt-text-1')
   const second = page.getByTestId('narration-prompt-text-2')
   const unchanged = await first.inputValue()
@@ -310,37 +281,125 @@ async function verifySubmission(page: Page, s: NarrationWebServices) {
   const expected = await second.inputValue()
   expect(expected).toContain('服装：浅蓝外套\n场景：第1版花园\n机位：手持自拍')
   await clickAndAwait(page, page.getByTestId('narration-task-save'), 'PUT', '/jm/tasks/' + id, 200)
-  await reloadAndOpenGenerationTask(page, s, id)
+  await generation.reloadAndOpenGenerationTask(page, s, id)
   await expect(second).toHaveValue(expected)
   await expect(first).toHaveValue(unchanged)
   expect(submitted(s)).toEqual([])
   const panel = page.getByTestId('narration-generation-panel')
-  const one = await submitFirstNarrationSegment(page, s, id, panel)
+  const one = await steps.submitFirstNarrationSegment(page, s, id, panel)
   expect(submitted(s)).toEqual([unchanged])
-  await extractTailFrameForSecondSegment(page, s, id, panel, one)
-  await submitSecondNarrationSegment(page, s, id)
+  await steps.extractTailFrameForSecondSegment(page, s, id, panel, one)
+  await steps.submitSecondNarrationSegment(page, s, id)
   expect(submitted(s)).toEqual([unchanged, expected])
 }
 
-test('JM-DATA 模拟网关收到第二段三项预设，首段不变，选款与重开零派单', async ({ page }) => {
-  const files = bundleFixture()
-  try {
-    const s = await withGeneration(files.root)
-    try {
-      await configureSegmentReviewBudgets(s)
-      seedGenerationWebProfiles(s)
-      await seedGenerationWebUsage(s)
-      await publish(files.root, s.ownerUserId, (name, body) =>
-        permissionApiRequest(s.apiBase, '/v1/admin/bundles/' + name, { method: 'POST', body, admin: true }),
-      )
-      const blocked: string[] = []
-      await blockExternal(page, s.webBase, blocked, [s.assetsBase])
-      await verifySubmission(page, s)
-      expect(blocked).toEqual([])
-    } finally {
-      await s.close()
-    }
-  } finally {
-    files.close()
-  }
+studio(
+  'JM-DATA 模拟网关收到第二段三项预设，首段不变，选款与重开零派单',
+  async ({ bundle: { page, root }, s }) => {
+    await configureSegmentReviewBudgets(s)
+    generation.seedGenerationWebProfiles(s)
+    await generation.seedGenerationWebUsage(s)
+    await publish(root, s.ownerUserId, (name, body) =>
+      permissionApiRequest(s.apiBase, '/v1/admin/bundles/' + name, { method: 'POST', body, admin: true }),
+    )
+    await verifySubmission(page, s)
+  },
+)
+async function cancelReview(page: Page) {
+  const review = page.getByRole('button', { name: '复核片段', exact: true })
+  await review.press('Enter')
+  const outer = page.getByRole('dialog', { name: '复核片段' })
+  const open = page.getByTestId('segment-confirm-button-1')
+  const dialog = page.getByTestId('segment-confirm-dialog-1')
+  const cancel = page.getByTestId('segment-confirm-cancel-1')
+  await open.press('Enter')
+  await expect(dialog).toBeVisible()
+  const version = await page.getByTestId('segment-card-1').getAttribute('data-active-version-id')
+  expect(version).toBeTruthy()
+  await expect(dialog).toHaveAttribute('data-version-id', version!)
+  await expect(cancel).toBeFocused()
+  await pictures(page, 'review-dialog')
+  await expect(cancel).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByTestId('segment-confirm-submit-1')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(outer).toBeVisible()
+  await expect(open).toBeFocused()
+  await open.press('Space')
+  await cancel.click()
+  await expect(open).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(review).toBeFocused()
+  await expect(page.getByRole('button', { name: '预览第 2 段' })).toHaveAttribute('aria-pressed', 'true')
+}
+studio('JM-013 复核二层取消与回执按原段返回，不确认不派单', async ({ page, s }) => {
+  await loginNarration(page, s)
+  const segments = [reviewFlow.LINE, reviewFlow.LINE]
+  const id = await reviewFlow.createSegmentReviewTask(s, { name: '第二段试听', segments })
+  await reviewFlow.uploadSegmentViaApi(s, id, 1, reviewFlow.wavBytes(180, 2.4), '试听.mp4')
+  await page.route('**/tasks/' + id + '/segment-reviews', async (route) => {
+    const response = await route.fetch()
+    const json = asRecord(await response.json())
+    const segment = asRecord(Array.isArray(json?.segments) ? json.segments[1] : undefined)
+    if (!segment || segment.state !== 'unreviewed') throw new Error('第二段须为已上传且未复核的片段')
+    segment.state = 'passed'
+    await route.fulfill({ response, json })
+  })
+  await openNarrationPage(page, s, true)
+  await reviewFlow.openSegmentReviewTask(page, s, id)
+  const writes: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET' && r.url().includes('/tasks/' + id)) writes.push(r.method())
+  })
+  await page.getByRole('button', { name: '预览第 2 段' }).press('Enter')
+  await cancelReview(page)
+  await checkReceipt(page, false)
+  expect(writes).toEqual([])
 })
+async function checkReceipt(page: Page, tour: boolean) {
+  const line = page.getByRole('button', { name: '预览第 2 段' })
+  await line.press('Enter')
+  const receipt = page.getByRole('button', { name: '第 2 段回执' })
+  await receipt.press('Enter')
+  await expect(page.getByTestId('narration-generation-segment-2')).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByTestId('narration-generation-submit-2')).toBeDisabled()
+  await expect(page.getByTestId('jm-price-2')).toContainText('请先选择可用模型')
+  if (tour) await checkTourRemake(page)
+  await page.keyboard.press('Escape')
+  await expect(receipt).toBeFocused()
+  await expect(line).toHaveAttribute('aria-pressed', 'true')
+}
+async function checkTourRemake(page: Page) {
+  const reads: string[] = []
+  const writes: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/generation/remake-preview'))
+      reads.push(new URL(request.url()).searchParams.get('segmentIndex') ?? '')
+    if (request.url().includes('/generation/') && request.method() !== 'GET') writes.push(request.method())
+  })
+  await page.getByTestId('narration-generation-remake-preview-2').click()
+  const preview = page.getByTestId('narration-remake-preview-2')
+  await expect(preview).toHaveAttribute('data-eligible', 'false')
+  await expect(page.getByTestId('narration-remake-confirm-2')).toBeDisabled()
+  await expect(page.getByTestId('narration-remake-preview-1')).toHaveCount(0)
+  await page.getByTestId('narration-remake-cancel-2').click()
+  await expect(preview).toHaveCount(0)
+  expect(reads).toEqual(['2'])
+  expect(writes).toEqual([])
+}
+
+async function cameras(page: Page) {
+  await page.getByRole('button', { name: '选预设', exact: true }).click()
+  const panel = page.getByTestId('jm-presets')
+  const btn = (name: string) => panel.getByRole('button', { name, exact: true })
+  await btn('机位').click()
+  return { panel, btn }
+}
+
+async function saveRoute(page: Page) {
+  await page.keyboard.press('Escape')
+  await clickAndAwait(page, page.getByTestId('tour-plan-save'), 'PUT', '/tour', 200)
+  await page.reload()
+  await page.getByTestId('narration-task-item').first().click()
+}

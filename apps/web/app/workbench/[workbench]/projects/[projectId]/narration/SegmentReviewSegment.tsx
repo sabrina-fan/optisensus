@@ -1,6 +1,6 @@
 'use client'
 
-import type { ChangeEvent } from 'react'
+import { useLayoutEffect, useRef, type ChangeEvent } from 'react'
 import type {
   JmSegmentReviewSegmentView,
   JmSegmentReviewState,
@@ -250,11 +250,22 @@ function ConfirmDialog({
   onCancel: () => void
 }) {
   const { index } = segment
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const node = dialog.current
+    if (!node) return
+    node.showModal()
+    return () => node.close()
+  }, [])
   return (
-    <div
+    <dialog
+      ref={dialog}
       className={styles.confirmDialog}
       data-version-id={segment.activeVersionId}
-      role="dialog"
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!working) onCancel()
+      }}
       aria-label={`确认第${index + 1}段`}
       data-testid={`segment-confirm-dialog-${index}`}
     >
@@ -266,15 +277,6 @@ function ConfirmDialog({
       </p>
       <div className={styles.actionRow}>
         <button
-          className={styles.primaryButton}
-          type="button"
-          data-testid={`segment-confirm-submit-${index}`}
-          disabled={working}
-          onClick={onConfirm}
-        >
-          确认记录
-        </button>
-        <button
           className={styles.ghostButton}
           type="button"
           data-testid={`segment-confirm-cancel-${index}`}
@@ -283,8 +285,17 @@ function ConfirmDialog({
         >
           取消
         </button>
+        <button
+          className={styles.primaryButton}
+          type="button"
+          data-testid={`segment-confirm-submit-${index}`}
+          disabled={working}
+          onClick={onConfirm}
+        >
+          确认记录
+        </button>
       </div>
-    </div>
+    </dialog>
   )
 }
 
