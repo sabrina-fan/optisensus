@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   completeFirstSegmentUpload,
   createFirstSegmentUpload,
@@ -20,9 +20,11 @@ import type {
   NarrationNotice,
 } from '../../../../../../lib/narration-types.ts'
 import { runAuthoringTask, type AuthoringLease, type AuthoringScope } from './authoring-scope.ts'
+import { usePromptValues } from './use-prompt-values.ts'
 import { useLatestRequest } from './use-latest-request.ts'
 
 export type PromptsOptions = {
+  actor: string
   authoring: AuthoringScope
   workspaceId: string
   projectId: string
@@ -36,6 +38,7 @@ export type PromptsOptions = {
 }
 
 export type NarrationPromptsState = {
+  pendingPromptEdits: boolean
   promptLoadError: string | null
   prompts: JmTaskPrompts | null
   shootingMode: JmShootingMode
@@ -51,13 +54,6 @@ export type NarrationPromptsState = {
   uploadFirstSegment: (file: File) => void
   extractTailFrame: () => void
   refreshPrompts: () => void
-}
-
-function draftsFromPrompts(data: JmTaskPrompts | null): Record<number, string> {
-  if (!data) return {}
-  const next: Record<number, string> = {}
-  for (const segment of data.segments) next[segment.index] = segment.prompt
-  return next
 }
 
 function buildEditList(
@@ -212,85 +208,33 @@ function usePromptsPreview(workspaceId: string, projectId: string) {
   return { previewUrl, setPreviewUrl, syncPreview }
 }
 
-function usePromptValues() {
-  const [prompts, setPrompts] = useState<JmTaskPrompts | null>(null)
-  const [shootingMode, setShootingMode] = useState<JmShootingMode>('tripod')
-  const [wardrobe, setWardrobe] = useState('')
-  const [promptDrafts, setPromptDrafts] = useState<Record<number, string>>({})
-  const applyDraftValues = useCallback((override: NarrationDraftPrompts) => {
-    setShootingMode(override.shootingMode)
-    setWardrobe(override.wardrobe)
-    setPromptDrafts({ ...override.promptDrafts })
-  }, [])
-  const resetValues = useCallback(() => {
-    setPrompts(null)
-    setShootingMode('tripod')
-    setWardrobe('')
-    setPromptDrafts({})
-  }, [])
-  return {
-    prompts,
-    setPrompts,
-    shootingMode,
-    setShootingMode,
-    wardrobe,
-    setWardrobe,
-    promptDrafts,
-    setPromptDrafts,
-    applyDraftValues,
-    resetValues,
-  }
-}
-
-function usePromptsLoader(workspaceId: string, projectId: string, currentTask: JmTask | null) {
+function usePromptsLoader(options: PromptsOptions) {
+  const { workspaceId, projectId, currentTask } = options
   const preview = usePromptsPreview(workspaceId, projectId)
-  const values = usePromptValues()
-  const draftOverrideRef = useRef<{ taskId: string; prompts: NarrationDraftPrompts } | null>(null)
-  const loadedRef = useRef<{ taskId: string; version: number } | null>(null)
-  const { setPrompts, setShootingMode, setWardrobe, setPromptDrafts } = values
+  const scope = JSON.stringify([options.actor, workspaceId, projectId, options.canWrite])
+  const values = usePromptValues(scope, currentTask)
   const { syncPreview, setPreviewUrl } = preview
-  const { applyDraftValues, resetValues } = values
+  const { receive, resetValues } = values
   const applyPrompts = useCallback(
-    async (data: JmTaskPrompts) => {
-      loadedRef.current = { taskId: data.task.id, version: data.task.version }
-      setPrompts(data)
-      const override = draftOverrideRef.current
-      if (override && override.taskId === data.task.id) {
-        draftOverrideRef.current = null
-        applyDraftValues(override.prompts)
-      } else {
-        setShootingMode(data.shooting_mode)
-        setWardrobe(data.wardrobe)
-        setPromptDrafts(draftsFromPrompts(data))
-      }
+    async (data: JmTaskPrompts, source: 'read' | 'write' = 'write') => {
+      receive(data, source)
       await syncPreview(data.task.id, data.tail_frame.cache_ready)
     },
-    [applyDraftValues, setPrompts, setPromptDrafts, setShootingMode, setWardrobe, syncPreview],
-  )
-  const applyDraftSnapshot = useCallback(
-    (taskId: string, taskVersion: number, promptsValue: NarrationDraftPrompts) => {
-      applyDraftValues(promptsValue)
-      const loaded = loadedRef.current
-      if (loaded && loaded.taskId === taskId && loaded.version === taskVersion) return
-      draftOverrideRef.current = { taskId, prompts: promptsValue }
-    },
-    [applyDraftValues],
+    [receive, syncPreview],
   )
   const clear = useCallback(() => {
-    draftOverrideRef.current = null
-    loadedRef.current = null
     resetValues()
     setPreviewUrl(null)
   }, [resetValues, setPreviewUrl])
   const request = usePromptRequest(workspaceId, projectId, currentTask, applyPrompts, clear)
-  return { ...preview, ...values, applyPrompts, applyDraftSnapshot, ...request }
+  return { ...preview, ...values, applyPrompts, ...request }
 }
 
 function usePromptRequest(
   workspaceId: string,
   projectId: string,
   currentTask: JmTask | null,
-  applyPrompts: ActionRunner['applyPrompts'],
+  applyPrompts: (data: JmTaskPrompts, source: 'read') => Promise<void>,
   clear: () => void,
 ) {
   const taskId = currentTask?.id
@@ -308,9 +252,9 @@ function usePromptRequest(
     void fetchNarrationPrompts(workspaceId, projectId, taskId)
       .then((data) => {
         if (!requests.isCurrent(ticket)) return
-        if (data.task.id !== taskId || data.task.version !== taskVersion)
+        if (data.task.projectId !== projectId || data.task.id !== taskId || data.task.version !== taskVersion)
           throw new Error('任务版本已变化，请重新打开原任务。')
-        return applyPrompts(data)
+        return applyPrompts(data, 'read')
       })
       .catch((error: unknown) => {
         if (requests.isCurrent(ticket)) {
@@ -329,8 +273,8 @@ function usePromptRequest(
 }
 
 export function useNarrationPrompts(options: PromptsOptions): NarrationPromptsState {
-  const { workspaceId, projectId, currentTask, canWrite } = options
-  const state = usePromptsLoader(workspaceId, projectId, currentTask)
+  const { currentTask, canWrite } = options
+  const state = usePromptsLoader(options)
   const {
     applyPrompts,
     applyDraftSnapshot,
@@ -360,11 +304,12 @@ export function useNarrationPrompts(options: PromptsOptions): NarrationPromptsSt
     shootingMode,
     wardrobe,
     promptDrafts,
+    pendingPromptEdits: !prompts && state.dirty,
     promptLoadError,
     previewUrl: state.previewUrl,
     setShootingMode: state.setShootingMode,
     setWardrobe: state.setWardrobe,
-    setPromptDraft: (index, value) => state.setPromptDrafts((prev) => ({ ...prev, [index]: value })),
+    setPromptDraft: state.setPromptDraft,
     applyDraftSnapshot,
     resetSegmentPrompt: (index) => saveWithEdits([{ index, text: '' }], `第 ${index} 段已恢复自动提示词`),
     savePrompts: () => {

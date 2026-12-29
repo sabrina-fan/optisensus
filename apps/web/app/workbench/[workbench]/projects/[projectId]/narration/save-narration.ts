@@ -65,6 +65,10 @@ export async function saveAction(context: EditorContext, tour: TourEditorState):
   const hadDraft = context.draft.hasDraft()
   const tourFields = context.form.kind === 'tour' ? { tour_settings: context.form.tourSettings } : {}
   if (taskBefore) {
+    if (context.promptsState.pendingPromptEdits && !context.draft.retryPrompts) {
+      context.setNotice({ tone: 'error', text: '提示词修改尚未与当前版本核对，请在提示词加载完成后再保存。' })
+      return
+    }
     const merged = buildMergedUpdatePayload({
       form,
       model,
