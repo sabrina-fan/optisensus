@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -17,7 +17,7 @@ const { connectAssetStore } = (await import(
 const { connectCanvasStore } = (await import(
   new URL('../dist/canvas-store.js', import.meta.url).href
 )) as typeof import('../src/canvas-store.ts')
-const { LocalObjectStorePlatform, runOriginalMigration } = (await import(
+const { ArtifactStore, catalogSources, LocalObjectStorePlatform, runOriginalMigration } = (await import(
   new URL('../dist/original-migration/index.js', import.meta.url).href
 )) as typeof import('../src/original-migration/index.ts')
 const { runIcLargeAdapter } = (await import(
@@ -274,6 +274,50 @@ test('MIG-001 大包按画布导入、共享媒体、隔离回读、重跑和回
     }
   } finally {
     await db.stop()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('MIG-001 大包拒绝编目后同内容换件、符号链接与根目录替换', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'ic-large-identity-'))
+  const paths = {
+    ledgerFile: join(root, 'ledger.sqlite'),
+    artifactsDir: join(root, 'artifacts'),
+    objectStoreDir: join(root, 'objects'),
+  }
+  const platform = new LocalObjectStorePlatform(paths.objectStoreDir)
+  try {
+    const dir = join(root, 'input')
+    await mkdir(dir)
+    const source = join(dir, 'large.zip')
+    await writeFile(source, sample(), { mode: 0o600 })
+    const { units, files } = await catalogSources([source])
+    const apply = () =>
+      runIcLargeAdapter({
+        unit: units[0]!,
+        sourceFiles: files,
+        batchId: 'identity',
+        scope: { workspaceId: 'ws-large', ownerNamespace: 'ns-large', userId: 'user-large' },
+        paths,
+        projectMappings: [],
+        deps: { platform },
+        artifacts: new ArtifactStore(paths.artifactsDir),
+        now: new Date(now),
+      })
+    const original = join(dir, 'original.zip')
+    await rename(source, original)
+    await copyFile(original, source)
+    await assert.rejects(apply(), { message: 'SOURCE_FILE_CHANGED' })
+    await rm(source)
+    await symlink(original, source)
+    await assert.rejects(apply(), { message: 'SOURCE_FILE_SYMLINK' })
+    await rename(dir, join(root, 'previous'))
+    await mkdir(dir)
+    await assert.rejects(apply(), { message: 'SOURCE_ROOT_CHANGED' })
+    assert.equal(platform.versionCount(), 0)
+    assert.equal(platform.holdCount(), 0)
+  } finally {
+    platform.close()
     await rm(root, { recursive: true, force: true })
   }
 })

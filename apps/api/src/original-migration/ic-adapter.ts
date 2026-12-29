@@ -103,9 +103,12 @@ function archiveErrors(parsed: ParsedImportArchive) {
   return errors.length ? [...new Set(errors.map((item) => item.code))] : ['ARCHIVE_NOT_READY']
 }
 
-async function importIcZip(context: AdapterContext): Promise<AdapterResult> {
-  const file = fileOf(context.unit)
-  const bytes = await readVerifiedSourceFile(file)
+// 来源核验由入口完成。拆出的单画布只派生目标 ID，映射始终关联原件。
+export async function importVerifiedIcZip(
+  context: AdapterContext,
+  bytes: Buffer,
+  seed: string,
+): Promise<AdapterResult> {
   const parsed = parseImportArchive(bytes, {
     workbench: 'ic',
     fileName: 'archive.zip',
@@ -123,7 +126,7 @@ async function importIcZip(context: AdapterContext): Promise<AdapterResult> {
   const { canvas, asset, platform } = context.deps
   if (!canvas || !asset) return preserve('STORE_UNAVAILABLE')
   const scope = canvasScope(context)
-  const ids = projectIds(file.sourceKey, converted.projects.length)
+  const ids = projectIds(seed, converted.projects.length)
   const existing = await existingProjects(canvas, scope, ids)
   if (existing.state === 'partial') return preserve('PARTIAL_CANVAS_TARGET_RETAINED')
   let projects: CanvasProject[]
@@ -136,7 +139,7 @@ async function importIcZip(context: AdapterContext): Promise<AdapterResult> {
           parsed,
           projects: converted.projects,
           caller: { ownerNamespace: scope.ownerNamespace, actorId: context.scope.userId },
-          idFactory: idFactory(file.sourceKey),
+          idFactory: idFactory(seed),
           uploadPart: platform.uploadPart,
         },
         { canvasStore: canvas, assetStore: asset, platform, uploadPart: platform.uploadPart },
@@ -288,7 +291,10 @@ async function importIcSqlite(context: AdapterContext): Promise<AdapterResult> {
 }
 
 export async function runIcAdapter(context: AdapterContext): Promise<AdapterResult> {
-  if (context.unit.kind === 'ic-zip') return importIcZip(context)
+  if (context.unit.kind === 'ic-zip') {
+    const file = fileOf(context.unit)
+    return importVerifiedIcZip(context, await readVerifiedSourceFile(file), file.sourceKey)
+  }
   if (context.unit.kind === 'ic-sqlite') return importIcSqlite(context)
   return preservedResult({ unit: context.unit, reasonCodes: ['UNSUPPORTED_IC_SOURCE'] })
 }
