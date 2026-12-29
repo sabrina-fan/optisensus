@@ -1,204 +1,106 @@
 'use client'
 
-import styles from './integration.module.css'
-
-import { TechnicalDetails } from './TechnicalDetails.tsx'
-import { SettlementCheck } from './SettlementCheck.tsx'
+import { StateView, type StateAction } from '@optisensus/ui'
 import { useRouter } from 'next/navigation.js'
-import { useEffect, useState } from 'react'
-import {
-  createTask,
-  loadAssetPanel,
-  loadUsageSummary,
-  reconcileTask,
-} from '../../../lib/integration-client.ts'
-import type {
-  AssetPanelData,
-  CallResult,
-  IntegrationScope,
-  TaskSummary,
-  UsageSummary,
-  VersionView,
-} from '../../../lib/integration-types.ts'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import type { AssetPanelData, TaskSummary, UsageSummary } from '../../../lib/integration-types.ts'
 import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
-import type { ProjectSummary, WorkbenchEntry, WorkspaceEntry } from '../../../lib/workbench-model.ts'
+import type { WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
+import type { IntegrationFailure } from './integration-failure.ts'
 import {
-  AssetSection,
-  TaskPanel,
-  type AssetViewState,
+  resolveSelection,
+  type InitialSelection,
   type IntegrationSelection,
   type IntegrationUser,
-} from './IntegrationParts.tsx'
+} from './integration-selection.ts'
+import { AssetSection, TaskPanel } from './IntegrationParts.tsx'
+import { SettlementCheck } from './SettlementCheck.tsx'
+import { TechnicalDetails } from './TechnicalDetails.tsx'
+import { useAssetState, type AssetViewState } from './useIntegrationAssets.ts'
+import { useTaskFlow } from './useIntegrationTaskFlow.ts'
+import styles from './integration.module.css'
 
-export type InitialSelection = {
-  workspaceId?: string
-  workbench?: string
-  projectId?: string
+function forbiddenError(state: AssetViewState): IntegrationFailure | undefined {
+  if (state.kind !== 'error' || state.error.kind !== 'forbidden') return undefined
+  return state.error
 }
 
-type Router = ReturnType<typeof useRouter>
-
-type TaskFlowContext = {
-  scope: IntegrationScope
-  router: Router
-  setBusy: (value: boolean) => void
-  setError: (value: string) => void
-  previousId: string | undefined
-  setUsageError: (value: string) => void
-  setTask: (value: TaskSummary) => void
-  setUsage: (value: UsageSummary | undefined) => void
-}
-
-function pickWorkspace(workspaces: WorkspaceEntry[], id: string | undefined): WorkspaceEntry | undefined {
-  const candidates = workspaces.filter((workspace) => workspace.workbenches.length > 0)
-  return id === undefined ? candidates[0] : candidates.find((workspace) => workspace.id === id)
-}
-
-function pickWorkbench(workspace: WorkspaceEntry, value: string | undefined): WorkbenchEntry | undefined {
-  return value === undefined
-    ? workspace.workbenches[0]
-    : workspace.workbenches.find((entry) => entry.workbench === value)
-}
-
-function pickProject(workbench: WorkbenchEntry, id: string | undefined): ProjectSummary | undefined {
-  return id === undefined ? workbench.projects[0] : workbench.projects.find((project) => project.id === id)
-}
-
-function resolveSelection(
-  workspaces: WorkspaceEntry[],
-  initial: InitialSelection,
-): IntegrationSelection | undefined {
-  const workspace = pickWorkspace(workspaces, initial.workspaceId)
-  if (!workspace) return undefined
-  const workbench = pickWorkbench(workspace, initial.workbench)
-  if (!workbench) return undefined
-  const project = pickProject(workbench, initial.projectId)
-  return project ? { workspace, workbench, project } : undefined
-}
-
-function scopeOf(selection: IntegrationSelection): IntegrationScope {
-  return {
-    workspaceId: selection.workspace.id,
-    workbench: selection.workbench.workbench,
-    projectId: selection.project.id,
-  }
-}
-
-function latestVersion(detail: AssetPanelData['detail']): VersionView | undefined {
-  return detail?.versions.at(-1)
-}
-
-async function createThenReconcile(
-  scope: IntegrationScope,
-  detail: AssetPanelData['detail'],
-): Promise<CallResult<TaskSummary>> {
-  const version = latestVersion(detail)
-  if (!detail || !version) return { kind: 'error', message: '缺少可用的合成样片版本' }
-  const created = await createTask(scope, detail.asset.id, version)
-  if (created.kind !== 'data') return created
-  return reconcileTask(scope, created.data.id)
-}
-
-async function runTaskFlow(
-  context: TaskFlowContext,
-  flow: () => Promise<CallResult<TaskSummary>>,
-): Promise<void> {
-  context.setBusy(true)
-  context.setError('')
-  try {
-    const result = await flow()
-    if (result.kind === 'redirect') {
-      context.router.replace(result.to)
-      return
-    }
-    if (result.kind === 'error') {
-      context.setError(result.message)
-      return
-    }
-    context.setTask(result.data)
-    if (context.previousId !== result.data.id) context.setUsage(undefined)
-    context.setUsageError('')
-    const usage = await loadUsageSummary(context.scope, result.data.id)
-    if (usage.kind === 'redirect') {
-      context.router.replace(usage.to)
-      return
-    }
-    if (usage.kind === 'error') {
-      context.setUsageError(usage.message)
-      return
-    }
-    context.setUsage(usage.data)
-  } finally {
-    context.setBusy(false)
-  }
-}
-
-function useAssetState(selection: IntegrationSelection, router: Router): AssetViewState {
-  const [state, setState] = useState<AssetViewState>({
-    loading: true,
-    error: '',
-    data: undefined,
-  })
-  const workspaceId = selection.workspace.id
-  const workbenchKey = selection.workbench.workbench
-  const projectId = selection.project.id
+function useAccessBlock(state: AssetViewState, flow: ReturnType<typeof useTaskFlow>) {
+  const assetBlocked = forbiddenError(state)
+  const flowBlocked = flow.blocked
+  const blockAccess = flow.blockAccess
   useEffect(() => {
-    let cancelled = false
-    setState({ loading: true, error: '', data: undefined })
-    void loadAssetPanel({ workspaceId, workbench: workbenchKey, projectId }).then((result) => {
-      if (cancelled) return
-      if (result.kind === 'redirect') {
-        router.replace(result.to)
-        return
-      }
-      if (result.kind === 'error') {
-        setState({ loading: false, error: result.message, data: undefined })
-        return
-      }
-      setState({ loading: false, error: '', data: result.data })
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [workspaceId, workbenchKey, projectId, router])
-  return state
+    if (assetBlocked && !flowBlocked) blockAccess(assetBlocked)
+  }, [assetBlocked, blockAccess, flowBlocked])
+  const blocked = flowBlocked ?? assetBlocked
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (blocked) panelRef.current?.focus({ preventScroll: true })
+  }, [blocked])
+  return { blocked, panelRef }
 }
 
-function useTaskFlow(selection: IntegrationSelection, detail: AssetPanelData['detail'], router: Router) {
-  const [task, setTask] = useState<TaskSummary | undefined>(undefined)
-  const [usage, setUsage] = useState<UsageSummary | undefined>(undefined)
-  const [usageError, setUsageError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const run = (flow: (scope: IntegrationScope) => Promise<CallResult<TaskSummary>>) => {
-    if (busy) return
-    const scope = scopeOf(selection)
-    const context: TaskFlowContext = {
-      scope,
-      router,
-      setBusy,
-      setError,
-      setTask,
-      setUsage,
-      previousId: task?.id,
-      setUsageError,
-    }
-    void runTaskFlow(context, () => flow(scope))
+function BlockedPanel({
+  blocked,
+  onRetry,
+  panelRef,
+}: {
+  blocked: IntegrationFailure
+  onRetry: () => void
+  panelRef: RefObject<HTMLDivElement | null>
+}) {
+  const actions = [
+    { label: '重试', onClick: onRetry, tone: 'primary', testId: 'integration-retry' },
+    { label: '返回工作台', href: '/workbench', testId: 'back-to-workbench' },
+  ] satisfies readonly StateAction[]
+  return (
+    <div
+      ref={panelRef}
+      className={styles.unavailable}
+      data-testid="integration-blocked"
+      data-error-kind={blocked.kind}
+      role="alert"
+      tabIndex={-1}
+    >
+      <StateView
+        kind={blocked.kind === 'forbidden' ? 'forbidden' : 'error'}
+        eyebrow="INTEGRATION · 联调入口"
+        title="无法访问联调资源"
+        description={blocked.message}
+        actions={actions}
+      />
+    </div>
+  )
+}
+
+function assetDetail(state: AssetViewState): AssetPanelData['detail'] {
+  return state.kind === 'data' ? state.data.detail : undefined
+}
+
+function taskPermissions(
+  selection: IntegrationSelection,
+  state: AssetViewState,
+  task: TaskSummary | undefined,
+) {
+  const writable = selection.workbench.canWrite && selection.project.canWrite
+  const detail = assetDetail(state)
+  return {
+    detail,
+    canCreate: writable && detail?.asset.canWrite === true,
+    canReconcile: writable && task !== undefined,
   }
-  const onCreate = () => {
-    if (!detail) {
-      setError('缺少可用的合成样片版本')
-      return
-    }
-    run((scope) => createThenReconcile(scope, detail))
-  }
-  const onReconcile = () => {
-    if (!task) return
-    run((scope) => reconcileTask(scope, task.id))
-  }
-  return { task, usage, setUsage, usageError, setUsageError, busy, error, onCreate, onReconcile }
+}
+
+function settlementTaskFor(
+  busy: boolean,
+  task: TaskSummary | undefined,
+  usage: UsageSummary | undefined,
+): TaskSummary | undefined {
+  if (busy || !task || task.status !== 'succeeded') return undefined
+  const pending = usage === undefined || usage.reservations.some((item) => item.status === 'reserved')
+  return pending ? task : undefined
 }
 
 function IntegrationHeader({ ready }: { ready: boolean }) {
@@ -212,42 +114,56 @@ function IntegrationHeader({ ready }: { ready: boolean }) {
 
 function IntegrationBody({ selection, user }: { selection: IntegrationSelection; user: IntegrationUser }) {
   const router = useRouter()
-  const assetState = useAssetState(selection, router)
-  const flow = useTaskFlow(selection, assetState.data?.detail, router)
+  const flow = useTaskFlow(selection, router)
+  const asset = useAssetState(selection, router)
+  const [focusRecoveredAsset, setFocusRecoveredAsset] = useState(false)
+  const { blocked, panelRef } = useAccessBlock(asset.state, flow)
+
+  function retryBlocked() {
+    setFocusRecoveredAsset(true)
+    flow.clearBlocked()
+    asset.retry()
+  }
+
+  if (blocked) return <BlockedPanel blocked={blocked} onRetry={retryBlocked} panelRef={panelRef} />
+
+  const permissions = taskPermissions(selection, asset.state, flow.task)
+  const settlementTask = settlementTaskFor(flow.busy, flow.task, flow.usage)
   return (
     <>
       <div className={styles.context}>
         <span>
           {user.name} · {selection.project.name}
         </span>
-        <AssetSection state={assetState} />
+        <AssetSection state={asset.state} onRetry={asset.retry} focusOnReady={focusRecoveredAsset} />
       </div>
       <TaskPanel
         task={flow.task}
         usage={flow.usage}
         busy={flow.busy}
-        error={flow.error || flow.usageError}
-        canCreate={assetState.data?.detail !== undefined}
-        onCreate={flow.onCreate}
+        error={flow.error ?? flow.usageError}
+        canCreate={permissions.canCreate}
+        canReconcile={permissions.canReconcile}
+        onCreate={() => flow.onCreate(permissions.detail)}
         onReconcile={flow.onReconcile}
       >
-        {!flow.busy &&
-          flow.task?.status === 'succeeded' &&
-          (!flow.usage || flow.usage.reservations.some((item) => item.status === 'reserved')) && (
-            <SettlementCheck
-              key={flow.task.id}
-              scope={scopeOf(selection)}
-              taskId={flow.task.id}
-              onUsage={flow.setUsage}
-              initialError={flow.usageError}
-              onError={flow.setUsageError}
-            />
-          )}
+        {settlementTask ? (
+          <SettlementCheck
+            key={settlementTask.id}
+            scope={flow.scope}
+            taskId={settlementTask.id}
+            onUsage={flow.applyUsage}
+            initialError={flow.usageError !== undefined}
+            onError={flow.applyUsageError}
+            onForbidden={flow.blockAccess}
+            onRedirect={flow.handleRedirect}
+          />
+        ) : null}
       </TaskPanel>
       <TechnicalDetails
         user={user}
         selection={selection}
-        detail={assetState.data?.detail}
+        detail={permissions.detail}
         task={flow.task}
         usage={flow.usage}
       />
@@ -284,7 +200,12 @@ export function IntegrationPanel({
           <div className={styles.body}>
             {selection ? (
               <IntegrationBody
-                key={JSON.stringify([user.id, scopeOf(selection)])}
+                key={JSON.stringify([
+                  user.id,
+                  selection.workspace.id,
+                  selection.workbench.workbench,
+                  selection.project.id,
+                ])}
                 selection={selection}
                 user={user}
               />

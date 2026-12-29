@@ -1,11 +1,6 @@
 import { useRef, useState } from 'react'
 import type { AssetPanelData, TaskSummary, UsageSummary } from '../../../lib/integration-types.ts'
-import {
-  IntegrationMeta,
-  TaskIdentifiers,
-  type IntegrationSelection,
-  type IntegrationUser,
-} from './IntegrationParts.tsx'
+import type { IntegrationSelection, IntegrationUser } from './integration-selection.ts'
 import { RawUsage } from './IntegrationUsage.tsx'
 import styles from './integration.module.css'
 
@@ -15,6 +10,71 @@ type Props = {
   detail: AssetPanelData['detail']
   task: TaskSummary | undefined
   usage: UsageSummary | undefined
+}
+
+function IntegrationMeta({ user, selection }: { user: IntegrationUser; selection: IntegrationSelection }) {
+  const { workspace, workbench, project } = selection
+  return (
+    <dl className={styles.meta}>
+      <div>
+        <dt>当前身份</dt>
+        <dd data-testid="integration-identity" data-user-id={user.id}>
+          {user.name}（{user.email}）
+        </dd>
+      </div>
+      <div>
+        <dt>工作空间</dt>
+        <dd data-testid="integration-workspace" data-workspace-id={workspace.id}>
+          {workspace.name} · <code>{workspace.id}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>工作台</dt>
+        <dd data-testid="integration-workbench" data-workbench={workbench.workbench}>
+          {workbench.label} · <code>{workbench.workbench}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>项目</dt>
+        <dd data-testid="integration-project" data-project-id={project.id}>
+          {project.name} · <code>{project.id}</code>
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+function displayText(value: string | null | undefined): string {
+  return value === null || value === undefined || value.length === 0 ? '—' : value
+}
+
+function TaskIdentifiers({ task }: { task: TaskSummary | undefined }) {
+  return (
+    <dl className={styles.meta}>
+      <div>
+        <dt>任务状态</dt>
+        <dd>{displayText(task?.status)}</dd>
+      </div>
+      <div>
+        <dt>任务 ID</dt>
+        <dd>
+          <code data-testid="integration-task-id">{displayText(task?.id)}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>执行 ID</dt>
+        <dd>
+          <code data-testid="integration-execution-id">{displayText(task?.executionId)}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>用量 ID</dt>
+        <dd>
+          <code data-testid="integration-usage-id">{displayText(task?.usageId)}</code>
+        </dd>
+      </div>
+    </dl>
+  )
 }
 
 function VersionDetails({ detail }: { detail: NonNullable<Props['detail']> }) {
