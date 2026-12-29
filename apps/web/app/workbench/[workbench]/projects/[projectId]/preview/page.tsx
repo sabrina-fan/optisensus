@@ -9,6 +9,7 @@ import { buildShellNavigation, workbenchNavigationKey } from '../../../../../../
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
+import styles from './preview.module.css'
 import { PreviewWorkspace } from './PreviewWorkspace.tsx'
 
 export const metadata: Metadata = {
@@ -137,7 +138,7 @@ function PreviewPageMeta({
   project: { id: string; name: string; canWrite: boolean }
 }) {
   return (
-    <dl className="meta">
+    <dl className={styles.meta}>
       <div>
         <dt>工作空间</dt>
         <dd data-testid="preview-workspace-name">{detail.workspace.name}</dd>
@@ -176,21 +177,16 @@ function PreviewPageView({
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
       <section
-        className="os-card workbench-card detail-card"
+        className={styles.viewer}
         data-testid="preview-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-workbench={detail.workbench}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
+        <div className={styles.heading}>
           <div>
-            <p className="eyebrow">{detail.workbench.toUpperCase()} · 浏览器预览</p>
-            <h1>浏览器预览与代理视频</h1>
-            <p className="lede">
-              项目「{project.name}」：为 4K
-              素材生成低分辨率代理，处理旋转、变帧率与时间映射，按用户隔离缓存并显式提示缺帧。
-            </p>
+            <h1>代理视频预览</h1>
           </div>
           <a
             className="os-button os-button--ghost back-link"

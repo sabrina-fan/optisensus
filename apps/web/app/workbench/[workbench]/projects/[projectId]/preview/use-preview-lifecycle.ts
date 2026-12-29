@@ -22,12 +22,6 @@ export function usePreviewLifecycle(input: {
   const [leaseMessage, setLeaseMessage] = useState<string | null>(null)
 
   const clearPreview = useCallback(() => setPreview(null), [])
-  const reset = useCallback(() => {
-    setPreview(null)
-    setError(null)
-    setLeaseMessage(null)
-  }, [])
-
   const runEnsure = useCallback(() => {
     if (!canWrite || assetId === '' || versionId === '') return
     setBusy(true)
@@ -56,5 +50,5 @@ export function usePreviewLifecycle(input: {
       .finally(() => setBusy(false))
   }, [base, assetId, versionId, preview?.lease?.id, setBusy])
 
-  return { preview, error, leaseMessage, clearPreview, reset, runEnsure, runRelease }
+  return { preview, error, leaseMessage, clearPreview, runEnsure, runRelease }
 }

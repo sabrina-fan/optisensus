@@ -18,11 +18,6 @@ export function usePreviewCleanup(input: {
   const [cleanup, setCleanup] = useState<PreviewCleanup | null>(null)
   const [cleanupError, setCleanupError] = useState<string | null>(null)
 
-  const reset = useCallback(() => {
-    setCleanup(null)
-    setCleanupError(null)
-  }, [])
-
   const runCleanup = useCallback(() => {
     if (!canWrite || assetId === '' || versionId === '') return
     setBusy(true)
@@ -39,5 +34,5 @@ export function usePreviewCleanup(input: {
       .finally(() => setBusy(false))
   }, [base, assetId, versionId, canWrite, setBusy, clearPreview, resetMapping])
 
-  return { cleanup, cleanupError, reset, runCleanup }
+  return { cleanup, cleanupError, runCleanup }
 }

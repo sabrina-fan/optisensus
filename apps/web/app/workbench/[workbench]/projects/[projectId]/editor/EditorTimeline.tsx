@@ -2,7 +2,7 @@
 
 import { AssetPicture } from '../../../../cy-start/AssetPicture.tsx'
 import { ResizablePanel } from '@optisensus/ui'
-import { useState, useRef, useLayoutEffect, type DragEvent } from 'react'
+import { useState, useRef, useLayoutEffect, useEffect, useMemo, type DragEvent } from 'react'
 import type { EditorAssetOption } from '../../../../../../lib/editor-model.ts'
 import type { EditorRevisionDetail } from '../../../../../../lib/editor-types.ts'
 import type { useEditorPreview } from './use-editor-preview.ts'
@@ -21,7 +21,7 @@ type TimelineProps = {
   tools: TimelineTools | undefined
 }
 
-type Interval = { fromFrame: number; toFrame: number }
+type Interval = { fromFrame: number; toFrame: number; text?: string }
 const assetType = 'application/x-optisensus-cy-asset'
 
 function snappedFrame(event: DragEvent<HTMLElement>, count: number, ranges: readonly Interval[]) {
@@ -42,14 +42,60 @@ function snappedFrame(event: DragEvent<HTMLElement>, count: number, ranges: read
 }
 
 function Clips({ ranges, count }: { ranges: readonly Interval[]; count: number }) {
-  return ranges.map(({ fromFrame, toFrame }, i) => (
+  return ranges.map(({ fromFrame, toFrame, text }, i) => (
     <span
       key={i}
       style={{ left: (fromFrame / count) * 100 + '%', width: ((toFrame - fromFrame) / count) * 100 + '%' }}
     >
+      {text && text + ' · '}
       {fromFrame}–{toFrame}
     </span>
   ))
+}
+
+function seekFrame(preview: TimelineProps['preview'], fps: number, next: number) {
+  const video = preview.videoRef.current
+  if (!video || !preview.metadataReady) return
+  video.pause()
+  video.currentTime = Math.round((next / fps) * 1e6) / 1e6
+  preview.onTimeUpdate(video.currentTime)
+}
+
+function ShotList({ detail, preview }: Pick<TimelineProps, 'detail' | 'preview'>) {
+  const { fps } = detail.snapshot.source
+  const shots = useMemo(
+    () =>
+      detail.preview.segments.map((segment) => ({
+        ...segment,
+        caption: detail.snapshot.subtitles.find(
+          (sub) => sub.fromFrame <= segment.fromFrame && segment.fromFrame < sub.toFrame,
+        )?.text,
+      })),
+    [detail],
+  )
+  return (
+    <nav className={styles.shots} aria-label="镜头列表">
+      {shots.map(({ asset, fromFrame, toFrame, caption }, index) => {
+        return (
+          <button
+            key={fromFrame}
+            type="button"
+            aria-label={'定位镜头 ' + (index + 1) + ' · ' + asset.name}
+            aria-current={
+              preview.currentFrame >= fromFrame && preview.currentFrame < toFrame ? 'true' : undefined
+            }
+            disabled={!preview.metadataReady}
+            onClick={() => seekFrame(preview, fps, fromFrame)}
+          >
+            <span>
+              {String(index + 1).padStart(2, '0')}　{(fromFrame / fps).toFixed(3)} s
+            </span>
+            <strong>{caption || asset.name}</strong>
+          </button>
+        )
+      })}
+    </nav>
+  )
 }
 
 export function TimelineAssets({ tools, detail, preview, base }: TimelineProps & { base: string }) {
@@ -57,12 +103,13 @@ export function TimelineAssets({ tools, detail, preview, base }: TimelineProps &
   const { fps, frameCount, asset: source } = detail.snapshot.source
   return (
     <ResizablePanel title="工程素材" defaultWidth={200} minWidth={180} maxWidth={280}>
-      <div className={styles.assets}>
-        <small>拖到画面轨，或点按插入。保存后更新预览。</small>
+      <ShotList detail={detail} preview={preview} />
+      <div className={styles.assets} aria-label="可插入素材">
         {tools.assets.map((asset) => (
           <button
             key={asset.versionId}
             type="button"
+            title="拖到画面轨或点按插入，保存后更新预览"
             draggable
             aria-label={'插入 ' + asset.name}
             onDragStart={(event) => {
@@ -113,20 +160,62 @@ function TimelineTracks({ detail, preview, tools }: TimelineProps) {
         onDragLeave={() => setHover(null)}
         onDrop={drop}
       >
-        画面
         <Clips ranges={replacements} count={frameCount} />
       </div>
       <div className={styles.track}>
-        字幕
         <Clips ranges={subtitles} count={frameCount} />
       </div>
-      <div className={styles.audio}>原音轨</div>
+      <div className={styles.audio}>{detail.snapshot.audio.fileName}</div>
       <i className={styles.cursor} style={{ left: (preview.currentFrame / frameCount) * 100 + '%' }} />
       {hover !== null && (
         <i className={styles.target} style={{ left: (hover / frameCount) * 100 + '%' }}>
           {hover}
         </i>
       )}
+    </>
+  )
+}
+
+function Transport({ preview }: { preview: TimelineProps['preview'] }) {
+  const { videoRef, metadataReady } = preview
+  const [playing, setPlaying] = useState(false)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const sync = () => setPlaying(!video.paused)
+    sync()
+    video.addEventListener('play', sync)
+    video.addEventListener('pause', sync)
+    return () => {
+      video.removeEventListener('play', sync)
+      video.removeEventListener('pause', sync)
+    }
+  }, [videoRef, metadataReady])
+  function toggle() {
+    const video = videoRef.current
+    if (!video) return
+    setFailed(false)
+    if (video.paused)
+      void video.play().catch(() => {
+        if (video.error) setFailed(true)
+      })
+    else video.pause()
+  }
+  return (
+    <>
+      <button
+        className={styles.play}
+        type="button"
+        aria-label={playing ? '暂停工程预览' : '播放工程预览'}
+        disabled={!metadataReady}
+        onClick={toggle}
+      >
+        <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+          <path d={playing ? 'M3 2h4v12H3zM9 2h4v12H9z' : 'M3 1l11 7-11 7z'} />
+        </svg>
+      </button>
+      {failed && <span role="alert">无法播放，请刷新预览。</span>}
     </>
   )
 }
@@ -142,17 +231,13 @@ export function EditorTimeline({ detail, preview, tools }: TimelineProps) {
     const x = (el.scrollWidth * frame) / frameCount
     if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth) el.scrollLeft = x - el.clientWidth / 2
   }, [frame, frameCount, zoom])
-  function seek(next: number) {
-    const video = preview.videoRef.current
-    if (!video || !preview.metadataReady) return
-    video.pause()
-    video.currentTime = Math.round((next / fps) * 1e6) / 1e6
-    preview.onTimeUpdate(video.currentTime)
-  }
+  const laneWidth = useMemo(() => ({ width: zoom * 100 + '%' }), [zoom])
+  const seek = (next: number) => seekFrame(preview, fps, next)
   return (
     <section className={styles.timeline} aria-label="工程时间轴">
       <div className={styles.bar}>
         <strong>时间轴</strong>
+        <Transport preview={preview} />
         <output>
           {frame} 帧 · {(frame / fps).toFixed(3)} s · {fps} fps
         </output>
@@ -168,18 +253,26 @@ export function EditorTimeline({ detail, preview, tools }: TimelineProps) {
         </button>
         <TimelineZoom zoom={zoom} setZoom={setZoom} />
       </div>
-      <div ref={scroll} className={styles.scroll}>
-        <div className={styles.lanes} style={{ width: zoom * 100 + '%' }}>
-          <input
-            type="range"
-            aria-label="工程播放头"
-            min={0}
-            max={frameCount - 1}
-            value={frame}
-            disabled={!preview.metadataReady}
-            onChange={(event) => seek(event.currentTarget.valueAsNumber)}
-          />
-          <TimelineTracks detail={detail} preview={preview} tools={tools} />
+      <div className={styles.tracks}>
+        <div className={styles.labels}>
+          <span>画面</span>
+          <span>字幕</span>
+          <span>原音轨</span>
+        </div>
+        <div ref={scroll} className={styles.scroll}>
+          <div className={styles.lanes} style={laneWidth}>
+            <input
+              type="range"
+              aria-label="工程播放头"
+              aria-valuetext={frame + ' 帧，共 ' + frameCount + ' 帧'}
+              min={0}
+              max={frameCount - 1}
+              value={frame}
+              disabled={!preview.metadataReady}
+              onChange={(event) => seek(event.currentTarget.valueAsNumber)}
+            />
+            <TimelineTracks detail={detail} preview={preview} tools={tools} />
+          </div>
         </div>
       </div>
     </section>

@@ -207,6 +207,7 @@ function SubtitlePositionList({
 }
 
 export function EditorPreviewPanel({
+  children,
   tools,
   assetsBase,
   detail,
@@ -215,6 +216,7 @@ export function EditorPreviewPanel({
   busy,
   onViewLatest,
 }: {
+  children: React.ReactNode
   tools: TimelineTools | undefined
   assetsBase: string
   detail: EditorRevisionDetail
@@ -226,34 +228,37 @@ export function EditorPreviewPanel({
   const preview = useEditorPreview(assetsBase, detail, canWrite)
   const grants = useEditorGrants(assetsBase, detail)
   return (
-    <>
-      <TimelineAssets base={assetsBase} tools={tools} detail={detail} preview={preview} />
-      <section className={room.monitor} data-testid="editor-preview-panel">
-        <div className={room.strip}>
-          <PreviewHeader
-            detail={detail}
-            latestRevision={latestRevision}
-            busy={busy}
-            onViewLatest={onViewLatest}
-          />
-          <div className={room.proxy} data-testid="editor-preview-status" data-state={preview.status}>
-            <button
-              type="button"
-              className="os-button os-button--ghost"
-              disabled={!canWrite || preview.busy}
-              data-testid="editor-preview-ensure"
-              onClick={preview.ensure}
-            >
-              {preview.busy ? '生成中…' : preview.ready ? '刷新预览' : '生成预览'}
-            </button>
+    <div className={room.cutroom}>
+      <div className={room.desk}>
+        <TimelineAssets base={assetsBase} tools={tools} detail={detail} preview={preview} />
+        <section className={room.monitor} data-testid="editor-preview-panel">
+          <div className={room.strip}>
+            <PreviewHeader
+              detail={detail}
+              latestRevision={latestRevision}
+              busy={busy}
+              onViewLatest={onViewLatest}
+            />
+            <div className={room.proxy} data-testid="editor-preview-status" data-state={preview.status}>
+              <button
+                type="button"
+                className="os-button os-button--ghost"
+                disabled={!canWrite || preview.busy}
+                data-testid="editor-preview-ensure"
+                onClick={preview.ensure}
+              >
+                {preview.busy ? '生成中…' : preview.ready ? '刷新预览' : '生成预览'}
+              </button>
+            </div>
           </div>
-        </div>
-        <PreviewNotices preview={preview} grants={grants} canWrite={canWrite} />
-        <EditorPreviewStage detail={detail} preview={preview} grants={grants} />
-        <EditorTimeline key={detail.revision} detail={detail} preview={preview} tools={tools} />
-        <PreviewWarnings warnings={preview.warnings} />
-      </section>
-    </>
+          <PreviewNotices preview={preview} grants={grants} canWrite={canWrite} />
+          <EditorPreviewStage detail={detail} preview={preview} grants={grants} />
+        </section>
+        {children}
+      </div>
+      <EditorTimeline key={detail.revision} detail={detail} preview={preview} tools={tools} />
+      <PreviewWarnings warnings={preview.warnings} />
+    </div>
   )
 }
 

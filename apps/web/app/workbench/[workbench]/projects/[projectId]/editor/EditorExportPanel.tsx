@@ -211,14 +211,9 @@ function ExportHeader() {
         <a href="#cut" className={styles.eyebrow}>
           ↑ 返回剪辑台
         </a>
-        <p className={styles.eyebrow}>成片交付</p>
-        <h2>MP4、SRT 下载与可编辑工程 ZIP 打包</h2>
-        <p className={styles.note}>
-          规格仅影响 MP4。高清成片按横版 16∶9、竖版 9∶16 或方形等比留边，字幕单独下载为 SRT。工程 ZIP
-          保留原素材。
-        </p>
+        <h2>成片与工程导出</h2>
+        <p className={styles.note}>MP4 按所选规格等比留边，SRT 单独下载，工程 ZIP 保留原素材。</p>
       </div>
-      <span className={styles.badge}>服务端生成 ZIP</span>
     </div>
   )
 }

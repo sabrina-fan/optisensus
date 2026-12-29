@@ -1,40 +1,54 @@
 'use client'
 
 import { FormMessage } from '@optisensus/ui'
-import type { PreviewView } from '../../../../../../lib/preview-model.ts'
+import { usePreviewAssets } from './use-preview-assets.ts'
 import styles from './preview.module.css'
-import { PreviewControls, PreviewMappingPanel } from './PreviewControlsPanel.tsx'
+import { PreviewControls, PreviewMappingPanel, PreviewSource } from './PreviewControlsPanel.tsx'
 import { PreviewCleanupPanel, PreviewLeasePanel } from './PreviewLeaseCleanupPanels.tsx'
 import { PreviewPlayer } from './PreviewPlayerPanel.tsx'
 import { usePreviewWorkspace } from './use-preview-workspace.ts'
 
 type WorkspaceState = ReturnType<typeof usePreviewWorkspace>
 
-function PreviewEmpty() {
-  return (
-    <section className={styles.panel} data-testid="preview-empty">
-      <h2>浏览器预览与代理视频</h2>
-      <p className={styles.note}>
-        选择素材后生成低分辨率代理：展示方向按 1280×720 盒等比缩放，帧率上限
-        30fps；旋转与原片时基在映射时保留。
-      </p>
-    </section>
-  )
-}
-
-function WorkspaceMessages({ state }: { state: WorkspaceState }) {
+function PreviewSession({
+  base,
+  canWrite,
+  assetId,
+  versionId,
+}: {
+  base: string
+  canWrite: boolean
+  assetId: string
+  versionId: string
+}) {
+  const state = usePreviewWorkspace(base, canWrite, assetId, versionId)
   return (
     <>
-      {state.loadError ? (
-        <FormMessage kind="error" testId="preview-load-error">
-          {state.loadError}
-        </FormMessage>
-      ) : null}
-      {state.error ? (
-        <FormMessage kind="error" testId="preview-error">
-          {state.error}
-        </FormMessage>
-      ) : null}
+      <PreviewControls
+        versionId={versionId}
+        canWrite={canWrite}
+        busy={state.busy}
+        onEnsure={state.runEnsure}
+      />
+      <div className={styles.stage} data-testid="preview-status" data-state={state.preview?.state ?? 'idle'}>
+        {state.error && (
+          <FormMessage kind="error" testId="preview-error">
+            {state.error}
+          </FormMessage>
+        )}
+        {state.preview ? (
+          <PreviewPlayer preview={state.preview} />
+        ) : (
+          <p className={styles.note} data-testid="preview-empty">
+            {state.error
+              ? '可重新生成代理，或选择其他素材。'
+              : versionId
+                ? '代理按 1280 × 720 画框等比缩放，最高 30 fps。'
+                : '请先在素材库上传视频，再选择原片。'}
+          </p>
+        )}
+      </div>
+      {versionId && <PreviewSidePanels state={state} canWrite={canWrite} />}
     </>
   )
 }
@@ -42,15 +56,6 @@ function WorkspaceMessages({ state }: { state: WorkspaceState }) {
 function PreviewSidePanels({ state, canWrite }: { state: WorkspaceState; canWrite: boolean }) {
   return (
     <div className={styles.column}>
-      <PreviewControls
-        assets={state.assets}
-        assetId={state.assetId}
-        versionId={state.versionId}
-        canWrite={canWrite}
-        busy={state.busy}
-        onSelect={state.handleSelect}
-        onEnsure={state.runEnsure}
-      />
       <PreviewMappingPanel
         ready={state.ready}
         seconds={state.mapInput}
@@ -80,12 +85,6 @@ function PreviewSidePanels({ state, canWrite }: { state: WorkspaceState; canWrit
   )
 }
 
-function PreviewStage({ preview }: { preview: PreviewView | null }) {
-  return (
-    <div className={styles.column}>{preview ? <PreviewPlayer preview={preview} /> : <PreviewEmpty />}</div>
-  )
-}
-
 export function PreviewWorkspace({
   base,
   canWrite,
@@ -97,21 +96,28 @@ export function PreviewWorkspace({
   initialAssetId: string
   initialVersionId: string
 }) {
-  const state = usePreviewWorkspace(base, canWrite, initialAssetId, initialVersionId)
+  const { assets, assetId, versionId, loadError, selectAsset } = usePreviewAssets(
+    base,
+    initialAssetId,
+    initialVersionId,
+  )
   return (
     <div className={styles.page} data-testid="preview-workspace">
-      <WorkspaceMessages state={state} />
+      {loadError && (
+        <FormMessage kind="error" testId="preview-load-error">
+          {loadError}
+        </FormMessage>
+      )}
       <div className={styles.layout}>
-        <PreviewSidePanels state={state} canWrite={canWrite} />
-        <PreviewStage preview={state.preview} />
+        <PreviewSource assets={assets} assetId={assetId} versionId={versionId} onSelect={selectAsset} />
+        <PreviewSession
+          key={JSON.stringify([base, assetId, versionId])}
+          base={base}
+          canWrite={canWrite}
+          assetId={assetId}
+          versionId={versionId}
+        />
       </div>
-      <p
-        className={styles.hiddenStatus}
-        data-testid="preview-status"
-        data-state={state.preview?.state ?? 'idle'}
-      >
-        {state.preview?.state ?? 'idle'}
-      </p>
     </div>
   )
 }

@@ -1,6 +1,58 @@
-:global([data-theme='light']) .cut[data-mode='cut'] {
-  background:
-    radial-gradient(ellipse at 42% 0, var(--os-color-accent-soft), transparent 40rem), var(--os-color-surface);
+.cut[data-mode='cut']:global([data-testid='editor-page']) {
+  background: var(--os-color-surface);
+  border-radius: 0;
+  box-shadow: none;
+}
+.cutroom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.cut :is(button, a, summary, input, select):focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 2px;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1rem;
+  min-height: 42dvh;
+}
+.empty p,
+.settings h2,
+.empty h2 {
+  margin: 0;
+}
+.empty p {
+  font-size: 0.875rem;
+  color: var(--os-color-text-muted);
+}
+.setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+  padding-block: 1.25rem;
+  border-top: 1px solid var(--os-color-border);
+}
+.source > span {
+  display: grid;
+  width: 100%;
+  height: clamp(240px, 52dvh, 560px);
+  aspect-ratio: auto;
+}
+.source > span video {
+  object-fit: contain;
+}
+.settings {
+  min-width: 0;
+  display: grid;
+  gap: 1rem;
+}
+.settings h2,
+.empty h2 {
+  font-size: 1.1rem;
 }
 .workspace {
   display: grid;
@@ -27,8 +79,8 @@
   align-items: center;
   min-height: 32px;
   padding: 0.35rem 0.7rem;
-  border: 1px solid var(--os-color-border);
-  border-radius: 99px;
+  border: 0;
+  border-radius: var(--os-radius-sm);
   font-size: 0.78rem;
   color: inherit;
   text-decoration: none;
@@ -38,23 +90,26 @@
   color: var(--os-color-on-accent);
 }
 .actions a:hover {
-  border-color: var(--os-color-focus);
+  text-decoration: underline;
 }
 .desk {
   display: flex;
-  gap: 0.75rem;
-  block-size: clamp(480px, calc(100dvh - var(--os-topbar-height) - 206px), 920px);
+  gap: 0;
+  border-block: 1px solid var(--os-color-border);
+  block-size: clamp(270px, calc(100dvh - var(--os-topbar-height) - 363px), 850px);
   min-width: 0;
 }
 .desk > :global(.os-panel) {
-  background: var(--os-color-surface);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
 }
 .desk :global(.os-panel-content) {
   padding: 0.65rem;
   overscroll-behavior: contain;
 }
 .desk :global(.os-panel-content) section {
-  padding: 0.6rem;
+  padding: 0;
   gap: 0.75rem;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -72,7 +127,9 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 0.55rem;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem 0.65rem;
+  border-inline: 1px solid var(--os-color-border);
 }
 .strip {
   justify-content: space-between;
@@ -97,9 +154,7 @@
 .screen {
   flex: 1;
   min-height: 0;
-  background: radial-gradient(ellipse, #2a231c, #0d0a08);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
+  background: #161310;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
@@ -107,10 +162,8 @@
   overflow: hidden;
 }
 .inspection {
-  padding: 0.85rem;
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
+  padding-block: 0.8rem;
+  border-top: 1px solid var(--os-color-border);
   font-size: 0.82rem;
 }
 .inspection summary {
@@ -122,8 +175,7 @@
 }
 @container (max-width:880px) {
   .desk {
-    flex-direction: column;
-    block-size: auto;
+    display: contents;
   }
   .desk > :global(.os-panel):has([aria-expanded='true']) {
     min-width: 100%;
@@ -132,8 +184,24 @@
     max-height: 28rem;
   }
   .monitor {
-    flex: none;
+    padding: 0;
+    border: 0;
   }
+  .setup {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+  }
+  .source > span {
+    height: 24dvh;
+  }
+  .desk > :global(.os-panel)[data-side='right'] {
+    order: 2;
+    border-top: 1px solid var(--os-color-border);
+  }
+  .desk > :global(.os-panel) :global(.os-panel-grip) {
+    display: none;
+  }
+
   .desk > :global(.os-panel)[data-side='left'] {
     flex-direction: row;
     align-items: center;
@@ -151,7 +219,9 @@
     min-width: 0;
     flex: 1;
     padding: 5px 10px 5px 4px;
-    max-height: 7rem;
+    display: flex;
+    gap: 0.5rem;
+    max-height: 5rem;
   }
   .monitor,
   .desk,
@@ -165,7 +235,7 @@
 }
 @container (max-width: 530px) {
   .screen {
-    height: clamp(180px, 24dvh, 360px);
+    height: clamp(156px, 24dvh, 360px);
   }
   .info {
     gap: 0.25rem;
@@ -177,4 +247,22 @@
 }
 .actions:has(.saved) span:first-child {
   margin-right: 0;
+}
+@container (max-width:530px) {
+  .desk > :global(.os-panel)[data-side='left'] :global(.os-panel-content) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    max-height: none;
+    padding: 3px;
+  }
+  .actions a {
+    padding-inline: 0.45rem;
+  }
+  .cutroom {
+    gap: 0.3rem;
+  }
+  .desk > :global(.os-panel)[data-side='left'] > header {
+    font-size: 0.7rem;
+  }
 }

@@ -137,11 +137,11 @@ function EditorPageView({
           projectName={project.name}
           canWrite={project.canWrite}
         />
-        <details className="os-card workbench-card" data-testid="editor-delivery-section">
+        <details className={room.inspection} data-testid="editor-delivery-section">
           <summary>作品交付归档</summary>
           <DeliveryPanel detail={detail} />
         </details>
-        <details className="os-card workbench-card" data-testid="editor-drafts-section">
+        <details className={room.inspection} data-testid="editor-drafts-section">
           <summary>离线草稿与恢复</summary>
           <DraftPanel detail={detail} />
         </details>
