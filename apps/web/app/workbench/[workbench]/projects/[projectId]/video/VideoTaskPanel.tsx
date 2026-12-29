@@ -8,8 +8,7 @@ import {
   type VideoRegistration,
   type VideoTaskRecord,
 } from '../../../../../../lib/video-generation-types.ts'
-import { PreviewPanel, RegisteredResult } from './VideoTaskResultParts.tsx'
-import type { VideoPreview } from './video-workspace-types.ts'
+import { RegisteredResult } from './VideoTaskResultParts.tsx'
 import styles from './video.module.css'
 
 type TaskCallbacks = {
@@ -349,24 +348,20 @@ export function VideoTaskPanel({
   tasks,
   canWrite,
   busyKey,
-  preview,
   onRecover,
   onRetry,
   onCollect,
   onPlay,
   onDownload,
-  onClosePreview,
 }: {
   tasks: readonly VideoTaskRecord[]
   canWrite: boolean
   busyKey: string | null
-  preview: VideoPreview | null
   onRecover: (task: VideoTaskRecord) => void
   onRetry: (task: VideoTaskRecord) => void
   onCollect: (task: VideoTaskRecord) => void
   onPlay: (task: VideoTaskRecord, registration: VideoRegistration) => void
   onDownload: (registration: VideoRegistration) => void
-  onClosePreview: () => void
 }) {
   const callbacks: TaskCallbacks = { onRecover, onRetry, onCollect, onPlay, onDownload }
   return (
@@ -380,7 +375,6 @@ export function VideoTaskPanel({
           {tasks.length} 个任务
         </span>
       </div>
-      {preview ? <PreviewPanel preview={preview} onClose={onClosePreview} /> : null}
       <TaskList tasks={tasks} canWrite={canWrite} busyKey={busyKey} callbacks={callbacks} />
     </section>
   )

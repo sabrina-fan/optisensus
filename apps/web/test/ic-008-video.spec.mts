@@ -98,6 +98,7 @@ test('IC-008 按能力生成、归档版本化视频并支持播放下载与刷�
     versionId: archived.versionId,
   })
   await captureIc008Screenshot(page, '05-video-player.png')
+  await verifyPlayerLayout(page)
   await expectVideoDownload({ runtime, page, task, ...archived })
   await captureIc008Screenshot(page, '06-download-complete.png')
   await expectReloadedSuccess({
@@ -348,3 +349,27 @@ test('CY 项目直接进入视频创作，取消确认不提交，再次确认�
   await expect(page.getByText(/我的视频账单 · 最近 1 笔/u)).toBeVisible()
   await captureIc008Screenshot(page, '16-cy-video.png')
 })
+
+async function verifyPlayerLayout(page: import('@playwright/test').Page) {
+  const player = page.getByTestId('video-player')
+  const node = await player.elementHandle()
+  const time = await player.evaluate((el: HTMLVideoElement) => {
+    el.pause()
+    return el.currentTime
+  })
+  const grants: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/read-grants') || request.url().includes('/models/generate/'))
+      grants.push(request.url())
+  })
+  for (const name of ['底部', '侧边']) {
+    await page.getByRole('button', { name, exact: true }).press('Enter')
+    await expect(player).toHaveCount(1)
+    expect(await node!.evaluate((el) => el.isConnected)).toBe(true)
+    expect(await player.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeCloseTo(time, 2)
+  }
+  await page.getByTestId('video-preview-close').press('Escape')
+  await expect(player).toHaveCount(0)
+  await expect(page.getByTestId('video-result-play').first()).toBeFocused()
+  expect(grants).toEqual([])
+}

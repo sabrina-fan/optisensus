@@ -158,7 +158,7 @@ function RunHeader({ run }: { run: WorkflowRun }) {
   )
 }
 
-function RunSteps({
+export function RunSteps({
   steps,
   canWrite,
   busy,
@@ -211,7 +211,6 @@ export function RunPanel({
   busy,
   onRefresh,
   onResume,
-  onDecide,
 }: {
   canCreate: boolean
   run: WorkflowRun | null
@@ -219,7 +218,6 @@ export function RunPanel({
   busy: string | null
   onRefresh: () => void
   onResume: () => void
-  onDecide: (step: WorkflowStep, decision: 'approve' | 'reject') => void
 }) {
   const panel = useRef<HTMLElement>(null)
   const previous = useRef(run)
@@ -247,7 +245,6 @@ export function RunPanel({
       <RunBanners run={run} />
       <RunProgress run={run} />
       <RunToolbar run={run} canWrite={canWrite} busy={busy} onRefresh={onRefresh} onResume={onResume} />
-      <RunSteps key={run.runId} steps={run.steps} canWrite={canWrite} busy={busy} onDecide={onDecide} />
     </section>
   )
 }

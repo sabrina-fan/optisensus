@@ -15,7 +15,6 @@ import {
   createSubmittingTask,
   newVideoIdempotencyKey,
 } from '../../../../../../lib/video-generation-tasks.ts'
-import type { VideoSubmitResult } from '../../../../../../lib/video-generation-types.ts'
 import { applySubmissionOutcome, nowIso, submitErrorNotice } from './video-workspace-outcomes.ts'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
 import type { VideoCatalog } from './use-video-catalog.ts'
@@ -82,10 +81,9 @@ export function useVideoSubmit(
   const wire = wirePreview(draft, selectedPolicy, system)
   const { setFormErrors } = form
   const { tasksRef, persistTasks, replaceTask } = store
-  const finish = (taskId: string, result: VideoSubmitResult) =>
-    applySubmissionOutcome({ replaceTask, setNotice, reloadAssets }, taskId, result)
   const submit = async (): Promise<void> => {
     if (!canWrite || draft === null || selectedPolicy === undefined || busyKey !== null) return
+    if (session.inFlightRef.current.has('submit')) return
     if (rejectUnreadySubmit(system, form, session)) return
     const idempotencyKey = newVideoIdempotencyKey()
     const validation = validateVideoDraft(selectedPolicy, draft, assets, idempotencyKey, system.value)
@@ -96,6 +94,7 @@ export function useVideoSubmit(
     }
     setFormErrors([])
     setNotice(null)
+    session.inFlightRef.current.add('submit')
     setBusyKey('submit')
     let taskId: string | null = null
     try {
@@ -113,7 +112,7 @@ export function useVideoSubmit(
       taskId = task.id
       persistTasks([task, ...tasksRef.current])
       const result = await submitVideoGeneration(path, task.request, confirmation)
-      finish(task.id, result)
+      applySubmissionOutcome({ replaceTask, setNotice, reloadAssets }, task.id, result)
     } catch (caught) {
       if (taskId !== null) {
         fail(store, session, taskId, caught)
@@ -123,6 +122,7 @@ export function useVideoSubmit(
         setNotice({ tone: 'error', text: message })
       }
     } finally {
+      session.inFlightRef.current.delete('submit')
       setBusyKey(null)
     }
   }

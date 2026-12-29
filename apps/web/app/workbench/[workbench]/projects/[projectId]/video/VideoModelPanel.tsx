@@ -1,5 +1,6 @@
 'use client'
 
+import { ActionButton } from '@optisensus/ui'
 import { ProjectReferences } from './ProjectReferences.tsx'
 import { CameraFields } from '../../../../../ic-004/panorama-lab/CameraFields.tsx'
 import type { ModelParameterField } from '../../../../../../lib/model-settings-model.ts'
@@ -8,8 +9,14 @@ import type {
   VideoFormDraft,
   VideoModelPolicy,
 } from '../../../../../../lib/video-generation-types.ts'
-import { ParameterField, ReferenceRows, SelectedModelInfo } from './VideoModelFields.tsx'
-import { MissingModelNotice, ModelSelector, NoModelsPanel, ReadonlyNote } from './VideoModelHeader.tsx'
+import { ModelAccess, ParameterField, ReferenceRows, SelectedModelInfo } from './VideoModelFields.tsx'
+import {
+  ReferenceTitle,
+  MissingModelNotice,
+  ModelSelector,
+  NoModelsPanel,
+  ReadonlyNote,
+} from './VideoModelHeader.tsx'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
 import styles from './video.module.css'
 
@@ -274,31 +281,61 @@ function FormErrors({ errors }: { errors: readonly string[] }) {
   )
 }
 
-function SubmitActions({
-  available,
-  busy,
-  disabled,
-  onSubmit,
-}: {
-  available: boolean
-  busy: boolean
-  disabled: boolean
-  onSubmit: () => void
-}) {
-  return (
-    <div className={styles.actions}>
-      <button
-        type="button"
-        className={styles.primaryButton}
-        data-testid="video-submit"
-        disabled={disabled}
-        onClick={onSubmit}
-      >
-        {busy ? '处理中…' : '核价并生成视频'}
-      </button>
+export function videoPanelSlots(state: VideoWorkspaceController, canWrite: boolean) {
+  const { selectedPolicy, loading, loadError, draft } = state
+  if (loading || loadError || !state.policies.length) return {}
+  const inspection = canWrite
+    ? {}
+    : {
+        inspector: { label: '查看模型与参数', children: <VideoModelPanel state={state} canWrite={false} /> },
+      }
+  if (!selectedPolicy || !draft) return inspection
+  const available = selectedPolicy.profile.available
+  return {
+    ...inspection,
+    cost: canWrite && (
       <span className={styles.metaText}>
         {available ? '确认费用后才提交，取消也可能产生费用。' : '此模型暂不可用，请切换模型。'}
       </span>
+    ),
+    actions: <SubmitVideo state={state} canWrite={canWrite} available={available} />,
+  }
+}
+
+function SubmitVideo({
+  state,
+  canWrite,
+  available,
+}: {
+  state: VideoWorkspaceController
+  canWrite: boolean
+  available: boolean
+}) {
+  const { busyKey, wire } = state
+  return (
+    <ActionButton
+      className={styles.primaryButton}
+      label="核价并生成视频"
+      busyLabel="处理中…"
+      busy={busyKey !== null}
+      testId="video-submit"
+      disabled={!canWrite || busyKey !== null || !wire.ready || !available}
+      onClickCapture={(event) => event.currentTarget.focus({ preventScroll: true })}
+      onClick={() => void state.submit()}
+    />
+  )
+}
+
+export function ReadonlyModel({ state }: { state: VideoWorkspaceController }) {
+  const policy = state.selectedPolicy
+  return (
+    <div className={styles.panel}>
+      <ReadonlyNote />
+      {policy && (
+        <div>
+          {policy.profile.displayName} <ModelAccess policy={policy} />
+        </div>
+      )}
     </div>
   )
 }
@@ -334,7 +371,7 @@ function CreativeInputs({ state, policy, draft, disabled }: ModelFields) {
 }
 
 function GenerationSettings({ state, policy, draft, disabled }: ModelFields) {
-  const { wire, busyKey } = state
+  const { wire } = state
   return (
     <>
       <FormGrid policy={policy} draft={draft} disabled={disabled} callbacks={state} />
@@ -348,12 +385,6 @@ function GenerationSettings({ state, policy, draft, disabled }: ModelFields) {
         </div>
       )}
       <FormErrors errors={state.formErrors} />
-      <SubmitActions
-        available={policy.profile.available}
-        busy={busyKey !== null}
-        disabled={disabled || !wire.ready || !policy.profile.available}
-        onSubmit={() => void state.submit()}
-      />
     </>
   )
 }
@@ -363,9 +394,8 @@ export function VideoModelPanel({ state, canWrite }: { state: VideoWorkspaceCont
   if (!policies.length) return <NoModelsPanel />
   const disabled = !canWrite || state.busyKey !== null
   const ready = policy && draft
-  return (
-    <section className={styles.panel} data-testid="video-model-panel" aria-label="生成参数">
-      {!canWrite && <ReadonlyNote />}
+  const controls = (
+    <>
       {ready && <CreativeInputs state={state} policy={policy} draft={draft} disabled={disabled} />}
       <ModelSelector
         policies={policies}
@@ -373,26 +403,13 @@ export function VideoModelPanel({ state, canWrite }: { state: VideoWorkspaceCont
         disabled={disabled}
         onSelectModel={state.selectModel}
       />
-      {policy ? <SelectedModelInfo policy={policy} /> : <MissingModelNotice />}
+      {policy ? <SelectedModelInfo policy={policy} showAccess={canWrite} /> : <MissingModelNotice />}
       {ready && <GenerationSettings state={state} policy={policy} draft={draft} disabled={disabled} />}
-    </section>
+    </>
   )
-}
-
-function ReferenceTitle({ policy, draft }: Pick<ModelFields, 'policy' | 'draft'>) {
   return (
-    <div>
-      <h3>
-        参考素材{' '}
-        <small>
-          {draft.references.length} / {policy.maxReferences}
-        </small>
-      </h3>
-      <p className={styles.metaText}>
-        {policy.resolutions &&
-          policy.roles.includes('first_frame') &&
-          '首尾帧需选自适应比例，不可与普通参考混用。'}
-      </p>
-    </div>
+    <section className={styles.panel} data-testid="video-model-panel" aria-label="生成参数">
+      {controls}
+    </section>
   )
 }

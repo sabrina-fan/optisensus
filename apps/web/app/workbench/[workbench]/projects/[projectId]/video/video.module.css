@@ -290,16 +290,6 @@
 .fieldLabel small {
   float: right;
 }
-.actions {
-  background: var(--os-color-bg);
-  padding-bottom: max(10px, env(safe-area-inset-bottom));
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  border-top: 1px solid var(--os-color-border);
-  padding-top: 10px;
-}
 
 .primaryButton,
 .ghostButton {
@@ -538,13 +528,9 @@
 .panelHead h2 + p {
   margin-top: 4px;
 }
-.actions .primaryButton {
-  flex: 1 0 auto;
+.page .primaryButton {
   min-height: 44px;
   font-size: 14px;
-}
-.actions .metaText {
-  flex: 1 1 178px;
 }
 .empty {
   display: grid;
@@ -632,21 +618,24 @@
   background: var(--os-color-accent-soft);
   font-weight: 600;
 }
-.page[data-layout='bottom'] > div:has(.results) {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-.page[data-layout='bottom'] > div:has(.results) > div {
-  padding: 0;
-  border: none;
-}
-.page[data-layout='bottom'] > div > div:has(> .results) {
-  order: -1;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--os-color-border);
-}
 .page[data-layout='bottom'] .empty svg {
   max-height: 130px;
+}
+@container workspace (max-width: 680px) {
+  .page[data-layout='bottom'] .panel:has(.empty) .panelHead,
+  .page[data-layout='bottom'] .empty svg {
+    display: none;
+  }
+  .page[data-layout='bottom'] .empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    text-align: start;
+    padding: 0;
+  }
+  .page[data-layout='bottom'] :is(.panel, .results, .formGrid) {
+    gap: 8px;
+  }
 }
 @container workspace (min-width: 760px) {
   .page[data-layout='bottom'] .panel:has(.formGrid) {
@@ -660,7 +649,7 @@
   .page[data-layout='bottom'] .formGrid :is(.twoColumns, .field:has(textarea)) {
     grid-column: span 2;
   }
-  .page[data-layout='bottom'] .panel > :is(.actions, .errorList, .readonlyNote) {
+  .page[data-layout='bottom'] .panel > :is(.errorList, .readonlyNote) {
     grid-column: 1/-1;
   }
 }
@@ -678,7 +667,7 @@
   padding-top: 0;
   border: none;
 }
-.page[data-layout='side'] .textarea {
+.page .textarea {
   min-height: 42px;
   padding-block: 6px;
 }
@@ -696,15 +685,6 @@
 }
 .duration .fieldLabel {
   grid-column: 1/-1;
-}
-
-.page[data-layout='side'] .actions {
-  padding-top: 6px;
-  gap: 6px;
-}
-.page[data-layout='side'] .actions .metaText {
-  font-size: 12px;
-  flex-basis: 130px;
 }
 
 .page[data-layout='side'] .sectionBlock:has(> select) {
@@ -726,4 +706,24 @@
 
 .layout button:hover {
   color: var(--os-color-text);
+}
+
+.access {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.page [role='group']:has(> .primaryButton) > :has(.metaText) {
+  flex: 1 1 10rem;
+}
+.page[data-layout='side']:has(.empty):not(:has(.referenceRow, details[open]))
+  [role='group']:has(> .primaryButton):has(.metaText) {
+  position: sticky;
+  bottom: 0;
+  background: var(--os-color-bg);
+  z-index: 1;
 }

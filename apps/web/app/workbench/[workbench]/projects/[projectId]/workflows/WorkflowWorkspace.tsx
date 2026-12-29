@@ -1,5 +1,6 @@
 'use client'
-import { ProjectToolbar, WorkspaceColumns } from '../../../../blocks/WorkspaceBlocks.tsx'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
+import { ProjectToolbar } from '../../../../blocks/WorkspaceBlocks.tsx'
 
 import { FormMessage } from '@optisensus/ui'
 import { type ReactNode, useCallback, useEffect, useRef } from 'react'
@@ -7,7 +8,7 @@ import type { WorkflowRun } from '../../../../../../lib/workflow-types.ts'
 import { PublishedWorkflows } from '../../../../PublishedWorkflows.tsx'
 import { RejectionPanel } from './RejectionPanel.tsx'
 import { RunHistory } from './RunHistory.tsx'
-import { RunPanel } from './RunPanel.tsx'
+import { RunPanel, RunSteps } from './RunPanel.tsx'
 import { SamplePanel } from './SamplePanel.tsx'
 import {
   activeRunOf,
@@ -154,6 +155,44 @@ function WorkflowToolbar({
   )
 }
 
+type Controller = ReturnType<typeof useWorkspace>
+
+function runTimeline(controller: Controller, canWrite: boolean) {
+  const { activeRun, busy, decide, runs, selectRun } = controller
+  return (
+    <>
+      {activeRun && (
+        <RunSteps
+          key={activeRun.runId}
+          steps={activeRun.steps}
+          canWrite={canWrite}
+          busy={busy}
+          onDecide={decide}
+        />
+      )}
+      <RunHistory runs={runs} activeRunId={activeRun?.runId ?? null} onSelect={selectRun} />
+    </>
+  )
+}
+
+function sampleTools(controller: Controller, canWrite: boolean, canCreate: boolean) {
+  return {
+    label: '样例编排',
+    placement: controller.activeRun || !canWrite ? ('after' as const) : ('before' as const),
+    children: controller.sample && (
+      <SamplePanel
+        sample={controller.sample}
+        canWrite={canWrite}
+        canCreate={canCreate}
+        busy={controller.busy}
+        onStart={controller.startRun}
+        onCycleCheck={controller.cycleCheck}
+        onMissingCheck={controller.missingCheck}
+      />
+    ),
+  }
+}
+
 function ProjectWorkflows({ context, backLink, base, canWrite, configure }: Props) {
   const controller = useWorkspace(base)
   const { sample, trackRun, error, rejection, loading } = controller
@@ -168,24 +207,25 @@ function ProjectWorkflows({ context, backLink, base, canWrite, configure }: Prop
       />
       <WorkspaceFeedback error={error} rejection={rejection} loading={loading} retry={controller.retry} />
       {sample && (
-        <WorkspaceColumns
-          tools={
-            <SamplePanel
-              sample={sample}
-              canWrite={canWrite}
-              canCreate={canCreate}
-              busy={controller.busy}
-              onStart={controller.startRun}
-              onCycleCheck={controller.cycleCheck}
-              onMissingCheck={controller.missingCheck}
-            />
-          }
-          history={
-            <RunHistory
-              runs={controller.runs}
-              activeRunId={controller.activeRun?.runId ?? null}
-              onSelect={controller.selectRun}
-            />
+        <WorkspaceLayout
+          variant="timeline"
+          label="运行状态与操作"
+          player={null}
+          tools={sampleTools(controller, canWrite, canCreate)}
+          timeline={
+            <>
+              {runTimeline(controller, canWrite)}
+              {configure !== undefined && (
+                <div id="workflow-published" className={styles.published} tabIndex={-1}>
+                  <PublishedWorkflows
+                    base={base}
+                    sample={sample}
+                    configure={configure}
+                    onRun={canWrite ? trackRun : undefined}
+                  />
+                </div>
+              )}
+            </>
           }
         >
           <RunPanel
@@ -195,19 +235,8 @@ function ProjectWorkflows({ context, backLink, base, canWrite, configure }: Prop
             busy={controller.busy}
             onRefresh={controller.refreshRun}
             onResume={controller.resumeRun}
-            onDecide={controller.decide}
           />
-          {configure !== undefined && (
-            <div id="workflow-published" className={styles.published} tabIndex={-1}>
-              <PublishedWorkflows
-                base={base}
-                sample={sample}
-                configure={configure}
-                onRun={canWrite ? trackRun : undefined}
-              />
-            </div>
-          )}
-        </WorkspaceColumns>
+        </WorkspaceLayout>
       )}
     </div>
   )

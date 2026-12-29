@@ -1,5 +1,7 @@
 'use client'
-import { WorkspaceColumns } from '../../../../blocks/WorkspaceBlocks.tsx'
+import { ActionButton } from '@optisensus/ui'
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
+import { PreviewPanel } from './VideoTaskResultParts.tsx'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { VideoOrderHistory } from '../../../../../../lib/VideoOrderHistory.tsx'
 
@@ -7,7 +9,7 @@ import type { VideoNotice } from '../../../../../../lib/video-generation-types.t
 import styles from './video.module.css'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
 import { useVideoWorkspace } from './use-video-workspace.ts'
-import { VideoModelPanel } from './VideoModelPanel.tsx'
+import { ReadonlyModel, VideoModelPanel, videoPanelSlots } from './VideoModelPanel.tsx'
 import { VideoTaskPanel } from './VideoTaskPanel.tsx'
 
 function NoticeBar({ notice }: { notice: VideoNotice | null }) {
@@ -31,7 +33,7 @@ function LoadStatus({
 }: {
   loading: boolean
   error: string | null
-  onRetry: () => void
+  onRetry: () => void | Promise<void>
 }) {
   return (
     <>
@@ -43,14 +45,7 @@ function LoadStatus({
       {error ? (
         <div role="alert" className={styles.loadError} data-testid="video-load-error">
           <span>{error}</span>
-          <button
-            type="button"
-            className={styles.ghostButton}
-            data-testid="video-load-retry"
-            onClick={onRetry}
-          >
-            重新加载
-          </button>
+          <ActionButton label="重新加载" variant="secondary" testId="video-load-retry" onClick={onRetry} />
         </div>
       ) : null}
     </>
@@ -58,10 +53,32 @@ function LoadStatus({
 }
 
 function VideoEditor({ state, canWrite }: { state: VideoWorkspaceController; canWrite: boolean }) {
-  return state.loading || state.loadError ? (
-    <LoadStatus loading={state.loading} error={state.loadError} onRetry={() => void state.reload()} />
-  ) : (
-    <VideoModelPanel state={state} canWrite={canWrite} />
+  const retrying = useRef(false)
+  const editor = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!retrying.current || state.loading) return
+    retrying.current = false
+    const area = editor.current
+    if (!area || document.activeElement !== document.body) return
+    const field = area.querySelector<HTMLElement>('textarea:enabled, select:enabled, button:enabled, summary')
+    const target = field ?? area
+    target.focus()
+  }, [state.loading, state.loadError])
+  function retry() {
+    if (retrying.current) return
+    retrying.current = true
+    return state.reload()
+  }
+  return (
+    <div ref={editor} tabIndex={-1}>
+      {state.loading || state.loadError ? (
+        <LoadStatus loading={state.loading} error={state.loadError} onRetry={retry} />
+      ) : canWrite || !state.policies.length ? (
+        <VideoModelPanel state={state} canWrite={canWrite} />
+      ) : (
+        <ReadonlyModel state={state} />
+      )}
+    </div>
   )
 }
 
@@ -108,9 +125,7 @@ type WorkspaceProps = {
   canWrite: boolean
   workbench: 'ic' | 'cy'
 }
-export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: WorkspaceProps) {
-  const picker = useLayout()
-  const state = useVideoWorkspace(workspaceId, projectId, canWrite, workbench)
+function useVideoFocus(state: VideoWorkspaceController) {
   const trigger = useRef<HTMLButtonElement | null>(null)
   const playback = useRef<HTMLButtonElement | null>(null)
   useLayoutEffect(() => {
@@ -118,6 +133,22 @@ export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: 
     if (document.activeElement === document.body) trigger.current?.focus()
     trigger.current = null
   }, [state.busyKey])
+  const player = state.preview && (
+    <PreviewPanel
+      preview={state.preview}
+      onClose={() => {
+        state.closePreview()
+        playback.current?.focus()
+      }}
+    />
+  )
+  return { trigger, playback, player }
+}
+
+export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: WorkspaceProps) {
+  const picker = useLayout()
+  const state = useVideoWorkspace(workspaceId, projectId, canWrite, workbench)
+  const { trigger, playback, player } = useVideoFocus(state)
   return (
     <div
       className={styles.page}
@@ -128,15 +159,24 @@ export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: 
         trigger.current = button
       }}
     >
-      <LayoutPicker {...picker} />
-      <WorkspaceColumns tools={<VideoEditor state={state} canWrite={canWrite} />}>
+      <WorkspaceLayout
+        variant="editor"
+        label="视频创作与结果"
+        toolbar={<LayoutPicker {...picker} />}
+        tools={{
+          label: '视频创作参数',
+          placement: picker.layout === 'bottom' ? 'bottom' : canWrite ? 'before' : 'after',
+          children: <VideoEditor state={state} canWrite={canWrite} />,
+        }}
+        {...videoPanelSlots(state, canWrite)}
+        player={player}
+      >
         <div className={styles.results} id="video-results" tabIndex={-1}>
           <NoticeBar notice={state.formErrors.includes(state.notice?.text ?? '') ? null : state.notice} />
           <VideoTaskPanel
             tasks={state.tasks}
             canWrite={canWrite}
             busyKey={state.busyKey}
-            preview={state.preview}
             onRecover={(task) => void state.recoverTask(task)}
             onRetry={(task) => void state.retryTask(task)}
             onCollect={(task) => void state.collectTask(task, true)}
@@ -145,10 +185,6 @@ export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: 
               void state.playResult(task, registration)
             }}
             onDownload={(registration) => void state.downloadResult(registration)}
-            onClosePreview={() => {
-              state.closePreview()
-              playback.current?.focus()
-            }}
           />
           {canWrite && (
             <VideoOrderHistory
@@ -159,7 +195,7 @@ export function VideoWorkspace({ workspaceId, projectId, canWrite, workbench }: 
             />
           )}
         </div>
-      </WorkspaceColumns>
+      </WorkspaceLayout>
     </div>
   )
 }

@@ -66,7 +66,7 @@ function SampleActions({
         disabled={locked}
         onClick={onStart}
       />
-      <details open={canWrite} className={styles.advanced}>
+      <details className={styles.advanced}>
         <summary>高级验证</summary>
         <div>
           <ActionButton
