@@ -1,3 +1,4 @@
+import styles from './integration.module.css'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation.js'
 import { loadUsageSummary } from '../../../lib/integration-client.ts'
@@ -47,7 +48,7 @@ export function SettlementCheck({
     }
   }, [workspaceId, workbench, projectId, taskId, step, router, onUsage, onError])
   return (
-    <div className="integration-actions">
+    <div className={styles.actions}>
       <span role="status">任务已成功，结算待核对。{step === 'idle' ? '' : '正在查询账本…'}</span>
       <button
         type="button"

@@ -1,3 +1,4 @@
+import styles from './integration.module.css'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers.js'
@@ -59,7 +60,8 @@ async function loadIdentity(baseUrl: string, cookie: string): Promise<IdentityLo
 }
 
 function textParam(value: string | string[] | undefined): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
+  // 仅省略参数时兼容默认选择，空值与重复参数不能落到其他项目。
+  return Array.isArray(value) ? '' : value
 }
 
 function buildInitial(query: SearchParams): InitialSelection {
@@ -101,7 +103,7 @@ export default async function IntegrationPage({ searchParams }: { searchParams: 
 function IntegrationUnavailable({ message }: { message: string }) {
   return (
     <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="integration-unavailable-shell">
-      <div className="state-page">
+      <div className={styles.unavailable}>
         <StateView
           kind="error"
           testId="integration-unavailable"

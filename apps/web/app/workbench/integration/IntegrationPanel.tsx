@@ -52,15 +52,17 @@ type TaskFlowContext = {
 
 function pickWorkspace(workspaces: WorkspaceEntry[], id: string | undefined): WorkspaceEntry | undefined {
   const candidates = workspaces.filter((workspace) => workspace.workbenches.length > 0)
-  return candidates.find((workspace) => workspace.id === id) ?? candidates[0]
+  return id === undefined ? candidates[0] : candidates.find((workspace) => workspace.id === id)
 }
 
 function pickWorkbench(workspace: WorkspaceEntry, value: string | undefined): WorkbenchEntry | undefined {
-  return workspace.workbenches.find((entry) => entry.workbench === value) ?? workspace.workbenches[0]
+  return value === undefined
+    ? workspace.workbenches[0]
+    : workspace.workbenches.find((entry) => entry.workbench === value)
 }
 
 function pickProject(workbench: WorkbenchEntry, id: string | undefined): ProjectSummary | undefined {
-  return workbench.projects.find((project) => project.id === id) ?? workbench.projects[0]
+  return id === undefined ? workbench.projects[0] : workbench.projects.find((project) => project.id === id)
 }
 
 function resolveSelection(
@@ -279,8 +281,13 @@ export function IntegrationPanel({
             user={user}
           />
         ) : (
-          <p className="integration-empty" data-testid="integration-empty">
-            当前账号暂无可用工作空间、工作台或项目。
+          <p className={styles.empty} data-testid="integration-empty">
+            {Object.keys(initial).length
+              ? '无法打开指定的工作空间、工作台或项目。'
+              : '当前账号暂无可用工作空间、工作台或项目。'}{' '}
+            <a className="os-button os-button--secondary" href="/workbench">
+              返回工作台
+            </a>
           </p>
         )}
       </section>

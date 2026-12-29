@@ -36,10 +36,23 @@
   margin: 6px 0 0;
   line-height: 1.6;
 }
-.details {
-  margin: 28px 0 0;
-  padding-top: 20px;
+.summary :global(.os-spinner) {
+  margin-top: 3px;
+}
+.diagnostics {
+  margin-top: var(--os-space-6);
   border-top: 1px solid var(--os-color-border);
+}
+.diagnostics summary {
+  color: var(--os-color-accent);
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 44px;
+}
+.details {
+  margin: 0;
+  padding-top: var(--os-space-2);
   display: grid;
   gap: 12px;
   font-size: 14px;
@@ -59,7 +72,8 @@
 .details code {
   padding: 0;
   background: transparent;
-  font-size: 13px;
+  font: var(--os-text-caption)/var(--os-leading-body) var(--os-font-mono);
+  user-select: all;
   color: inherit;
 }
 @media (width < 500px) {
