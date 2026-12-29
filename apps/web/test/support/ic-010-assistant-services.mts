@@ -59,7 +59,7 @@ export type AssistantWebServices = {
   close: () => Promise<void>
 }
 
-const screenshotDir = resolve(root, '.scratch/delivery/evidence/ic-010')
+const screenshotDir = resolve(root, process.env.IC010_EVIDENCE_DIR ?? '.scratch/delivery/evidence/ic-010')
 
 function databaseName(): string {
   return `optisensus_test_${randomUUID().replaceAll('-', '').slice(0, 12)}`

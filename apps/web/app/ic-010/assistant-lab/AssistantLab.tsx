@@ -1,5 +1,7 @@
 'use client'
 
+import { ProjectToolbar } from '../../workbench/blocks/WorkspaceBlocks.tsx'
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AuditPanel } from './AuditPanel.tsx'
 import { CanvasPanel } from './CanvasPanel.tsx'
@@ -24,72 +26,50 @@ function LabHeader(props: {
   onWorkspaceChange: (value: string) => void
 }) {
   return (
-    <header className={styles.header}>
-      <h1 className={styles.title}>画布助手验收页</h1>
+    <>
+      <ProjectToolbar
+        title="画布助手验收页"
+        context={
+          <div className={styles.toolbar}>
+            <label className={styles.field} htmlFor="assistant-workspace">
+              工作空间
+              <select
+                id="assistant-workspace"
+                className={styles.select}
+                data-testid="assistant-workspace-select"
+                value={props.workspaceId}
+                onChange={(event) => props.onWorkspaceChange(event.target.value)}
+              >
+                {props.workspaces.map((workspace) => (
+                  <option key={workspace.id} value={workspace.id}>
+                    {workspace.name} · {workspace.role}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className={styles.badge} data-testid="workspace-role">
+              {props.canWrite ? '可写成员' : '只读成员'}
+            </span>
+          </div>
+        }
+        actions={
+          <>
+            <a href="/workbench">返回工作空间总览</a>
+            <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(props.workspaceId)}>进入画布项目</a>
+          </>
+        }
+      />
       <p className={styles.lede}>
         新建的画布会保存到所选工作空间。运行助手会调用当前环境配置的模型，可能产生费用。日常创作请进入画布项目。
       </p>
-      <div className={styles.toolbar}>
-        <label className={styles.field} htmlFor="assistant-workspace">
-          工作空间
-          <select
-            id="assistant-workspace"
-            className={styles.select}
-            data-testid="assistant-workspace-select"
-            value={props.workspaceId}
-            onChange={(event) => props.onWorkspaceChange(event.target.value)}
-          >
-            {props.workspaces.map((workspace) => (
-              <option key={workspace.id} value={workspace.id}>
-                {workspace.name} · {workspace.role}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span className={styles.badge} data-testid="workspace-role">
-          {props.canWrite ? '可写成员' : '只读成员'}
-        </span>
-        <a className={styles.button} href="/workbench">
-          返回工作空间总览
-        </a>
-        <a
-          className={styles.button}
-          href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(props.workspaceId)}
-        >
-          进入画布项目
-        </a>
-      </div>
-    </header>
+    </>
   )
 }
 
-function LabPanels(props: { lab: LabState; workspaceId: string; canWrite: boolean }) {
+function ReviewPanels(props: { lab: LabState; workspaceId: string; canWrite: boolean }) {
   const { lab } = props
   return (
     <>
-      <div className={styles.workspace}>
-        <CanvasPanel
-          focused={lab.focused}
-          canvases={lab.canvases}
-          selectedId={lab.selectedCanvasId}
-          canvas={lab.canvas}
-          canWrite={props.canWrite}
-          loading={lab.loading}
-          creating={lab.creating}
-          error={lab.error}
-          onSelect={lab.setSelectedCanvasId}
-          onCreate={lab.createCanvas}
-          onRefresh={() => void lab.reloadCanvases()}
-        />
-        <RunPanel
-          refresh={() => void lab.reloadCanvases()}
-          workspaceId={props.workspaceId}
-          canvas={lab.canvas}
-          grants={lab.grantList}
-          canWrite={props.canWrite}
-          onMutated={lab.onMutated}
-        />
-      </div>
       <GrantPanel
         key={'grant-' + lab.canvas?.id}
         workspaceId={props.workspaceId}
@@ -143,6 +123,27 @@ export function AssistantLab({ workspaces, initialWorkspaceId }: Props) {
     />
   )
 }
+function canvasTools(lab: LabState, canWrite: boolean) {
+  return {
+    label: '画布与节点',
+    children: (
+      <CanvasPanel
+        focused={lab.focused}
+        canvases={lab.canvases}
+        selectedId={lab.selectedCanvasId}
+        canvas={lab.canvas}
+        canWrite={canWrite}
+        loading={lab.loading}
+        creating={lab.creating}
+        error={lab.error}
+        onSelect={lab.setSelectedCanvasId}
+        onCreate={lab.createCanvas}
+        onRefresh={() => void lab.reloadCanvases()}
+      />
+    ),
+  }
+}
+
 function WorkspaceLab({
   workspaceId,
   workspaces,
@@ -162,13 +163,29 @@ function WorkspaceLab({
       data-workspace-id={workspaceId}
       data-can-write={String(canWrite)}
     >
-      <LabHeader
-        workspaces={workspaces}
-        workspaceId={workspaceId}
-        canWrite={canWrite}
-        onWorkspaceChange={setWorkspaceId}
-      />
-      <LabPanels lab={lab} workspaceId={workspaceId} canWrite={canWrite} />
+      <WorkspaceLayout
+        variant="editor"
+        label="助手对话与结果"
+        toolbar={
+          <LabHeader
+            workspaces={workspaces}
+            workspaceId={workspaceId}
+            canWrite={canWrite}
+            onWorkspaceChange={setWorkspaceId}
+          />
+        }
+        tools={canvasTools(lab, canWrite)}
+      >
+        <RunPanel
+          refresh={() => void lab.reloadCanvases()}
+          workspaceId={workspaceId}
+          canvas={lab.canvas}
+          grants={lab.grantList}
+          canWrite={canWrite}
+          onMutated={lab.onMutated}
+        />
+      </WorkspaceLayout>
+      <ReviewPanels lab={lab} workspaceId={workspaceId} canWrite={canWrite} />
       <LabFooter />
     </main>
   )

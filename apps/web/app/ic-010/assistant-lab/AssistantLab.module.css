@@ -2,14 +2,6 @@
   composes: root from "../../lab-warm.module.css";
   overflow-wrap: anywhere;
 }
-.lab > .header {
-  padding: 0;
-  margin-bottom: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
-
 .lab .field {
   min-width: 0;
   max-width: 100%;
@@ -35,8 +27,7 @@
   flex-wrap: wrap;
   gap: 8px 12px;
   align-items: center;
-  margin-top: 12px;
-
+  min-width: 0;
 }
 
 .field {
@@ -430,9 +421,6 @@
 }
 
 /* Shared warm lab primitives */
-.header { composes: header from "../../lab-warm.module.css"; }
-
-.title { composes: title from "../../lab-warm.module.css"; }
 .lede { composes: lede from "../../lab-warm.module.css"; }
 .panel { composes: surface panelPad from "../../lab-warm.module.css"; }
 .card { composes: surface from "../../lab-warm.module.css"; }
@@ -482,13 +470,58 @@
   min-width: 0;
   max-width: 100%;
 }
-@media (min-width: 960px) {
-  .workspace {
-    display: grid;
-    grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr);
-    column-gap: var(--os-space-4);
-    align-items: start;
+.lab section.panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+}
+.lab > section.panel {
+  border-top: 1px solid var(--os-color-border);
+  margin-top: var(--os-space-4);
+  padding-top: var(--os-space-4);
+}
+@container workspace (max-width: 940px) {
+  .lab section.panel:has(.nodes) {
+    padding-bottom: var(--os-space-2);
+    border-bottom: 1px solid var(--os-color-border);
   }
+}
+.lab p.lede {
+  max-width: none;
+  font-size: 13px;
+}
+.lab .reply,
+.lab .reply > .card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.lab .reply {
+  margin-top: var(--os-space-3);
+  padding-top: var(--os-space-3);
+  border-top: 1px solid var(--os-color-border);
+}
+.lab .reply > .card > .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+.lab .reply > .card > .row > strong,
+.lab .transcript .card p {
+  font-size: 15px;
+  line-height: 1.7;
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lab .reply .list {
+  margin-block: 12px;
+  padding: 8px 12px;
+  list-style: none;
+  border-inline-start: 2px solid var(--os-color-border-strong);
+  color: var(--os-color-text-muted);
 }
 
 /* Embedded chat-first assistant */
