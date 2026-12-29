@@ -1,4 +1,5 @@
 import './support/ic-005-asset.mts'
+import './support/director-offline-browser.mts'
 import {
   actorPath,
   loadRig,
