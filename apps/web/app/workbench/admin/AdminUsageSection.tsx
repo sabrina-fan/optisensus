@@ -5,7 +5,7 @@ import { usageText, usageUnit } from '../../../lib/usage-amount.ts'
 import { fetchAdminUsageSummary } from '../../../lib/admin-console-client.ts'
 import type { UsageLedgerEntry, UsageReservation, UsageSummary } from '../../../lib/integration-types.ts'
 import amount from '../AmountTable.module.css'
-import styles from '../settings/models/ModelSettingsPanel.module.css'
+import styles from '../settings/models/SettingsPrimitives.module.css'
 import { AdminSectionHeader } from './AdminShared.tsx'
 import { useAdminData } from './use-admin-data.ts'
 

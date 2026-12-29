@@ -1,30 +1,13 @@
 'use client'
 
-import {
-  fetchModelCapabilities,
-  fetchModelSelections,
-  modelSettingsBase,
-} from '../../../lib/model-settings-client.ts'
+import { modelSettingsBase } from '../../../lib/model-settings-client.ts'
 import type { ModelCapability, ModelWorkbenchSelection } from '../../../lib/model-settings-model.ts'
-import styles from '../settings/models/ModelSettingsPanel.module.css'
+import { loadModelSettingsData, type ModelSettingsData } from '../settings/models/model-settings-data.ts'
+import styles from '../settings/models/SettingsPrimitives.module.css'
 import { AdminSectionHeader } from './AdminShared.tsx'
 import { useAdminData } from './use-admin-data.ts'
 
-type ModelsData = {
-  capabilities: ModelCapability[]
-  selections: ModelWorkbenchSelection[]
-}
-
-const EMPTY_MODELS: ModelsData = { capabilities: [], selections: [] }
-
-async function loadModels(workspaceId: string, workbench: string): Promise<ModelsData> {
-  const base = modelSettingsBase(workspaceId, workbench)
-  const [capabilities, selections] = await Promise.all([
-    fetchModelCapabilities(base),
-    fetchModelSelections(base),
-  ])
-  return { capabilities, selections }
-}
+const EMPTY_MODELS: ModelSettingsData = { capabilities: [], selections: [] }
 
 function AuthorizedModelsTable({
   capabilities,
@@ -92,7 +75,10 @@ export function AdminModelsSection({
   refreshToken: number
 }) {
   const state = useAdminData(
-    () => (workbench ? loadModels(workspaceId, workbench) : Promise.resolve(EMPTY_MODELS)),
+    () =>
+      workbench
+        ? loadModelSettingsData(modelSettingsBase(workspaceId, workbench))
+        : Promise.resolve(EMPTY_MODELS),
     [workspaceId, workbench, refreshToken],
   )
   const data = state.data ?? EMPTY_MODELS

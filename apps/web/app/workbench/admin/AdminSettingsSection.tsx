@@ -1,12 +1,25 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fetchAdminSettings, updateAdminSettings } from '../../../lib/admin-console-client.ts'
 import type { AdminWorkbenchOption } from '../../../lib/admin-console-model.ts'
-import styles from '../settings/models/ModelSettingsPanel.module.css'
+import styles from '../settings/models/SettingsPrimitives.module.css'
 import { AdminNoticeBanner, AdminSectionHeader } from './AdminShared.tsx'
 import { errorMessage, type AdminNotice } from './admin-console-ui.ts'
 import { useAdminData } from './use-admin-data.ts'
+
+const EMPTY_WORKBENCHES: readonly AdminWorkbenchOption[] = []
+
+function useMountedRef() {
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+  return mountedRef
+}
 
 function SettingsWorkbenches({ workbenches }: { workbenches: readonly AdminWorkbenchOption[] }) {
   if (workbenches.length === 0) {
@@ -90,33 +103,61 @@ function useSettingsEditor(
   workspaceId: string,
   workspaceName: string,
   refreshToken: number,
-  onSaved: (name: string) => void,
+  onSaved: () => void,
 ) {
-  const state = useAdminData(() => fetchAdminSettings(workspaceId), [workspaceId, refreshToken])
   const [name, setName] = useState(workspaceName)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<AdminNotice | null>(null)
+  const savingRef = useRef(false)
+  const mountedRef = useMountedRef()
+  const nameRef = useRef(name)
+  const lastServerNameRef = useRef(workspaceName)
+  const loadSeqRef = useRef(0)
+  const loadSeqAtSaveRef = useRef(0)
+  nameRef.current = name
+
+  const state = useAdminData(async () => {
+    const seq = ++loadSeqRef.current
+    const payload = await fetchAdminSettings(workspaceId)
+    return { seq, payload }
+  }, [workspaceId, refreshToken])
 
   useEffect(() => {
-    if (state.data) setName(state.data.workspace.name)
+    const loaded = state.data
+    if (!loaded || savingRef.current) return
+    if (loaded.seq <= loadSeqAtSaveRef.current) return
+    const serverName = loaded.payload.workspace.name
+    const clean = nameRef.current === lastServerNameRef.current
+    lastServerNameRef.current = serverName
+    if (!clean) return
+    nameRef.current = serverName
+    setName(serverName)
   }, [state.data])
 
   async function submit(): Promise<void> {
+    if (savingRef.current) return
     const trimmed = name.trim()
     if (!trimmed) {
       setNotice({ tone: 'error', text: '工作空间名称不能为空' })
       return
     }
+    savingRef.current = true
     setSaving(true)
     try {
       const updated = await updateAdminSettings(workspaceId, trimmed)
+      if (!mountedRef.current) return
+      loadSeqAtSaveRef.current = loadSeqRef.current
+      lastServerNameRef.current = updated.workspace.name
+      nameRef.current = updated.workspace.name
       setName(updated.workspace.name)
       setNotice({ tone: 'ok', text: `设置已保存并记录审计：${updated.workspace.name}` })
-      onSaved(updated.workspace.name)
+      onSaved()
     } catch (error) {
+      if (!mountedRef.current) return
       setNotice({ tone: 'error', text: errorMessage(error) })
     } finally {
-      setSaving(false)
+      savingRef.current = false
+      if (mountedRef.current) setSaving(false)
     }
   }
 
@@ -132,10 +173,10 @@ export function AdminSettingsSection({
   workspaceId: string
   workspaceName: string
   refreshToken: number
-  onSaved: (name: string) => void
+  onSaved: () => void
 }) {
   const editor = useSettingsEditor(workspaceId, workspaceName, refreshToken, onSaved)
-  const workbenches = editor.state.data?.workbenches ?? []
+  const workbenches = editor.state.data?.payload.workbenches ?? EMPTY_WORKBENCHES
   return (
     <section className={styles.section} data-testid="admin-settings-section">
       <AdminSectionHeader

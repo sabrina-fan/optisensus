@@ -191,12 +191,26 @@ test('IC-012 用量失败重试、分区复访和切台，CY 长项目名导航�
     await checkUsageRecovery(page)
     await checkUsageLedger(page)
     expect(calls.filter((path) => path.endsWith('/usage/summary'))).toHaveLength(3)
+    calls.length = 0
     await switchAdminWorkbench(page, 'cy')
-    await expect(page.getByTestId('admin-section-panel-usage')).toHaveCount(0)
-    await openAdminSection(page, 'usage')
+    await expect(page.getByTestId('admin-section-tab-usage')).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('admin-section-panel-usage')).toBeVisible()
     await expect(page.getByTestId('admin-usage-ledger-empty')).toBeVisible()
+    const cyCalls = calls.splice(0)
+    expect(cyCalls.filter((path) => path.endsWith('/usage/summary'))).toHaveLength(1)
+    expect(
+      cyCalls.filter((path) => path.startsWith('/api/workbench/') && !path.endsWith('/usage/summary')),
+    ).toEqual([])
+    expect(cyCalls.filter((path) => !path.startsWith('GET '))).toEqual([])
     await switchAdminWorkbench(page, 'ic')
+    await expect(page.getByTestId('admin-section-tab-usage')).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('admin-section-panel-usage')).toBeVisible()
+    await expect(page.getByTestId('admin-usage-ledger-empty')).toBeVisible()
     const adminCalls = calls.splice(0)
+    expect(adminCalls.filter((path) => path.endsWith('/usage/summary'))).toHaveLength(1)
+    expect(
+      adminCalls.filter((path) => path.startsWith('/api/workbench/') && !path.endsWith('/usage/summary')),
+    ).toEqual([])
     expect(adminCalls.filter((path) => !path.startsWith('GET '))).toEqual([])
     console.log('admin', adminCalls.length, 'requests', adminCalls)
     await checkNav(

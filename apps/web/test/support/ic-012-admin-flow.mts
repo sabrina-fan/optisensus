@@ -257,11 +257,17 @@ export async function verifyAuditViaApi(services: ModelWebServices, name: string
 }
 
 export async function switchAdminWorkbench(page: Page, workbench: string): Promise<void> {
+  const panel = page.getByTestId('admin-console-panel')
+  const active = await panel.getAttribute('data-active-section')
+  if (!active) throw new Error('missing active admin section')
   await page.locator(`[data-testid="admin-workbench-link"][data-workbench="${workbench}"]`).click()
   await expect(page.getByTestId('admin-console-page')).toHaveAttribute('data-workbench', workbench)
-  await expect(page.getByTestId('admin-section-tab-users')).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByTestId('admin-users-loading')).toHaveCount(0)
-  await expect(page.getByTestId('admin-users-section')).toBeVisible()
+  await expect(panel).toHaveAttribute('data-active-section', active)
+  const tab = page.getByTestId(`admin-section-tab-${active}`)
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  await expect(tab).toBeFocused()
+  await expect(page.getByTestId(`admin-${active}-loading`)).toHaveCount(0)
+  await expect(page.getByTestId(`admin-section-panel-${active}`)).toBeVisible()
 }
 
 export async function verifyMemberDenied(page: Page, services: ModelWebServices): Promise<void> {

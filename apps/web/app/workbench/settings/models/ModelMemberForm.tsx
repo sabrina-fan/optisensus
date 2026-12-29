@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { asRecord } from '../../../../lib/identity-client.ts'
 import { submitModelInvocation } from '../../../../lib/model-settings-client.ts'
 import {
@@ -11,6 +11,7 @@ import {
 import { ParameterFields } from './ModelMemberFields.tsx'
 import styles from './ModelSettingsPanel.module.css'
 import { errorMessage, type ModelNotice } from './model-settings-ui.ts'
+import { useSingleFlight } from './use-model-request.ts'
 
 type InvocationFormProps = {
   base: string
@@ -60,11 +61,14 @@ function buildInvocationPayload(
 }
 
 function useInvocationSubmit(props: InvocationFormProps) {
-  const { base, selected, values, inputText, onSubmit, onNotice, onBusyChange } = props
+  const { base, selected, busy, values, inputText, onSubmit, onNotice, onBusyChange } = props
   const [formError, setFormError] = useState<string | null>(null)
+  const pendingKey = useRef<{ signature: string; key: string } | null>(null)
+  const { run, locked, mounted } = useSingleFlight(onBusyChange)
 
-  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
+    if (busy || locked.current) return
     setFormError(null)
     if (!selected || !selected.available) {
       setFormError('请选择当前可用的模型配置')
@@ -75,29 +79,42 @@ function useInvocationSubmit(props: InvocationFormProps) {
       setFormError(payload.message)
       return
     }
-    onBusyChange(true)
-    try {
-      const result = await submitModelInvocation(base, {
-        purpose: selected.purpose,
-        profileKey: selected.profileKey,
-        idempotencyKey: newIdempotencyKey(),
-        parameters: payload.value.parameters,
-        input: payload.value.input,
-      })
-      onNotice({
-        tone: 'ok',
-        text: result.replayed
-          ? `已重放任务 ${result.invocation.invocationId}`
-          : `已提交模型调用 ${result.invocation.invocationId}`,
-      })
-      onSubmit(result.invocation)
-    } catch (error) {
-      const text = errorMessage(error)
-      setFormError(text)
-      onNotice({ tone: 'error', text })
-    } finally {
-      onBusyChange(false)
-    }
+    const signature = JSON.stringify({
+      base,
+      purpose: selected.purpose,
+      profileKey: selected.profileKey,
+      configVersion: selected.configVersion,
+      parameters: payload.value.parameters,
+      input: payload.value.input,
+    })
+    const existing = pendingKey.current
+    const pending = existing?.signature === signature ? existing : { signature, key: newIdempotencyKey() }
+    pendingKey.current = pending
+    void run(async () => {
+      try {
+        const result = await submitModelInvocation(base, {
+          purpose: selected.purpose,
+          profileKey: selected.profileKey,
+          idempotencyKey: pending.key,
+          parameters: payload.value.parameters,
+          input: payload.value.input,
+        })
+        if (!mounted.current) return
+        if (pendingKey.current?.signature === signature) pendingKey.current = null
+        onNotice({
+          tone: 'ok',
+          text: result.replayed
+            ? `已重放任务 ${result.invocation.invocationId}`
+            : `已提交模型调用 ${result.invocation.invocationId}`,
+        })
+        onSubmit(result.invocation)
+      } catch (error) {
+        if (!mounted.current) return
+        const text = errorMessage(error)
+        setFormError(text)
+        onNotice({ tone: 'error', text })
+      }
+    })
   }
 
   return { formError, submit }
@@ -159,13 +176,7 @@ export function InvocationForm(props: InvocationFormProps) {
   const { selected, canWrite, busy, values, inputText, onValueChange, onInputChange } = props
   const disabled = busy || !canWrite || !selected || !selected.available
   return (
-    <form
-      className={styles.card}
-      data-testid="model-invocation-form"
-      onSubmit={(event) => {
-        void submit(event)
-      }}
-    >
+    <form className={styles.card} data-testid="model-invocation-form" onSubmit={submit}>
       <div className={styles.cardHead}>
         <h3>发起模型调用</h3>
         {selected ? <SelectedConfigSummary profile={selected} /> : null}

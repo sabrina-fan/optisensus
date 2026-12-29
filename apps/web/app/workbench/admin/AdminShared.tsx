@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import styles from '../settings/models/ModelSettingsPanel.module.css'
+import styles from '../settings/models/SettingsPrimitives.module.css'
 import type { AdminNotice } from './admin-console-ui.ts'
 
 export function AdminSectionHeader({

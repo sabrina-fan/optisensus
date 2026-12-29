@@ -6,6 +6,7 @@ import {
 } from '../../../../lib/model-settings-client.ts'
 import styles from './ModelSettingsPanel.module.css'
 import { errorMessage } from './model-settings-ui.ts'
+import { useMountedRef, useSingleFlight } from './use-model-request.ts'
 
 const fields = [
   ['image', '图像'],
@@ -21,6 +22,8 @@ function useIcSystemPrompts(base: string) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string>()
+  const mounted = useMountedRef()
+  const { run, locked } = useSingleFlight(setSaving)
 
   useEffect(() => {
     let active = true
@@ -39,24 +42,24 @@ function useIcSystemPrompts(base: string) {
     }
   }, [base])
 
-  async function save() {
-    if (!draft || saving) return
-    setSaving(true)
-    setError(undefined)
-    setSaved(false)
-    try {
-      const { systemSkills, ...prompts } = draft
-      const changed = systemSkills !== savedSkills
-      const result = await saveIcSystemPrompts(base, changed ? draft : prompts)
-      const nextSkills = changed ? result.systemSkills : savedSkills
-      setDraft({ ...result, ...(nextSkills && { systemSkills: nextSkills }) })
-      setSavedSkills(nextSkills)
-      setSaved(true)
-    } catch (cause) {
-      setError(errorMessage(cause))
-    } finally {
-      setSaving(false)
-    }
+  function save() {
+    if (!draft || locked.current) return
+    void run(async () => {
+      setError(undefined)
+      setSaved(false)
+      try {
+        const { systemSkills, ...prompts } = draft
+        const changed = systemSkills !== savedSkills
+        const result = await saveIcSystemPrompts(base, changed ? draft : prompts)
+        if (!mounted.current) return
+        const nextSkills = changed ? result.systemSkills : savedSkills
+        setDraft({ ...result, ...(nextSkills && { systemSkills: nextSkills }) })
+        setSavedSkills(nextSkills)
+        setSaved(true)
+      } catch (cause) {
+        if (mounted.current) setError(errorMessage(cause))
+      }
+    })
   }
 
   function change(key: keyof IcSystemPrompts, value: string) {
@@ -92,7 +95,7 @@ function SystemSkillEditor({ state }: { state: ReturnType<typeof useIcSystemProm
         </label>
       </details>
       <div className={styles.actions}>
-        <button className={styles.primaryButton} type="button" disabled={saving} onClick={() => void save()}>
+        <button className={styles.primaryButton} type="button" disabled={saving} onClick={save}>
           {saving ? '保存中…' : '保存系统提示词'}
         </button>
         {saved ? (

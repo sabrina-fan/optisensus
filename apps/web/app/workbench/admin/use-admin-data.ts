@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from './admin-console-ui.ts'
 
-export type AdminAsyncState<T> = {
+type AdminAsyncState<T> = {
   data: T | undefined
   loading: boolean
   error: string | null
@@ -15,24 +15,35 @@ export function useAdminData<T>(loader: () => Promise<T>, deps: readonly unknown
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
+  const requestId = useRef(0)
+  const mounted = useRef(true)
 
   useEffect(() => {
-    let active = true
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const id = ++requestId.current
     setLoading(true)
     loader()
       .then((loaded) => {
-        if (!active) return
+        if (!mounted.current || id !== requestId.current) return
         setData(loaded)
         setError(null)
       })
       .catch((reason: unknown) => {
-        if (active) setError(errorMessage(reason))
+        if (!mounted.current || id !== requestId.current) return
+        setError(errorMessage(reason))
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (!mounted.current || id !== requestId.current) return
+        setLoading(false)
       })
     return () => {
-      active = false
+      if (requestId.current === id) requestId.current += 1
     }
   }, [version, ...deps])
 
