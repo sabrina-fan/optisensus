@@ -18,6 +18,7 @@ import { CreativeLinks, attach, Legend } from './BoardTools.tsx'
 import { BoardInspector } from './BoardInspector.tsx'
 import { Rail, Jump } from './BoardToolbar.tsx'
 import styles from './Board.module.css'
+import studio from './CanvasStudio.module.css'
 
 type Props = { cyHref: string | undefined; canvas: CanvasProject; state: CanvasWorkspaceController }
 type Gestures = ReturnType<typeof useGestures>
@@ -152,10 +153,10 @@ function Bar({ b, state, canvas, cyHref }: { b: Board } & Props) {
   const { links, assistant, tools, trigger, show, open, dismiss } = usePanels()
   return (
     <>
-      <div className={styles.bar}>
+      <div className={styles.bar + ' ' + studio.toolbar}>
         <ShowLayers />
         <Jump name="画布库" dirty={state.canWrite && b.dirty} />
-        <strong>{canvas.name}</strong>
+        <strong title={canvas.name}>{canvas.name}</strong>
         <span className={styles.count}>
           {b.current.nodes.length} 节点　·　{b.current.edges.length} 连线
         </span>

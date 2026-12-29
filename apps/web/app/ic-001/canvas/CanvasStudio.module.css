@@ -326,3 +326,86 @@
 .stage [data-node]:not([data-kind='group']):is(:focus-within, :hover) {
   z-index: 1;
 }
+
+.stage .toolbar {
+  flex-wrap: nowrap;
+}
+.stage .toolbar strong {
+  min-width: 0;
+}
+@container (min-width: 700px) and (max-width: 930px) {
+  .stage .toolbar {
+    padding-inline: 8px;
+    gap: 2px;
+  }
+  .stage .toolbar :is(button, select) {
+    padding-inline: 6px;
+  }
+  .stage .toolbar > span {
+    white-space: nowrap;
+  }
+}
+.stage .destinations,
+.stage .sources {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 3px;
+  gap: 2px;
+}
+.stage .destinations a,
+.stage .sources button {
+  padding: 8px 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 38px;
+}
+.stage .sources button {
+  flex: 1 0 auto;
+}
+.stage .sources button[aria-expanded='true'] {
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  font-weight: 600;
+}
+.stage [data-node][aria-busy='true'] {
+  cursor: progress;
+}
+.rail button[data-director-entry] {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .sources button {
+    transition:
+      color var(--os-motion-fast),
+      background-color var(--os-motion-fast);
+  }
+}
+
+.stage .creative {
+  width: min(540px, calc(100% - 24px));
+  overscroll-behavior: contain;
+}
+.stage .creative:is([data-side='left'], [data-side='right']) {
+  width: min(540px, var(--free-width));
+}
+.stage .creative[data-side='left'] {
+  right: auto;
+  left: 12px;
+}
+.stage .creative:is([data-side='above'], [data-side='below']) {
+  max-height: clamp(200px, var(--free-height), 60%);
+}
+.stage .creative[data-side='below'] {
+  top: auto;
+  bottom: 36px;
+}
+.stage .creative > section strong,
+.stage .creative > section a {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
