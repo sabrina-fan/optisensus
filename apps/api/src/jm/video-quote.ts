@@ -10,7 +10,7 @@ import { requireLiveModel, loadBudgetDetail } from './budget-ops-helpers.ts'
 import type { JmBudgetRowView } from './budget-estimate-types.ts'
 import { computeTotals } from './budget-reconcile.ts'
 import { pricingStatusOf, taskBudgetUsed, sha256Hex, PAUSE_MESSAGES } from './budget-estimate.ts'
-import { money } from './money.ts'
+import { money, quoteAmount } from './money.ts'
 
 export function quoteDigest(signature: string, quote: ModelQuote) {
   return sha256Hex({
@@ -25,7 +25,7 @@ async function plannedInput(
   deps: JmOperationDeps,
   context: JmProjectContext,
   task: JmTaskRecord,
-  row: JmBudgetRowView,
+  row: Pick<JmBudgetRowView, 'index' | 'quote_signature'>,
 ) {
   const position = task.segments.findIndex((s, i) => (s.index ?? i + 1) === row.index)
   const model = await requireLiveModel(deps, context, task)
@@ -60,12 +60,29 @@ function decision(task: JmTaskRecord, available: number | null, amount: number |
   return null
 }
 
-function applyQuote(task: JmTaskRecord, row: JmBudgetRowView, available: number | null, quote: ModelQuote) {
-  const amount = legacyMicros(quote.estimatedCny, undefined)
-  if (!quote.priceSource && row.estimated_amount !== null && row.estimated_amount !== amount) return
-  if (amount === null && quote.priceSource !== 'unknown')
-    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '未取得可信价格')
-  setQuote(task, row, available, quote, amount)
+export const quoteConflict = '平台报价与分段估价不一致，请重新核价'
+
+export function conflictsWithLocalPrice(quote: ModelQuote, rate: number | null, duration: number) {
+  return (
+    !quote.priceSource &&
+    rate !== null &&
+    quoteAmount(rate, duration) !== legacyMicros(quote.estimatedCny, undefined)
+  )
+}
+
+export async function plannedQuote(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  row: Pick<JmBudgetRowView, 'index' | 'quote_signature'>,
+) {
+  if (task.feeCurrency !== 'CNY' || !task.libraryId || !task.modelProfileKey || !deps.models.quoteCost)
+    return null
+  const input = await plannedInput(deps, context, task, row).catch((e: unknown) => {
+    if (e instanceof JmError) return null
+    throw e
+  })
+  return input ? deps.models.quoteCost(callerOf(context), input, deps.traceId) : null
 }
 
 export async function verifyVideoQuote(
@@ -95,23 +112,20 @@ export async function videoBudget(
   index?: number,
 ) {
   const view = await loadBudgetDetail(deps, context, task)
-  if (task.feeCurrency !== 'CNY' || !task.libraryId || !task.modelProfileKey || !deps.models.quoteCost)
-    return view
   const row = quoteRow(view.rows, index)
   if (!row || ['reserved', 'review_required'].includes(row.state)) return view
-  const input = await plannedInput(deps, context, task, row).catch((e: unknown) => {
-    if (e instanceof JmError) return null
-    throw e
-  })
-  if (!input) return view
-  const quote = await deps.models.quoteCost(callerOf(context), input, deps.traceId)
-  applyQuote(task, row, view.account?.available_amount ?? null, quote)
-  return summarize(task, view, row)
+  const quote = await plannedQuote(deps, context, task, row)
+  if (!quote) return view
+  const conflict = conflictsWithLocalPrice(quote, row.rate_per_second, row.duration)
+  setQuote(task, row, view.account?.available_amount ?? null, quote, conflict)
+  return summarize(task, view, row, conflict)
 }
+
 function summarize(
   task: JmTaskRecord,
   view: Awaited<ReturnType<typeof loadBudgetDetail>>,
   row: JmBudgetRowView,
+  conflict: boolean,
 ) {
   const account = view.account ? { availableAmount: view.account.available_amount } : null
   const totals = computeTotals(view.rows, view.reconciliation, task.budget, account, taskBudgetUsed(task))
@@ -129,7 +143,7 @@ function summarize(
     account_shortfall_cny: money(totals.accountShortfall),
     paused: !!row.pause_reason,
     pause_reason: row.pause_reason,
-    pause_message: row.pause_reason ? PAUSE_MESSAGES[row.pause_reason] : null,
+    pause_message: conflict ? quoteConflict : row.pause_reason ? PAUSE_MESSAGES[row.pause_reason] : null,
   })
   return view
 }
@@ -144,14 +158,33 @@ function setQuote(
   row: JmBudgetRowView,
   available: number | null,
   quote: ModelQuote,
-  amount: number | null,
+  conflict: boolean,
 ) {
-  const reason = decision(task, available, amount)
-  const pending = row.state !== 'settled' && row.state !== 'imported'
+  const amount = conflict ? null : legacyMicros(quote.estimatedCny, undefined)
+  if (!conflict && amount === null && quote.priceSource !== 'unknown')
+    throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '未取得可信价格')
+  const reason = conflict ? 'PRICING_RULE_MISSING' : decision(task, available, amount)
+  setEstimate(row, amount, reason)
+  if (conflict) {
+    row.basis = quoteConflict
+    return
+  }
   Object.assign(row, {
     price_source: quote.priceSource ?? 'provider',
     price_version: quote.priceVersion,
     video_signature: quoteDigest(row.quote_signature, quote),
+    basis:
+      amount === null
+        ? '费用未知，可能超出预算，按原单核对实扣'
+        : quote.priceSource === 'admin'
+          ? '管理员估价，按实际账单结算'
+          : '渠道报价，按实际账单结算',
+  })
+}
+
+function setEstimate(row: JmBudgetRowView, amount: number | null, reason: JmBudgetRowView['pause_reason']) {
+  const pending = row.state !== 'settled' && row.state !== 'imported'
+  Object.assign(row, {
     estimated_amount: amount,
     estimated_amount_cny: money(amount),
     pricing_status: amount === null ? 'unverified' : 'configured',
@@ -159,11 +192,5 @@ function setQuote(
     can_reserve: !reason,
     remaining_estimate_amount: pending ? amount : 0,
     remaining_estimate_amount_cny: money(pending ? amount : 0),
-    basis:
-      amount === null
-        ? '费用未知，可能超出预算，按原单核对实扣'
-        : quote.priceSource === 'admin'
-          ? '管理员估价，按实际账单结算'
-          : '渠道报价，按实际账单结算',
   })
 }
