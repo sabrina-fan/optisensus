@@ -14,16 +14,16 @@ export function RunHistory({
   onSelect: (runId: string) => void
 }) {
   return (
-    <section className={styles.panel} data-testid="workflow-run-history">
+    <section id="workflow-history" tabIndex={-1} className={styles.panel} data-testid="workflow-run-history">
       <div className={styles.panelHead}>
         <div>
           <h2>运行历史</h2>
-          <p className={styles.panelNote}>每次运行固定创建时的定义版本快照，可按运行回看步骤与尝试记录。</p>
+          <p className={styles.panelNote}>选择记录，查看当时的版本和每次尝试。</p>
         </div>
         <span className={styles.kindBadge}>{runs.length} 条</span>
       </div>
       {runs.length === 0 ? (
-        <p className={styles.panelNote} data-testid="workflow-run-empty">
+        <p className={styles.panelNote} data-testid="workflow-history-empty">
           暂无运行历史
         </p>
       ) : (
@@ -43,6 +43,7 @@ export function RunHistory({
               >
                 <span className={styles.historyName}>
                   {run.name} · v{run.workflowVersion}
+                  <small>#{run.runId.slice(-8)}</small>
                 </span>
                 <span className={styles.historyMeta}>
                   <span className={styles.historyStatus} data-status={run.status}>

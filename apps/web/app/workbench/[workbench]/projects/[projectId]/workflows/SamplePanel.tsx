@@ -54,7 +54,7 @@ function SampleActions({
 }) {
   const locked = !canWrite || busy !== null
   return (
-    <div className={styles.toolbar}>
+    <div className={styles.sampleActions}>
       <ActionButton
         label="新建样例并运行"
         testId="workflow-start-run"
@@ -62,23 +62,45 @@ function SampleActions({
         disabled={locked}
         onClick={onStart}
       />
-      <ActionButton
-        label="验证循环定义被拒绝"
-        testId="workflow-demo-cycle"
-        variant="secondary"
-        busy={busy === 'cycle'}
-        disabled={locked}
-        onClick={onCycleCheck}
-      />
-      <ActionButton
-        label="验证缺少输入被拒绝"
-        testId="workflow-demo-missing"
-        variant="secondary"
-        busy={busy === 'missing'}
-        disabled={locked}
-        onClick={onMissingCheck}
-      />
+      <details open className={styles.advanced}>
+        <summary>高级验证</summary>
+        <div>
+          <ActionButton
+            label="验证循环依赖"
+            testId="workflow-demo-cycle"
+            variant="ghost"
+            busy={busy === 'cycle'}
+            disabled={locked}
+            onClick={onCycleCheck}
+          />
+          <ActionButton
+            label="验证缺少输入"
+            testId="workflow-demo-missing"
+            variant="ghost"
+            busy={busy === 'missing'}
+            disabled={locked}
+            onClick={onMissingCheck}
+          />
+        </div>
+      </details>
     </div>
+  )
+}
+
+function SampleAccess({ canWrite, canCreate }: { canWrite: boolean; canCreate: boolean }) {
+  return (
+    <>
+      {canWrite && !canCreate && (
+        <p>
+          请从<a href="#workflow-published">已发布工作流</a>选择版本运行。样例由管理员维护。
+        </p>
+      )}
+      {!canWrite ? (
+        <p className={styles.readonlyNote} data-testid="workflow-readonly-note">
+          当前为只读成员：可以查看样例与运行状态，不能创建、推进、审批或恢复运行。
+        </p>
+      ) : null}
+    </>
   )
 }
 
@@ -100,7 +122,13 @@ export function SamplePanel({
   onMissingCheck: () => void
 }) {
   return (
-    <section className={styles.panel} data-testid="workflow-sample" data-kind={sample.kind}>
+    <section
+      id="workflow-sample"
+      tabIndex={-1}
+      className={styles.panel}
+      data-testid="workflow-sample"
+      data-kind={sample.kind}
+    >
       <div className={styles.panelHead}>
         <div>
           <p className={styles.eyebrow}>{sample.label} · 样例编排</p>
@@ -108,15 +136,22 @@ export function SamplePanel({
           <p className={styles.panelNote}>{sample.description}</p>
         </div>
         <span className={styles.kindBadge} data-testid="workflow-sample-kind">
-          {sample.kind}
+          {sample.definition.steps.length} 步
         </span>
       </div>
       <div className={styles.sampleMeta} data-testid="workflow-sample-meta">
-        <span>输入：{inputSummary(sample)}</span>
-        <span>步骤：{sample.definition.steps.length}</span>
-        <span>运行固定当前定义版本快照</span>
+        <span>
+          输入 ·{' '}
+          {sample.definition.inputs
+            .map((input) => (input.type === 'media-source' ? '媒体版本' : '文本'))
+            .join('、') || '无'}
+        </span>
       </div>
-      <DefinitionSteps steps={sample.definition.steps} />
+      <details className={styles.definition}>
+        <summary>编排与依赖</summary>
+        <p className={styles.panelNote}>输入字段 · {inputSummary(sample) || '无'}</p>
+        <DefinitionSteps steps={sample.definition.steps} />
+      </details>
       <SampleActions
         canWrite={canWrite && canCreate}
         busy={busy}
@@ -124,12 +159,7 @@ export function SamplePanel({
         onCycleCheck={onCycleCheck}
         onMissingCheck={onMissingCheck}
       />
-      {canWrite && !canCreate && <p>请选择上方已发布的版本运行。样例定义由管理员维护。</p>}
-      {!canWrite ? (
-        <p className={styles.readonlyNote} data-testid="workflow-readonly-note">
-          当前为只读成员：可以查看样例与运行状态，不能创建、推进、审批或恢复运行。
-        </p>
-      ) : null}
+      <SampleAccess canWrite={canWrite} canCreate={canCreate} />
     </section>
   )
 }

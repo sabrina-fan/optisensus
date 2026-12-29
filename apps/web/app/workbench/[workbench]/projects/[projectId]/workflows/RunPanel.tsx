@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { ActionButton } from '@optisensus/ui'
 import type { WorkflowRun, WorkflowStep } from '../../../../../../lib/workflow-types.ts'
 import styles from './workflows.module.css'
@@ -17,14 +18,18 @@ function recoveryHint(steps: WorkflowStep[]) {
   if (codes.has('PRICING_RULE_MISSING')) return '请先由工作台管理员配置任务定价，再点击「仅恢复未完成步骤」。'
   if (codes.has('BUDGET_EXCEEDED'))
     return '请由工作台管理员核对可用额度。预算充足后，点击「仅恢复未完成步骤」。'
-  return '已完成步骤保持结果不动；点击「仅恢复未完成步骤」只重试失败步骤及其未完成下游。'
+  if (codes.has('WORKFLOW_CONFIRM_REJECTED'))
+    return '恢复后将重新等待审批。已完成的步骤会保留，下游任务暂不执行。'
+  return '请先核对失败原因。恢复时只重试失败步骤及尚未完成的下游步骤。'
 }
 
 function RunBanners({ run }: { run: WorkflowRun }) {
   if (run.status === 'failed') {
     return (
       <div className={styles.failureBanner} data-testid="workflow-failure-banner" role="status">
-        <strong>运行已失败</strong>
+        <strong>
+          下一步 · 检查「{run.steps.find((step) => step.status === 'failed')?.title ?? '失败步骤'}」
+        </strong>
         <span>{recoveryHint(run.steps)}</span>
       </div>
     )
@@ -34,7 +39,7 @@ function RunBanners({ run }: { run: WorkflowRun }) {
       <div className={styles.successBanner} data-testid="workflow-success-banner" role="status">
         <strong>运行已完成</strong>
         <span>
-          全部 {run.progress.total} 个步骤成功，{timeText(run.completedAt)} 收口。
+          全部 {run.progress.total} 个步骤成功，完成于 {timeText(run.completedAt)}。
         </span>
       </div>
     )
@@ -42,15 +47,17 @@ function RunBanners({ run }: { run: WorkflowRun }) {
   if (run.status === 'waiting_confirmation') {
     return (
       <div className={styles.gateBanner} data-testid="workflow-gate-banner" role="status">
-        <strong>等待人工确认</strong>
-        <span>批准后才会继续下游步骤；退回会让运行失败，恢复后回到该确认门重新等待审批。</span>
+        <strong>
+          下一步 · {run.steps.find((step) => step.status === 'waiting_confirmation')?.title ?? '等待人工确认'}
+        </strong>
+        <span>批准后继续执行。退回将停止本次运行，恢复后可重新审批。</span>
       </div>
     )
   }
   return (
     <div className={styles.waitingBanner} data-testid="workflow-waiting-banner" role="status">
-      <strong>等待服务端任务</strong>
-      <span>步骤已通过任务调度提交，完成任务后点击「刷新推进」结算并触发下游。</span>
+      <strong>下一步 · 等待任务完成</strong>
+      <span>任务完成后，点击「刷新推进」查看结果并启动下一步。</span>
     </div>
   )
 }
@@ -58,11 +65,18 @@ function RunBanners({ run }: { run: WorkflowRun }) {
 function RunProgress({ run }: { run: WorkflowRun }) {
   return (
     <div className={styles.progress} data-testid="workflow-progress">
-      {progressItems(run.progress).map((item) => (
-        <span key={item.key} className={styles.progressChip} data-kind={item.key}>
-          {item.label} <strong>{item.value}</strong>
-        </span>
-      ))}
+      <progress aria-label="已完成步骤" max={run.progress.total} value={run.progress.succeeded} />
+      {progressItems(run.progress)
+        .filter((item) => item.value > 0 || item.key === 'succeeded')
+        .map((item) => (
+          <span key={item.key} className={styles.progressChip} data-kind={item.key}>
+            {item.label}{' '}
+            <strong>
+              {item.value}
+              {item.key === 'succeeded' ? ` / ${run.progress.total}` : ''}
+            </strong>
+          </span>
+        ))}
     </div>
   )
 }
@@ -81,8 +95,17 @@ function RunToolbar({
   onResume: () => void
 }) {
   const locked = !canWrite || busy !== null
+  const gate = run.steps.find((step) => step.status === 'waiting_confirmation')
   return (
     <div className={styles.toolbar}>
+      {gate && (
+        <a
+          className="os-button os-button--secondary"
+          href={'#workflow-step-' + encodeURIComponent(gate.stepId)}
+        >
+          查看待确认步骤
+        </a>
+      )}
       <ActionButton
         label="刷新推进"
         testId="workflow-refresh-run"
@@ -111,10 +134,18 @@ function RunHeader({ run }: { run: WorkflowRun }) {
       <div>
         <p className={styles.eyebrow}>当前运行 · 定义 v{run.workflowVersion}</p>
         <h2>{run.name}</h2>
-        <p className={styles.runIdLine}>
-          <code>{run.runId}</code>
+        <div className={styles.runIdLine}>
           <span>创建于 {timeText(run.createdAt)}</span>
-        </p>
+          <details key={run.runId}>
+            <summary>运行编号 · #{run.runId.slice(-8)}</summary>
+            <input
+              aria-label="完整运行编号"
+              readOnly
+              value={run.runId}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          </details>
+        </div>
       </div>
       <span
         className={`${styles.statusPill} ${styles[`status_${run.status}`]}`}
@@ -138,12 +169,14 @@ function RunSteps({
   busy: string | null
   onDecide: (step: WorkflowStep, decision: 'approve' | 'reject') => void
 }) {
+  const names = new Map(steps.map((step) => [step.stepId, step.title]))
   return (
     <ol className={styles.steps} data-testid="workflow-steps">
       {steps.map((step) => (
         <StepCard
           key={step.stepId}
           step={step}
+          dependencies={step.dependsOn.map((id) => names.get(id) ?? id).join('、')}
           canWrite={canWrite}
           busy={busy}
           onDecide={(decision) => {
@@ -155,7 +188,24 @@ function RunSteps({
   )
 }
 
+function EmptyRun({ canCreate, canWrite }: { canCreate: boolean; canWrite: boolean }) {
+  return (
+    <section id="workflow-current" tabIndex={-1} className={styles.panel} data-testid="workflow-run-empty">
+      <h2>当前运行</h2>
+      <p className={styles.panelNote}>
+        还没有运行记录。
+        {!canWrite
+          ? '工作流启动后，可在这里查看进度。'
+          : canCreate
+            ? '选择「新建样例并运行」开始第一步。'
+            : '选择已发布的工作流，填写本次运行参数。'}
+      </p>
+    </section>
+  )
+}
+
 export function RunPanel({
+  canCreate,
   run,
   canWrite,
   busy,
@@ -163,6 +213,7 @@ export function RunPanel({
   onResume,
   onDecide,
 }: {
+  canCreate: boolean
   run: WorkflowRun | null
   canWrite: boolean
   busy: string | null
@@ -170,19 +221,23 @@ export function RunPanel({
   onResume: () => void
   onDecide: (step: WorkflowStep, decision: 'approve' | 'reject') => void
 }) {
-  if (!run) {
-    return (
-      <section className={styles.panel} data-testid="workflow-run-empty">
-        <h2>当前运行</h2>
-        <p className={styles.panelNote}>
-          还没有运行记录。点击「新建样例并运行」创建定义快照并启动第一个步骤。
-        </p>
-      </section>
-    )
-  }
+  const panel = useRef<HTMLElement>(null)
+  const previous = useRef(run)
+  useEffect(() => {
+    if (run && previous.current !== run) {
+      panel.current?.focus({ preventScroll: true })
+      panel.current?.scrollIntoView({ block: 'start' })
+    }
+    previous.current = run
+  }, [run])
+  if (!run) return <EmptyRun canCreate={canCreate} canWrite={canWrite} />
   return (
     <section
       className={styles.panel}
+      id="workflow-current"
+      ref={panel}
+      tabIndex={-1}
+      aria-label="当前运行"
       data-testid="workflow-run"
       data-run-id={run.runId}
       data-workflow-id={run.workflowId}
@@ -192,7 +247,7 @@ export function RunPanel({
       <RunBanners run={run} />
       <RunProgress run={run} />
       <RunToolbar run={run} canWrite={canWrite} busy={busy} onRefresh={onRefresh} onResume={onResume} />
-      <RunSteps steps={run.steps} canWrite={canWrite} busy={busy} onDecide={onDecide} />
+      <RunSteps key={run.runId} steps={run.steps} canWrite={canWrite} busy={busy} onDecide={onDecide} />
     </section>
   )
 }

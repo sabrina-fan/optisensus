@@ -9,6 +9,7 @@ import { workflowBasePath } from '../../../../../../lib/workflow-client.ts'
 import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/workbench-access.ts'
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
+import styles from './workflows.module.css'
 import { WorkflowWorkspace } from './WorkflowWorkspace.tsx'
 
 export const metadata: Metadata = {
@@ -66,13 +67,15 @@ async function resolveWorkflowsPage(
 }
 
 export default async function WorkflowsPage({ params, searchParams }: PageProps) {
-  const loaded = await resolveWorkflowsPage(await params, await searchParams)
+  const query = await searchParams
+  const loaded = await resolveWorkflowsPage(await params, query)
   if (loaded.kind === 'redirect') {
     redirect(loaded.to)
     return null
   }
   if (loaded.kind === 'denied') return <WorkflowsDenied />
-  if (loaded.kind === 'unavailable') return <WorkflowsUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return <WorkflowsUnavailable message={loaded.message} workspaceId={queryString(query.workspaceId)} />
   return <WorkflowsPageView detail={loaded.detail} project={loaded.project} navigation={loaded.navigation} />
 }
 
@@ -93,7 +96,21 @@ function WorkflowsDenied() {
   )
 }
 
-function WorkflowsUnavailable({ message }: { message: string }) {
+function recoveryActions(workspaceId: string | undefined) {
+  const retry = workspaceId ? '?workspaceId=' + encodeURIComponent(workspaceId) : '?'
+  return [
+    { label: '重新加载工作流', href: retry, tone: 'primary' as const },
+    { label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' },
+  ]
+}
+
+function WorkflowsUnavailable({
+  message,
+  workspaceId,
+}: {
+  message: string
+  workspaceId: string | undefined
+}) {
   return (
     <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="workflows-unavailable-shell">
       <div className="state-page">
@@ -103,7 +120,7 @@ function WorkflowsUnavailable({ message }: { message: string }) {
           eyebrow="创作工作流"
           title="创作工作流暂不可用"
           description={message}
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
+          actions={recoveryActions(workspaceId)}
         />
       </div>
     </AppShell>
@@ -118,7 +135,7 @@ function WorkflowsPageMeta({
   project: { id: string; name: string; canWrite: boolean }
 }) {
   return (
-    <dl className="meta">
+    <dl className={styles.context}>
       <div>
         <dt>工作空间</dt>
         <dd data-testid="workflows-workspace-name">{detail.workspace.name}</dd>
@@ -153,21 +170,17 @@ function WorkflowsPageView({
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
       <section
-        className="os-card workbench-card detail-card"
+        className={styles.workspace}
         data-testid="workflows-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-workbench={detail.workbench}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
+        <div className={styles.head}>
           <div>
-            <p className="eyebrow">{detail.workbench.toUpperCase()} · 创作工作流</p>
+            <p className="eyebrow">{detail.label}</p>
             <h1>创作工作流</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：用节点、审批与分段样例按依赖推进业务流程；等待、完成与失败后仅恢复未完成步骤。
-            </p>
           </div>
           <a
             className="os-button os-button--ghost back-link"
@@ -178,12 +191,7 @@ function WorkflowsPageView({
           </a>
         </div>
         <WorkflowsPageMeta detail={detail} project={project} />
-        <WorkflowWorkspace
-          key={base}
-          base={base}
-          canWrite={project.canWrite}
-          configure={detail.canConfigure}
-        />
+        <WorkflowWorkspace base={base} canWrite={project.canWrite} configure={detail.canConfigure} />
       </section>
     </WorkbenchShell>
   )
