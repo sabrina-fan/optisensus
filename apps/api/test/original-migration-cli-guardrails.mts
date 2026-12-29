@@ -112,6 +112,15 @@ test('CLI plan/report 不连接业务库且敏感值零输出', async () => {
   }
 })
 
+function assertDatabaseRejected(result: ReturnType<typeof runCli>, expected: string, secret: string) {
+  assert.equal(result.status, 1)
+  assert.equal((result.stderr ?? '').trim(), expected)
+  assert.equal((result.stdout ?? '').trim(), '')
+  const output = (result.stdout ?? '') + (result.stderr ?? '')
+  assert.ok(!output.includes(secret))
+  assert.ok(!output.includes('postgresql://'))
+}
+
 test('CLI 拒绝非本机、非测试库、跨库、角色错误与缺环境且不泄漏密码', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'optisensus-cli-db-guard-'))
   try {
@@ -155,11 +164,7 @@ test('CLI 拒绝非本机、非测试库、跨库、角色错误与缺环境且�
     ]
     for (const [, urls, expected] of cases) {
       const result = runCli(cliArgs('apply', source, cache, scope), cleanEnv(urls))
-      assert.equal(result.status, 1)
-      assert.equal((result.stderr ?? '').trim(), expected)
-      assert.equal((result.stdout ?? '').trim(), '')
-      assert.ok(!`${result.stdout ?? ''}${result.stderr ?? ''}`.includes(secret))
-      assert.ok(!`${result.stdout ?? ''}${result.stderr ?? ''}`.includes('postgresql://'))
+      assertDatabaseRejected(result, expected, secret)
     }
     const missing = { ...base }
     delete missing.OPTISENSUS_BOOKS_DATABASE_URL
@@ -239,6 +244,15 @@ test('CLI 拒绝输出、缓存与源交叉、符号链接和硬链接回源', a
   }
 })
 
+function authorizedScope(space: Awaited<ReturnType<typeof provisionTestSpace>>) {
+  const workspaceId = String(space.batch.business.workspace.id)
+  const userId = String(space.batch.business.membership.userId)
+  const entitlement = space.batch.business.entitlements.find((row) => row.workbench === 'ic')
+  assert.ok(entitlement)
+  const ownerNamespace = String(entitlement.ownerNamespace)
+  return { workspaceId, ownerNamespace, userId }
+}
+
 test('CLI 仅接受带测试标记的本机测试库和真实可授权 scope', { timeout: 180_000 }, async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'optisensus-cli-db-real-'))
   const container = await startTestPostgres()
@@ -253,13 +267,8 @@ test('CLI 仅接受带测试标记的本机测试库和真实可授权 scope', {
       passwords,
       batch: syntheticBatch('origdatamigrationcli'),
     })
-    const workspaceId = String(space.batch.business.workspace.id)
-    const userId = String(space.batch.business.membership.userId)
-    const entitlement = space.batch.business.entitlements.find((row) => row.workbench === 'ic')
-    assert.ok(entitlement)
-    const ownerNamespace = String(entitlement.ownerNamespace)
     const env = cleanEnv(space.runtimeEnv)
-    const validScope = { workspaceId, ownerNamespace, userId }
+    const validScope = authorizedScope(space)
 
     const wrongWorkspace = runCli(
       cliArgs('apply', source, cache, { ...validScope, workspaceId: 'workspace-missing' }),

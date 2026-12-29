@@ -6,7 +6,21 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import type { AdapterContext, AdapterResult } from '../src/original-migration/adapter-types.ts'
-import type { MigrationDeps, MigrationRequest } from '../src/original-migration/index.ts'
+import type { MigrationDeps } from '../src/original-migration/index.ts'
+import {
+  mappedResult,
+  requestOf,
+  planUnitBatch,
+  unitMapping,
+  writeCredentialSources,
+} from './support/original-migration-unit-fixtures.mts'
+import {
+  applyHeldTargets,
+  assertRetainedHolds,
+  rollbackSource,
+  editableCanvas,
+  removableCanvas,
+} from './support/original-migration-rollback.mts'
 import { buildZip, symlinkEntry } from './support/imports-zip-builder.mts'
 
 const { ArtifactStore, LocalObjectStorePlatform, MigrationLedger, catalogSources, runOriginalMigration } =
@@ -34,66 +48,6 @@ function zipErrorCode(bytes: Buffer): string | null {
 
 async function temporaryDirectory(): Promise<string> {
   return mkdtemp(join(tmpdir(), 'optisensus-original-migration-'))
-}
-
-function requestOf(source: string, cache: string): MigrationRequest {
-  return {
-    sources: [source],
-    scope: {
-      workspaceId: 'ws-original-unit',
-      ownerNamespace: 'ns-original-unit',
-      userId: 'user-original-unit',
-    },
-    paths: {
-      ledgerFile: join(cache, 'migration-ledger.sqlite'),
-      artifactsDir: join(cache, 'artifacts'),
-      objectStoreDir: join(cache, 'object-store'),
-    },
-  }
-}
-
-function mappedResult(
-  context: AdapterContext,
-  options: {
-    status: 'created' | 'reused'
-    targetKind?: string
-    targetId?: string
-    targets?: AdapterResult['targets']
-  },
-): AdapterResult {
-  const file = context.unit.manifest ?? context.unit.files[0]!
-  const targetKind = options.targetKind ?? 'jm_task'
-  const targetId = options.targetId ?? 'jmt_unit_test'
-  const targets = options.targets ?? [
-    {
-      kind: targetKind,
-      id: targetId,
-      status: options.status,
-      rollback: targetKind === 'canvas_project' ? ('removed' as const) : ('retained' as const),
-    },
-  ]
-  return {
-    status: 'mapped',
-    metrics: { files: context.unit.files.length },
-    targets,
-    mappings: targets.map((target) => ({
-      sourceKey: file.sourceKey,
-      targetKind: target.kind,
-      targetId: target.id,
-      status: options.status,
-      reasonCodes: ['UNIT_TEST_MAPPED'],
-    })),
-    fileOutcomes: context.unit.files.map((entry) => ({
-      sourceKey: entry.sourceKey,
-      disposition: entry.sourceKey === file.sourceKey ? ('mapped' as const) : ('raw_preserved' as const),
-      reasonCodes: ['UNIT_TEST_PRESERVED'],
-      ...(entry.sourceKey === file.sourceKey ? { targetKind, targetId } : {}),
-    })),
-    missingReferenceDigests: [],
-    unmappedFields: [],
-    reasonCodes: ['UNIT_TEST_MAPPED'],
-    originalPreserved: true,
-  }
 }
 
 test('ZIP 读取拒绝穿越、符号链接、重复成员、加密与 CRC 损坏', () => {
@@ -124,27 +78,7 @@ test('目录编目按文件标记凭据，敏感值不进入报告且凭据单�
   try {
     const source = join(rootDir, 'source')
     const cache = join(rootDir, 'cache')
-    await mkdir(join(source, 'task'), { recursive: true })
-    await writeFile(
-      join(source, 'task/task.json'),
-      JSON.stringify({
-        id: 'task-safe',
-        name: 'synthetic',
-        segments: [],
-        output: '',
-      }),
-    )
-    await writeFile(join(source, 'task/media.mp4'), 'safe-media')
-    await writeFile(join(source, 'task/cookies.txt'), 'token = UNIT_SECRET_VALUE')
-    await writeFile(
-      join(source, 'secret.zip'),
-      buildZip([
-        {
-          name: 'projects.json',
-          data: JSON.stringify({ app: 'infinite-canvas', version: 3, apiKey: 'ZIP_SECRET_VALUE' }),
-        },
-      ]),
-    )
+    await writeCredentialSources(source)
 
     const catalog = await catalogSources([source])
     const byName = new Map(catalog.files.map((file) => [file.name, file]))
@@ -265,64 +199,19 @@ test('迁移账本租约隔离、映射所有权保持与审计追加', async ()
   const rootDir = await temporaryDirectory()
   const ledger = new MigrationLedger(join(rootDir, 'ledger.sqlite'))
   try {
-    const batch = ledger.createBatch({
-      id: 'batch-unit',
-      sourceDigest: 'a'.repeat(64),
-      workspaceId: 'ws-unit',
-      ownerNamespace: 'ns-unit',
-      userId: 'user-unit',
-      scopeFingerprint: 'scope-unit',
-    })
-    ledger.replacePlan({
-      batchId: batch.id,
-      files: [
-        {
-          sourceKey: 'src_unit',
-          kind: 'jm-task',
-          digest: 'b'.repeat(64),
-          bytes: 1,
-          extension: 'json',
-          disposition: 'raw_preserved',
-          reasonCodes: ['ORIGINAL_PRESERVED'],
-          artifactKind: 'raw',
-        },
-      ],
-      artifacts: [],
-    })
-    const firstLease = ledger.claimLease({
-      batchId: batch.id,
-      itemKey: 'unit',
-      owner: 'worker-a',
-      ttlMs: 60_000,
-    })
+    const batch = planUnitBatch(ledger)
+    const claim = (owner: string) =>
+      ledger.claimLease({ batchId: batch.id, itemKey: 'unit', owner, ttlMs: 60_000 })
+    const firstLease = claim('worker-a')
     assert.ok(firstLease)
-    assert.equal(
-      ledger.claimLease({ batchId: batch.id, itemKey: 'unit', owner: 'worker-b', ttlMs: 60_000 }),
-      null,
-    )
-    const renewed = ledger.claimLease({
-      batchId: batch.id,
-      itemKey: 'unit',
-      owner: 'worker-a',
-      ttlMs: 60_000,
-    })
+    assert.equal(claim('worker-b'), null)
+    const renewed = claim('worker-a')
     assert.ok(renewed)
     ledger.releaseLease(batch.id, 'unit', firstLease)
-    assert.equal(
-      ledger.claimLease({ batchId: batch.id, itemKey: 'unit', owner: 'worker-b', ttlMs: 60_000 }),
-      null,
-    )
+    assert.equal(claim('worker-b'), null)
     ledger.releaseLease(batch.id, 'unit', renewed)
 
-    const mapping = {
-      sourceKey: 'src_unit',
-      sourceKind: 'jm-task' as const,
-      sourceDigest: 'b'.repeat(64),
-      targetKind: 'jm_task',
-      targetId: 'jmt_unit',
-      status: 'created' as const,
-      reasonCodes: ['UNIT_TEST_MAPPED'],
-    }
+    const mapping = unitMapping()
     ledger.recordMapping({ batchId: batch.id, mapping })
     ledger.recordMapping({ batchId: batch.id, mapping: { ...mapping, status: 'reused' } })
     assert.equal(ledger.listMappings(batch.id)[0]?.status, 'created')
@@ -400,119 +289,26 @@ test('失败保留原件，修复后重试可收敛且重复执行不重复写�
 test('回滚按创建证据撤回未改目标、保留已改或不可撤回目标且不释放保留 hold', async () => {
   const rootDir = await temporaryDirectory()
   try {
-    const source = join(rootDir, 'source')
-    const cache = join(rootDir, 'cache')
-    await mkdir(source, { recursive: true })
-    const archive = buildZip([
-      { name: 'projects.json', data: JSON.stringify({ app: 'infinite-canvas', version: 3, projects: [] }) },
-    ])
-    await writeFile(join(source, 'archive.zip'), archive)
-
-    const platform = new LocalObjectStorePlatform(join(cache, 'object-store'))
-    const caller = { ownerNamespace: 'ns-original-unit', actorId: 'user-original-unit' }
-    const upload = await platform.createUpload(caller, {
-      fileName: 'held.mp4',
-      contentType: 'video/mp4',
-      byteSize: 4,
-    })
-    await platform.uploadPart(`${upload.uploadGrant!.url}?partNumber=1`, Buffer.from('held'), 'video/mp4')
-    const completed = await platform.completeUpload(caller, upload.uploadId, {
-      sha256: sha256('held'),
-      byteSize: 4,
-    })
-    const deleted: string[] = []
-    const states = new Map(
-      ['prj_unit_removed', 'prj_unit_modified'].map((id) => [
-        id,
-        {
-          id,
-          name: 'migrated-canvas',
-          version: 1,
-          status: 'active' as const,
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-01T00:00:00.000Z',
-          deletedAt: null,
-          document: {},
-        },
-      ]),
-    )
-    const deps = {
-      platform,
-      canvas: {
-        open: async ({ projectId }: { projectId: string }) => {
-          const state = states.get(projectId)
-          if (state === undefined) throw new Error('CANVAS_NOT_FOUND')
-          return state
-        },
-        softDelete: async ({
-          projectId,
-          expectedVersion,
-        }: {
-          projectId: string
-          expectedVersion: number
-        }) => {
-          const state = states.get(projectId)
-          if (state === undefined || state.version !== expectedVersion)
-            throw new Error('CANVAS_VERSION_CONFLICT')
-          deleted.push(projectId)
-          states.delete(projectId)
-          return { version: 2 }
-        },
-      },
-    } as unknown as MigrationDeps
+    const { source, cache, archive, platform, request } = await rollbackSource(rootDir)
     try {
-      const applied = await runOriginalMigration('apply', requestOf(source, cache), deps, {
-        adapters: {
-          'ic-zip': async (context) => {
-            await context.deps.platform.acquireHold(
-              caller,
-              completed.version.versionId,
-              'unit-rollback-holder',
-            )
-            return mappedResult(context, {
-              status: 'created',
-              targets: [
-                {
-                  kind: 'canvas_project',
-                  id: 'prj_unit_removed',
-                  status: 'created',
-                  rollback: 'removed',
-                },
-                {
-                  kind: 'canvas_project',
-                  id: 'prj_unit_modified',
-                  status: 'created',
-                  rollback: 'removed',
-                },
-                {
-                  kind: 'jm_task',
-                  id: 'jmt_unit_retained',
-                  status: 'created',
-                  rollback: 'retained',
-                },
-              ],
-            })
-          },
-        },
+      const { deps, states, deleted } = editableCanvas(platform)
+      const applied = await applyHeldTargets(platform, request, deps, {
+        fileName: 'held.mp4',
+        holder: 'unit-rollback-holder',
+        canvasIds: ['prj_unit_removed', 'prj_unit_modified'],
       })
       assert.equal(platform.batchHoldCount(applied.batchId), 1)
       const modified = states.get('prj_unit_modified')!
       modified.name = 'user-progress-after-migration'
       modified.version = 2
       modified.updatedAt = '2026-01-02T00:00:00.000Z'
-      const rolledBack = await runOriginalMigration('rollback', requestOf(source, cache), deps)
+      const rolledBack = await runOriginalMigration('rollback', request, deps)
       assert.deepEqual(deleted, ['prj_unit_removed'])
-      assert.equal(rolledBack.rollback?.removed, 1)
-      assert.equal(rolledBack.rollback?.retained, 2)
-      assert.equal(rolledBack.rollback?.releasedObjects, 0)
-      assert.equal(rolledBack.rollback?.retainedHolds, 1)
-      assert.equal(rolledBack.rollback?.targets.find((item) => item.kind === 'jm_task')?.status, 'retained')
+      assertRetainedHolds(rolledBack, platform, applied.batchId, 2)
       assert.equal(
         rolledBack.rollback?.targets.find((item) => item.id === 'prj_unit_modified')?.reasonCodes[0],
         'TARGET_MODIFIED_AFTER_MIGRATION',
       )
-      assert.equal(platform.holdCount(), 1)
-      assert.equal(platform.batchHoldCount(applied.batchId), 1)
       assert.equal(
         rolledBack.checks.find((check) => check.id === 'rollback_targets_retained')?.status,
         'passed',
@@ -521,7 +317,7 @@ test('回滚按创建证据撤回未改目标、保留已改或不可撤回目�
         rolledBack.checks.find((check) => check.id === 'rollback_objects_released')?.status,
         'skipped',
       )
-      const repeated = await runOriginalMigration('rollback', requestOf(source, cache), deps)
+      const repeated = await runOriginalMigration('rollback', request, deps)
       assert.deepEqual(deleted, ['prj_unit_removed'])
       assert.equal(repeated.rollback?.removed, 1)
       assert.equal(repeated.rollback?.retained, 2)
@@ -545,90 +341,18 @@ test('回滚按创建证据撤回未改目标、保留已改或不可撤回目�
 test('仅存在不可撤回保留目标时也不释放批次 hold', async () => {
   const rootDir = await temporaryDirectory()
   try {
-    const source = join(rootDir, 'source')
-    const cache = join(rootDir, 'cache')
-    await mkdir(source, { recursive: true })
-    await writeFile(
-      join(source, 'archive.zip'),
-      buildZip([
-        {
-          name: 'projects.json',
-          data: JSON.stringify({ app: 'infinite-canvas', version: 3, projects: [] }),
-        },
-      ]),
-    )
-    const platform = new LocalObjectStorePlatform(join(cache, 'object-store'))
-    const caller = { ownerNamespace: 'ns-original-unit', actorId: 'user-original-unit' }
-    const upload = await platform.createUpload(caller, {
-      fileName: 'retained.mp4',
-      contentType: 'video/mp4',
-      byteSize: 4,
-    })
-    await platform.uploadPart(`${upload.uploadGrant!.url}?partNumber=1`, Buffer.from('held'), 'video/mp4')
-    const completed = await platform.completeUpload(caller, upload.uploadId, {
-      sha256: sha256('held'),
-      byteSize: 4,
-    })
-    const removed: string[] = []
-    const canvas = {
-      id: 'prj_unit_removable',
-      name: 'migrated-canvas',
-      version: 1,
-      status: 'active' as const,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      deletedAt: null,
-      document: {},
-    }
-    const deps = {
-      platform,
-      canvas: {
-        open: async () => canvas,
-        softDelete: async ({ projectId }: { projectId: string }) => {
-          removed.push(projectId)
-          return { version: 2 }
-        },
-      },
-    } as unknown as MigrationDeps
+    const { platform, request } = await rollbackSource(rootDir)
     try {
-      const applied = await runOriginalMigration('apply', requestOf(source, cache), deps, {
-        adapters: {
-          'ic-zip': async (context) => {
-            await context.deps.platform.acquireHold(
-              caller,
-              completed.version.versionId,
-              'unit-retained-holder',
-            )
-            return mappedResult(context, {
-              status: 'created',
-              targets: [
-                {
-                  kind: 'canvas_project',
-                  id: 'prj_unit_removable',
-                  status: 'created',
-                  rollback: 'removed',
-                },
-                {
-                  kind: 'jm_task',
-                  id: 'jmt_unit_retained',
-                  status: 'created',
-                  rollback: 'retained',
-                },
-              ],
-            })
-          },
-        },
+      const { deps, removed } = removableCanvas(platform)
+      const applied = await applyHeldTargets(platform, request, deps, {
+        fileName: 'retained.mp4',
+        holder: 'unit-retained-holder',
+        canvasIds: ['prj_unit_removable'],
       })
       assert.equal(platform.batchHoldCount(applied.batchId), 1)
-      const rolledBack = await runOriginalMigration('rollback', requestOf(source, cache), deps)
+      const rolledBack = await runOriginalMigration('rollback', request, deps)
       assert.deepEqual(removed, ['prj_unit_removable'])
-      assert.equal(rolledBack.rollback?.removed, 1)
-      assert.equal(rolledBack.rollback?.retained, 1)
-      assert.equal(rolledBack.rollback?.releasedObjects, 0)
-      assert.equal(rolledBack.rollback?.retainedHolds, 1)
-      assert.equal(platform.holdCount(), 1)
-      assert.equal(platform.batchHoldCount(applied.batchId), 1)
-      assert.equal(rolledBack.rollback?.targets.find((item) => item.kind === 'jm_task')?.status, 'retained')
+      assertRetainedHolds(rolledBack, platform, applied.batchId, 1)
     } finally {
       platform.close()
     }
