@@ -10,6 +10,7 @@ import { spendingItems, type BudgetView } from '../../../../../../lib/narration-
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import { formatAmount, modelStatusText } from '../../../../../../lib/narration-format.ts'
 import type { NarrationGenerationState } from './use-narration-generation.ts'
+import styles from './narration.module.css'
 
 type Pricing = { budget: BudgetView | null; reason: string | null }
 const PricingContext = createContext<Pricing>({ budget: null, reason: '等待核对授权' })
@@ -76,13 +77,37 @@ function priceIssue(budget: BudgetView | null, generation: NarrationGenerationSt
   return null
 }
 
+function splitCostItem(item: string) {
+  const match = item.match(/^(.*?)([-+]?\d[\d,.]*(?:\s*(?:元|微元|积分))?)(.*)$/u)
+  if (!match?.[1]?.trim()) return null
+  return { label: match[1].trim(), value: `${match[2] ?? ''}${match[3] ?? ''}`.trim() }
+}
+
 function CostItems({ items }: { items: string[] }) {
-  return items.map((item, index) => (
-    <span key={index} style={{ display: 'inline-block', maxWidth: '100%' }}>
-      {item}
-      {index < items.length - 1 && ' · '}
+  return items.map((item, index) => {
+    const split = splitCostItem(item)
+    return (
+      <span key={index} className={styles.costItem}>
+        {split ? (
+          <>
+            <span className={styles.costLabel}>{split.label}</span>{' '}
+            <bdi className={styles.costValue}>{split.value}</bdi>
+          </>
+        ) : (
+          item
+        )}
+      </span>
+    )
+  })
+}
+
+function CostLibrary({ task }: { task: JmTask }) {
+  return (
+    <span className={styles.costLibrary}>
+      <span className={styles.costLabel}>人物与音色</span>{' '}
+      <bdi className={styles.costValue}>{task.libraryName ?? '未套用'}</bdi>
     </span>
-  ))
+  )
 }
 
 type SegmentPrice = {
@@ -138,14 +163,9 @@ export function CostSummary({ task }: { task: JmTask | null }) {
       ? budget.estimated_total
       : null
   return (
-    <small data-testid="jm-cost-summary">
-      <CostItems
-        items={[
-          ...spendingItems(budget),
-          quote == null ? '待核价' : '预计 ' + quote + ' 微元',
-          task.libraryName ?? '未套用人物与音色',
-        ]}
-      />
+    <small data-testid="jm-cost-summary" className={styles.costSummary}>
+      <CostItems items={[...spendingItems(budget), quote == null ? '待核价' : '预计 ' + quote + ' 微元']} />
+      <CostLibrary task={task} />
     </small>
   )
 }
@@ -158,10 +178,10 @@ function CnySummary({ task, budget }: { task: JmTask; budget: BudgetView | null 
         '任务可用 ' + yuan(budget.available_amount_cny),
       ]
     : ['待核价']
-  items.push(task.libraryName ?? '未套用人物与音色')
   return (
-    <small data-testid="jm-cost-summary">
+    <small data-testid="jm-cost-summary" className={styles.costSummary}>
       <CostItems items={items} />
+      <CostLibrary task={task} />
     </small>
   )
 }

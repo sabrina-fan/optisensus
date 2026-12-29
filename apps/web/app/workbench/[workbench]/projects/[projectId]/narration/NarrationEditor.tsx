@@ -55,8 +55,9 @@ function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: 
   const task = props.currentTask
   return (
     <section className={studio.run} data-new={!task}>
-      <div className={studio.row}>
+      <div className={studio.runHead}>
         <h2>生成费用</h2>
+        <span className={studio.runTag}>{task ? '先核价再生成' : '保存后核价'}</span>
       </div>
       <div className={studio.row}>
         <ToolButton tool={task ? 'budget' : 'settings'}>{budgetLabel(props, useJmCny())}</ToolButton>
@@ -88,6 +89,8 @@ function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: 
 
 type NarrationEditorProps = {
   modelPanel: React.ReactNode
+  projectHeader?: React.ReactNode
+  notice?: React.ReactNode
   workspaceId: string
   projectId: string
   models: readonly ModelCapability[]
@@ -241,8 +244,14 @@ function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled
   const { form, currentTask, libraries } = props
   const selectedLibrary = libraries.find((item) => item.id === form.libraryId)
   const fields = { form, disabled, onFieldChange: props.onFieldChange, kindLocked: currentTask !== null }
+  const planned = form.script === currentTask?.script && props.segmentDrafts.length > 0
   return (
-    <div className={studio.desk} data-new={!currentTask} data-empty={!currentTask && !form.script.trim()}>
+    <div
+      className={studio.desk}
+      data-new={!currentTask}
+      data-empty={!currentTask && !form.script.trim()}
+      data-planned={String(planned)}
+    >
       <div className={studio.column}>
         <ModeFields {...fields} />
         <ScriptFields {...fields} />
@@ -258,8 +267,8 @@ function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled
         onSave={props.onSaveSegments}
         speed={Number(form.speed)}
       >
-        <StudioLooks workspaceId={props.workspaceId} tour={form.kind === 'tour'} />
         <RunPanel props={props} disabled={disabled} />
+        <StudioLooks workspaceId={props.workspaceId} tour={form.kind === 'tour'} />
       </StoryboardPreview>
       <section className={studio.cast} id="jm-cast">
         <LibraryFields
@@ -333,7 +342,12 @@ export function NarrationEditor(props: NarrationEditorProps) {
       <FilmScreen>
         <StudioTools taskId={props.currentTask?.id}>
           <section className={studio.editor} data-testid="narration-editor">
-            <EditorHeader props={props} disabled={disabled} />
+            <EditorHeader
+              props={props}
+              projectHeader={props.projectHeader}
+              notice={props.notice}
+              disabled={disabled}
+            />
             <StudioDesk props={props} disabled={disabled} />
             <StudioShelf tour={props.form.kind === 'tour'}>
               <EditorFields {...props} disabled={disabled} />

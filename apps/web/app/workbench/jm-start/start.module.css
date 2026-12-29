@@ -10,46 +10,60 @@
 .open {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+}
+.newProject {
+  display: contents;
 }
 .navigation {
   grid-column: 1/-1;
   padding-right: 32px;
-  gap: 6px;
-  font-size: 0.875rem;
+  gap: 4px;
+  font-size: 0.8125rem;
+  flex-wrap: nowrap;
 }
 .navigation > button {
   flex: none;
+  min-height: 32px;
   background: transparent;
   border: 0;
   color: var(--jm-light);
-  padding: 4px;
+  padding: 4px 6px;
   font-size: inherit;
+  border-radius: 7px;
+}
+.navigation :global(.os-button) {
+  flex: none;
+  min-height: 32px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 .navigation :is(a, button, select):focus-visible {
   outline-color: var(--jm-light);
 }
 .selection {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .picker {
   width: 100%;
+  min-height: 32px;
   text-overflow: ellipsis;
   background: var(--jm-dark);
   color: var(--jm-light);
   border: 1px solid color-mix(in srgb, var(--jm-light) 42%, transparent);
   border-radius: var(--os-radius-sm);
-  min-height: 36px;
   padding-inline: 4px;
+  font-size: 12px;
 }
 .navigation a,
 .tools a {
-  min-height: 36px;
+  min-height: 34px;
   align-content: center;
   color: inherit;
-  font-size: 0.875rem;
+  font-size: 12.5px;
   line-height: 1.5;
   white-space: nowrap;
   text-decoration: none;
@@ -62,36 +76,55 @@
 }
 .tools {
   container-type: inline-size;
-  align-items: flex-end;
+  align-items: center;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--os-color-text-muted);
-  gap: 16px;
+  gap: 6px 10px;
 }
 .open {
   flex: 1;
-  min-width: 0;
-  justify-content: space-between;
-  font-weight: 600;
+  min-width: min-content;
+  justify-content: flex-start;
+  gap: 6px;
+  font-weight: 550;
 }
 .open span {
+  flex: 1;
   min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  font-size: 1rem;
-  color: var(--os-color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--os-color-text-muted);
 }
 .open small {
-  color: var(--os-color-success);
-  font-size: inherit;
+  flex: none;
+  padding: 0;
+  border-radius: 0;
+  color: var(--os-color-accent-soft-text);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.tools > a:not(.open) {
+  color: var(--os-color-text-muted);
+  font-size: 11.5px;
 }
 @container (max-width: 32rem) {
   .open {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+    gap: 6px;
+  }
+  .open span {
+    font-size: 11.5px;
   }
   .open small {
-    align-content: center;
-    min-height: 36px;
+    font-size: 10.5px;
   }
 }
 .management {
@@ -101,4 +134,12 @@
   margin: auto;
   overflow-wrap: anywhere;
   scroll-margin-top: var(--os-topbar-height);
+}
+@container workspace (max-width: 940px) {
+  .navigation {
+    padding-right: 0;
+  }
+  .open span {
+    display: none;
+  }
 }

@@ -105,7 +105,7 @@ function NarrationPageHeader({
   query: string
 }) {
   return (
-    <header className={studio.header}>
+    <div className={studio.header}>
       <div>
         <NarrationPageMeta detail={detail} project={project} />
       </div>
@@ -125,7 +125,7 @@ function NarrationPageHeader({
           返回工作台
         </a>
       </div>
-    </header>
+    </div>
   )
 }
 

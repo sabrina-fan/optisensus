@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { ResizablePanel } from '@optisensus/ui'
 import studio from './rail.module.css'
 import type { JmTaskSummary, JmTaskTrashEntry } from '../../../../../../lib/narration-types.ts'
@@ -99,7 +99,22 @@ function TaskItem({
   )
 }
 
-function TaskPanelHeader({ canWrite, busy, onNew, tasks }: NarrationTaskListProps) {
+type MoreControls = {
+  moreOpen: boolean
+  onToggleMore: () => void
+  onCloseMore: () => void
+  moreButton: RefObject<HTMLButtonElement | null>
+}
+
+function TaskPanelHeader({
+  canWrite,
+  busy,
+  onNew,
+  tasks,
+  moreOpen,
+  onToggleMore,
+  moreButton,
+}: NarrationTaskListProps & Pick<MoreControls, 'moreOpen' | 'onToggleMore' | 'moreButton'>) {
   return (
     <>
       <header className={studio.title}>
@@ -111,15 +126,33 @@ function TaskPanelHeader({ canWrite, busy, onNew, tasks }: NarrationTaskListProp
             key={kind}
             className={studio.create}
             type="button"
+            data-kind={kind}
             data-testid={kind === 'tour' ? 'narration-tour-new' : 'narration-task-new'}
+            aria-label={kind === 'tour' ? '新建带看' : '新建口播'}
             disabled={busy || !canWrite}
             onClick={() => onNew(kind)}
           >
             <span aria-hidden="true">＋</span>
-            {kind === 'tour' ? '新建带看' : '新建口播'}
+            <span className={studio.createLabel} aria-hidden="true">
+              {kind === 'tour' ? '新建带看' : '新建口播'}
+            </span>
+            <span className={studio.createShort} aria-hidden="true">
+              {kind === 'tour' ? '带看' : '口播'}
+            </span>
           </button>
         ))}
       </div>
+      <button
+        ref={moreButton}
+        type="button"
+        className={studio.moreToggle}
+        data-testid="narration-rail-more"
+        aria-expanded={moreOpen}
+        aria-controls="jm-rail-more"
+        onClick={onToggleMore}
+      >
+        {moreOpen ? '收起' : '更多'}
+      </button>
       <div className={studio.count}>
         全部任务 <span>{tasks.length}</span>
       </div>
@@ -137,9 +170,23 @@ function TaskTools({
   trashOpen,
   onToggleTrash,
   trashButton,
-}: NarrationTaskListProps & TrashFocus) {
+  moreOpen,
+  onCloseMore,
+  moreButton,
+}: NarrationTaskListProps & TrashFocus & Pick<MoreControls, 'moreOpen' | 'onCloseMore' | 'moreButton'>) {
   return (
-    <footer className={studio.tools}>
+    <footer
+      id="jm-rail-more"
+      className={studio.tools}
+      data-testid="narration-rail-more-panel"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !moreOpen || event.defaultPrevented) return
+        event.preventDefault()
+        event.stopPropagation()
+        onCloseMore()
+        moreButton.current?.focus()
+      }}
+    >
       {children}
       <button
         type="button"
@@ -219,21 +266,7 @@ type NarrationTaskListProps = {
   onCancelConfirm: () => void
 }
 
-type TaskListExtraProps = Pick<
-  NarrationTaskListProps,
-  | 'activeTaskId'
-  | 'trash'
-  | 'canWrite'
-  | 'busy'
-  | 'trashOpen'
-  | 'pending'
-  | 'onRequestRestore'
-  | 'onRequestPurge'
-  | 'onConfirm'
-  | 'onCancelConfirm'
->
-
-function TaskListExtra(props: TaskListExtraProps & TrashFocus) {
+function TaskListExtra(props: NarrationTaskListProps & TrashFocus) {
   const { trash, canWrite, busy, trashOpen, pending, onRequestRestore, onRequestPurge } = props
   return (
     <>
@@ -317,7 +350,9 @@ function listKeyboard(
 
 export function NarrationTaskList(props: NarrationTaskListProps) {
   const trashButton = useRef<HTMLButtonElement>(null)
-  const { tasks, trash, activeTaskId, canWrite, busy, trashOpen, onOpen, pending } = props
+  const moreButton = useRef<HTMLButtonElement>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const { tasks, pending } = props
   const codes = useMemo(() => taskCodes(tasks), [tasks])
   const confirmation = useMemo(() => {
     if (pending?.kind !== 'delete') return pending
@@ -332,35 +367,30 @@ export function NarrationTaskList(props: NarrationTaskListProps) {
       minWidth={205}
       maxWidth={330}
     >
-      <aside className={studio.sidebar} data-testid="narration-task-panel">
-        {props.projectNavigation}
-        <TaskPanelHeader {...props} />
+      <aside
+        className={studio.sidebar}
+        data-testid="narration-task-panel"
+        data-more={moreOpen ? 'open' : 'closed'}
+      >
+        {props.projectNavigation ? <div className={studio.projectRail}>{props.projectNavigation}</div> : null}
+        <TaskPanelHeader
+          {...props}
+          moreOpen={moreOpen}
+          onToggleMore={() => setMoreOpen((open) => !open)}
+          moreButton={moreButton}
+        />
         <div className={studio.scroll}>
-          <TaskItems
-            codes={codes}
-            tasks={tasks}
-            activeTaskId={activeTaskId}
-            canWrite={canWrite}
-            busy={busy}
-            onOpen={onOpen}
-            onRequestDelete={props.onRequestDelete}
-          />
+          <TaskItems {...props} codes={codes} />
         </div>
-        <TaskTools {...props} trashButton={trashButton} />
+        <TaskTools
+          {...props}
+          trashButton={trashButton}
+          moreOpen={moreOpen}
+          onCloseMore={() => setMoreOpen(false)}
+          moreButton={moreButton}
+        />
         <div className={studio.extra}>
-          <TaskListExtra
-            activeTaskId={activeTaskId}
-            trashButton={trashButton}
-            trash={trash}
-            canWrite={canWrite}
-            busy={busy}
-            trashOpen={trashOpen}
-            pending={confirmation}
-            onRequestRestore={props.onRequestRestore}
-            onRequestPurge={props.onRequestPurge}
-            onConfirm={props.onConfirm}
-            onCancelConfirm={props.onCancelConfirm}
-          />
+          <TaskListExtra {...props} trashButton={trashButton} pending={confirmation} />
         </div>
       </aside>
     </ResizablePanel>
