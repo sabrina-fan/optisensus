@@ -1,4 +1,4 @@
-import type { ModelInvocation } from './model-settings-model.ts'
+import type { ModelCapability, ModelInvocation } from './model-settings-model.ts'
 import type {
   VideoGenerationRequestBody,
   VideoGenerationResult,
@@ -32,6 +32,7 @@ export function serializeVideoTasks(tasks: readonly VideoTaskRecord[]): string {
 
 export function createSubmittingTask(input: {
   request: VideoGenerationRequestBody
+  provider?: string
   profileDisplayName: string
   now: string
   id?: string
@@ -42,6 +43,7 @@ export function createSubmittingTask(input: {
     createdAt: input.now,
     updatedAt: input.now,
     status: 'submitting',
+    ...(input.provider ? { provider: input.provider } : {}),
     profileDisplayName: input.profileDisplayName,
     request: input.request,
     replayed: false,
@@ -127,7 +129,11 @@ export function applyVideoSubmitFailure(
 ): VideoTaskRecord {
   return {
     ...task,
-    status: videoFailureRecoverable(error) ? 'recovering' : 'failed',
+    status:
+      videoFailureRecoverable(error) ||
+      (task.provider === 'jimeng' && error.status !== undefined && error.status < 400)
+        ? 'recovering'
+        : 'failed',
     error: { code: error.code, message: error.message },
     updatedAt: now,
   }
@@ -178,15 +184,39 @@ export function recoverableVideoTasks(tasks: readonly VideoTaskRecord[]): VideoT
   )
 }
 
+// 升级前的缓存只有档案、模型和版本，必须完整匹配才能补记供应商。
+export function identifyOriginalProvider(task: VideoTaskRecord, models: readonly ModelCapability[]) {
+  const { expectedModel, profileKey } = task.request
+  if (task.provider || task.invocation || !expectedModel) return task
+  const original = models.find(
+    (m) =>
+      m.profileKey === profileKey &&
+      m.purpose === task.request.purpose &&
+      m.modelId === expectedModel.modelId &&
+      m.configVersion === expectedModel.configVersion,
+  )
+  return original?.provider === 'jimeng' ? { ...task, provider: original.provider } : task
+}
+
+export function needsOriginalOrder(task: VideoTaskRecord) {
+  if (task.invocation)
+    return (
+      task.invocation.provider === 'jimeng' && ['unknown', 'interrupted'].includes(task.invocation.status)
+    )
+  return task.provider === 'jimeng' && (task.status === 'submitting' || task.status === 'recovering')
+}
+
 export function retryVideoTask(
   task: VideoTaskRecord,
   now: string,
   idempotencyKey = newVideoIdempotencyKey(),
   id = newVideoTaskId(),
 ): VideoTaskRecord {
-  if (task.invocation && jimengIssue(task.invocation)) throw new Error('请查询原单，勿重复提交')
+  if (needsOriginalOrder(task) || (task.invocation && jimengIssue(task.invocation)))
+    throw new Error('请查询原单，勿重复提交')
   return createSubmittingTask({
     request: { ...task.request, idempotencyKey },
+    ...(task.provider ? { provider: task.provider } : {}),
     profileDisplayName: task.profileDisplayName,
     now,
     id,

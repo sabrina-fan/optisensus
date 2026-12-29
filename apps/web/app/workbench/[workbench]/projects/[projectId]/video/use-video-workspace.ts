@@ -25,6 +25,7 @@ export function useVideoWorkspace(
   const catalog = useVideoCatalog(workspaceId, projectId, workbench)
   const store = useVideoTaskStore(
     (workbench === 'cy' ? 'cy:' : '') + videoTasksStorageKey(workspaceId, projectId),
+    catalog.models,
   )
   const form = useVideoForm(catalog, session)
   const submit = useVideoSubmit(session, catalog, form, store)

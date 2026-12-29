@@ -336,3 +336,6 @@ function jimengFixture() {
   })
   return { profile, tasks }
 }
+
+import { checkLostLocal } from './support/jimeng-lost.mts'
+test('OPT-JIMENG B1 丢回执刷新换模只允许恢复原单', async ({ page }) => checkLostLocal(page, services))

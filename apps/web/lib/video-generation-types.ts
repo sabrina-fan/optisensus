@@ -148,6 +148,7 @@ export type VideoTaskRecord = {
   createdAt: string
   updatedAt: string
   status: VideoTaskStatus
+  provider?: string
   profileDisplayName: string
   request: VideoGenerationRequestBody
   replayed: boolean

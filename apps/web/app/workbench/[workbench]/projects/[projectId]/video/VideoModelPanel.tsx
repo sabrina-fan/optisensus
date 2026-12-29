@@ -1,5 +1,6 @@
 'use client'
 
+import { needsOriginalOrder } from '../../../../../../lib/video-generation-tasks.ts'
 import { ActionButton } from '@optisensus/ui'
 import { ProjectReferences } from './ProjectReferences.tsx'
 import { CameraFields } from '../../../../../ic-004/panorama-lab/CameraFields.tsx'
@@ -291,9 +292,7 @@ function SubmitVideo({
   available: boolean
 }) {
   const { busyKey, wire } = state
-  const blocked = state.tasks.some(
-    (t) => t.invocation?.provider === 'jimeng' && ['unknown', 'interrupted'].includes(t.invocation.status),
-  )
+  const blocked = state.tasks.some(needsOriginalOrder)
   return (
     <ActionButton
       className={styles.primaryButton}
