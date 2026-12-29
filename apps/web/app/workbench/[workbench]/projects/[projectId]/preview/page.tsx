@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
 import { previewBasePath } from '../../../../../../lib/preview-client.ts'
@@ -37,7 +38,14 @@ export default async function PreviewPage({ params, searchParams }: PageProps) {
   const loaded = await loadProjectPage(await params, queryString(query.workspaceId), 'any')
   if (loaded.kind === 'denied') return <PreviewDenied />
   if (loaded.kind === 'unavailable') {
-    return <PreviewUnavailable message={loaded.message} />
+    return (
+      <ProjectUnavailable
+        testId="preview-unavailable"
+        eyebrow="浏览器预览"
+        title="素材预览暂不可用"
+        message={loaded.message}
+      />
+    )
   }
   return (
     <PreviewPageView
@@ -58,23 +66,6 @@ function PreviewDenied() {
           eyebrow="浏览器预览"
           title="无权访问该项目的素材预览"
           description="项目不存在，或当前账号未被授予该工作台项目的访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function PreviewUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="preview-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="preview-unavailable"
-          eyebrow="浏览器预览"
-          title="素材预览暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

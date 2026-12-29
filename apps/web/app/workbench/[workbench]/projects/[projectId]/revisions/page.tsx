@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
@@ -39,7 +40,7 @@ function StateFallback({
 }: {
   shellTestId: string
   testId: string
-  kind: 'error' | 'forbidden' | 'empty'
+  kind: 'forbidden' | 'empty'
   title: string
   description: string
   action?: { label: string; href: string; testId: string }
@@ -50,7 +51,7 @@ function StateFallback({
         <StateView
           kind={kind}
           testId={testId}
-          eyebrow={kind === 'error' ? undefined : 'CY · 取帧批注与改片'}
+          eyebrow="CY · 取帧批注与改片"
           title={title}
           description={description}
           {...(action ? { actions: [action] } : {})}
@@ -115,8 +116,7 @@ async function resolvePageContext(props: PageProps) {
   const route = await props.params
   const query = await props.searchParams
   const loaded = await loadProjectPage(route, queryString(query.workspaceId), 'cy')
-  if (loaded.kind === 'unavailable' && loaded.source === 'configuration')
-    return { kind: 'unavailable' as const }
+  if (loaded.kind === 'unavailable') return loaded
   if (loaded.kind !== 'ready') return { kind: 'denied' as const }
   const { detail, project } = loaded.context
   const editId = queryString(query.editId)
@@ -128,12 +128,11 @@ async function resolvePageContext(props: PageProps) {
 function renderNonOk(ctx: Exclude<Awaited<ReturnType<typeof resolvePageContext>>, { kind: 'ok' }>) {
   if (ctx.kind === 'unavailable')
     return (
-      <StateFallback
-        shellTestId="revisions-unavailable-shell"
+      <ProjectUnavailable
         testId="revisions-unavailable"
-        kind="error"
-        title="业务服务配置错误"
-        description="请稍后重试"
+        eyebrow="CY · 取帧批注与改片"
+        title={ctx.source === 'configuration' ? '业务服务配置错误' : '取帧批注与改片暂不可用'}
+        message={ctx.source === 'configuration' ? '请稍后重试' : ctx.message}
       />
     )
   if (ctx.kind === 'denied')

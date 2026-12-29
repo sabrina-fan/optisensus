@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { CyProjectHeader } from '../../../../cy-start/CyProjectHeader.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
@@ -24,7 +25,15 @@ export const dynamic = 'force-dynamic'
 export default async function EditorPage({ params, searchParams }: ProjectPageProps) {
   const loaded = await loadProjectPage(await params, (await searchParams).workspaceId, 'cy')
   if (loaded.kind === 'denied') return <EditorDenied />
-  if (loaded.kind === 'unavailable') return <EditorUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="editor-unavailable"
+        eyebrow="CY · 工程剪辑"
+        title="工程剪辑暂不可用"
+        message={loaded.message}
+      />
+    )
   return <EditorPageView {...loaded.context} />
 }
 
@@ -38,23 +47,6 @@ function EditorDenied() {
           eyebrow="CY · 工程剪辑"
           title="无权访问该工程剪辑"
           description="工程剪辑仅属于 CY 工作台，项目不存在或当前账号未被授予访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function EditorUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="editor-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="editor-unavailable"
-          eyebrow="CY · 工程剪辑"
-          title="工程剪辑暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

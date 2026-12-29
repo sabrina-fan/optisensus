@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import layout from '../library/copy-layout.module.css'
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
@@ -23,7 +24,15 @@ export const dynamic = 'force-dynamic'
 export default async function ScriptPairingPage({ params, searchParams }: ProjectPageProps) {
   const loaded = await loadProjectPage(await params, (await searchParams).workspaceId, 'cy')
   if (loaded.kind === 'denied') return <ScriptPairingDenied />
-  if (loaded.kind === 'unavailable') return <ScriptPairingUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="script-pairing-unavailable"
+        eyebrow="CY · 原片配稿"
+        title="原片配稿暂不可用"
+        message={loaded.message}
+      />
+    )
   return <ScriptPairingPageView {...loaded.context} />
 }
 
@@ -37,23 +46,6 @@ function ScriptPairingDenied() {
           eyebrow="CY · 原片配稿"
           title="无权访问该原片配稿"
           description="原片配稿仅属于 CY 工作台，项目不存在或当前账号未被授予访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function ScriptPairingUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="script-pairing-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="script-pairing-unavailable"
-          eyebrow="CY · 原片配稿"
-          title="原片配稿暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

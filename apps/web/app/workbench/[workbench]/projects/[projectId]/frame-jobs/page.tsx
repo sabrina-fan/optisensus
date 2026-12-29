@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
@@ -52,7 +53,15 @@ export default async function FrameJobsPage({ params, searchParams }: PageProps)
   const query = await searchParams
   const loaded = await loadProjectPage(await params, query.workspaceId, 'cy')
   if (loaded.kind === 'denied') return <FrameJobsDenied />
-  if (loaded.kind === 'unavailable') return <FrameJobsUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="frame-jobs-unavailable"
+        eyebrow="CY · 取帧任务"
+        title="取帧任务页暂不可用"
+        message={loaded.message}
+      />
+    )
   return (
     <FrameJobsPageView
       {...loaded.context}
@@ -73,23 +82,6 @@ function FrameJobsDenied() {
           eyebrow="CY · 取帧任务"
           title="无权访问该取帧任务页"
           description="项目不存在，或当前账号未被授予该 CY 项目的访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function FrameJobsUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="frame-jobs-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="frame-jobs-unavailable"
-          eyebrow="CY · 取帧任务"
-          title="取帧任务页暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

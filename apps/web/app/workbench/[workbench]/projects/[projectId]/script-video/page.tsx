@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import type { Metadata } from 'next'
 import { AppShell, StateView } from '@optisensus/ui'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
@@ -25,7 +26,15 @@ export default async function ScriptVideoPage({ params, searchParams }: ProjectP
   const query = await searchParams
   const loaded = await loadProjectPage(await params, query.workspaceId, 'ic')
   if (loaded.kind === 'denied') return <ScriptVideoDenied />
-  if (loaded.kind === 'unavailable') return <ScriptVideoUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="script-video-unavailable"
+        eyebrow="IC · 脚本视频与示例副本"
+        title="脚本视频暂不可用"
+        message={loaded.message}
+      />
+    )
   return <ScriptVideoPageView {...loaded.context} />
 }
 
@@ -39,23 +48,6 @@ function ScriptVideoDenied() {
           eyebrow="IC · 脚本视频与示例副本"
           title="无权访问脚本视频"
           description="脚本视频仅属于 IC 工作台，项目不存在或当前账号未被授予访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function ScriptVideoUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="script-video-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="script-video-unavailable"
-          eyebrow="IC · 脚本视频与示例副本"
-          title="脚本视频暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

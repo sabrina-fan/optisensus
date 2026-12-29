@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { ProjectToolbar, ProjectContext } from '../../../../blocks/WorkspaceBlocks.tsx'
 import blocks from '../../../../blocks/WorkspaceBlocks.module.css'
 import styles from './image-workflows.module.css'
@@ -29,7 +30,15 @@ export default async function ImageWorkflowsPage({ params, searchParams }: Proje
   const query = await searchParams
   const loaded = await loadProjectPage(await params, query.workspaceId, 'ic')
   if (loaded.kind === 'denied') return <ImageWorkflowsDenied />
-  if (loaded.kind === 'unavailable') return <ImageWorkflowsUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="image-workflows-unavailable"
+        eyebrow="图片工作流"
+        title="图片工作流暂不可用"
+        message={loaded.message}
+      />
+    )
   return <ImageWorkflowsPageView {...loaded.context} />
 }
 
@@ -43,27 +52,6 @@ function ImageWorkflowsDenied() {
           eyebrow="图片工作流"
           title="无权访问该项目的图片工作流"
           description="图片工作流仅属于 IC 工作台；项目不存在或当前账号未被授予访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function ImageWorkflowsUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell
-      brand={PUBLIC_BRAND}
-      offlineCopy={SHELL_OFFLINE_COPY}
-      testId="image-workflows-unavailable-shell"
-    >
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="image-workflows-unavailable"
-          eyebrow="图片工作流"
-          title="图片工作流暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>

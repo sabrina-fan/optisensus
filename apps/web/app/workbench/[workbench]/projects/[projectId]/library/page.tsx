@@ -1,3 +1,4 @@
+import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import layout from './copy-layout.module.css'
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
@@ -39,7 +40,15 @@ export default async function LibraryPage({ params, searchParams }: PageProps) {
   const query = await searchParams
   const loaded = await loadProjectPage(await params, query.workspaceId, 'cy')
   if (loaded.kind === 'denied') return <LibraryDenied />
-  if (loaded.kind === 'unavailable') return <LibraryUnavailable message={loaded.message} />
+  if (loaded.kind === 'unavailable')
+    return (
+      <ProjectUnavailable
+        testId="library-unavailable"
+        eyebrow="CY · 本地素材"
+        title="素材库暂不可用"
+        message={loaded.message}
+      />
+    )
   return <LibraryPageView {...loaded.context} initialBookId={initialBookIdOf(query)} />
 }
 
@@ -53,23 +62,6 @@ function LibraryDenied() {
           eyebrow="CY · 本地素材"
           title="无权访问该素材库"
           description="项目不存在，或当前账号未被授予该 CY 项目的访问权限。"
-          actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
-        />
-      </div>
-    </AppShell>
-  )
-}
-
-function LibraryUnavailable({ message }: { message: string }) {
-  return (
-    <AppShell brand={PUBLIC_BRAND} offlineCopy={SHELL_OFFLINE_COPY} testId="library-unavailable-shell">
-      <div className="state-page">
-        <StateView
-          kind="error"
-          testId="library-unavailable"
-          eyebrow="CY · 本地素材"
-          title="素材库暂不可用"
-          description={message}
           actions={[{ label: '返回工作空间总览', href: '/workbench', testId: 'back-to-overview' }]}
         />
       </div>
