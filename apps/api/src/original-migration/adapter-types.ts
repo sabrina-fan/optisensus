@@ -160,13 +160,13 @@ export function personalAssetHolderId(entryId: string): string {
   return `personal-entry:${entryId}`
 }
 
-export type PrimarySource = {
+type PrimarySource = {
   readonly sourceKey: string
   readonly sourceKind: MigrationSourceKind
   readonly sourceDigest: string
 }
 
-export type MappingInput = PrimarySource & {
+type MappingInput = PrimarySource & {
   readonly mapping: AdapterMapping
 }
 
