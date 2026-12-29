@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto'
-import { constants } from 'node:fs'
-import { open, type FileHandle } from 'node:fs/promises'
+import { readVerifiedSourceFile } from './catalog.ts'
 import { crc32, inflateRawSync } from 'node:zlib'
 import { MAX_CANVAS_ARCHIVE_BYTES } from '../canvas-archive-zip.ts'
 import type { CatalogFile } from './catalog-types.ts'
@@ -11,35 +9,19 @@ function invalid(): never {
   throw Object.assign(new Error(), { code: 'IC_LARGE_INVALID_DIRECTORY' })
 }
 
-async function range(file: FileHandle, offset: number, size: number) {
-  const buffer = Buffer.alloc(size)
-  let done = 0
-  while (done < size) {
-    const { bytesRead } = await file.read(buffer, done, size - done, offset + done)
-    if (!bytesRead) invalid()
-    done += bytesRead
-  }
-  return buffer
-}
-
-// catalog 已核准路径、类型、凭据与 CRC。校验同一文件描述符的摘要，按中央目录只读当前项目。
-async function directoryOf(file: FileHandle, source: CatalogFile) {
-  const stat = await file.stat()
-  if (!stat.isFile() || stat.size !== source.bytes) invalid()
-  const hash = createHash('sha256')
-  for await (const chunk of file.createReadStream({ autoClose: false })) hash.update(chunk)
-  if (hash.digest('hex') !== source.digest) invalid()
-  const tail = await range(file, source.bytes - 22, 22)
+// 只从同一份已核验的原件字节按项目解压，避免再次打开路径读取被替换的文件。
+function directoryOf(file: Buffer) {
+  const tail = file.subarray(-22)
   const length = tail.readUInt32LE(12)
   const start = tail.readUInt32LE(16)
-  if (tail.readUInt32LE(0) !== 0x06054b50 || start + length !== source.bytes - 22 || length > 8 * 1024 * 1024)
+  if (tail.readUInt32LE(0) !== 0x06054b50 || start + length !== file.length - 22 || length > 8 * 1024 * 1024)
     invalid()
-  const directory = await range(file, start, length)
+  const directory = file.subarray(start, start + length)
   return { directory, start, count: tail.readUInt16LE(10) }
 }
 
-async function indexOf(file: FileHandle, source: CatalogFile) {
-  const { directory, start, count } = await directoryOf(file, source)
+function indexOf(file: Buffer) {
+  const { directory, start, count } = directoryOf(file)
   const members = new Map<string, Member>()
   let pos = 0
   for (let i = 0; i < count; i++) {
@@ -49,16 +31,16 @@ async function indexOf(file: FileHandle, source: CatalogFile) {
     const name = entry.subarray(46, 46 + nameLength).toString('utf8')
     pos += 46 + nameLength + entry.readUInt16LE(30) + entry.readUInt16LE(32)
     if (members.has(name)) invalid()
-    if (!name.endsWith('/')) members.set(name, await readEntry(file, entry, name, start))
+    if (!name.endsWith('/')) members.set(name, readEntry(file, entry, name, start))
   }
   if (pos !== directory.length) invalid()
   return members
 }
 
-async function readEntry(file: FileHandle, entry: Buffer, name: string, start: number): Promise<Member> {
+function readEntry(file: Buffer, entry: Buffer, name: string, start: number): Member {
   const local = entry.readUInt32LE(42)
   const nameLength = entry.readUInt16LE(28)
-  const header = await range(file, local, 30 + nameLength)
+  const header = file.subarray(local, local + 30 + nameLength)
   const offset = local + 30 + nameLength + header.readUInt16LE(28)
   const compressed = entry.readUInt32LE(20)
   const method = entry.readUInt16LE(10)
@@ -75,26 +57,17 @@ async function readEntry(file: FileHandle, entry: Buffer, name: string, start: n
   return { offset, compressed, bytes: entry.readUInt32LE(24), crc: entry.readUInt32LE(16), method }
 }
 
-export async function withLargeArchive<T>(source: CatalogFile, use: (archive: LargeArchive) => Promise<T>) {
-  const file = await open(
-    source.absolutePath,
-    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-  )
-  try {
-    const members = await indexOf(file, source)
-    return await use({
-      members,
-      async read(member) {
-        const { offset, compressed, bytes, method, crc } = member
-        if (bytes > MAX_CANVAS_ARCHIVE_BYTES || compressed > MAX_CANVAS_ARCHIVE_BYTES) invalid()
-        const data = await range(file, offset, compressed)
-        const value = method === 0 ? data : inflateRawSync(data, { maxOutputLength: Math.max(1, bytes) })
-        if (value.length !== bytes || crc32(value) !== crc) invalid()
-        return value
-      },
-    })
-  } finally {
-    await file.close()
+export async function readLargeArchive(source: CatalogFile): Promise<LargeArchive> {
+  const file = await readVerifiedSourceFile(source)
+  return {
+    members: indexOf(file),
+    read({ offset, compressed, bytes, method, crc }) {
+      if (bytes > MAX_CANVAS_ARCHIVE_BYTES || compressed > MAX_CANVAS_ARCHIVE_BYTES) invalid()
+      const data = file.subarray(offset, offset + compressed)
+      const value = method === 0 ? data : inflateRawSync(data, { maxOutputLength: Math.max(1, bytes) })
+      if (value.length !== bytes || crc32(value) !== crc) invalid()
+      return value
+    },
   }
 }
-export type LargeArchive = { members: ReadonlyMap<string, Member>; read: (member: Member) => Promise<Buffer> }
+export type LargeArchive = { members: ReadonlyMap<string, Member>; read: (member: Member) => Buffer }
