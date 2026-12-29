@@ -48,7 +48,7 @@ export type {
 
 export const MP005_CONTRACT = {
   version: '0.8.0',
-  sha256: 'ed72af4e370797a3c311dcaef11f2f8c3d069554856995ae5b97a4d1f9744ff9',
+  sha256: 'b3691652c772c234c3113280a33e55ebebbb2732606ac83eeac0b1cc64d88d90',
 } as const
 
 export const MP005_CATALOG_ACCEPT = 'application/vnd.mp005.chat+json, application/json'
@@ -350,8 +350,12 @@ function parseGenerationReference(value: unknown): ModelGenerationReferenceInput
   return { role, assetId, versionId, ...meta }
 }
 
-function parseGenerationReferences(value: unknown): ModelGenerationReferenceInput[] | undefined {
-  if (!Array.isArray(value) || value.length > MP005_GENERATION_LIMITS.maxReferences) return undefined
+function parseGenerationReferences(
+  value: unknown,
+  video: boolean,
+): ModelGenerationReferenceInput[] | undefined {
+  if (!Array.isArray(value) || value.length > (video ? 12 : MP005_GENERATION_LIMITS.maxReferences))
+    return undefined
   const references: ModelGenerationReferenceInput[] = []
   for (const item of value) {
     const parsed = parseGenerationReference(item)
@@ -395,7 +399,8 @@ function parseCount(value: unknown): number | undefined {
 }
 
 function parseGenerationCore(body: Record<string, unknown>) {
-  const references = body.references === undefined ? [] : parseGenerationReferences(body.references)
+  const references =
+    body.references === undefined ? [] : parseGenerationReferences(body.references, body.kind === 'video')
   const aspectRatio = parseOptionalOption(body.aspectRatio, parseAspectRatio)
   const resolution = parseOptionalOption(body.resolution, parseResolution)
   if (references === undefined || aspectRatio === undefined || resolution === undefined) return undefined

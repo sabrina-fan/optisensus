@@ -227,3 +227,43 @@ test('MP-SCHEMA 目录读取显式协商能力字段，旧服务返回普通 JSO
     ['/v1/models/profiles', accept],
   ])
 })
+
+test('OPT-JIMENG 目录保留混合模式和 12 项参考，拒绝非法模式与其他供应商越界', async () => {
+  const { parseCapabilitiesResponse } = (await import(
+    new URL('../dist/mp-005-views.js', import.meta.url).href
+  )) as typeof import('../src/mp-005-views.ts')
+  const read = (provider: string, modes?: string[]) =>
+    parseCapabilitiesResponse({
+      contractVersion: '0.8.0',
+      traceId: 'fixture',
+      profiles: [
+        {
+          profileKey: 'local',
+          purpose: 'media.generate',
+          displayName: '合成',
+          provider,
+          modelId: 'seedance2.0mini',
+          configVersion: 1,
+          capabilities: ['media.generate'],
+          parameters: {},
+          rateLimit: null,
+          available: true,
+          unavailableReason: null,
+          authorization: { state: 'active', authorized: true, expiresAt: null },
+          generation: {
+            kinds: ['video'],
+            aspectRatios: ['9:16'],
+            resolutions: ['720p'],
+            maxCount: 1,
+            referenceRoles: ['reference'],
+            maxReferences: 12,
+            workflows: [],
+            ...(modes && { modes }),
+          },
+        },
+      ],
+    })
+  assert.deepEqual(read('jimeng', ['multimodal2video'])?.[0]?.generation?.modes, ['multimodal2video'])
+  assert.equal(read('jimeng', ['session']), undefined)
+  assert.equal(read('seedance'), undefined)
+})

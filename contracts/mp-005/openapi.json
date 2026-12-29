@@ -3920,6 +3920,18 @@
           "providerFeeMicros": {
             "type": "integer",
             "minimum": 0
+          },
+          "creditCount": {
+            "type": "number",
+            "description": "即梦原始积分观测，独立于人民币费用。"
+          },
+          "creditSource": {
+            "const": "jimeng.credit_count"
+          },
+          "creditToProviderFeeMicros": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
           }
         }
       },
@@ -3932,6 +3944,10 @@
           },
           "retryable": {
             "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 160
           }
         },
         "required": [
@@ -5090,10 +5106,11 @@
           },
           "references": {
             "type": "array",
-            "maxItems": 8,
+            "maxItems": 12,
             "items": {
               "$ref": "#/components/schemas/GenerationReference"
-            }
+            },
+            "description": "仅 jimeng 混合参考最多 12 项，其他供应商最多 8 项。"
           },
           "aspectRatio": {
             "type": "string",
@@ -5278,13 +5295,28 @@
           "maxReferences": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 8
+            "maximum": 12,
+            "description": "仅 jimeng 混合参考最多 12 项，其他供应商最多 8 项。"
           },
           "workflows": {
             "type": "array",
             "maxItems": 16,
             "items": {
               "$ref": "#/components/schemas/GenerationWorkflowConfig"
+            }
+          },
+          "modes": {
+            "type": "array",
+            "readOnly": true,
+            "uniqueItems": true,
+            "description": "即梦能力目录根据档案及模型约束返回可用模式。",
+            "items": {
+              "enum": [
+                "text2video",
+                "image2video",
+                "frames2video",
+                "multimodal2video"
+              ]
             }
           }
         },
