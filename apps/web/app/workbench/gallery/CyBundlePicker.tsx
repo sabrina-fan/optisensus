@@ -1,4 +1,5 @@
 'use client'
+import { ActionButton, usePendingActions } from '@optisensus/ui'
 import { referencePreview, sourceLabel, variants } from './style-access.ts'
 import { StyleBrowser, normalized } from './StyleBrowser.tsx'
 import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react'
@@ -178,21 +179,20 @@ function usePicker({ workspaceId, kind }: Props) {
   const [rows, list] = useState<BundleSummary[]>([])
   const [writable, allow] = useState(false)
   const [item, show] = useState<BundleResource>()
-  const [busy, setBusy] = useState(false)
   const [message, notice] = useState('')
+  const { pending, run: perform } = usePendingActions()
+  const busy = pending.size > 0
   const api = bundleClient(workspaceId, 'cy')
   async function run(fn: () => Promise<string>) {
-    if (busy) return
-    setBusy(true)
-    notice('')
-    try {
-      notice(await fn())
-    } catch (e) {
-      show(undefined)
-      notice(e instanceof Error ? e.message : '读取失败，请刷新')
-    } finally {
-      setBusy(false)
-    }
+    await perform('picker', async () => {
+      notice('')
+      try {
+        notice(await fn())
+      } catch (e) {
+        show(undefined)
+        notice(e instanceof Error ? e.message : '读取失败，请刷新')
+      }
+    })
   }
   function load(target?: string) {
     void run(async () => {
@@ -286,15 +286,15 @@ function Selected({ props, state }: { props: Props; state: PickerState }) {
         <fieldset disabled={disabled || busy}>
           {controls}
           {actions(item).map((a) => (
-            <button
-              className={a.secondary ? 'os-button os-button--secondary' : 'os-button os-button--primary'}
-              type="button"
+            <ActionButton
               key={a.label}
+              label={a.label}
+              busyLabel={a.label}
+              busy={busy}
+              variant={a.secondary ? 'secondary' : 'primary'}
               disabled={a.disabled}
-              onClick={() => void run(async () => a.apply(await current(item)))}
-            >
-              {a.label}
-            </button>
+              onClick={() => run(async () => a.apply(await current(item)))}
+            />
           ))}
         </fieldset>
       )}

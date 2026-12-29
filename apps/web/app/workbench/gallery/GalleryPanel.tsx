@@ -1,4 +1,5 @@
 'use client'
+import { FormMessage } from '@optisensus/ui'
 import { referencePreview } from './style-access.ts'
 import { CyBundlePicker } from './CyBundlePicker.tsx'
 import type { BundleResource } from '../../../lib/bundles.ts'
@@ -22,14 +23,9 @@ import { GalleryTemplates, TemplateCard } from './GalleryTemplates.tsx'
 function GalleryNoticeBar({ state }: { state: Pick<ReturnType<typeof useGalleryCatalog>, 'notice'> }) {
   if (!state.notice) return null
   return (
-    <p
-      className={parts.notice}
-      data-testid="gallery-notice"
-      data-tone={state.notice.tone}
-      role={state.notice.tone === 'error' ? 'alert' : 'status'}
-    >
+    <FormMessage kind={state.notice.tone} testId="gallery-notice" className={parts.notice}>
       {state.notice.text}
-    </p>
+    </FormMessage>
   )
 }
 

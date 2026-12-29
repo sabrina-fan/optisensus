@@ -64,7 +64,7 @@
   overflow-wrap: anywhere;
 }
 
-.page :global(.auth-form) {
+.page :global(.os-form) {
   margin-top: 18px;
   gap: 14px;
 }
@@ -74,7 +74,7 @@
   font-weight: 600;
 }
 
-.page :global(.auth-links) {
+.page :global(.os-auth-links) {
   margin: 16px 0 0;
   font-size: 13px;
 }

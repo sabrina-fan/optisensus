@@ -31,6 +31,15 @@ test.beforeEach(async ({ page }) => {
   await mount(page)
 })
 
+test('表单默认非必填，信息提示与小尺寸动作保留可访问语义', async ({ page }) => {
+  const name = page.getByTestId('name')
+  await expect(name).not.toHaveAttribute('required')
+  await expect(name).toHaveAccessibleDescription('可稍后补充')
+  await expect(page.getByTestId('info-notice')).toHaveAttribute('data-tone', 'info')
+  await expect(page.getByTestId('info-notice')).toHaveRole('status')
+  await expect(page.getByTestId('small-action')).toHaveClass(/os-button--small/)
+})
+
 test('公共组件在三宽双主题容纳长文，业务样式不泄露', async ({ page }, info) => {
   for (const width of [390, 820, 1440]) {
     await page.setViewportSize({ width, height: 900 })

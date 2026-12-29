@@ -1,39 +1,40 @@
 'use client'
 
+import { ActionButton, FormMessage, TextField, usePendingActions } from '@optisensus/ui'
 import { useState, type FormEvent } from 'react'
-import { AuthField, AuthShell, AuthSubmit, FormMessage, useAuthBusy } from '../../lib/auth-ui.tsx'
+import { AuthShell } from '../../lib/auth-shell.tsx'
 import { readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
 
 export function ResetPasswordForm({ token }: { token: string }) {
   const [newPassword, setNewPassword] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
-  const { busy, start, stop } = useAuthBusy()
+  const { pending, run } = usePendingActions()
+  const busy = pending.size > 0
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!start()) return
-    setError('')
-    try {
-      const response = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ token, newPassword }),
-        cache: 'no-store',
-        credentials: 'same-origin',
-      })
-      const payload = await readJsonRecord(response)
-      if (!response.ok) {
-        setError(safeErrorMessage(payload, '重置链接无效或已过期'))
-        return
+    await run('submit', async () => {
+      setError('')
+      try {
+        const response = await fetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ token, newPassword }),
+          cache: 'no-store',
+          credentials: 'same-origin',
+        })
+        const payload = await readJsonRecord(response)
+        if (!response.ok) {
+          setError(safeErrorMessage(payload, '重置链接无效或已过期'))
+          return
+        }
+        setNewPassword('')
+        setSuccess(true)
+      } catch {
+        setError('业务服务暂不可用，请稍后重试')
       }
-      setNewPassword('')
-      setSuccess(true)
-    } catch {
-      setError('业务服务暂不可用，请稍后重试')
-    } finally {
-      stop()
-    }
+    })
   }
 
   return (
@@ -58,7 +59,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         />
       )}
       {!success ? (
-        <p className="auth-links">
+        <p className="os-auth-links">
           <a href="/login">返回登录</a>
         </p>
       ) : null}
@@ -81,25 +82,34 @@ function ResetPasswordFields({
 }) {
   return (
     <form
-      className="auth-form"
+      className="os-form"
       onSubmit={(event) => {
         void onSubmit(event)
       }}
     >
-      <AuthField
+      <TextField
         label="新密码"
         testId="reset-new-password"
         type="password"
         autoComplete="new-password"
         value={newPassword}
         onChange={onNewChange}
+        required
       />
       {error ? (
         <FormMessage kind="error" testId="reset-password-error">
           {error}
         </FormMessage>
       ) : null}
-      <AuthSubmit busy={busy} label="重置密码" busyLabel="正在重置…" testId="reset-password-submit" />
+      <ActionButton
+        type="submit"
+        variant="primary"
+        fullWidth
+        busy={busy}
+        label="重置密码"
+        busyLabel="正在重置…"
+        testId="reset-password-submit"
+      />
     </form>
   )
 }

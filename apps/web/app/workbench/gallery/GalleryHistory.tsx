@@ -1,5 +1,6 @@
 'use client'
 
+import { ActionButton } from '@optisensus/ui'
 import css from './styles.module.css'
 import parts from '../CatalogParts.module.css'
 import {
@@ -22,6 +23,7 @@ function ClipCard({
 }) {
   const action = clip.status === 'deleted' ? 'restore' : 'delete'
   const disabled = !canWrite || busyKey !== undefined
+  const label = action === 'delete' ? '删除历史成片' : '恢复历史成片'
   return (
     <li
       className={css.clipCard}
@@ -42,23 +44,16 @@ function ClipCard({
         {AUTHORIZATION_LABELS[clip.authorization.status]} · {clip.authorization.scope} ·{' '}
         {clip.authorization.licenseId ?? '无授权编号'} · {formatExpiry(clip.authorization.expiresAt)}
       </p>
-      <button
-        type="button"
-        className={`os-button os-button--small ${
-          action === 'delete' ? 'os-button--ghost' : 'os-button--secondary'
-        }`}
-        data-testid={action === 'delete' ? 'gallery-clip-delete' : 'gallery-clip-restore'}
+      <ActionButton
+        label={label}
+        busyLabel={action === 'delete' ? '正在删除历史成片…' : '正在恢复历史成片…'}
+        busy={busyKey === `clip:${clip.clipId}:${action}`}
+        size="small"
+        variant={action === 'delete' ? 'ghost' : 'secondary'}
+        testId={action === 'delete' ? 'gallery-clip-delete' : 'gallery-clip-restore'}
         disabled={disabled}
-        onClick={() => void onChange(clip.clipId, action)}
-      >
-        {busyKey === `clip:${clip.clipId}:${action}`
-          ? action === 'delete'
-            ? '正在删除历史成片…'
-            : '正在恢复历史成片…'
-          : action === 'delete'
-            ? '删除历史成片'
-            : '恢复历史成片'}
-      </button>
+        onClick={() => onChange(clip.clipId, action)}
+      />
     </li>
   )
 }

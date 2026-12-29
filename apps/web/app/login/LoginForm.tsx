@@ -1,8 +1,8 @@
 'use client'
 
-import { StateView } from '@optisensus/ui'
+import { ActionButton, FormMessage, StateView, TextField, usePendingActions } from '@optisensus/ui'
 import { useState, type FormEvent } from 'react'
-import { AuthField, AuthShell, AuthSubmit, FormMessage, useAuthBusy } from '../../lib/auth-ui.tsx'
+import { AuthShell } from '../../lib/auth-shell.tsx'
 import { asRecord, readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
 
 function SessionExpiredNotice() {
@@ -23,32 +23,32 @@ export function LoginForm({ sessionExpired = false }: { sessionExpired?: boolean
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
-  const { busy, start, stop } = useAuthBusy()
+  const { pending, run } = usePendingActions()
+  const busy = pending.size > 0
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!start()) return
-    setError('')
-    try {
-      const response = await fetch('/api/auth/sign-in/email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ email, password }),
-        cache: 'no-store',
-        credentials: 'same-origin',
-      })
-      const payload = await readJsonRecord(response)
-      if (!response.ok) {
-        setError(safeErrorMessage(payload, '邮箱或密码错误'))
-        return
+    await run('submit', async () => {
+      setError('')
+      try {
+        const response = await fetch('/api/auth/sign-in/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ email, password }),
+          cache: 'no-store',
+          credentials: 'same-origin',
+        })
+        const payload = await readJsonRecord(response)
+        if (!response.ok) {
+          setError(safeErrorMessage(payload, '邮箱或密码错误'))
+          return
+        }
+        const user = asRecord(payload?.user)
+        window.location.replace(user?.mustChangePassword === true ? '/change-password' : '/login/complete')
+      } catch {
+        setError('业务服务暂不可用，请稍后重试')
       }
-      const user = asRecord(payload?.user)
-      window.location.replace(user?.mustChangePassword === true ? '/change-password' : '/login/complete')
-    } catch {
-      setError('业务服务暂不可用，请稍后重试')
-    } finally {
-      stop()
-    }
+    })
   }
 
   return (
@@ -68,7 +68,7 @@ export function LoginForm({ sessionExpired = false }: { sessionExpired?: boolean
         onPasswordChange={setPassword}
         onSubmit={submit}
       />
-      <p className="auth-links">
+      <p className="os-auth-links">
         <a href="/forgot-password" data-testid="forgot-password-link">
           忘记密码？申请重置
         </a>
@@ -96,33 +96,43 @@ function LoginFields({
 }) {
   return (
     <form
-      className="auth-form"
+      className="os-form"
       onSubmit={(event) => {
         void onSubmit(event)
       }}
     >
-      <AuthField
+      <TextField
         label="邮箱"
         testId="login-email"
         type="email"
         autoComplete="username"
         value={email}
         onChange={onEmailChange}
+        required
       />
-      <AuthField
+      <TextField
         label="密码"
         testId="login-password"
         type="password"
         autoComplete="current-password"
         value={password}
         onChange={onPasswordChange}
+        required
       />
       {error ? (
         <FormMessage kind="error" testId="login-error">
           {error}
         </FormMessage>
       ) : null}
-      <AuthSubmit busy={busy} label="登录" busyLabel="正在登录…" testId="login-submit" />
+      <ActionButton
+        type="submit"
+        variant="primary"
+        fullWidth
+        busy={busy}
+        label="登录"
+        busyLabel="正在登录…"
+        testId="login-submit"
+      />
     </form>
   )
 }

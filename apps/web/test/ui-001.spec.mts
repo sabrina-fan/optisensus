@@ -177,6 +177,53 @@ test('UI-001 响应式审计：登录、会话过期、注册关闭与首次改�
   await auditUi001ViewportsAndThemes(page, '首次改密页')
 })
 
+test('UI-001 登录表单保持必填、减少动效并在异步提交期间禁用和防重', async ({ page }) => {
+  await blockExternal(page, services.webBase, services.blocked)
+  let requests = 0
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/auth/sign-in/email', async (route) => {
+    requests += 1
+    await gate
+    await route.fulfill({
+      status: 401,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: '邮箱或密码错误' }),
+    })
+  })
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+    await page.goto(`${services.webBase}/login`, { waitUntil: 'networkidle' })
+    const email = page.getByTestId('login-email')
+    const password = page.getByTestId('login-password')
+    const submit = page.getByTestId('login-submit')
+    await expect(email).toHaveAttribute('required', '')
+    await expect(password).toHaveAttribute('required', '')
+    await email.fill('duplicate-submit@example.test')
+    await password.fill('synthetic-password')
+    await submit.evaluate((button: HTMLButtonElement) => {
+      button.click()
+      button.click()
+    })
+    await expect(submit).toBeDisabled()
+    await expect(submit).toHaveAttribute('aria-busy', 'true')
+    await expect(submit).toHaveText('正在登录…')
+    await expect.poll(() => requests).toBe(1)
+    await expect(submit).toHaveCSS('transition-duration', '0s')
+    release()
+    await expect(page.getByTestId('login-error')).toHaveRole('alert')
+    await expect(page.getByTestId('login-error')).toHaveText('邮箱或密码错误')
+    await expect(submit).toBeEnabled()
+    await expect(submit).toHaveText('登录')
+    expect(requests).toBe(1)
+  } finally {
+    release()
+  }
+})
+
 async function expectKeyboardFocus(control: Locator) {
   await expect(control).toBeFocused()
   await expect(control).not.toHaveCSS('outline-style', 'none')

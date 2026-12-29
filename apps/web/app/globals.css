@@ -1,5 +1,5 @@
 /* 旧页面兼容区。新增控件使用 packages/ui，业务规则随使用方迁入局部样式。 */
-:where(.os-shell, .os-auth-shell) h1 {
+:where(.os-shell) h1 {
   margin: 0 0 10px;
   font-size: clamp(24px, 4vw, 30px);
   line-height: 1.2;
@@ -101,28 +101,6 @@
 
 :where(dl).meta.compact > div {
   padding-top: 9px;
-}
-
-/* 认证表单与链接 */
-:where(.os-auth-shell) .auth-form {
-  margin-top: 24px;
-  display: grid;
-  gap: 16px;
-}
-
-:where(.os-auth-shell) .auth-links {
-  margin: 18px 0 0;
-  font-size: 13.5px;
-}
-
-:where(.os-auth-shell) .auth-links a {
-  color: var(--os-color-accent);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-:where(.os-auth-shell) .auth-links a:hover {
-  text-decoration: underline;
 }
 
 /* 工作空间与项目 */

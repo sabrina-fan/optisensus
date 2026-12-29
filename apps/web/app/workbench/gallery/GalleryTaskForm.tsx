@@ -1,5 +1,6 @@
 'use client'
 
+import { ActionButton } from '@optisensus/ui'
 import css from './styles.module.css'
 import parts from '../CatalogParts.module.css'
 import { useEffect, useState } from 'react'
@@ -346,15 +347,16 @@ function TaskSubmitButton({
   onSubmit: () => void
 }) {
   return (
-    <button
-      type="button"
-      className="os-button os-button--primary os-button--small"
-      data-testid="gallery-task-create"
+    <ActionButton
+      label="创建任务并逐条回读"
+      busyLabel="正在创建任务并回读…"
+      busy={busyKey === 'task-create'}
+      size="small"
+      variant="primary"
+      testId="gallery-task-create"
       disabled={disabled}
       onClick={onSubmit}
-    >
-      {busyKey === 'task-create' ? '正在创建任务并回读…' : '创建任务并逐条回读'}
-    </button>
+    />
   )
 }
 

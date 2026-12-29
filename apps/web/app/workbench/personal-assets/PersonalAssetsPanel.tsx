@@ -1,5 +1,6 @@
 'use client'
 
+import { usePendingActions } from '@optisensus/ui'
 import { useMemo, useState } from 'react'
 import {
   filterPersonalEntries,
@@ -9,7 +10,7 @@ import {
 } from '../../../lib/personal-assets-model.ts'
 import { usePersonalAssetsState } from '../../../lib/personal-assets-state.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
-import { AssetBrowser, CopyValue, useAssetAction } from '../asset-browser/index.ts'
+import { AssetBrowser, CopyValue } from '../asset-browser/index.ts'
 import { personalAssetSlots } from './personalAssetSlots.tsx'
 import { PersonalAssetsCreateForm } from './PersonalAssetsCreateForm.tsx'
 import { PersonalAssetsFilters } from './PersonalAssetsFilters.tsx'
@@ -134,7 +135,7 @@ export function PersonalAssetsPanel({
   const base = personalAssetsBasePath(detail.workspace.id)
   const state = usePersonalAssetsState(base, canWrite)
   const { filtered, selection, query, filters } = usePersonalBrowse(state)
-  const insert = useAssetAction(300)
+  const insert = usePendingActions(300)
   const { notice, failed, reload, error } = useLibraryNotice(state)
   function insertEntry(entry: PersonalAssetEntryView) {
     if (!canWrite || !onInsert || state.busyKey !== undefined) return

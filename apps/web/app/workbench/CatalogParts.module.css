@@ -101,19 +101,13 @@
   align-items: center;
   max-width: 100%;
   padding: 3px 8px;
-  border: 1px solid var(--os-color-border);
+  border: 1px solid var(--os-color-accent-border);
   border-radius: 999px;
-  background: var(--os-color-surface-muted);
-  color: var(--os-color-text);
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
   font-size: 11.5px;
   font-weight: 600;
   overflow-wrap: anywhere;
-}
-
-.versionChip {
-  border-color: var(--os-color-accent-border);
-  background: var(--os-color-accent-soft);
-  color: var(--os-color-accent-soft-text);
 }
 
 .formActions {

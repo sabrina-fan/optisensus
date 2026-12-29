@@ -1,5 +1,6 @@
 'use client'
 
+import { ActionButton } from '@optisensus/ui'
 import css from './styles.module.css'
 import parts from '../CatalogParts.module.css'
 import {
@@ -96,15 +97,16 @@ function TaskRow({
           {task.templateName} · 版本 {task.templateVersion}
         </span>
       </div>
-      <button
-        type="button"
-        className="os-button os-button--secondary os-button--small"
-        data-testid="gallery-task-open"
+      <ActionButton
+        label="回读任务"
+        busyLabel="正在回读…"
+        busy={busyKey === 'task-open'}
+        size="small"
+        variant="secondary"
+        testId="gallery-task-open"
         disabled={busyKey !== undefined}
-        onClick={() => void onOpen(task.taskId)}
-      >
-        {busyKey === 'task-open' ? '正在回读…' : '回读任务'}
-      </button>
+        onClick={() => onOpen(task.taskId)}
+      />
     </li>
   )
 }

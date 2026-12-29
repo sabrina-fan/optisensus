@@ -1,5 +1,6 @@
 'use client'
 
+import { ActionButton } from '@optisensus/ui'
 import css from './styles.module.css'
 import parts from '../CatalogParts.module.css'
 import { useState } from 'react'
@@ -166,15 +167,16 @@ function TemplateCreateForm({
           onChange={setEntryId}
         />
       </div>
-      <button
-        type="button"
-        className="os-button os-button--primary os-button--small"
-        data-testid="gallery-template-create"
+      <ActionButton
+        label="新建模板"
+        busyLabel="正在创建模板…"
+        busy={busyKey === 'template-create'}
+        size="small"
+        variant="primary"
+        testId="gallery-template-create"
         disabled={!canCreate}
-        onClick={() => void onCreate(name.trim(), entryId)}
-      >
-        {busyKey === 'template-create' ? '正在创建模板…' : '新建模板'}
-      </button>
+        onClick={() => onCreate(name.trim(), entryId)}
+      />
     </div>
   )
 }
@@ -198,28 +200,26 @@ function TemplateActionButtons({
   const retireDisabled = actionsDisabled || selected?.status === 'retired'
   return (
     <div className={parts.formActions}>
-      <button
-        type="button"
-        className="os-button os-button--secondary os-button--small"
-        data-testid="gallery-template-update"
+      <ActionButton
+        label="更新模板版本"
+        busyLabel="正在更新模板…"
+        busy={busyKey === 'template-update'}
+        size="small"
+        variant="secondary"
+        testId="gallery-template-update"
         disabled={actionsDisabled}
-        onClick={() => {
-          if (selected) void onUpdate(selected.templateId, selected.latestVersion, entryId)
-        }}
-      >
-        {busyKey === 'template-update' ? '正在更新模板…' : '更新模板版本'}
-      </button>
-      <button
-        type="button"
-        className="os-button os-button--ghost os-button--small"
-        data-testid="gallery-template-retire"
+        onClick={selected ? () => onUpdate(selected.templateId, selected.latestVersion, entryId) : undefined}
+      />
+      <ActionButton
+        label="停用模板"
+        busyLabel="正在停用模板…"
+        busy={busyKey === 'template-retire'}
+        size="small"
+        variant="ghost"
+        testId="gallery-template-retire"
         disabled={retireDisabled}
-        onClick={() => {
-          if (selected) void onRetire(selected.templateId, selected.latestVersion)
-        }}
-      >
-        {busyKey === 'template-retire' ? '正在停用模板…' : '停用模板'}
-      </button>
+        onClick={selected ? () => onRetire(selected.templateId, selected.latestVersion) : undefined}
+      />
     </div>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
-import { useId, useRef, useState, type ComponentPropsWithRef, type ReactNode } from 'react'
+import { useId, type ComponentPropsWithRef, type ReactNode } from 'react'
+import { usePendingActions } from './usePendingActions.ts'
 
 type FieldProps = {
   label: string
@@ -64,7 +65,7 @@ export function TextField(props: TextFieldProps) {
   const { field, control } = useControl<'input'>(props)
   return (
     <Field {...field}>
-      <input type="text" required {...control} />
+      <input type="text" {...control} />
     </Field>
   )
 }
@@ -85,19 +86,24 @@ export function TextAreaField(props: TextAreaFieldProps) {
   )
 }
 
-export type FormMessageProps = {
-  kind: 'error' | 'success'
+export type FormMessageKind = 'error' | 'success' | 'info'
+export type FormMessageProps = Omit<ComponentPropsWithRef<'div'>, 'children' | 'role'> & {
+  kind: FormMessageKind
   testId: string
   children: ReactNode
 }
 
-export function FormMessage({ kind, testId, children }: FormMessageProps) {
-  const kindClass = kind === 'error' ? 'form-error' : 'form-success'
+export function FormMessage({ kind, testId, children, className, ...props }: FormMessageProps) {
+  const kindClass = kind === 'error' ? 'form-error' : kind === 'success' ? 'form-success' : 'form-info'
   return (
     <div
-      className={`os-form-message os-form-message--${kind} ${kindClass}`}
+      {...props}
+      className={['os-form-message', `os-form-message--${kind}`, kindClass, className]
+        .filter(Boolean)
+        .join(' ')}
       role={kind === 'error' ? 'alert' : 'status'}
       data-testid={testId}
+      data-tone={kind}
     >
       {children}
     </div>
@@ -111,17 +117,22 @@ export type ActionButtonProps = Omit<ComponentPropsWithRef<'button'>, 'onClick' 
   testId?: string | undefined
   type?: 'button' | 'submit' | undefined
   variant?: 'primary' | 'secondary' | 'ghost' | undefined
+  size?: 'small' | undefined
   onClick?: (() => void | Promise<void>) | undefined
   fullWidth?: boolean | undefined
 }
 
 function actionButtonClass(
   variant: NonNullable<ActionButtonProps['variant']>,
+  size: ActionButtonProps['size'],
   fullWidth: boolean,
   className: string | undefined,
 ): string {
+  const sizeClass = size === 'small' ? 'os-button--small' : ''
   const widthClass = fullWidth ? 'os-button--full' : ''
-  return ['os-button', `os-button--${variant}`, widthClass, className ?? ''].filter(Boolean).join(' ')
+  return ['os-button', `os-button--${variant}`, sizeClass, widthClass, className ?? '']
+    .filter(Boolean)
+    .join(' ')
 }
 
 function actionButtonLabel(label: string, busy: boolean, busyLabel: string | undefined): string {
@@ -136,35 +147,25 @@ export function ActionButton({
   testId,
   type = 'button',
   variant = 'primary',
+  size,
   className,
   onClick,
   disabled = false,
   fullWidth = false,
   ...props
 }: ActionButtonProps) {
-  const [pending, setPending] = useState(false)
-  const locked = useRef(false)
-  const busy = externalBusy || pending
-  async function activate() {
-    if (locked.current || busy || disabled) return
-    locked.current = true
-    try {
-      const result: unknown = onClick?.()
-      if (result instanceof Promise) {
-        setPending(true)
-        await result
-      }
-    } finally {
-      locked.current = false
-      setPending(false)
-    }
+  const { pending, run } = usePendingActions()
+  const busy = externalBusy || pending.size > 0
+  function activate() {
+    if (busy || disabled) return
+    void run('action', () => onClick?.())
   }
   return (
     <button
       {...props}
       type={type}
-      className={actionButtonClass(variant, fullWidth, className)}
-      onClick={onClick ? () => void activate() : undefined}
+      className={actionButtonClass(variant, size, fullWidth, className)}
+      onClick={onClick ? activate : undefined}
       disabled={disabled || busy}
       aria-busy={busy ? true : undefined}
       data-testid={testId}
