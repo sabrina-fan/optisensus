@@ -1,0 +1,89 @@
+.sampleMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+
+.definitionSteps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.definitionStep {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.definitionStep strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.definitionStep small {
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+
+.stepIndex {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--os-color-accent-soft);
+  color: var(--os-color-accent-soft-text);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.sampleActions {
+  display: grid;
+  gap: 10px;
+}
+
+.sampleActions > button:disabled {
+  box-shadow: none;
+}
+
+.sampleActions + p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.sampleActions + p a {
+  color: var(--os-color-accent);
+  text-underline-offset: 3px;
+}
+
+.advanced {
+  border-top: 1px solid var(--os-color-border);
+  padding-top: 6px;
+}
+
+.advanced summary {
+  cursor: pointer;
+  color: var(--os-color-accent);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 34px;
+}
+
+.advanced > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.advanced button {
+  white-space: normal;
+  font-size: 13px;
+  padding-inline: 4px;
+}

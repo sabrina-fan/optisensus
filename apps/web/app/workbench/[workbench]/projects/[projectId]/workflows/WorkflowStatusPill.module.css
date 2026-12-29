@@ -1,0 +1,46 @@
+.statusPill {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--workflow-status-fg);
+  background: var(--workflow-status-bg);
+}
+
+.status_pending {
+  --workflow-status-fg: var(--os-color-text-muted);
+  --workflow-status-bg: var(--os-color-surface-muted);
+  --workflow-status-dot: var(--os-color-border-strong);
+}
+
+.status_running {
+  --workflow-status-fg: var(--os-color-info);
+  --workflow-status-bg: var(--os-color-info-bg);
+  --workflow-status-dot: var(--os-color-info);
+}
+
+.status_waiting {
+  --workflow-status-fg: var(--os-color-info);
+  --workflow-status-bg: var(--os-color-info-bg);
+  --workflow-status-dot: var(--os-color-info);
+}
+
+.status_waiting_confirmation {
+  --workflow-status-fg: var(--os-color-warning);
+  --workflow-status-bg: var(--os-color-warning-bg);
+  --workflow-status-dot: var(--os-color-warning);
+}
+
+.status_succeeded {
+  --workflow-status-fg: var(--os-color-success);
+  --workflow-status-bg: var(--os-color-success-bg);
+  --workflow-status-dot: var(--os-color-success);
+}
+
+.status_failed {
+  --workflow-status-fg: var(--os-color-danger);
+  --workflow-status-bg: var(--os-color-danger-bg);
+  --workflow-status-dot: var(--os-color-danger);
+}

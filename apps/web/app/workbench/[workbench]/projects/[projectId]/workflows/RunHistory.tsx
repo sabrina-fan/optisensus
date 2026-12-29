@@ -1,7 +1,8 @@
 'use client'
 
 import type { WorkflowRun } from '../../../../../../lib/workflow-types.ts'
-import styles from './workflows.module.css'
+import styles from './RunHistory.module.css'
+import sharedStyles from './workflows.module.css'
 import { runStatusLabel, timeText } from './workflow-format.ts'
 
 export function RunHistory({
@@ -14,15 +15,20 @@ export function RunHistory({
   onSelect: (runId: string) => void
 }) {
   return (
-    <section id="workflow-history" tabIndex={-1} className={styles.panel} data-testid="workflow-run-history">
-      <div className={styles.panelHead}>
+    <section
+      id="workflow-history"
+      tabIndex={-1}
+      className={sharedStyles.panel}
+      data-testid="workflow-run-history"
+    >
+      <div className={sharedStyles.panelHead}>
         <div>
           <h2>运行历史</h2>
         </div>
-        <span className={styles.kindBadge}>{runs.length} 条</span>
+        <span className={sharedStyles.kindBadge}>{runs.length} 条</span>
       </div>
       {runs.length === 0 ? (
-        <p className={styles.panelNote} data-testid="workflow-history-empty">
+        <p className={sharedStyles.panelNote} data-testid="workflow-history-empty">
           暂无运行历史
         </p>
       ) : (

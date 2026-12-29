@@ -1,0 +1,217 @@
+.steps {
+  margin: 0 0 0 7px;
+  border-left: 1px solid var(--os-color-border);
+  padding: 0 0 0 11px;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.stepCard {
+  display: grid;
+  gap: 5px;
+  position: relative;
+  padding: 10px 0 8px 6px;
+  border-bottom: 1px solid var(--os-color-border);
+}
+
+.stepCard::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  left: -20px;
+  width: 10px;
+  height: 10px;
+  background: var(--workflow-status-dot, var(--os-color-border-strong));
+  border: 3px solid var(--os-color-surface-raised);
+  box-sizing: content-box;
+  border-radius: 50%;
+}
+
+.stepCard:focus {
+  outline: 2px solid var(--os-color-focus);
+}
+
+.stepHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stepHead strong {
+  display: block;
+  font-size: 14px;
+}
+
+.stepHead small {
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.facts div {
+  min-width: 0;
+}
+
+.facts dt {
+  color: var(--os-color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.facts dd {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--os-font-mono);
+  font-size: 11.5px;
+}
+
+.stepError,
+.stepDecision,
+.stepOutput {
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: var(--os-radius-xs);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.stepError {
+  background: var(--os-color-danger-bg);
+  color: var(--os-color-danger);
+}
+
+.stepDecision {
+  background: var(--os-color-warning-bg);
+  color: var(--os-color-warning);
+}
+
+.stepOutput {
+  background: var(--os-color-success-bg);
+  color: var(--os-color-success);
+}
+
+.attempts {
+  display: grid;
+  gap: 5px;
+}
+
+.factLabel {
+  color: var(--os-color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.attemptList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.attemptList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--os-radius-xs);
+  background: var(--os-color-surface-raised);
+  font-size: 12px;
+}
+
+.attemptList code {
+  font-family: var(--os-font-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.attemptList small {
+  color: var(--os-color-text-muted);
+  margin-left: auto;
+}
+
+.attemptNumber {
+  font-weight: 700;
+}
+
+.stepActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.detailButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font: 600 13px/1.4 var(--os-font-sans);
+  color: var(--os-color-accent);
+  text-decoration: none;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  justify-self: start;
+  padding: 0;
+}
+
+.detailButton:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.dialog {
+  width: min(520px, calc(100% - 32px));
+  max-height: 80dvh;
+  padding: 22px;
+  color: var(--os-color-text);
+  background: var(--os-color-surface-raised);
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-lg);
+  box-shadow: var(--os-shadow-card);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.dialog[open] {
+  display: grid;
+  gap: 20px;
+}
+
+.dialog::backdrop {
+  background: var(--os-color-scrim);
+}
+
+.dialog .facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dialog :is(code, .mono, .stepError) {
+  user-select: all;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stepCard {
+    transition:
+      background-color var(--os-motion-fast),
+      border-color var(--os-motion-fast);
+  }
+}
+
+@media (max-width: 760px) {
+  .dialog .facts {
+    grid-template-columns: 1fr;
+  }
+}
