@@ -272,6 +272,7 @@ export function HistoryWorkspace(project: HistoryProject) {
     children: (
       <HistoryDetailPanel
         detail={state.detail}
+        open={open}
         loading={state.loadingDetail}
         now={now}
         busy={state.busy}
