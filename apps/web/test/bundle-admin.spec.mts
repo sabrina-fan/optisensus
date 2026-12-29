@@ -1,3 +1,4 @@
+import { inspectBundleLayout, toggleRecords } from './support/bundle-management.mts'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { ensurePlatformAdminSession } from './support/platform-admin-web.ts'
 import { login } from './support/qa-ica-browser.mts'
@@ -346,17 +347,7 @@ test('资料发布沿用工作台导航与主题，切换宽度不重发，键�
   })
   await check(page)
   await expect(button(page, '发布')).toBeVisible()
-  for (const width of [1440, 820, 390]) {
-    await page.setViewportSize({ width, height: 900 })
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
-      await expect(page.getByRole('columnheader', { name: '原因' })).toBeInViewport({ ratio: 1 })
-      await expect(button(page, '退出登录')).toBeVisible()
-      await page.screenshot({ path: info.outputPath(width + '-' + colorScheme + '.png'), fullPage: true })
-      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    }
-  }
+  await inspectBundleLayout(page, info)
   await expect(page.getByRole('link', { name: '返回平台管理' })).toHaveAttribute('href', '/admin/roles')
   await expect(page.getByRole('heading', { name: '无限画布 · 版本 3', exact: true })).toBeFocused()
   await page.keyboard.press('Tab')
@@ -365,6 +356,7 @@ test('资料发布沿用工作台导航与主题，切换宽度不重发，键�
   await expect(button(page, '取消')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(button(page, '发布')).toBeFocused()
+  await toggleRecords(page)
   await button(page, '查看详情').first().press('Enter')
   await expect(button(page, '撤回')).toBeInViewport()
   expect(calls).toEqual(['', '/preflight', '/' + release])
