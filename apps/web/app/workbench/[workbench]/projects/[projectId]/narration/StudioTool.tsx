@@ -32,24 +32,58 @@ type Tool = keyof typeof titles
 type Selection = { tool: Tool; trigger: HTMLButtonElement; index?: number | undefined }
 const Tools = createContext<{
   selected: Selection | null
-  choose: (selection: Selection | null) => void
+  choose: (selection: Selection) => void
+  dismiss: (selection: Selection, panel: HTMLElement) => void
 } | null>(null)
 
 export function StudioTools({ children, taskId }: { children: ReactNode; taskId: string | undefined }) {
   const [selection, choose] = useState<Selection | null>(null)
+  const restore = useRef<{ trigger: HTMLButtonElement; panel: HTMLElement } | null>(null)
   useLayoutEffect(() => {
+    restore.current = null
     choose(null)
   }, [taskId])
-  const value = useMemo(() => ({ selected: selection, choose }), [selection])
+  // 页内按钮要等 React 去掉 popover 属性、面板回到文档流后才能聚焦。
+  useLayoutEffect(() => {
+    const pending = restore.current
+    restore.current = null
+    if (selection || !pending?.trigger.isConnected) return
+    const active = document.activeElement
+    if (active === document.body || pending.panel.contains(active)) {
+      pending.trigger.focus()
+    }
+  }, [selection])
+  const value = useMemo(
+    () => ({
+      selected: selection,
+      choose,
+      dismiss(closed: Selection, panel: HTMLElement) {
+        restore.current = { trigger: closed.trigger, panel }
+        choose((current) => (current === closed ? null : current))
+      },
+    }),
+    [selection],
+  )
   return <Tools.Provider value={value}>{children}</Tools.Provider>
 }
 
-export function ToolButton({ tool, children, index }: { tool: Tool; children?: ReactNode; index?: number }) {
+export function ToolButton({
+  tool,
+  children,
+  index,
+  inline,
+}: {
+  tool: Tool
+  children?: ReactNode
+  index?: number
+  inline?: boolean
+}) {
   const context = useContext(Tools)
   return (
     <button
       type="button"
       className={css.trigger}
+      aria-describedby={inline ? 'jm-title-' + tool : undefined}
       aria-controls={'jm-' + tool}
       aria-haspopup="dialog"
       aria-expanded={context?.selected?.tool === tool}
@@ -67,24 +101,18 @@ export function StudioTool({ tool, children }: { tool: Tool; children: ReactNode
   const selected = context?.selected?.tool === tool ? context.selected : null
   const panel = useRef<HTMLDivElement>(null)
   const close = useRef<HTMLButtonElement>(null)
-  const choose = context?.choose
   useLayoutEffect(() => {
     const node = panel.current
     if (!selected || !node) return
+    // 同一工具有多个入口。重新打开，让浏览器也记住这次的返回位置。
+    if (node.matches(':popover-open')) {
+      node.hidePopover()
+      selected.trigger.focus({ preventScroll: true })
+    }
     node.showPopover()
     close.current?.focus({ preventScroll: true })
     node.scrollTop = 0
-    function dismiss() {
-      if (node?.matches(':popover-open')) return
-      choose?.(null)
-      if (document.activeElement === document.body) {
-        if (selected?.trigger.isConnected) selected.trigger.focus({ preventScroll: true })
-        else node?.focus({ preventScroll: true })
-      }
-    }
-    node.addEventListener('toggle', dismiss)
-    return () => node.removeEventListener('toggle', dismiss)
-  }, [selected, choose])
+  }, [selected])
   return (
     <div
       id={'jm-' + tool}
@@ -94,23 +122,25 @@ export function StudioTool({ tool, children }: { tool: Tool; children: ReactNode
       role={selected ? 'dialog' : undefined}
       aria-label={selected ? titles[tool] : undefined}
       popover={selected ? 'auto' : undefined}
+      onToggle={(event) => {
+        if (selected && !event.currentTarget.matches(':popover-open'))
+          context?.dismiss(selected, event.currentTarget)
+      }}
     >
       <header className={css.bar}>
-        <strong>{titles[tool]}</strong>
-        {selected ? (
+        <strong id={'jm-title-' + tool}>{titles[tool]}</strong>
+        <ToolButton tool={tool} inline>
+          展开工具
+        </ToolButton>
+        {selected && (
           <button
             className={css.trigger}
             ref={close}
             type="button"
-            onClick={() => {
-              panel.current?.hidePopover()
-              selected.trigger.focus()
-            }}
+            onClick={() => panel.current?.hidePopover()}
           >
             关闭
           </button>
-        ) : (
-          <ToolButton tool={tool}>展开工具</ToolButton>
         )}
       </header>
       {children}
