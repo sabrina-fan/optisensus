@@ -1,5 +1,6 @@
 'use client'
 
+import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { useEffect, useRef } from 'react'
 import { scriptVideoBasePath } from '../../../../../../lib/script-video-client.ts'
 import { CopyEditorPanel } from './CopyEditorPanel.tsx'
@@ -67,25 +68,36 @@ function WorkspaceContent({
   const { state } = controller
   const results = <RendersPanel controller={controller} canWrite={canWrite} />
   const showResultsFirst = !canWrite && state.renders.length > 0
-  return (
-    <>
-      {showResultsFirst && results}
+  const tools = {
+    label: '示例与个人副本',
+    children: (
       <div className={styles.topGrid}>
         <ExamplePanel controller={controller} />
         <CopyListPanel controller={controller} />
       </div>
-      {state.detail && (
-        <nav className={styles.links} aria-label="脚本视频分区">
-          {state.exampleDetail && <a href="#script-example">示例</a>}
-          <a href="#script-editor">副本详情</a>
-          <a href="#script-tasks">生成任务</a>
-          <a href="#script-renders">渲染与下载</a>
-        </nav>
-      )}
-      <CopyEditorPanel controller={controller} canWrite={canWrite} />
-      <TasksPanel controller={controller} canWrite={canWrite} />
-      {!showResultsFirst && results}
-      <ExampleDetail controller={controller} canWrite={canWrite} />
-    </>
+    ),
+  }
+  return (
+    <WorkspaceLayout
+      variant="editor"
+      label="脚本编辑与结果"
+      toolbar={showResultsFirst && results}
+      tools={tools}
+    >
+      <div className={styles.stack}>
+        {state.detail && (
+          <nav className={styles.links} aria-label="脚本视频分区">
+            {state.exampleDetail && <a href="#script-example">示例</a>}
+            <a href="#script-editor">副本详情</a>
+            <a href="#script-tasks">生成任务</a>
+            <a href="#script-renders">渲染与下载</a>
+          </nav>
+        )}
+        <CopyEditorPanel controller={controller} canWrite={canWrite} />
+        <TasksPanel controller={controller} canWrite={canWrite} />
+        {!showResultsFirst && results}
+        <ExampleDetail controller={controller} canWrite={canWrite} />
+      </div>
+    </WorkspaceLayout>
   )
 }

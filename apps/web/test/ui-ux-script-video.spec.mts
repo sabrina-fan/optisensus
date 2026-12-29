@@ -85,6 +85,12 @@ test('IC-017 暗色节点可读，首屏可另存，个人副本与预览无横�
     run: async ({ page }) => {
       await openScriptVideoPage(page, runtime)
       await expectExampleReadOnly(page)
+      await expect(
+        page.getByRole('region', { name: '示例与个人副本' }).getByTestId('script-video-copies'),
+      ).toBeVisible({ timeout: 2000 })
+      await expect(
+        page.getByRole('region', { name: '脚本编辑与结果' }).getByTestId('script-video-example-detail'),
+      ).toBeVisible()
       await matrix(page, 'example')
       await createCopyFromExample(page, '晨光' + 'A'.repeat(56))
       await matrix(page, 'copy')
