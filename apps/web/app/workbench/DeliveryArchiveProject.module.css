@@ -1,0 +1,20 @@
+.project {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--os-color-text-muted);
+}
+.project span {
+  flex: none;
+}
+.project select:global(.os-input) {
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+  color: var(--os-color-text);
+  background-color: var(--os-color-surface-muted);
+  border: 1px solid var(--os-color-border);
+  font-size: 13px;
+}

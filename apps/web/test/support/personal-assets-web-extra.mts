@@ -57,6 +57,7 @@ async function createCanvasReferenceTarget(env: ExtraEnv): Promise<string> {
 }
 
 async function createTextThroughUi(page: Page): Promise<string> {
+  await page.getByTestId('personal-create-toggle').click()
   await page.getByTestId('personal-create-title').fill('页面新建提示词')
   await page.getByTestId('personal-create-content').fill('窗边书桌与台灯')
   await page.getByTestId('personal-create-tags').fill('室内, 夜景')
@@ -71,6 +72,7 @@ async function createTextThroughUi(page: Page): Promise<string> {
 }
 
 async function verifyFilters(page: Page, entryId: string): Promise<void> {
+  await page.getByTestId('personal-filter-toggle').click()
   await page.getByTestId('personal-kind-filter').selectOption('text')
   await expect(page.getByTestId('personal-asset-item')).toHaveCount(3)
   await page.getByTestId('personal-kind-filter').selectOption('')
@@ -120,7 +122,12 @@ export async function runOwnerActionsScenario(page: Page, env: ExtraEnv): Promis
   await page.getByTestId('personal-sync-button').click()
   await expect(page.getByTestId('personal-assets-notice')).toContainText('同步核对完成')
   await expect(page.getByTestId('personal-assets-notice')).toContainText('缺失版本 0 项')
-  await cardById(page, entryId).getByTestId('personal-asset-delete').click()
+  await waitForLibraryReady(page, { total: 8, videos: 3, images: 2 })
+  const remove = cardById(page, entryId).getByTestId('personal-asset-delete')
+  await expect(remove).toBeEnabled()
+  await remove.scrollIntoViewIfNeeded()
+  await expect(remove).toBeInViewport()
+  await remove.click()
   await expect(page.getByTestId('personal-asset-item')).toHaveCount(7, { timeout: 15000 })
   await expect(page.getByTestId('personal-assets-notice')).toContainText('已删除条目')
   const receipt = await receiptOf(page)

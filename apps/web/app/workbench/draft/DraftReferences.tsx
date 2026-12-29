@@ -33,7 +33,7 @@ function ReferenceCard({
   const downloadable = draftCanDownload(draft, reference)
   return (
     <li
-      className="gallery-card draft-ref-card"
+      className="draft-ref-card"
       data-testid="draft-ref"
       data-reference-id={reference.referenceId}
       data-asset-id={reference.assetId}
@@ -114,14 +114,9 @@ export function DraftReferences({
   onGrant: (referenceId: string, kind: DraftGrantKind) => Promise<void>
 }) {
   return (
-    <section className="gallery-section" data-testid="draft-references">
+    <section data-testid="draft-references">
       <div className="gallery-section-head">
-        <div>
-          <h3>当前版本引用</h3>
-          <p className="gallery-hint">
-            授权过期时暂停播放与下载；待确认或需重选的引用不会进入发布与渲染，也不会申请短时授权。
-          </p>
-        </div>
+        <h3>当前版本引用</h3>
         <span className="count-badge" data-testid="draft-ref-count">
           {draft.references.length} 条引用
         </span>

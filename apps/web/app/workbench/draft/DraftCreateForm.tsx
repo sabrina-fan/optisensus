@@ -44,11 +44,7 @@ export function DraftCreateForm({
   }
 
   return (
-    <form
-      className="gallery-form-block draft-create"
-      data-testid="draft-create"
-      onSubmit={(event) => void submit(event)}
-    >
+    <form className="draft-create" data-testid="draft-create" onSubmit={(event) => void submit(event)}>
       <h4>新建草稿</h4>
       <DraftFormFields
         labels={DRAFT_CREATE_LABELS}

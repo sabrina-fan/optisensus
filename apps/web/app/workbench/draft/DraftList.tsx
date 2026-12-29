@@ -15,7 +15,7 @@ function DraftListItem({
 }) {
   return (
     <li
-      className="gallery-card draft-list-item"
+      className="draft-list-item"
       data-testid="draft-item"
       data-draft-id={draft.draftId}
       data-selected={String(selected)}
@@ -30,6 +30,7 @@ function DraftListItem({
       <button
         type="button"
         className="draft-open-button"
+        aria-current={selected ? 'true' : undefined}
         data-testid="draft-open"
         disabled={busyKey !== undefined}
         onClick={() => void onOpen(draft.draftId)}
@@ -60,12 +61,9 @@ export function DraftList({
   onOpen: (draftId: string) => Promise<void>
 }) {
   return (
-    <section className="gallery-section" data-testid="draft-list-section">
+    <section data-testid="draft-list-section">
       <div className="gallery-section-head">
-        <div>
-          <h3>业务库草稿列表</h3>
-          <p className="gallery-hint">按当前项目隔离；断开中台时仍可回读已保存的标题、版本与引用状态。</p>
-        </div>
+        <h3>草稿</h3>
         <span className="count-badge" data-testid="draft-count">
           {drafts.length} 份草稿
         </span>
