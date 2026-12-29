@@ -106,6 +106,7 @@ test('CY-007 · 从审批进入，批注和改片各提交一次，重开保留�
     const retry = page.getByRole('button', { name: '重新加载改片', exact: true })
     await expect(retry).toBeVisible()
     await retry.click()
+    await verifyRevisionNavigation(page)
     await review(page)
     expect(blocked).toEqual([])
   } finally {
@@ -132,4 +133,26 @@ async function cancelConflict(page: Page) {
   await expect(save).toBeFocused()
   await expect(page.getByTestId('rev-draft-chip')).toHaveCount(1)
   await expect(page.getByTestId('rev-active-target')).toContainText('R2')
+}
+
+async function verifyRevisionNavigation(page: Page) {
+  const nav = page.getByRole('navigation', { name: '项目导航' })
+  const current = nav.locator('[aria-current="page"]')
+  await expect(current).toHaveText('版本改片')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(current).toBeInViewport({ ratio: 0.99 })
+  const approval = nav.getByRole('link', { name: '截图与样片审批' })
+  await approval.focus()
+  await page.keyboard.press('Tab')
+  await expect(current).toBeFocused()
+  await expect(current).toBeInViewport({ ratio: 0.99 })
+  await page.screenshot({ path: test.info().outputPath('nav.png') })
+  await page.keyboard.press('Shift+Tab')
+  await expect(approval).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#cy-annotate')).toBeVisible()
+  const url = page.url()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(url + '#cy-annotate')
+  await expect(page.locator('#cy-annotate')).toBeFocused()
 }

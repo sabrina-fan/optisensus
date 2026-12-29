@@ -12,6 +12,7 @@ const tools = [
   ['manuscript', '原稿校对'],
   ['reference-proposals', '参考片研究'],
   ['edit-approvals', '截图与样片审批'],
+  ['revisions', '版本改片'],
 ] as const
 
 // 浏览器可能只露出聚焦链接的一部分。只滚动导航自身，不移动页面或抢焦点。
@@ -55,7 +56,11 @@ export function CyProjectNav({
         <a
           key={tool}
           aria-current={current === tool ? 'page' : undefined}
-          href={cyProjectLink(workspaceId, projectId, tool)}
+          href={
+            tool === 'revisions' && current === tool
+              ? '#cy-annotate'
+              : cyProjectLink(workspaceId, projectId, tool)
+          }
         >
           {title}
         </a>
