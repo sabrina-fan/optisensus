@@ -5,7 +5,7 @@ export function dualSource(path: string, wal = false) {
   try {
     if (wal) db.exec('PRAGMA journal_mode=WAL')
     db.exec(`CREATE TABLE [canvas_projects](id TEXT,user_id TEXT,project_data TEXT,created_at TEXT,updated_at TEXT,deleted_at TEXT);
- CREATE TABLE [creative_workflows](id TEXT,owner_user_id TEXT);
+ CREATE TABLE [creative_workflows](id TEXT,owner_user_id TEXT,name TEXT,category TEXT,description TEXT,data TEXT,created_at TEXT,updated_at TEXT);
  CREATE TABLE [user_configs](user_id TEXT,asset_data TEXT);`)
     for (const user of ['other', 'chosen']) {
       const nodes = [

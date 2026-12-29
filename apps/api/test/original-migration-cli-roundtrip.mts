@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { provisionTestSpace, syntheticBatch } from '@optisensus/database'
 import { startTestPostgres } from '../../../infrastructure/database/support/container.mts'
@@ -21,6 +22,21 @@ const { icOwnerDigest } = (await import(
   new URL('../dist/original-migration/ic-binding-file.js', import.meta.url).href
 )) as typeof import('../src/original-migration/ic-binding-file.ts')
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
+
+function icSource(path: string) {
+  dualSource(path, true)
+  const db = new DatabaseSync(path)
+  try {
+    for (const user of ['other', 'chosen']) {
+      db.prepare("INSERT INTO [creative_workflows] (id, owner_user_id, data) VALUES ('same',?,?)").run(
+        user,
+        JSON.stringify({ title: 'private-wf-' + user }),
+      )
+    }
+  } finally {
+    db.close()
+  }
+}
 
 async function setup(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), 'p0-joined-cli-'))
@@ -52,7 +68,7 @@ async function setup(t: TestContext) {
     })
   }
   const path = join(source, 'example.db')
-  dualSource(path)
+  icSource(path)
   const sourceDigest = sha(await readFile(path))
   const map = join(root, 'owners.json')
   await writeFile(
@@ -109,6 +125,25 @@ function prepare(f: Fixture) {
   )
   return { options, id: mapped.batchId }
 }
+async function historyCorruption(f: Fixture, options: string[], report: MigrationReport) {
+  const records = report.mappings.filter((m) => m.targetKind === 'ic_workflow_history')
+  assert.equal(records.length, 1)
+  assert.equal(records[0]!.status, 'retained')
+  assert.ok(!JSON.stringify(report).includes('private-wf-'))
+  const id = records[0]!.targetId
+  const path = join(f.cache, 'artifacts', 'sanitized', id.slice(0, 2), id)
+  const bytes = await readFile(path)
+  assert.equal(sha(bytes), id)
+  const content: unknown = JSON.parse(bytes.toString())
+  assert.ok(content && typeof content === 'object' && 'definition' in content)
+  assert.deepEqual(content.definition, { title: 'private-wf-chosen' })
+  await writeFile(path, 'changed')
+  const failed = read(f, 'verify', options, 1)
+  assert.equal(failed.checks.find((c) => c.id === 'ic_workflow_history')?.status, 'failed')
+  assert.equal(failed.checks.find((c) => c.id === 'artifact_hashes')?.status, 'passed')
+  await writeFile(path, bytes)
+}
+
 async function corruption(f: Fixture, options: string[]) {
   const original = await readFile(f.path)
   assert.equal(sha(original), f.sourceDigest)
@@ -129,12 +164,13 @@ test(
     const { options, id } = prepare(f)
     const applied = read(f, 'apply', options)
     assert.equal(applied.batchId, id)
-    assert.deepEqual(applied.failures, [])
+    assert.deepEqual(applied.failures, [], JSON.stringify(applied.units.map((u) => [u.kind, u.reasonCodes])))
     assert.equal(applied.thisRun.targetsCreated, 4)
     assert.equal(applied.summary.missingReferences, 1)
     const verified = read(f, 'verify', options)
     for (const [name, count] of [
       ['ic_owner_bindings', 1],
+      ['ic_workflow_history', 1],
       ['target_personal_assets', 1],
       ['target_canvas_projects', 1],
       ['target_cy_studio_imports', 2],
@@ -153,6 +189,7 @@ test(
     const again = read(f, 'apply', options)
     assert.equal(again.thisRun.targetsCreated, 0)
     assert.equal(again.thisRun.targetsReused, 4)
+    await historyCorruption(f, options, verified)
     await corruption(f, options)
     const rolled = read(f, 'rollback', options)
     assert.equal(rolled.rollback?.removed, 1)

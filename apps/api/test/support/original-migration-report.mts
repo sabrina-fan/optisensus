@@ -15,7 +15,9 @@ const expectedMetrics = {
   'ic-sqlite.nodes': 28,
   'ic-sqlite.connections': 12,
   'ic-sqlite.missing_reference_keys': 10,
-  'ic-sqlite.workflows_mapped': 3,
+  'ic-sqlite.workflows_source': 3,
+  'ic-sqlite.workflows_retained': 3,
+  'ic-sqlite.workflows_mapped': 0,
   'ic-sqlite.prompts_mapped': 1,
   'ic-sqlite.asset_entries': 8,
   'cy-book-dir.books': 5,
@@ -135,7 +137,7 @@ function assertMappings(first: MigrationReport) {
   assert.equal(createdKinds.get('jm_library_asset'), 6)
   assert.equal(createdKinds.get('script_video_copy'), 1)
   assert.equal(createdKinds.get('prompt'), 1)
-  assert.equal(createdKinds.get('workflow'), 3)
+  assert.equal(createdKinds.has('workflow'), false)
   assert.equal(createdKinds.get('cy_job_candidate') ?? 0, 0)
   assert.equal(createdKinds.get('cy_studio_project_candidate') ?? 0, 0)
   assert.ok(
@@ -151,6 +153,18 @@ function assertMappings(first: MigrationReport) {
   assert.ok(first.checks.some((check) => check.id === 'target_books' && check.actual === 5))
 }
 
+export function historyIds(report: MigrationReport) {
+  const records = report.mappings.filter((m) => m.targetKind === 'ic_workflow_history')
+  assert.equal(records.length, 3)
+  assert.ok(records.every((m) => m.status === 'retained' && m.sourceKind === 'ic-sqlite'))
+  const ids = records.map((m) => m.targetId).sort()
+  assert.equal(new Set(ids).size, 3)
+  assert.equal(report.summary.targetsCreated + ids.length, 52)
+  assert.equal(report.summary.targetsRetained - ids.length, 52)
+  assert.ok(!report.mappings.some((m) => m.targetKind === 'workflow'))
+  return ids
+}
+
 export function assertFirstImport(first: MigrationReport, root: string) {
   assert.deepEqual(first.summary, {
     files: 967,
@@ -161,8 +175,8 @@ export function assertFirstImport(first: MigrationReport, root: string) {
     duplicates: 1,
     rejected: 0,
     credentialsExcluded: 0,
-    targetsCreated: 52,
-    targetsRetained: 52,
+    targetsCreated: 49,
+    targetsRetained: 55,
     missingReferences: 10,
   })
   assert.equal(first.failures.length, 0)
@@ -171,7 +185,8 @@ export function assertFirstImport(first: MigrationReport, root: string) {
   assert.equal(first.thisRun.mapped, 45)
   assert.equal(first.thisRun.rawPreserved, 921)
   assert.equal(first.thisRun.duplicates, 1)
-  assert.equal(first.thisRun.targetsCreated, 52)
+  assert.equal(first.thisRun.targetsCreated, 49)
+  assert.equal(first.thisRun.targetsCreated + historyIds(first).length, 52)
   assert.equal(first.thisRun.targetsReused, 0)
   assert.equal(first.thisRun.targetsCandidate, 51)
   assert.equal(first.retainedOriginals.length, 922)
@@ -219,7 +234,7 @@ function assertTargetCounts(
   if (edited) {
     // 一幅画布、提示词和素材库已改，另一个库已设为默认。仅余八幅画布可移除。
     assert.equal(rollback.removed, 8)
-    assert.equal(rollback.retained, 44)
+    assert.equal(rollback.retained, 41)
     assert.deepEqual(
       removed.map((row) => row.kind),
       Array<string>(8).fill('canvas_project'),
@@ -227,7 +242,7 @@ function assertTargetCounts(
   } else {
     // 原件未改，四条任务关联仍有效，十笔移除只能是九幅画布和一条提示词。
     assert.equal(rollback.removed, 10)
-    assert.equal(rollback.retained, 42)
+    assert.equal(rollback.retained, 39)
     assert.deepEqual(removed.map((row) => row.kind).sort(), [
       ...Array<string>(9).fill('canvas_project'),
       'prompt',
@@ -252,6 +267,8 @@ export function assertRollbackReport(
   const { rollback } = rolledBack
   assert.ok(rollback)
   assertTargetCounts(rollback, edits !== null, tasks)
+  // 三份只读历史档案独立于可回滚的业务写入，仍须逐件保留。
+  assert.equal(rollback.retained + historyIds(rolledBack).length, edits ? 44 : 42)
   assert.equal(rollback.releasedObjects, 0)
   assert.equal(rollback.retainedHolds, holdsAfterFirst)
   assert.ok(

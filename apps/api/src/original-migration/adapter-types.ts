@@ -8,7 +8,6 @@ import type { PersonalAssetStore } from '../personal-assets/store.ts'
 import type { PopostStore } from '../popost/store.ts'
 import type { PromptStore } from '../prompt-store.ts'
 import type { ScriptVideoStore } from '../script-video/store.ts'
-import type { WorkflowStore } from '../workflow-store.ts'
 import type { CatalogFile, CatalogUnit } from './catalog-types.ts'
 import type { ArtifactStore } from './artifact-store.ts'
 import type { LocalObjectStorePlatform } from './local-object-store.ts'
@@ -105,7 +104,6 @@ export type MigrationDeps = {
     | 'settingsFor'
     | 'taskByIdInWorkspace'
   >
-  readonly workflows?: Pick<WorkflowStore, 'createWorkflow' | 'findWorkflow'>
   readonly prompts?: Pick<
     PromptStore,
     'createCategory' | 'createPrompt' | 'listCategories' | 'listPrompts' | 'getPrompt' | 'deletePrompt'

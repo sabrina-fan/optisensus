@@ -52,10 +52,6 @@ const { connectPromptStore } = (await import(
 const { connectScriptVideoStore } = (await import(
   new URL('../../apps/api/dist/script-video/store.js', import.meta.url).href
 )) as typeof import('../../apps/api/src/script-video/store.ts')
-const { connectWorkflowStore } = (await import(
-  new URL('../../apps/api/dist/workflow-store.js', import.meta.url).href
-)) as typeof import('../../apps/api/src/workflow-store.ts')
-
 const { connectPersonalAssetStore } = (await import(
   new URL('../../apps/api/dist/personal-assets/store.js', import.meta.url).href
 )) as typeof import('../../apps/api/src/personal-assets/store.ts')
@@ -100,7 +96,6 @@ type DatabaseUrls = {
   assets: string
   books: string
   jm: string
-  workflows: string
   imports: string | undefined
 }
 
@@ -112,7 +107,6 @@ function databaseUrls(requiresImports: boolean): DatabaseUrls {
     assets: requiredEnvUrl('OPTISENSUS_ASSETS_DATABASE_URL'),
     books: requiredEnvUrl('OPTISENSUS_BOOKS_DATABASE_URL'),
     jm: requiredEnvUrl('OPTISENSUS_JM_DATABASE_URL'),
-    workflows: requiredEnvUrl('OPTISENSUS_WORKFLOWS_DATABASE_URL'),
     imports: requiresImports
       ? requiredEnvUrl('OPTISENSUS_IMPORTS_DATABASE_URL')
       : envUrl('OPTISENSUS_IMPORTS_DATABASE_URL'),
@@ -138,8 +132,6 @@ async function connectMigrationStores(urls: DatabaseUrls) {
     closers.push(books)
     const jm = await connectJmStore(urls.jm, urls.assets)
     closers.push(jm)
-    const workflows = await connectWorkflowStore(urls.workflows)
-    closers.push(workflows)
     const prompts = await connectPromptStore(urls.canvas)
     closers.push(prompts)
     const scriptVideo = await connectScriptVideoStore(urls.project)
@@ -159,7 +151,6 @@ async function connectMigrationStores(urls: DatabaseUrls) {
         asset,
         books,
         jm,
-        workflows,
         prompts,
         scriptVideo,
         popost,

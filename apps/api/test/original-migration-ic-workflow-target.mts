@@ -10,7 +10,6 @@ import { test, type TestContext } from 'node:test'
 import { startWorkflowHarness, workflowListOf, runListOf } from './support/workflows-http-harness.mts'
 const load = (name: string) => import(new URL('../dist/' + name + '.js', import.meta.url).href)
 const { connectAccessStore } = (await load('access-store')) as typeof import('../src/access-store.ts')
-const { connectWorkflowStore } = (await load('workflow-store')) as typeof import('../src/workflow-store.ts')
 const { ArtifactStore, LocalObjectStorePlatform, runOriginalMigration, createIcSourceAdapters } = (await load(
   'original-migration/index',
 )) as typeof import('../src/original-migration/index.ts')
@@ -28,12 +27,6 @@ function seed(path: string) {
   try {
     db.exec(`CREATE TABLE [prompts](id TEXT,user_id TEXT,title TEXT,cover_url TEXT,prompt TEXT,tags TEXT,category TEXT,created_at TEXT,updated_at TEXT);
  INSERT INTO [prompts] VALUES('p','chosen','title',NULL,'private-prompt',NULL,'tag',NULL,NULL);
- ALTER TABLE [creative_workflows] ADD COLUMN name TEXT;
- ALTER TABLE [creative_workflows] ADD COLUMN category TEXT;
- ALTER TABLE [creative_workflows] ADD COLUMN description TEXT;
- ALTER TABLE [creative_workflows] ADD COLUMN data TEXT;
- ALTER TABLE [creative_workflows] ADD COLUMN created_at TEXT;
- ALTER TABLE [creative_workflows] ADD COLUMN updated_at TEXT;
  INSERT INTO [creative_workflows] VALUES('other','other','foreign',NULL,NULL,'{}',NULL,NULL);`)
     for (const i of [1, 2, 3])
       db.prepare('INSERT INTO [creative_workflows] VALUES(?,?,?,NULL,NULL,?,NULL,NULL)').run(
@@ -53,15 +46,13 @@ async function connectStores(t: TestContext, h: Awaited<ReturnType<typeof startW
     e.OPTISENSUS_PROJECT_DATABASE_URL!,
   )
   t.after(() => access.disconnect())
-  const workflows = await connectWorkflowStore(e.OPTISENSUS_WORKFLOWS_DATABASE_URL!)
-  t.after(() => workflows.disconnect())
   const canvas = await connectCanvasStore(e.OPTISENSUS_CANVAS_DATABASE_URL!)
   t.after(() => canvas.disconnect())
   const personalAssets = await connectPersonalAssetStore(e.OPTISENSUS_ASSETS_DATABASE_URL!)
   t.after(() => personalAssets.disconnect())
   const prompts = await connectPromptStore(e.OPTISENSUS_CANVAS_DATABASE_URL!)
   t.after(() => prompts.disconnect())
-  return { access, workflows, canvas, personalAssets, prompts }
+  return { access, canvas, personalAssets, prompts }
 }
 async function fixture(t: TestContext) {
   const h = await startWorkflowHarness()
@@ -69,7 +60,7 @@ async function fixture(t: TestContext) {
   const sc = await h.scenario('ic')
   const { group, project } = sc
   const stores = await connectStores(t, h)
-  const { access, workflows, personalAssets, canvas, prompts } = stores
+  const { access, personalAssets, canvas, prompts } = stores
   const root = await mkdtemp(join(tmpdir(), 'mig-ic-workflows-'))
   t.after(() => rm(root, { recursive: true, force: true }))
 
@@ -111,7 +102,7 @@ async function fixture(t: TestContext) {
     runOriginalMigration(
       'apply',
       { ...request, batchId: 'low-level' },
-      { platform, workflows },
+      { platform },
       { adapters: adapters(scope.userId) },
     )
   return { h, sc, apply, applyFor, mapping, scope, personalAssets, canvas, prompts, sourceDigest, paths, low }

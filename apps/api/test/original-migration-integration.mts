@@ -30,15 +30,17 @@ const { connectPromptStore } = (await import(
 const { connectScriptVideoStore } = (await import(
   new URL('../dist/script-video/store.js', import.meta.url).href
 )) as typeof import('../src/script-video/store.ts')
-const { connectWorkflowStore } = (await import(
-  new URL('../dist/workflow-store.js', import.meta.url).href
-)) as typeof import('../src/workflow-store.ts')
 import { syntheticDatabaseName } from './support/identity-http-fixtures.mts'
 import { createOriginalMigrationFixture } from './original-migration-fixtures.mts'
 import type { LocalObjectStorePlatform as LocalObjectStorePlatformType } from '../src/original-migration/index.ts'
 
 import type { MigrationReport } from '../src/original-migration/index.ts'
-import { assertFirstImport, assertRollbackReport, holdRows } from './support/original-migration-report.mts'
+import {
+  assertFirstImport,
+  assertRollbackReport,
+  holdRows,
+  historyIds,
+} from './support/original-migration-report.mts'
 
 async function businessRowDigests(adminUrl: string, database: string): Promise<Record<string, string>> {
   const summary = await summarizeSpace(adminUrl, database)
@@ -52,11 +54,10 @@ async function connectStores(env: Awaited<ReturnType<typeof provisionTestSpace>>
   const asset = await connectAssetStore(env.OPTISENSUS_ASSETS_DATABASE_URL!)
   const books = await connectBookStore(env.OPTISENSUS_BOOKS_DATABASE_URL!)
   const jm = await connectJmStore(env.OPTISENSUS_JM_DATABASE_URL!, env.OPTISENSUS_ASSETS_DATABASE_URL!)
-  const workflows = await connectWorkflowStore(env.OPTISENSUS_WORKFLOWS_DATABASE_URL!)
   const prompts = await connectPromptStore(env.OPTISENSUS_CANVAS_DATABASE_URL!)
   const scriptVideo = await connectScriptVideoStore(env.OPTISENSUS_PROJECT_DATABASE_URL!)
   const popost = await connectPopostStore(env.OPTISENSUS_PROJECT_DATABASE_URL!)
-  return { canvas, asset, books, jm, workflows, prompts, scriptVideo, popost }
+  return { canvas, asset, books, jm, prompts, scriptVideo, popost }
 }
 
 function migrationRequest(fixture: string, cache: string) {
@@ -153,10 +154,11 @@ async function checkRepeatAndVerify(
   const second = await runOriginalMigration('apply', request, deps)
   assert.equal(second.summary.files, 967)
   assert.equal(second.summary.mapped, 45)
-  assert.equal(second.summary.targetsCreated, 52)
-  assert.equal(second.summary.targetsRetained, 52)
+  assert.deepEqual(second.summary, first.summary)
+  assert.deepEqual(historyIds(second), historyIds(first))
   assert.equal(second.thisRun.targetsCreated, 0)
-  assert.equal(second.thisRun.targetsReused, 52)
+  assert.equal(second.thisRun.targetsReused, 49)
+  assert.equal(second.thisRun.targetsReused + historyIds(second).length, 52)
   assert.equal(second.thisRun.targetsCandidate, 51)
   assert.equal(second.failures.length, 0)
   assert.equal(platform.versionCount(), versionsAfterFirst)
@@ -168,8 +170,9 @@ async function checkRepeatAndVerify(
 
   const verified = await runOriginalMigration('verify', request, deps)
   assert.equal(verified.command, 'verify')
-  assert.equal(verified.summary.targetsCreated, 52)
-  assert.equal(verified.summary.targetsRetained, 52)
+  assert.deepEqual(verified.summary, first.summary)
+  assert.deepEqual(historyIds(verified), historyIds(first))
+  assert.equal(verified.checks.find((c) => c.id === 'ic_workflow_history')?.actual, 3)
   assert.equal(verified.thisRun.targetsCreated, 0)
   assert.equal(verified.thisRun.targetsReused, 0)
   assert.equal(verified.thisRun.targetsCandidate, 0)
@@ -344,6 +347,7 @@ async function checkRollback(
     const rolledBack = await runOriginalMigration('rollback', request, deps)
     assert.deepEqual(await jmState(scenario, previous), before)
     assertRollbackReport(rolledBack, edits, holdsAfterFirst, tasksAfterFirst)
+    assert.deepEqual(historyIds(rolledBack), historyIds(first))
     if (pass === 1) assert.deepEqual(rolledBack.rollback, prior)
     prior = rolledBack.rollback
     assert.equal(platform.holdCount(), holdsAfterFirst)
