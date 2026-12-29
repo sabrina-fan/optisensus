@@ -113,11 +113,17 @@
   }
 }
 
+:global(.detail-card):has(> .tools) > :global(.head) :global(.eyebrow) {
+  display: none;
+}
+:global(.detail-card):has(> .tools) > :global(.head) {
+  gap: 0.6rem;
+}
 :global(.detail-card):has(> .tools) > :global(.meta) {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
-  margin: 1rem 0;
+  margin: 0.75rem 0;
 }
 :global(.detail-card):has(> .tools) > :global(.meta) > div {
   grid-template-columns: auto minmax(0, 1fr);
