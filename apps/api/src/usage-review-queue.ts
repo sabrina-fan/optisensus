@@ -1,8 +1,11 @@
 import {
   BUDGET_REVIEW_STATUSES,
+  budgetReviewRequestDigest,
+  type BudgetReviewState,
   isPendingBudgetReview,
   type BudgetReviewStatus,
 } from './budget-review-state.js'
+import { TaskError } from './task-policy.js'
 import type { BudgetReservationRecord } from './budget-records.js'
 import type { CaseSnapshot } from './usage-review-reconciliation.js'
 import { snapshotGroup } from './usage-review-reconciliation.js'
@@ -58,11 +61,35 @@ function matchesStatus(state: BudgetReviewStatus, filter: ReviewStatusFilter): b
   return state === filter
 }
 
-function compareCases(left: ReviewCase, right: ReviewCase): number {
-  return (
-    right.state.updatedAt.getTime() - left.state.updatedAt.getTime() ||
-    left.reviewId.localeCompare(right.reviewId)
-  )
+type Position = Pick<BudgetReviewState, 'updatedAt' | 'id'>
+
+function comparePosition(left: Position, right: Position): number {
+  return right.updatedAt.getTime() - left.updatedAt.getTime() || left.id.localeCompare(right.id)
+}
+
+// 游标只提供排序位置。每次请求仍按当前授权查库，筛选条件取自本次请求。
+function encodeCursor(input: BudgetReviewListInput, position: Position): string {
+  const { projectId, taskId, userId, model, status } = input
+  const anchor = [position.updatedAt.getTime(), position.id]
+  const checksum = budgetReviewRequestDigest({
+    ...reviewScope(input),
+    projectId,
+    taskId,
+    userId,
+    model,
+    status,
+    anchor,
+  })
+  return Buffer.from([...anchor, checksum].join('|')).toString('base64url')
+}
+
+export function reviewPosition(input: BudgetReviewListInput): Position | undefined {
+  if (input.cursor === undefined) return undefined
+  const [time, id] = Buffer.from(input.cursor, 'base64url').toString('utf8').split('|')
+  const updatedAt = new Date(Number(time))
+  if (!id || !Number.isFinite(updatedAt.getTime()) || encodeCursor(input, { id, updatedAt }) !== input.cursor)
+    throw new TaskError('INVALID_INPUT', '预算待核游标无效')
+  return { id, updatedAt }
 }
 
 function queueCounts(cases: readonly ReviewCase[]): Record<BudgetReviewStatus, number> {
@@ -107,17 +134,23 @@ function reviewFilters(input: BudgetReviewListInput) {
 export function budgetReviewListResult(
   input: BudgetReviewListInput,
   cases: readonly ReviewCase[],
+  position: Position | undefined,
 ): BudgetReviewListResult {
   const selected = cases
-    .filter((item) => matchesStatus(item.state.status, input.status))
-    .sort(compareCases)
-    .slice(0, input.limit)
+    .filter(
+      ({ state }) =>
+        matchesStatus(state.status, input.status) && (!position || comparePosition(state, position) > 0),
+    )
+    .sort((left, right) => comparePosition(left.state, right.state))
+  const page = selected.slice(0, input.limit)
+  const last = page.at(-1)
   return {
     status: 'ok',
     scope: reviewScope(input),
     filters: reviewFilters(input),
     counts: { total: cases.length, byStatus: queueCounts(cases) },
-    reviews: selected.map(queueItem),
+    reviews: page.map(queueItem),
+    nextCursor: last && selected.length > page.length ? encodeCursor(input, last.state) : null,
   }
 }
 
