@@ -128,9 +128,7 @@ function LayoutHeader({
       <div>
         <h3>{reference ? '参考片分镜预览' : '三套排版选一'}</h3>
         <p className={styles.hint}>
-          {reference
-            ? '三张预览来自同一套镜头规划，确认后按完整配音渲染。'
-            : '生成三套竖屏排版预览，逐套检查选镜、字幕与配色，确认当前版本的排版后再渲染成片。'}
+          {reference ? '三张预览来自同一套镜头规划，确认后按完整配音渲染。' : '确认选镜、字幕和配色后出片。'}
         </p>
       </div>
       <button
@@ -232,7 +230,6 @@ export function LayoutPanel({
           文案或配音已变化，原排版预览与确认已失效，请重新生成排版。
         </p>
       ) : null}
-      {draft.scenes.length > 0 ? <SceneList scenes={draft.scenes} fps={draft.locked?.fps ?? 30} /> : null}
       {draft.layouts.length > 0 ? (
         <LayoutsGrid
           draft={draft}
@@ -243,9 +240,10 @@ export function LayoutPanel({
         />
       ) : (
         <p className={styles.note} data-testid="book-studio-no-layouts">
-          尚未生成排版预览。
+          {draft.locked ? '生成排版后，在这里选镜。' : '先绑定配音并锁定字幕。'}
         </p>
       )}
+      {draft.scenes.length > 0 ? <SceneList scenes={draft.scenes} fps={draft.locked?.fps ?? 30} /> : null}
       <ApproveBar
         draft={draft}
         chosenOption={chosenOption}

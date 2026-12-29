@@ -1,5 +1,6 @@
 'use client'
 import { useMemo, useEffect, useRef, useState } from 'react'
+import { LayerBrowser, ShowLayers } from './CanvasStudio.tsx'
 import { useBoardClipboard } from './board-clipboard.ts'
 import { ConnectionMenu } from './ConnectionMenu.tsx'
 import { BoardIcon } from './BoardIcon.tsx'
@@ -26,7 +27,7 @@ function Zoom({ b, fit }: { b: Board; fit: () => void }) {
     b.setView((v) => zoomViewportAt(v, { x: size.x / 2, y: size.y / 2 }, v.k * factor))
   }
   return (
-    <div className={styles.zoom}>
+    <div className={styles.zoom} role="group" aria-label="视口控制">
       <span>
         已选 {b.current.selection.length} / {b.current.nodes.length}
       </span>
@@ -152,6 +153,7 @@ function Bar({ b, state, canvas }: { b: Board } & Props) {
   return (
     <>
       <div className={styles.bar}>
+        <ShowLayers />
         <Jump name="画布库" dirty={state.canWrite && b.dirty} />
         <strong>{canvas.name}</strong>
         <span className={styles.count}>
@@ -201,7 +203,12 @@ function Bar({ b, state, canvas }: { b: Board } & Props) {
   )
 }
 
-export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: boolean) => void }) {
+export function CanvasBoard({
+  canvas,
+  state,
+  changed,
+  layers,
+}: Props & { layers: HTMLDivElement | null; changed: (v: boolean) => void }) {
   const board = useBoardSpace()
   const b = useBoard(canvas.document, !state.canWrite || state.busy !== null)
   const [id, edit] = useState('')
@@ -225,14 +232,13 @@ export function CanvasBoard({ canvas, state, changed }: Props & { changed: (v: b
   const status = state.collection.actionState
   return (
     <section ref={board} className={styles.board} onKeyDown={shortcut}>
+      <LayerBrowser board={b} slot={layers} />
       <Bar b={b} state={state} canvas={canvas} />
       <Surface b={b} edit={edit} workspace={state.activeWorkspace} />
       {b.pending && !b.locked && <ConnectionMenu b={b} anchor={b.pending.anchor} />}
       <footer role="status" data-testid="board-status">
         {state.canWrite ? (dirty ? '有未保存的修改' : '已保存') : '只读'} · v{canvas.version}　
-        {status.state === 'error'
-          ? status.message
-          : b.message || '拖动节点 · 空白处框选 · 滚轮缩放 · Esc 取消'}
+        {status.state === 'error' ? status.message : b.message}
       </footer>
       {node && <BoardInspector node={node} b={b} close={() => edit('')} />}
     </section>

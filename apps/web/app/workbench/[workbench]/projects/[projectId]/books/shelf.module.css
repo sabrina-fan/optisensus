@@ -1,6 +1,6 @@
 .library {
   display: grid;
-  gap: 1.5rem;
+  gap: 0.55rem;
   min-width: 0;
 }
 .heading,
@@ -13,16 +13,12 @@
   min-width: 0;
 }
 .heading h2 {
-  font:
-    500 1.55rem/1.3 'Songti SC',
-    serif;
+  font: 600 1rem/1.5 var(--os-font-sans);
   margin: 0;
 }
 .heading h2 small {
-  display: block;
-  font: 600 0.68rem/2 var(--os-font-mono);
-  letter-spacing: 0.08em;
   color: var(--os-color-text-muted);
+  font: 400 0.86rem/1.5 var(--os-font-sans);
 }
 .toolbar label {
   max-width: 100%;
@@ -57,24 +53,27 @@
   opacity: 0.65;
 }
 .covers {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
-  gap: 1.6rem;
+  display: flex;
+  overflow-x: auto;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0.5rem;
+  scroll-snap-type: x proximity;
 }
 .covers button {
+  display: grid;
+  align-content: start;
+  gap: 0.2rem;
   background: none;
   border: none;
-  font: inherit;
   color: inherit;
-  min-width: 0;
   cursor: pointer;
-  display: grid;
   text-align: left;
-  gap: 0.35rem;
   padding: 0.25rem;
-  align-content: start;
+  flex: 0 0 7.5rem;
+  min-width: 0;
   overflow-wrap: anywhere;
-  border-radius: 0.5rem;
+  scroll-snap-align: start;
 }
 .binding {
   display: flex;
@@ -85,8 +84,8 @@
   aspect-ratio: 3/4;
   width: 100%;
   overflow: hidden;
-  padding: 1.3rem;
-  margin-bottom: 0.6rem;
+  padding: 0.8rem;
+  margin-bottom: 0.15rem;
   color: #fff8eb;
   background:
     linear-gradient(90deg, #28190d66 0%, transparent 4%, #301a0e55 6%, transparent 9%),
@@ -107,7 +106,7 @@
 }
 .binding strong {
   font:
-    500 clamp(1.2rem, 2.5cqi, 1.8rem)/1.35 'Songti SC',
+    500 clamp(1rem, 1.5cqi, 1.2rem)/1.35 'Songti SC',
     serif;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -139,12 +138,87 @@
     transform: translateY(-4px);
   }
 }
-@container (max-width:600px) {
-  .covers {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.2rem;
+}
+.spread:has(.pages) {
+  grid-template-columns: minmax(0, min(30%, 18rem)) minmax(0, 1fr);
+  align-items: center;
+}
+.spread:has(.pages[open]) .covers:has(button:only-child) {
+  max-width: 9rem;
+}
+.spread:has(.pages[open]):has(button:only-child) {
+  grid-template-columns: 9rem minmax(0, 1fr);
+}
+.binding small {
+  font-size: 0.7rem;
+}
+.pages {
+  min-width: 0;
+}
+.pages summary {
+  color: var(--os-color-accent);
+  font-size: 0.85rem;
+}
+.covers:empty {
+  display: none;
+}
+@container (max-width:630px) {
+  .spread:has(.pages),
+  .spread:has(.pages[open]):has(button:only-child) {
+    grid-template-columns: 7.6rem minmax(0, 1fr);
     gap: 0.6rem;
   }
   .binding {
-    padding: 0.85rem;
+    padding: 0.45rem;
+  }
+  .covers button {
+    flex-basis: 6rem;
+  }
+  .toolbar {
+    flex: 1 1 13rem;
+    gap: 0.5rem;
+  }
+  .library[data-editing='true'] .heading h2 {
+    display: none;
+  }
+  .toolbar label:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.caption {
+  display: none;
+}
+.spread:has(.pages:not([open])) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  .covers {
+    max-width: none;
+  }
+  .covers button {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex: 0 0 auto;
+  }
+  .binding {
+    width: 2.2rem;
+    padding: 0;
+  }
+  .binding > *,
+  .covers button > small,
+  .metadata {
+    display: none;
+  }
+  .caption {
+    display: block;
+    font-size: 0.85rem;
+    max-width: 16rem;
   }
 }

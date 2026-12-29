@@ -1,26 +1,36 @@
 'use client'
 
+import { useState } from 'react'
+import { ImportProject } from './ImportProject.tsx'
+import { SceneProof } from './SceneProof.tsx'
 import { DubFields, DubUpload, type useDubOptions } from '../../../../../ic-015/remake/DubFields.tsx'
 import { defaultDub } from '../../../../../../lib/ic-dub.ts'
 import { shortDigest } from '../../../../../../lib/popost-model.ts'
 import type { PopostSpec, PopostVersionSummary } from '../../../../../../lib/popost-types.ts'
+import { SceneAssets } from './SceneAssets.tsx'
 import { SceneFields } from './SceneFields.tsx'
 import { SpecFields } from './SpecFields.tsx'
 import { VoiceFields } from './VoiceFields.tsx'
 import type { PopostWorkspaceController } from './use-popost-workspace.ts'
 import styles from './popost.module.css'
 
-function EditorHead({ latestVersion }: { latestVersion: number | undefined }) {
+function EditorHead({
+  controller,
+  workspace,
+  onLoad,
+}: {
+  controller: PopostWorkspaceController
+  workspace: string
+  onLoad: () => void
+}) {
+  const latestVersion = controller.state.detail?.project.latestVersion
   return (
     <div className={styles.panelHead}>
       <div>
-        <p className={styles.eyebrow}>场景编排与旁白授权</p>
-        <h2>场景工程编辑</h2>
-        <p className={styles.small}>
-          为每个镜头填写标题、正文、旁白与素材版本；有上传配音的镜头保留原音轨，无配音镜头在开启旁白时按授权音色合成。
-        </p>
+        <h2>分镜编辑</h2>
       </div>
-      <span className={styles.badgeMuted}>当前 v{latestVersion ?? '—'}</span>
+      <ImportProject workspace={workspace} controller={controller} onLoad={onLoad} />
+      <span className={styles.badgeMuted}>{latestVersion ? 'v' + latestVersion : '未保存'}</span>
     </div>
   )
 }
@@ -61,7 +71,7 @@ function SceneToolbar({
     <div className={styles.sceneToolbar}>
       <strong>镜头列表 · {spec.scenes.length} 镜</strong>
       <span className={styles.small}>
-        基础时长合计 {totalSeconds.toFixed(1)} 秒{spec.dub ? '（与参考片等长）' : '（自动旁白会按语速延长）'}
+        共 {totalSeconds.toFixed(1)} 秒{spec.dub ? '（与参考片等长）' : '（旁白可能延长）'}
       </span>
       <button
         type="button"
@@ -77,6 +87,8 @@ function SceneToolbar({
 }
 
 function SceneList({
+  select,
+  active,
   controller,
   spec,
   disabled,
@@ -84,12 +96,16 @@ function SceneList({
   controller: PopostWorkspaceController
   spec: PopostSpec
   disabled: boolean
+  select: (index: number) => void
+  active: number
 }) {
   return (
     <div className={styles.sceneList}>
       {spec.scenes.map((scene, index) => (
         <SceneFields
           key={index}
+          active={index === active}
+          select={() => select(index)}
           scene={scene}
           index={index}
           disabled={disabled}
@@ -274,35 +290,53 @@ export function SceneEditorPanel(props: EditorProps) {
   const spec = state.draft.spec
   const dub = spec.dub
   const badReference = invalidReference(dub)
+  const [selected, select] = useState(0)
+  const active = Math.min(selected, spec.scenes.length - 1)
   return (
     <section className={styles.panel} data-testid="popost-editor-panel">
-      <EditorHead latestVersion={state.detail?.project.latestVersion} />
-      <EditorNameField controller={controller} disabled={disabled} />
-      <SpecFields controller={controller} disabled={disabled} />
-      {spec.format === 'video' && <VideoDub {...props} disabled={disabled} badReference={badReference} />}
-      {!dub && (
-        <VoiceFields
-          voice={spec.voice}
-          disabled={disabled}
-          onChange={(patch) => controller.actions.updateVoice(patch)}
+      <SceneProof spec={spec} index={active} select={select} />
+      <div className={styles.edit}>
+        <EditorHead controller={controller} workspace={props.scope.workspaceId} onLoad={() => select(0)} />
+        <EditorNameField controller={controller} disabled={disabled} />
+        <EditorActions
+          controller={controller}
+          disabled={disabled || badReference || options.issues.length > 0}
         />
-      )}
-      <SceneToolbar controller={controller} spec={spec} disabled={disabled} />
-      <SceneList controller={controller} spec={spec} disabled={disabled} />
-      <EditorActions
-        controller={controller}
-        disabled={disabled || badReference || options.issues.length > 0}
-      />
-      {state.detail ? (
-        <VersionHistory
-          versions={state.detail.versions}
-          currentVersion={state.detail.project.latestVersion ?? 0}
-        />
-      ) : null}
-      <p className={styles.small} data-testid="popost-draft-sample-hint">
-        旁白授权：
-        {spec.voice.enabled ? '已开启，无上传配音的镜头按授权音色合成' : '未开启，无上传配音的镜头静音'}
-      </p>
+        <SceneToolbar controller={controller} spec={spec} disabled={disabled} />
+        <SceneAssets scope={props.scope}>
+          <SceneList
+            active={active}
+            select={select}
+            controller={controller}
+            spec={spec}
+            disabled={disabled}
+          />
+        </SceneAssets>
+        <SpecFields controller={controller} disabled={disabled} />
+        {spec.format === 'video' && <VideoDub {...props} disabled={disabled} badReference={badReference} />}
+        {!dub && (
+          <VoiceFields
+            voice={spec.voice}
+            disabled={disabled}
+            onChange={(patch) => controller.actions.updateVoice(patch)}
+          />
+        )}
+      </div>
+      <div className={styles.save}>
+        {state.detail ? (
+          <details>
+            <summary>版本记录</summary>
+            <VersionHistory
+              versions={state.detail.versions}
+              currentVersion={state.detail.project.latestVersion ?? 0}
+            />
+          </details>
+        ) : null}
+        <p className={styles.small} data-testid="popost-draft-sample-hint">
+          旁白授权：
+          {spec.voice.enabled ? '已开启，无上传配音的镜头按授权音色合成' : '未开启，无上传配音的镜头静音'}
+        </p>
+      </div>
     </section>
   )
 }

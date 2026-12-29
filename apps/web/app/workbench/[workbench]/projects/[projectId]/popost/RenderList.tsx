@@ -117,11 +117,7 @@ function RendersPanelHead({ count }: { count: number }) {
   return (
     <div className={styles.panelHead}>
       <div>
-        <p className={styles.eyebrow}>预览与整片渲染历史</p>
         <h2>渲染记录</h2>
-        <p className={styles.small}>
-          每条记录保留独立快照与成片摘要；换旁白重渲染只产生新版本新成片，旧成片摘要与下载保持不变。
-        </p>
       </div>
       <span className={styles.badgeMuted}>{count} 条记录</span>
     </div>

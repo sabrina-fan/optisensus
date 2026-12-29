@@ -22,7 +22,7 @@ function CreateMetaFields({
   return (
     <div className="personal-create-row">
       <label className="os-field">
-        <span>新建文字素材 · 标题</span>
+        <span>文字标题</span>
         <input
           className="os-input"
           data-testid="personal-create-title"
@@ -104,8 +104,8 @@ export function PersonalAssetsCreateForm({
           className="os-input personal-textarea"
           data-testid="personal-create-content"
           value={content}
-          rows={2}
-          placeholder="输入要保存到个人素材库的文字内容"
+          rows={1}
+          placeholder="输入文字素材内容"
           onChange={(event) => setContent(event.target.value)}
         />
       </label>

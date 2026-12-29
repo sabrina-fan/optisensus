@@ -1,0 +1,175 @@
+import { expect, test, type Page } from '@playwright/test'
+import { bundleFixture, bundleItem } from '../../api/test/support/bundle-fixtures.mts'
+import {
+  syntheticExternalAudio,
+  syntheticNarratedVideo,
+} from '../../api/test/support/sound-http-fixtures.mts'
+import { ffmpegPathForTests, ffprobePathForTests } from '../../api/test/support/hypit-fixtures.mts'
+import { initializeRevisionZero } from './support/cy-001-editor-flow.mts'
+import {
+  startEditorRuntime,
+  closeParts,
+  uploadCyAsset,
+  configureFixtures,
+  generateProxyBytes,
+} from './support/editor-web-infra.mts'
+import {
+  createSessionAccount,
+  createWorkspace,
+  createProject,
+  grantEntitlement,
+  permissionApiRequest,
+  revokeEntitlement,
+} from './support/permissions-web-api.mts'
+import { blockExternal } from './support/identity-web-support.mts'
+import { login } from './support/qa-ica-browser.mts'
+
+type Files = ReturnType<typeof bundleFixture>
+type Runtime = Awaited<ReturnType<typeof startEditorRuntime>>
+function sounds(files: Files) {
+  const media = files.asset(syntheticExternalAudio(), 'audio', 'shared', 'audio/wav')
+  const items = ['tap', 'swipe'].map((kind) => ({
+    ...bundleItem('library.' + kind + '.wav', [media]),
+    kind: 'cy-sound',
+    title: '测试' + kind,
+    payload: {
+      kind,
+      library: 'library',
+      role: 'effect',
+      license: 'CC0-1.0',
+      author: 'QA',
+      source: 'https://opengameart.org/content/' + kind,
+    },
+  }))
+  return files.release(items, 1, undefined, 'cy')
+}
+async function publish(base: string, release: string) {
+  const post = (path: string, body: object) =>
+    permissionApiRequest(base, '/v1/admin/bundles/' + path, { method: 'POST', admin: true, body })
+  const pre = await post('preflight', { release })
+  expect(pre.status, JSON.stringify(pre.body).slice(0, 320)).toBe(200)
+  expect(pre.body.counts).toMatchObject({ shared: 2, failed: 0 })
+  expect((await post('publish', { release, digest: pre.body.digest, targetUserId: null })).status).toBe(201)
+}
+async function open(page: Page, runtime: Runtime) {
+  const base = runtime.api.base
+  const email = 'cy-sound-check@example.test'
+  const { cookie } = await createSessionAccount(base, email, '声音编排')
+  const workspace = await createWorkspace(base, email, '试听室')
+  await grantEntitlement(base, cookie, workspace, 'cy')
+  const { id } = await createProject(base, cookie, workspace, 'cy', '午后的书桌')
+  const video = await uploadCyAsset(base, cookie, workspace, id, {
+    bytes: syntheticNarratedVideo(),
+    fileName: 'narration.mp4',
+    contentType: 'video/mp4',
+    name: '合成口播',
+    category: 'video',
+    purpose: 'source',
+  })
+  configureFixtures(runtime.simulator, video.versionId, await generateProxyBytes())
+  await login(page, runtime.web.base, cookie)
+  await page.goto(runtime.web.base + '/workbench/cy/projects/' + id + '/editor?workspaceId=' + workspace)
+  await page.getByTestId('editor-source-select').selectOption(video.assetId)
+  await initializeRevisionZero(page)
+  await expect(page.getByTestId('editor-sound-action').first()).toBeVisible()
+  return { cookie, workspace, id }
+}
+async function shots(page: Page, name: string) {
+  const panel = page.getByTestId('editor-sound-panel')
+  for (const width of [390, 820, 1440]) {
+    await page.setViewportSize({ width, height: 856 })
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({
+        colorScheme,
+        reducedMotion: colorScheme === 'dark' ? 'reduce' : 'no-preference',
+      })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      await panel.evaluate((el) =>
+        window.scrollBy({ top: el.getBoundingClientRect().top - 65, behavior: 'instant' }),
+      )
+      await page.screenshot({
+        path: '../../.cache/ux-cy-sound-pick/' + name + '-' + colorScheme + '-' + width + '.png',
+        animations: 'disabled',
+      })
+      expect.soft(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    }
+  }
+}
+async function apply(page: Page) {
+  const by = (id: string) => page.getByTestId('editor-sound-' + id)
+  const match = page.getByRole('button', { name: '自动匹配动作音效', exact: true })
+  await shots(page, 'editor')
+  await expect(match).toBeVisible({ timeout: 1800 })
+  await by('profile').selectOption('off')
+  await expect(match).toBeDisabled()
+  await by('profile').selectOption('soft')
+  const mute = by('shot-toggle').first()
+  await mute.check()
+  await match.click()
+  await expect(page.getByTestId('sound-picker-status')).toContainText('保留内置')
+  await expect(by('external-item')).toHaveCount(0)
+  await mute.uncheck()
+  await match.press('Enter')
+  await expect(by('external-item')).toHaveCount(1, { timeout: 12000 })
+  const first = by('external-item').first()
+  await expect(first).toHaveAttribute('data-file-name', 'library.tap.wav-v1.wav')
+  const version = await first.getAttribute('data-version-id')
+  await by('external-item-author').fill('QA 保留')
+  await page.route('**/bundles/*/media/audio', (route) => route.fulfill({ status: 403 }))
+  await by('profile').selectOption('natural')
+  await match.click()
+  await expect(page.getByTestId('sound-picker-status')).toContainText('未更改')
+  await expect(by('external-item')).toHaveCount(1)
+  await page.unroute('**/bundles/*/media/audio')
+  await match.click()
+  await expect(by('external-item')).toHaveCount(2, { timeout: 12000 })
+  await expect(first).toHaveAttribute('data-version-id', version!)
+  await expect(by('external-item-author').first()).toHaveValue('QA 保留')
+  await expect(by('panel')).toHaveAttribute('data-current-revision', '')
+  await shots(page, 'matched')
+  await by('save').click()
+  await expect(by('panel')).toHaveAttribute('data-current-revision', '1')
+  await page.reload()
+  await expect(by('external-item')).toHaveCount(2)
+  await expect(first).toHaveAttribute('data-version-id', version!)
+  await expect(by('external-item-author').first()).toHaveValue('QA 保留')
+}
+test('CY-014 仅匹配启用的空位，保存重开、撤权和本项目选镜', async ({ page }) => {
+  const files = bundleFixture()
+  const runtime = await startEditorRuntime({
+    partSizeBytes: 1024 * 1024,
+    batchLabel: 'cysoundpick',
+    extraEnv: {
+      OPTISENSUS_RENDER_FFMPEG: ffmpegPathForTests(),
+      OPTISENSUS_RENDER_FFPROBE: ffprobePathForTests(),
+      OPTISENSUS_BUNDLE_ROOT: files.root,
+    },
+  })
+  try {
+    const blocked: string[] = []
+    await blockExternal(
+      page,
+      runtime.web.base,
+      blocked,
+      [runtime.platform.url, runtime.gateway.url, runtime.simulator.url].map((u) => new URL(u).origin),
+    )
+    page.setDefaultTimeout(12000)
+    await publish(runtime.api.base, sounds(files))
+    const user = await open(page, runtime)
+    await apply(page)
+    const link = page.getByRole('link', { name: '素材库选镜' })
+    await expect(link).toHaveAttribute(
+      'href',
+      '/workbench/cy/projects/' + user.id + '/library?workspaceId=' + user.workspace + '#auto-select',
+    )
+    await page.getByTestId('editor-sound-external-remove').last().click()
+    await revokeEntitlement(runtime.api.base, user.cookie, user.workspace, 'cy')
+    await page.getByRole('button', { name: '自动匹配动作音效', exact: true }).click()
+    await expect(page.getByTestId('sound-picker-status')).toContainText('未更改')
+    await expect(page.getByTestId('editor-sound-external-item')).toHaveCount(1)
+    expect(blocked).toEqual([])
+  } finally {
+    await closeParts(runtime)
+    files.close()
+  }
+})

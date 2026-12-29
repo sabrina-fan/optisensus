@@ -20,9 +20,9 @@ export function useBoardFocus(initial: View) {
       return { ...current, view: next, viewport }
     })
   }, [])
-  function reveal(surface: HTMLElement, node: HTMLElement, target: HTMLElement) {
-    if (!target.matches(':focus-visible')) return
-    const { x, y } = offset(surface, node, target)
+  function reveal(surface: HTMLElement, node: HTMLElement, target?: HTMLElement) {
+    if (target && !target.matches(':focus-visible')) return
+    const { x, y } = offset(surface, node, target ?? node)
     if (!x && !y) return
     update(({ view, viewport }) => {
       const focus = { view: { ...view, x: view.x + x, y: view.y + y }, viewport }

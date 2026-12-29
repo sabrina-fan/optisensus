@@ -279,9 +279,17 @@ function ProjectEditor({ workspaceId, projectId, projectName, canWrite }: Worksp
               {state.notice}
             </span>
           )}
-          {state.editor.initialized && <a href="#project-sound">音效与配乐</a>}
-          <a href="#handoff">工程交接</a>
-          <a href="#export">成片与工程导出</a>
+          {state.editor.initialized && (
+            <a href="#project-sound" aria-label="音效与配乐">
+              音效<span>与配乐</span>
+            </a>
+          )}
+          <a href="#handoff" aria-label="工程交接">
+            <span>工程</span>交接
+          </a>
+          <a href="#export" aria-label="成片与工程导出">
+            <span>成片与工程</span>导出
+          </a>
         </nav>
       )}
       <WorkspaceMessages state={state} canWrite={canWrite} />

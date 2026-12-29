@@ -11,8 +11,8 @@ import { CanvasArchiveWorkbench, type CanvasWorkspaceOption } from './CanvasArch
 import styles from './CanvasArchive.module.css'
 
 export const metadata: Metadata = {
-  title: '画布项目管理 · Optisensus',
-  description: '无限画布项目的归档导入、导出与往返核对页面。',
+  title: '无限画布 · Optisensus',
+  description: '在无限画布上编辑节点、连接素材和管理创作。',
 }
 
 export const dynamic = 'force-dynamic'
@@ -21,7 +21,7 @@ function CanvasNotice({ testId, title, message }: { testId: string; title: strin
   return (
     <main className={styles.page} data-testid={testId}>
       <header className={styles.header}>
-        <p className={styles.eyebrow}>IC-001 · 无限画布</p>
+        <p className={styles.eyebrow}>无限画布</p>
         <h1>{title}</h1>
         <p className={styles.lede}>{message}</p>
       </header>

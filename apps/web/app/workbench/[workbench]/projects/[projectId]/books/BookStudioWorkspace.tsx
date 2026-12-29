@@ -9,7 +9,6 @@ import { StudioIdeasPanel } from './StudioIdeasPanel.tsx'
 import { StudioShelfPanel } from './StudioShelfPanel.tsx'
 import { StudioStatusMessages } from './StudioStatusMessages.tsx'
 import { useBookStudio } from './useBookStudio.ts'
-import projectStyles from '../../../../cy-start/project.module.css'
 import styles from './book-studio.module.css'
 
 type ContentProps = { base: string; canWrite: boolean; scope: { workspaceId: string; projectId: string } }
@@ -21,18 +20,14 @@ function StudioResources({ scope }: Pick<ContentProps, 'scope'>) {
     </>
   )
 }
-function BookSteps({ hasBook, hasDraft }: { hasBook: boolean; hasDraft: boolean }) {
+function BookSteps({ hasDraft }: { hasDraft: boolean }) {
   return (
-    <nav aria-label="图书工作室" className={projectStyles.steps}>
+    <nav aria-label="图书工作室" className={styles.steps}>
       <a href="#shelf">书架</a>
-      {hasBook && (
-        <>
-          <a href="#ideas">选题与稿件</a>
-          <a href="#draft">配音与选镜</a>
-          <a href="#queue">批量队列</a>
-          {hasDraft && <a href="#films">图书出片历史</a>}
-        </>
-      )}
+      <a href="#ideas">选题与稿件</a>
+      {hasDraft && <a href="#draft">配音与选镜</a>}
+      <a href="#queue">批量队列</a>
+      {hasDraft && <a href="#films">图书出片历史</a>}
     </nav>
   )
 }
@@ -47,7 +42,7 @@ function BookShelf({ state, canWrite }: { state: ReturnType<typeof useBookStudio
         notice={shelf.notice}
         canWrite={canWrite}
       />
-      <BookSteps hasBook={Boolean(shelf.book)} hasDraft={Boolean(form.draft)} />
+      {shelf.book && <BookSteps hasDraft={Boolean(form.draft)} />}
       <StudioShelfPanel
         books={shelf.books}
         book={shelf.book}
@@ -74,16 +69,6 @@ function BookStudioContent({ base, canWrite, scope }: ContentProps) {
       <BookShelf state={state} canWrite={canWrite} />
       {shelf.book ? (
         <>
-          <StudioIdeasPanel
-            scope={scope}
-            base={base}
-            book={shelf.book}
-            mode={shelf.mode}
-            onModeChange={shelf.setMode}
-            busy={shelf.busy}
-            canWrite={canWrite}
-            run={run}
-          />
           <StudioDraftPanel
             scope={scope}
             base={base}
@@ -94,6 +79,16 @@ function BookStudioContent({ base, canWrite, scope }: ContentProps) {
             run={run}
             form={form}
             onSelectDraft={selectDraft}
+          />
+          <StudioIdeasPanel
+            scope={scope}
+            base={base}
+            book={shelf.book}
+            mode={shelf.mode}
+            onModeChange={shelf.setMode}
+            busy={shelf.busy}
+            canWrite={canWrite}
+            run={run}
           />
           <StudioCreationPanel
             base={base}

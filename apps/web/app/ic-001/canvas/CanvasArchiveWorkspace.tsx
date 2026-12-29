@@ -4,17 +4,16 @@ import { AppShell, type ShellWorkspaceGroup } from '@optisensus/ui'
 import { WORKBENCH_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import { WorkbenchShell } from '../../workbench/WorkbenchShell.tsx'
 import { workbenchNavigationKey } from '../../../lib/shell-navigation.ts'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BoardDeriveScope } from './BoardDerive.tsx'
+import { CanvasStudio } from './CanvasStudio.tsx'
 import { CanvasBoard } from './CanvasBoard.tsx'
 import type { BusyState, CanvasProjectOption, CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import { useCanvasWorkspace, type CanvasWorkspaceController } from './use-canvas-workspace.ts'
 import type { CanvasCollection } from './use-canvas-collection.ts'
-import type { CanvasEditor } from './use-canvas-editor.ts'
-import type { CanvasExport } from './use-canvas-export.ts'
-import type { CanvasFrame } from './use-canvas-frame.ts'
 import type { CanvasImport } from './use-canvas-import.ts'
 import { CanvasArchiveHeader, CanvasToolbar } from './CanvasArchiveToolbar.tsx'
+import { CanvasManagement } from './CanvasManagement.tsx'
 import { ArchiveImportPanel, CanvasListPanel } from './CanvasArchiveSidebar.tsx'
 import { CanvasDetailArea } from './CanvasArchiveDetail.tsx'
 import { BundleShelf } from './BundleShelf.tsx'
@@ -58,26 +57,31 @@ function CanvasSidebar(props: {
   )
 }
 
-function CanvasMain(props: {
+function CanvasMain({
+  workspaceId,
+  projects,
+  controller,
+}: {
   workspaceId: string
   projects: readonly CanvasProjectOption[]
-  onDepthSettled: () => void | Promise<void>
-  canWrite: boolean
-  busy: BusyState
-  collection: CanvasCollection
-  editor: CanvasEditor
-  exported: CanvasExport
-  frame: CanvasFrame
+  controller: CanvasWorkspaceController
 }) {
-  const { canWrite, busy, collection, editor, exported, frame } = props
+  const { canWrite, busy, collection, editor, exported, frame } = controller
   return (
-    <section id="canvas-project-tools" tabIndex={-1} aria-label="节点工具" className={styles.mainColumn}>
+    <section
+      id="canvas-project-tools"
+      role="region"
+      data-studio-section
+      tabIndex={-1}
+      aria-label="节点工具"
+      className={styles.mainColumn}
+    >
       <CanvasDetailArea
         detailLoading={collection.detailLoading}
         canvas={collection.canvas}
-        workspaceId={props.workspaceId}
-        projects={props.projects}
-        onDepthSettled={props.onDepthSettled}
+        workspaceId={workspaceId}
+        projects={projects}
+        onDepthSettled={controller.reloadCanvas}
         canWrite={canWrite}
         busy={busy}
         actionState={collection.actionState}
@@ -91,27 +95,63 @@ function CanvasMain(props: {
 
 const emptyProjects: readonly CanvasProjectOption[] = []
 
+function CanvasPanels(
+  props: CanvasArchiveWorkspaceProps & {
+    controller: CanvasWorkspaceController
+    dirty: boolean
+    browsing: boolean
+  },
+) {
+  const { controller, dirty, workspaceId, browsing } = props
+  const active = controller.collection.canvas
+  const projects = controller.activeWorkspace?.projects ?? emptyProjects
+  return (
+    <>
+      <CanvasLibrary {...props} dirty={dirty} projects={projects} />
+      <div className={styles.content} inert={dirty}>
+        {browsing && !controller.collection.detailLoading ? (
+          <CanvasArchiveHeader />
+        ) : (
+          <CanvasMain workspaceId={workspaceId} projects={projects} controller={controller} />
+        )}
+        {!active && <CanvasManagement state={controller} />}
+      </div>
+    </>
+  )
+}
+
 function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController }) {
   const { workspaceId, controller } = props
   const [dirty, changed] = useState(false)
   const active = controller.collection.canvas
+  const browsing = !active && controller.collection.canvases.length > 0
+  const [layers, setLayers] = useState<HTMLDivElement | null>(null)
   const content = (
     <div
-      className={styles.page}
+      className={active ? styles.workspace : styles.start}
       data-testid="canvas-archive-workbench"
+      data-catalogue={browsing}
       data-workspace-id={workspaceId}
       data-can-write={String(controller.canWrite)}
     >
       <BoardDeriveScope controller={controller} dirty={dirty}>
-        {active && (
-          <CanvasBoard
-            key={active.id + ':' + active.version}
-            canvas={active}
-            state={controller}
-            changed={changed}
-          />
-        )}
-        <CanvasLibrary {...props} dirty={dirty} />
+        <CanvasStudio
+          activeId={active?.id}
+          startInLibrary={!props.canvasId}
+          dirty={dirty}
+          layerSlot={setLayers}
+          library={<CanvasPanels {...props} dirty={dirty} browsing={browsing} />}
+        >
+          {active && (
+            <CanvasBoard
+              key={active.id + ':' + active.version}
+              canvas={active}
+              state={controller}
+              changed={changed}
+              layers={layers}
+            />
+          )}
+        </CanvasStudio>
       </BoardDeriveScope>
     </div>
   )
@@ -134,23 +174,41 @@ function CanvasWorkspaceBody(props: CanvasArchiveWorkspaceProps & { controller: 
 }
 
 export function CanvasArchiveWorkspace(props: CanvasArchiveWorkspaceProps) {
-  const controller = useCanvasWorkspace({
-    workspaceId: props.workspaceId,
-    canvasId: props.canvasId,
-    workspaces: props.workspaces,
-  })
+  const controller = useCanvasWorkspace(props)
+  const { canvas, canvases } = controller.collection
+  const current = canvas?.id
+  const first = canvases[0]?.id
+  useEffect(() => {
+    // A legacy workspace URL opens its first draft. Preserve a deliberate switch on refresh.
+    if (props.canvasId || !current) return
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('workspaceId')) return
+    if (current === first && !url.searchParams.has('canvasId')) return
+    url.searchParams.set('canvasId', current)
+    window.history.replaceState(window.history.state, '', url)
+  }, [props.canvasId, current, first])
   return <CanvasWorkspaceBody {...props} controller={controller} />
 }
 
 function CanvasLibrary(
-  props: CanvasArchiveWorkspaceProps & { controller: CanvasWorkspaceController; dirty: boolean },
+  props: CanvasArchiveWorkspaceProps & {
+    controller: CanvasWorkspaceController
+    dirty: boolean
+    projects: readonly CanvasProjectOption[]
+  },
 ) {
-  const { workspaces, workspaceId, onWorkspaceChange, controller, dirty } = props
-  const { collection, imported, editor, exported, frame } = controller
-  const projects = workspaces.find((w) => w.id === workspaceId)?.projects ?? emptyProjects
+  const { workspaces, workspaceId, onWorkspaceChange, controller, dirty, projects } = props
+  const { collection, imported } = controller
   return (
-    <div id="canvas-library" tabIndex={-1} aria-label="画布库" role="region" inert={dirty}>
-      <CanvasArchiveHeader />
+    <div
+      id="canvas-library"
+      data-studio-section
+      tabIndex={-1}
+      aria-label="画布库"
+      role="region"
+      inert={dirty}
+    >
+      {(collection.canvas || !collection.canvases.length) && <CanvasArchiveHeader />}
       {props.canvasId && !collection.canvas && (
         <a className={styles.button} href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(workspaceId)}>
           返回画布库
@@ -173,26 +231,13 @@ function CanvasLibrary(
           {collection.listError}
         </p>
       ) : null}
-      <div className={styles.layout}>
-        <CanvasSidebar
-          canWrite={controller.canWrite}
-          busy={controller.busy}
-          collection={collection}
-          imported={imported}
-          onSelect={controller.handleSelect}
-        />
-        <CanvasMain
-          workspaceId={workspaceId}
-          projects={projects}
-          onDepthSettled={controller.reloadCanvas}
-          canWrite={controller.canWrite}
-          busy={controller.busy}
-          collection={collection}
-          editor={editor}
-          exported={exported}
-          frame={frame}
-        />
-      </div>
+      <CanvasSidebar
+        canWrite={controller.canWrite}
+        busy={controller.busy}
+        collection={collection}
+        imported={imported}
+        onSelect={controller.handleSelect}
+      />
     </div>
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StudioIdeaGeneration } from './StudioIdeaGeneration.tsx'
 import { StudioCitations } from './StudioCitations.tsx'
 import {
@@ -40,7 +40,7 @@ function IdeaCard({
         <div>
           <strong>{idea.title}</strong>
           <p className={styles.hint}>
-            {idea.generator} · {categoryLabel(idea.category)} · 引用书页{' '}
+            {categoryLabel(idea.category)} · 引用书页{' '}
             {idea.pageRefs.length > 0 ? idea.pageRefs.join('、') : '无'}
           </p>
         </div>
@@ -166,9 +166,26 @@ type IdeasProps = {
   run: StudioRun
 }
 
+function useDraftFocus(book: StudioBookDetail, busy: string | null) {
+  const pending = useRef<{ book: StudioBookDetail; ideaId: string } | null>(null)
+  useEffect(() => {
+    if (busy || !pending.current) return
+    const request = pending.current
+    pending.current = null
+    if (request.book === book || request.book.id !== book.id) return
+    const active = book.drafts.find((draft) => draft.id === book.activeDraft)
+    if (active?.ideaId === request.ideaId && document.activeElement === document.body) {
+      document.getElementById('studio-script')?.focus()
+    }
+  }, [book, busy])
+  return pending
+}
+
 export function StudioIdeasPanel(props: IdeasProps) {
   const { base, book, mode, onModeChange, busy, canWrite, run } = props
+  const pending = useDraftFocus(book, busy)
   const select = (ideaId: string): void => {
+    pending.current = { book, ideaId }
     void run('select', () => selectStudioIdea(base, book.id, ideaId), '稿件已加入制作草稿。', {
       selectActive: true,
     })
@@ -177,10 +194,9 @@ export function StudioIdeasPanel(props: IdeasProps) {
     <section className={styles.panel} id="ideas" tabIndex={-1} data-testid="book-studio-ideas-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>按书页选稿</p>
-          <h2>生成稿件与选择草稿</h2>
-          <p className={styles.note}>
-            基础稿从第 4 页起筛选足够正文和实操步骤的书页；AI 选稿以书页为依据，可参考本书最近 10 条登记。
+          <h2>选题与稿件</h2>
+          <p className={styles.hint}>
+            {mode === 'ai' ? '可参考本书最近 10 条登记。' : '从第 4 页起选取正文与实操步骤。'}
           </p>
         </div>
         <IdeasActions
@@ -197,7 +213,7 @@ export function StudioIdeasPanel(props: IdeasProps) {
       <StudioIdeaReferences key={book.id} {...props} />
       {book.ideas.length === 0 ? (
         <p className={styles.note} data-testid="book-studio-no-ideas">
-          还没有候选稿件，请先生成稿件。
+          {canWrite ? '生成稿件后，选择一篇开始配音与选镜。' : '暂无候选稿件。'}
         </p>
       ) : (
         <div className={styles.ideaList}>
