@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { PersonalAssetEntryView, PersonalAssetsFilter } from '../../../lib/personal-assets-model.ts'
 
 type FilterOption = { value: string; label: string }
@@ -66,6 +66,8 @@ export function PersonalAssetsFilters({
   filter: PersonalAssetsFilter
   onChange: (next: PersonalAssetsFilter) => void
 }) {
+  const [expanded, setExpanded] = useState(false)
+  const active = [filter.kind, filter.category, filter.tag].filter(Boolean).length
   const categories = useMemo(
     () => uniqueSorted(entries.map((entry) => entry.category)).map(option),
     [entries],
@@ -73,40 +75,55 @@ export function PersonalAssetsFilters({
   const tags = useMemo(() => uniqueSorted(entries.flatMap((entry) => entry.tags)).map(option), [entries])
   return (
     <div className="personal-filters" data-testid="personal-assets-filters">
-      <SelectFilter
-        label="类型"
-        testId="personal-kind-filter"
-        value={filter.kind}
-        allLabel="全部类型"
-        options={KIND_OPTIONS}
-        onChange={(value) => onChange({ ...filter, kind: value as PersonalAssetsFilter['kind'] })}
-      />
-      <SelectFilter
-        label="分类"
-        testId="personal-category-filter"
-        value={filter.category}
-        allLabel="全部分类"
-        options={categories}
-        onChange={(value) => onChange({ ...filter, category: value })}
-      />
-      <SelectFilter
-        label="标签"
-        testId="personal-tag-filter"
-        value={filter.tag}
-        allLabel="全部标签"
-        options={tags}
-        onChange={(value) => onChange({ ...filter, tag: value })}
-      />
-      <label className="os-field personal-filter-field personal-filter-keyword">
-        <span>关键词</span>
+      <button
+        type="button"
+        className="os-button os-button--ghost"
+        data-testid="personal-filter-toggle"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {expanded ? '收起筛选' : '筛选'}
+        {active > 0 ? ` · ${active}` : ''}
+      </button>
+      <label className="personal-filter-field">
         <input
+          type="search"
+          aria-label="关键词"
           className="os-input"
           data-testid="personal-search-input"
           value={filter.keyword}
-          placeholder="搜索标题、内容、标签、分类"
+          placeholder="搜索素材"
           onChange={(event) => onChange({ ...filter, keyword: event.target.value })}
         />
       </label>
+      {expanded ? (
+        <div className="personal-create-row">
+          <SelectFilter
+            label="类型"
+            testId="personal-kind-filter"
+            value={filter.kind}
+            allLabel="全部类型"
+            options={KIND_OPTIONS}
+            onChange={(value) => onChange({ ...filter, kind: value as PersonalAssetsFilter['kind'] })}
+          />
+          <SelectFilter
+            label="分类"
+            testId="personal-category-filter"
+            value={filter.category}
+            allLabel="全部分类"
+            options={categories}
+            onChange={(value) => onChange({ ...filter, category: value })}
+          />
+          <SelectFilter
+            label="标签"
+            testId="personal-tag-filter"
+            value={filter.tag}
+            allLabel="全部标签"
+            options={tags}
+            onChange={(value) => onChange({ ...filter, tag: value })}
+          />
+        </div>
+      ) : null}
     </div>
   )
 }

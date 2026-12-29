@@ -177,10 +177,12 @@ export function PersonalAssetsPanel({
         onReconcile={state.reconcile}
         onReload={state.reload}
       />
-      {canWrite ? (
-        <PersonalAssetsCreateForm busy={state.busyKey !== undefined} onCreate={state.createText} />
-      ) : null}
-      <PersonalAssetsFilters entries={state.entries} filter={filter} onChange={setFilter} />
+      <div className={styles.tools}>
+        {canWrite ? (
+          <PersonalAssetsCreateForm busy={state.busyKey !== undefined} onCreate={state.createText} />
+        ) : null}
+        <PersonalAssetsFilters entries={state.entries} filter={filter} onChange={setFilter} />
+      </div>
       <PanelList
         state={state}
         canWrite={canWrite}

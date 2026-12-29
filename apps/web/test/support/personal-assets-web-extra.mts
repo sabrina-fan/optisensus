@@ -57,6 +57,7 @@ async function createCanvasReferenceTarget(env: ExtraEnv): Promise<string> {
 }
 
 async function createTextThroughUi(page: Page): Promise<string> {
+  await page.getByTestId('personal-create-toggle').click()
   await page.getByTestId('personal-create-title').fill('页面新建提示词')
   await page.getByTestId('personal-create-content').fill('窗边书桌与台灯')
   await page.getByTestId('personal-create-tags').fill('室内, 夜景')
@@ -71,6 +72,7 @@ async function createTextThroughUi(page: Page): Promise<string> {
 }
 
 async function verifyFilters(page: Page, entryId: string): Promise<void> {
+  await page.getByTestId('personal-filter-toggle').click()
   await page.getByTestId('personal-kind-filter').selectOption('text')
   await expect(page.getByTestId('personal-asset-item')).toHaveCount(3)
   await page.getByTestId('personal-kind-filter').selectOption('')

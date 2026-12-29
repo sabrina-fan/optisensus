@@ -123,3 +123,28 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.digest {
+  margin-top: 6px;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+.digest summary {
+  cursor: pointer;
+  color: var(--os-color-accent);
+  padding-block: 6px;
+}
+.digest code {
+  display: inline-block;
+  max-width: 13ch;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.digest[open] code {
+  display: block;
+  margin-block: 6px;
+  white-space: normal;
+  max-width: none;
+  user-select: all;
+}

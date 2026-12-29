@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { parseTagInput } from '../../../lib/personal-assets-model.ts'
 import type { PersonalAssetsDraft } from '../../../lib/personal-assets-state.ts'
 
@@ -64,6 +64,7 @@ export function PersonalAssetsCreateForm({
   busy: boolean
   onCreate: (draft: PersonalAssetsDraft) => Promise<boolean>
 }) {
+  const disclosure = useRef<HTMLDetailsElement>(null)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [tags, setTags] = useState('')
@@ -82,38 +83,45 @@ export function PersonalAssetsCreateForm({
     setContent('')
     setTags('')
     setCategory('')
+    if (disclosure.current?.open) {
+      disclosure.current.open = false
+      disclosure.current.querySelector('summary')?.focus()
+    }
   }
 
   return (
-    <form
-      className="personal-create-form"
-      data-testid="personal-create-form"
-      onSubmit={(event) => void submit(event)}
-    >
-      <CreateMetaFields
-        title={title}
-        tags={tags}
-        category={category}
-        onTitle={setTitle}
-        onTags={setTags}
-        onCategory={setCategory}
-      />
-      <label className="os-field">
-        <span>内容</span>
-        <textarea
-          className="os-input personal-textarea"
-          data-testid="personal-create-content"
-          value={content}
-          rows={1}
-          placeholder="输入文字素材内容"
-          onChange={(event) => setContent(event.target.value)}
+    <details ref={disclosure}>
+      <summary data-testid="personal-create-toggle">新建文字</summary>
+      <form
+        className="personal-create-form"
+        data-testid="personal-create-form"
+        onSubmit={(event) => void submit(event)}
+      >
+        <CreateMetaFields
+          title={title}
+          tags={tags}
+          category={category}
+          onTitle={setTitle}
+          onTags={setTags}
+          onCategory={setCategory}
         />
-      </label>
-      <div className="personal-form-actions">
-        <button className="os-button" type="submit" data-testid="personal-create-submit" disabled={busy}>
-          {busy ? '保存中…' : '保存文字素材'}
-        </button>
-      </div>
-    </form>
+        <label className="os-field">
+          <span>内容</span>
+          <textarea
+            className="os-input personal-textarea"
+            data-testid="personal-create-content"
+            value={content}
+            rows={1}
+            placeholder="输入文字素材内容"
+            onChange={(event) => setContent(event.target.value)}
+          />
+        </label>
+        <div className="personal-form-actions">
+          <button className="os-button" type="submit" data-testid="personal-create-submit" disabled={busy}>
+            {busy ? '保存中…' : '保存文字素材'}
+          </button>
+        </div>
+      </form>
+    </details>
   )
 }
