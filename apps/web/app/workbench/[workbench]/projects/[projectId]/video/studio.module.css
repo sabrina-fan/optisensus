@@ -1,86 +1,17 @@
-.studio {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.header,
-.links,
-.meta,
-.meta > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.header {
-  justify-content: space-between;
-  gap: 16px;
-}
-.header h1 {
-  font-size: 25px;
-  margin-bottom: 8px;
-}
-.meta {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
-  gap: 4px 16px;
-}
-.meta > div {
-  gap: 5px;
-  min-width: 0;
-}
-.meta dt {
-  color: var(--os-color-text-muted);
-}
-.meta dd {
-  margin: 0;
-  font-weight: 600;
-}
-.links a {
-  min-height: 38px;
-  padding: 8px 12px;
-  font-size: 13px;
-}
 .jump {
-  display: none;
+  color: var(--os-color-accent);
+  font-weight: 600;
+  text-decoration: none;
 }
-.studio :is(button, a, summary, textarea, select, input):focus-visible,
+@media (min-width: 900px) {
+  .studio a.jump {
+    display: none;
+  }
+}
 :global(body):has(.studio) :global(dialog[data-testid='video-cost-confirm']) button:focus-visible {
   outline: 3px solid var(--os-color-focus);
   outline-offset: 3px;
 }
-.studio :is(button, a, summary, input, select, textarea) {
-  scroll-margin-block: 84px;
-}
-
-@media (max-width: 899px) {
-  .jump {
-    display: inline-flex;
-    align-items: center;
-    text-decoration: none;
-    font-weight: 600;
-    color: var(--os-color-accent);
-    background: var(--os-color-accent-soft);
-    border-radius: var(--os-radius-sm);
-  }
-  .links {
-    gap: 6px;
-  }
-}
-@media (max-width: 560px) {
-  .meta {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .header > div {
-    width: 100%;
-  }
-  .links a {
-    padding: 8px 10px;
-  }
-}
-
 /* 核价弹窗由共享客户端挂在 body 下，只在本页生效。 */
 :global(body):has(.studio) :global(dialog[data-testid='video-cost-confirm']) {
   box-sizing: border-box;

@@ -6,41 +6,11 @@ import type {
   VideoAsset,
   VideoFormDraft,
   VideoModelPolicy,
-  VideoReferenceRole,
 } from '../../../../../../lib/video-generation-types.ts'
 import { ParameterField, ReferenceRows, SelectedModelInfo } from './VideoModelFields.tsx'
-import {
-  MissingModelNotice,
-  ModelSelector,
-  NoModelsPanel,
-  PanelHeader,
-  ReadonlyNote,
-} from './VideoModelHeader.tsx'
+import { MissingModelNotice, ModelSelector, NoModelsPanel, ReadonlyNote } from './VideoModelHeader.tsx'
+import type { VideoWorkspaceController } from './video-workspace-types.ts'
 import styles from './video.module.css'
-
-type ModelFormCallbacks = {
-  wire: import('./video-workspace-types.ts').VideoWorkspaceController['wire']
-  onCameraChange: (camera: NonNullable<VideoFormDraft['camera']>) => void
-  onParameterChange: (name: string, value: string | boolean) => void
-  onAspectRatioChange: (value: string) => void
-  onCountChange: (value: number) => void
-  onAddReference: () => void
-  onReferenceRoleChange: (id: string, role: VideoReferenceRole) => void
-  onReferenceAssetChange: (id: string, assetId: string) => void
-  onRemoveReference: (id: string) => void
-  onSubmit: () => void
-}
-
-type VideoModelPanelProps = ModelFormCallbacks & {
-  policies: readonly VideoModelPolicy[]
-  selectedPolicy: VideoModelPolicy | undefined
-  draft: VideoFormDraft | null
-  assets: readonly VideoAsset[]
-  canWrite: boolean
-  busy: boolean
-  formErrors: readonly string[]
-  onSelectModel: (profileKey: string) => void
-}
 
 function ParameterFields({
   policy,
@@ -54,7 +24,8 @@ function ParameterFields({
   onParameterChange: (name: string, value: string | boolean) => void
 }) {
   const entries: [string, ModelParameterField][] = Object.entries(policy.profile.parameters).filter(
-    ([name]) => name !== 'aspectRatio' && !(policy.resolutions?.length && name === 'resolution'),
+    ([name]) =>
+      name !== 'prompt' && name !== 'aspectRatio' && !(policy.resolutions?.length && name === 'resolution'),
   )
   return (
     <>
@@ -180,7 +151,7 @@ function FormGrid({
   policy: VideoModelPolicy
   draft: VideoFormDraft
   disabled: boolean
-  callbacks: ModelFormCallbacks
+  callbacks: VideoWorkspaceController
 }) {
   return (
     <div className={styles.formGrid}>
@@ -188,7 +159,7 @@ function FormGrid({
         policy={policy}
         draft={draft}
         disabled={disabled}
-        onParameterChange={callbacks.onParameterChange}
+        onParameterChange={callbacks.setParameter}
       />
       {policy.resolutions && policy.resolutions.length > 0 && (
         <label className={styles.field}>
@@ -198,7 +169,7 @@ function FormGrid({
             data-testid="video-resolution"
             value={String(draft.parameterValues.resolution ?? '')}
             disabled={disabled}
-            onChange={(e) => callbacks.onParameterChange('resolution', e.target.value)}
+            onChange={(e) => callbacks.setParameter('resolution', e.target.value)}
           >
             <option value="">请选择分辨率</option>
             {policy.resolutions.map((value) => (
@@ -213,15 +184,11 @@ function FormGrid({
         policy={policy}
         draft={draft}
         disabled={disabled}
-        onAspectRatioChange={callbacks.onAspectRatioChange}
-        onCountChange={callbacks.onCountChange}
+        onAspectRatioChange={callbacks.setAspectRatio}
+        onCountChange={callbacks.setCount}
       />
     </div>
   )
-}
-
-function canAddReference(policy: VideoModelPolicy, draft: VideoFormDraft): boolean {
-  return policy.roles.length > 0 && draft.references.length < policy.maxReferences
 }
 
 function ReferenceSection({
@@ -235,7 +202,7 @@ function ReferenceSection({
   draft: VideoFormDraft
   assets: readonly VideoAsset[]
   disabled: boolean
-  callbacks: ModelFormCallbacks
+  callbacks: VideoWorkspaceController
 }) {
   if (!policy.roles.length)
     return (
@@ -243,14 +210,18 @@ function ReferenceSection({
         此模型不支持参考素材。
       </p>
     )
-  const canAdd = canAddReference(policy, draft)
+  const canAdd = draft.references.length < policy.maxReferences
   return (
     <div className={styles.sectionBlock} data-testid="video-reference-section">
       <div className={styles.subHead}>
         <div>
-          <h3>参考输入</h3>
+          <h3>
+            参考素材{' '}
+            <small>
+              {draft.references.length} / {policy.maxReferences}
+            </small>
+          </h3>
           <p className={styles.metaText}>
-            已添加 {draft.references.length} / {policy.maxReferences} 项。
             {policy.resolutions &&
               policy.roles.includes('first_frame') &&
               '首尾帧需选自适应比例，不可与普通参考混用。'}
@@ -261,7 +232,7 @@ function ReferenceSection({
           className={styles.ghostButton}
           data-testid="video-reference-add"
           disabled={disabled || !canAdd}
-          onClick={callbacks.onAddReference}
+          onClick={callbacks.addReference}
         >
           添加参考输入
         </button>
@@ -271,9 +242,9 @@ function ReferenceSection({
         draft={draft}
         assets={assets}
         disabled={disabled}
-        onRoleChange={callbacks.onReferenceRoleChange}
-        onAssetChange={callbacks.onReferenceAssetChange}
-        onRemove={callbacks.onRemoveReference}
+        onRoleChange={callbacks.setReferenceRole}
+        onAssetChange={callbacks.setReferenceAsset}
+        onRemove={callbacks.removeReference}
       />
     </div>
   )
@@ -328,79 +299,78 @@ function SubmitActions({
   )
 }
 
-function ModelForm({
-  policy,
-  draft,
-  assets,
-  disabled,
-  busy,
-  formErrors,
-  callbacks,
-}: {
+type ModelFields = {
+  state: VideoWorkspaceController
   policy: VideoModelPolicy
   draft: VideoFormDraft
-  assets: readonly VideoAsset[]
   disabled: boolean
-  busy: boolean
-  formErrors: readonly string[]
-  callbacks: ModelFormCallbacks
-}) {
+}
+function CreativeInputs({ state, policy, draft, disabled }: ModelFields) {
+  const prompt = policy.profile.parameters.prompt
   return (
     <>
-      <FormGrid policy={policy} draft={draft} disabled={disabled} callbacks={callbacks} />
-      {policy.profile.parameters.prompt?.type === 'string' && (
-        <CameraFields value={draft.camera} disabled={disabled} onChange={callbacks.onCameraChange} />
+      {prompt && (
+        <ParameterField
+          name="prompt"
+          field={prompt}
+          value={draft.parameterValues.prompt}
+          disabled={disabled}
+          onChange={(value) => state.setParameter('prompt', value)}
+        />
       )}
       <ReferenceSection
         policy={policy}
         draft={draft}
-        assets={assets}
+        assets={state.assets}
         disabled={disabled}
-        callbacks={callbacks}
-      />
-      {callbacks.wire.error ? <p role="alert">{callbacks.wire.error}</p> : null}
-      {callbacks.wire.preview ? (
-        <div>
-          下发文本<p className={styles.wirePrompt}>{callbacks.wire.preview}</p>
-        </div>
-      ) : null}
-      <FormErrors errors={formErrors} />
-      <SubmitActions
-        available={policy.profile.available}
-        busy={busy}
-        disabled={disabled || !callbacks.wire.ready || !policy.profile.available}
-        onSubmit={callbacks.onSubmit}
+        callbacks={state}
       />
     </>
   )
 }
 
-export function VideoModelPanel(props: VideoModelPanelProps) {
-  const { policies, selectedPolicy, draft, assets, canWrite, busy, formErrors } = props
-  if (policies.length === 0) return <NoModelsPanel />
-  const disabled = !canWrite || busy
+function GenerationSettings({ state, policy, draft, disabled }: ModelFields) {
+  const { wire, busyKey } = state
   return (
-    <section className={styles.panel} data-testid="video-model-panel">
-      <PanelHeader count={policies.length} />
-      {!canWrite ? <ReadonlyNote /> : null}
+    <>
+      <FormGrid policy={policy} draft={draft} disabled={disabled} callbacks={state} />
+      {policy.profile.parameters.prompt?.type === 'string' && (
+        <CameraFields value={draft.camera} disabled={disabled} onChange={state.setCamera} />
+      )}
+      {wire.error && <p role="alert">{wire.error}</p>}
+      {wire.preview && (
+        <div>
+          下发文本<p className={styles.wirePrompt}>{wire.preview}</p>
+        </div>
+      )}
+      <FormErrors errors={state.formErrors} />
+      <SubmitActions
+        available={policy.profile.available}
+        busy={busyKey !== null}
+        disabled={disabled || !wire.ready || !policy.profile.available}
+        onSubmit={() => void state.submit()}
+      />
+    </>
+  )
+}
+
+export function VideoModelPanel({ state, canWrite }: { state: VideoWorkspaceController; canWrite: boolean }) {
+  const { policies, selectedPolicy: policy, draft } = state
+  if (!policies.length) return <NoModelsPanel />
+  const disabled = !canWrite || state.busyKey !== null
+  const ready = policy && draft
+  return (
+    <section className={styles.panel} data-testid="video-model-panel" aria-label="生成参数">
+      {!canWrite && <ReadonlyNote />}
+      {ready && <CreativeInputs state={state} policy={policy} draft={draft} disabled={disabled} />}
       <ModelSelector
         policies={policies}
         draft={draft}
         disabled={disabled}
-        onSelectModel={props.onSelectModel}
+        onSelectModel={state.selectModel}
       />
-      {selectedPolicy ? <SelectedModelInfo policy={selectedPolicy} /> : <MissingModelNotice />}
-      {selectedPolicy && draft ? (
-        <ModelForm
-          policy={selectedPolicy}
-          draft={draft}
-          assets={assets}
-          disabled={disabled}
-          busy={busy}
-          formErrors={formErrors}
-          callbacks={props}
-        />
-      ) : null}
+      {policy ? <SelectedModelInfo policy={policy} /> : <MissingModelNotice />}
+      {ready && <GenerationSettings state={state} policy={policy} draft={draft} disabled={disabled} />}
     </section>
   )
 }

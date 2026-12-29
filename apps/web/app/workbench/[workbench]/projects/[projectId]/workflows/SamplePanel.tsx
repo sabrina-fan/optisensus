@@ -131,9 +131,7 @@ export function SamplePanel({
     >
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>{sample.label} · 样例编排</p>
           <h2 data-testid="workflow-sample-title">{sample.title}</h2>
-          <p className={styles.panelNote}>{sample.description}</p>
         </div>
         <span className={styles.kindBadge} data-testid="workflow-sample-kind">
           {sample.definition.steps.length} 步
@@ -149,6 +147,8 @@ export function SamplePanel({
       </div>
       <details className={styles.definition}>
         <summary>编排与依赖</summary>
+        <p className={styles.eyebrow}>{sample.label} · 样例编排</p>
+        <p className={styles.panelNote}>{sample.description}</p>
         <p className={styles.panelNote}>输入字段 · {inputSummary(sample) || '无'}</p>
         <DefinitionSteps steps={sample.definition.steps} />
       </details>

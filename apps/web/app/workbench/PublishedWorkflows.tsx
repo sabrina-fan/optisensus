@@ -31,7 +31,6 @@ function message(error: unknown) {
 
 function useCatalog(base: string, sample?: WorkflowSample) {
   const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof listPublished>>>([])
-  const [selected, select] = useState('')
   const [current, setCurrent] = useState<Saved>()
   const [example, setExample] = useState(sample)
   const [error, setError] = useState('')
@@ -50,7 +49,6 @@ function useCatalog(base: string, sample?: WorkflowSample) {
         setCatalog(entries)
         setExample(initial)
         setCurrent(saved)
-        select(saved?.workflowId ?? '')
       } catch (e) {
         if (active) setError(message(e))
       } finally {
@@ -65,14 +63,12 @@ function useCatalog(base: string, sample?: WorkflowSample) {
   async function choose(key: string) {
     const saved = key ? await readPublished(base, key) : undefined
     setCurrent(saved)
-    select(key)
   }
   function save(next: Saved) {
     setCatalog((rows) => [next, ...rows.filter((row) => row.workflowId !== next.workflowId)])
     setCurrent(next)
-    select(next.workflowId)
   }
-  return { catalog, selected, current, example, error, busy, choose, save }
+  return { catalog, selected: current?.workflowId ?? '', current, example, error, busy, choose, save }
 }
 
 function useEditor({ base, sample }: Props) {
@@ -227,14 +223,18 @@ export function PublishedWorkflows(props: Props) {
   if (!example) return <p role="alert">{state.error}</p>
   return (
     <section className={styles.panel}>
-      <h2>已发布工作流</h2>
+      <div className={styles.heading}>
+        <h2>已发布工作流</h2>
+        <Picker editor={editor} configure={props.configure} />
+      </div>
       {state.error && <p role="alert">{state.error}</p>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
 
-      <Picker editor={editor} configure={props.configure} />
-      <Definition editor={editor} configure={props.configure} example={example} />
-      <Run {...props} editor={editor} example={example} />
+      <div className={styles.editors}>
+        <Definition editor={editor} configure={props.configure} example={example} />
+        <Run {...props} editor={editor} example={example} />
+      </div>
     </section>
   )
 }
