@@ -1,5 +1,6 @@
 'use client'
 
+import { ProjectChange } from './project-change.ts'
 import { useStudioEntry } from './use-studio-entry.ts'
 import { useState } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
@@ -281,7 +282,13 @@ function TaskSidebar({
 }: ContentProps) {
   return (
     <NarrationTaskList
-      projectNavigation={projectNavigation}
+      projectNavigation={
+        projectNavigation && (
+          <ProjectChange.Provider value={editor.beforeProjectChange}>
+            {projectNavigation}
+          </ProjectChange.Provider>
+        )
+      }
       tasks={data.tasks}
       trash={data.trash}
       activeTaskId={editor.currentTask?.id ?? null}

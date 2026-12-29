@@ -12,7 +12,7 @@ type Kind = NarrationForm['kind']
 export function useNewDrafts(context: EditorContext, reset: () => void) {
   const drafts = useRef(new Map<Kind, Draft>())
   const { form, promptsState, currentTask } = context
-  useDraftExit(context, drafts)
+  const beforeProjectChange = useDraftExit(context, drafts)
   const restoring = useRef<Draft | undefined>(undefined)
   useEffect(() => {
     const draft = restoring.current
@@ -38,6 +38,7 @@ export function useNewDrafts(context: EditorContext, reset: () => void) {
   }
   return {
     startNew,
+    beforeProjectChange,
     openTask(taskId: string) {
       if (context.busy) return
       remember()
