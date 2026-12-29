@@ -175,6 +175,28 @@ export class LocalObjectStorePlatform {
     }
   }
 
+  private async verifiedParts(
+    uploadId: string,
+    expectedCount: number,
+    input: { sha256: string; byteSize: number },
+  ): Promise<Buffer> {
+    const parts = this.db
+      .prepare('SELECT * FROM [parts] WHERE upload_id = ? ORDER BY part_number')
+      .all(uploadId) as Row[]
+    if (parts.length !== expectedCount) platformError('UPLOAD_INCOMPLETE')
+    const buffers: Buffer[] = []
+    for (const part of parts) {
+      const bytes = await readFile(text(part, 'object_path'))
+      if (sha256(bytes) !== text(part, 'sha256')) platformError('PART_DIGEST_MISMATCH')
+      buffers.push(bytes)
+    }
+    const combined = Buffer.concat(buffers)
+    if (combined.byteLength !== input.byteSize || sha256(combined) !== input.sha256) {
+      platformError('UPLOAD_DIGEST_MISMATCH')
+    }
+    return combined
+  }
+
   async completeUpload(
     caller: PlatformCaller,
     uploadId: string,
@@ -187,20 +209,7 @@ export class LocalObjectStorePlatform {
       platformError('UPLOAD_NOT_FOUND')
     if (text(upload, 'status') !== 'pending') platformError('UPLOAD_NOT_PENDING')
     if (integer(upload, 'byte_size') !== input.byteSize) platformError('UPLOAD_SIZE_MISMATCH')
-    const parts = this.db
-      .prepare('SELECT * FROM [parts] WHERE upload_id = ? ORDER BY part_number')
-      .all(uploadId) as Row[]
-    if (parts.length !== integer(upload, 'part_count')) platformError('UPLOAD_INCOMPLETE')
-    const buffers: Buffer[] = []
-    for (const part of parts) {
-      const bytes = await readFile(text(part, 'object_path'))
-      if (sha256(bytes) !== text(part, 'sha256')) platformError('PART_DIGEST_MISMATCH')
-      buffers.push(bytes)
-    }
-    const combined = Buffer.concat(buffers)
-    if (combined.byteLength !== input.byteSize || sha256(combined) !== input.sha256) {
-      platformError('UPLOAD_DIGEST_MISMATCH')
-    }
+    const combined = await this.verifiedParts(uploadId, integer(upload, 'part_count'), input)
     const versionId = versionIdOf(input.sha256, text(upload, 'content_type'))
     const existing = this.db.prepare('SELECT * FROM [versions] WHERE version_id = ?').get(versionId) as
       | Row

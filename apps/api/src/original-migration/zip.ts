@@ -97,9 +97,12 @@ function entryOf(archive: Buffer, cursor: number, end: number): CentralEntry {
   }
 }
 
+// ZIP general purpose flags: encrypted data, strong encryption, masked local headers.
+const ENCRYPTION_FLAGS = 0x0001 | 0x0040 | 0x2000
+
 function validateEntry(entry: CentralEntry): void {
   if (!validName(entry.name)) fail('ARCHIVE_MEMBER_PATH_INVALID')
-  if ((entry.flags & 0x0001) !== 0 || (entry.flags & 0x0040) !== 0 || (entry.flags & 0x2000) !== 0) {
+  if ((entry.flags & ENCRYPTION_FLAGS) !== 0) {
     fail('ARCHIVE_MEMBER_ENCRYPTED')
   }
   if (entry.madeBy === 3 || entry.madeBy === 19) {
