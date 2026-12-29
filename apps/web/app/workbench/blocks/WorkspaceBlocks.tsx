@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import styles from './WorkspaceBlocks.module.css'
 
-export type ProjectToolbarProps = {
+type ProjectToolbarProps = {
   title: string
   context?: ReactNode
   actions: ReactNode
@@ -17,7 +17,7 @@ export function ProjectToolbar({ title, context, actions }: ProjectToolbarProps)
   )
 }
 
-export type ProjectContextProps = {
+type ProjectContextProps = {
   prefix: string
   workspace: string
   project: string
