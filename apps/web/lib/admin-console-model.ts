@@ -1,5 +1,9 @@
 import { asRecord } from './identity-client.ts'
-import type { WorkbenchKind, WorkbenchRole } from './workbench-model.ts'
+import type { WorkbenchEntry, WorkbenchKind, WorkbenchRole, WorkspaceEntry } from './workbench-model.ts'
+
+export function manageableEntries(workspace: Pick<WorkspaceEntry, 'workbenches'>): WorkbenchEntry[] {
+  return workspace.workbenches.filter((entry) => entry.canManageMembers)
+}
 
 type AdminWorkspaceView = { id: string; name: string }
 

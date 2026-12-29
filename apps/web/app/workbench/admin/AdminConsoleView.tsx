@@ -1,63 +1,72 @@
-import type { AdminConsoleTarget } from '../../../lib/admin-console-model.ts'
+import { manageableEntries, type AdminConsoleTarget } from '../../../lib/admin-console-model.ts'
 import { adminNavigationKey, buildAdminShellNavigation } from '../../../lib/shell-navigation.ts'
-import type { WorkbenchEntry, WorkspaceEntry } from '../../../lib/workbench-model.ts'
+import { ROLE_LABELS, type WorkbenchEntry, type WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 import { AdminConsolePanel } from './AdminConsolePanel.tsx'
 
-type Selection = { workspaceId: string; workbench: string | undefined }
-
-function switcherQuery(workspace: WorkspaceEntry, entry: WorkbenchEntry | undefined): string {
-  const base = `workspaceId=${encodeURIComponent(workspace.id)}`
-  if (!entry) return base
-  return `${base}&workbench=${entry.workbench}`
+function switcherQuery(workspace: WorkspaceEntry, entry: WorkbenchEntry): string {
+  return `workspaceId=${encodeURIComponent(workspace.id)}&workbench=${entry.workbench}`
 }
 
-function switcherLink(workspace: WorkspaceEntry, entry: WorkbenchEntry | undefined, selected: Selection) {
-  const workbench = entry?.workbench
-  const active = selected.workspaceId === workspace.id && selected.workbench === workbench
+function switcherLink(
+  workspace: WorkspaceEntry,
+  entry: WorkbenchEntry,
+  selectedWorkspaceId: string,
+  selectedWorkbench: string,
+) {
+  const active = selectedWorkspaceId === workspace.id && selectedWorkbench === entry.workbench
   return (
     <a
-      key={`${workspace.id}:${workbench ?? 'workspace'}`}
+      key={`${workspace.id}:${entry.workbench}`}
       className="model-settings-switcher-link"
       href={`/workbench/admin?${switcherQuery(workspace, entry)}`}
       data-testid="admin-workbench-link"
       data-workspace-id={workspace.id}
-      data-workbench={workbench ?? ''}
+      data-workbench={entry.workbench}
+      data-role={entry.role ?? 'admin'}
       aria-current={active ? 'page' : undefined}
     >
-      {workspace.name} · {entry ? entry.label : '仅空间设置'}
-      <small>{entry ? entry.workbench : 'workspace'}</small>
+      {workspace.name} · {entry.label}
+      <small>
+        {entry.workbench} · {ROLE_LABELS[entry.role ?? 'admin']}
+      </small>
     </a>
   )
 }
 
-function linksFor(workspace: WorkspaceEntry, selected: Selection) {
-  if (workspace.workbenches.length === 0) return [switcherLink(workspace, undefined, selected)]
-  return workspace.workbenches.map((entry) => switcherLink(workspace, entry, selected))
+function linksFor(workspace: WorkspaceEntry, selectedWorkspaceId: string, selectedWorkbench: string) {
+  return manageableEntries(workspace).map((entry) =>
+    switcherLink(workspace, entry, selectedWorkspaceId, selectedWorkbench),
+  )
 }
 
 function AdminSwitcher({
   workspaces,
-  selected,
+  selectedWorkspaceId,
+  selectedWorkbench,
 }: {
   workspaces: readonly WorkspaceEntry[]
-  selected: Selection
+  selectedWorkspaceId: string
+  selectedWorkbench: string
 }) {
-  const managed = workspaces.filter((workspace) =>
-    workspace.workbenches.some((entry) => entry.canManageMembers),
-  )
+  const managed = workspaces.filter((workspace) => manageableEntries(workspace).length > 0)
   if (managed.length === 0) return null
   return (
-    <nav className="model-settings-switcher" data-testid="admin-workbench-switcher" aria-label="选择管理范围">
-      <span className="model-settings-switcher-label">切换管理空间 / 工作台</span>
+    <nav
+      className="model-settings-switcher"
+      data-testid="admin-workbench-switcher"
+      aria-label="选择可管理工作台"
+    >
+      <span className="model-settings-switcher-label">切换可管理工作台</span>
       <div className="model-settings-switcher-links">
-        {managed.flatMap((workspace) => linksFor(workspace, selected))}
+        {managed.flatMap((workspace) => linksFor(workspace, selectedWorkspaceId, selectedWorkbench))}
       </div>
     </nav>
   )
 }
 
-function AdminMeta({ workspace, entry }: { workspace: WorkspaceEntry; entry: WorkbenchEntry | undefined }) {
+function AdminMeta({ workspace, entry }: { workspace: WorkspaceEntry; entry: WorkbenchEntry }) {
+  const role = entry.role ?? 'admin'
   return (
     <dl className="meta">
       <div>
@@ -65,47 +74,46 @@ function AdminMeta({ workspace, entry }: { workspace: WorkspaceEntry; entry: Wor
         <dd data-testid="admin-workspace">{workspace.name}</dd>
       </div>
       <div>
-        <dt>授权方式</dt>
-        <dd data-testid="admin-role" data-role="admin">
-          逐台授权
-        </dd>
-      </div>
-      <div>
         <dt>当前工作台</dt>
         <dd>
-          <code data-testid="admin-workbench">{entry?.workbench ?? '—'}</code>
+          <code data-testid="admin-workbench">{entry.workbench}</code>
         </dd>
       </div>
       <div>
-        <dt>管理权限</dt>
-        <dd data-testid="admin-permission" data-can-manage="true">
-          工作台管理员可查看与更新设置
+        <dt>工作台角色</dt>
+        <dd data-testid="admin-role" data-role={role}>
+          {ROLE_LABELS[role]}
+        </dd>
+      </div>
+      <div>
+        <dt>空间管理</dt>
+        <dd data-testid="admin-space-scope" data-role="admin">
+          工作空间管理员 · 成员与工作空间设置
+        </dd>
+      </div>
+      <div>
+        <dt>工作台管理</dt>
+        <dd
+          data-testid="admin-permission"
+          data-can-manage={String(entry.canManageMembers)}
+          data-workbench={entry.workbench}
+        >
+          {entry.label} · 模型、技能、用量与日志
         </dd>
       </div>
     </dl>
   )
 }
 
-function AdminHeaderActions({
-  workspace,
-  entry,
-}: {
-  workspace: WorkspaceEntry
-  entry: WorkbenchEntry | undefined
-}) {
-  const backHref = entry
-    ? `/workbench/${entry.workbench}?workspaceId=${encodeURIComponent(workspace.id)}`
-    : '/workbench'
-  const modelsHref = entry
-    ? `/workbench/settings/models?workspaceId=${encodeURIComponent(workspace.id)}&workbench=${entry.workbench}`
-    : undefined
+function AdminHeaderActions({ workspace, entry }: { workspace: WorkspaceEntry; entry: WorkbenchEntry }) {
+  const space = encodeURIComponent(workspace.id)
+  const backHref = `/workbench/${entry.workbench}?workspaceId=${space}`
+  const modelsHref = `/workbench/settings/models?workspaceId=${space}&workbench=${entry.workbench}`
   return (
     <div className="detail-header-actions">
-      {modelsHref ? (
-        <a className="os-button os-button--ghost" href={modelsHref} data-testid="admin-model-settings-link">
-          模型配置页
-        </a>
-      ) : null}
+      <a className="os-button os-button--ghost" href={modelsHref} data-testid="admin-model-settings-link">
+        模型配置页
+      </a>
       <a className="os-button os-button--ghost" href={backHref} data-testid="admin-back-workbench">
         返回工作台
       </a>
@@ -123,13 +131,15 @@ export function AdminConsoleView({
 }: {
   workspaces: readonly WorkspaceEntry[]
   workspace: WorkspaceEntry
-  entry: WorkbenchEntry | undefined
+  entry: WorkbenchEntry
 }) {
+  const role = entry.role ?? 'admin'
   const target: AdminConsoleTarget = {
     workspaceId: workspace.id,
     workspaceName: workspace.name,
-    role: 'admin',
-    ...(entry ? { workbench: entry.workbench, workbenchLabel: entry.label } : {}),
+    role,
+    workbench: entry.workbench,
+    workbenchLabel: entry.label,
   }
   return (
     <WorkbenchShell
@@ -140,23 +150,22 @@ export function AdminConsoleView({
         className="os-card workbench-card detail-card"
         data-testid="admin-console-page"
         data-workspace-id={workspace.id}
-        data-role="admin"
-        data-workbench={entry?.workbench ?? ''}
+        data-role={role}
+        data-workbench={entry.workbench}
       >
         <div className="head">
           <div>
             <p className="eyebrow">WORKBENCH · 管理后台</p>
             <h1>管理后台</h1>
-            <p className="lede">
-              工作台管理员在此查看成员、模型、技能、用量与日志，并更新工作空间设置；所有变更写入审计。
-            </p>
+            <p className="lede">管理工作空间成员与设置；模型、技能、用量与日志按当前工作台管理员权限展示。</p>
           </div>
           <AdminHeaderActions workspace={workspace} entry={entry} />
         </div>
         <AdminMeta workspace={workspace} entry={entry} />
         <AdminSwitcher
           workspaces={workspaces}
-          selected={{ workspaceId: workspace.id, workbench: entry?.workbench }}
+          selectedWorkspaceId={workspace.id}
+          selectedWorkbench={entry.workbench}
         />
         <AdminConsolePanel target={target} />
       </section>

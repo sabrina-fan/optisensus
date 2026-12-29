@@ -1,0 +1,14 @@
+.group {
+  display: grid;
+  gap: 12px;
+}
+.group + .group {
+  padding-top: 16px;
+  border-top: 1px solid var(--os-color-border);
+}
+.scopeLabel {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--os-color-text-muted);
+}

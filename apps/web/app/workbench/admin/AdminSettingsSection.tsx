@@ -17,13 +17,20 @@ function SettingsWorkbenches({ workbenches }: { workbenches: readonly AdminWorkb
     )
   }
   return (
-    <ul className={styles.list} data-testid="admin-settings-workbenches">
-      {workbenches.map((entry) => (
-        <li key={entry.workbench} data-testid="admin-settings-workbench-row" data-workbench={entry.workbench}>
-          <strong>{entry.label}</strong> <code className={styles.code}>{entry.workbench}</code>
-        </li>
-      ))}
-    </ul>
+    <>
+      <p className={styles.metaText}>空间已开通的工作台：</p>
+      <ul className={styles.list} data-testid="admin-settings-workbenches">
+        {workbenches.map((entry) => (
+          <li
+            key={entry.workbench}
+            data-testid="admin-settings-workbench-row"
+            data-workbench={entry.workbench}
+          >
+            <strong>{entry.label}</strong> <code className={styles.code}>{entry.workbench}</code>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
