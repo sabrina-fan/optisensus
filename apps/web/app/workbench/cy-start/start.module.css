@@ -1,245 +1,95 @@
 .start {
-  container-type: inline-size;
-  min-width: 0;
-  margin-block: 1.25rem 2rem;
-  color: var(--os-color-text);
-  --cy-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  margin-block: 22px;
 }
-
-.header,
-.actions {
+.empty,
+.bar,
+.bar label,
+.modules a {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
+}
+.empty,
+.bar {
   flex-wrap: wrap;
-  gap: 0.75rem;
+  font-size: 14px;
+  margin-block: 16px;
+  gap: 8px 20px;
 }
-
-.header {
-  margin-bottom: 1.75rem;
+.bar label {
+  min-width: 0;
+  flex: 1 1 280px;
+  white-space: nowrap;
 }
-
-.header p,
-.number,
-.caption small {
-  font: 600 0.74rem var(--os-font-mono);
-  letter-spacing: 0.1em;
-}
-
-.start .header h2 {
-  font: 500 clamp(1.7rem, 5cqi, 3.8rem)/1.3 var(--cy-serif);
-  margin: 0;
-}
-
-.header em {
-  color: var(--os-color-accent);
-}
-
-.actions a,
-.caption a,
-.empty a {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.6rem 1rem;
-  border-radius: 99px;
-  border: 1px solid var(--os-color-border-strong);
-  text-decoration: none;
-  font-size: 0.875rem;
-  color: inherit;
-}
-
-.start :is(a, select):focus-visible {
-  outline: 3px solid var(--os-color-focus);
-  outline-offset: 3px;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: clamp(1rem, 2.5cqi, 2.4rem);
-}
-
-.cover,
-.landscape {
-  background: #765037 url('../../art/dunes.webp') 44% 52% / cover;
-  border-radius: var(--os-radius-lg);
-}
-
-.cover {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  min-height: clamp(23rem, 49cqi, 35rem);
-  padding: 1.5rem;
-  box-shadow: var(--os-shadow-soft);
-}
-
-.cover::before,
-.cover::after {
-  position: absolute;
-  content: '';
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: linear-gradient(transparent 35%, rgb(22 11 6 / 0.82));
-}
-
-.cover::after {
-  inset: 0 1rem auto;
-  height: 0.6rem;
-  background: repeating-linear-gradient(90deg, transparent 0 12px, #ffffff42 12px 21px);
-}
-
-.cover label,
-.cover select {
-  max-width: 100%;
-  box-sizing: border-box;
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
+.bar select {
+  min-width: 0;
+  width: 100%;
+  max-width: 24rem;
   font: inherit;
-}
-
-.cover label {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  padding: 0.4rem 0.75rem;
-  gap: 0.5rem;
-  font-size: 0.85rem;
-}
-
-.cover select {
-  min-height: 2rem;
+  font-weight: 600;
+  padding: 9px 10px;
+  background: var(--os-color-surface);
   color: inherit;
-  border: none;
-}
-
-.caption {
-  display: grid;
-  justify-items: start;
-  max-width: 100%;
-  gap: 0.75rem;
-  color: #fff;
-}
-
-.caption strong {
-  font: 500 clamp(1.4rem, 3cqi, 2.5rem)/1.25 var(--cy-serif);
-  overflow-wrap: anywhere;
-}
-
-.caption a {
-  border-color: #ffffff88;
-  background: #201411aa;
-}
-
-.caption a:focus-visible {
-  outline-color: white;
-}
-
-.modules {
-  display: grid;
-  grid-template-rows: repeat(3, 1fr);
-  gap: 0.8rem;
-}
-
-.modules a,
-.empty {
-  padding: 1.15rem;
-  border-radius: var(--os-radius-lg);
   border: 1px solid var(--os-color-border);
-  background: var(--os-color-surface-raised);
-  color: inherit;
-}
-
-.modules a {
-  display: grid;
-  align-items: center;
-  grid-template-columns: auto 20% minmax(0, 1fr) auto auto;
-  gap: 1rem;
-  position: relative;
-  text-decoration: none;
-  transition:
-    border-color var(--os-motion-fast, 150ms),
-    box-shadow var(--os-motion-fast, 150ms);
-}
-
-.modules a {
-  --tool-color: var(--os-color-info);
-  --tool-bg: var(--os-color-info-bg);
-}
-.modules a:nth-child(2) {
-  --tool-color: var(--os-color-danger);
-  --tool-bg: var(--os-color-danger-bg);
-}
-.modules a:last-child {
-  --tool-color: var(--os-color-warning);
-  --tool-bg: var(--os-color-warning-bg);
-}
-.icon {
-  width: 2rem;
-  height: 2rem;
-  padding: 0.45rem;
-  border-radius: 0.6rem;
-  color: var(--tool-color);
-  background: var(--tool-bg);
-}
-.modules a::before {
-  content: '';
-  position: absolute;
-  height: 36%;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--tool-color);
-}
-.modules a:hover,
-.actions a:hover {
-  border-color: var(--os-color-accent);
-  box-shadow: var(--os-shadow-soft);
-}
-
-.landscape {
-  aspect-ratio: 1.2;
   border-radius: var(--os-radius-sm);
 }
-
-.modules strong {
-  font: 600 clamp(1.2rem, 2.45cqi, 1.6rem) var(--cy-serif);
-}
-.modules small {
-  display: block;
-  margin-top: 0.35rem;
+.bar small {
+  font-size: 13px;
   color: var(--os-color-text-muted);
 }
-
-@container (max-width: 750px) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .cover {
-    min-height: 17rem;
-    padding: 1rem;
-  }
-  .modules a {
-    padding: 0.85rem;
-    gap: 0.7rem;
-  }
+.bar a,
+.empty a {
+  padding-block: 9px;
+  color: var(--os-color-accent);
+  text-decoration: none;
 }
-
-@container (max-width: 440px) {
-  .landscape {
-    display: none;
-  }
-  .modules a {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-  }
+.modules {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--os-color-border);
 }
-
-@media (prefers-reduced-motion: reduce) {
+.modules a {
+  color: inherit;
+  text-decoration: none;
+  padding: 24px clamp(10px, 2cqi, 24px);
+}
+.modules a + a {
+  border-left: 1px solid var(--os-color-border);
+}
+.modules a:hover {
+  background: var(--os-color-accent-soft);
+}
+.modules a span {
+  margin-left: auto;
+  color: var(--os-color-text-muted);
+}
+.icon {
+  width: 26px;
+  height: 26px;
+  color: var(--os-color-info);
+}
+.modules a:nth-child(2) .icon {
+  color: var(--os-color-success);
+}
+.modules a:last-child .icon {
+  color: var(--os-color-warning);
+}
+@container (max-width: 640px) {
+  .bar {
+    gap: 4px 14px;
+  }
+  .bar label {
+    flex-basis: 100%;
+  }
+  .modules {
+    grid-template-columns: 1fr;
+  }
   .modules a {
-    transition: none;
+    padding: 14px 6px;
+  }
+  .modules a + a {
+    border-left: 0;
+    border-top: 1px solid var(--os-color-border);
   }
 }
 @media (prefers-reduced-motion: no-preference) {

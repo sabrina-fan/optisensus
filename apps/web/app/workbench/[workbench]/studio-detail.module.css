@@ -2,40 +2,38 @@
   container-type: inline-size;
   color: var(--os-color-text);
   margin-inline: auto;
-  max-width: 1180px;
+  max-width: 1080px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .heading,
 .context,
-.settings,
-.shortcuts,
-.canvas > div {
+.settings {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 16px;
+  gap: 8px 16px;
 }
 .heading {
   justify-content: space-between;
 }
+header.heading {
+  margin-bottom: 22px;
+}
 .heading h1,
-.heading h2,
-.canvas h2 {
+.heading h2 {
   margin: 0;
   line-height: 1.35;
 }
 .heading h1 {
-  font-size: clamp(1.5rem, 4cqi, 2.25rem);
+  font-size: clamp(1.5rem, 3.6cqi, 2rem);
 }
-.heading h2,
-.canvas h2 {
-  font-size: 1.1rem;
+.heading h2 {
+  font-size: 18px;
 }
 .context,
 .heading small,
-.settings,
-.directory p {
+.settings {
   font-size: 13px;
   color: var(--os-color-text-muted);
   font-weight: 400;
@@ -45,158 +43,32 @@
 }
 .heading small {
   margin-left: 6px;
+  white-space: nowrap;
 }
 .heading > a,
-.settings a,
-.tools .heading button,
-.tools .close,
-.shortcuts button {
+.settings a {
   color: var(--os-color-accent);
-  font: inherit;
   font-size: 14px;
   text-decoration: none;
-  background: transparent;
   padding: 8px 0;
-  border: none;
-  cursor: pointer;
 }
-.studio a:hover,
-.tools .heading button:hover,
-.tools .close:hover,
-.shortcuts button:hover,
-.disclosure summary:hover {
+.studio :is(a, summary):hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.studio :is(a, summary, button):focus-visible,
-.panels > div:focus-visible {
+.studio :is(a, summary, button, select):focus-visible {
   outline: 3px solid var(--os-color-focus);
   outline-offset: 3px;
 }
-.start {
-  margin-block: 20px 26px;
-}
-.canvas {
-  display: grid;
-  grid-template-columns: minmax(0, 38%) 1fr;
-  align-items: center;
-  gap: 24px;
-  background: var(--os-color-surface-raised);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-lg);
-  padding: 16px;
-}
-.canvas svg {
-  width: 100%;
-  border-radius: var(--os-radius-md);
-}
-.canvas h2 {
-  width: 100%;
-}
-.directory {
-  margin-block: 20px 16px;
-}
-.directory :global(.detail-project-links) {
-  gap: 8px 18px;
-}
-.directory :is(a, summary) {
-  padding-block: 6px;
-}
 .disclosure {
-  margin-block: 10px;
   border-block-start: 1px solid var(--os-color-border);
   font-size: 14px;
 }
 .disclosure > summary {
   cursor: pointer;
-  padding: 14px 0;
+  padding: 15px 0;
   width: fit-content;
 }
 .settings {
   padding-bottom: 12px;
-}
-.tools {
-  border-block-start: 1px solid var(--os-color-border);
-  padding-top: 16px;
-}
-.shortcuts {
-  margin: 12px 0 16px;
-  gap: 8px;
-}
-.shortcuts button {
-  padding: 8px 14px;
-  background: var(--os-color-surface-raised);
-  color: var(--os-color-text);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
-}
-.panels > div {
-  scroll-margin-block-start: 5rem;
-}
-.panels > div > :global(.os-card) {
-  max-width: none;
-  margin-top: 0;
-  box-shadow: none;
-}
-.panels > div:not([hidden]) + div:not([hidden]) {
-  margin-top: 18px;
-}
-.panels[data-expanded='false'] {
-  max-height: min(20rem, 45dvh);
-  overflow: auto;
-  border-radius: var(--os-radius-lg);
-}
-.shortcuts button[aria-pressed='true'] {
-  background: var(--os-color-accent-soft);
-  border-color: var(--os-color-accent);
-}
-.tools .close {
-  margin-bottom: 8px;
-}
-@container (max-width:750px) {
-  .start {
-    margin-block: 14px 18px;
-  }
-  .start > section[aria-label='CY 创作工作台'] {
-    margin: 0;
-  }
-  .start > section[aria-label='CY 创作工作台'] > div:first-child {
-    margin-bottom: 14px;
-    gap: 6px;
-  }
-  .start > section[aria-label='CY 创作工作台'] > div:first-child p {
-    display: none;
-  }
-  .start > section[aria-label='CY 创作工作台'] > div:has(> nav) > div {
-    min-height: 13rem;
-    gap: 12px;
-  }
-  .start nav[aria-label='创作模块'] {
-    gap: 8px;
-  }
-  .start nav[aria-label='创作模块'] a {
-    padding: 10px 14px;
-  }
-  .canvas {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-  .canvas svg {
-    max-height: 180px;
-  }
-}
-
-.start section[aria-label='CY 创作工作台'] label + div {
-  padding: 8px 12px;
-  border-radius: var(--os-radius-md);
-  background: rgb(30 17 8 / 72%);
-}
-.start section[aria-label='CY 创作工作台'] label + div strong {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.start section[aria-label='CY 创作工作台'] label + div a:focus-visible {
-  outline-color: white;
 }

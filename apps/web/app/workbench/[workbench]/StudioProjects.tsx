@@ -1,0 +1,129 @@
+import { permissionLabel, type WorkbenchDetail, type ProjectSummary } from '../../../lib/workbench-model.ts'
+import { cyProjectLink } from '../cy-start/cy-links.ts'
+import { JmStart } from '../jm-start/JmStart.tsx'
+import { NewProject } from '../NewProject.tsx'
+import { creationLinks } from './project-links.ts'
+import styles from './project-links.module.css'
+import layout from './studio-detail.module.css'
+
+const actions = {
+  ic: [
+    ['image-workflows', '图片工作流', 'image-workflows'],
+    ['video', 'AI 视频创作', 'ic-video'],
+  ],
+  cy: [
+    ['library', '素材库', 'library'],
+    ['frame-jobs', '取帧任务', 'frame-jobs'],
+    ['books', '图书工作室', 'book-studio'],
+    ['video', 'AI 视频创作', 'cy-video'],
+  ],
+  jm: [['narration', '口播任务', 'jm-narration']],
+} as const
+
+function ProjectLinks({ detail, projectId }: { detail: WorkbenchDetail; projectId: string }) {
+  const { workbench, workspace } = detail
+  const extra = creationLinks(workbench, workspace.id, projectId)
+  const href = (tool: string) =>
+    '/workbench/' +
+    workbench +
+    '/projects/' +
+    encodeURIComponent(projectId) +
+    '/' +
+    tool +
+    '?workspaceId=' +
+    encodeURIComponent(workspace.id)
+  return (
+    <div className={styles.links}>
+      {actions[workbench].map(([path, label, id]) => (
+        <a
+          key={path}
+          href={path === 'frame-jobs' ? cyProjectLink(workspace.id, projectId, path) : href(path)}
+          data-testid={'detail-' + id + '-link'}
+        >
+          {label}
+        </a>
+      ))}
+      <a href={href('workflows')} data-testid="detail-workflow-link">
+        创作工作流
+      </a>
+      {extra.length > 0 && (
+        <details className={styles.more}>
+          <summary>更多创作</summary>
+          <div className={styles.options}>
+            {extra.map(({ href, label }) => (
+              <a key={href} href={href}>
+                {label}
+              </a>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  )
+}
+
+function ProjectRows({ detail, projects }: { detail: WorkbenchDetail; projects: ProjectSummary[] }) {
+  return (
+    <ul className={styles.rows}>
+      {projects.map((project) => {
+        const canWrite = project.canWrite && detail.canWrite
+        return (
+          <li
+            key={project.id}
+            data-testid="detail-project-item"
+            data-project-id={project.id}
+            data-can-write={String(canWrite)}
+          >
+            {detail.workbench === 'jm' ? (
+              <JmStart project={project} workspaceId={detail.workspace.id} canWrite={canWrite} />
+            ) : (
+              <span className={styles.title}>{project.name}</span>
+            )}
+            <div className={styles.meta}>
+              <time dateTime={project.updatedAt}>{project.updatedAt.slice(0, 10)}</time>
+              <small>版本 {project.version}</small>
+              <span data-testid="detail-project-permission" data-can-write={String(canWrite)}>
+                {permissionLabel(canWrite)}
+              </span>
+            </div>
+            <ProjectLinks detail={detail} projectId={project.id} />
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+const titles = { jm: '口播与场景带看', cy: '最近项目', ic: '图片工作流项目' }
+
+export function StudioProjects({ detail }: { detail: WorkbenchDetail }) {
+  const { workbench, projects, workspace } = detail
+  const collapse = workbench === 'cy' && projects.length > 1
+  return (
+    <section className={styles.directory} aria-label="项目快捷入口">
+      <div className={layout.heading}>
+        <h2>
+          {titles[workbench]} <small data-testid="detail-project-count">{projects.length} 个项目</small>
+        </h2>
+        {detail.canWrite && (
+          <NewProject workspaceId={workspace.id} workspaceName={workspace.name} workbench={workbench} />
+        )}
+      </div>
+      {projects.length ? (
+        <div data-testid="detail-project-list">
+          <ProjectRows detail={detail} projects={collapse ? projects.slice(0, 1) : projects} />
+          {collapse && (
+            <details className={layout.disclosure}>
+              <summary>其他项目（{projects.length - 1}）</summary>
+              <ProjectRows detail={detail} projects={projects.slice(1)} />
+            </details>
+          )}
+        </div>
+      ) : (
+        <p data-testid="detail-project-empty">
+          {detail.canWrite ? '暂无项目，创建后将直接打开创作页。' : '暂无可查看的项目。'}
+        </p>
+      )}
+    </section>
+  )
+}
