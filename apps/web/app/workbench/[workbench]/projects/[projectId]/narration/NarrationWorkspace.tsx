@@ -143,6 +143,7 @@ type RecycleState = ReturnType<typeof useNarrationRecycle>
 const emptyModels: readonly ModelCapability[] = []
 
 type ContentProps = {
+  projectNavigation?: React.ReactNode
   children: React.ReactNode
   workspaceId: string
   projectId: string
@@ -186,10 +187,12 @@ export function NarrationWorkspace({
   workspaceId,
   projectId,
   children,
+  projectNavigation,
   canWrite,
 }: {
   workspaceId: string
   projectId: string
+  projectNavigation?: React.ReactNode
   children: React.ReactNode
   canWrite: boolean
 }) {
@@ -217,6 +220,7 @@ export function NarrationWorkspace({
   })
   return (
     <WorkspaceContent
+      projectNavigation={projectNavigation}
       workspaceId={workspaceId}
       projectId={projectId}
       canWrite={canWrite}
@@ -231,9 +235,18 @@ export function NarrationWorkspace({
   )
 }
 
-function TaskSidebar({ workspaceId, projectId, canWrite, data, editor, recycle }: ContentProps) {
+function TaskSidebar({
+  workspaceId,
+  projectId,
+  canWrite,
+  data,
+  editor,
+  recycle,
+  projectNavigation,
+}: ContentProps) {
   return (
     <NarrationTaskList
+      projectNavigation={projectNavigation}
       tasks={data.tasks}
       trash={data.trash}
       activeTaskId={editor.currentTask?.id ?? null}
