@@ -9,6 +9,25 @@ function importDisabled(canWrite: boolean, busy: BusyKind, projectId: string): b
   return !canWrite || busy !== null || projectId === ''
 }
 
+function VideoIcon() {
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="2" y="4" width="20" height="16" rx="3" />
+      <path d="M10 9l5 3-5 3z" />
+    </svg>
+  )
+}
+
 function ReferenceImportControls({
   canWrite,
   busy,
@@ -29,15 +48,22 @@ function ReferenceImportControls({
   const disabled = importDisabled(canWrite, busy, projectId)
   return (
     <div className={styles.importControls}>
-      <input
-        ref={fileInputRef}
-        className={styles.fileInput}
-        data-testid="remake-file-input"
-        type="file"
-        accept="video/*,.mp4,.mov,.m4v,.webm"
-        onChange={onFileChange}
-        disabled={disabled}
-      />
+      <label className={styles.picker}>
+        <VideoIcon />
+        选择参考片
+        <input
+          ref={fileInputRef}
+          aria-describedby="remake-selection"
+          data-testid="remake-file-input"
+          type="file"
+          accept="video/*,.mp4,.mov,.m4v,.webm"
+          onChange={onFileChange}
+          disabled={disabled}
+        />
+      </label>
+      <span id="remake-selection" className={styles.muted} aria-live="polite">
+        {selectedFile?.name ?? '尚未选择文件'}
+      </span>
       <button
         type="button"
         className={styles.primaryButton}
@@ -80,7 +106,7 @@ function ImportStatusLine({ importStatus }: { importStatus: StatusLine }) {
       role={importStatus.state === 'error' ? 'alert' : undefined}
       aria-live="polite"
     >
-      {importStatus.message || '等待选择参考片视频文件'}
+      {importStatus.message}
     </p>
   )
 }
@@ -110,12 +136,8 @@ export function ReferenceImportPanel({
     <section className={styles.panel} data-testid="remake-import-panel">
       <div className={styles.panelHeader}>
         <h2>导入参考片</h2>
-        <span className={styles.toolbarTag}>上传 + MP-003 探测</span>
       </div>
-      <p className={styles.hint}>
-        选择本地视频文件。系统通过通用素材接口分片上传并调用 MP-003
-        探测；只有源版本与结束位置均可确认时才锁定源版本并保存参考片。
-      </p>
+      <p className={styles.hint}>选择本地视频。上传后会核对源版本和结束位置，通过后保存参考片。</p>
       <ReferenceImportControls
         canWrite={canWrite}
         busy={busy}
@@ -152,6 +174,7 @@ function ReferenceListItem({
         data-source-version-id={reference.sourceVersionId}
         data-source-object-version={reference.sourceObjectVersion}
         data-source-sha256={reference.sha256}
+        aria-pressed={selected}
         data-selected={String(selected)}
         onClick={() => onSelect(reference.id)}
         disabled={busy !== null}

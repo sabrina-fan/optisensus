@@ -97,8 +97,8 @@ export function CanvasDepthPanel(props: {
           <DepthJobPanel
             key={canvas.id}
             testId="canvas-depth-job-panel"
-            heading="画布入口 · 统一轨迹实现"
-            hint="选择画布视频节点与项目，提交云深度任务；成功回写会生成深度视频节点、轨迹节点与连线并递增画布版本。"
+            heading="深度视频与相机轨迹"
+            hint="选择视频节点。回写成功后，画布会新增深度视频、轨迹节点与连线，并保存为新版本。"
             workspaceId={workspaceId}
             workbench="ic"
             projectId={projectId}

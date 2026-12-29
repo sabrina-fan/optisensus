@@ -195,6 +195,7 @@ function ReplicaStatus({ status }: { status: ReturnType<typeof useRemakeReplica>
   return (
     <p
       className={styles.status}
+      role={status.state === 'error' ? 'alert' : 'status'}
       data-testid="replica-status"
       data-state={status.state}
       data-code={status.code ?? ''}
@@ -210,7 +211,7 @@ function ReplicaSession(props: ReplicaProps) {
     return (
       <section className={styles.panel} data-testid="remake-replica-empty">
         <div className={styles.panelHeader}>
-          <h2>视频复刻 · 分镜、替换与复刻导出</h2>
+          <h2>分镜复刻</h2>
         </div>
         <p className={styles.empty}>导入或选择参考片后，可分析分镜与人声区间、替换单镜并预览导出。</p>
       </section>
@@ -220,13 +221,15 @@ function ReplicaSession(props: ReplicaProps) {
   return (
     <section
       className={styles.panel}
+      id="remake-plan"
+      tabIndex={-1}
       data-testid="remake-replica-panel"
       data-reference-id={props.reference.id}
       data-plan-id={state.detail?.plan.planId ?? ''}
       data-version={String(latestVersion ?? 0)}
     >
       <div className={styles.panelHeader}>
-        <h2>视频复刻 · 分镜、替换与复刻导出</h2>
+        <h2>分镜复刻</h2>
         {latestVersion !== undefined ? (
           <span className={styles.lockBadge} data-testid="replica-version-badge">{`v${latestVersion}`}</span>
         ) : null}

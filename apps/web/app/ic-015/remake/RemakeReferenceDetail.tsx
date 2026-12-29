@@ -16,7 +16,6 @@ type ReferenceActionProps = {
 function ReferenceSourceCells({ reference }: { reference: RemakeReference }) {
   return (
     <>
-      <DetailCell label="文件" value={reference.fileName} testId="reference-file-name" />
       <DetailCell label="内容类型" value={reference.contentType} testId="reference-content-type" />
       <DetailCell
         label="源版本（锁定）"
@@ -32,7 +31,6 @@ function ReferenceSourceCells({ reference }: { reference: RemakeReference }) {
       />
       <DetailCell label="源摘要 SHA-256" value={reference.sha256} testId="reference-source-sha256" mono />
       <DetailCell label="字节数" value={String(reference.byteSize)} testId="reference-byte-size" />
-      <DetailCell label="时长（秒）" value={reference.durationSeconds ?? '—'} testId="reference-duration" />
     </>
   )
 }
@@ -179,10 +177,7 @@ function ExtractBox({
   return (
     <div className={styles.extractBox}>
       <h3>按时间点取帧</h3>
-      <p className={styles.hint}>
-        按锁定的源版本取帧；时间点支持分数（如 1/3）或小数秒（如
-        0.5）。请求键可选，相同请求键用于不同时间点会被拒绝。
-      </p>
+      <p className={styles.hint}>可输入分数或小数秒。不同时间点不能共用同一请求键。</p>
       <form className={styles.extractForm} onSubmit={onSubmit}>
         <TimePointInput value={timeInput} disabled={disabled} onChange={onTimeChange} />
         <RequestKeyInput value={requestKey} disabled={disabled} onChange={onRequestKeyChange} />
@@ -220,6 +215,8 @@ function ReferenceDetailBody({
   return (
     <section
       className={styles.panel}
+      id="remake-frame"
+      tabIndex={-1}
       data-testid="remake-reference-detail"
       data-reference-id={reference.id}
       data-asset-id={reference.assetId}
@@ -234,12 +231,18 @@ function ReferenceDetailBody({
       data-end-confirmed={String(probe.endConfirmed)}
     >
       <div className={styles.panelHeader}>
-        <h2>参考片与锁定源</h2>
+        <h2 data-testid="reference-file-name">{reference.fileName}</h2>
+        <span>
+          <span data-testid="reference-duration">{reference.durationSeconds ?? '—'}</span> 秒
+        </span>
         <span className={styles.lockBadge} data-testid="remake-source-lock-badge">
           源版本已锁定
         </span>
       </div>
-      <ReferenceDetailCells reference={reference} />
+      <details className={styles.metadata}>
+        <summary>源版本与视频参数</summary>
+        <ReferenceDetailCells reference={reference} />
+      </details>
       <ExtractBox
         canWrite={canWrite}
         busy={busy}
@@ -265,7 +268,7 @@ export function ReferenceDetailPanel({
     return (
       <section className={styles.panel} data-testid="remake-reference-empty">
         <div className={styles.panelHeader}>
-          <h2>参考片与锁定源</h2>
+          <h2>参考片</h2>
         </div>
         <p className={styles.empty}>请选择或导入参考片后查看锁定源版本并取帧。</p>
       </section>

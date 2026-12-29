@@ -215,6 +215,7 @@ function ShotReviewControls({
       <input
         className={styles.input}
         data-testid={`replica-shot-note-${index}`}
+        aria-label={`镜头 ${index + 1} 复核备注`}
         placeholder="复核备注"
         value={note}
         disabled={disabled}
