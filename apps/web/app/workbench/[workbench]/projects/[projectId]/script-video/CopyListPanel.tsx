@@ -11,17 +11,16 @@ export function CopyListPanel({ controller }: { controller: ScriptVideoWorkspace
     <section className={styles.panel} data-testid="script-video-copies">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>个人副本</p>
-          <h2>我的脚本副本</h2>
+          <h2>我的副本</h2>
         </div>
         <span className={styles.badge} data-testid="script-video-copy-count">
           {state.copies.length} 个
         </span>
       </div>
-      <p className={styles.small}>副本按当前账号隔离：多人各自编辑自己的副本，不更改示例或他人版本。</p>
+
       {state.copies.length === 0 ? (
         <p className={styles.empty} data-testid="script-video-copy-empty">
-          还没有个人副本。请在左侧只读示例中点击「另存个人副本」。
+          暂无个人副本。副本仅自己可见，编辑不会影响示例。
         </p>
       ) : (
         <ul className={styles.copyList}>
@@ -35,6 +34,7 @@ export function CopyListPanel({ controller }: { controller: ScriptVideoWorkspace
                   data-testid="script-video-copy-item"
                   data-copy-id={copy.copyId}
                   data-version={copy.latestVersion}
+                  aria-pressed={selected}
                   data-selected={String(selected)}
                   disabled={busy}
                   onClick={() => void controller.selectCopy(copy.copyId)}

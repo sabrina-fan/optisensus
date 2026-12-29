@@ -96,7 +96,7 @@ function StoryboardToggle({
             })
           }}
         />
-        <span>自动生成（按条生成视频）</span>
+        <span>自动生成（逐段确认视频费用）</span>
       </label>
     </div>
   )
@@ -249,7 +249,7 @@ export function CopySettingsFields({
   const settings = draft.settings
   return (
     <fieldset className={detailStyles.settings} data-testid="script-video-settings" disabled={disabled}>
-      <legend>生成设置与模型配置</legend>
+      <legend>模型与输出</legend>
       <label className={styles.field}>
         <span className={styles.label}>拍摄要求</span>
         <textarea

@@ -5,10 +5,8 @@ import type { ScriptVideoWorkspaceController } from './use-script-video-workspac
 import styles from './script-video.module.css'
 
 function statusText(status: ScriptVideoWorkspaceController['state']['actionStatus']): string {
-  if (status.state === 'running') return `正在处理：${status.label}…`
-  if (status.state === 'succeeded') return `操作完成：${status.label}`
-  if (status.state === 'failed') return `操作失败：${status.label}${status.code ? `（${status.code}）` : ''}`
-  return '等待操作'
+  if (status.state !== 'running') return ''
+  return '正在处理，请稍候…'
 }
 
 function LoadErrorSection({ controller }: { controller: ScriptVideoWorkspaceController }) {
@@ -63,7 +61,7 @@ export function ScriptVideoMessages({
 }) {
   const state = controller.state
   return (
-    <div className={styles.messages}>
+    <div className={styles.messages} tabIndex={-1} id="script-feedback">
       <LoadErrorSection controller={controller} />
       {state.error ? (
         <FormMessage kind="error" testId="script-video-error">

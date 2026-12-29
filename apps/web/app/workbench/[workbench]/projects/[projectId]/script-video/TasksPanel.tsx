@@ -156,11 +156,10 @@ export function TasksPanel({
   const failed = failedTasksOf(tasks)
   const busy = controller.state.busy !== null
   return (
-    <section className={styles.panel} data-testid="script-video-tasks">
+    <section id="script-tasks" tabIndex={-1} className={styles.panel} data-testid="script-video-tasks">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>AI 分镜与自动生成</p>
-          <h2>生成任务与失败重试</h2>
+          <h2>生成任务</h2>
           <p className={styles.small}>
             当前版本 v{detail.version.version} · {tasks.length} 项任务 · {failed.length} 项失败
           </p>

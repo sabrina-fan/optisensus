@@ -58,16 +58,14 @@ export function RendersPanel({
   canWrite: boolean
 }) {
   const state = controller.state
+  if (!state.detail) return null
   const busy = state.busy !== null
   return (
-    <section className={styles.panel} data-testid="script-video-renders">
+    <section id="script-renders" tabIndex={-1} className={styles.panel} data-testid="script-video-renders">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>预览、隔离渲染与归档</p>
-          <h2>隔离渲染与交付下载</h2>
-          <p className={styles.small}>
-            渲染在隔离临时目录内完成，清单记录输出尺寸、时长、校验与沙箱清理；归档经交付服务完成，可申请短时下载授权。
-          </p>
+          <h2>渲染与下载</h2>
+          <p className={styles.small}>使用已保存的版本渲染 MP4，归档后可获取短时下载授权。</p>
         </div>
         <button
           type="button"

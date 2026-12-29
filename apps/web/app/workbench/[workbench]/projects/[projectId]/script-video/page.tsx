@@ -124,7 +124,7 @@ function ScriptVideoPageMeta({ detail, project }: { detail: WorkbenchDetail; pro
     },
   ]
   return (
-    <dl className="meta">
+    <dl className={styles.meta}>
       {rows.map((row) => (
         <div key={row.label}>
           <dt>{row.label}</dt>
@@ -159,25 +159,21 @@ function ScriptVideoPageView({
   }
   return (
     <WorkbenchShell navigation={navigation} activeKey={shellKey}>
-      <section className={`os-card workbench-card detail-card ${styles.card}`} {...cardProps}>
-        <div className="head">
+      <section className={styles.card} {...cardProps}>
+        <header className={styles.header}>
           <div>
-            <p className="eyebrow">IC · 脚本视频与示例副本</p>
-            <h1>脚本视频 · 只读示例、个人副本与隔离渲染</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：打开只读随包示例，另存个人副本后修改文案与设置，预览节点连线；启用 AI
-              分镜或自动生成后按条执行并可重试失败项；经隔离渲染输出 MP4，归档到交付服务后申请下载授权。
-            </p>
+            <h1>脚本视频</h1>
+            <ScriptVideoPageMeta detail={detail} project={project} />
+          </div>
+          <div className={styles.links}>
             <a href={'/ic-001/canvas?workspaceId=' + encodeURIComponent(detail.workspace.id) + '#ic-data'}>
               浏览随包创作资料
             </a>
+            <a className="os-button os-button--ghost" href={backHref} data-testid="back-to-workbench">
+              返回工作台
+            </a>
           </div>
-          <a className="os-button os-button--ghost back-link" href={backHref} data-testid="back-to-workbench">
-            返回工作台
-          </a>
-        </div>
-        <ScriptVideoPageMeta detail={detail} project={project} />
+        </header>
         <ScriptVideoWorkspace
           workspaceId={detail.workspace.id}
           projectId={project.id}

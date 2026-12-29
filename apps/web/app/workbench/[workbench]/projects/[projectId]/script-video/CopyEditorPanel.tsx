@@ -22,7 +22,7 @@ function VersionHistory({
   return (
     <div className={styles.detailHead}>
       <div>
-        <p className={styles.eyebrow}>个人副本 · 可编辑</p>
+        <p className={styles.eyebrow}>个人副本</p>
         <h2>{detail.copy.name}</h2>
         <p className={styles.small}>
           当前版本{' '}
@@ -36,21 +36,24 @@ function VersionHistory({
           · 快照 {shortDigest(detail.version.snapshotDigest, 16)}
           {detail.copy.sourceExampleId ? ` · 来源示例 ${detail.copy.sourceExampleId}` : ''}
         </p>
-        <ul className={styles.versionList} data-testid="script-video-versions">
-          {detail.versions.map((version) => (
-            <li
-              key={version.version}
-              className={
-                version.version === detail.copy.latestVersion ? styles.versionCurrent : styles.versionItem
-              }
-              data-testid="script-video-version-item"
-              data-version={version.version}
-              data-current={String(version.version === detail.copy.latestVersion)}
-            >
-              v{version.version} · {shortDigest(version.snapshotDigest, 10)}
-            </li>
-          ))}
-        </ul>
+        <details>
+          <summary>版本记录</summary>
+          <ul className={styles.versionList} data-testid="script-video-versions">
+            {detail.versions.map((version) => (
+              <li
+                key={version.version}
+                className={
+                  version.version === detail.copy.latestVersion ? styles.versionCurrent : styles.versionItem
+                }
+                data-testid="script-video-version-item"
+                data-version={version.version}
+                data-current={String(version.version === detail.copy.latestVersion)}
+              >
+                v{version.version} · {shortDigest(version.snapshotDigest, 10)}
+              </li>
+            ))}
+          </ul>
+        </details>
       </div>
       <button
         type="button"
@@ -94,7 +97,7 @@ function DraftTextFields({
         <textarea
           className={styles.textarea}
           data-testid="script-video-scripts-text"
-          rows={10}
+          rows={7}
           value={draft.scriptsText}
           disabled={disabled}
           onChange={(event) => onScripts(event.target.value)}
@@ -159,12 +162,9 @@ function EditorActions({
 
 function CopyEditorEmpty() {
   return (
-    <section className={styles.panel} data-testid="script-video-copy-detail-empty">
-      <h2>个人副本工作区</h2>
-      <p className={styles.empty}>
-        选择已有副本，或在只读示例中另存个人副本后，可在此编辑文案、预览节点并导出。
-      </p>
-    </section>
+    <p className={styles.note} data-testid="script-video-copy-detail-empty">
+      另存或选择副本后，可编辑文案、查看任务和渲染视频。
+    </p>
   )
 }
 
@@ -177,7 +177,6 @@ function CopyEditorFields({
   draft: ScriptVideoDraft
   disabled: boolean
 }) {
-  const state = controller.state
   return (
     <>
       <DraftTextFields
@@ -186,27 +185,41 @@ function CopyEditorFields({
         onName={controller.setName}
         onScripts={controller.setScriptsText}
       />
-      {state.previewGraph ? (
-        <RowSettingsEditor
-          rows={state.previewGraph.rows}
-          rowSettings={draft.rowSettings}
+      <details className={styles.options} open>
+        <summary>拍摄与生成设置</summary>
+        <CopySettingsFields
+          draft={draft}
+          storyboardProfiles={controller.state.storyboardProfiles}
+          videoProfiles={controller.state.videoProfiles}
           disabled={disabled}
-          onChange={controller.setRowSetting}
+          onSettings={controller.setSettings}
+          onQuality={controller.setQuality}
         />
-      ) : (
-        <p className={styles.note} data-testid="script-video-row-settings-empty">
-          修改文案后点击「预览脚本」刷新逐条文案设置。
-        </p>
-      )}
-      <CopySettingsFields
-        draft={draft}
-        storyboardProfiles={state.storyboardProfiles}
-        videoProfiles={state.videoProfiles}
-        disabled={disabled}
-        onSettings={controller.setSettings}
-        onQuality={controller.setQuality}
-      />
+      </details>
     </>
+  )
+}
+
+function DraftRows({
+  controller,
+  disabled,
+  draft,
+}: {
+  controller: ScriptVideoWorkspaceController
+  disabled: boolean
+  draft: ScriptVideoDraft
+}) {
+  return controller.state.previewGraph ? (
+    <RowSettingsEditor
+      rows={controller.state.previewGraph.rows}
+      rowSettings={draft.rowSettings}
+      disabled={disabled}
+      onChange={controller.setRowSetting}
+    />
+  ) : (
+    <p className={styles.note} data-testid="script-video-row-settings-empty">
+      修改文案后点击「预览脚本」刷新逐条文案设置。
+    </p>
   )
 }
 
@@ -227,6 +240,8 @@ function CopyEditorBody({
   return (
     <section
       className={styles.panel}
+      id="script-editor"
+      tabIndex={-1}
       data-testid="script-video-copy-detail"
       data-copy-id={detail.copy.copyId}
       data-version={detail.copy.latestVersion}
@@ -236,14 +251,24 @@ function CopyEditorBody({
         <div className={styles.stack}>
           <CopyEditorFields controller={controller} draft={draft} disabled={disabled} />
           {canWrite && <StopStoryboard controller={controller} />}
+          <p className={styles.note}>
+            {draft.settings.aiStoryboard ? '保存后将调用分镜模型，可能产生费用。' : 'AI 分镜未开启。'}
+            {draft.settings.autoGenerate ? '视频需逐条核价确认。' : '自动生成未开启。'}
+          </p>
           <EditorActions
             busy={busy}
             canWrite={canWrite}
             onPreview={() => void controller.preview()}
             onSave={() => void controller.save()}
           />
+          <div className={styles.links}>
+            <a href="#script-preview">查看预览</a>
+            <a href="#script-tasks">生成任务</a>
+            <a href="#script-renders">渲染与下载</a>
+          </div>
+          <DraftRows controller={controller} disabled={disabled} draft={draft} />
         </div>
-        <div className={styles.stack}>
+        <div id="script-preview" tabIndex={-1} className={styles.stack}>
           <DraftPreview graph={state.previewGraph} isDraft={state.previewIsDraft} />
         </div>
       </div>
