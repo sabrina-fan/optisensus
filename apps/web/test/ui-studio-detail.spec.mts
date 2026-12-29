@@ -204,3 +204,38 @@ test('重复回车与双击只导航一次，画布链接仍可正常打开', as
   await expect(page).toHaveURL(services.webBase + href)
   expect(destinations).toEqual([services.webBase + href])
 })
+
+test('UI-UX-ALL 长项目名在字体回退和切换宽度后仍指向同一工程，设置可键盘收起', async ({ page }, info) => {
+  const { apiBase, webBase } = services
+  const owner = data.accounts.cy
+  const space = data.workspaces.cy
+  const name = '沿岸片头 24fps · ' + 'Coast2026'.repeat(18)
+  const project = await createProject(apiBase, owner.cookie, space, 'cy', name)
+  await loginBrowserAccount(page, webBase, owner.email)
+  await open(page, 'cy', space)
+  const selector = page.getByRole('combobox', { name: '当前项目' })
+  await selector.selectOption(project.id)
+  await page.addStyleTag({
+    content: '[data-testid="workbench-detail"] * {font-family:"Missing UI", sans-serif !important}',
+  })
+  const row = page.getByTestId('detail-project-item').filter({ hasText: name })
+  await expect(row).toBeVisible()
+  for (const width of [320, 390, 820, 1440]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 })
+    await expect(selector).toHaveValue(project.id)
+    await expect(page.getByRole('link', { name: '进入剪辑' })).toHaveAttribute(
+      'href',
+      '/workbench/cy/projects/' + project.id + '/editor?workspaceId=' + space,
+    )
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    await page.screenshot({ path: info.outputPath('long-' + width + '.png'), fullPage: true })
+  }
+  const settings = page.getByText('工作空间与设置', { exact: true })
+  await settings.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByTestId('detail-model-settings-link')).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Space')
+  await expect(settings).toBeFocused()
+  await expect(page.getByTestId('detail-model-settings-link')).toBeHidden()
+})
