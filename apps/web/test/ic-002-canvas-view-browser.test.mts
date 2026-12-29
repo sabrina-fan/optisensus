@@ -145,3 +145,58 @@ test('画布视图：滚轮缩放、平移、小地图与框选', { timeout: 600
     await context.close()
   }
 })
+
+test('画布工作区：换宽及切换主题保留工具焦点、节点坐标和视口', { timeout: 60000 }, async () => {
+  const active = activeHarness()
+  const { context, page, blocked } = await active.openPage()
+  try {
+    await waitCanvasReady(page)
+    const surface = page.getByTestId('canvas-surface')
+    const original = await surface.elementHandle()
+    const pan = page.getByTestId('tool-pan')
+    await pan.press('Enter')
+    await waitAttr(page, 'canvas-surface', 'tool', 'pan')
+    await page.getByTestId('zoom-in').press('Enter')
+    await waitAttr(page, 'canvas-summary', 'zoom', '1.2')
+    const before = await attr(page, 'canvas-summary', 'viewport-x')
+    const from = await surfacePoint(page, { x: 600, y: 300 })
+    await dragMouse(page, from, { x: from.x + 120, y: from.y + 60 })
+    const x = await attr(page, 'canvas-summary', 'viewport-x')
+    const y = await attr(page, 'canvas-summary', 'viewport-y')
+    assert.notEqual(x, before)
+    await pan.focus()
+    for (const width of [1440, 820, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+        await page.waitForFunction((theme) => document.documentElement.dataset.theme === theme, colorScheme)
+        await page.evaluate(async () => {
+          await document.fonts.ready
+          window.scrollTo(0, 0)
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        })
+        assert.equal(
+          await page.getByRole('region', { name: '节点画布' }).getByTestId('canvas-surface').count(),
+          1,
+        )
+        assert.ok(await original?.evaluate((el) => el.isConnected))
+        assert.ok(await pan.evaluate((el) => document.activeElement === el))
+        assert.equal(await attr(page, 'canvas-summary', 'zoom'), '1.2')
+        assert.equal(await attr(page, 'canvas-summary', 'viewport-x'), x)
+        assert.equal(await attr(page, 'canvas-summary', 'viewport-y'), y)
+        assert.equal(await attr(page, 'canvas-node-text-1', 'x'), '40')
+        const box = await surface.boundingBox()
+        assert.ok(box && box.x >= 0 && box.x + box.width <= width)
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+        await page.screenshot({
+          path: active.screenshotPath('editor-' + width + '-' + colorScheme + '.png'),
+          fullPage: true,
+          animations: 'disabled',
+        })
+      }
+    }
+    assert.deepEqual(blocked, [])
+  } finally {
+    await context.close()
+  }
+})

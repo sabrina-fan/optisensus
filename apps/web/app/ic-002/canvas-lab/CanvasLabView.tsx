@@ -1,5 +1,6 @@
 'use client'
 
+import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
 import { ClipboardPanel } from './ClipboardPanel.tsx'
 import { CanvasLabFooter, CanvasLabHeader } from './CanvasLabChrome.tsx'
 import { CanvasSurface } from './CanvasSurface.tsx'
@@ -22,44 +23,55 @@ export function CanvasLabView({ controller }: { controller: CanvasLabController 
   const { document, selection, canUndo, canRedo, status } = workspace
   return (
     <main className={styles.lab} data-testid="canvas-lab" data-ready={workspace.hydrated ? 'true' : 'false'}>
-      <div className={styles.tools}>
-        <CanvasLabHeader />
-        <CanvasToolbar
+      <WorkspaceLayout
+        variant="canvas"
+        label="节点画布"
+        toolbar={
+          <header className={styles.tools}>
+            <CanvasLabHeader />
+            <CanvasToolbar
+              document={document}
+              selectionSize={selection.size}
+              tool={controller.tool}
+              canUndo={canUndo}
+              canRedo={canRedo}
+              canGroup={canGroupSelection(document, selection)}
+              onToolChange={controller.setTool}
+              onUndo={workspace.undo}
+              onRedo={workspace.redo}
+              onGroup={workspace.groupSelection}
+              onDelete={workspace.deleteSelection}
+              onReset={controller.resetWorkspace}
+            />
+          </header>
+        }
+        actions={
+          <footer className={styles.feedback}>
+            <ClipboardPanel
+              status={clipboard.status}
+              onReadClipboard={clipboard.readClipboard}
+              onImportFile={clipboard.importFile}
+              onManualSubmit={clipboard.submitManualText}
+            />
+            <CanvasLabFooter status={status} />
+          </footer>
+        }
+      >
+        {controller.shortcutsOpen ? <ShortcutHints /> : null}
+        <CanvasSurface
           document={document}
-          selectionSize={selection.size}
-          tool={controller.tool}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          canGroup={canGroupSelection(document, selection)}
-          onToolChange={controller.setTool}
-          onUndo={workspace.undo}
-          onRedo={workspace.redo}
-          onGroup={workspace.groupSelection}
-          onDelete={workspace.deleteSelection}
-          onReset={controller.resetWorkspace}
+          selection={selection}
+          interactions={interactions}
+          minimapOpen={controller.minimapOpen}
+          onToggleMinimap={controller.toggleMinimap}
+          onViewportChange={viewportActions.handleViewportChange}
+          onZoomScale={viewportActions.handleZoomScale}
+          onResetViewport={viewportActions.handleResetViewport}
+          onWheelZoom={viewportActions.handleWheelZoom}
+          shortcutsOpen={controller.shortcutsOpen}
+          onToggleShortcuts={controller.toggleShortcuts}
         />
-      </div>
-      {controller.shortcutsOpen ? <ShortcutHints /> : null}
-      <CanvasSurface
-        document={document}
-        selection={selection}
-        interactions={interactions}
-        minimapOpen={controller.minimapOpen}
-        onToggleMinimap={controller.toggleMinimap}
-        onViewportChange={viewportActions.handleViewportChange}
-        onZoomScale={viewportActions.handleZoomScale}
-        onResetViewport={viewportActions.handleResetViewport}
-        onWheelZoom={viewportActions.handleWheelZoom}
-        shortcutsOpen={controller.shortcutsOpen}
-        onToggleShortcuts={controller.toggleShortcuts}
-      />
-      <ClipboardPanel
-        status={clipboard.status}
-        onReadClipboard={clipboard.readClipboard}
-        onImportFile={clipboard.importFile}
-        onManualSubmit={clipboard.submitManualText}
-      />
-      <CanvasLabFooter status={status} />
+      </WorkspaceLayout>
     </main>
   )
 }
