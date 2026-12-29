@@ -12,9 +12,9 @@
 
 **原版实测进度**　三个 Windows 原版均已打开，另在 Mac 隔离环境做了补测。53 个来源编号中，34 项取得代表结果，10 项只测了局部或依赖模拟，5 项只到入口或授权拦截，CY-017～020 为占位。仍有待测场景，详见[使用问题与待测范围](baseline/usage-issues.md)及[原版行为与效果基线](baseline/original-behavior.md)。
 
-**开发进度**　[执行排期](../.scratch/delivery/ticket-plan.md)登记 140 张执行票，137 张已完成，另有 8 张 `wontfix` 不计入执行票。UI-002 确认稿为 `598d2f2a`。QA-JM、QA-SHARED 和 QA-UX 已完成开发验收，真实渠道、许可、实机与签字见[人工验收清单](../.scratch/delivery/human-acceptance.md)。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。
+**开发进度**　[执行排期](../.scratch/delivery/ticket-plan.md)登记 141 张执行票，139 张已完成，另有 8 张 `wontfix` 不计入执行票。UI-002 确认稿为 `598d2f2a`。QA-JM、QA-SHARED 和 QA-UX 已完成开发验收，真实渠道、许可、实机与签字见[人工验收清单](../.scratch/delivery/human-acceptance.md)。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。
 
-**剩余三票**　[MP-VAD](../.scratch/delivery/issues/MP-VAD.md) 的可选分离仍损失语音内短音效，影响 IC-014 与 IC-015。[QA-PARITY](../.scratch/delivery/issues/QA-PARITY.md) 可签 47/49，两票保持 `in-progress`。[QA-FINAL](../.scratch/delivery/issues/QA-FINAL.md) 登记为 `ready-for-human`，仍须先解除上述技术阻断，再统一交付人工验收。进度以各执行票和同版本证据为准。
+**剩余两票**　[全站界面整改](../.scratch/delivery/issues/UI-UX-ALL.md) 与 [QA-FINAL](../.scratch/delivery/issues/QA-FINAL.md) 进行中。按[确认范围](../.scratch/delivery/ux-scope-decision.md)，MP-VAD 与 QA-PARITY 已完成开发验收，部分短音效损失另列后续优化。
 
 **原包数据决定**　以三份原始安装包为本次导入范围，教程跟练包另列。先由 [DATA-001](../.scratch/delivery/issues/DATA-001.md) 核定归属，再并行处理[无限画布](../.scratch/delivery/issues/IC-DATA.md)、[CY·Studio](../.scratch/delivery/issues/CY-DATA.md)、[即梦](../.scratch/delivery/issues/JM-DATA.md)，由 QA-FINAL 签收。随包业务信息默认供所有已开通对应工作台的员工使用，包括工程、文案、模板和成片。仅明确的个人素材归原使用者，混合工程先去除私人内容，存疑或缺授权的部分暂不发布。新建个人副本和后续作品权限不变。复用已有历史工程导入和模板版本能力。 CY·Studio 本次[排除 11 个声音文件](../.scratch/delivery/evidence/CY-DATA.md#cy-omit-11)，保留 1,468 项共享候选。
 

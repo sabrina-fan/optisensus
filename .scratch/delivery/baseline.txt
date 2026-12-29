@@ -202,3 +202,5 @@ IC-CLIPBOARD
 JM-PROGRESS
 # CY-006、CY-007 排版展示帧
 CY-LAYOUT-FRAME
+# 全站补充设计范围见 ux-scope-decision.md
+UI-UX-ALL

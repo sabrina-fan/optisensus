@@ -4,9 +4,17 @@
 
 **Blocked by:** ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006
 
-**签收前置**　IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX、IC-GLB、IC-DIR-SHOT、IC-DIR-SCENE、IC-DIR-CROWD、IC-DIR-ASSET、IC-DIR-VIDEO、IC-DIR-SAVE、IC-CLIPBOARD、CY-LAYOUT-FRAME、IC-010、CY-005
+**签收前置**　IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX、IC-GLB、IC-DIR-SHOT、IC-DIR-SCENE、IC-DIR-CROWD、IC-DIR-ASSET、IC-DIR-VIDEO、IC-DIR-SAVE、IC-CLIPBOARD、CY-LAYOUT-FRAME、IC-010、CY-005、UI-UX-ALL
 
-**Status:** ready-for-human
+**Status:** in-progress
+
+**负责人**　主线程 t4r
+
+**复用核对**　沿用双仓锁版门禁与历史审查，按新增全站界面范围进行增量复核。
+
+**写入文件**　Optisensus/.scratch/delivery/issues/QA-FINAL.md、Optisensus/.scratch/delivery/evidence/QA-FINAL.md
+
+**当前判定**　配音范围已明确。待 [UI-UX-ALL](UI-UX-ALL.md) 合入后复跑受影响门禁、锁定新版并复审。人工清单另行签收。
 
 **原任务归属**　QA-FINAL
 
@@ -16,13 +24,13 @@
 
 **锁版复核**　[查看 c80d5e44 判定与原始记录](../evidence/QA-FINAL.md#close-1228)
 
-**最终锁版预审**　[查看 f6f32cbb × c337e501 模型范围评审、首败复验与未决事项](../evidence/QA-FINAL.md#final-lock-20261228)。保留 `ready-for-human`，待技术阻断解除、AGY 终审及人工签收。
+**历史锁版预审**　[查看 f6f32cbb × c337e501 模型范围评审、首败复验与未决事项](../evidence/QA-FINAL.md#final-lock-20261228)。
 
-**最终锁版与 AGY 终审**　[查看 bb1a2da0 × bd1ab027 最终门禁、容器回收审计与代码架构通过结论](../evidence/QA-FINAL.md#final-lock-bb1a2da0)。保留 `ready-for-human`，待 MP-VAD 技术阻断解除与人工签收。
+**前次锁版与 AGY 终审**　[查看 bb1a2da0 × bd1ab027 最终门禁、容器回收审计与代码架构通过结论](../evidence/QA-FINAL.md#final-lock-bb1a2da0)。
 
 ## 验收标准
 
-- [ ] 全部开发完成后统一提交[人工验收清单](../human-acceptance.md)，逐项核实实机、外部条件、差异与签字。开发完成不代表 QA 通过或正式发布。
+- [ ] 开发评审核对 [UI-UX-ALL](UI-UX-ALL.md) 逐页整改与新增功能复验记录。全部开发完成后统一提交[人工验收清单](../human-acceptance.md)，正式发布与人工签字分别记录。
 
 - [ ] 按 [IC-CLIPBOARD](IC-CLIPBOARD.md) 复验同一正式画布成组复制、内部连线、整次撤销和保存重开，核实未重复发单或扣费。
 

@@ -370,3 +370,7 @@ AGY 沿用既有只读线程 `sunwentong-macbook/t1m` 完成最终增量复审�
 工单现状保持 140 张执行票中 137 张 `done`、2 张 `in-progress`、1 张 `ready-for-human`，另有 8 张 `wontfix`。[MP-VAD](MP-VAD.md) 的可选分离短音效技术指标仍阻断，默认保持 `compatible`。[QA-PARITY](QA-PARITY.md) 随该技术阻断保持 `in-progress`。QA-FINAL 保持 `ready-for-human`，全部人工实机、真实外部环境、许可与签字事项统一保留在[人工验收清单](../human-acceptance.md)的 21 张主责票、48 项中。
 
 本轮未推送、未部署、未创建 PR，未执行真实外联、付费、生产迁移或原版回放。未运行会触发原版回放的完整 `pnpm verify`。历史分支、工作树与私有证据全部保留，未执行清理。最终门禁与本机审查记录位于业务 `.cache/final-gate-bb1a2da0-1228/`、中台 `.cache/final-gate-bd1ab027-1228/` 及业务 `.cache/final-arch-review-1228/`。
+
+## 2026-12-29 · 本轮范围与复验
+
+按[确认范围](../ux-scope-decision.md)，原 MP-VAD 与 QA-PARITY 开发阻断解除，保留历史质量实测。新增 UI-UX-ALL 为签收前置，141 张执行票中 139 张完成，两张进行中。上一版 AGY 结论仅覆盖原锁版，待全站界面整改合入后复验增量。

@@ -175,3 +175,11 @@
 - 复用真实双轨归档，校验同源四份摘要。两轮质量门禁均退出 1，输出逐字节一致。语音内短音效左、右增益为 0.12646、0.12932，停顿为 0.76381、0.76403。独立真值正控约 0.80001。历史 Narrate 诊断文件缺正式成功回执，未用于签收。
 
 本机记录在 `.cache/vad-accept-700a74ed/`，含 `red.log`、`test.log`、`leak.log`、`suite-final.log` 与 `replay-final.json`。技术阻断保留，未新增外发或付费。
+
+## 2026-12-29 · 本轮范围与复验
+
+版本　业务 `6473e0f2`，中台 `bd1ab027`。按[确认范围](../ux-scope-decision.md)验整体背景。前文的逐事件门禁未通过，已转[后续优化](../follow-up/MP-VAD-SFX.md)。
+
+复跑　在业务根执行 `.venv/bin/python .cache/vad-accept-700a74ed/continuous.py`，复用上述六秒同源归档，按 250 ms 不重叠窗口对干声、伴奏、环境声和短音效做最小二乘投影。另在 apps/web 执行 `node --test --test-timeout=60000 test/ic-dub.test.mts test/ic-dub-browser.test.mts test/popost-model.test.mts`。
+
+结果　左右声道各 24 窗均保留伴奏和环境声。分离背景轨全段伴奏振幅系数 0.9844–0.9849、环境声 0.8886–0.8888，按样片 80% 音量混后分别约 0.788 和 0.711。原人声同相系数绝对值低于 0.003，不代表听感完全无残声。旧页缺提示先失败，修后 Web 11/11，两个入口兼容默认、切换、保存重开与拒绝回退路径按用例复验。记录见本机 `.cache/vad-accept-700a74ed/{continuous.json,web-red.log,web-green.log}` 和 `apps/web/.cache/mp-vad/ic-015.png`。未新增外部调用。

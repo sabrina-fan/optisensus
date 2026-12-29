@@ -3,7 +3,7 @@
 
 [执行规则与提示词](guide.md) · [唯一归属](ownership.md) · [功能覆盖](coverage.md) · [开发待办](../../docs/to-do-list.md)
 
-140 张执行票，其中开发与准备 125 张、验收 15 张。另有 8 项暂不纳入当前交付。按最早开工批次排列，实际以各票前置及签收条件为准。
+141 张执行票，其中开发与准备 126 张、验收 15 张。另有 8 项暂不纳入当前交付。按最早开工批次排列，实际以各票前置及签收条件为准。
 
 ## 开发顺序
 
@@ -25,6 +25,7 @@
 | 14 | [MP-VIDEO-PRICE](issues/MP-VIDEO-PRICE.md) | — | — | [JM-DATA](issues/JM-DATA.md) | [QA-CY](issues/QA-CY.md)、[QA-LOAD](issues/QA-LOAD.md) |
 | 15 | — | — | — | [JM-011](issues/JM-011.md)、[JM-015](issues/JM-015.md) | [QA-APP](issues/QA-APP.md) |
 | 16 | [UI-006](issues/UI-006.md) | — | — | [JM-PROGRESS](issues/JM-PROGRESS.md) | [QA-JM](issues/QA-JM.md)、[QA-RECOVERY](issues/QA-RECOVERY.md)、[QA-SEC](issues/QA-SEC.md)、[QA-SHARED](issues/QA-SHARED.md) |
+| 17 | [UI-UX-ALL](issues/UI-UX-ALL.md) | — | — | — | — |
 | 19 | — | — | — | — | [QA-FINAL](issues/QA-FINAL.md) |
 
 ## 验收工单
