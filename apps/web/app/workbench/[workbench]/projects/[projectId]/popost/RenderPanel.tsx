@@ -174,10 +174,11 @@ function GrantPanel({ controller }: { controller: PopostWorkspaceController }) {
           下载 ZIP
         </a>
       </div>
-      <p className={styles.small} data-testid="popost-grant-digest">
-        成片摘要 {shortDigest(grant.sha256, 20)}
-        <span title={grant.sha256}> · 版本 {grant.versionId}</span>
-      </p>
+      <details className={styles.small} data-testid="popost-grant-digest">
+        <summary>成片摘要 {shortDigest(grant.sha256, 20)} · 查看 SHA-256</summary>
+        <code className={styles.digest}>{grant.sha256}</code>
+        <div>版本 {grant.versionId}</div>
+      </details>
     </div>
   )
 }

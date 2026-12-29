@@ -7,6 +7,7 @@ import { DubFields, DubUpload, type useDubOptions } from '../../../../../ic-015/
 import { defaultDub } from '../../../../../../lib/ic-dub.ts'
 import { shortDigest } from '../../../../../../lib/popost-model.ts'
 import type { PopostSpec, PopostVersionSummary } from '../../../../../../lib/popost-types.ts'
+import { SceneAssets } from './SceneAssets.tsx'
 import { SceneFields } from './SceneFields.tsx'
 import { SpecFields } from './SpecFields.tsx'
 import { VoiceFields } from './VoiceFields.tsx'
@@ -302,7 +303,15 @@ export function SceneEditorPanel(props: EditorProps) {
           disabled={disabled || badReference || options.issues.length > 0}
         />
         <SceneToolbar controller={controller} spec={spec} disabled={disabled} />
-        <SceneList active={active} select={select} controller={controller} spec={spec} disabled={disabled} />
+        <SceneAssets scope={props.scope}>
+          <SceneList
+            active={active}
+            select={select}
+            controller={controller}
+            spec={spec}
+            disabled={disabled}
+          />
+        </SceneAssets>
         <SpecFields controller={controller} disabled={disabled} />
         {spec.format === 'video' && <VideoDub {...props} disabled={disabled} badReference={badReference} />}
         {!dub && (

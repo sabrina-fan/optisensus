@@ -5,8 +5,15 @@ import { harnessAdminSession } from '../../api/test/support/platform-admin-http.
 import { login, withAssistant, type Harness } from './support/qa-ica-browser.mts'
 
 import { runPopostLoggedInFlow } from './support/ic-014-popost-browser.mts'
-import { IC014_VIEWER_EMAIL, setupPopostRuntime } from './support/ic-014-popost-runtime.mts'
-import { openPopostPage } from './support/ic-014-popost-ui.mts'
+import { IC014_EMAIL, IC014_VIEWER_EMAIL, setupPopostRuntime } from './support/ic-014-popost-runtime.mts'
+import { uploadNewAsset } from '../../api/test/support/assets-http-flow.mts'
+import { makeWav } from '../../api/test/support/popost-fixtures.mts'
+import {
+  openPopostPage,
+  createPopostThroughUi,
+  renderPopostThroughUi,
+  requestPopostGrant,
+} from './support/ic-014-popost-ui.mts'
 
 const samples = [
   { title: '海上来信', heading: '晨光', kind: 'ic-popost' },
@@ -161,6 +168,100 @@ test('只读成员没有工程导入入口，也不自动读取共享资料', as
         await expect(page.getByTestId('popost-editor-panel')).toBeVisible()
         await expect(page.getByRole('button', { name: '导入工程' })).toHaveCount(0)
         expect(reads).toEqual([])
+      },
+    })
+  } finally {
+    await runtime.close()
+  }
+})
+
+test('分镜按文件名选用画面和配音，共用一次素材目录，不申请读取授权', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    const { group, project } = await h.scenario('post-media')
+    const art = await uploadNewAsset(h.context(), group, project, {
+      name: '日出',
+      fileName: 'dawn.png',
+      category: 'image',
+      purpose: 'reference',
+      contentType: 'image/png',
+      bytes: pixel,
+    })
+    const audio = await uploadNewAsset(h.context(), group, project, {
+      name: '读白',
+      fileName: 'voice.wav',
+      category: 'audio',
+      purpose: 'reference',
+      contentType: 'audio/wav',
+      bytes: makeWav(),
+    })
+    await login(page, origin, group.account.cookie)
+    const requests: string[] = []
+    page.on('request', (req) => {
+      const path = new URL(req.url()).pathname
+      if (path.includes('/assets') || path.includes('grant') || req.method() === 'POST')
+        requests.push(path.split('/').at(-1)!)
+    })
+    await page.goto(
+      origin + '/workbench/ic/projects/' + project.id + '/popost?workspaceId=' + group.workspaceId,
+    )
+    const scene = page.getByTestId('popost-scene-item').first()
+    const select = scene.getByRole('button', { name: '选择画面' })
+    await expect(select).toBeVisible()
+    expect(requests).toEqual([])
+    await select.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText(/voice.wav/)).toHaveCount(0)
+    await dialog.getByRole('button', { name: /dawn.png/ }).click()
+    await expect(scene).toContainText('dawn.png')
+    await scene.getByRole('button', { name: '选择配音' }).click()
+    await expect(dialog.getByText(/dawn.png/)).toHaveCount(0)
+    await dialog.getByRole('button', { name: /voice.wav/ }).click()
+    await expect(scene).toContainText('voice.wav')
+    await expect(page.getByTestId('popost-scene-0-visual')).toHaveValue(art.version.versionId)
+    await expect(page.getByTestId('popost-scene-0-audio')).toHaveValue(audio.version.versionId)
+    await page.setViewportSize({ width: 390, height: 900 })
+    await page.screenshot({ path: test.info().outputPath('media.png') })
+    expect(requests).toEqual(['assets'])
+    await createPopostThroughUi(page, '素材绑定')
+    await page.reload()
+    await expect(page.getByTestId('popost-scene-0-audio')).toHaveValue(audio.version.versionId)
+    await expect(page.getByTestId('popost-scene-0-visual')).toHaveValue(art.version.versionId)
+  })
+})
+
+test('下载记录可用键盘展开完整 SHA-256，展开不续签', async () => {
+  const runtime = await setupPopostRuntime()
+  try {
+    await runPopostLoggedInFlow({
+      runtime,
+      email: IC014_EMAIL,
+      run: async ({ page }) => {
+        await openPopostPage(page, runtime)
+        await page.getByTestId('popost-width-input').fill('180')
+        await page.getByTestId('popost-height-input').fill('320')
+        await createPopostThroughUi(page, '摘要复核')
+        const id = await renderPopostThroughUi(page)
+        await requestPopostGrant(page, id)
+        const sha = await page
+          .locator('[data-output-sha][data-render-id="' + id + '"]')
+          .evaluateAll((nodes) =>
+            nodes.map((n) => n.getAttribute('data-output-sha')).find((v) => v?.length === 64),
+          )
+        expect(sha).toMatch(/^[a-f0-9]{64}$/u)
+        const requests: string[] = []
+        page.on('request', (req) => requests.push(req.method()))
+        const grant = page.getByTestId('popost-grant-panel')
+        const summary = grant.locator('summary')
+        await expect(summary).toBeVisible()
+        await summary.focus()
+        await page.keyboard.press('Enter')
+        await expect(grant.locator('code')).toHaveText(sha!)
+        await expect(grant.locator('code')).toBeVisible()
+        await page.setViewportSize({ width: 390, height: 900 })
+        await grant.screenshot({ path: test.info().outputPath('digest.png') })
+        await summary.click()
+        await expect(grant.locator('code')).toBeHidden()
+        expect(requests).toEqual([])
       },
     })
   } finally {
