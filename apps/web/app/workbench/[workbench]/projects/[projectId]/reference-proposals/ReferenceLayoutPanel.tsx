@@ -44,18 +44,20 @@ function LayoutCard({
           </div>
         </dl>
       </details>
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className="os-button os-button--primary"
-          data-testid="reference-layout-use"
-          data-layout-key={layout.key}
-          disabled={!canWrite || busy !== null}
-          onClick={() => onUse(layout.key)}
-        >
-          使用此排版
-        </button>
-      </div>
+      {canWrite && (
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className="os-button os-button--primary"
+            data-testid="reference-layout-use"
+            data-layout-key={layout.key}
+            disabled={!canWrite || busy !== null}
+            onClick={() => onUse(layout.key)}
+          >
+            使用此排版
+          </button>
+        </div>
+      )}
     </article>
   )
 }
@@ -76,7 +78,7 @@ export function ReferenceLayoutPanel({
       <div className={styles.panelHead}>
         <div>
           <h2>多套排版</h2>
-          <p className={styles.note}>选择排版生成提案，不调用模型。</p>
+          {canWrite && <p className={styles.note}>选择排版生成提案，不调用模型。</p>}
         </div>
         <span className={styles.badge}>{layouts.length} 套排版</span>
       </div>

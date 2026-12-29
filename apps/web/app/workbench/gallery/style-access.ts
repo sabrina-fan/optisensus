@@ -12,7 +12,7 @@ export function variants(p: BundleResource['payload']) {
   const labels = []
   if (typeof p.template === 'string' && p.template)
     labels.push(p.editable === true ? '旧版模板 · 可编辑排版' : '旧版模板')
-  if (typeof p.implementation === 'string' && p.implementation) labels.push('旧版适配 · 仅资料')
+  if (typeof p.implementation === 'string' && p.implementation) labels.push('旧版适配（仅资料）')
   if (typeof p.effect === 'string' && p.effect) labels.push('旧版动效资料')
   return labels.join(' · ')
 }

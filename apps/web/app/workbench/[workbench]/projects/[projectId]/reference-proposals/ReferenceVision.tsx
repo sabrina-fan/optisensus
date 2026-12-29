@@ -7,6 +7,7 @@ import { referenceAssetKey, referenceSecondsLabel } from '../../../../../../lib/
 import type { ReferenceVideoAsset } from '../../../../../../lib/reference-proposal-types.ts'
 import type { VisionState, Session } from './use-reference-vision.ts'
 import { ReferenceMonitor } from './ReferenceMonitor.tsx'
+import { referenceAssetLabel } from './reference-asset-label.ts'
 import styles from './reference.module.css'
 
 function Strip({ base, id }: { base: string; id: string }) {
@@ -106,7 +107,7 @@ function Inputs({ assets, state }: { assets: ReferenceVideoAsset[]; state: Visio
               <option value="">请选择项目素材</option>
               {assets.map((a) => (
                 <option key={referenceAssetKey(a)} value={referenceAssetKey(a)}>
-                  {a.name} · {a.fileName}
+                  {referenceAssetLabel(a)}
                 </option>
               ))}
             </select>
@@ -175,19 +176,22 @@ export function ReferenceVision({
           {state.selected ? '。下方保留上次结果。' : ''}
         </p>
       ) : null}
-      <div className={styles.visionGrid}>
+      <div className={canWrite ? styles.visionGrid : styles.stack}>
         <div className={styles.visionEvidence}>
-          <ReferenceMonitor
-            base={assetsBase}
-            assets={assets}
-            video={state.draft.video}
-            reference={state.draft.reference}
-          />
+          {!canWrite && !assets.length && !state.selected ? (
+            <p className={styles.note}>暂无双片研究记录。</p>
+          ) : (
+            <ReferenceMonitor
+              canWrite={canWrite}
+              base={assetsBase}
+              assets={assets}
+              video={state.draft.video}
+              reference={state.draft.reference}
+            />
+          )}
           {state.selected && <Evidence session={state.selected} base={base} />}
         </div>
-        <fieldset className={styles.visionForm} disabled={state.busy || !canWrite}>
-          <Inputs assets={assets} state={state} />
-        </fieldset>
+        <StudyContext canWrite={canWrite} state={state} assets={assets} />
       </div>
     </section>
   )
@@ -255,7 +259,7 @@ function VisionHeader({
     <div className={styles.visionHead}>
       <div>
         <h2>双片对照</h2>
-        <p className={styles.note}>原片 3 帧 · 参考片 5 帧，按需补帧。</p>
+        {canWrite && <p className={styles.note}>原片 3 帧 · 参考片 5 帧，按需补帧。</p>}
       </div>
       <button
         className="os-button"
@@ -266,22 +270,57 @@ function VisionHeader({
       >
         {canWrite ? '从图鉴选参考片' : '浏览风格图鉴'}
       </button>
-      <label className={styles.field}>
-        研究历史
-        <select
-          value={state.selected?.id ?? ''}
-          disabled={state.busy}
-          onChange={(e) => state.select(e.target.value)}
-        >
-          <option value="">新建研究</option>
-          {state.sessions.map((s, i) => (
-            <option key={s.id} value={s.id}>
-              {s.parentId ? '重做' : '首轮'} · {new Date(s.createdAt).toLocaleString('zh-CN')} ·{' '}
-              {state.sessions.length - i}
-            </option>
-          ))}
-        </select>
-      </label>
+      {(canWrite || state.sessions.length > 0) && (
+        <label className={styles.field}>
+          研究历史
+          <select
+            value={state.selected?.id ?? ''}
+            disabled={state.busy}
+            onChange={(e) => state.select(e.target.value)}
+          >
+            {canWrite && <option value="">新建研究</option>}
+            {state.sessions.map((s, i) => (
+              <option key={s.id} value={s.id}>
+                {s.parentId ? '重做' : '首轮'} · {new Date(s.createdAt).toLocaleString('zh-CN')} ·{' '}
+                {state.sessions.length - i}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </div>
+  )
+}
+
+function StudyContext({
+  canWrite,
+  state,
+  assets,
+}: {
+  canWrite: boolean
+  state: VisionState
+  assets: ReferenceVideoAsset[]
+}) {
+  return canWrite ? (
+    <fieldset className={styles.visionForm} disabled={state.busy}>
+      <Inputs assets={assets} state={state} />
+    </fieldset>
+  ) : (
+    state.selected && (
+      <dl className={styles.facts}>
+        <div>
+          <dt>参考区间</dt>
+          <dd>
+            {state.selected.reference.startSeconds}–{state.selected.reference.endSeconds} 秒
+          </dd>
+        </div>
+        {state.selected.script && (
+          <div>
+            <dt>口播文案</dt>
+            <dd>{state.selected.script}</dd>
+          </div>
+        )}
+      </dl>
+    )
   )
 }

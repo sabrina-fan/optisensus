@@ -2,9 +2,10 @@
 
 import { referenceAssetKey } from '../../../../../../lib/reference-proposal-model.ts'
 import type { ReferenceWorkspaceController } from './use-reference-workspace.ts'
+import { referenceAssetLabel } from './reference-asset-label.ts'
 import styles from './reference.module.css'
 
-function AssetField({ state, busy }: { state: ReferenceWorkspaceController; busy: boolean }) {
+export function AssetField({ state, busy }: { state: ReferenceWorkspaceController; busy: boolean }) {
   const selected = state.assets.find((asset) => referenceAssetKey(asset) === state.selectedAssetKey)
   return (
     <label className={styles.field}>
@@ -20,7 +21,7 @@ function AssetField({ state, busy }: { state: ReferenceWorkspaceController; busy
         {!selected ? <option value="">请选择可用的参考片版本</option> : null}
         {state.assets.map((asset) => (
           <option key={referenceAssetKey(asset)} value={referenceAssetKey(asset)}>
-            {asset.name} · {asset.fileName}
+            {referenceAssetLabel(asset)}
           </option>
         ))}
       </select>

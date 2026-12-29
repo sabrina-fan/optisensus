@@ -117,7 +117,7 @@ export function EditCandidatesPanel({
       <p className={styles.hint} data-testid="edit-candidate-progress">
         已查看 {detail.seenCount} 套候选
         {detail.screenshotMode === 'layouts'
-          ? ' · 可在「取帧批注与改片」生成排版预览'
+          ? canWrite && ' · 可在「取帧批注与改片」生成排版预览'
           : ' · 参考片关键帧共 ' + detail.referenceFrameCount + ' 张'}
       </p>
     </section>

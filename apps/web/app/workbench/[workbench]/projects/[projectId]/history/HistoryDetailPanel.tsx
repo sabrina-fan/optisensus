@@ -36,7 +36,7 @@ function ReferenceRow({
       <span>
         持有标识 <code>{reference.holderId}</code> · {reference.state === 'active' ? '有效引用' : '已释放'}
       </span>
-      {reference.state === 'active' ? (
+      {canWrite && reference.state === 'active' ? (
         <button
           type="button"
           className="os-button os-button--ghost"
@@ -143,7 +143,7 @@ export function HistoryDetailPanel({
         </>
       ) : (
         <p className={styles.note} data-testid="history-detail-empty">
-          点击历史版本标题查看来源流程、保留期与参考引用，可释放不再使用的参考占用。
+          选择历史版本标题，查看来源流程、保留期与参考引用。{canWrite && '可释放不再使用的参考占用。'}
         </p>
       )}
     </section>

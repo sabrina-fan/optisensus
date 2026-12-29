@@ -57,7 +57,7 @@ function WorkspaceMessages({
       ) : null}
       {!canWrite ? (
         <p className={styles.readonlyNote} data-testid="edit-readonly-note">
-          当前账号为只读成员：可查看候选画面、锁定快照、样片、成片与确认追溯，不能确认、退回、换三套、换版或撤销。
+          只读模式，可查看画面、成片与确认记录。
         </p>
       ) : null}
     </>
@@ -101,7 +101,7 @@ function Candidates({ state, detail, canWrite }: Pick<DetailProps, 'state' | 'de
   return (
     <EditCandidatesPanel
       detail={detail}
-      busy={state.busy}
+      busy={detail.paused ? 'paused' : state.busy}
       canWrite={canWrite}
       onChooseLayout={(slot) => void state.confirmScreenshots({ slot })}
       onConfirmFrames={(frameIndices) => void state.confirmScreenshots({ frameIndices })}
@@ -117,14 +117,14 @@ function ReviewTools({ detail, canWrite, workspaceId, projectId }: Omit<DetailPr
       <a href="#edit-flows">切换流程</a>
       {canWrite && <a href="#edit-create">新建审批</a>}
       <a href={revisionsHref} data-testid="edit-open-revisions-link">
-        取帧批注与改片
+        {canWrite ? '取帧批注与改片' : '查看批注与改片记录'}
       </a>
     </div>
   )
 }
 function DetailBody({ state, detail, canWrite, workspaceId, projectId }: DetailProps) {
   const writable = canWrite && detail.paused !== true
-  const candidates = <Candidates state={state} detail={detail} canWrite={writable} />
+  const candidates = <Candidates state={state} detail={detail} canWrite={canWrite} />
   return (
     <>
       <DetailHeader detail={detail} />
@@ -141,22 +141,24 @@ function DetailBody({ state, detail, canWrite, workspaceId, projectId }: DetailP
           busy={!!state.busy}
         />
       )}
-      <div className={styles.detailColumns}>
-        <div className={styles.stack}>
-          <EditApprovalControls
-            key={detail.editId}
-            editorBase={editorBasePath(workspaceId, projectId)}
-            detail={detail}
-            options={state.options}
-            busy={state.busy}
-            canWrite={writable}
-            onConfirmSample={() => void state.confirmSample()}
-            onReject={(reason) => void state.reject(reason)}
-            onRechoose={() => void state.rechoose()}
-            onRevoke={(reason) => void state.revoke(reason)}
-            onRevise={(choice) => void state.revise(choice)}
-          />
-        </div>
+      <div className={canWrite ? styles.detailColumns : styles.stack}>
+        {canWrite && (
+          <div className={styles.stack}>
+            <EditApprovalControls
+              key={detail.editId}
+              editorBase={editorBasePath(workspaceId, projectId)}
+              detail={detail}
+              options={state.options}
+              busy={state.busy}
+              canWrite={writable}
+              onConfirmSample={() => void state.confirmSample()}
+              onReject={(reason) => void state.reject(reason)}
+              onRechoose={() => void state.rechoose()}
+              onRevoke={(reason) => void state.revoke(reason)}
+              onRevise={(choice) => void state.revise(choice)}
+            />
+          </div>
+        )}
         <div className={styles.stack}>
           <EditPausePanel
             detail={detail}
@@ -267,19 +269,21 @@ function WorkspaceTop({
   projectId: string
 }) {
   return (
-    <div className={styles.topGrid}>
-      <div id="edit-create" tabIndex={-1} className={styles.stack}>
-        <EditCreatePanel
-          preview={state.flows.length === 0}
-          options={state.options}
-          busy={state.busy}
-          canWrite={canWrite}
-          onCreate={(input) => void state.create(input)}
-          base={editApprovalBasePath(workspaceId, projectId)}
-          workspaceId={workspaceId}
-          projectId={projectId}
-        />
-      </div>
+    <div className={canWrite ? styles.topGrid : styles.stack}>
+      {canWrite && (
+        <div id="edit-create" tabIndex={-1} className={styles.stack}>
+          <EditCreatePanel
+            preview={state.flows.length === 0}
+            options={state.options}
+            busy={state.busy}
+            canWrite={canWrite}
+            onCreate={(input) => void state.create(input)}
+            base={editApprovalBasePath(workspaceId, projectId)}
+            workspaceId={workspaceId}
+            projectId={projectId}
+          />
+        </div>
+      )}
       <EditFlowList
         flows={state.flows}
         selectedId={state.selectedId}
@@ -327,12 +331,14 @@ export function EditApprovalWorkspace({
       ) : (
         <>
           <SnapshotInputs key={base} workspaceId={workspaceId} projectId={projectId} options={state.options}>
-            <DetailSection
-              state={state}
-              canWrite={canWrite}
-              workspaceId={workspaceId}
-              projectId={projectId}
-            />
+            {(canWrite || state.flows.length > 0) && (
+              <DetailSection
+                state={state}
+                canWrite={canWrite}
+                workspaceId={workspaceId}
+                projectId={projectId}
+              />
+            )}
             <WorkspaceTop state={state} canWrite={canWrite} workspaceId={workspaceId} projectId={projectId} />
           </SnapshotInputs>
         </>

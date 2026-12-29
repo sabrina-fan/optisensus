@@ -32,7 +32,7 @@ function WorkspaceMessages({ state, canWrite }: { state: HistoryWorkspaceState; 
       ) : null}
       {!canWrite ? (
         <p className={styles.readonlyNote} data-testid="history-readonly-note">
-          当前账号为只读成员：可查看历史版本、预览和下载链接，不能设为参考、删除、恢复或释放引用。
+          只读模式，可查看历史版本、预览和下载链接。
         </p>
       ) : null}
     </>
@@ -177,7 +177,7 @@ type HistoryProject = { workspaceId: string; projectId: string; canWrite: boolea
 function ProjectLinks({ workspaceId, projectId, canWrite }: HistoryProject) {
   return (
     <div className={styles.actions}>
-      <p className={styles.note}>这里只统计本项目剪辑审批归档的成片。图书成片按书籍和草稿单独保存。</p>
+      <p className={styles.note}>本项目的审批成片按版本归档。</p>
       {canWrite ? (
         <a className="os-button os-button--primary" href={cyProjectLink(workspaceId, projectId, 'editor')}>
           继续编辑本项目
@@ -211,6 +211,7 @@ export function HistoryWorkspace({ workspaceId, projectId, canWrite }: HistoryPr
       <WorkspaceMessages state={state} canWrite={canWrite} />
       <ProjectLinks workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} />
       <HistorySearchBar
+        canWrite={canWrite}
         list={state.list}
         applied={{ query: state.query.query, version: state.query.version, deleted: state.query.deleted }}
         busy={state.busy !== null}

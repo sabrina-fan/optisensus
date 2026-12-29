@@ -118,6 +118,7 @@ function StyleTools({
       links={(item) =>
         item.payload.kind !== 'engine' && writable ? (
           <a
+            className={css.animationLink}
             href={href + new URLSearchParams({ workspaceId: ws, cyStyle: item.id })}
             target="_blank"
             rel="noopener"
@@ -134,6 +135,7 @@ function StyleTools({
         if (writable && manager && item.payload.kind !== 'engine')
           actions.push({
             label: '另存为图鉴模板',
+            secondary: actions.length > 0,
             apply: async (r: BundleResource) => {
               const t = await saveStyle(ws, r)
               state.acceptTemplate(t)

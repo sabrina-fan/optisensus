@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   candidateFrameSelection,
   editModeLabel,
@@ -39,8 +39,9 @@ function FrameCheck({
   frame: EditFrameCandidate
   checked: boolean
   disabled: boolean
-  onToggle: (index: number) => void
+  onToggle: ((index: number) => void) | undefined
 }) {
+  if (!onToggle) return null
   return (
     <label className={styles.frameCheck}>
       <input
@@ -66,7 +67,7 @@ function FrameMeta({
   frame: EditFrameCandidate
   checked: boolean
   disabled: boolean
-  onToggle: (index: number) => void
+  onToggle: ((index: number) => void) | undefined
 }) {
   return (
     <div className={styles.frameMeta}>
@@ -92,7 +93,7 @@ function FrameCard({
   candidate: boolean
   checked: boolean
   disabled: boolean
-  onToggle: (index: number) => void
+  onToggle: ((index: number) => void) | undefined
 }) {
   return (
     <article
@@ -122,7 +123,7 @@ function FrameGrid({
   candidate: boolean
   selected: number[]
   disabled: boolean
-  onToggle: (index: number) => void
+  onToggle: ((index: number) => void) | undefined
 }) {
   return (
     <div className={styles.framesGrid}>
@@ -204,7 +205,9 @@ function ReferenceGroup({ detail, busy, canWrite, onConfirm }: FrameProps) {
   const disabled = !canWrite || busy !== null || detail.stage !== 'screenshots' || new Set(group).size !== 3
   return (
     <div className={styles.referenceFrames} data-testid="edit-reference-frames">
-      <p className={styles.note}>同一方案的三张参考帧，整组确认。换组后请重新核对。</p>
+      <p className={styles.note}>
+        {canWrite ? '同一方案的三张参考帧，整组确认。换组后请重新核对。' : '同一方案的三张参考帧。'}
+      </p>
       <div className={styles.framesGrid}>
         {frames.map((frame) => (
           <article
@@ -220,32 +223,40 @@ function ReferenceGroup({ detail, busy, canWrite, onConfirm }: FrameProps) {
           </article>
         ))}
       </div>
-      <button
-        type="button"
-        className="os-button os-button--primary"
-        disabled={disabled}
-        data-testid="edit-confirm-screenshots"
-        onClick={() => onConfirm(group)}
-      >
-        {busy === 'screenshots' ? '正在生成样片…' : '确认整组并生成样片'}
-      </button>
+      {canWrite && (
+        <button
+          type="button"
+          className="os-button os-button--primary"
+          disabled={disabled}
+          data-testid="edit-confirm-screenshots"
+          onClick={() => onConfirm(group)}
+        >
+          {busy === 'screenshots' ? '正在生成样片…' : '确认整组并生成样片'}
+        </button>
+      )}
     </div>
   )
 }
 
+function useFrameGroups(detail: EditApprovalDetail) {
+  return useMemo(() => {
+    const candidateIndices = new Set(
+      detail.candidates
+        .filter((entry) => entry.kind === 'frame')
+        .map((entry) => (entry.kind === 'frame' ? entry.index : -1)),
+    )
+    const candidates = detail.referenceFrames.filter((frame) => candidateIndices.has(frame.index))
+    const others = detail.referenceFrames.filter((frame) => !candidateIndices.has(frame.index))
+    return { candidates, others }
+  }, [detail.candidates, detail.referenceFrames])
+}
 function SelectableFrames({ detail, busy, canWrite, onConfirm }: FrameProps) {
-  const candidateIndices = new Set(
-    detail.candidates
-      .filter((entry) => entry.kind === 'frame')
-      .map((entry) => (entry.kind === 'frame' ? entry.index : -1)),
-  )
   const [selected, setSelected] = useState<number[]>(
     () =>
       detail.screenshotSnapshot?.frames.map((frame) => frame.index) ??
       candidateFrameSelection(detail.candidates, detail.referenceFrames),
   )
-  const candidates = detail.referenceFrames.filter((frame) => candidateIndices.has(frame.index))
-  const others = detail.referenceFrames.filter((frame) => !candidateIndices.has(frame.index))
+  const { candidates, others } = useFrameGroups(detail)
   const disabled = !canWrite || busy !== null || detail.stage !== 'screenshots'
   const toggle = (index: number) => setSelected((current) => toggleIndex(current, index))
   const confirm = () => {
@@ -254,8 +265,14 @@ function SelectableFrames({ detail, busy, canWrite, onConfirm }: FrameProps) {
   }
   return (
     <div className={styles.referenceFrames} data-testid="edit-reference-frames">
-      <ReferenceIntro detail={detail} selectedCount={selected.length} />
-      <FrameGrid frames={candidates} candidate selected={selected} disabled={disabled} onToggle={toggle} />
+      {canWrite && <ReferenceIntro detail={detail} selectedCount={selected.length} />}
+      <FrameGrid
+        frames={candidates}
+        candidate
+        selected={selected}
+        disabled={disabled}
+        onToggle={canWrite ? toggle : undefined}
+      />
       {others.length > 0 ? (
         <>
           <p className={styles.hint}>其他同一区间关键帧</p>
@@ -264,7 +281,7 @@ function SelectableFrames({ detail, busy, canWrite, onConfirm }: FrameProps) {
             candidate={false}
             selected={selected}
             disabled={disabled}
-            onToggle={toggle}
+            onToggle={canWrite ? toggle : undefined}
           />
         </>
       ) : null}
@@ -276,7 +293,14 @@ function SelectableFrames({ detail, busy, canWrite, onConfirm }: FrameProps) {
           </p>
         ))}
       </details>
-      <ReferenceActions busy={busy} disabled={disabled} selectedCount={selected.length} onConfirm={confirm} />
+      {canWrite && (
+        <ReferenceActions
+          busy={busy}
+          disabled={disabled}
+          selectedCount={selected.length}
+          onConfirm={confirm}
+        />
+      )}
     </div>
   )
 }

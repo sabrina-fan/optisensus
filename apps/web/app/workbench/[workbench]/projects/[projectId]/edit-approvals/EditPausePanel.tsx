@@ -295,6 +295,12 @@ export function EditPausePanel({
   onResume: () => void
 }) {
   const paused = detail.paused === true
+  if (!canWrite)
+    return paused ? (
+      <p className={styles.lockedLine} data-testid="edit-paused-banner">
+        任务已暂停。{checkpointSummaryText(detail)}
+      </p>
+    ) : null
   return (
     <section
       key={`${detail.editId}:${detail.version}`}

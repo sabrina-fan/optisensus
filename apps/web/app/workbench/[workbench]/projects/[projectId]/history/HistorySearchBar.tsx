@@ -162,12 +162,14 @@ function SearchActions({ busy, reset }: { busy: boolean; reset: () => void }) {
 }
 
 export function HistorySearchBar({
+  canWrite,
   list,
   applied,
   busy,
   onSearch,
   onDeleted,
 }: {
+  canWrite: boolean
   list: ProjectHistoryList | null
   applied: { query: string; version: number | null; deleted: boolean }
   busy: boolean
@@ -192,7 +194,9 @@ export function HistorySearchBar({
         />
       </div>
       <p className={styles.hint} data-testid="history-retention-hint">
-        {historyRetentionHint(list?.retentionDays ?? 60)}
+        {canWrite
+          ? historyRetentionHint(list?.retentionDays ?? 60)
+          : '回收区保留已删除的版本 ' + (list?.retentionDays ?? 60) + ' 天。'}
       </p>
       <form className={styles.searchForm} onSubmit={form.submit}>
         <SearchFields
