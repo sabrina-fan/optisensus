@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { ImportProject } from './ImportProject.tsx'
 import { SceneProof } from './SceneProof.tsx'
 import { DubFields, DubUpload, type useDubOptions } from '../../../../../ic-015/remake/DubFields.tsx'
 import { defaultDub } from '../../../../../../lib/ic-dub.ts'
@@ -12,12 +13,22 @@ import { VoiceFields } from './VoiceFields.tsx'
 import type { PopostWorkspaceController } from './use-popost-workspace.ts'
 import styles from './popost.module.css'
 
-function EditorHead({ latestVersion }: { latestVersion: number | undefined }) {
+function EditorHead({
+  controller,
+  workspace,
+  onLoad,
+}: {
+  controller: PopostWorkspaceController
+  workspace: string
+  onLoad: () => void
+}) {
+  const latestVersion = controller.state.detail?.project.latestVersion
   return (
     <div className={styles.panelHead}>
       <div>
         <h2>分镜编辑</h2>
       </div>
+      <ImportProject workspace={workspace} controller={controller} onLoad={onLoad} />
       <span className={styles.badgeMuted}>{latestVersion ? 'v' + latestVersion : '未保存'}</span>
     </div>
   )
@@ -284,7 +295,7 @@ export function SceneEditorPanel(props: EditorProps) {
     <section className={styles.panel} data-testid="popost-editor-panel">
       <SceneProof spec={spec} index={active} select={select} />
       <div className={styles.edit}>
-        <EditorHead latestVersion={state.detail?.project.latestVersion} />
+        <EditorHead controller={controller} workspace={props.scope.workspaceId} onLoad={() => select(0)} />
         <EditorNameField controller={controller} disabled={disabled} />
         <EditorActions
           controller={controller}
