@@ -41,6 +41,60 @@ test.afterEach(() => {
   expect(services.blocked).toEqual([])
 })
 
+test('UI-UX-ALL 三宽双主题作品封面优先，调整布局不重复读取画布或写入', async ({ page }) => {
+  const calls: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/ic/canvas/') || path.startsWith('/api/workbench/'))
+      calls.push(request.method() + ' ' + path)
+  })
+  await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
+  const home = page.getByTestId('workbench-page')
+  await expect(home.getByRole('link', { name: '海岸影像合成画布' })).toBeVisible()
+  await expect(home.getByText('加载预览')).toHaveCount(0)
+  const cover = home.getByTestId('project-list').first().locator('svg,img').first()
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      await page.screenshot({ path: '../../.cache/ux-home-1229/home-' + width + '-' + colorScheme + '.png' })
+      await expect.soft(cover).toBeInViewport({ ratio: 0.5 })
+      expect.soft((await cover.boundingBox())!.width).toBeGreaterThan(140)
+    }
+  }
+  expect(calls.filter((call) => call.endsWith('/canvases'))).toEqual([
+    'GET /api/ic/canvas/' + data.workspaces.multi + '/canvases',
+  ])
+  const covers = calls.filter((call) => call.endsWith('/cover'))
+  expect(covers).toHaveLength(3)
+  expect(new Set(covers).size).toBe(3)
+  expect(calls.filter((call) => !call.startsWith('GET '))).toEqual([])
+})
+
+test('UI-UX-ALL 画布摘要失败后仅重试本空间，创建草稿跨排版保留', async ({ page }) => {
+  const path = '/api/ic/canvas/' + data.workspaces.multi + '/canvases'
+  const methods: string[] = []
+  await page.route('**' + path, async (route) => {
+    methods.push(route.request().method())
+    if (methods.length === 1) await route.fulfill({ status: 503, json: {} })
+    else await route.continue()
+  })
+  await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
+  const home = page.getByTestId('workbench-page')
+  await home.getByRole('button', { name: '重试' }).press('Enter')
+  await expect(home.getByRole('link', { name: '海岸影像合成画布' })).toBeVisible()
+  const create = home.getByRole('button', { name: '新建图片工作流' })
+  await create.press('Enter')
+  const name = page.getByRole('textbox', { name: '项目名称' })
+  await name.fill('未提交的工作流')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(name).toHaveValue('未提交的工作流')
+  await name.press('Escape')
+  await expect(create).toBeFocused()
+  expect(methods).toEqual(['GET', 'GET'])
+})
+
 test('UI-003 从创作空间续开实际画布，普通图片工作流仍可单独打开', async ({ page }) => {
   await loginBrowserAccount(page, services.webBase, data.accounts.multi.email)
   const recent = page.getByRole('region', { name: '最近画布' })
@@ -179,6 +233,22 @@ test('UI-003 已在首页主动点别处或指针打开项目，返回不重复�
   await expect(link).not.toBeFocused()
   await page.goto(home, { waitUntil: 'networkidle' })
   await expect(link).not.toBeFocused()
+})
+
+test('UI-UX-ALL 键盘定位空间不离开总览，下一次 Tab 进入该空间操作', async ({ page }) => {
+  const { apiBase, webBase } = services
+  const owner = data.accounts.cy
+  const space = await createWorkspace(apiBase, owner.email, '北岸工作室')
+  await grantEntitlement(apiBase, owner.cookie, space, 'jm')
+  await loginBrowserAccount(page, webBase, owner.email)
+  const home = page.getByTestId('workbench-page')
+  const jump = home.getByRole('link', { name: '北岸工作室', exact: true })
+  await jump.press('Enter', { timeout: 5000 })
+  const section = home.locator('[data-workspace-id="' + space + '"][data-testid="workspace-item"]')
+  await expect(section.getByRole('heading', { name: '北岸工作室' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(section.getByTestId('workspace-admin-link')).toBeFocused()
+  expect(new URL(page.url()).pathname).toBe('/workbench')
 })
 
 test('UI-003 同名跨空间只恢复原链接，切空间、刷新或撤权后不选替代作品', async ({ page }) => {
