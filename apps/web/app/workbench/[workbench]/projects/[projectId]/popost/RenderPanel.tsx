@@ -118,7 +118,9 @@ function PreviewArea({ controller }: { controller: PopostWorkspaceController }) 
         />
       ) : (
         <div className={styles.previewEmpty} data-testid="popost-preview-empty">
-          <span className={styles.small}>保存工程后可生成完整预览，检查画面和旁白。</span>
+          <span className={styles.small}>
+            {controller.canWrite ? '保存工程后可生成完整预览，检查画面和旁白。' : '暂无工程预览。'}
+          </span>
         </div>
       )}
       {state.previewRenderId ? (
@@ -221,7 +223,7 @@ export function RenderPanel({
         <PreviewArea controller={controller} />
         <GrantPanel controller={controller} />
       </section>
-      <ManifestPanel render={selectedRender} />
+      <ManifestPanel render={selectedRender} canWrite={controller.canWrite} />
       <RenderList controller={controller} />
     </>
   )

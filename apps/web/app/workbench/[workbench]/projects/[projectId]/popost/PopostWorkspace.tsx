@@ -83,7 +83,7 @@ function TransferNotice({ controller }: { controller: ReturnType<typeof usePopos
   if (!state.transfer || state.detail) return null
   return (
     <div className={styles.buttonRow}>
-      <span>已接收文案与参考片。其他修改请创建工程保存。</span>
+      <span>已接收文案与参考片。{controller.canWrite && '其他修改请创建工程保存。'}</span>
       <button type="button" className={styles.buttonGhost} disabled={state.busy} onClick={controller.discard}>
         丢弃交接草稿
       </button>

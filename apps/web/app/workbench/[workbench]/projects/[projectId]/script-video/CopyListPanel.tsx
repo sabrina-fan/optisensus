@@ -20,7 +20,7 @@ export function CopyListPanel({ controller }: { controller: ScriptVideoWorkspace
 
       {state.copies.length === 0 ? (
         <p className={styles.empty} data-testid="script-video-copy-empty">
-          暂无个人副本。副本仅自己可见，编辑不会影响示例。
+          暂无个人副本。副本仅自己可见。
         </p>
       ) : (
         <ul className={styles.copyList}>

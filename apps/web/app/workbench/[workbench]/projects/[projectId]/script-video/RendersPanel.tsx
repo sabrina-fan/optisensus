@@ -16,14 +16,14 @@ function RenderList({
   if (!state.detail) {
     return (
       <p className={styles.empty} data-testid="script-video-renders-empty">
-        先选择或另存个人副本，再创建隔离渲染。
+        未选择个人副本。
       </p>
     )
   }
   if (state.renders.length === 0) {
     return (
       <p className={styles.empty} data-testid="script-video-render-empty">
-        还没有渲染记录。点击「隔离渲染」生成可播放、可归档的 MP4。
+        {canWrite ? '还没有渲染记录。点击「隔离渲染」生成可播放、可归档的 MP4。' : '该副本暂无渲染记录。'}
       </p>
     )
   }

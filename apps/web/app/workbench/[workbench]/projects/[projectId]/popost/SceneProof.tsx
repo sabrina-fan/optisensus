@@ -3,10 +3,12 @@ import type { PopostSpec } from '../../../../../../lib/popost-types.ts'
 import styles from './popost.module.css'
 
 export function SceneProof({
+  example,
   spec,
   index,
   select,
 }: {
+  example: boolean
   spec: PopostSpec
   index: number
   select: (index: number) => void
@@ -19,7 +21,8 @@ export function SceneProof({
     <section className={styles.proof} aria-label="分镜草稿预览">
       <div className={styles.sceneHead}>
         <strong>
-          {spec.format === 'graphic' ? '图文' : '分镜'}草稿 · {spec.width} × {spec.height}
+          {spec.format === 'graphic' ? '图文' : '分镜'}
+          {example ? '只读示例' : '草稿'} · {spec.width} × {spec.height}
         </strong>
         <span>
           {scene.seconds} 秒 · {spec.style === 'signal' ? '硬切' : '叠化'}

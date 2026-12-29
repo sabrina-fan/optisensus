@@ -90,7 +90,7 @@ export function Studio(project: Project) {
       <fieldset className={styles.studioFields} disabled={locked}>
         <div className={styles.source}>
           <HypitPreview state={state} project={project} disabled={locked} />
-          <SourcePanel state={state} disabled={locked} />
+          <SourcePanel state={state} disabled={locked} canWrite={project.canWrite} />
         </div>
         <AnalysisPanel state={state} />
         {state.draft.plan ? (

@@ -1,4 +1,6 @@
 import { test, expect, type Page, type Locator } from '@playwright/test'
+import { login as loginSession } from './support/qa-ica-browser.mts'
+import { assignMemberByEmail } from './support/permissions-web-api.mts'
 import { startWebServices } from './support/identity-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { setRoutes, type Capture } from './support/ic-013-hypit-routes.mts'
@@ -21,6 +23,7 @@ async function shots(page: Page, stage: string, primary: Locator) {
       await page.emulateMedia({ colorScheme, reducedMotion: width === 390 ? 'reduce' : 'no-preference' })
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
       await page.evaluate(() => window.scrollTo(0, 0))
+      if (stage === 'viewer-image-workflows') await expectReadOnlyOrder(page)
       await page.screenshot({
         path: test.info().outputPath(stage + '-' + width + '-' + colorScheme + '.png'),
         animations: 'disabled',
@@ -171,6 +174,122 @@ test('图片工作流首屏编辑已绑定项目，检查版本不派单', async
     expect(
       s.simulator.requests.filter((r) => r.method === 'POST' && r.path === '/v1/models/invocations'),
     ).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
+test('只读项目可查看内容，空态不引导上传、渲染或另存', async ({ page }) => {
+  const runtime = await setupPopostRuntime()
+  try {
+    const { services: s, viewer, projectId, workspaceId } = runtime
+    const blocked: string[] = []
+    await blockExternal(page, s.webBase, blocked, [s.platformUrl, s.assets.url])
+    await loginSession(page, s.webBase, viewer.cookie)
+    const writes = watch(page)
+    const open = async (tool: string, ready: Locator) => {
+      const path = '/workbench/ic/projects/' + projectId + '/' + tool + '?workspaceId=' + workspaceId
+      await page.goto(s.webBase + path, { waitUntil: 'networkidle' })
+      await expect(ready).toBeVisible()
+      await shots(page, 'viewer-' + tool, page.getByRole('heading', { level: 1 }))
+    }
+    const byId = (id: string) => page.getByTestId(id)
+    await open('hypit', page.getByText('只读项目', { exact: true }))
+    await expect.soft(page.getByLabel('上传视频')).toBeHidden({ timeout: 500 })
+    await expect.soft(page.getByLabel('授权视频链接')).toBeHidden({ timeout: 500 })
+    await expect(page.getByRole('button', { name: '生成复刻方案' })).toBeDisabled()
+    await open('popost', byId('popost-renders-empty'))
+    await expect(byId('popost-create-button')).toBeDisabled()
+    await expect(byId('popost-render-button')).toBeDisabled()
+    await expect(page.getByRole('region', { name: '分镜草稿预览' })).toContainText('只读示例')
+    expect.soft(await byId('popost-renders-empty').innerText()).toContain('只读示例')
+    expect.soft(await page.locator('body').innerText()).not.toMatch(/编辑场景后点击|先保存|先创建|未保存/)
+    await open('script-video', byId('script-video-example-scripts'))
+    await expect(byId('script-video-example-copy-button')).toBeDisabled()
+    await expect(byId('script-video-example-copy-name')).toBeDisabled()
+    await expect.soft(byId('script-video-example-copy-box')).toBeHidden({ timeout: 500 })
+    await expect(byId('script-video-copy-detail-empty')).toBeVisible()
+    expect.soft(await page.locator('body').innerText()).not.toMatch(/另存或选择|需另存|另存个人副本/)
+    const summary = page.getByText('示例说明', { exact: true })
+    await summary.focus()
+    await page.keyboard.press('Enter')
+    const description = byId('script-video-example-detail').getByText(/四条合成宠物日常文案/)
+    await expect(description).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(description).toBeHidden()
+    await expect(summary).toBeFocused()
+    expect([...writes, ...blocked]).toEqual([])
+  } finally {
+    await runtime.close()
+  }
+})
+
+test('只读项目未绑定模板时不引导绑定或运行', async ({ page }) => {
+  const s = await startImageWorkflowWebServices()
+  try {
+    const blocked: string[] = []
+    await blockExternal(page, s.webBase, blocked)
+    await login(page, s, s.viewerEmail)
+    const writes = watch(page)
+    await openImageWorkflowsPage(page, s)
+    await expect(page.getByTestId('image-workflow-readonly-note')).toBeVisible()
+    await expect(page.getByTestId('image-workflow-binding-empty')).toBeVisible()
+    await expect(page.getByTestId('image-workflow-error')).toHaveCount(0)
+    await expect(page.getByTestId('image-workflow-bind-button')).toBeDisabled()
+    await shots(page, 'viewer-image-workflows', page.getByRole('heading', { level: 1 }))
+    expect(await page.locator('body').innerText()).not.toMatch(/请先选择模板|请选择目标画布|请选择已绑定/)
+    expect([...writes, ...blocked]).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
+async function expectReadOnlyOrder(page: Page) {
+  const config = page.getByTestId('image-workflow-template-select')
+  await expect(config).toBeVisible()
+  const top = await config.evaluate((el) => el.getBoundingClientRect().top)
+  for (const id of ['run-history', 'binding-empty', 'run-empty-detail']) {
+    const content = page.getByTestId('image-workflow-' + id)
+    await expect.soft(content).toBeInViewport({ ratio: 1, timeout: 600 })
+    expect.soft(await content.evaluate((el) => el.getBoundingClientRect().bottom), id).toBeLessThan(top)
+  }
+}
+
+test('图片工作流撤销编辑权后仍可用键盘查看已绑定版本', async ({ page }) => {
+  const s = await startImageWorkflowWebServices()
+  try {
+    const blocked: string[] = []
+    await blockExternal(page, s.webBase, blocked)
+    const role = async (value: string) => assignMemberByEmail(s.apiBase, s.workspaceId, s.viewerEmail, value)
+    await role('admin')
+    await login(page, s, s.viewerEmail)
+    await openImageWorkflowsPage(page, s)
+    await bindConfigNodeInUi(page, { ...s.syncTemplate, ...s.syncCanvas, templateName: s.syncTemplate.name })
+    const writes = watch(page)
+    const input = page.getByTestId('image-workflow-item-label-0')
+    await input.fill('撤权前的临时草稿')
+    await role('viewer')
+    await page.reload({ waitUntil: 'networkidle' })
+    await expect(page.getByTestId('image-workflow-readonly-note')).toBeVisible()
+    await expect(input).toBeDisabled()
+    await expect(input).not.toHaveValue('撤权前的临时草稿')
+    for (const id of ['template-select', 'canvas-select', 'node-select', 'bind-button', 'run-button']) {
+      await expect(page.getByTestId('image-workflow-' + id)).toBeDisabled()
+    }
+    const selected = page.getByTestId('image-workflow-binding-item').first()
+    await shots(page, 'revoked-workflow', selected)
+    await selected.focus()
+    await page.keyboard.press('Tab')
+    const summary = page.getByText('绑定详情', { exact: true })
+    await expect(summary).toBeFocused()
+    await page.keyboard.press('Enter')
+    const digest = page.getByTestId('image-workflow-binding-hash')
+    await expect(digest).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(digest).toBeHidden()
+    await expect(summary).toBeFocused()
+    await expect(selected).toHaveAttribute('aria-pressed', 'true')
+    expect([...blocked, ...writes]).toEqual([])
   } finally {
     await s.close()
   }

@@ -246,7 +246,7 @@ export function RunComposer({
       {binding ? <BindingSummary binding={binding} /> : null}
       {!binding ? (
         <p className={styles.emptyNote} data-testid="image-workflow-composer-empty">
-          请选择已绑定的模板。
+          暂无可查看的创作参数。
         </p>
       ) : null}
       {binding && wf.state.templateDetail === null ? (

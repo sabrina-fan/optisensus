@@ -161,10 +161,10 @@ function EditorActions({
   )
 }
 
-function CopyEditorEmpty() {
+function CopyEditorEmpty({ canWrite }: { canWrite: boolean }) {
   return (
     <p className={styles.note} data-testid="script-video-copy-detail-empty">
-      另存或选择副本后，可编辑文案、查看任务和渲染视频。
+      {canWrite ? '另存或选择副本后，可编辑文案、查看任务和渲染视频。' : '只读模式下可查看示例文案与预览。'}
     </p>
   )
 }
@@ -286,6 +286,6 @@ export function CopyEditorPanel({
 }) {
   const detail = controller.state.detail
   const draft = controller.state.draft
-  if (!detail || !draft) return <CopyEditorEmpty />
+  if (!detail || !draft) return <CopyEditorEmpty canWrite={canWrite} />
   return <CopyEditorBody controller={controller} canWrite={canWrite} detail={detail} draft={draft} />
 }

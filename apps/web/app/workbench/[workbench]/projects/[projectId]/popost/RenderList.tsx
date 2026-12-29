@@ -131,7 +131,13 @@ export function RenderList({ controller }: { controller: PopostWorkspaceControll
       <section className={styles.panel} data-testid="popost-renders-panel">
         <h2>渲染记录</h2>
         <p className={styles.empty} data-testid="popost-renders-empty">
-          先创建或选择场景工程，再生成预览与整片渲染。
+          {controller.canWrite
+            ? '先创建或选择场景工程，再生成预览与整片渲染。'
+            : state.projects.length
+              ? '选择已有工程可查看渲染记录。'
+              : state.transfer
+                ? '交接草稿暂无渲染记录。'
+                : '只读示例，暂无渲染记录。'}
         </p>
       </section>
     )
@@ -142,7 +148,9 @@ export function RenderList({ controller }: { controller: PopostWorkspaceControll
       <RendersPanelHead count={renders.length} />
       {renders.length === 0 ? (
         <p className={styles.empty} data-testid="popost-renders-empty">
-          还没有渲染记录。点击「生成预览」核对画面与清单，或点击「渲染整片并打包」输出 ZIP。
+          {controller.canWrite
+            ? '还没有渲染记录。点击「生成预览」核对画面与清单，或点击「渲染整片并打包」输出 ZIP。'
+            : '该工程暂无渲染记录。'}
         </p>
       ) : (
         <ul className={styles.renderList} data-testid="popost-render-list">

@@ -635,3 +635,21 @@
     grid-column: 1/-1;
   }
 }
+
+.viewer > .panel {
+  padding-top: 16px;
+  border-top: 1px solid var(--os-color-border);
+}
+.viewer .column > h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.viewer .listBlock {
+  padding-top: 14px;
+}
+.viewer > .panel .formGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.viewer .formActions {
+  grid-column: 1/-1;
+}

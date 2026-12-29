@@ -58,7 +58,7 @@ function BindingRow({
   )
 }
 
-export function BindingList({ wf }: { wf: ImageWorkflowController }) {
+export function BindingList({ wf, canBind }: { wf: ImageWorkflowController; canBind: boolean }) {
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
   const matches = wf.state.bindings.filter((item) => item.templateName.toLowerCase().includes(needle))
@@ -84,7 +84,9 @@ export function BindingList({ wf }: { wf: ImageWorkflowController }) {
       )}
       {wf.state.bindings.length === 0 ? (
         <p className={styles.emptyNote} data-testid="image-workflow-binding-empty">
-          当前项目还没有图片工作流绑定，请先选择模板与画布配置节点完成绑定。
+          {canBind
+            ? '当前项目还没有图片工作流绑定，请先选择模板与画布配置节点完成绑定。'
+            : '当前项目暂无已绑定的模板。'}
         </p>
       ) : (
         <div className={styles.bindingList}>
