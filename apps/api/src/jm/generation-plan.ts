@@ -285,13 +285,17 @@ export async function buildPlan(input: {
   return tourPlan(common)
 }
 
-export function generationParameters(task: JmTaskRecord, model: ModelCapabilityView, plan: GenerationPlan) {
+export function generationParameters(
+  task: Pick<JmTaskRecord, 'id' | 'modelParameters'>,
+  model: ModelCapabilityView,
+  plan: GenerationPlan,
+) {
   const normalized = normalizeModelParameters(model.parameters, {
     ...task.modelParameters,
     prompt: plan.prompt,
     durationSec: plan.durationSec,
     ...(Object.hasOwn(model.parameters, 'draft') ? { draft: plan.mode === 'draft' } : {}),
-    omniReferenceTaskType: 'reference',
+    ...(model.parameters.omniReferenceTaskType ? { omniReferenceTaskType: 'reference' } : {}),
   })
   if (!normalized.ok) {
     throw new JmError('JM_MODEL_PARAMETERS_INVALID', normalized.message, 'invalid_jm_input')

@@ -267,3 +267,92 @@ test('OPT-JIMENG 目录保留混合模式和 12 项参考，拒绝非法模式�
   assert.equal(read('jimeng', ['session']), undefined)
   assert.equal(read('seedance'), undefined)
 })
+
+test('OPT-JIMENG 刷新目录按服务环境、租户、命名空间和获批版本隔离', async (t) => {
+  const { ModelGatewayClient } = (await import(
+    new URL('../dist/model-gateway.client.js', import.meta.url).href
+  )) as typeof import('../src/model-gateway.client.ts')
+  const grant = {
+    environment: 'test',
+    tenantId: 'tenant-shared',
+    ownerNamespace: 'ns_alpha',
+    profileKey: 'local',
+    modelId: 'seedance2.0mini',
+    configVersion: 1,
+    accountTerms: true,
+    watermark: true,
+    portraitRights: true,
+    webConfirmation: true,
+  }
+  const original = process.env.OPTISENSUS_JIMENG_APPROVAL
+  t.after(() => {
+    if (original === undefined) delete process.env.OPTISENSUS_JIMENG_APPROVAL
+    else process.env.OPTISENSUS_JIMENG_APPROVAL = original
+  })
+  let modelId = grant.modelId
+  const server = createServer((_req, res) =>
+    res.writeHead(200, { 'content-type': 'application/json' }).end(
+      JSON.stringify({
+        contractVersion: '0.8.0',
+        traceId: 'fixture',
+        profiles: [
+          {
+            profileKey: 'local',
+            purpose: 'media.generate',
+            displayName: '合成',
+            provider: 'jimeng',
+            modelId,
+            configVersion: 1,
+            capabilities: ['media.generate'],
+            parameters: { prompt: { type: 'string' }, durationSec: { type: 'integer', min: 4, max: 15 } },
+            rateLimit: null,
+            available: true,
+            unavailableReason: null,
+            authorization: { state: 'active', authorized: true, expiresAt: null },
+            generation: {
+              kinds: ['video'],
+              aspectRatios: ['9:16'],
+              resolutions: ['720p'],
+              maxCount: 1,
+              referenceRoles: [],
+              maxReferences: 0,
+              workflows: [],
+              modes: ['text2video'],
+            },
+          },
+        ],
+      }),
+    ),
+  )
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  const addr = server.address()
+  assert.ok(addr && typeof addr === 'object')
+  const client = new ModelGatewayClient(
+    { baseUrl: 'http://127.0.0.1:' + addr.port, timeoutMs: 3000 },
+    resolveIdentityConfig(baseBizEnv()).serviceJwt,
+  )
+  const read = (ownerNamespace = 'ns_alpha') =>
+    client.listCapabilities({ actorId: 'tester', ownerNamespace }, { purpose: 'media.generate' }, 'fixture')
+  delete process.env.OPTISENSUS_JIMENG_APPROVAL
+  assert.deepEqual(await read(), [])
+  process.env.OPTISENSUS_JIMENG_APPROVAL = JSON.stringify(grant)
+  assert.equal((await read())[0]?.modelId, grant.modelId)
+  assert.deepEqual(await read('ns_beta'), [])
+  for (const patch of [
+    { environment: 'other' },
+    { configVersion: 2 },
+    { webConfirmation: false },
+    { tenantId: 'other' },
+  ]) {
+    process.env.OPTISENSUS_JIMENG_APPROVAL = JSON.stringify({ ...grant, ...patch })
+    assert.deepEqual(await read(), [])
+  }
+  modelId = 'seedance2.5'
+  process.env.OPTISENSUS_JIMENG_APPROVAL = JSON.stringify({ ...grant, modelId })
+  assert.deepEqual(await read(), [])
+})

@@ -2,123 +2,167 @@ import type { ModelGenerationSubmission } from './mp-005-contract.js'
 import type { ModelCapabilityView } from './mp-005-views.js'
 
 const ratios = new Set(['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'])
-const resolutions = new Set(['480p', '720p', '1080p'])
-const commonParameters = new Set([
-  'prompt',
-  'durationSec',
-  'generateAudio',
-  'watermark',
-  'omniReferenceTaskType',
-])
-
+const common = ['prompt', 'durationSec', 'generateAudio', 'watermark', 'omniReferenceTaskType']
+const rules = {
+  seedance: {
+    duration: [4, 30],
+    prompt: 'required',
+    parameters: [...common, 'draft'],
+    assetUri: true,
+    ratio: 'required',
+    frames: 'first',
+    tasks: ['auto', 'reference', 'edit', 'extend'],
+    extendVideosOnly: false,
+  },
+  happywan: {
+    duration: [2, 45],
+    prompt: 'optional',
+    parameters: common,
+    assetUri: false,
+    ratio: 'adaptive',
+    frames: 'either',
+    tasks: ['auto', 'reference', 'edit', 'extend'],
+    extendVideosOnly: true,
+  },
+  jimeng: {
+    duration: null,
+    prompt: 'except-mixed',
+    parameters: ['prompt', 'durationSec'],
+    assetUri: false,
+    ratio: 'published',
+    frames: 'published',
+    tasks: new Array<string>(),
+    extendVideosOnly: false,
+  },
+}
+type Rule = (typeof rules)[keyof typeof rules]
 type References = ModelGenerationSubmission['references']
-
-function dimensionFailure(
-  profile: ModelCapabilityView,
-  submission: ModelGenerationSubmission,
-  ratio: string | undefined,
-) {
-  const { generation } = profile
-  const { resolution, aspectRatio } = submission
-  if (!generation?.kinds.includes('video') || !resolution || !ratio) return 'combination'
-  if (!generation.resolutions.includes(resolution)) return 'combination'
-  if (aspectRatio !== undefined && !generation.aspectRatios.includes(aspectRatio)) return 'combination'
-  if (!resolutions.has(resolution) || !ratios.has(ratio)) return 'provider'
-  return undefined
+export function isVideoAdapter(provider: string): provider is keyof typeof rules {
+  return Object.hasOwn(rules, provider)
 }
 
-function supportsDuration(duration: unknown, happyWan: boolean) {
-  if (typeof duration !== 'number' || !Number.isSafeInteger(duration)) return false
-  if (duration === -1) return true
-  return happyWan ? duration >= 2 && duration <= 45 : duration >= 4 && duration <= 30
-}
-
-function supportsParameters(
-  parameters: Record<string, unknown>,
-  resolution: ModelGenerationSubmission['resolution'],
-  happyWan: boolean,
-) {
-  if (!happyWan && (typeof parameters.prompt !== 'string' || !parameters.prompt.trim())) return false
-  for (const name of Object.keys(parameters)) {
-    if (!commonParameters.has(name) && (happyWan || name !== 'draft')) return false
-  }
-  if (parameters.draft === true && resolution !== '480p') return false
-  return supportsDuration(parameters.durationSec, happyWan)
-}
-
-function referenceFailure(references: References, happyWan: boolean) {
-  if (references.some((ref) => ref.realPerson && !ref.assetUri)) return 'authorization'
-  for (const ref of references) {
-    if (ref.role === 'mask') return 'provider'
-    if (happyWan && ref.assetUri !== undefined) return 'provider'
-  }
-  return undefined
-}
-
-function supportsFrameTask(
-  frames: References,
-  referenceCount: number,
-  task: unknown,
-  adaptive: boolean,
-  happyWan: boolean,
-) {
-  if (task !== undefined && !(happyWan && task === 'auto')) return false
-  if (!frames.length) return true
+function validDuration(value: unknown, rule: Rule, profile: ModelCapabilityView) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value)) return false
+  if (rule.duration) return value === -1 || (value >= rule.duration[0]! && value <= rule.duration[1]!)
+  const field = profile.parameters.durationSec
   return (
-    frames.length === referenceCount &&
-    adaptive &&
-    (happyWan || frames.some((ref) => ref.role === 'first_frame'))
+    field?.type === 'integer' &&
+    field.min !== undefined &&
+    field.max !== undefined &&
+    value >= field.min &&
+    value <= field.max
   )
 }
 
-function supportsReferenceTask(
-  parameters: Record<string, unknown>,
-  mediaTypes: readonly string[],
-  referenceCount: number,
-  adaptive: boolean,
-  happyWan: boolean,
-) {
-  const { durationSec, omniReferenceTaskType: task } = parameters
-  if (task === undefined || task === 'auto' || task === 'reference') return true
-  // A generic reference can also be a video, e.g. a JM person clip.
-  const videos = mediaTypes.filter((type) => type.startsWith('video/')).length
-  if (!videos || !adaptive) return false
-  if (task === 'edit') return durationSec === -1
-  return task === 'extend' && (!happyWan || videos === referenceCount)
+function modeOf(refs: References) {
+  if (!refs.length) return 'text2video'
+  if (!refs.some((r) => r.role === 'first_frame' || r.role === 'last_frame')) return 'multimodal2video'
+  if (!refs.some((r) => r.role === 'first_frame')) return
+  if (refs.length === 1) return 'image2video'
+  if (refs.length === 2 && refs.some((r) => r.role === 'last_frame')) return 'frames2video'
+  return undefined
 }
 
-function supportsTask(
-  references: References,
-  mediaTypes: readonly string[],
+const formats = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+  'image/avif',
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
+  'audio/mpeg',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/mp4',
+  'audio/aac',
+  'audio/ogg',
+  'audio/flac',
+])
+function publishedScene(
+  profile: ModelCapabilityView,
+  refs: References,
+  media: readonly string[],
+  prompt: unknown,
+) {
+  const mode = modeOf(refs)
+  if (!mode || !profile.generation?.modes?.includes(mode) || media.some((m) => !formats.has(m))) return false
+  if (prompt !== undefined && (typeof prompt !== 'string' || prompt.includes('\0'))) return false
+  if (mode !== 'multimodal2video') return typeof prompt === 'string' && !!prompt.trim()
+  const count = (prefix: string) => media.filter((m) => m.startsWith(prefix)).length
+  return (
+    media.length <= 12 &&
+    count('image/') <= 9 &&
+    count('video/') <= 3 &&
+    count('audio/') <= 3 &&
+    count('audio/') < media.length
+  )
+}
+
+function legacyScene(
+  rule: Rule,
+  refs: References,
+  media: readonly string[],
   parameters: Record<string, unknown>,
   adaptive: boolean,
-  happyWan: boolean,
 ) {
-  const frames = references.filter((ref) => ref.role === 'first_frame' || ref.role === 'last_frame')
-  if (frames.length || !references.length) {
-    return supportsFrameTask(frames, references.length, parameters.omniReferenceTaskType, adaptive, happyWan)
+  const { omniReferenceTaskType: task, durationSec } = parameters
+  const frames = refs.filter((r) => r.role === 'first_frame' || r.role === 'last_frame')
+  if (frames.length || !refs.length) {
+    if (task !== undefined && !(rule.frames === 'either' && task === 'auto')) return false
+    return (
+      !frames.length ||
+      (frames.length === refs.length &&
+        adaptive &&
+        (rule.frames === 'either' || frames.some((r) => r.role === 'first_frame')))
+    )
   }
-  return supportsReferenceTask(parameters, mediaTypes, references.length, adaptive, happyWan)
+  if (task === undefined) return true
+  if (typeof task !== 'string' || !rule.tasks.includes(task)) return false
+  if (task === 'auto' || task === 'reference') return true
+  const videos = media.filter((type) => type.startsWith('video/')).length
+  if (!videos || !adaptive) return false
+  return task === 'edit' ? durationSec === -1 : !rule.extendVideosOnly || videos === refs.length
 }
 
-// MP-005 advertises these adapters' roles and dimensions in generation.
-// A profile can narrow the wire options, but cannot enable new provider modes.
+function dimensions(profile: ModelCapabilityView, submission: ModelGenerationSubmission, rule: Rule) {
+  const { resolution, aspectRatio } = submission
+  const g = profile.generation
+  if (!g?.kinds.includes('video') || !resolution || !g.resolutions.includes(resolution)) return 'combination'
+  if (aspectRatio !== undefined && !g.aspectRatios.includes(aspectRatio)) return 'combination'
+  if (!aspectRatio && rule.ratio === 'required') return 'combination'
+  if (aspectRatio && !ratios.has(aspectRatio)) return 'provider'
+  if (rule.ratio === 'published')
+    return aspectRatio === 'adaptive' || !['720p', '1080p'].includes(resolution) ? 'provider' : undefined
+  return ['480p', '720p', '1080p'].includes(resolution) ? undefined : 'provider'
+}
+
 export function videoSceneFailure(
   profile: ModelCapabilityView,
   submission: ModelGenerationSubmission,
   mediaTypes: readonly string[],
   parameters: Record<string, unknown>,
 ): 'combination' | 'authorization' | 'provider' | undefined {
+  if (!isVideoAdapter(profile.provider)) return 'provider'
+  const rule: Rule = rules[profile.provider]
   const { references, resolution, aspectRatio, count = 1 } = submission
-  const happyWan = profile.provider === 'happywan'
-  const ratio = aspectRatio ?? (happyWan ? 'adaptive' : undefined)
+  // No current video adapter accepts a workflow or mask.
   if (submission.workflow !== undefined) return 'combination'
-  const dimensions = dimensionFailure(profile, submission, ratio)
-  if (dimensions) return dimensions
-  const invalidReference = referenceFailure(references, happyWan)
-  if (invalidReference) return invalidReference
-  if (count !== 1) return 'provider'
-  if (!supportsParameters(parameters, resolution, happyWan)) return 'provider'
-  if (!supportsTask(references, mediaTypes, parameters, ratio === 'adaptive', happyWan)) return 'combination'
-  return undefined
+  const invalid = dimensions(profile, submission, rule)
+  if (invalid) return invalid
+  if (references.some((r) => r.realPerson && !r.assetUri)) return 'authorization'
+  if (references.some((r) => r.role === 'mask' || (!rule.assetUri && r.assetUri !== undefined)))
+    return 'provider'
+  if (count !== 1 || Object.keys(parameters).some((key) => !rule.parameters.includes(key))) return 'provider'
+  if (parameters.draft === true && resolution !== '480p') return 'provider'
+  if (!validDuration(parameters.durationSec, rule, profile)) return 'provider'
+  if (rule.prompt === 'required' && (typeof parameters.prompt !== 'string' || !parameters.prompt.trim()))
+    return 'provider'
+  const valid =
+    rule.prompt === 'except-mixed'
+      ? publishedScene(profile, references, mediaTypes, parameters.prompt)
+      : legacyScene(rule, references, mediaTypes, parameters, (aspectRatio ?? rule.ratio) === 'adaptive')
+  return valid ? undefined : 'combination'
 }

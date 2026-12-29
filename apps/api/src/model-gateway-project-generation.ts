@@ -1,3 +1,4 @@
+import { isVideoAdapter } from './mp-005-video-preflight.ts'
 import { accessFail, AccessError } from './access-policy.js'
 import type { AssetStore } from './asset-store.js'
 import { modelKeyOf } from './budgeted-call-reconcile.js'
@@ -53,7 +54,7 @@ function generationResolvers(
   })
   const preflightNewVideo = async () => {
     const profile = await loadProfile()
-    if (profile.provider !== 'seedance' && profile.provider !== 'happywan') return
+    if (!isVideoAdapter(profile.provider)) return
     const mediaTypes = (await generationInput()).generation.references.map(
       (reference) => reference.sample.mediaType,
     )

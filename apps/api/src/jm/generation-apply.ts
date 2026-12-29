@@ -74,8 +74,9 @@ async function applyPending(ctx: ApplyContext, status: 'pending' | 'running'): P
     ...ctx.base,
     status,
     budgetIntent: null,
-    errorCode: null,
-    errorMessage: null,
+    errorCode: ctx.invocation.error?.code === 'JIMENG_NEED_LOGIN' ? 'JIMENG_NEED_LOGIN' : null,
+    errorMessage:
+      ctx.invocation.error?.code === 'JIMENG_NEED_LOGIN' ? '等待本机重新登录，请仅查询原单' : null,
     completedAt: null,
   }
   return saveRecord(ctx, updated)
@@ -304,7 +305,10 @@ async function applyUnknownResult(ctx: ApplyContext): Promise<ApplyResult> {
     ...ctx.base,
     status: 'uncertain',
     errorCode: code,
-    errorMessage: `供应商结果待核对：${code}`,
+    errorMessage:
+      ctx.invocation.provider === 'jimeng'
+        ? '即梦结果不明，需人工确认，请勿重提或换模'
+        : `供应商结果待核对：${code}`,
     completedAt: ctx.nowIso,
   }
   const updated: JmGenerationRecord = {

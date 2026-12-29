@@ -373,3 +373,85 @@ test('IC-008 原单重放跳过新单预检，不因当前档案收窄而拒绝�
     simulator.publish(fx.ns, 'seedance-video', { generation: SEEDANCE_VIDEO_GENERATION })
   }
 })
+
+test('OPT-JIMENG 只接受已发布模式与参数，纯文本、首帧和混合引用分别校验', async () => {
+  const { preflightGeneration } = (await import(
+    new URL('../dist/mp-005-generation-preflight.js', import.meta.url).href
+  )) as typeof import('../src/mp-005-generation-preflight.ts')
+  const profile = {
+    provider: 'jimeng',
+    purpose: 'media.generate',
+    profileKey: 'local',
+    displayName: '本机',
+    modelId: 'seedance2.0mini',
+    configVersion: 1,
+    available: true,
+    authorization: { state: 'active' as const, authorized: true, expiresAt: null },
+    unavailableReason: null,
+    rateLimit: null,
+    capabilities: ['media.generate'],
+    parameters: {
+      prompt: { type: 'string' as const, required: false },
+      durationSec: { type: 'integer' as const, min: 6, max: 8, required: true },
+    },
+    generation: {
+      kinds: ['video' as const],
+      resolutions: ['720p'],
+      aspectRatios: ['9:16'],
+      workflows: [],
+      referenceRoles: ['reference' as const, 'first_frame' as const],
+      maxCount: 1,
+      maxReferences: 12,
+      modes: ['image2video', 'multimodal2video'],
+    },
+  }
+  const ref = { role: 'reference' as const, assetId: 'image', versionId: 'version' }
+  const body = {
+    purpose: profile.purpose,
+    profileKey: 'local',
+    idempotencyKey: 'test',
+    kind: 'video' as const,
+    resolution: '720p',
+    aspectRatio: '9:16',
+    parameters: { durationSec: 7 },
+    references: [ref],
+  }
+  const check = (
+    patch: Partial<import('../src/mp-005-contract.ts').ModelGenerationSubmission>,
+    types = ['image/png'],
+  ) => preflightGeneration(profile, { ...body, ...patch }, types).ok
+  assert.ok(check({}))
+  assert.equal(check({ references: [] }, []), false)
+  assert.equal(check({ references: [{ ...ref, role: 'first_frame' }] }), false)
+  assert.ok(
+    check({ references: [{ ...ref, role: 'first_frame' }], parameters: { durationSec: 6, prompt: '合成' } }),
+  )
+  assert.ok(
+    check({ references: Array<typeof ref>(12).fill(ref) }, [
+      ...Array<string>(9).fill('image/png'),
+      ...Array<string>(3).fill('video/mp4'),
+    ]),
+  )
+  assert.equal(
+    check({ references: Array<typeof ref>(10).fill(ref) }, Array<string>(10).fill('image/png')),
+    false,
+  )
+  assert.equal(check({}, ['audio/wav']), false)
+  for (const patch of [
+    { resolution: '4k' },
+    { aspectRatio: 'adaptive' },
+    { count: 2 },
+    { references: [{ ...ref, realPerson: true }] },
+    { workflow: { key: 'bad', version: '1' } },
+  ])
+    assert.equal(check(patch), false)
+  for (const extra of [
+    { durationSec: 5 },
+    { draft: true },
+    { session: 's' },
+    { omniReferenceTaskType: 'edit' },
+    { omniReferenceTaskType: 'extend' },
+    { mode: 'multiframe2video' },
+  ])
+    assert.equal(check({ parameters: { durationSec: 7, ...extra } }), false)
+})
