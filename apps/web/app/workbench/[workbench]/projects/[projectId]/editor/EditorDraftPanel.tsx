@@ -18,7 +18,12 @@ function revealDraft(node: HTMLDivElement | null) {
 function DraftHeading({ state, canWrite }: { state: EditorWorkspaceState; canWrite: boolean }) {
   const latest = state.editor?.currentRevision
   const viewed = state.viewDetail?.revision
-  if (!canWrite) return <span className={styles.hint}>只读查看修订 {viewed}</span>
+  if (!canWrite)
+    return (
+      <span className={styles.hint} data-testid="editor-draft-readonly">
+        只读查看修订 {viewed}
+      </span>
+    )
   if (state.copyRevision !== undefined)
     return (
       <div className={styles.actions} ref={revealDraft} key="copy" role="status">
@@ -152,11 +157,7 @@ export function EditorDraftPanel({
           <DraftActions state={state} latestRevision={latestRevision} />
           <DraftEditors state={state} assets={assets} fps={fps} frameCount={frameCount} />
         </>
-      ) : (
-        <p className={styles.note} data-testid="editor-draft-readonly">
-          只读权限：不能添加替换片段、编辑字幕或另存修订。
-        </p>
-      )}
+      ) : null}
       <EditorPauseTrimPanel pause={state.pauseTrim} canWrite={canWrite} busy={state.busy} />
     </section>
   )

@@ -235,10 +235,12 @@ export function EditorPreviewPanel({
   const grants = useEditorGrants(assetsBase, detail)
   return (
     <div className={room.cutroom}>
-      <div className={room.desk}>
+      <div className={room.desk} data-review={!canWrite && !preview.ready}>
         <TimelineAssets base={assetsBase} tools={tools} detail={detail} preview={preview} />
         <section className={room.monitor} data-testid="editor-preview-panel">
-          <EditorPreviewStage detail={detail} preview={preview} grants={grants} />
+          {(canWrite || preview.ready) && (
+            <EditorPreviewStage detail={detail} preview={preview} grants={grants} />
+          )}
           <div className={room.strip}>
             <PreviewHeader
               detail={detail}
@@ -246,17 +248,7 @@ export function EditorPreviewPanel({
               busy={busy}
               onViewLatest={onViewLatest}
             />
-            <div className={room.proxy} data-testid="editor-preview-status" data-state={preview.status}>
-              <button
-                type="button"
-                className="os-button os-button--ghost"
-                disabled={!canWrite || preview.busy}
-                data-testid="editor-preview-ensure"
-                onClick={preview.ensure}
-              >
-                {preview.busy ? '生成中…' : preview.ready ? '刷新预览' : '生成预览'}
-              </button>
-            </div>
+            <PreviewAction preview={preview} canWrite={canWrite} />
           </div>
           <PreviewNotices preview={preview} grants={grants} canWrite={canWrite} />
         </section>
@@ -264,6 +256,32 @@ export function EditorPreviewPanel({
       </div>
       <EditorTimeline key={detail.revision} detail={detail} preview={preview} tools={tools} />
       <PreviewWarnings warnings={preview.warnings} />
+    </div>
+  )
+}
+
+function PreviewAction({
+  preview,
+  canWrite,
+}: {
+  preview: ReturnType<typeof useEditorPreview>
+  canWrite: boolean
+}) {
+  return (
+    <div className={room.proxy} data-testid="editor-preview-status" data-state={preview.status}>
+      {canWrite ? (
+        <button
+          type="button"
+          className="os-button os-button--ghost"
+          disabled={preview.busy}
+          data-testid="editor-preview-ensure"
+          onClick={preview.ensure}
+        >
+          {preview.busy ? '生成中…' : preview.ready ? '刷新预览' : '生成预览'}
+        </button>
+      ) : (
+        <a href="#export">查看导出记录</a>
+      )}
     </div>
   )
 }
@@ -291,7 +309,7 @@ function PreviewNotices({
       ) : null}
       {!canWrite ? (
         <p className={styles.note} data-testid="editor-preview-readonly">
-          只读权限：可查看历史修订摘要与片段计划；生成预览代理需要可写成员。
+          可下载已就绪的成片，或在下方核对片段时间。
         </p>
       ) : null}
     </>

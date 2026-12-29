@@ -72,7 +72,7 @@ function WorkspaceMessages({
       ) : null}
       {!canWrite && state.editor?.initialized ? (
         <p className={styles.readonlyNote} data-testid="editor-readonly-note">
-          当前账号为只读成员：可查看历史修订、摘要与片段计划，不能初始化或另存修订。
+          只读 · 可查看修订、片段计划和交接记录。
         </p>
       ) : null}
     </>
@@ -195,9 +195,13 @@ function EditorContent({
   if (!editor.initialized) {
     if (!canWrite) {
       return (
-        <p className={styles.note} data-testid="editor-readonly-uninitialized">
-          当前账号为只读成员，暂无已初始化的时间线。
-        </p>
+        <section className={room.empty} data-testid="editor-readonly-uninitialized">
+          <h2>尚无可查看的修订</h2>
+          <p>当前为只读。可浏览项目素材或查看下方的交接记录。</p>
+          <a className="os-button" href={cyProjectLink(workspaceId, projectId, 'library') + '#library-items'}>
+            查看素材库
+          </a>
+        </section>
       )
     }
     return (
@@ -279,7 +283,7 @@ function ProjectEditor({ workspaceId, projectId, projectName, canWrite }: Worksp
   const assetOptions = useMemo(() => editorAssetOptions(state.assets), [state.assets])
   return (
     <div className={room.workspace} data-testid="editor-workspace" data-can-write={String(canWrite)}>
-      <EditorActions state={state} workspaceId={workspaceId} projectId={projectId} />
+      <EditorActions canWrite={canWrite} state={state} workspaceId={workspaceId} projectId={projectId} />
       <WorkspaceMessages state={state} canWrite={canWrite} />
       {state.loading && !state.editor ? (
         <p className={styles.note} data-testid="editor-loading">
@@ -307,10 +311,11 @@ function ProjectEditor({ workspaceId, projectId, projectName, canWrite }: Worksp
 }
 
 function EditorActions({
+  canWrite,
   state,
   workspaceId,
   projectId,
-}: Pick<ReadyProps, 'state' | 'workspaceId' | 'projectId'>) {
+}: Pick<ReadyProps, 'state' | 'workspaceId' | 'projectId' | 'canWrite'>) {
   if (!state.editor) return null
   return (
     <nav className={room.actions} aria-label="工程交付" id="cut" tabIndex={-1}>
@@ -325,22 +330,51 @@ function EditorActions({
           <a
             target="_blank"
             rel="noopener"
-            aria-label="素材库选镜"
-            href={cyProjectLink(workspaceId, projectId, 'library') + '#auto-select'}
+            aria-label={canWrite ? '素材库选镜' : '浏览素材库'}
+            href={
+              cyProjectLink(workspaceId, projectId, 'library') +
+              (canWrite ? '#auto-select' : '#library-items')
+            }
           >
-            <span>素材库</span>选镜
+            {canWrite ? (
+              <>
+                <span>素材库</span>选镜
+              </>
+            ) : (
+              '素材库'
+            )}
           </a>
           <a href="#project-sound" aria-label="音效与配乐">
             音效<span>与配乐</span>
           </a>
         </>
       )}
-      <a href="#handoff" aria-label="工程交接">
-        <span>工程</span>交接
-      </a>
-      <a href="#export" aria-label="成片与工程导出">
-        <span>成片与工程</span>导出
-      </a>
+      <DeliveryLinks canWrite={canWrite} />
     </nav>
+  )
+}
+
+function DeliveryLinks({ canWrite }: { canWrite: boolean }) {
+  return (
+    <>
+      <a href="#handoff" aria-label={canWrite ? '工程交接' : '交接记录'}>
+        {canWrite ? (
+          <>
+            <span>工程</span>交接
+          </>
+        ) : (
+          '交接记录'
+        )}
+      </a>
+      <a href="#export" aria-label={canWrite ? '成片与工程导出' : '导出记录'}>
+        {canWrite ? (
+          <>
+            <span>成片与工程</span>导出
+          </>
+        ) : (
+          '导出记录'
+        )}
+      </a>
+    </>
   )
 }

@@ -1,5 +1,7 @@
 'use client'
 
+import { useParams, useSearchParams } from 'next/navigation.js'
+import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
 import { FormMessage } from '@optisensus/ui'
 import { usePreviewAssets } from './use-preview-assets.ts'
 import styles from './preview.module.css'
@@ -9,6 +11,53 @@ import { PreviewPlayer } from './PreviewPlayerPanel.tsx'
 import { usePreviewWorkspace } from './use-preview-workspace.ts'
 
 type WorkspaceState = ReturnType<typeof usePreviewWorkspace>
+
+function LibraryLink({ canWrite }: { canWrite: boolean }) {
+  const { projectId, workbench } = useParams<{ projectId: string; workbench: string }>()
+  const workspace = useSearchParams().get('workspaceId')
+  const library = workspace && workbench === 'cy' && cyProjectLink(workspace, projectId, 'library')
+  if (!library) return null
+  return (
+    <a href={library + (canWrite ? '#import-media' : '#library-items')}>
+      {canWrite ? '前往素材库' : '查看素材库'}
+    </a>
+  )
+}
+
+function PreviewNotice({
+  canWrite,
+  versionId,
+  state,
+}: {
+  canWrite: boolean
+  versionId: string
+  state: WorkspaceState
+}) {
+  if (state.error)
+    return (
+      <p className={styles.note} data-testid="preview-empty">
+        重试生成，或选择其他素材。
+      </p>
+    )
+  if (state.busy)
+    return (
+      <p className={styles.note} role="status">
+        正在准备代理…
+      </p>
+    )
+  if (versionId && canWrite)
+    return (
+      <p className={styles.note} data-testid="preview-empty">
+        代理按 1280 × 720 画框等比缩放，最高 30 fps。
+      </p>
+    )
+  return (
+    <div className={styles.empty} data-testid="preview-empty">
+      <p>{versionId ? '此页为只读，可核对原片和版本。' : '项目中暂无可预览的视频。'}</p>
+      <LibraryLink canWrite={canWrite} />
+    </div>
+  )
+}
 
 function PreviewSession({
   base,
@@ -39,16 +88,13 @@ function PreviewSession({
         {state.preview ? (
           <PreviewPlayer preview={state.preview} />
         ) : (
-          <p className={styles.note} data-testid="preview-empty">
-            {state.error
-              ? '可重新生成代理，或选择其他素材。'
-              : versionId
-                ? '代理按 1280 × 720 画框等比缩放，最高 30 fps。'
-                : '请先在素材库上传视频，再选择原片。'}
-          </p>
+          <PreviewNotice state={state} canWrite={canWrite} versionId={versionId} />
         )}
+        <p className={styles.guarantee} data-testid="preview-export-guarantee">
+          正式导出只读取原版本，代理仅用于浏览器预览。
+        </p>
       </div>
-      {versionId && <PreviewSidePanels state={state} canWrite={canWrite} />}
+      {versionId && (canWrite || state.preview) && <PreviewSidePanels state={state} canWrite={canWrite} />}
     </>
   )
 }

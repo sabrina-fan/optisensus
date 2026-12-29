@@ -1,3 +1,4 @@
+import { checkEmptyViewer } from './support/ui-ux-cy-viewer.mts'
 import { checkInterrupt } from './support/ui-005-evidence.mts'
 import { startDeliveryWebServices } from './support/editor-delivery-web-services.mts'
 import {
@@ -311,6 +312,7 @@ async function changeDuringRequest(page: Page, s: EditorWebServices) {
   await select.selectOption(s.sourceAssetId)
 }
 async function checkViewer(page: Page, s: EditorWebServices, editor: string) {
+  const blank = await createProject(s.apiBase, s.cookie, s.workspaceId, 'cy', '审阅空工程')
   const viewer = await createSessionAccount(s.apiBase, 'cy-editor-viewer@example.test', '剪辑审阅者')
   const invitation = await inviteMember(s.apiBase, s.cookie, s.workspaceId, viewer.email, 'viewer')
   await acceptInvitation(s.apiBase, viewer.cookie, invitation)
@@ -328,10 +330,17 @@ async function checkViewer(page: Page, s: EditorWebServices, editor: string) {
   await expect(page.getByRole('region', { name: '工程素材' })).toHaveCount(0)
   for (const id of ['editor-save', 'editor-handoff-submit', 'editor-export-create'])
     await expect(page.getByTestId(id)).toHaveCount(0)
+  await capture(page, 'viewer-editor')
+  await expect.soft(page.getByTestId('editor-pause-toggle')).toHaveCount(0)
+  await expect(page.getByTestId('editor-pause-status')).toBeVisible()
+  await expect.soft(page.getByTestId('editor-preview-placeholder')).toHaveCount(0)
+  await expect.soft(page.getByTestId('editor-preview-ensure')).toHaveCount(0)
   await page.goto(editor.replace('/editor?', '/preview?'))
   await expect(page.getByTestId('preview-permission')).toHaveAttribute('data-can-write', 'false')
   await expect(page.getByTestId('preview-asset-select')).toBeEnabled()
   for (const id of ['preview-ensure', 'preview-cleanup']) await expect(page.getByTestId(id)).toHaveCount(0)
+  await capture(page, 'viewer-preview')
+  await checkEmptyViewer(page, editor.replace(s.projectId, blank.id), capture)
 }
 
 test('CY 窄屏图书交接复用同一修订，桌面可回访并拖放素材', async ({ page }) => {

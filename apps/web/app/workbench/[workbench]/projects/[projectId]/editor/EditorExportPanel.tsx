@@ -192,7 +192,7 @@ function ExportHistory({ state, canWrite }: { state: EditorDeliveryState; canWri
       ) : null}
       {state.exports.length === 0 && !state.exportLoadError ? (
         <p className={styles.emptyNote} data-testid="editor-export-empty">
-          暂无导出记录；导出后会在此保留修订、MP4、SRT 与工程 ZIP 的下载与重试入口。
+          {canWrite ? '暂无导出记录。导出后可在此下载文件或重试失败项。' : '暂无导出记录。'}
         </p>
       ) : null}
       <ul className={styles.rows} data-testid="editor-export-history">
@@ -313,7 +313,7 @@ export function EditorExportPanel({
         </div>
       ) : (
         <p className={styles.readonlyNote} data-testid="editor-export-readonly">
-          只读权限：不能发起导出或重试，仍可查看导出历史并下载已就绪文件。
+          可下载已就绪的文件。
         </p>
       )}
       <ExportMessages state={state} />
