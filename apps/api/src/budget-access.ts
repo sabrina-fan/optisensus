@@ -1,8 +1,7 @@
+import { summaryPage } from './usage-summary-page.js'
 import type { BusinessTransaction } from '@optisensus/database'
 import type { VideoOwner, VideoOrder, VideoPrice } from './video-order-types.js'
 import { accessFail } from './access-policy.js'
-import { FEE_UNIT } from './budget-cny.js'
-import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { BudgetWorkspace } from './budget-policy.js'
 import type { BusinessModels } from '@optisensus/database'
@@ -11,6 +10,7 @@ import { TaskError } from './task-policy.js'
 import {
   LedgerAbort,
   toAccount,
+  toLedgerEntry,
   toPricingRule,
   toPricingRuleTerm,
   toReservation,
@@ -18,6 +18,25 @@ import {
   type BudgetReservationRecord,
   type PricingRuleRecord,
 } from './budget-records.js'
+import {
+  accountKey,
+  canReserve,
+  hasReceipt,
+  isAttemptList,
+  MAX_AMOUNT,
+  payableCoverage,
+  type AccountChange,
+} from './budget-account-policy.js'
+import { SUMMARY_ACCOUNT_ORDER, summaryAccountFilter, summaryWhere } from './usage-store-policy.js'
+import type { BudgetSummary, BudgetSummaryFilter } from './usage-store-types.js'
+import {
+  budgetReviewClosePlan,
+  budgetReviewOpenPlan,
+  type BudgetReviewTarget,
+} from './budget-review-state.js'
+import { videoRefundEntry, videoReviewEntry, videoSettlementEntry } from './budget-video-policy.js'
+
+export { canReserve, type AccountChange }
 
 export async function hasRuleAccounts(
   client: BusinessModels,
@@ -34,11 +53,6 @@ export async function hasRuleAccounts(
   return rule.terms.every((term) =>
     rows.some((row) => row.unit === term.unit && (row.feeCurrency ?? null) === (term.feeCurrency ?? null)),
   )
-}
-
-export interface AccountChange<T> {
-  readonly data: Record<string, unknown>
-  readonly result: T
 }
 
 export async function casAccount<T>(
@@ -104,28 +118,6 @@ export async function listReservations(
   return rows.map(toReservation)
 }
 
-export function canReserve(account: BudgetAccountRecord, estimate: number): boolean {
-  // 先抵扣冲正，避免安全整数相加后丢失最低位。
-  return (
-    estimate <=
-    account.limitAmount - account.reservedAmount - (account.settledAmount - account.reversedAmount)
-  )
-}
-
-const maxAmount = BigInt(Number.MAX_SAFE_INTEGER)
-
-function accountKey({
-  workspaceId,
-  ownerNamespace,
-  workbench,
-  userId,
-  model,
-  unit,
-  feeCurrency,
-}: BudgetAccountRecord | BudgetReservationRecord) {
-  return { workspaceId, ownerNamespace, workbench, userId, model, unit, feeCurrency: feeCurrency ?? null }
-}
-
 // 等锁后 PostgreSQL 会重验余额边界。只在其他事务改变额度或实耗导致边界失效时重新取数。
 export async function incrementReserved(
   client: BusinessModels,
@@ -141,7 +133,7 @@ export async function incrementReserved(
     const result = await client.budgetAccount.updateMany({
       where: {
         ...key,
-        limitAmount: { gte: BigInt(account.limitAmount), lte: maxAmount },
+        limitAmount: { gte: BigInt(account.limitAmount), lte: MAX_AMOUNT },
         settledAmount: { lte: BigInt(account.settledAmount) },
         reversedAmount: { gte: BigInt(account.reversedAmount) },
         reservedAmount: { lte: BigInt(available - estimate) },
@@ -175,9 +167,9 @@ export async function consumeReserved(
     const changed = await client.budgetAccount.updateMany({
       where: {
         ...key,
-        limitAmount: { lte: maxAmount },
+        limitAmount: { lte: MAX_AMOUNT },
         reservedAmount: { gte: BigInt(estimate) },
-        settledAmount: { lte: maxAmount - BigInt(debit) },
+        settledAmount: { lte: MAX_AMOUNT - BigInt(debit) },
       },
       data: { ...delta, version: { increment: 1 }, updatedAt: now },
     })
@@ -187,7 +179,7 @@ export async function consumeReserved(
     if (
       !isDeepStrictEqual(accountKey(account), accountKey(reservation)) ||
       account.reservedAmount < estimate ||
-      BigInt(account.settledAmount) + BigInt(debit) > maxAmount
+      BigInt(account.settledAmount) + BigInt(debit) > MAX_AMOUNT
     ) {
       if (charge !== undefined) throw new LedgerAbort('account_inconsistent')
       throw new TaskError('BUDGET_ACCOUNT_INCONSISTENT', '预算账户状态不一致')
@@ -219,21 +211,13 @@ export async function requirePayableRule(
   ])
   const terms = termRows.map(toPricingRuleTerm)
   const accounts = accountRows.map(toAccount)
-  let insufficient = false
-  for (const rule of rules) {
-    const prices = terms.filter((t) => t.ruleId === rule.id)
-    if (!prices.length) continue
-    const matches = prices.map((term) => ({
-      term,
-      account: accounts.find(
-        (a) => a.model === rule.model && a.unit === term.unit && a.feeCurrency === term.feeCurrency,
-      ),
-    }))
-    if (matches.some(({ account }) => !account)) continue
-    if (matches.every(({ term, account }) => account && canReserve(account, term.estimateAmount))) return
-    insufficient = true
-  }
-  if (insufficient) throw new TaskError('BUDGET_EXCEEDED', '用户预算不足，暂停提交')
+  const coverage = payableCoverage(
+    rules.map((rule) => ({ id: String(rule.id), model: String(rule.model) })),
+    terms,
+    accounts,
+  )
+  if (coverage === 'ok') return
+  if (coverage === 'insufficient') throw new TaskError('BUDGET_EXCEEDED', '用户预算不足，暂停提交')
   throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
 }
 
@@ -268,20 +252,6 @@ export async function unboundAttempts(client: BusinessModels, rows: readonly Bud
     select: { id: true },
   })
   return review ? undefined : pending
-}
-
-function hasReceipt(row: BudgetReservationRecord) {
-  return (
-    row.status !== 'reserved' ||
-    row.metadata?.modelInvocationId ||
-    row.metadata?.speechOrder ||
-    row.executionId !== null ||
-    row.usageId !== null
-  )
-}
-
-function isAttemptList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((id) => typeof id === 'string')
 }
 
 export async function videoOpening(tx: BusinessTransaction, { scope, userId }: VideoOwner) {
@@ -320,25 +290,9 @@ export async function videoByInvocation(tx: BusinessTransaction, namespace: stri
 }
 
 export async function writeVideoOrder(tx: BusinessTransaction, order: VideoOrder, create = false) {
-  const { taskId, accountId, userId, model, reservationId, scope } = order
+  const { taskId, accountId } = order
   const id = 'video:' + taskId
-  if (create)
-    await tx.ledgerEntry.create({
-      data: {
-        ...scope,
-        id,
-        taskId,
-        accountId,
-        userId,
-        model,
-        reservationId,
-        unit: 'provider_fee_micros',
-        feeCurrency: 'CNY',
-        kind: 'review',
-        reason: 'video_order',
-        idempotencyKey: id,
-      },
-    })
+  if (create) await tx.ledgerEntry.create({ data: videoReviewEntry(order) })
   const [row] = await tx.$queryRaw<
     { column1: boolean | null }[]
   >`VALUES (business.save_video(${id},${taskId},${accountId},${JSON.stringify(order)}::jsonb))`
@@ -352,39 +306,105 @@ export async function recordVideoDeltas(
   refund: number,
   now: Date,
 ) {
-  const { reservationId, scope, userId, model, accountId, taskId, gross, refunded, estimate } = order
-  if (gross === null) throw new TaskError('BUDGET_CONFLICT', '缺少视频实扣')
-  const base = {
-    ...scope,
-    userId,
-    model,
-    accountId,
-    taskId,
-    reservationId,
-    unit: FEE_UNIT,
-    feeCurrency: 'CNY',
-    reason: 'project_confirmed_video',
-    createdAt: now,
+  const settle = videoSettlementEntry(order, now)
+  if (order.gross !== null && settle !== null && first) await tx.ledgerEntry.create({ data: settle })
+  if (order.gross === null) throw new TaskError('BUDGET_CONFLICT', '缺少视频实扣')
+  const reversal = videoRefundEntry(order, refund, now)
+  if (reversal !== null) await tx.ledgerEntry.create({ data: reversal })
+}
+
+// Open or refresh the task-level review case while keeping runtime reservation status unchanged.
+export async function openOrRefreshReviewCase(
+  client: BusinessModels,
+  rows: readonly BudgetReservationRecord[],
+  reason: string,
+  now: Date,
+  evidenceChanged = false,
+): Promise<boolean> {
+  const plan = budgetReviewOpenPlan(rows, reason, now, evidenceChanged)
+  if (plan === null) return false
+  const changedActive = await client.budgetReservation.updateMany({
+    where: {
+      id: { in: [...plan.activeIds] },
+      status: 'reserved',
+      reviewVersion: plan.previousVersion,
+    },
+    data: { ...plan.fields, version: { increment: 1 } },
+  })
+  if (changedActive.count !== plan.activeIds.length) {
+    throw new TaskError('BUDGET_CONFLICT', '预算待核项并发更新冲突')
   }
-  if (first)
-    await tx.ledgerEntry.create({
-      data: {
-        ...base,
-        id: 'bldg_' + randomUUID(),
-        kind: 'settle',
-        reservedDelta: -BigInt(estimate ?? 0),
-        settledDelta: BigInt(gross),
-        idempotencyKey: 'video:charge:' + taskId,
-      },
+  if (plan.inactiveIds.length > 0) {
+    const changedInactive = await client.budgetReservation.updateMany({
+      where: { id: { in: [...plan.inactiveIds] }, reviewVersion: plan.previousVersion },
+      data: plan.fields,
     })
-  if (refund)
-    await tx.ledgerEntry.create({
-      data: {
-        ...base,
-        id: 'bldg_' + randomUUID(),
-        kind: 'reversal',
-        reversedDelta: BigInt(refund),
-        idempotencyKey: 'video:refund:' + taskId + ':' + refunded,
-      },
+    if (changedInactive.count !== plan.inactiveIds.length) {
+      throw new TaskError('BUDGET_CONFLICT', '预算待核项并发更新冲突')
+    }
+  }
+  return true
+}
+
+// Close a case only after every reservation in the task reached the terminal shape.
+export async function closeReviewCase(
+  client: BusinessModels,
+  taskId: string,
+  target: BudgetReviewTarget,
+  now: Date,
+  options: { readonly forceVersion?: boolean } = {},
+): Promise<boolean> {
+  const rows = (
+    await client.budgetReservation.findMany({
+      where: { taskId },
+      orderBy: [{ unit: 'asc' }, { accountId: 'asc' }],
     })
+  ).map(toReservation)
+  const plan = budgetReviewClosePlan(rows, target, now, options.forceVersion === true)
+  if (plan === null) return false
+  const changed = await client.budgetReservation.updateMany({
+    where: { taskId, reviewId: plan.reviewId, reviewVersion: plan.previousVersion },
+    data: plan.data,
+  })
+  if (changed.count !== rows.length) {
+    throw new TaskError('BUDGET_CONFLICT', '预算待核项并发更新冲突')
+  }
+  return true
+}
+
+export async function budgetSummary(
+  client: BusinessModels,
+  filter: BudgetSummaryFilter,
+): Promise<BudgetSummary> {
+  if (filter.page)
+    return summaryPage(
+      {
+        accounts: (args) => client.budgetAccount.findMany(args),
+        reservations: (args) => client.budgetReservation.findMany(args),
+        entries: (args) => client.ledgerEntry.findMany(args),
+        countReservations: (where) => client.budgetReservation.count({ where }),
+        countEntries: (where) => client.ledgerEntry.count({ where }),
+      },
+      filter,
+      filter.page,
+    )
+  const where = summaryWhere(filter)
+  const orderBy = [{ createdAt: 'asc' }, { id: 'asc' }]
+  const [reservations, ledger] = await Promise.all([
+    client.budgetReservation.findMany({ where, orderBy }),
+    client.ledgerEntry.findMany({ where, orderBy }),
+  ])
+  const linked = filter.taskId !== undefined || filter.projectId !== undefined
+  const accounts = await client.budgetAccount.findMany({
+    where: {
+      ...summaryAccountFilter(filter),
+      ...(linked && { id: { in: [...new Set(reservations.map((row) => String(row.accountId)))] } }),
+    },
+    orderBy: SUMMARY_ACCOUNT_ORDER,
+  })
+  return {
+    accounts: accounts.map(toAccount),
+    reservations: reservations.map(toReservation),
+    ledgerEntries: ledger.map(toLedgerEntry),
+  }
 }

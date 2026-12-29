@@ -76,6 +76,15 @@ async function appendSettlementEvent(
   if (result.kind === 'skipped') return
   const reference = { executionId: task.executionId, usageId: task.usageId }
   if (result.kind === 'review') {
+    await tx.markBudgetReview({
+      taskId: task.id,
+      scope: runtime.scope,
+      reason: result.reason,
+      ...reference,
+      now,
+    })
+    const active = await tx.listReservations(task.id)
+    if (!active.some((entry) => entry.status === 'reserved')) return
     const type = 'task.budget_review_required'
     const events = await tx.listEvents(runtime.scope, task.id, 0)
     if (events.some((event) => eventMatches(event, type, result.reason))) return
@@ -154,7 +163,13 @@ async function commitSettlement(
     if (events.some((event) => eventMatches(event, 'task.budget_settled'))) return
     if (
       decision.kind === 'review' &&
-      events.some((event) => eventMatches(event, 'task.budget_review_required', decision.reason))
+      events.some((event) => eventMatches(event, 'task.budget_review_required', decision.reason)) &&
+      (await tx.listReservations(task.id)).every(
+        (row) =>
+          row.reviewReason === decision.reason &&
+          row.executionId === fresh.executionId &&
+          row.usageId === fresh.usageId,
+      )
     ) {
       return
     }

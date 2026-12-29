@@ -9,7 +9,7 @@ import { listCreationStyles } from './books/creation-styles.ts'
 import { canWriteRole } from './access-policy.ts'
 import { BookError } from './books/errors.ts'
 import type { CreationPlan, CreationStyle } from './books/creation-types.ts'
-import type { BookLayoutName } from './books/creation-layouts.ts'
+import { creationLayoutCss, type BookLayoutName } from './books/creation-layouts.ts'
 import { authorizationActive, entryStyleBindable } from './gallery/domain.ts'
 import { snapshotForVersion } from './gallery/presentations.ts'
 import type { StyleSnapshot, StyleTemplateSnapshot } from './gallery/types.ts'
@@ -40,11 +40,29 @@ function localId(key: string) {
   return 'CY-' + createHash('sha256').update(key).digest('hex').slice(0, 24)
 }
 
-function adaptation(style: StyleSnapshot, id: string): CreationStyle {
+// 仅补随包未命中的公开名称。旧批次冻结的留白版仍按原规则核验。
+const supplemental: typeof families = [
+  [/(?:深蓝|暗蓝)夜|夜幕深蓝/u, '电影胶片', 1],
+  [/矢量(?:科普|讲解)/u, '问答气泡', 2],
+]
+
+function matchLayout(style: StyleSnapshot, supplement: boolean) {
+  for (const basis of ['name', 'family', 'note'] as const) {
+    const match = families.find(([pattern]) => pattern.test(style[basis]))
+    if (match) return { basis, match }
+  }
+  const match = supplement && supplemental.find(([pattern]) => pattern.test(style.name))
+  return { basis: match ? ('name' as const) : ('fallback' as const), match: match || undefined }
+}
+
+function adaptation(
+  style: StyleSnapshot,
+  id: string,
+  referenceAllowed?: boolean,
+  legacy = false,
+): CreationStyle {
   const { name, library, family } = style
-  const match = [name, family, style.note]
-    .map((value) => families.find(([pattern]) => pattern.test(value)))
-    .find(Boolean)
+  const { basis, match } = matchLayout(style, referenceAllowed !== undefined && !legacy)
   const layoutName = match?.[1] ?? '极简留白'
   const layout = match?.[2] ?? 0
   return {
@@ -53,6 +71,7 @@ function adaptation(style: StyleSnapshot, id: string): CreationStyle {
     library,
     layoutName,
     layout,
+    ...(referenceAllowed === undefined ? {} : { adaptation: { basis, referenceAllowed, sharedCount: 1 } }),
     tags: [family, layoutName].filter(Boolean),
     summary: `${library} · ${family} · ${layoutName}`,
   }
@@ -99,15 +118,32 @@ async function localStyles(runtime: BookStudioRuntime, context: ServiceScope, no
   return styles
 }
 
-async function publishedStyles(runtime: BookStudioRuntime, context: ServiceScope, sourceKey?: string) {
+async function publishedStyles(
+  runtime: BookStudioRuntime,
+  context: ServiceScope,
+  sourceKey?: string,
+  legacy = false,
+) {
   const rows = await runtime.bundles.sharedCyStyles(context, sourceKey)
   const now = new Date()
   const published = new Map<string, CreationStyle>()
   for (const row of rows) {
     const style = bundleBookStyle(row, now)
-    if (style) published.set(row.sourceKey, adaptation(style, row.sourceKey))
+    if (style) published.set(row.sourceKey, adaptation(style, row.sourceKey, style.referenceAllowed, legacy))
   }
   return { published: [...published.values()], effectCount: cuePool(rows, now).length }
+}
+
+function countSharedLayouts(styles: CreationStyle[]) {
+  const counts = new Map<string, number>()
+  const keys = styles.map(
+    ({ id, layout, layoutName }) =>
+      layout + creationLayoutCss({ creationStyle: id, creationLayout: layoutName }),
+  )
+  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1)
+  for (const [index, style] of styles.entries()) {
+    if (style.adaptation) style.adaptation.sharedCount = counts.get(keys[index]!)!
+  }
 }
 
 export async function creationCatalogStyles(runtime: BookStudioRuntime, context: ServiceScope) {
@@ -117,6 +153,7 @@ export async function creationCatalogStyles(runtime: BookStudioRuntime, context:
   ])
   const defaults = listCreationStyles()
   const styles = [...defaults, ...published, ...local]
+  countSharedLayouts(styles)
   // 有正式图鉴时，兼容风格和工作空间自建项仍可指定，不能改变原库抽样范围。
   const automatic = published.length
     ? [...published, ...defaults.filter((style) => style.id.startsWith('BOOK-'))]
@@ -145,9 +182,10 @@ export async function requirePlannedStyle(
   // STY 兼容与 BOOK 原生编号由系统保留，历史批次不依赖当前内置目录。
   if (plan.mode === 'follow' || /^(?:STY|BOOK)-/u.test(plan.styleId)) return
   await requireWriteAccess(runtime, scope)
+  const legacy = plan.layout === 0 && plan.layoutName === '极简留白'
   const candidates = plan.styleId.startsWith('CY-')
     ? await localStyles(runtime, scope, new Date())
-    : (await publishedStyles(runtime, scope, plan.styleId)).published
+    : (await publishedStyles(runtime, scope, plan.styleId, legacy)).published
   const style = candidates.find((s) => s.id === plan.styleId)
   if (
     !style ||

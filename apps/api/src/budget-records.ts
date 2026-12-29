@@ -1,3 +1,5 @@
+import type { BudgetReviewStatus } from './budget-review-state.js'
+
 type Row = Record<string, unknown>
 
 export const USAGE_UNITS = [
@@ -83,6 +85,15 @@ export interface BudgetReservationRecord {
   readonly updatedAt: Date
   readonly settledAt: Date | null
   readonly releasedAt: Date | null
+  // Optional for older fixtures that construct a reservation before the
+  // review lifecycle existed; rows read from PostgreSQL always populate them.
+  readonly reviewId?: string | null
+  readonly reviewStatus?: BudgetReviewStatus | null
+  readonly reviewReason?: string | null
+  readonly reviewVersion?: number
+  readonly reviewOpenedAt?: Date | null
+  readonly reviewUpdatedAt?: Date | null
+  readonly reviewClosedAt?: Date | null
 }
 
 export interface LedgerEntryRecord {
@@ -98,13 +109,16 @@ export interface LedgerEntryRecord {
   readonly unit: UsageUnit
   readonly taskId: string
   readonly reservationId: string | null
-  readonly kind: 'reserve' | 'settle' | 'release' | 'reversal' | 'review'
+  readonly kind: 'reserve' | 'settle' | 'release' | 'reversal' | 'review' | 'review_action'
   readonly reservedDelta: number
   readonly settledDelta: number
   readonly reversedDelta: number
   readonly idempotencyKey: string
   readonly reason: string | null
   readonly createdAt: Date
+  readonly reviewActionId: string | null
+  readonly reviewActionKey: string | null
+  readonly reviewAction: Record<string, unknown> | null
 }
 
 export interface MeasuredUsageInput {
@@ -261,6 +275,13 @@ export function toReservation(row: Row): BudgetReservationRecord {
     updatedAt: dateOf(row.updatedAt),
     settledAt: dateOrNull(row.settledAt),
     releasedAt: dateOrNull(row.releasedAt),
+    reviewId: textOrNull(row.reviewId),
+    reviewStatus: textOrNull(row.reviewStatus) as BudgetReviewStatus | null,
+    reviewReason: textOrNull(row.reviewReason),
+    reviewVersion: row.reviewVersion === undefined ? 0 : intOf(row.reviewVersion),
+    reviewOpenedAt: dateOrNull(row.reviewOpenedAt),
+    reviewUpdatedAt: dateOrNull(row.reviewUpdatedAt),
+    reviewClosedAt: dateOrNull(row.reviewClosedAt),
   }
 }
 
@@ -301,5 +322,8 @@ export function toLedgerEntry(row: Row): LedgerEntryRecord {
     idempotencyKey: text(row.idempotencyKey),
     reason: textOrNull(row.reason),
     createdAt: dateOf(row.createdAt),
+    reviewActionId: textOrNull(row.reviewActionId),
+    reviewActionKey: textOrNull(row.reviewActionKey),
+    reviewAction: recordOrNull(row.reviewAction),
   }
 }

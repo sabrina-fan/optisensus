@@ -13,9 +13,8 @@ import {
 import { permissionLabel, roleLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import studio from './studio.module.css'
+import { NarrationPanels } from './NarrationPanels.tsx'
 import { NarrationWorkspace } from './NarrationWorkspace.tsx'
-import { DeliveryPanel } from '../../../../DeliveryPanel.tsx'
-import { DraftPanel } from '../../../../draft/DraftPanel.tsx'
 
 export const metadata: Metadata = {
   title: '即梦口播任务 · Optisensus',
@@ -129,21 +128,6 @@ function NarrationPageHeader({
   )
 }
 
-function NarrationPanels({ detail }: { detail: WorkbenchDetail }) {
-  return (
-    <>
-      <details className="os-card workbench-card" data-testid="narration-delivery-section">
-        <summary>作品交付归档</summary>
-        <DeliveryPanel detail={detail} />
-      </details>
-      <details className="os-card workbench-card" data-testid="narration-drafts-section">
-        <summary>离线草稿与恢复</summary>
-        <DraftPanel detail={detail} />
-      </details>
-    </>
-  )
-}
-
 function NarrationPageView({ detail, project, navigation, activeKey }: ProjectPageContext) {
   const query = encodeURIComponent(detail.workspace.id)
   return (
@@ -163,11 +147,11 @@ function NarrationPageView({ detail, project, navigation, activeKey }: ProjectPa
             workspaceId={detail.workspace.id}
             projectId={project.id}
             canWrite={project.canWrite}
+            panels={<NarrationPanels detail={detail} />}
           >
             <NarrationPageHeader detail={detail} project={project} query={query} />
           </NarrationWorkspace>
         </JmMoney>
-        <NarrationPanels detail={detail} />
       </section>
     </WorkbenchShell>
   )

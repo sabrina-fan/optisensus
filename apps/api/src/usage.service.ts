@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { AccessDatabaseService } from './access-database.service.js'
+import { memberLedger } from './usage-record-views.js'
 import { AccessGuard } from './access-guard.js'
 import { canManageWorkbench, type AccessResult } from './access-policy.js'
 import { TaskError } from './task-policy.js'
@@ -13,6 +15,9 @@ import {
   parsePricingRuleBody,
   parseReversalBody,
   parseUsageSummaryQuery,
+  parseUsageReviewActionBody,
+  parseUsageReviewDetailQuery,
+  parseUsageReviewQuery,
   pricingRuleView,
   reservationView,
 } from './usage-policy.js'
@@ -32,6 +37,7 @@ export class UsageService {
 
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
+    @Inject(AccessDatabaseService) private readonly accessDatabase: AccessDatabaseService,
     @Inject(TaskDatabaseService) private readonly database: TaskDatabaseService,
   ) {}
 
@@ -59,6 +65,13 @@ export class UsageService {
     })
   }
 
+  private async visibleProjectIds({ workspaceId, workbench, ownerNamespace }: AuthorizedWorkbenchScope) {
+    const store = await this.accessDatabase.store()
+    const projects = await store.projectsFor(workspaceId, workbench, ownerNamespace)
+    // 模型调用等工作台级预留使用空项目标识。
+    return ['', ...projects.map((project) => project.id)]
+  }
+
   private summaryFilters(authorized: AuthorizedWorkbenchScope, query: unknown) {
     const filters = parseUsageSummaryQuery(query)
     if (canManageWorkbench(authorized.role)) return filters
@@ -66,6 +79,14 @@ export class UsageService {
       this.requireManager(authorized, 'read_usage_summary')
     // 成员可核对协作任务的账本。个人账户、项目和工作台汇总只能查本人。
     return filters.taskId ? filters : { ...filters, userId: authorized.userId }
+  }
+
+  private reviewFilters(authorized: AuthorizedWorkbenchScope, query: unknown) {
+    const filters = parseUsageReviewQuery(query)
+    if (canManageWorkbench(authorized.role)) return filters
+    if (filters.userId && filters.userId !== authorized.userId)
+      this.requireManager(authorized, 'list_usage_reviews')
+    return { ...filters, userId: authorized.userId }
   }
 
   private async withScope<T extends AccessResult>(
@@ -187,18 +208,169 @@ export class UsageService {
 
   summary(route: UsageRoute, query: unknown): Promise<AccessResult> {
     return this.withScope(route, 'read_usage_summary', 'read', async (authorized, store) => {
-      const filters = this.summaryFilters(authorized, query)
+      const { pageSize, cursor, ...filters } = this.summaryFilters(authorized, query)
+      const manager = canManageWorkbench(authorized.role)
       const scope = {
         workspaceId: authorized.workspaceId,
         ownerNamespace: authorized.ownerNamespace,
         workbench: authorized.workbench,
       }
-      const summary = await store.budgetSummary({ ...scope, ...filters })
-      const accounts = canManageWorkbench(authorized.role)
-        ? summary.accounts
-        : summary.accounts.filter((account) => account.userId === authorized.userId)
-      const summaryView = { ...summary, accounts }
+      const summary = await store.budgetSummary({
+        ...(pageSize === undefined
+          ? {}
+          : {
+              page: {
+                pageSize,
+                actor: authorized.userId,
+                manager,
+                ...(cursor === undefined ? {} : { cursor }),
+              },
+            }),
+        ...scope,
+        ...filters,
+        visibleProjectIds: await this.visibleProjectIds(authorized),
+      })
+      const summaryView = manager
+        ? summary
+        : {
+            ...summary,
+            accounts: summary.accounts.filter((account) => account.userId === authorized.userId),
+            ...memberLedger(summary.reservations, summary.ledgerEntries),
+          }
       return { status: 200, body: budgetSummaryView(scope, filters, summaryView) }
+    })
+  }
+
+  listReviews(route: UsageRoute, query: unknown): Promise<AccessResult> {
+    const action = 'list_usage_reviews'
+    return this.withScope(route, action, 'read', async (authorized, store) => {
+      const filters = this.reviewFilters(authorized, query)
+      if (filters.projectId !== undefined && filters.projectId.length > 0) {
+        await this.workbench.authorizeProjectScope(
+          {
+            workspaceId: authorized.workspaceId,
+            workbench: authorized.workbench,
+            projectId: filters.projectId,
+            cookieHeader: route.cookieHeader,
+            action,
+          },
+          false,
+        )
+      }
+      const result = await store.listBudgetReviews({
+        workspaceId: authorized.workspaceId,
+        ownerNamespace: authorized.ownerNamespace,
+        workbench: authorized.workbench,
+        ...filters,
+        ...(filters.projectId === undefined
+          ? { visibleProjectIds: await this.visibleProjectIds(authorized) }
+          : {}),
+      })
+      return { status: 200, body: result }
+    })
+  }
+
+  getReview(route: UsageRoute, reviewId: string, query: unknown): Promise<AccessResult> {
+    const action = 'read_usage_review'
+    return this.withScope(route, action, 'read', async (authorized, store) => {
+      const parsed = parseUsageReviewDetailQuery(query)
+      if (parsed.projectId !== undefined && parsed.projectId.length > 0) {
+        await this.workbench.authorizeProjectScope(
+          {
+            workspaceId: authorized.workspaceId,
+            workbench: authorized.workbench,
+            projectId: parsed.projectId,
+            cookieHeader: route.cookieHeader,
+            action,
+          },
+          false,
+        )
+      }
+      const result = await store.getBudgetReview({
+        workspaceId: authorized.workspaceId,
+        ownerNamespace: authorized.ownerNamespace,
+        workbench: authorized.workbench,
+        ...(parsed.projectId === undefined ? {} : { projectId: parsed.projectId }),
+        reviewId,
+        ...(canManageWorkbench(authorized.role) ? {} : { readerUserId: authorized.userId }),
+      })
+      if (parsed.projectId === undefined) {
+        const projectId = result.review.projectId
+        if (typeof projectId !== 'string') {
+          throw new TaskError('BUDGET_REVIEW_NOT_FOUND', '预算待核项不存在或无权访问')
+        }
+        if (projectId.length > 0) {
+          await this.workbench.authorizeProjectScope(
+            {
+              workspaceId: authorized.workspaceId,
+              workbench: authorized.workbench,
+              projectId,
+              cookieHeader: route.cookieHeader,
+              action,
+            },
+            false,
+          )
+        }
+      }
+      return { status: 200, body: result }
+    })
+  }
+
+  applyReviewAction(route: UsageRoute, reviewId: string, body: unknown): Promise<AccessResult> {
+    const action = 'apply_usage_review_action'
+    return this.withScope(route, action, 'manage', async (authorized, store) => {
+      const parsed = parseUsageReviewActionBody(body)
+      const scope = {
+        workspaceId: authorized.workspaceId,
+        ownerNamespace: authorized.ownerNamespace,
+        workbench: authorized.workbench,
+      }
+      let projectId = parsed.projectId
+      if (projectId === undefined) {
+        const detail = await store.getBudgetReview({ ...scope, reviewId })
+        if (typeof detail.review.projectId !== 'string') {
+          throw new TaskError('BUDGET_REVIEW_NOT_FOUND', '预算待核项不存在或无权访问')
+        }
+        projectId = detail.review.projectId
+      }
+      if (projectId.length > 0) {
+        await this.workbench.authorizeProjectScope(
+          {
+            workspaceId: authorized.workspaceId,
+            workbench: authorized.workbench,
+            projectId,
+            cookieHeader: route.cookieHeader,
+            action,
+          },
+          true,
+        )
+      }
+      const result = await store.applyBudgetReviewAction({
+        ...scope,
+        actorUserId: authorized.userId,
+        ...(parsed.entitlementId === undefined ? {} : { entitlementId: parsed.entitlementId }),
+        projectId,
+        reviewId,
+        expectedVersion: parsed.expectedVersion,
+        action: parsed.action,
+        reason: parsed.reason,
+        basis: parsed.basis,
+        idempotencyKey: parsed.idempotencyKey,
+        amounts: parsed.amounts,
+        now: new Date(),
+      })
+      const targetUserId = typeof result.review.userId === 'string' ? result.review.userId : null
+      this.audit(action, authorized, targetUserId, {
+        projectId: projectId.length > 0 ? projectId : null,
+        reviewId,
+        taskId: result.action.taskId,
+        decision: parsed.action,
+        idempotencyKey: parsed.idempotencyKey,
+        traceId: result.action.traceId,
+        replayed: result.replayed,
+        amounts: parsed.amounts,
+      })
+      return { status: 200, body: result }
     })
   }
 }

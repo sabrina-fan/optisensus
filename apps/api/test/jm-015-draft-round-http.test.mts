@@ -7,6 +7,7 @@ import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './supp
 import type { PermissionContext } from './support/permissions-http-flow.mts'
 import {
   copyAppearance,
+  createParkTask,
   editPrompt,
   exportEditScript,
   jm015Base,
@@ -15,7 +16,7 @@ import {
   restartTask,
 } from './support/jm-015-flow.mts'
 import { createTourTask, saveTour, tourRows } from './support/jm-007-tour-http-flow.mts'
-import { taskOf } from './support/jm-http-flow.mts'
+import { assertJmError, taskOf, updateTask } from './support/jm-http-flow.mts'
 import { roundResponseOf } from './support/jm-015-round-support.mts'
 import { runDraftScenario } from './support/jm-015-draft-scenario.mts'
 import { runTemplateScenario } from './support/jm-015-template-scenario.mts'
@@ -204,3 +205,90 @@ test('JM-015 带看换装、手改和重制都使用带看路线，复制不改�
   assert.equal(reset.segments[0]?.prompt, String(copy.segments[0]?.prompt).replace(light, newLight))
   assert.equal(secondPrompt(reset), copiedPrompt.replace(light, newLight))
 })
+
+test('JM-007 带看换词须明确编辑，单改时长保留自定义词', async () => {
+  const base = await jm015Base(jmContext(), env, 'carry-save')
+  const source = await createTourTask(base)
+  const custom = '原检验区镜头'
+  const edited = taskOf(
+    await editPrompt(base, source.id, {
+      expectedVersion: source.version,
+      edits: [{ index: 2, text: custom }],
+    }),
+    200,
+  )
+  const { id, name, scene, speed, budget, script } = edited
+  const segments = edited.segments.map(({ text, duration }) => ({ text, duration }))
+  segments[1]!.duration = 19
+  const save = (expectedVersion: number, extra = {}) =>
+    updateTask(base.ctx, base.group, base.project, id, {
+      name,
+      scene,
+      speed,
+      budget,
+      script,
+      segments,
+      expectedVersion,
+      ...extra,
+    })
+  const timed = taskOf(await save(edited.version), 200)
+  assert.equal(timed.segments[1]?.prompt, custom)
+  segments[1]!.text = '接下来到展台看看今天的新样品。'
+  assertJmError(await save(timed.version), base.group, 422, 'JM_SEGMENTS_INVALID')
+  assertJmError(
+    await save(timed.version, { prompt_edits: [{ index: 1, text: '其他镜头' }] }),
+    base.group,
+    422,
+    'JM_SEGMENTS_INVALID',
+  )
+  const current = await readTask(base, id)
+  assert.equal(current.version, timed.version)
+  assert.deepEqual(current.segments, timed.segments)
+  const saved = taskOf(await save(timed.version, { prompt_edits: [{ index: 2, text: '展台镜头' }] }), 200)
+  assert.equal(saved.segments[1]?.text, segments[1]?.text)
+  assert.equal(saved.segments[1]?.prompt, '展台镜头')
+  assert.equal(saved.segments[1]?.prompt_override, '展台镜头')
+  segments[1]!.text = '现在到样品区。'
+  const reset = taskOf(
+    await save(saved.version, { script: saved.script, prompt_edits: [{ index: 2, text: '' }] }),
+    200,
+  )
+  assert.equal(reset.segments[1]?.prompt_override, undefined)
+  assert.match(String(reset.segments[1]?.prompt), /现在到样品区。/u)
+})
+
+for (const kind of ['narration', 'tour']) {
+  test(`JM-015 ${kind} 重制换词拒绝串词，同键恢复先于新分段校验`, async () => {
+    const base = await jm015Base(jmContext(), env, `carry-round-${kind}`)
+    const source = kind === 'tour' ? await createTourTask(base) : await createParkTask(base)
+    const edited = taskOf(
+      await editPrompt(base, source.id, {
+        expectedVersion: source.version,
+        edits: [{ index: 2, text: '检验区镜头' }],
+      }),
+      200,
+    )
+    const segments = edited.segments.map(({ text, duration }) => ({ text, duration }))
+    const body = {
+      id: source.id,
+      confirmed: true,
+      mode: 'reuse',
+      request_key: 'rk-first',
+      expectedVersion: edited.version,
+      segments,
+    }
+    const first = roundResponseOf(await restartTask(base, source.id, body))
+    assert.equal(first.task.segments[1]?.prompt, '检验区镜头')
+    segments[1]!.text = '来到展厅看样品。'
+    const replay = roundResponseOf(await restartTask(base, source.id, body))
+    assert.equal(replay.unchanged, true)
+    assert.deepEqual(replay.rounds, first.rounds)
+    const rejected = await restartTask(base, source.id, {
+      ...body,
+      request_key: 'rk-second',
+      expectedVersion: first.task.version,
+    })
+    assertJmError(rejected, base.group, 422, 'JM_SEGMENTS_INVALID')
+    assert.equal((await readTask(base, source.id)).version, first.task.version)
+  })
+}

@@ -41,6 +41,15 @@ async function requireUsageAdmin(access: AccessStore, input: UsageWriteScope) {
   const opening = await requireOpening(access, input)
   if (!input.actorUserId) deny()
   await requireRole(access, input.workspaceId, opening, input.actorUserId, ['admin'])
+  if (input.projectId !== undefined) {
+    const project = await access.projectFor(
+      input.workspaceId,
+      opening.workbench,
+      opening.ownerNamespace,
+      input.projectId,
+    )
+    if (!project) deny()
+  }
   return opening
 }
 

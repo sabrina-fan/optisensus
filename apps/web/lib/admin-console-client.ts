@@ -9,8 +9,7 @@ import {
   type AdminSettingsPayload,
   type AdminUsersPayload,
 } from './admin-console-model.ts'
-import { parseUsageSummary } from './integration-parsers.ts'
-import type { UsageSummary } from './integration-types.ts'
+import { parseAdminUsagePage, type AdminUsagePage } from './admin-usage-page.ts'
 
 class AdminConsoleError extends Error {
   override readonly name = 'AdminConsoleError'
@@ -34,8 +33,10 @@ function workbenchBase(workspaceId: string, workbench: string): string {
   return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/${encodeURIComponent(workbench)}`
 }
 
-function requestInit(method: 'GET' | 'PUT', body?: unknown): RequestInit {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+type RequestOptions = { headers?: Record<string, string>; signal?: AbortSignal | undefined }
+function requestInit(method: 'GET' | 'PUT', body: unknown, options?: RequestOptions): RequestInit {
+  const timeout = AbortSignal.timeout(15_000)
+  const headers: Record<string, string> = { Accept: 'application/json', ...options?.headers }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   return {
     method,
@@ -43,20 +44,22 @@ function requestInit(method: 'GET' | 'PUT', body?: unknown): RequestInit {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     cache: 'no-store',
     credentials: 'same-origin',
-    signal: AbortSignal.timeout(15_000),
+    signal: options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
   }
 }
 
 async function request<T>(
   path: string,
-  method: 'GET' | 'PUT',
-  body: unknown,
   parse: Parser<T>,
   invalidMessage: string,
+  options?: RequestOptions & { put?: unknown },
 ): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, requestInit(method, body))
+    response = await fetch(
+      path,
+      requestInit(options?.put === undefined ? 'GET' : 'PUT', options?.put, options),
+    )
   } catch {
     throw new AdminConsoleError('业务服务暂不可用，请稍后重试', 'ADMIN_CONSOLE_UNAVAILABLE', 0)
   }
@@ -77,40 +80,25 @@ async function request<T>(
 }
 
 export function fetchAdminUsers(workspaceId: string): Promise<AdminUsersPayload> {
-  return request(
-    `${adminBase(workspaceId)}/users`,
-    'GET',
-    undefined,
-    parseAdminUsersPayload,
-    '用户列表响应异常',
-  )
+  return request(`${adminBase(workspaceId)}/users`, parseAdminUsersPayload, '用户列表响应异常')
 }
 
 export function fetchAdminSettings(workspaceId: string): Promise<AdminSettingsPayload> {
-  return request(
-    `${adminBase(workspaceId)}/settings`,
-    'GET',
-    undefined,
-    parseAdminSettingsPayload,
-    '工作空间设置响应异常',
-  )
+  return request(`${adminBase(workspaceId)}/settings`, parseAdminSettingsPayload, '工作空间设置响应异常')
 }
 
 export function updateAdminSettings(workspaceId: string, name: string): Promise<AdminSettingsPayload> {
   return request(
     `${adminBase(workspaceId)}/settings`,
-    'PUT',
-    { name },
     parseAdminSettingsPayload,
     '更新工作空间设置响应异常',
+    { put: { name } },
   )
 }
 
 export function fetchAdminExtensions(workspaceId: string, workbench: string): Promise<AdminExtensionView[]> {
   return request(
     `${workbenchBase(workspaceId, workbench)}/extensions`,
-    'GET',
-    undefined,
     parseAdminExtensionsPayload,
     '扩展列表响应异常',
   )
@@ -119,22 +107,26 @@ export function fetchAdminExtensions(workspaceId: string, workbench: string): Pr
 export function fetchAdminLogs(workspaceId: string, workbench: string, limit = 50): Promise<AdminLogRow[]> {
   return request(
     `${workbenchBase(workspaceId, workbench)}/observability/records?limit=${limit}`,
-    'GET',
-    undefined,
     parseAdminLogsPayload,
     '运行日志响应异常',
   )
 }
 
-export function fetchAdminUsageSummary(workspaceId: string, workbench: string): Promise<UsageSummary> {
+export function fetchAdminUsageSummary(
+  workspaceId: string,
+  workbench: string,
+  previous?: AdminUsagePage,
+  signal?: AbortSignal,
+) {
+  const cursor = previous?.nextCursor
+  const suffix = cursor ? '?pageSize=20&cursor=' + encodeURIComponent(cursor) : ''
   return request(
-    `${workbenchBase(workspaceId, workbench)}/usage/summary`,
-    'GET',
-    undefined,
-    (payload) => {
-      if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return undefined
-      return parseUsageSummary(payload as Record<string, unknown>)
-    },
-    '用量汇总响应异常',
+    workbenchBase(workspaceId, workbench) + '/usage/summary' + suffix,
+    (payload) => parseAdminUsagePage(payload, previous),
+    '用量汇总响应异常，请刷新管理页。',
+    { headers: { 'X-Admin-Usage-Page': '20' }, signal },
   )
+}
+export function adminAccessDenied(error: unknown) {
+  return error instanceof AdminConsoleError && [401, 403, 404].includes(error.status)
 }

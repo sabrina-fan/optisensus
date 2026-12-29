@@ -224,6 +224,7 @@ function WorkspaceContent(props: ContentProps) {
 }
 
 type StudioProps = {
+  panels?: React.ReactNode
   actor: string
   returnScope: string | null
   workspaceId: string
@@ -300,6 +301,7 @@ export function StudioWorkspace(props: StudioProps) {
         </p>
       )}
       <ActiveWorkspace {...props} />
+      {props.panels}
     </>
   )
 }

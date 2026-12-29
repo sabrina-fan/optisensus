@@ -27,6 +27,7 @@ export type NarrationBudgetState = {
 }
 
 type BudgetHookOptions = {
+  actor: string
   authoring: AuthoringScope
   workspaceId: string
   projectId: string
@@ -44,6 +45,8 @@ type BudgetHookOptions = {
 }
 
 type MutationCtx = BudgetHookOptions & {
+  budget: BudgetView | null
+  acceptQuote: (result: JmTaskBudgetMutationResult) => void
   resetCap: () => void
 }
 
@@ -64,6 +67,7 @@ async function runBudgetMutation(
     },
     work: action,
     success: async (result, lease) => {
+      ctx.acceptQuote(result)
       ctx.setCurrentTask(result.task)
       if (syncCap) ctx.resetCap()
       await ctx.reloadTasks().catch(() => undefined)
@@ -102,10 +106,25 @@ function saveBudgetCap(ctx: MutationCtx, budgetCapDraft: BudgetFields): void {
   )
 }
 
+// 只沿本段同版本已明确释放的原单向前走。回执丢失、刷新和并发点击仍得到同一个键。
+function reservationKey(task: JmTask, segmentIndex: number, budget: BudgetView) {
+  const base = `web-${task.id}-s${segmentIndex}-v${task.version}`
+  const released = new Set(
+    budget.requests
+      .filter(
+        (r) => r.segment_index === segmentIndex && (r.status === 'cancelled' || r.status === 'released'),
+      )
+      .map((r) => r.idempotency_key),
+  )
+  let key = base
+  for (let attempt = 2; released.has(key); attempt++) key = `${base}-r${attempt}`
+  return key
+}
+
 function reserveSegmentBudget(ctx: MutationCtx, segmentIndex: number, quoteSignature: string): void {
   const { workspaceId, projectId, currentTask, canWrite } = ctx
-  if (!canWrite || !currentTask || ctx.busy) return
-  const key = `web-${currentTask.id}-s${segmentIndex}-v${currentTask.version}`
+  if (!canWrite || !currentTask || !ctx.budget || ctx.busy) return
+  const key = reservationKey(currentTask, segmentIndex, ctx.budget)
   void runBudgetMutation(
     ctx,
     `reserve-${segmentIndex}`,
@@ -137,10 +156,22 @@ function releaseSegmentBudget(ctx: MutationCtx, requestId: string): void {
 
 type BudgetEditor = { options: BudgetHookOptions; capEdit: BudgetFields | null }
 
-function reconcileQuote(editor: BudgetEditor, incoming: JmTask) {
+type ScopedQuote = JmTaskBudgetMutationResult & { workspaceId: string; actor: string }
+
+function matchesEditor(quote: ScopedQuote, options: BudgetHookOptions) {
+  return (
+    quote.actor === options.actor &&
+    quote.workspaceId === options.workspaceId &&
+    quote.task.projectId === options.projectId &&
+    quote.task.id === options.currentTask?.id
+  )
+}
+
+function reconcileQuote(editor: BudgetEditor, quote: ScopedQuote) {
   const { options, capEdit } = editor
+  const incoming = quote.task
   const current = options.currentTask
-  if (!current || current.id !== incoming.id || options.projectId !== incoming.projectId) return false
+  if (!current || !matchesEditor(quote, options) || !options.authoring.isTask(incoming.id)) return false
   if (incoming.version < current.version) throw new Error('报价版本已过期，请重新刷新。')
   // 编辑可能发生在请求发出之后，采用新任务前按响应到达时的状态判断。
   if (incoming.version > current.version && !options.busy && capEdit === null && !options.hasDraft()) {
@@ -149,18 +180,9 @@ function reconcileQuote(editor: BudgetEditor, incoming: JmTask) {
   return true
 }
 
-type ScopedQuote = JmTaskBudgetMutationResult & { workspaceId: string }
-
 function selectQuote(quote: ScopedQuote | null, options: BudgetHookOptions) {
-  const { workspaceId, projectId, currentTask } = options
-  if (
-    !quote ||
-    !currentTask ||
-    quote.workspaceId !== workspaceId ||
-    quote.task.projectId !== projectId ||
-    quote.task.id !== currentTask.id
-  )
-    return { snapshot: null, conflict: null }
+  const { currentTask } = options
+  if (!quote || !currentTask || !matchesEditor(quote, options)) return { snapshot: null, conflict: null }
   const sameVersion =
     quote.task.version === currentTask.version && quote.task.round_key === currentTask.round_key
   return {
@@ -172,7 +194,7 @@ function selectQuote(quote: ScopedQuote | null, options: BudgetHookOptions) {
 function useBudgetQuote(options: BudgetHookOptions, capEdit: BudgetFields | null) {
   const [quote, setQuote] = useState<ScopedQuote | null>(null)
   const [budgetLoading, setBudgetLoading] = useState(false)
-  const { workspaceId, projectId, currentTask, setNotice } = options
+  const { actor, workspaceId, projectId, currentTask, setNotice } = options
   const taskId = currentTask?.id ?? null
   const taskVersion = currentTask?.version ?? 0
   const round = currentTask?.round_key
@@ -190,13 +212,8 @@ function useBudgetQuote(options: BudgetHookOptions, capEdit: BudgetFields | null
         if (!requests.isCurrent(ticket)) return
         if (result.task.id !== targetId || result.task.projectId !== projectId)
           throw new Error('报价与当前任务不一致，请重新打开任务。')
-        if (
-          latest.current.options.workspaceId !== workspaceId ||
-          !latest.current.options.authoring.isTask(targetId)
-        )
-          return
-        if (!reconcileQuote(latest.current, result.task)) return
-        setQuote({ ...result, workspaceId })
+        const incoming = { ...result, workspaceId, actor }
+        if (reconcileQuote(latest.current, incoming)) setQuote(incoming)
       } catch (error) {
         if (!requests.isCurrent(ticket)) return
         setNotice({ tone: 'error', text: errorMessageOf(error) })
@@ -204,7 +221,7 @@ function useBudgetQuote(options: BudgetHookOptions, capEdit: BudgetFields | null
         if (requests.isCurrent(ticket)) setBudgetLoading(false)
       }
     },
-    [requests, workspaceId, projectId, setNotice],
+    [requests, actor, workspaceId, projectId, setNotice],
   )
   useEffect(() => {
     if (!taskId) {
@@ -225,19 +242,30 @@ function useBudgetQuote(options: BudgetHookOptions, capEdit: BudgetFields | null
       },
     [snapshot],
   )
-  return { budget, budgetLoading, loadBudget, conflict }
+  function acceptQuote(result: JmTaskBudgetMutationResult) {
+    if (result.task.id !== taskId || result.task.projectId !== projectId)
+      throw new Error('报价与当前任务不一致，请重新打开任务。')
+    // 同版本写回不会触发按版本加载的 effect。
+    if (result.task.version !== taskVersion || result.task.round_key !== round) return
+    requests.invalidate()
+    setBudgetLoading(false)
+    setQuote({ ...result, workspaceId, actor })
+  }
+  return { budget, budgetLoading, loadBudget, conflict, acceptQuote }
 }
 
 export function useNarrationBudget(options: BudgetHookOptions): NarrationBudgetState {
   const [capEdit, setCapEdit] = useState<BudgetFields | null>(null)
   const { currentTask } = options
-  const { budget, budgetLoading, loadBudget, conflict } = useBudgetQuote(options, capEdit)
+  const { budget, budgetLoading, loadBudget, conflict, acceptQuote } = useBudgetQuote(options, capEdit)
   useEffect(() => setCapEdit(null), [currentTask?.id])
   const fields = budgetFields(currentTask)
   const saved = { ...fields, budgetCny: useJmCny() ? (fields.budgetCny ?? '') : undefined }
   const budgetCapDraft = capEdit ?? saved
   const ctx: MutationCtx = {
     ...options,
+    budget,
+    acceptQuote,
     canWrite: options.canWrite && !!budget,
     resetCap: () => setCapEdit(null),
   }

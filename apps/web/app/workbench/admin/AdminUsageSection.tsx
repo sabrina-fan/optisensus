@@ -1,8 +1,14 @@
 'use client'
+import { useMemo, useState } from 'react'
+import { BudgetReviewPanel } from './BudgetReviewPanel.tsx'
 import { displayAccount } from '../../../lib/usage-units.ts'
-import { usageText, usageUnit } from '../../../lib/usage-amount.ts'
+import { feeUnit, usageText, usageUnit, type UsageAmount } from '../../../lib/usage-amount.ts'
 
-import { fetchAdminUsageSummary } from '../../../lib/admin-console-client.ts'
+import { AdminUsageTotals } from './AdminUsageTotals.tsx'
+import { manager, issueOf, type Scope } from './budget-review.ts'
+import { useClientActionLifecycle } from '../../../lib/client-action-lifecycle.ts'
+import type { AdminUsagePage } from '../../../lib/admin-usage-page.ts'
+import { adminAccessDenied, fetchAdminUsageSummary } from '../../../lib/admin-console-client.ts'
 import type { UsageLedgerEntry, UsageReservation, UsageSummary } from '../../../lib/integration-types.ts'
 import amount from '../AmountTable.module.css'
 import styles from '../settings/models/SettingsPrimitives.module.css'
@@ -34,6 +40,16 @@ function UsageAccounts({ accounts }: { accounts: readonly ReturnType<typeof disp
   )
 }
 
+function knownCurrency(unit: string, amount: UsageAmount) {
+  return unit !== feeUnit || (amount !== null && typeof amount === 'object')
+}
+function summaryUnit(unit: string, amount: UsageAmount) {
+  return knownCurrency(unit, amount) ? usageUnit(unit) : '供应商费用（币种未知）'
+}
+function summaryText(unit: string, amount: UsageAmount) {
+  return knownCurrency(unit, amount) ? usageText(unit, amount) : '待核对'
+}
+
 function UsageReservations({ reservations }: { reservations: readonly UsageReservation[] }) {
   if (reservations.length === 0) {
     return (
@@ -51,11 +67,11 @@ function UsageReservations({ reservations }: { reservations: readonly UsageReser
           data-unit={reservation.unit}
           data-status={reservation.status}
         >
-          <strong>{usageUnit(reservation.unit)}</strong> 状态 {reservation.status} · 预估{' '}
-          {usageText(reservation.unit, reservation.estimatedAmount)} · 结算{' '}
-          {usageText(reservation.unit, reservation.settledAmount)} · 冲正{' '}
-          {usageText(reservation.unit, reservation.reversedAmount)} · 实测{' '}
-          {usageText(reservation.unit, reservation.measuredQuantity)}
+          <strong>{summaryUnit(reservation.unit, reservation.estimatedAmount)}</strong> 状态{' '}
+          {reservation.status} · 预估 {summaryText(reservation.unit, reservation.estimatedAmount)} · 结算{' '}
+          {summaryText(reservation.unit, reservation.settledAmount)} · 冲正{' '}
+          {summaryText(reservation.unit, reservation.reversedAmount)} · 实测{' '}
+          {summaryText(reservation.unit, reservation.measuredQuantity)}
         </li>
       ))}
     </ul>
@@ -63,11 +79,11 @@ function UsageReservations({ reservations }: { reservations: readonly UsageReser
 }
 
 const ledgerColumns: [string, (entry: UsageLedgerEntry) => string][] = [
-  ['单位', (entry) => usageUnit(entry.unit)],
+  ['单位', (entry) => summaryUnit(entry.unit, entry.reservedDelta)],
   ['类型', (entry) => entry.kind],
-  ['预占增量', (entry) => usageText(entry.unit, entry.reservedDelta)],
-  ['结算增量', (entry) => usageText(entry.unit, entry.settledDelta)],
-  ['冲正增量', (entry) => usageText(entry.unit, entry.reversedDelta)],
+  ['预占增量', (entry) => summaryText(entry.unit, entry.reservedDelta)],
+  ['结算增量', (entry) => summaryText(entry.unit, entry.settledDelta)],
+  ['冲正增量', (entry) => summaryText(entry.unit, entry.reversedDelta)],
   ['原因', (entry) => entry.reason ?? '—'],
 ]
 
@@ -97,7 +113,7 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
           </tr>
         </thead>
         <tbody>
-          {entries.slice(0, 20).map((entry) => (
+          {entries.map((entry) => (
             <tr
               key={entry.id}
               data-testid="admin-usage-ledger-row"
@@ -120,11 +136,15 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
   )
 }
 
-function UsageBody({ summary }: { summary: UsageSummary }) {
-  const accounts = summary.accounts.map(displayAccount)
+function UsageBody({ summary }: { summary: AdminUsagePage }) {
+  const accounts = useMemo(() => summary.accounts.map(displayAccount), [summary.accounts])
   return (
     <>
-      <BudgetUnitTotals showCny accounts={accounts} testPrefix="admin-usage" />
+      {summary.totalsByUnit ? (
+        <AdminUsageTotals groups={summary.totalsByUnit} />
+      ) : (
+        <BudgetUnitTotals showCny accounts={accounts} testPrefix="admin-usage" />
+      )}
       <p className={styles.metaText} data-testid="admin-usage-counts">
         预算账户 {summary.counts.accounts} · 预占 {summary.counts.reservations} · 账本{' '}
         {summary.counts.ledgerEntries}
@@ -136,49 +156,136 @@ function UsageBody({ summary }: { summary: UsageSummary }) {
   )
 }
 
-export function AdminUsageSection({
+type UsageProps = { workspaceId: string; workbench: string | undefined; refreshToken: number }
+
+export function AdminUsageSection(props: UsageProps) {
+  return (
+    <ScopedUsage key={JSON.stringify([props.workspaceId, props.workbench, props.refreshToken])} {...props} />
+  )
+}
+
+function UsageDetails({
+  initial,
   workspaceId,
   workbench,
-  refreshToken,
-}: {
-  workspaceId: string
-  workbench: string | undefined
-  refreshToken: number
+  onDenied,
+}: Scope & {
+  initial: AdminUsagePage
+  onDenied: () => void
 }) {
+  const [summary, setSummary] = useState(initial)
+  const task = useClientActionLifecycle<string, 'load', string>(workspaceId + ':' + workbench)
+  function load() {
+    void task.run({
+      execute: async (signal) => {
+        await manager({ workspaceId, workbench }, signal)
+        return fetchAdminUsageSummary(workspaceId, workbench, summary, signal)
+      },
+      onSuccess: setSummary,
+      failureOf: (error) => (issueOf(error) === 'denied' || adminAccessDenied(error) ? 'denied' : 'failed'),
+      onFailure: (error) => {
+        if (error === 'denied') onDenied()
+      },
+    })
+  }
+  return (
+    <>
+      <UsageBody summary={summary} />
+      {summary.nextCursor && (
+        <div className={styles.actions}>
+          <button type="button" className={styles.button} disabled={task.busy} onClick={load}>
+            {task.busy ? '正在加载明细…' : '加载更多明细'}
+          </button>
+          <span role="status">
+            已显示账户 {summary.accounts.length} · 预占 {summary.reservations.length} · 流水{' '}
+            {summary.ledgerEntries.length}
+          </span>
+          {task.error && <span role="alert">加载失败，请重试或刷新管理页。</span>}
+        </div>
+      )}
+    </>
+  )
+}
+
+function hasUsage({ counts }: UsageSummary) {
+  return counts.accounts > 0 || counts.ledgerEntries > 0 || counts.reservations > 0
+}
+
+function UsageHeader({ summary }: { summary: UsageSummary | undefined }) {
+  return (
+    <AdminSectionHeader
+      title="用量与账本"
+      description="预算账户、预占与账本记录。"
+      badge={
+        <span className={styles.countBadge} data-testid="admin-usage-count">
+          {summary ? `${summary.counts.ledgerEntries} 条账本` : '—'}
+        </span>
+      }
+    />
+  )
+}
+
+function useUsageSummary({ workspaceId, workbench, refreshToken }: UsageProps) {
   const state = useAdminData(
     () =>
       workbench
         ? fetchAdminUsageSummary(workspaceId, workbench)
-        : Promise.resolve<UsageSummary | undefined>(undefined),
+        : Promise.resolve<AdminUsagePage | undefined>(undefined),
     [workspaceId, workbench, refreshToken],
   )
+  const summary = state.loading || state.error ? undefined : state.data
+  return { state, summary }
+}
+function ScopedUsage({ workspaceId, workbench, refreshToken }: UsageProps) {
+  const [denied, setDenied] = useState(false)
+  const [message, setMessage] = useState('')
+  const { state, summary } = useUsageSummary({ workspaceId, workbench, refreshToken })
+  if (denied)
+    return (
+      <p role="alert" className={styles.noticeError}>
+        权限或访问范围已变更，请刷新管理页。
+      </p>
+    )
   return (
     <section className={styles.section} data-testid="admin-usage-section">
-      <AdminSectionHeader
-        title="用量与账本"
-        description="预算账户、预占与账本记录。"
-        badge={
-          <span className={styles.countBadge} data-testid="admin-usage-count">
-            {state.data ? `${state.data.counts.ledgerEntries} 条账本` : '—'}
-          </span>
-        }
-      />
+      <UsageHeader summary={summary} />
       {!workbench ? (
         <p className={styles.hint} data-testid="admin-usage-skip">
           当前工作空间尚未开通工作台，无法查看用量。
         </p>
       ) : null}
-      {workbench && state.loading && !state.data ? (
+      {workbench && state.loading ? (
         <p className={styles.metaText} data-testid="admin-usage-loading">
           正在加载用量…
         </p>
       ) : null}
-      {workbench && state.error ? (
+      {state.error ? (
         <p className={styles.noticeError} data-testid="admin-usage-error" role="alert">
           {state.error}
         </p>
       ) : null}
-      {workbench && state.data ? <UsageBody summary={state.data} /> : null}
+      {message && <div role="status">{message}</div>}
+      {workbench && summary ? (
+        <>
+          {hasUsage(summary) && (
+            <BudgetReviewPanel
+              workspaceId={workspaceId}
+              workbench={workbench}
+              onDenied={() => setDenied(true)}
+              onSaved={(text) => {
+                setMessage(text)
+                state.reload()
+              }}
+            />
+          )}
+          <UsageDetails
+            initial={summary}
+            workspaceId={workspaceId}
+            workbench={workbench}
+            onDenied={() => setDenied(true)}
+          />
+        </>
+      ) : null}
     </section>
   )
 }

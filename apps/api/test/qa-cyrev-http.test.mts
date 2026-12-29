@@ -3,15 +3,21 @@ import { test, type TestContext } from 'node:test'
 import { permissionChangedPassword } from './support/permissions-http-flow.mts'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import { animationContextOf, uploadAnimationImage } from './support/animation-http-flow.mts'
-import { approveStage, createEditFixture, createLayoutFlow } from './support/edit-approval-http-flow.mts'
+import {
+  approveStage,
+  createEditFixture,
+  createLayoutFlow,
+  editOf,
+  editRequest,
+} from './support/edit-approval-http-flow.mts'
 import { chromiumPathForTests, ffmpegPathForTests, ffprobePathForTests } from './support/hypit-fixtures.mts'
 import { revReq, seedPatchProfiles } from './support/edit-revision-http-flow.mts'
 import { invocationView } from './support/mp-005-simulator-model.mts'
 import { SIM005_VERSION } from './support/mp-005-simulator-types.mts'
 
-async function setup(env: ApiHttpTestEnvironment) {
+async function previewFixture(env: ApiHttpTestEnvironment, label: string) {
   const ctx = animationContextOf(env)
-  const { target, template, snapshot, proposalId } = await createEditFixture(ctx, 'cyrevqa')
+  const { target, template, snapshot, proposalId } = await createEditFixture(ctx, label)
   const sim = env.modelsSimulator!
   seedPatchProfiles(sim, target.group.namespace)
   const { editId } = await createLayoutFlow(ctx, target, snapshot.snapshotId, proposalId)
@@ -28,6 +34,11 @@ async function setup(env: ApiHttpTestEnvironment) {
     idempotencyKey: 'cyrev-first',
   }
   const generate = '/patches/generate'
+  return { ctx, target, editId, sim, base, generate, post, snapshot }
+}
+
+async function setup(env: ApiHttpTestEnvironment) {
+  const { ctx, target, editId, sim, base, generate, post, snapshot } = await previewFixture(env, 'cyrevqa')
   sim.loseNextResponseAfterCommit()
   const first = await post(generate, base)
   assert.equal(first.status, 201, first.text)
@@ -229,7 +240,118 @@ test('CY-007 续改恢复与素材约束', { timeout: 150000 }, async (t) => {
     await checkAuthorization(t, scenario)
     await checkLateResults(t, scenario)
     await checkUndo(t, scenario)
+    for (const point of ['apply', 'undo'] as const) {
+      await t.test(`写入中断后工作区保持原状，同一请求可重试一次 ${point}`, () => checkRollback(env, point))
+    }
   } finally {
     await env.stop()
   }
 })
+
+async function checkRollback(env: ApiHttpTestEnvironment, point: 'apply' | 'undo') {
+  const { ctx, target, editId, post, base, generate, sim } = await previewFixture(env, 'rollback-' + point)
+  const preview = await post(generate, base)
+  assert.equal(preview.status, 201, preview.text)
+  const { patchId } = preview.body as { patchId: string }
+  const apply = () => post('/patches/' + patchId + '/apply', { expectedRevision: 1, expectedFlowVersion: 1 })
+  const undo = () =>
+    post('/revisions/undo', { expectedRevision: 2, expectedFlowVersion: 2, reason: '恢复初版' })
+  const run = point === 'undo' ? undo : apply
+  if (point === 'undo') assert.equal((await apply()).status, 200)
+  const read = async () => {
+    const result = await revReq(ctx, target, editId, '/revisions')
+    assert.equal(result.status, 200, result.text)
+    const { edit, currentRevision, patches, revisions, approvals } = (
+      result.body as {
+        workspace: {
+          edit: { version: number; animationSnapshotId: string }
+          currentRevision: { revision: number; animationSnapshotId: string }
+          patches: { status: string; decisionReason: string | null }[]
+          revisions: unknown[]
+          approvals: unknown[]
+        }
+      }
+    ).workspace
+    const { events } = editOf(await editRequest(ctx, target, '/' + editId))
+    return { edit, currentRevision, patches, revisions, approvals, events }
+  }
+  const before = await read()
+  const submits = sim.operations.length
+  const holds = env.platform.holdEvents.length
+  await collideRevision(env, target, editId, point === 'apply' ? patchId : null)
+  const interrupted = await read()
+  assert.deepEqual(interrupted, before)
+  assert.equal(env.platform.holdEvents.length, holds)
+  const attempts = await Promise.all([run(), run()])
+  assert.deepEqual(
+    attempts.map((attempt) => attempt.status).sort((a, b) => a - b),
+    [200, 409],
+  )
+  assert.ok(
+    ['EDIT_REVISION_STALE', 'EDIT_REVISION_PATCH_STATE_INVALID'].includes(
+      (attempts.find((r) => r.status === 409)!.body as { code: string }).code,
+    ),
+  )
+  assert.equal((await run()).status, 409)
+  const after = await read()
+  assert.equal(after.edit.version, before.edit.version + 1)
+  assert.equal(after.events.length, before.events.length + 1)
+  assert.equal(after.revisions.length, before.revisions.length + 1)
+  assert.deepEqual(after.revisions.slice(0, -1), before.revisions)
+  assert.equal(after.currentRevision.animationSnapshotId, after.edit.animationSnapshotId)
+  assert.equal(after.patches[0]!.status, 'applied')
+  assert.equal(sim.operations.length, submits)
+}
+
+// 通过正式存储入口复用已有修订主键，令 PG 在写入新修订时拒绝整笔提交。
+async function collideRevision(
+  env: ApiHttpTestEnvironment,
+  target: Scenario['target'],
+  editId: string,
+  sourcePatchId: string | null,
+) {
+  const url = env.space.runtimeEnv.OPTISENSUS_PROJECT_DATABASE_URL!
+  const scope = {
+    workspaceId: target.group.workspaceId,
+    ownerNamespace: target.group.namespace,
+    workbench: 'cy' as const,
+    projectId: target.project.id,
+  }
+  const approvals = (await import(
+    new URL('../dist/edit-approval-store.js', import.meta.url).href
+  )) as typeof import('../src/edit-approval-store.ts')
+  const revisions = (await import(
+    new URL('../dist/edit-revision-store.js', import.meta.url).href
+  )) as typeof import('../src/edit-revision-store.ts')
+  const approval = await approvals.connectEditApprovalStore(url)
+  const store = await revisions.connectEditRevisionStore(url)
+  try {
+    const flow = await approval.findFlow(scope, editId)
+    const event = (await approval.listEvents(scope, editId)).at(-1)
+    const latest = (await store.listRevisions(scope, editId)).at(-1)
+    assert.ok(flow && event && latest)
+    const version = flow.version + 1
+    await assert.rejects(
+      store.commitRevision(
+        {
+          scope,
+          expectedVersion: flow.version,
+          record: { ...flow, version },
+          event: { ...event, flowVersion: version },
+        },
+        {
+          ...latest,
+          revision: latest.revision + 1,
+          parentRevision: latest.revision,
+          action: sourcePatchId ? 'patch_apply' : 'undo',
+          sourcePatchId,
+          flowVersion: version,
+        },
+        null,
+      ),
+      { code: 'P2002' },
+    )
+  } finally {
+    await Promise.all([store.disconnect(), approval.disconnect()])
+  }
+}

@@ -1,5 +1,6 @@
 'use client'
 
+import { useLayoutEffect, useRef } from 'react'
 import {
   historyActiveReferenceCount,
   historyDigestShort,
@@ -111,20 +112,36 @@ function DetailFacts({ detail, now }: { detail: ProjectHistoryDetail; now: Date 
 export function HistoryDetailPanel({
   detail,
   loading,
+  open,
   now,
   busy,
   canWrite,
   onRelease,
 }: {
   detail: ProjectHistoryDetail | null
+  open: boolean
   loading: boolean
   now: Date
   busy: string | null
   canWrite: boolean
   onRelease: (referenceId: string) => void
 }) {
+  const panel = useRef<HTMLElement>(null)
+  // 请求期间让首次 Tab 落在稳定的详情区。关闭或移走焦点后，迟到的响应不能抢焦点。
+  useLayoutEffect(() => {
+    const region = panel.current
+    if (!open || loading || !region || document.activeElement !== region) return
+    region.querySelector<HTMLButtonElement>('button:enabled')?.focus()
+  }, [open, loading])
+
   return (
-    <section className={styles.panel} data-testid="history-detail-panel">
+    <section
+      ref={panel}
+      className={styles.panel}
+      data-testid="history-detail-panel"
+      aria-busy={loading}
+      tabIndex={open && loading ? 0 : -1}
+    >
       <div className={styles.panelHead}>
         <div>
           <p className={styles.eyebrow}>历史版本详情与引用</p>

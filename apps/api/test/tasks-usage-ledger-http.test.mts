@@ -1,4 +1,5 @@
 import { checkPricingAccess, checkReversalAccess } from './support/usage-admin-race.mts'
+import { budgetReviewScenarios } from './support/budget-review-http.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
@@ -378,6 +379,10 @@ test('MP-CNY 无币种历史预算和价目保留原值，不自动转为人民�
   )
   assert.deepEqual((await usageClient(h).summary(sc, '?model=' + model)).accounts, [saved])
 })
+
+for (const [name, scenario] of budgetReviewScenarios) {
+  test(`BPA-001 ${name}`, () => scenario(h))
+}
 
 test('SH-ROLES 并发开户只接受一个上限，重试保留原账户，显式调额仍可用', async () => {
   const sc = await h.scenario('cy')
