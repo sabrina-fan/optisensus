@@ -207,3 +207,84 @@ async function checkAmounts(page: Page, row: Locator) {
       .toEqual([])
   }
 }
+
+test('OPT-JIMENG 单机通道展示登录和未知回执，只允许查原单', async ({ page }) => {
+  const { fullCapabilities, invocation, submitResult } =
+    await import('./support/video-generation-fixtures.mts')
+  const { createSubmittingTask, applyVideoSubmitResult, serializeVideoTasks, videoTasksStorageKey } =
+    await import('../lib/video-generation-tasks.ts')
+  const target = await project(services, 'ic', 'jimeng')
+  await blockExternal(page, services.webBase, services.blocked, [services.assets.url])
+  await loginBrowserAccount(page, services.webBase, target.email)
+  const profile = {
+    ...fullCapabilities({
+      displayName: '即梦 2.0 Mini',
+      provider: 'jimeng',
+      modelId: 'seedance2.0mini',
+      capabilities: ['media.generate'],
+      parameters: {
+        prompt: { type: 'string', required: false },
+        durationSec: { type: 'integer', required: false, min: 4, max: 15, default: 6 },
+      },
+    }),
+    generation: {
+      kinds: ['video'],
+      referenceRoles: [],
+      maxCount: 1,
+      maxReferences: 0,
+      workflows: [],
+      resolutions: ['720p'],
+      aspectRatios: ['9:16'],
+      modes: ['text2video'],
+    },
+  }
+  await page.route(services.webBase + '/api/workbench/**/models/capabilities?*', (route) =>
+    route.fulfill({ json: { status: 'ok', profiles: [profile] } }),
+  )
+  const url = new URL(target.url)
+  const key = videoTasksStorageKey(url.searchParams.get('workspaceId')!, url.pathname.split('/').at(-2)!)
+  const now = '2026-12-28T12:00:00.000Z'
+  const tasks = ['unknown', 'pending'].map((status) => {
+    const task = createSubmittingTask({
+      profileDisplayName: profile.displayName,
+      now,
+      request: {
+        purpose: 'media.generate',
+        kind: 'video',
+        profileKey: profile.profileKey,
+        idempotencyKey: 'local-' + status,
+        parameters: { prompt: '合成山景', durationSec: 6 },
+        aspectRatio: '9:16',
+        resolution: '720p',
+        references: [],
+        count: 1,
+      },
+    })
+    return applyVideoSubmitResult(
+      task,
+      submitResult({
+        generation: null,
+        registered: [],
+        invocation: invocation({
+          provider: 'jimeng',
+          invocationId: 'inv_' + status,
+          modelId: profile.modelId,
+          status,
+          usage: null,
+          completedAt: null,
+          error: status === 'pending' ? { code: 'JIMENG_NEED_LOGIN', retryable: false } : null,
+        }),
+      }),
+      now,
+    )
+  })
+  await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [key, serializeVideoTasks(tasks)])
+  await page.setViewportSize({ width: 1440, height: 1080 })
+  await page.goto(target.url)
+  await expect(page.getByText(/单机通道，非高可用.*不可取消/u)).toBeVisible()
+  await expect(page.getByTestId('video-task-panel')).toContainText('人工确认')
+  await expect(page.getByTestId('video-task-panel')).toContainText('等待本机重新登录')
+  await expect(page.getByTestId('video-task-retry')).toHaveCount(0)
+  await expect(page.getByTestId('video-submit')).toBeDisabled()
+  await page.screenshot({ path: '../../.cache/jimeng.png', fullPage: true })
+})

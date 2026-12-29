@@ -295,7 +295,11 @@ export function videoPanelSlots(state: VideoWorkspaceController, canWrite: boole
     ...inspection,
     cost: canWrite && (
       <span className={styles.metaText}>
-        {available ? '确认费用后才提交，取消也可能产生费用。' : '此模型暂不可用，请切换模型。'}
+        {selectedPolicy.profile.provider === 'jimeng'
+          ? '本机即梦 · 单机通道，非高可用。供应商不支持撤销，提交后不可取消。'
+          : available
+            ? '确认费用后才提交，取消也可能产生费用。'
+            : '此模型暂不可用，请切换模型。'}
       </span>
     ),
     actions: <SubmitVideo state={state} canWrite={canWrite} available={available} />,
@@ -312,6 +316,9 @@ function SubmitVideo({
   available: boolean
 }) {
   const { busyKey, wire } = state
+  const blocked = state.tasks.some(
+    (t) => t.invocation?.provider === 'jimeng' && ['unknown', 'interrupted'].includes(t.invocation.status),
+  )
   return (
     <ActionButton
       className={styles.primaryButton}
@@ -319,7 +326,7 @@ function SubmitVideo({
       busyLabel="处理中…"
       busy={busyKey !== null}
       testId="video-submit"
-      disabled={!canWrite || busyKey !== null || !wire.ready || !available}
+      disabled={!canWrite || busyKey !== null || !wire.ready || !available || blocked}
       onClickCapture={(event) => event.currentTarget.focus({ preventScroll: true })}
       onClick={() => void state.submit()}
     />

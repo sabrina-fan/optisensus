@@ -79,6 +79,7 @@ export function ReferenceTitle({ policy, draft }: { policy: VideoModelPolicy; dr
       </h3>
       <p className={styles.metaText}>
         {policy.resolutions &&
+          policy.profile.provider !== 'jimeng' &&
           policy.roles.includes('first_frame') &&
           '首尾帧需选自适应比例，不可与普通参考混用。'}
       </p>

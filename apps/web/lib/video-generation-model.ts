@@ -53,6 +53,14 @@ function isSingletonReferenceRole(role: string): boolean {
 
 export function deriveVideoPolicy(profile: ModelCapability): VideoModelPolicy | undefined {
   if (profile.purpose !== 'media.generate') return
+  if (
+    profile.provider === 'jimeng' &&
+    (!('generation' in profile) ||
+      !profile.available ||
+      !profile.authorization.authorized ||
+      profile.modelId.startsWith('seedance2.5'))
+  )
+    return
   const legacy = legacyPolicy(profile)
   if ('generation' in profile) return publishedPolicy(legacy, profile.generation)
   return profile.capabilities.includes('generation.video') ? legacy : undefined
@@ -297,7 +305,7 @@ export function validateVideoDraft(
   const references = validateReferences(policy, draft, assets, errors)
   const resolution = outputResolution(policy, draft, errors)
   if (policy.resolutions?.length && parameters) {
-    validateScene(draft, parameters, references, assets, errors)
+    validateScene(policy, draft, parameters, references, assets, errors)
   }
   if (errors.length > 0) return { ok: false, errors }
   if (parameters === undefined) return { ok: false, errors: ['生成参数不合法'] }

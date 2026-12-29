@@ -52,7 +52,19 @@ export function createSubmittingTask(input: {
   }
 }
 
-function statusOfInvocation(status: string): VideoTaskStatus {
+export function jimengIssue(invocation: ModelInvocation) {
+  if (invocation.provider !== 'jimeng') return
+  if (invocation.status === 'unknown' || invocation.status === 'interrupted')
+    return { code: 'JIMENG_UNKNOWN', message: '结果不明，需人工确认。请查询原单，勿重复提交或切换模型。' }
+  if (invocation.error?.code === 'JIMENG_NEED_LOGIN')
+    return { code: invocation.error.code, message: '等待本机重新登录，请查询原单。' }
+  if (invocation.error?.code === 'JIMENG_VIDEO_UNAVAILABLE')
+    return { code: invocation.error.code, message: '等待取片或归档，请查询原单。' }
+  return undefined
+}
+function statusOfInvocation(invocation: ModelInvocation): VideoTaskStatus {
+  if (jimengIssue(invocation)) return 'pending'
+  const { status } = invocation
   if (status === 'succeeded') return 'succeeded'
   if (status === 'cancelled') return 'cancelled'
   if (status === 'failed' || status === 'interrupted' || status === 'unknown') return 'failed'
@@ -83,13 +95,13 @@ export function applyVideoSubmitResult(
 ): VideoTaskRecord {
   return {
     ...task,
-    status: statusOfInvocation(result.invocation.status),
+    status: statusOfInvocation(result.invocation),
     replayed: result.replayed,
     invocation: result.invocation,
     ...(result.fee && { fee: result.fee }),
     generation: result.generation,
     registered: result.registered,
-    error: taskErrorOfInvocation(result.invocation.error),
+    error: jimengIssue(result.invocation) ?? taskErrorOfInvocation(result.invocation.error),
     updatedAt: now,
   }
 }
@@ -128,12 +140,12 @@ export function applyVideoCollectResult(
 ): VideoTaskRecord {
   return {
     ...task,
-    status: statusOfInvocation(result.invocation.status),
+    status: statusOfInvocation(result.invocation),
     invocation: result.invocation,
     ...(result.fee && { fee: result.fee }),
     generation: result.generation,
     registered: result.registered,
-    error: taskErrorOfInvocation(result.invocation.error),
+    error: jimengIssue(result.invocation) ?? taskErrorOfInvocation(result.invocation.error),
     updatedAt: now,
   }
 }
@@ -147,7 +159,7 @@ export function applyVideoCollectFailure(
     error.status !== undefined && error.status >= 400 && error.status < 500 && error.status !== 429
   return {
     ...task,
-    status: definitive ? 'failed' : task.status,
+    status: definitive && task.invocation?.provider !== 'jimeng' ? 'failed' : task.status,
     error: { code: error.code, message: error.message },
     updatedAt: now,
   }
@@ -172,6 +184,7 @@ export function retryVideoTask(
   idempotencyKey = newVideoIdempotencyKey(),
   id = newVideoTaskId(),
 ): VideoTaskRecord {
+  if (task.invocation && jimengIssue(task.invocation)) throw new Error('请查询原单，勿重复提交')
   return createSubmittingTask({
     request: { ...task.request, idempotencyKey },
     profileDisplayName: task.profileDisplayName,

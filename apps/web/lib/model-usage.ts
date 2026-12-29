@@ -27,6 +27,10 @@ export function parseModelUsage(value: unknown): ModelUsage | null | undefined {
   if (!row) return undefined
   const usage: ModelUsage = {}
   for (const [key, field] of Object.entries(row)) {
+    // Raw credits are independent observations, never a CNY counter.
+    if (key === 'creditCount' && typeof field === 'number' && Number.isFinite(field)) continue
+    if (key === 'creditSource' && field === 'jimeng.credit_count') continue
+    if (key === 'creditToProviderFeeMicros' && validCounter(field) && field > 0) continue
     if (key === 'providerFeeCny') {
       const cny = providerFee(field, row.providerFeeMicros)
       if (cny === undefined) return undefined

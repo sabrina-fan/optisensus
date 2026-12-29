@@ -30,15 +30,32 @@ function videoKinds(kinds: unknown) {
   return list(kinds, 3, (k) => ['video', 'image', 'workflow'].includes(k)) && kinds.includes('video')
 }
 
-function published(raw: unknown) {
+export function publishedVideo(raw: unknown, provider?: string) {
   const config = asRecord(raw)
-  if (!config || Object.keys(config).length !== 7) return
+  const local = provider === 'jimeng'
+  if (!config || Object.keys(config).length !== (local ? 8 : 7)) return
+  const modes = config.modes
+  if (
+    local &&
+    (!list(modes, 4, (m) => ['text2video', 'image2video', 'frames2video', 'multimodal2video'].includes(m)) ||
+      !modes.length ||
+      config.maxCount !== 1)
+  )
+    return
   const { kinds, referenceRoles, maxCount, maxReferences, aspectRatios, resolutions, workflows } = config
   if (!videoKinds(kinds) || !Array.isArray(workflows)) return
-  if (!videoRoles(referenceRoles) || !limit(maxCount, 1, 10) || !limit(maxReferences, 0, 8)) return
+  if (!videoRoles(referenceRoles) || !limit(maxCount, 1, 10) || !limit(maxReferences, 0, local ? 12 : 8))
+    return
   if (
     !list(aspectRatios, 16, (v) => ratioPattern.test(v)) ||
     !list(resolutions, 16, (v) => resolutionPattern.test(v))
+  )
+    return
+  if (
+    local &&
+    (!resolutions.length ||
+      resolutions.some((r) => !['720p', '1080p'].includes(r)) ||
+      referenceRoles.includes('mask'))
   )
     return
   return { roles: referenceRoles, maxReferences, maxCount, aspectRatios, resolutions }
@@ -46,7 +63,7 @@ function published(raw: unknown) {
 
 // Empty resolutions plus legacy tokens is the old parameter-driven API.
 export function publishedPolicy(legacy: VideoModelPolicy, raw: unknown): VideoModelPolicy | undefined {
-  const spec = published(raw)
+  const spec = publishedVideo(raw, legacy.profile.provider)
   if (!spec) return
   const { profile } = legacy
   const declares = (prefix: string) => profile.capabilities.some((token) => token.startsWith(prefix))
@@ -104,7 +121,20 @@ export function outputResolution(policy: VideoModelPolicy, draft: VideoFormDraft
   return undefined
 }
 
+export function publishedModeError(raw: unknown, refs: readonly { role: string }[], prompt: unknown) {
+  const modes = asRecord(raw)?.modes
+  if (!Array.isArray(modes)) return '模型未发布视频模式'
+  const first = refs.filter((r) => r.role === 'first_frame').length
+  const last = refs.filter((r) => r.role === 'last_frame').length
+  if ((first || last) && (first !== 1 || last > 1 || first + last !== refs.length)) return '首尾帧组合无效'
+  const mode = last ? 'frames2video' : first ? 'image2video' : refs.length ? 'multimodal2video' : 'text2video'
+  if (!modes.includes(mode)) return '模型未发布该参考模式'
+  if (mode !== 'multimodal2video' && (typeof prompt !== 'string' || !prompt.trim())) return '此模式需要提示词'
+  return undefined
+}
+
 export function validateScene(
+  policy: VideoModelPolicy,
   draft: VideoFormDraft,
   parameters: Record<string, unknown>,
   refs: VideoGenerationReference[],
@@ -114,6 +144,21 @@ export function validateScene(
   if (parameters.draft === true && draft.parameterValues.resolution !== '480p')
     errors.push('草稿模式仅支持 480p')
 
+  const profile = policy.profile
+  if (profile.provider === 'jimeng') {
+    const error = publishedModeError(
+      'generation' in profile ? profile.generation : undefined,
+      refs,
+      parameters.prompt,
+    )
+    if (error) errors.push(error)
+    const media = refs.map((r) => assets.find((a) => a.id === r.assetId)?.contentType)
+    const count = (prefix: string) => media.filter((m) => m?.startsWith(prefix)).length
+    if (count('image/') > 9 || count('video/') > 3 || count('audio/') > 3)
+      errors.push('混合参考最多 9 张图、3 段视频和 3 段音频')
+    if (refs.length && count('audio/') === refs.length) errors.push('请至少提供一张图或一段视频')
+    return
+  }
   const issue = sceneError(draft, parameters, refs, assets)
   if (issue) errors.push(issue)
 }

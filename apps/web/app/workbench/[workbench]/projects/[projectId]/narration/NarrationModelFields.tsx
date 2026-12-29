@@ -15,6 +15,7 @@ function SelectedModelInfo({ model }: { model: ModelCapability }) {
         当前模型：{model.displayName}（<code>{model.profileKey}</code>）· 配置 v{model.configVersion} ·{' '}
         {model.provider} / {model.modelId} · {modelStatusText(model)} · 授权
         {modelAuthorizationText(model.authorization)}
+        {model.provider === 'jimeng' && ' · 本机即梦单机通道，非高可用。供应商不支持撤销，提交后不可取消。'}
       </p>
       {!model.available ? (
         <p className={styles.noticeError} data-testid="narration-selected-model-warning">
@@ -58,7 +59,11 @@ export function NarrationModelFields({
             <option value={form.modelProfileKey}>{form.modelProfileKey}（平台当前不可见）</option>
           ) : null}
           {models.map((model) => (
-            <option key={model.profileKey} value={model.profileKey}>
+            <option
+              key={model.profileKey}
+              value={model.profileKey}
+              disabled={model.provider === 'jimeng' && !model.available}
+            >
               {model.displayName}（{model.profileKey}）· {modelStatusText(model)}
             </option>
           ))}

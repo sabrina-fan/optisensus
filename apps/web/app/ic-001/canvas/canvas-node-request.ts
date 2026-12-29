@@ -1,3 +1,4 @@
+import { publishedVideo, publishedModeError } from '../../../lib/video-generation-policy.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { prefixedPrompt } from '../../../lib/ic-generation-prompt.ts'
 import { applyCameraPrompt, parseCameraControl } from '../../../lib/camera/camera-control.ts'
@@ -6,7 +7,7 @@ import { field, type planNode } from './canvas-node-plan.ts'
 
 type Meta = Record<string, unknown>
 type Plan = ReturnType<typeof planNode>
-type Profile = Pick<ModelCapability, 'modelId' | 'profileKey' | 'configVersion'> &
+type Profile = { generation?: unknown } & Pick<ModelCapability, 'modelId' | 'profileKey' | 'configVersion'> &
   Partial<Pick<ModelCapability, 'parameters' | 'provider' | 'purpose' | 'capabilities'>>
 
 export function nodePurpose(kind: string) {
@@ -92,6 +93,11 @@ function visual(plan: Plan, meta: Meta, profile: Profile, system: string) {
 }
 
 function visualSize(plan: Plan, profile: Profile, meta: Meta, parameters: Meta, count: number) {
+  if (plan.kind === 'video' && profile.generation !== undefined) {
+    const spec = publishedVideo(profile.generation, profile.provider)
+    if (!spec) throw new Error('模型视频档案无效')
+    if (spec.resolutions.length) return publishedSize(spec, plan, profile, meta, parameters, count)
+  }
   if (plan.kind === 'video' && profile.provider === 'seedance')
     return seedanceSize(meta, parameters, plan.references, count)
   const size = dimensions(meta)
@@ -122,6 +128,43 @@ export function nodeRequest(
   }
   const settings = kind === 'video' ? videoSettings(meta, options, profile) : meta
   return { ...model, ...visual(plan, settings, profile, systemPrompt) }
+}
+
+function publishedSize(
+  spec: NonNullable<ReturnType<typeof publishedVideo>>,
+  plan: Plan,
+  profile: Profile,
+  meta: Meta,
+  parameters: Meta,
+  count: number,
+) {
+  const refs = plan.references
+  if (
+    count > spec.maxCount ||
+    refs.length > spec.maxReferences ||
+    refs.some((r) => !spec.roles.some((role) => role === r.role))
+  )
+    throw new Error('数量或参考素材超出档案范围')
+  const size = dimensions(meta)
+  const quality = field(meta.vquality).replace(/p$/u, '')
+  const resolution = quality ? quality + 'p' : (size.resolution ?? spec.resolutions[0])
+  if (
+    !resolution ||
+    !spec.resolutions.includes(resolution) ||
+    (size.resolution && size.resolution !== resolution)
+  )
+    throw new Error('模型不支持该分辨率')
+  if (parameters.draft && resolution !== '480p') throw new Error('草稿仅支持 480p')
+  const local = profile.provider === 'jimeng'
+  if (local) {
+    const issue = publishedModeError(profile.generation, refs, parameters.prompt)
+    if (issue) throw new Error(issue)
+  }
+  const aspectRatio = (local ? size.aspectRatio : frameRatio(size.aspectRatio, refs)) ?? spec.aspectRatios[0]
+  if (aspectRatio && !spec.aspectRatios.includes(aspectRatio)) throw new Error('模型不支持该比例')
+  if (Object.keys(parameters).some((k) => !Object.hasOwn(profile.parameters ?? {}, k)))
+    throw new Error('模型未发布该视频参数')
+  return { resolution, ...(aspectRatio ? { aspectRatio } : {}) }
 }
 
 function seedanceSize(meta: Meta, parameters: Meta, refs: Plan['references'], count: number) {
@@ -165,11 +208,20 @@ function videoDuration(secondsValue: unknown, profile: Profile) {
   const seconds = Number(secondsValue)
   if (!Number.isFinite(seconds) || (seconds <= 0 && seconds !== -1)) throw new Error('视频时长无效')
   if (
+    !profile.generation &&
     profile.provider === 'seedance' &&
     seconds !== -1 &&
     (!Number.isInteger(seconds) || seconds < 4 || seconds > 30)
   )
     throw new Error('直连视频时长无效')
+  const field = profile.parameters?.durationSec ?? profile.parameters?.duration
+  if (
+    field &&
+    ((field.type === 'integer' && !Number.isInteger(seconds)) ||
+      seconds < (field.min ?? -Infinity) ||
+      seconds > (field.max ?? Infinity))
+  )
+    throw new Error('视频时长超出档案范围')
   return durationParameter(seconds, profile.parameters ?? {})
 }
 
@@ -181,10 +233,12 @@ function durationParameter(seconds: number, fields: ModelCapability['parameters'
 }
 
 function videoParameters(parameters: Meta, meta: Meta, profile: Profile) {
-  if (meta.seconds !== undefined) Object.assign(parameters, videoDuration(meta.seconds, profile))
+  const seconds = meta.seconds ?? (profile.generation ? profile.parameters?.durationSec?.default : undefined)
+  if (seconds !== undefined) Object.assign(parameters, videoDuration(seconds, profile))
   videoFlags(parameters, meta, profile)
   if (meta.negativePrompt) parameters.negativePrompt = field(meta.negativePrompt)
-  if (meta.vquality && profile.provider !== 'seedance') parameters.quality = field(meta.vquality)
+  if (meta.vquality && !profile.generation && profile.provider !== 'seedance')
+    parameters.quality = field(meta.vquality)
   if (profile.parameters?.draft?.type === 'boolean' && ['draft', 'std'].includes(field(meta.mode)))
     parameters.draft = meta.mode === 'draft'
   else if (meta.mode) parameters.mode = field(meta.mode)
@@ -222,6 +276,16 @@ function validateOptions(meta: Meta) {
 
 function durationValues(fields: ModelCapability['parameters']) {
   const duration = fields.durationSec ?? fields.duration
+  if (
+    duration?.type === 'integer' &&
+    duration.min !== undefined &&
+    duration.max !== undefined &&
+    duration.max >= duration.min &&
+    duration.max - duration.min <= 60
+  ) {
+    const min = duration.min
+    return Array.from({ length: duration.max - min + 1 }, (_, i) => String(min + i))
+  }
   return duration?.type === 'enum' ? (duration.enum ?? []) : []
 }
 

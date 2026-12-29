@@ -225,3 +225,28 @@ test('视频账单只从当前登录主体读取，浏览器任务缓存不保�
   assert.ok(!data.includes('private-version'))
   assert.deepEqual(parseVideoTasks(data), [task])
 })
+
+test('OPT-JIMENG 登录与未知结果保留原单，不进入失败重提', () => {
+  const task = createdTask()
+  const pending = applyVideoSubmitResult(
+    task,
+    submitResult({
+      invocation: invocation({
+        provider: 'jimeng',
+        status: 'pending',
+        error: { code: 'JIMENG_NEED_LOGIN', retryable: false },
+      }),
+    }),
+    task.updatedAt,
+  )
+  assert.match(pending.error?.message ?? '', /等待本机重新登录/u)
+  const unknown = applyVideoCollectResult(
+    pending,
+    submitResult({ invocation: invocation({ provider: 'jimeng', status: 'unknown', error: null }) }),
+    task.updatedAt,
+  )
+  assert.match(unknown.error?.message ?? '', /人工确认/u)
+  assert.equal(unknown.status, 'pending')
+  assert.deepEqual(recoverableVideoTasks([unknown]), [])
+  assert.throws(() => retryVideoTask(unknown, task.updatedAt))
+})
