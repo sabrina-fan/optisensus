@@ -122,7 +122,7 @@ export function IcSystemPromptsPanel({ base, canManage }: { base: string; canMan
       ) : null}
       {!draft && !error ? <p className={styles.hint}>正在读取系统提示词…</p> : null}
       {draft ? (
-        <div className={styles.grid}>
+        <div className={`${styles.grid} ${styles.promptGrid}`}>
           {fields.map(([key, label]) => (
             <label className={styles.field} key={key}>
               {label}

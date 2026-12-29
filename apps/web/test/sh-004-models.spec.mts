@@ -1,3 +1,4 @@
+import { verifySettingsLayout, verifyReadOnlyRetry } from './support/model-settings-layout.mts'
 import { configureWebModelBudget } from './support/model-budget-web-api.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -347,4 +348,34 @@ test('SH-004 工作台管理员保存工作台默认 max_tokens，重开表单�
   await page.getByTestId('model-selection-panel').screenshot({ path: info.outputPath('max-tokens.png') })
   await assertNoSecretLeak(page, traffic, services)
   expect(blocked).toEqual([])
+})
+
+test('SH-004 管理布局保留选择、焦点和参数，换宽不重读或提交', async ({ page }, info) => {
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked)
+  await loginAs(page, services)
+  const traffic = recordTraffic(page)
+  await openModelSettingsDirect(page, services, 'ic', 'admin')
+  await verifySettingsLayout(page, info)
+  const reads = traffic.requests.filter((r) => new URL(r.url).pathname.includes('/models/'))
+  expect(reads.map((r) => [r.method, new URL(r.url).pathname.split('/').pop()].join(' ')).sort()).toEqual([
+    'GET capabilities',
+    'GET selections',
+    'GET system-prompts',
+  ])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await clickAndAwait(
+    page,
+    page.getByTestId('model-selection-reset-text.generate'),
+    'POST',
+    '/selections/text.generate/reset',
+    200,
+  )
+  await expect(page.getByTestId('model-selections-empty')).toBeVisible()
+  expect(traffic.requests.filter((r) => r.method !== 'GET')).toHaveLength(1)
+  expect(blocked).toEqual([])
+})
+
+test('SH-004 只读配置失败仅重读，撤权后不留调用入口', async ({ page }) => {
+  await verifyReadOnlyRetry(page, services)
 })

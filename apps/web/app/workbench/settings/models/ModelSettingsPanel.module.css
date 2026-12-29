@@ -401,22 +401,28 @@
 }
 
 /* Settings page: one flat surface, hairline section rhythm (Operate mode). */
-.settingsPanel {
-  gap: 0;
-  margin-top: 14px;
-  padding: 0;
-  color: var(--os-color-text);
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-
 .settingsPanel .panelHeader {
   align-items: center;
-  padding: 14px 0 12px;
+  padding: 10px 0 0;
   border-top: 1px solid var(--os-color-border);
 }
-
+.details .cardHead h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.details .grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container workspace (width > 940px) {
+  .settingsPanel section:has(> .details) {
+    position: sticky;
+    top: calc(var(--os-topbar-height) + 12px);
+    max-height: calc(100dvh - var(--os-topbar-height) - 24px);
+    overflow: auto;
+    padding: 5px;
+    scroll-padding: 6px;
+  }
+}
 .settingsPanel .panelHeader h2 {
   margin: 0;
   font-size: 16px;
@@ -428,15 +434,11 @@
   min-width: 0;
 }
 
-.settingsPanel .panelHeader > .row {
-  flex-shrink: 0;
-}
-
 .settingsPanel .panelHeader .metaText {
   margin-top: 3px;
 }
 
-.settingsPanel > .section {
+.settingsPanel .section {
   gap: 10px;
   margin: 0;
   padding: 16px 0;
@@ -573,7 +575,7 @@
     padding-top: 12px;
   }
 
-  .settingsPanel > .section {
+  .settingsPanel .section {
     padding: 14px 0;
   }
 
@@ -678,5 +680,20 @@
   .settingsPanel .table td .smallButton {
     min-height: 36px;
     padding: 4px 10px;
+  }
+}
+
+@media (max-width: 720px) {
+  .settingsPanel .promptGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .promptGrid .field {
+    grid-template-columns: 74px minmax(0, 1fr);
+    align-items: center;
+  }
+  .promptGrid .field .textarea {
+    min-height: 48px;
+    line-height: 1.35;
   }
 }
