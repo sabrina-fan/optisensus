@@ -11,9 +11,10 @@
   outline: 2px solid var(--os-color-focus);
   outline-offset: 3px;
 }
+.row,
 .toolbar,
 .context,
-.context div,
+.context > div,
 .actions {
   display: flex;
   align-items: center;
@@ -26,7 +27,7 @@
   padding-block: 0 12px;
   border-bottom: 1px solid var(--os-color-border);
 }
-.toolbar h1 {
+.toolbar > h1 {
   margin: 0;
   font-size: 21px;
   line-height: 1.4;
@@ -86,7 +87,7 @@
   .toolbar {
     gap: 6px 8px;
   }
-  .toolbar h1 {
+  .toolbar > h1 {
     font-size: 19px;
   }
   .context {
@@ -114,4 +115,49 @@
     padding: 16px 0 0;
     border-top: 1px solid var(--os-color-border);
   }
+}
+
+.row {
+  gap: 8px;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table :is(th, td) {
+  padding: var(--os-space-2, 8px);
+  text-align: start;
+  vertical-align: top;
+}
+.table th {
+  border-bottom: 1px solid var(--os-color-border);
+}
+.list {
+  display: grid;
+  gap: var(--os-space-2, 8px);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.navigation {
+  composes: row;
+  overflow-wrap: anywhere;
+}
+.navigation select {
+  min-height: var(--os-control-height);
+  max-width: min(100%, 24rem);
+  min-width: 0;
+  font: inherit;
+  color: var(--os-color-text);
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border-strong);
+  border-radius: var(--os-radius-sm);
+  padding-inline: 10px;
+}
+.navigation summary {
+  cursor: pointer;
+  color: var(--os-color-accent);
+}
+.navigation [role='alert'] {
+  color: var(--os-color-danger);
 }

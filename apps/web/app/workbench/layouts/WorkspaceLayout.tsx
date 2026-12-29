@@ -1,0 +1,112 @@
+import type { ReactNode } from 'react'
+import { StateView, type StateViewProps } from '@optisensus/ui'
+import { WorkspacePanel, type WorkspacePanelProps } from '../blocks/WorkspacePanel.tsx'
+import blocks from '../blocks/WorkspaceBlocks.module.css'
+import styles from './WorkspaceLayout.module.css'
+
+type Common = {
+  /** 主编辑区或列表的可访问名称。项目导航与工具由父级传入，避免重复请求。 */
+  label: string
+  children: ReactNode
+  navigation?: ReactNode
+  toolbar?: ReactNode
+  inspector?: WorkspacePanelProps
+  cost?: ReactNode
+  actions?: ReactNode
+  /** 首次进入或阻断态。撤权时替换整个项目，标题和操作只传安全内容。 */
+  state?: StateViewProps | undefined
+  /** 嵌入已有滚动页用 flow。viewport 预留壳高，可由父级指定 --workspace-height。 */
+  scroll?: 'flow' | 'viewport'
+}
+type Creation = Common & { assets?: WorkspacePanelProps }
+/** IC 无限画布、节点工作流。主区编排节点与连线，素材和属性分居两侧。
+ * 窄屏按需展开，保存与退出留在工具栏。快捷键归画布，取消拖动恢复选区，关闭工具回焦来源节点。 */
+export type CanvasLayoutProps = Creation & { variant: 'canvas' }
+/** JM 口播与带看、CY 图书与动画。编辑当前段、页或场景，宽屏并排预览，窄屏收起目录和参数。
+ * 切段保留草稿和选择，人物与音色独立。重做只作用于当前段，费用紧邻确认。 */
+export type EditorLayoutProps = Creation & { variant: 'editor'; player?: ReactNode }
+/** 视频剪辑、逐镜复刻、取帧。播放器下方是定位控件和独立横滚轨道，窄屏参数收起。
+ * 业务共享键盘、拖动及逐帧时间点，切版本时核对来源与可用时长。 */
+export type TimelineLayoutProps = Creation & { variant: 'timeline'; player: ReactNode; timeline: ReactNode }
+/** 素材库、历史作品、风格图鉴。搜索、预览、选用，宽屏并列详情，窄屏按需展开。
+ * 列表保留筛选、位置和同名标识，关闭回触发点，应用失败只重试原选择，未授权不提供应用按钮。 */
+export type BrowserLayoutProps = Common & { variant: 'browser'; filters?: WorkspacePanelProps }
+/** 权限、价格、模型配置。工具栏查询，列表对齐行操作，窄屏表格局部滚动，检查器收起。
+ * 输入前标明影响，取消保留原值并回焦，提交期间由域锁定，异常先核对原记录。 */
+export type ManagementLayoutProps = Common & { variant: 'management' }
+
+export type WorkspaceLayoutProps =
+  | CanvasLayoutProps
+  | EditorLayoutProps
+  | TimelineLayoutProps
+  | BrowserLayoutProps
+  | ManagementLayoutProps
+
+/**
+ * 切换 variant 时保持组件和业务 key 不变。空态、加载和错误可在单个插槽使用 StateView。
+ * 刷新中保留 children，重试只重读。权限、草稿、锁、确认和焦点返回由触发操作的域持有。
+ */
+export function WorkspaceLayout(props: WorkspaceLayoutProps) {
+  const {
+    navigation,
+    toolbar,
+    children,
+    label,
+    inspector,
+    cost,
+    actions,
+    state,
+    scroll = 'flow',
+    variant,
+  } = props
+  if (state) return <StateView compact {...state} />
+  const side = sidePanel(props)
+  return (
+    <div className={blocks.workspace}>
+      <div className={styles.frame} data-layout={variant} data-scroll={scroll}>
+        {navigation}
+        {toolbar}
+        <div className={styles.content}>
+          {side && <WorkspacePanel {...side} overlay={variant === 'canvas'} />}
+          <div className={styles.stage}>
+            {'player' in props && present(props.player) && (
+              <section className={styles.player} aria-label="播放器">
+                {props.player}
+              </section>
+            )}
+            <section className={styles.main} aria-label={label}>
+              {children}
+            </section>
+            {variant === 'timeline' && (
+              <section tabIndex={0} className={styles.timeline} aria-label="时间线">
+                {props.timeline}
+              </section>
+            )}
+          </div>
+          {inspector && (
+            <WorkspacePanel {...inspector} overlay={variant === 'canvas' || variant === 'timeline'} />
+          )}
+        </div>
+        <Operations cost={cost} actions={actions} />
+      </div>
+    </div>
+  )
+}
+
+function sidePanel(props: WorkspaceLayoutProps) {
+  if (props.variant === 'browser') return props.filters
+  return 'assets' in props ? props.assets : undefined
+}
+
+function present(node: ReactNode) {
+  return node != null && typeof node !== 'boolean' && node !== ''
+}
+function Operations({ cost, actions }: Pick<Common, 'cost' | 'actions'>) {
+  if (!present(cost) && !present(actions)) return null
+  return (
+    <div className={styles.operations} role="group" aria-label="操作">
+      {present(cost) && <div className={styles.cost}>{cost}</div>}
+      {actions}
+    </div>
+  )
+}

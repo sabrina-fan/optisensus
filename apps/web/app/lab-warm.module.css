@@ -8,60 +8,38 @@
   color: var(--os-color-text);
   background: var(--os-color-bg);
 }
-.root *,
-.root *::before,
-.root *::after {
-  box-sizing: border-box;
-}
 .root > header,
 .root .header {
-  margin: 0 0 22px;
-  padding: 26px 28px 24px;
-  color: var(--os-color-text);
-  background: linear-gradient(135deg, var(--os-color-surface-raised), var(--os-color-surface));
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-xl);
-  box-shadow: var(--os-shadow-soft);
+  margin-block-end: 20px;
+  padding-block-end: 14px;
+  border-bottom: 1px solid var(--os-color-border);
 }
 .root > header > p:first-child,
 .root .eyebrow {
-  display: inline-block;
-  margin: 0 0 10px;
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--os-color-accent-soft-text);
-  background: var(--os-color-accent-soft);
-  border-radius: 999px;
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--os-color-text-muted);
 }
 .root > header > h1,
 .root .title {
-  margin: 0 0 10px;
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC", "Noto Serif SC", serif;
-  font-size: clamp(27px, 3.2vw, 38px);
-  font-weight: 600;
-  line-height: 1.18;
+  margin: 0 0 6px;
+  font-size: 22px;
+  line-height: 1.35;
   letter-spacing: -0.01em;
-  color: var(--os-color-text);
 }
 .root > header > h1 + p,
 .root .lede {
-  max-width: 82ch;
+  max-width: 72ch;
   margin: 0;
-  font-size: 14px;
-  line-height: 1.65;
   color: var(--os-color-text-muted);
 }
 .root > footer,
 .root .footer {
   margin-top: 22px;
-  padding: 14px 16px;
-  font-size: 12.5px;
+  padding-top: 14px;
+  font-size: 13px;
   color: var(--os-color-text-muted);
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
+  border-top: 1px solid var(--os-color-border);
 }
 .root .versionBar {
   margin-top: 16px;
@@ -75,15 +53,15 @@
 .root .surface {
   color: var(--os-color-text);
   background: var(--os-color-surface);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-lg);
-  box-shadow:
-    0 1px 2px rgba(53, 42, 32, 0.05),
-    0 14px 34px -24px rgba(53, 42, 32, 0.35);
+  border-radius: var(--os-radius-sm);
+}
+.root .surface .surface {
+  background: transparent;
+  border-radius: 0;
 }
 .root .panelPad {
   margin-top: 18px;
-  padding: 20px;
+  padding: clamp(12px, 2vw, 20px);
 }
 .root .heading {
   color: var(--os-color-text);
@@ -121,12 +99,11 @@
   background: var(--os-color-warning-bg);
   border-color: var(--os-color-warning-border);
 }
-.root button,
-.root a.button,
-.root .button {
+:where(.root) button,
+.root :is(.button, .secondaryButton, .primaryButton, .dangerButton) {
   min-height: 36px;
   padding: 7px 13px;
-  font-family: inherit;
+  font: inherit;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
@@ -135,49 +112,33 @@
   background: var(--os-color-surface-raised);
   border: 1px solid var(--os-color-border);
   border-radius: var(--os-radius-sm);
-  transition:
-    background 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
 }
-.root button:hover,
-.root a.button:hover,
-.root .button:hover {
+:where(.root) button:where(:hover:not(:disabled)),
+.root :is(.button, .secondaryButton):hover {
   background: var(--os-color-surface-muted);
   border-color: var(--os-color-border-strong);
 }
-.root input,
-.root select,
-.root textarea {
+:where(.root)
+  :is(input, select, textarea):where(
+    :not([type='checkbox'], [type='radio'], [type='range'], [type='hidden'])
+  ) {
   min-height: 38px;
+  max-width: 100%;
   padding: 8px 10px;
   font-family: inherit;
   color: var(--os-color-text);
   background: var(--os-color-surface-raised);
-  border: 1px solid var(--os-color-border);
+  border: 1px solid var(--os-color-border-strong);
   border-radius: var(--os-radius-sm);
 }
-.root input:focus-visible,
-.root select:focus-visible,
-.root textarea:focus-visible,
-.root button:focus-visible,
-.root a:focus-visible {
-  outline: 2px solid var(--os-color-focus);
-  outline-offset: 2px;
-}
-.root a {
+:where(.root) a {
   color: var(--os-color-accent);
 }
-.root table {
-  color: var(--os-color-text);
+.root :is(table, td, th) {
   border-color: var(--os-color-border);
 }
 .root th {
   color: var(--os-color-text-muted);
-}
-.root td,
-.root th {
-  border-color: var(--os-color-border);
 }
 .root .primaryButton {
   color: var(--os-color-on-accent);
@@ -188,12 +149,6 @@
   background: var(--os-color-accent-hover);
   border-color: var(--os-color-accent-hover);
 }
-.root .dangerButton,
-.root .secondaryButton {
-  color: var(--os-color-text);
-  background: var(--os-color-surface-raised);
-  border-color: var(--os-color-border);
-}
 .root .dangerButton {
   color: var(--os-color-danger);
   background: var(--os-color-danger-bg);
@@ -203,20 +158,8 @@
   .root {
     padding: 18px 14px 48px;
   }
-  .root > header,
-  .root .header {
-    padding: 20px 18px;
-    border-radius: var(--os-radius-lg);
-  }
-  .root .panelPad {
-    padding: 16px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .root *,
-  .root *::before,
-  .root *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  .root > header > h1,
+  .root .title {
+    font-size: 20px;
   }
 }

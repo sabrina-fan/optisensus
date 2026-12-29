@@ -1,0 +1,106 @@
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--os-space-3, 12px);
+  accent-color: var(--os-color-accent);
+  font-size: var(--os-text-control, 14px);
+  line-height: var(--os-leading-body, 1.5);
+}
+.frame[data-scroll='viewport'] {
+  block-size: var(--workspace-height, calc(100dvh - var(--os-topbar-height)));
+  min-block-size: 20rem;
+  overflow: auto;
+}
+.content {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  gap: var(--workspace-gap, var(--os-space-4, 16px));
+  flex: 1 1 auto;
+}
+.content > :not(.stage) {
+  flex: 0 0 var(--workspace-rail, clamp(196px, 21%, 320px));
+}
+.stage {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--os-space-3, 12px);
+}
+.main,
+.player,
+.timeline {
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px;
+  overflow: auto;
+  scroll-padding: 5px;
+}
+.frame[data-layout='canvas'] .stage {
+  align-content: stretch;
+}
+.frame[data-layout='editor'] .stage:has(.player) {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+@container workspace (width > 940px) {
+  .frame[data-layout='browser'] .content > :first-child:not(.stage) {
+    flex-basis: 190px;
+  }
+  .frame[data-layout='management'] .content > :last-child:not(.stage) {
+    flex-basis: 32%;
+  }
+}
+.frame[data-scroll='viewport'] .content > * {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+}
+.operations {
+  composes: row from '../blocks/WorkspaceBlocks.module.css';
+  justify-content: flex-end;
+  flex: none;
+  gap: 8px 12px;
+  padding: 10px 4px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--os-color-border);
+}
+.cost {
+  margin-inline-end: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+}
+@container workspace (max-width:940px) {
+  .content {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .frame .content > :not(.stage) {
+    flex: 0 0 auto;
+  }
+  .frame[data-scroll='viewport'] .content {
+    overflow: auto;
+  }
+  .frame[data-scroll='viewport'] .content > * {
+    overflow: visible;
+  }
+  .frame[data-layout='management'][data-scroll='viewport'] .stage {
+    flex: 1;
+    min-height: 8rem;
+    overflow: auto;
+  }
+  .stage {
+    flex: 1 0 auto;
+  }
+}
+@container workspace (max-width:620px) {
+  .frame {
+    gap: 6px;
+  }
+  .frame[data-layout='editor'] .stage:has(.player) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
