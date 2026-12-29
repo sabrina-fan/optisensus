@@ -1,7 +1,6 @@
 import { createWorkspace, grantEntitlement } from './support/permissions-web-api.mts'
 import { expect, test, type Page } from '@playwright/test'
-import { resolve } from 'node:path'
-import { root } from './support/identity-fixtures.mts'
+import { button, panel, matrix } from './qa-budget-review-support.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import {
   openAdminFromOverview,
@@ -20,31 +19,6 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => services?.close())
 
-async function matrix(page: Page, state: string) {
-  for (const width of [390, 820, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme })
-      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
-      await page.evaluate(async () => {
-        await document.fonts.ready
-        window.scrollTo(0, 0)
-      })
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      if (state === 'detail')
-        await panel(page).screenshot({
-          animations: 'disabled',
-          path: resolve(root, '.cache/qa-budget-review-1229', 'panel-' + width + '-' + colorScheme + '.png'),
-        })
-      await page.evaluate(() => window.scrollTo(0, 0))
-      await page.screenshot({
-        fullPage: true,
-        animations: 'disabled',
-        path: resolve(root, '.cache/qa-budget-review-1229', state + '-' + width + '-' + colorScheme + '.png'),
-      })
-    }
-  }
-}
 async function open(page: Page) {
   const blocked: string[] = []
   await blockExternal(page, services.webBase, blocked)
@@ -88,8 +62,6 @@ test('BPA-06 按需查看待核明细，取消无写入', async ({ page }) => {
   expect(blocked).toEqual([])
 })
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const panel = (page: Page) => page.getByRole('region', { name: '预算待核' })
 const item = {
   reviewId: 'br_01',
   taskId: 'task_frame_01',
@@ -100,7 +72,7 @@ const item = {
   reason: 'measured_usage_missing:compute_ms',
   reservationCount: 2,
   units: ['provider_fee_micros', 'compute_ms'],
-  version: 1,
+  version: 7,
 }
 function detail(settled: boolean) {
   const review = { ...item, status: settled ? 'settled' : item.status }
@@ -200,6 +172,67 @@ async function confirm(page: Page) {
   await page.getByLabel('核实依据').fill('记录 029')
   await button(page, '核对提交内容').click()
 }
+test('游标翻页直到第 201 条，重复点击只取一页，切换筛选清空游标', async ({ page }) => {
+  const { blocked, requests } = await open(page)
+  const writes = await mock(page, 'lost')
+  const path =
+    services.webBase + '/api/workbench/workspaces/' + services.workspaceId + '/workbenches/ic/usage/reviews'
+  const tokens = [null, 'opaque+/= ?&%', 'page#3:+/']
+  const cursors: (string | null)[] = []
+  await page.route(
+    (url) => url.href.split('?')[0] === path,
+    (route) => {
+      const url = new URL(route.request().url())
+      const cursor = url.searchParams.get('cursor')
+      cursors.push(cursor)
+      const index = tokens.indexOf(cursor)
+      expect(index).toBeGreaterThanOrEqual(0)
+      const reviews =
+        index === 2
+          ? [item]
+          : Array.from({ length: 100 }, (_, n) => ({
+              ...item,
+              reviewId: 'br_page_' + index + '_' + n,
+              model: 'model_' + (100 * index + n + 1),
+            }))
+      return route.fulfill({ json: { status: 'ok', reviews, nextCursor: tokens[index + 1] ?? null } })
+    },
+  )
+  await button(page, '查看预算待核').click()
+  await expect(panel(page)).toContainText('model_100')
+  const next = button(page, '下一页')
+  await expect(next).toBeVisible()
+  await next.evaluate((node) => {
+    if (node instanceof HTMLButtonElement) {
+      node.click()
+      node.click()
+    }
+  })
+  await expect(panel(page)).toContainText('model_200')
+  await next.click()
+  await expect(panel(page)).toContainText('frame-model')
+  await expect(next).toHaveCount(0)
+  await matrix(page, 'third')
+  await button(page, '查看详情').click()
+  await expect(panel(page)).toContainText('用户 user_01')
+  await button(page, '返回列表').click()
+  await button(page, '上一页').click()
+  await expect(panel(page)).toContainText('model_101')
+  await button(page, '查看全部记录').click()
+  await expect(panel(page)).toContainText('model_1 ·')
+  await page.route(services.webBase + '/api/workbench/workbenches', (route) =>
+    route.fulfill({ json: { status: 'ok', workspaces: [] } }),
+  )
+  await next.click()
+  await expect(page.getByTestId('admin-section-panel-usage').getByRole('alert')).toContainText('权限')
+  await expect(panel(page)).toHaveCount(0)
+  await expect(page.getByTestId('admin-usage-counts')).toHaveCount(0)
+  expect(cursors).toEqual([...tokens, tokens[1], null])
+  expect(requests.filter((r) => r === 'GET reviews')).toHaveLength(5)
+  expect(writes).toEqual([])
+  expect(blocked).toEqual([])
+})
+
 test('回执丢失后只按同一意图重试，幂等回执刷新源账本一次', async ({ page }) => {
   const { blocked, writes, requests } = await inspect(page, 'lost')
   await button(page, '释放预占').click()
@@ -212,6 +245,7 @@ test('回执丢失后只按同一意图重试，幂等回执刷新源账本一�
   expect(writes).toHaveLength(2)
   expect(writes[0]).toEqual({
     action: 'release',
+    expectedVersion: 7,
     reason: '已核对本单',
     basis: '记录 029',
     projectId: item.projectId,
@@ -329,5 +363,33 @@ test('切换工作空间清除确认内容，空账本不展示入口', async ({
   await expect(panel(page)).toHaveCount(0)
   await expect(page.getByText(/记录 029/u)).toHaveCount(0)
   expect(writes).toEqual([])
+  expect(blocked).toEqual([])
+})
+
+test('非法版本不得进入确认，循环游标不得继续翻页', async ({ page }) => {
+  const { blocked, requests } = await open(page)
+  const versions = [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]
+  await page.route(services.webBase + '/**/usage/reviews*', (route) => {
+    const version = versions.shift()
+    const cursor = new URL(route.request().url()).searchParams.get('cursor')
+    return route.fulfill({
+      json: {
+        status: 'ok',
+        reviews: [{ ...item, version: version ?? item.version }],
+        nextCursor: cursor ?? 'repeat',
+      },
+    })
+  })
+  await button(page, '查看预算待核').click()
+  for (let n = 0; n < 4; n++) {
+    await expect(panel(page).getByRole('alert')).toContainText('无法核对')
+    await expect(button(page, '查看详情')).toHaveCount(0)
+    await button(page, '重新加载').click()
+  }
+  await button(page, '下一页').click()
+  await expect(panel(page).getByRole('alert')).toContainText('无法核对')
+  await expect(button(page, '下一页')).toHaveCount(0)
+  expect(requests.filter((r) => r === 'GET reviews')).toHaveLength(6)
+  expect(requests.filter((r) => r.startsWith('POST'))).toEqual([])
   expect(blocked).toEqual([])
 })

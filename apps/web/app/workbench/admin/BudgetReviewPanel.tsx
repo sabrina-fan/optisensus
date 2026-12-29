@@ -23,7 +23,7 @@ import local from './BudgetReview.module.css'
 
 const messages = {
   denied: '权限或访问范围已变更，请刷新管理页。',
-  conflict: '记录或预算发生冲突，请重新加载后核对。',
+  conflict: '记录或预算发生冲突，请重新加载详情，核对后再确认。',
   rejected: '请求被拒绝，请重新加载并检查处理依据与数量。',
   invalid: '返回的记录无法核对，请检查归属、单位与数值后重新加载。',
   unavailable: '暂时无法读取待核记录，请重新加载。',
@@ -78,14 +78,14 @@ function useReviewPanel(props: Props) {
       setQueue(undefined)
     }
   }
-  function load(history: boolean) {
+  function load(history: boolean, trail: readonly string[] = []) {
     setAll(history)
     setDetail(undefined)
     setQueue(undefined)
     setRetry(false)
     void task.run({
       activity: 'read',
-      execute: (signal) => listReviews(props, history, signal),
+      execute: (signal) => listReviews(props, history, signal, trail),
       onSuccess: setQueue,
       failureOf: issueOf,
       onFailure,
@@ -123,12 +123,41 @@ function useReviewPanel(props: Props) {
 }
 
 type Panel = ReturnType<typeof useReviewPanel>
-function ReviewList({ queue, panel }: { queue: Queue; panel: Panel }) {
+type ListProps = { queue: Queue; panel: Panel }
+function Pagination({ queue: { trail, nextCursor }, panel }: ListProps) {
+  if (!trail.length && !nextCursor) return null
+  return (
+    <nav className={styles.actions} aria-label="预算待核分页">
+      {trail.length > 0 && (
+        <button
+          type="button"
+          className={styles.button}
+          disabled={panel.task.busy}
+          onClick={() => panel.load(panel.all, trail.slice(0, -1))}
+        >
+          上一页
+        </button>
+      )}
+      <span aria-live="polite">第 {trail.length + 1} 页</span>
+      {nextCursor && (
+        <button
+          type="button"
+          className={styles.button}
+          disabled={panel.task.busy}
+          onClick={() => panel.load(panel.all, [...trail, nextCursor])}
+        >
+          下一页
+        </button>
+      )}
+    </nav>
+  )
+}
+function ReviewList({ queue, panel }: ListProps) {
   return (
     <>
       <div className={styles.actions}>
         <strong>
-          {panel.all ? '全部记录' : '待核记录'} · {queue.items.length} 条
+          {panel.all ? '全部记录' : '待核记录'} · 本页 {queue.items.length} 条
         </strong>
         <button
           type="button"
@@ -139,6 +168,7 @@ function ReviewList({ queue, panel }: { queue: Queue; panel: Panel }) {
           {panel.all ? '只看待核' : '查看全部记录'}
         </button>
       </div>
+      <Pagination queue={queue} panel={panel} />
       {queue.items.length === 0 && <div>当前范围没有{panel.all ? '处理' : '待核'}记录。</div>}
       {queue.items.map((item) => (
         <div key={item.reviewId} className={local.row}>
@@ -161,7 +191,6 @@ function ReviewList({ queue, panel }: { queue: Queue; panel: Panel }) {
           </button>
         </div>
       ))}
-      {queue.items.length >= 100 && <div>仅显示前 100 条记录。</div>}
     </>
   )
 }

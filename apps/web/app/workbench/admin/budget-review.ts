@@ -49,7 +49,7 @@ function parseItem(value: unknown) {
   requireValid(row && typeof row.reason === 'string' && row.reason.trim())
   requireValid(typeof row.status === 'string' && Object.hasOwn(states, row.status))
   requireValid(typeof row.reservationCount === 'number' && row.reservationCount > 0)
-  requireValid(typeof row.version === 'number' && Number.isSafeInteger(row.version))
+  requireValid(typeof row.version === 'number' && Number.isSafeInteger(row.version) && row.version > 0)
   requireValid(Array.isArray(row.units) && row.units.length === row.reservationCount)
   return {
     units: row.units.map(id),
@@ -169,11 +169,25 @@ async function manager(scope: Scope, signal: AbortSignal) {
   requireValid(typeof space?.name === 'string' && typeof entry.label === 'string')
   return { entitlementId: id(entry.entitlementId), name: space.name, label: entry.label }
 }
-export async function listReviews(scope: Scope, all: boolean, signal: AbortSignal) {
+export async function listReviews(
+  scope: Scope,
+  all: boolean,
+  signal: AbortSignal,
+  trail: readonly string[] = [],
+) {
   const access = await manager(scope, signal)
-  const data = await request(path(scope) + (all ? '?status=all' : ''), signal)
+  const url = new URL(path(scope), window.location.origin)
+  if (all) url.searchParams.set('status', 'all')
+  const cursor = trail.at(-1)
+  if (cursor) url.searchParams.set('cursor', cursor)
+  const data = await request(url.href, signal)
   requireValid(data.status === 'ok' && Array.isArray(data.reviews))
-  return { ...access, items: data.reviews.map(parseItem) }
+  const nextCursor = data.nextCursor ?? null
+  requireValid(
+    nextCursor === null ||
+      (typeof nextCursor === 'string' && nextCursor.trim() && !trail.includes(nextCursor)),
+  )
+  return { ...access, items: data.reviews.map(parseItem), nextCursor, trail }
 }
 export type Queue = Awaited<ReturnType<typeof listReviews>>
 
@@ -207,7 +221,12 @@ export async function getReview(scope: Scope, item: Review, signal: AbortSignal)
     throw new ReviewError('conflict')
   requireValid(row.taskId === item.taskId && row.model === item.model)
   const rows = checkedRows(row.reservations, data.accounts, item, scope)
-  return { ...item, rows, consistent: asRecord(data.reconciliation)?.consistent === true }
+  return {
+    ...item,
+    version: row.version,
+    rows,
+    consistent: asRecord(data.reconciliation)?.consistent === true,
+  }
 }
 export type Detail = Awaited<ReturnType<typeof getReview>>
 
@@ -262,6 +281,7 @@ export function prepare(detail: Detail, entitlementId: string, action: Decision,
   if (!reason || !basis) return
   const input = {
     projectId: detail.projectId,
+    expectedVersion: detail.version,
     entitlementId,
     action,
     reason,
