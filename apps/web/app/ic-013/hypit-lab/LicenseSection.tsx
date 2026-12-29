@@ -37,10 +37,10 @@ const DIAGNOSTICS = [
 
 export function LicenseSection() {
   return (
-    <section className={styles.panel} data-testid="hypit-license">
+    <section id="license" className={styles.panel} data-testid="hypit-license">
       <div className={styles.panelHeader}>
         <div>
-          <h2>6 · 内部许可、归属声明与诊断边界</h2>
+          <h2>内部许可、归属声明与诊断边界</h2>
           <p className={styles.hint}>
             本页为洁净室兼容实现，只读核对原版行为，不复制、不导入、不运行原版源码。
           </p>

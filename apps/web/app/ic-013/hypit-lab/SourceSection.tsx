@@ -175,10 +175,10 @@ function LinkForm() {
 
 export function SourceSection() {
   return (
-    <section className={styles.panel} data-testid="hypit-source-panel">
+    <section id="source" className={styles.panel} data-testid="hypit-source-panel">
       <div className={styles.panelHeader}>
         <div>
-          <h2>1 · 来源导入与授权拒绝</h2>
+          <h2>来源导入与授权拒绝</h2>
           <p className={styles.hint}>合成输入演示：本人上传与允许链接通过；未授权来源不发起请求。</p>
         </div>
       </div>

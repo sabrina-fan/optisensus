@@ -74,10 +74,10 @@ export function LicenseGateSection({ approvals, injected, onToggle }: LicenseGat
   const remotionRuntime = remotion?.runtime.executable ?? false
   const remotionCode = remotion?.blockedCode ?? 'none'
   return (
-    <section className={styles.panel} data-testid="render-license-section">
+    <section id="license" className={styles.panel} data-testid="render-license-section">
       <div className={styles.panelHeader}>
         <div>
-          <h2>1 · 引擎许可门禁与可注入批准配置</h2>
+          <h2>引擎许可门禁与可注入批准配置</h2>
           <p className={styles.hint}>
             ENG-RIGHTS：Remotion 4.0.484
             自动化渲染尚未获书面放行。默认门禁阻断；注入批准仅演示配置路径，运行时仍不可用且从不执行。

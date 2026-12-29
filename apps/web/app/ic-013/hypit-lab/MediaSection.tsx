@@ -207,10 +207,10 @@ function FrameDiffPanel() {
 
 export function MediaSection() {
   return (
-    <section className={styles.panel} data-testid="hypit-media-panel">
+    <section id="media" className={styles.panel} data-testid="hypit-media-panel">
       <div className={styles.panelHeader}>
         <div>
-          <h2>2 · 媒体探测、选帧差异与边界检查</h2>
+          <h2>媒体探测、选帧差异与边界检查</h2>
           <p className={styles.hint}>
             浏览器直接解析合成 MP4 盒子（时长、尺寸、帧率、音轨与编码）并复算选帧/切段/拼图边界；实际
             ffprobe/ffmpeg 命令由 API 与 Linux 验证覆盖。

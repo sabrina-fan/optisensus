@@ -70,10 +70,10 @@ export function AstGuardSection() {
     if (sample !== undefined) applySource(sample.source)
   }
   return (
-    <section className={styles.panel} data-testid="render-ast-section">
+    <section id="ast" className={styles.panel} data-testid="render-ast-section">
       <div className={styles.panelHeader}>
         <div>
-          <h2>3 · 片段 AST / 路径 / 外联白名单拒绝</h2>
+          <h2>片段 AST / 路径 / 外联白名单拒绝</h2>
           <p className={styles.hint}>
             仅允许固定导入前缀、具名导出 Creative 与 CaptionArt 与白名单标签；拒绝外联、process / window /
             eval、ref、外部 URL、循环与多余导出。
