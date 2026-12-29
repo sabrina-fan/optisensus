@@ -6,13 +6,9 @@
 }
 
 .panel {
-  padding: 18px 20px;
   display: grid;
   gap: 14px;
   min-width: 0;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
-  background: var(--os-color-surface-raised);
 }
 
 .panelHead {
@@ -281,14 +277,10 @@
 }
 
 .itemCard {
-  padding: 10px 12px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
 }
 
 .itemMain {
@@ -339,13 +331,9 @@
 
 .sceneRow {
   display: grid;
-  grid-template-columns: 110px minmax(120px, 1fr) 76px 76px minmax(120px, 1fr) auto;
+
   gap: 8px;
   align-items: end;
-  padding: 10px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
 }
 
 .jobList {
@@ -354,12 +342,8 @@
 }
 
 .jobCard {
-  padding: 12px 14px;
   display: grid;
   gap: 8px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
 }
 
 .jobHead {
@@ -418,5 +402,189 @@
 @media (max-width: 760px) {
   .sceneRow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.collection {
+  min-width: 0;
+}
+.page {
+  align-items: start;
+  margin-top: 0;
+}
+.page > :not(section, .collection) {
+  grid-column: 1/-1;
+}
+.links {
+  display: none;
+}
+.panel,
+.itemCard,
+.jobCard,
+.sceneRow {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 16px 0;
+}
+.panel {
+  gap: 12px;
+}
+.panel + .panel,
+.itemCard,
+.jobCard,
+.sceneRow {
+  border-top: 1px solid var(--os-color-border);
+}
+.importRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+.importRow .fields {
+  flex: 1 1 260px;
+  grid-template-columns: minmax(98px, 2fr) minmax(0, 3fr);
+}
+.fileButton:first-child {
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
+}
+.fileButton:hover {
+  border-color: var(--os-color-text);
+}
+.panelHead > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.panelHead summary {
+  padding: 0;
+}
+.itemGrid {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.itemMain {
+  flex: 1 1 180px;
+  gap: 6px;
+}
+.itemPath {
+  font: 600 15px var(--os-font-sans);
+}
+.itemCard {
+  flex-wrap: wrap;
+}
+.itemCard .actions {
+  margin-left: auto;
+}
+.sceneRow {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 1160px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 24px;
+  }
+  .page > section {
+    border-left: 1px solid var(--os-color-border);
+    padding-left: 24px;
+  }
+  .page > section .fields {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .page > section .fields > :nth-child(3) {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 1159px) {
+  .links {
+    display: flex;
+    gap: 20px;
+    font-size: 14px;
+  }
+  .links a {
+    padding-block: 8px;
+    color: var(--os-color-accent);
+    text-decoration: none;
+  }
+  .page {
+    gap: 0;
+  }
+  .page > section {
+    border-top: 1px solid var(--os-color-border);
+  }
+}
+@media (max-width: 760px) {
+  .fileButton {
+    justify-content: center;
+    flex: 1;
+    white-space: nowrap;
+  }
+  .toolbar {
+    flex: 1 1 100%;
+  }
+  .importRow .fields {
+    flex-basis: 100%;
+  }
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fields > :first-child {
+    grid-column: 1/-1;
+  }
+  .importRow .fields > :first-child {
+    grid-column: auto;
+  }
+  .table {
+    min-width: 0;
+  }
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table,
+  .table tbody {
+    display: block;
+  }
+  .table tr {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 8px;
+    border-bottom: 1px solid var(--os-color-border);
+  }
+  .table td {
+    min-width: 0;
+    padding: 5px 2px;
+    border: 0;
+    max-width: 100%;
+  }
+  .table td:nth-child(4) {
+    grid-column: 2;
+  }
+  .table td:last-child {
+    grid-column: 2/-1;
+  }
+  .table .cellSelect {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .panel + .panel .fields {
+    grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .panel + .panel .fields > :first-child {
+    grid-column: auto;
+  }
+  .panel + .panel .field select {
+    padding-inline: 4px;
   }
 }

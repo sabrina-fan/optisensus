@@ -2,6 +2,7 @@
 
 import { ActionButton } from '@optisensus/ui'
 import { useState } from 'react'
+import { isSelectableItem } from './selection-model.ts'
 import { itemDetail } from '../../../../../../lib/library-format.ts'
 import type { LibraryItem, LibraryOptions } from '../../../../../../lib/library-types.ts'
 import { LibraryFrame, useVideoVersions } from './LibraryFrame.tsx'
@@ -12,12 +13,14 @@ function ItemCard({
   item,
   canWrite,
   busy,
+  onFill,
   onDelete,
 }: {
   assets: ReturnType<typeof useVideoVersions>
   item: LibraryItem
   canWrite: boolean
   busy: boolean
+  onFill: (item: LibraryItem) => void
   onDelete: (itemId: string) => void
 }) {
   return (
@@ -30,34 +33,28 @@ function ItemCard({
       data-book-id={item.bookId ?? ''}
       data-corrupt={String(item.corrupt)}
     >
-      <div className={styles.itemMain}>
-        <LibraryFrame item={item} assets={assets} />
-        <span className={styles.itemPath}>{item.relativePath}</span>
-        <div className={styles.tagRow}>
-          <span className={styles.tag}>{item.categoryLabel}</span>
-          <span className={styles.tag}>用途：{item.purposeLabel}</span>
-          {item.corrupt ? <span className={styles.corrupt}>损坏 · 自动选镜已排除</span> : null}
-        </div>
-        {!item.corrupt &&
-          item.kind === 'video' &&
-          (item.width === null || item.height === null || item.durationMs === null) && (
-            <span className={styles.muted}>尺寸或时长未探测完整 · 不参与自动选镜</span>
-          )}
-        <span className={styles.muted}>{itemDetail(item)}</span>
-        <span className={styles.muted}>
-          SHA-256 {item.sha256.slice(0, 12)}… · 更新于 {item.updatedAt.replace('T', ' ').slice(0, 19)}
-        </span>
-      </div>
+      <LibraryFrame item={item} assets={assets} />
+      <ItemInfo item={item} />
       {canWrite ? (
-        <ActionButton
-          label="删除"
-          variant="ghost"
-          testId="delete-item"
-          busy={busy}
-          busyLabel="删除中…"
-          disabled={busy}
-          onClick={() => onDelete(item.id)}
-        />
+        <div className={styles.actions}>
+          {isSelectableItem(item, item.bookId ?? '', item.purpose) && (
+            <ActionButton
+              label="填入选镜条件"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => onFill(item)}
+            />
+          )}
+          <ActionButton
+            label="删除"
+            variant="ghost"
+            testId="delete-item"
+            busy={busy}
+            busyLabel="删除中…"
+            disabled={busy}
+            onClick={() => onDelete(item.id)}
+          />
+        </div>
       ) : null}
     </article>
   )
@@ -95,15 +92,7 @@ function FilterSelect({
   )
 }
 
-function FilterBar({
-  options,
-  bookId,
-  purpose,
-  category,
-  onBookId,
-  onPurpose,
-  onCategory,
-}: {
+type FilterProps = {
   options: LibraryOptions
   bookId: string
   purpose: string
@@ -111,35 +100,52 @@ function FilterBar({
   onBookId: (value: string) => void
   onPurpose: (value: string) => void
   onCategory: (value: string) => void
-}) {
+}
+function FilterBar({ options, bookId, purpose, category, onBookId, onPurpose, onCategory }: FilterProps) {
   return (
-    <div className={styles.fields}>
-      <label className={styles.field}>
-        按书筛选
-        <input
-          data-testid="filter-book-id"
-          value={bookId}
-          placeholder="16 位图书编号或留空"
-          onChange={(event) => onBookId(event.target.value.trim())}
+    <>
+      <div className={styles.fields}>
+        <label className={styles.field}>
+          按书筛选
+          <input
+            data-testid="filter-book-id"
+            value={bookId}
+            placeholder="图书编号"
+            onChange={(event) => onBookId(event.target.value.trim())}
+          />
+        </label>
+        <FilterSelect
+          label="按用途筛选"
+          testId="filter-purpose"
+          placeholder="全部用途"
+          value={purpose}
+          options={options.purposes}
+          onChange={onPurpose}
         />
-      </label>
-      <FilterSelect
-        label="按用途筛选"
-        testId="filter-purpose"
-        placeholder="全部用途"
-        value={purpose}
-        options={options.purposes}
-        onChange={onPurpose}
-      />
-      <FilterSelect
-        label="按分类筛选"
-        testId="filter-category"
-        placeholder="全部分类"
-        value={category}
-        options={options.categories}
-        onChange={onCategory}
-      />
-    </div>
+        <FilterSelect
+          label="按分类筛选"
+          testId="filter-category"
+          placeholder="全部分类"
+          value={category}
+          options={options.categories}
+          onChange={onCategory}
+        />
+      </div>
+      {(bookId || purpose || category) && (
+        <div className={styles.actions}>
+          <ActionButton
+            label="清空筛选"
+            variant="ghost"
+            onClick={() => {
+              onBookId('')
+              onPurpose('')
+              onCategory('')
+              document.getElementById('library-items')?.focus()
+            }}
+          />
+        </div>
+      )}
+    </>
   )
 }
 
@@ -166,6 +172,7 @@ export function LibraryItems({
   options,
   canWrite,
   busyItemId,
+  onFill,
   onDelete,
 }: {
   frameBase: string
@@ -173,6 +180,7 @@ export function LibraryItems({
   options: LibraryOptions
   canWrite: boolean
   busyItemId: string
+  onFill: (item: LibraryItem) => void
   onDelete: (itemId: string) => void
 }) {
   const [bookId, setBookId] = useState('')
@@ -181,7 +189,7 @@ export function LibraryItems({
   const assets = useVideoVersions(frameBase, items)
   const visible = filterItems(items, { bookId, purpose, category })
   return (
-    <section className={styles.panel} data-testid="library-items-panel">
+    <section className={styles.panel} id="library-items" tabIndex={-1} data-testid="library-items-panel">
       <ItemsHeading count={visible.length} total={items.length} />
       <FilterBar
         options={options}
@@ -205,6 +213,7 @@ export function LibraryItems({
               item={item}
               canWrite={canWrite}
               busy={busyItemId === item.id}
+              onFill={onFill}
               onDelete={onDelete}
             />
           ))}
@@ -218,14 +227,38 @@ function ItemsHeading({ count, total }: { count: number; total: number }) {
   return (
     <div className={styles.panelHead}>
       <div>
-        <h2>2. 项目素材集</h2>
-        <p className={styles.panelNote}>
-          图书自动选镜仅使用 MP4。可解码的 WebM 可用于取帧和工程剪辑。首帧仅供辨认，不能保证整段可用。
-        </p>
+        <h2>项目素材</h2>
+        <details className={styles.panelNote}>
+          <summary>选镜范围</summary>图书自动选镜仅使用 MP4。填入条件只带入图书和用途，不会预留镜头。WebM
+          可解码时可用于取帧和剪辑。
+        </details>
       </div>
       <span className="count-badge" data-testid="library-item-count">
         {count} / {total} 条
       </span>
+    </div>
+  )
+}
+
+function ItemInfo({ item }: { item: LibraryItem }) {
+  return (
+    <div className={styles.itemMain}>
+      <span className={styles.itemPath}>{item.relativePath}</span>
+      <div className={styles.tagRow}>
+        <span className={styles.tag}>{item.categoryLabel}</span>
+        <span className={styles.tag}>用途：{item.purposeLabel}</span>
+        {item.corrupt ? <span className={styles.corrupt}>损坏 · 自动选镜已排除</span> : null}
+      </div>
+      {!item.corrupt &&
+        item.kind === 'video' &&
+        (item.width === null || item.height === null || item.durationMs === null) && (
+          <span className={styles.muted}>尺寸或时长未探测完整 · 不参与自动选镜</span>
+        )}
+      <span className={styles.muted}>{itemDetail(item)}</span>
+      <details className={styles.muted}>
+        <summary>文件详情</summary>
+        更新于 {item.updatedAt.replace('T', ' ').slice(0, 19)} · SHA-256 {item.sha256}
+      </details>
     </div>
   )
 }

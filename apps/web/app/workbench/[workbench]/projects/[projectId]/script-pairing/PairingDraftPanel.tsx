@@ -124,7 +124,7 @@ function PairingDraftIntro({ paired }: { paired: boolean }) {
     )
   return (
     <div>
-      <h3>缺稿转写底稿</h3>
+      <h3>手稿与转写</h3>
       <p className={styles.hint}>
         可先保存手稿。点击转写会将原片交给所选语音服务，可能产生费用。手稿保留供校订，时间来自原声。
       </p>
@@ -240,7 +240,7 @@ function DraftSection({
   if (!video.draft) {
     return (
       <p className={styles.note} data-testid="pairing-draft-empty">
-        尚未提交转写；原片与已保存手稿会保留。
+        尚未转写。
       </p>
     )
   }

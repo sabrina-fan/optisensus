@@ -3,6 +3,7 @@
 import { ActionButton } from '@optisensus/ui'
 import type { ChangeEvent } from 'react'
 import type { ScriptPairingUploadsState, UploadKind } from './use-script-pairing-uploads.ts'
+import layout from '../library/copy-layout.module.css'
 import styles from './script-pairing.module.css'
 
 function fileHandler(
@@ -66,19 +67,9 @@ export function PairingUploadPanel({
   const disabled = !canWrite || busy
   return (
     <section className={styles.panel} data-testid="pairing-upload-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>批量导入</p>
-          <h2>多选原片与文案</h2>
-          <p className={styles.note}>
-            原片与文案分别多选上传：原片按同名（忽略扩展名）匹配 TXT 或
-            MD；同名多份保留候选，等待用户选择，不静默覆盖。
-          </p>
-        </div>
-      </div>
       <div className={styles.uploadGrid}>
-        <label className={styles.uploadBox}>
-          <span className={styles.fileName}>多选原片（MP4 / MOV / MKV / M4V / WEBM）</span>
+        <label className={`${styles.uploadBox} ${layout.filePicker}`}>
+          <span className={styles.fileName}>导入原片</span>
           <input
             data-testid="pairing-video-input"
             type="file"
@@ -87,10 +78,9 @@ export function PairingUploadPanel({
             disabled={disabled}
             onChange={fileHandler('video', uploads.uploadFiles)}
           />
-          <small className={styles.hint}>使用合成视频样例，上传后自动登记原片并匹配文案。</small>
         </label>
-        <label className={styles.uploadBox}>
-          <span className={styles.fileName}>多选文案（TXT / MD）</span>
+        <label className={`${styles.uploadBox} ${layout.filePicker}`}>
+          <span className={styles.fileName}>导入文案</span>
           <input
             data-testid="pairing-script-input"
             type="file"
@@ -99,9 +89,9 @@ export function PairingUploadPanel({
             disabled={disabled}
             onChange={fileHandler('script', uploads.uploadFiles)}
           />
-          <small className={styles.hint}>同名 TXT 与 MD 并存时进入待选择，不覆盖已有文件。</small>
         </label>
       </div>
+      <span className={styles.hint}>MP4 / MOV / MKV / M4V / WebM · 同名 TXT 或 MD 自动配对</span>
       {uploads.progress ? (
         <p className={styles.note} data-testid="pairing-upload-progress" role="status">
           {uploads.progress}

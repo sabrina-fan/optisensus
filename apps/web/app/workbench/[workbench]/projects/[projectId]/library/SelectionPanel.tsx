@@ -6,28 +6,30 @@ import { SelectionJobCard } from './SelectionJobCard.tsx'
 import { SelectionSceneEditor } from './SelectionSceneEditor.tsx'
 import { isSelectableItem, type SelectionFormState } from './selection-model.ts'
 import styles from './library.module.css'
-import { useSelectionController } from './useSelectionController.ts'
+import type { RefObject } from 'react'
+import type { useSelectionController } from './useSelectionController.ts'
 
 function SelectionHeader() {
   return (
     <div className={styles.panelHead}>
       <div>
-        <h2>3. 自动选镜</h2>
+        <h2>自动选镜</h2>
         <p className={styles.panelNote}>
-          按图书、用途和素材分类匹配；翻书优先、占用时回退内页或其它素材，取消或租约到期后释放，提交后写入历史并在下一轮避让。
+          优先匹配翻书镜头。取消或到期会释放预留，提交后下次选镜会避开已用片段。
         </p>
       </div>
-      <span className="count-badge">多选避让 · 取消释放</span>
     </div>
   )
 }
 
 function SelectionConfigFields({
+  bookField,
   form,
   options,
   onPatch,
 }: {
   form: SelectionFormState
+  bookField: RefObject<HTMLInputElement | null>
   options: LibraryOptions
   onPatch: (patch: Partial<SelectionFormState>) => void
 }) {
@@ -36,6 +38,7 @@ function SelectionConfigFields({
       <label className={styles.field}>
         图书编号（16 位十六进制）
         <input
+          ref={bookField}
           data-testid="selection-book-id"
           value={form.bookId}
           maxLength={16}
@@ -167,7 +170,7 @@ function JobList({
   if (jobs.length === 0) {
     return (
       <p className={styles.panelNote} data-testid="selection-jobs-empty">
-        还没有选镜方案。设置图书与场景后点击「准备选镜」，可连续准备多个方案观察占用避让。
+        设置图书和场景后，点击「准备选镜」查看方案。
       </p>
     )
   }
@@ -193,19 +196,18 @@ function JobList({
 }
 
 export function SelectionPanel({
-  base,
+  controller,
+  bookField,
   items,
   options,
   canWrite,
-  initialBookId,
 }: {
-  base: string
+  controller: ReturnType<typeof useSelectionController>
   items: readonly LibraryItem[]
+  bookField: RefObject<HTMLInputElement | null>
   options: LibraryOptions
   canWrite: boolean
-  initialBookId: string
 }) {
-  const controller = useSelectionController(base, initialBookId)
   const matched = items.filter((item) =>
     isSelectableItem(item, controller.form.bookId.trim(), controller.form.purpose),
   ).length
@@ -214,9 +216,9 @@ export function SelectionPanel({
     controller.setForm((previous) => ({ ...previous, ...next }))
   }
   return (
-    <section className={styles.panel} data-testid="selection-panel">
+    <section className={styles.panel} id="auto-select" tabIndex={-1} data-testid="selection-panel">
       <SelectionHeader />
-      <SelectionConfigFields form={controller.form} options={options} onPatch={patch} />
+      <SelectionConfigFields bookField={bookField} form={controller.form} options={options} onPatch={patch} />
       <SelectionTimingFields form={controller.form} matched={matched} onPatch={patch} />
       <SelectionSceneEditor scenes={controller.scenes} onChange={controller.setScenes} />
       <SelectionFeedback error={controller.error} notice={controller.notice} />

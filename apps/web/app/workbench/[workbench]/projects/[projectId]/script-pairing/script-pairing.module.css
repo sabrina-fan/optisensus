@@ -1,11 +1,7 @@
-.card {
-  max-width: 1320px;
-}
-
 .page {
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
-  margin-top: 22px;
+  margin-top: 12px;
   display: grid;
   gap: 16px;
   min-width: 0;
@@ -25,23 +21,8 @@
 }
 
 .panel {
-  padding: 18px 20px;
   display: grid;
   gap: 14px;
-  min-width: 0;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-md);
-  background: var(--os-color-surface-raised);
-}
-
-.panelHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.panelHead > div {
   min-width: 0;
 }
 
@@ -55,15 +36,6 @@
   margin: 0 0 4px;
   font-size: 15px;
   letter-spacing: -0.01em;
-}
-
-.eyebrow {
-  margin: 0 0 4px;
-  color: var(--os-color-accent);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .badge {
@@ -201,26 +173,6 @@
   cursor: not-allowed;
 }
 
-.uploadGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.uploadBox {
-  display: grid;
-  gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-muted);
-}
-
-.uploadBox input[type='file'] {
-  max-width: 100%;
-  font-size: 12.5px;
-}
-
 .failureList {
   display: grid;
   gap: 8px;
@@ -250,13 +202,9 @@
 .videoCard,
 .scriptItem {
   grid-template-columns: minmax(0, 1fr);
-  padding: 14px 16px;
   display: grid;
   gap: 12px;
   min-width: 0;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface-muted);
 }
 
 .videoMeta {
@@ -289,12 +237,8 @@
 
 .preview {
   margin: 0;
-  padding: 10px 12px;
   max-height: 140px;
   overflow: auto;
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
   font-size: 12.5px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -304,10 +248,6 @@
 .draftPanel {
   display: grid;
   gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--os-color-border-strong, var(--os-color-border));
-  border-radius: var(--os-radius-sm);
-  background: var(--os-color-surface);
 }
 
 .draftMount {
@@ -421,9 +361,6 @@
 }
 
 .unmatchedBox {
-  padding: 10px 12px;
-  border: 1px dashed var(--os-color-border);
-  border-radius: var(--os-radius-sm);
   color: var(--os-color-text-muted);
   font-size: 12.5px;
   line-height: 1.6;
@@ -431,8 +368,7 @@
 }
 
 @media (max-width: 960px) {
-  .topGrid,
-  .uploadGrid {
+  .topGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -450,4 +386,109 @@
   cursor: pointer;
   padding-block: 6px;
   color: var(--os-color-text);
+}
+
+.page {
+  gap: 12px;
+}
+.rowBetween {
+  align-items: center;
+}
+.topGrid {
+  align-items: start;
+  gap: 28px;
+}
+.stack {
+  padding-left: 24px;
+  border-left: 1px solid var(--os-color-border);
+}
+.stack .panel + .panel {
+  border-top: 1px solid var(--os-color-border);
+  padding-top: 18px;
+}
+.boardTools,
+.boardTools > .panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.uploadGrid {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.uploadBox {
+  color: var(--os-color-accent);
+  border: 1px solid var(--os-color-border-strong);
+}
+.uploadBox:first-child {
+  background: var(--os-color-accent);
+  color: var(--os-color-on-accent);
+}
+.videoCard,
+.scriptItem {
+  padding-block: 14px;
+  border-top: 1px solid var(--os-color-border);
+}
+.videoList,
+.scriptList {
+  gap: 0;
+}
+.match {
+  display: grid;
+  align-items: start;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+}
+.match > div {
+  display: grid;
+  gap: 8px;
+}
+.pairingLine {
+  margin: 0;
+}
+.preview {
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.75;
+  padding-left: 12px;
+  border-left: 2px solid var(--os-color-border-strong);
+}
+.draftPanel {
+  gap: 8px;
+}
+.draftPanel h3 {
+  font-size: 14px;
+}
+.draftPanel p {
+  margin: 0;
+}
+@media (max-width: 960px) {
+  .stack {
+    border: 0;
+    padding: 0;
+  }
+}
+@media (max-width: 680px) {
+  .match {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.boardTools {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--os-color-border);
+}
+.boardTools > .panel {
+  flex: 1 1 auto;
+}
+.boardTools > .note {
+  margin-left: auto;
+}
+@media (max-width: 700px) {
+  .boardTools > .note {
+    margin-left: 0;
+    margin-right: auto;
+  }
 }

@@ -58,7 +58,6 @@ export function ManuscriptHistoryPanel({ state }: { state: ManuscriptWorkspaceSt
     <section className={styles.panel} data-testid="manuscript-history-panel">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>版本历史</p>
           <h2>原稿修订与旧版保留</h2>
           <p className={styles.note}>每次保存追加新修订，旧修订的段落、字幕与帧计划保持不变。</p>
         </div>

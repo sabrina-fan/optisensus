@@ -1,3 +1,4 @@
+import layout from '../library/copy-layout.module.css'
 import { CyProjectNav } from '../../../../cy-start/CyProjectNav.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
 import type { Metadata } from 'next'
@@ -10,7 +11,6 @@ import { loadWorkbenchAccess, loadWorkspaceList } from '../../../../../../lib/wo
 import { permissionLabel, type WorkbenchDetail } from '../../../../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
 import { ScriptPairingWorkspace } from './ScriptPairingWorkspace.tsx'
-import styles from './script-pairing.module.css'
 
 export const metadata: Metadata = {
   title: '原片配稿与缺稿转写 · Optisensus',
@@ -121,7 +121,7 @@ function ScriptPairingPageMeta({
   project: { id: string; name: string; canWrite: boolean }
 }) {
   return (
-    <dl className="meta">
+    <dl className={layout.context}>
       <div>
         <dt>工作空间</dt>
         <dd data-testid="script-pairing-workspace-name">{detail.workspace.name}</dd>
@@ -150,24 +150,20 @@ function ScriptPairingPageView({
   navigation: ReturnType<typeof buildShellNavigation>
 }) {
   return (
-    <WorkbenchShell navigation={navigation} activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}>
+    <WorkbenchShell
+      mainClassName={layout.main}
+      navigation={navigation}
+      activeKey={workbenchNavigationKey(detail.workspace.id, 'cy')}
+    >
       <section
-        className={`os-card workbench-card detail-card ${styles.card}`}
+        className={`os-card workbench-card detail-card ${layout.shell}`}
         data-testid="script-pairing-page"
         data-workspace-id={detail.workspace.id}
         data-project-id={project.id}
         data-can-write={String(project.canWrite)}
       >
-        <div className="head">
-          <div>
-            <p className="eyebrow">CY · 原片配稿</p>
-            <h1>原片配稿与缺稿转写</h1>
-            <p className="lede">
-              项目「{project.name}
-              」：多选原片并匹配同名 TXT/MD
-              文案，同名文案有多份时请手动选择。缺稿时可转写原声，校订后可重开底稿。缺少时间信息的词会标为待核，转写失败仍保留原片和手稿。
-            </p>
-          </div>
+        <header className={layout.heading}>
+          <h1>原片配稿</h1>
           <a
             className="os-button os-button--ghost back-link"
             href={`/workbench/cy?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
@@ -175,7 +171,7 @@ function ScriptPairingPageView({
           >
             返回工作台
           </a>
-        </div>
+        </header>
         <ScriptPairingPageMeta detail={detail} project={project} />
         <CyProjectNav workspaceId={detail.workspace.id} projectId={project.id} current="script-pairing" />
         <ScriptPairingWorkspace

@@ -115,13 +115,7 @@ export function PairingModelPanel({
   const disabled = !canWrite || busy
   return (
     <section className={styles.panel} data-testid="pairing-model-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>缺稿转写</p>
-          <h2>转写模型与参数</h2>
-          <p className={styles.note}>选择已授权的语音转写模型，设置参数后，在对应原片下开始转写。</p>
-        </div>
-      </div>
+      <h2>转写设置</h2>
       <ModelStatus model={model} />
       <ModelReady model={model} disabled={disabled} />
     </section>

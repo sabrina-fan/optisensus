@@ -48,7 +48,6 @@ export function ManuscriptPlanPreview({ state }: { state: ManuscriptWorkspaceSta
     <section className={styles.panel} data-testid="manuscript-plan-preview">
       <div className={styles.panelHead}>
         <div>
-          <p className={styles.eyebrow}>实时落点预览</p>
           <h2>原片与插图帧顺序</h2>
         </div>
         {timeline ? (

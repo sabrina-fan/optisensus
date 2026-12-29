@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { MODE_LABELS } from '../../../../../../lib/manuscript-model.ts'
 import type { ManuscriptSourceDraft, PunctuationReport } from '../../../../../../lib/manuscript-types.ts'
 import type { ManuscriptWorkspaceState } from './use-manuscript-workspace.ts'
+import layout from '../library/copy-layout.module.css'
 import styles from './manuscript.module.css'
 
 const FORMAT_LABELS: Readonly<Record<ManuscriptSourceDraft['format'], string>> = {
@@ -22,10 +23,8 @@ function PasteControls({ state }: { state: ManuscriptWorkspaceState }) {
   const [paste, setPaste] = useState('')
   return (
     <div className={styles.pasteBlock}>
-      <label className={styles.field} htmlFor="manuscript-paste-input">
-        或粘贴本条视频文案（文件损坏、超限或解析失败时回退）
-      </label>
       <textarea
+        aria-label="原稿正文"
         id="manuscript-paste-input"
         className={styles.textarea}
         rows={4}
@@ -51,8 +50,8 @@ function PasteControls({ state }: { state: ManuscriptWorkspaceState }) {
 function ImportControls({ state }: { state: ManuscriptWorkspaceState }) {
   return (
     <div className={styles.importRow}>
-      <label className={styles.field}>
-        导入文案文件（DOCX、TXT、MD）
+      <label className={`${styles.field} ${layout.filePicker}`}>
+        导入原稿
         <input
           type="file"
           accept=".docx,.txt,.md,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -66,9 +65,7 @@ function ImportControls({ state }: { state: ManuscriptWorkspaceState }) {
           }}
         />
       </label>
-      <p className={styles.note}>
-        优先在浏览器本地解析 DOCX 正文；损坏、超限或加密文件会明确提示，可随时改用粘贴文案。
-      </p>
+      <p className={styles.note}>DOCX / TXT / Markdown</p>
     </div>
   )
 }
@@ -78,10 +75,13 @@ function SourcePreview({ source }: { source: ManuscriptSourceDraft }) {
     <div className={styles.sourceBlock} data-testid="manuscript-source-meta" data-format={source.format}>
       <div className={styles.sourceMeta}>
         <strong data-testid="manuscript-source-name">{source.fileName}</strong>
-        <span data-testid="manuscript-source-kind">{sourceLabel(source)}</span>
+
         <span>共 {source.charCount} 字</span>
         <span>{source.paragraphs.length} 段</span>
-        <span>{source.byteSize} 字节</span>
+        <details>
+          <summary>来源</summary>
+          <span data-testid="manuscript-source-kind">{sourceLabel(source)}</span> · {source.byteSize} 字节
+        </details>
       </div>
       <ol className={styles.paragraphList} data-testid="manuscript-paragraph-list">
         {source.paragraphs.map((paragraph, index) => (
@@ -163,28 +163,21 @@ export function ManuscriptImportPanel({ state }: { state: ManuscriptWorkspaceSta
   const { draft } = state
   return (
     <section className={styles.panel} data-testid="manuscript-import-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>第一步 · 导入与校对</p>
-          <h2>原稿导入、自动匹配与中文标点核对</h2>
-          <p className={styles.note}>
-            复用工程剪辑的时间线与识别字幕；自动匹配只校正听到的字词，不会新增文案中没有的文字。
-          </p>
-        </div>
-        <span className={styles.badge}>浏览器解析优先</span>
-      </div>
+      <ImportControls state={state} />
       {state.documents.editorSeed === null ? (
         <p className={styles.warning} data-testid="manuscript-editor-missing">
-          缺少工程剪辑时间线与识别字幕：请先在工程剪辑完成初始化并保存初版修订。
+          自动匹配需要时间线和识别字幕，请先在工程剪辑保存初版。
         </p>
       ) : null}
-      <ImportControls state={state} />
       {draft.importError ? (
         <FormMessage kind="error" testId="manuscript-import-error">
           {draft.importError}
         </FormMessage>
       ) : null}
-      <PasteControls state={state} />
+      <details open={!draft.source || Boolean(draft.importError)}>
+        <summary>{draft.source ? '粘贴替换正文' : '粘贴文案'}</summary>
+        <PasteControls state={state} />
+      </details>
       {draft.source ? <SourcePreview source={draft.source} /> : null}
       <AnalysisStatus state={state} />
       <PunctuationIssues report={draft.punctuation} />
