@@ -15,7 +15,10 @@
   color: var(--os-color-text);
 }
 .recent a {
-  min-height: 36px;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  gap: 10px;
   text-decoration: none;
   color: var(--os-color-accent);
   overflow-wrap: anywhere;
@@ -23,4 +26,16 @@
 }
 .recent a:hover {
   text-decoration: underline;
+}
+
+.recent a svg {
+  flex: none;
+}
+.recent a span:last-child {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .recent a {
+    width: 100%;
+  }
 }

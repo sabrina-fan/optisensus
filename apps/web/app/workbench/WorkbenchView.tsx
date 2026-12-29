@@ -7,7 +7,7 @@ import type { WorkspaceEntry } from '../../lib/workbench-model.ts'
 import { WorkbenchShell } from './WorkbenchShell.tsx'
 
 import { ConnectionDiagnostics } from './ConnectionDiagnostics.tsx'
-import { StudioTools } from './StudioTools.tsx'
+import { StudioTools, studioPermission } from './StudioTools.tsx'
 import { RecentWorks } from './RecentWorks.tsx'
 import { orderedWorkbenches } from '../../lib/workbench-names.ts'
 import { useProjectReturn } from './use-project-return.ts'
@@ -93,13 +93,23 @@ function WorkspaceDirectory({ workspaces }: { workspaces: WorkspaceEntry[] }) {
 
 function WorkspaceSection({ workspace }: { workspace: WorkspaceEntry }) {
   const entries = orderedWorkbenches(workspace.workbenches)
+  const first = entries[0]
+  const common =
+    first &&
+    entries.length > 1 &&
+    entries.every((entry) => studioPermission(entry) === studioPermission(first))
+      ? studioPermission(first)
+      : undefined
   return (
     <article data-testid="workspace-item" data-workspace-id={workspace.id}>
       <header className={styles.spaceHead}>
         <h2 id={'space-' + workspace.id} tabIndex={-1} data-testid="workspace-name">
           {workspace.name}
         </h2>
-        <span data-testid="workspace-role">逐台授权</span>
+        <span className={common ? styles.hidden : undefined} data-testid="workspace-role">
+          逐台授权
+        </span>
+        {common && <span>{common}</span>}
         {workspace.workbenches.some((item) => item.canManageMembers) ? (
           <a
             className="os-button os-button--ghost os-button--small"
@@ -122,7 +132,7 @@ function WorkspaceSection({ workspace }: { workspace: WorkspaceEntry }) {
         />
       ) : (
         <>
-          <div className={styles.grid}>
+          <div className={styles.grid} data-common-permission={common ? true : undefined}>
             {entries.map((entry) => (
               <StudioTools key={entry.workbench} workspace={workspace} entry={entry} />
             ))}

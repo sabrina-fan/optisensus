@@ -6,7 +6,7 @@ import { listCanvases, type CanvasProjectSummary } from '../../../lib/canvas-arc
 type Recent = 'loading' | 'error' | 'denied' | CanvasProjectSummary[]
 
 async function activeCanvases(workspaceId: string): Promise<Recent> {
-  const result = await listCanvases(workspaceId)
+  const result = await listCanvases(workspaceId, { includeLayout: true })
   if (!result.ok) return [401, 403, 404].includes(result.error.status) ? 'denied' : 'error'
   return result.value
     .filter((item) => item.status === 'active' && item.deletedAt === null)
