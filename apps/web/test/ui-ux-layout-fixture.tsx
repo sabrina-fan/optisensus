@@ -329,7 +329,59 @@ function PreviewExample() {
     </WorkspaceLayout>
   )
 }
+function FlowExample() {
+  const [placement, setPlacement] = useState<'before' | 'after' | 'bottom'>('before')
+  const panel = useMemo(
+    () => ({
+      label: '工作流工具',
+      placement,
+      children: (
+        <div className={blocks.list}>
+          <label>
+            模板名称
+            <input defaultValue="山谷来信" />
+          </label>
+          <div aria-label="节点列表" role="region" style={{ maxHeight: 96, overflow: 'auto' }}>
+            {Array.from({ length: 20 }, (_, i) => (
+              <div key={i}>画布节点 {i + 1}</div>
+            ))}
+          </div>
+        </div>
+      ),
+    }),
+    [placement],
+  )
+  return (
+    <main className={lab.root}>
+      <WorkspaceLayout
+        variant="canvas"
+        label="运行区"
+        tools={panel}
+        inspector={inspector}
+        toolbar={
+          <ProjectToolbar
+            title="图片工作流"
+            actions={
+              <>
+                <button onClick={() => setPlacement('before')}>模板优先</button>
+                <button onClick={() => setPlacement('after')}>运行优先</button>
+                <button onClick={() => setPlacement('bottom')}>底部</button>
+              </>
+            }
+          />
+        }
+      >
+        {art}
+        <label>
+          运行描述
+          <input />
+        </label>
+      </WorkspaceLayout>
+    </main>
+  )
+}
 function Example() {
+  if (scene === 'flow') return <FlowExample />
   if (scene === 'preview') return <PreviewExample />
   if (scene === 'activity') return <ActivityExample />
   if (scene === 'states') return <AccessExample />

@@ -345,3 +345,57 @@ test('UI-UX-ALL 来源变化丢弃迟到确认，切换完成前不重入', asyn
   await expect(select).toHaveValue('p2')
   await expect(count).toHaveText('2 / 1')
 })
+
+test('UI-UX-ALL 常驻工具在主区前后切换保持草稿、焦点与节点滚动', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mount(page, 'flow')
+  const tools = page.getByRole('region', { name: '工作流工具' })
+  const draft = page.getByLabel('模板名称')
+  const list = page.getByRole('region', { name: '节点列表' })
+  const main = page.getByRole('region', { name: '运行区' })
+  const run = page.getByLabel('运行描述')
+  const position = async () => {
+    const a = await tools.boundingBox()
+    const b = await main.boundingBox()
+    if (!a || !b) throw Error('常驻工具与运行区必须同时显示')
+    return a.x + a.width <= b.x
+      ? 'left'
+      : a.y + a.height <= b.y
+        ? 'before'
+        : b.y + b.height <= a.y
+          ? 'after'
+          : 'overlap'
+  }
+  const choose = async (name: string) =>
+    page.getByRole('button', { name }).evaluate((el: HTMLElement) => el.click())
+  await page.screenshot({ path: test.info().outputPath('tools-390.png') })
+  await expect(tools).toBeVisible({ timeout: 750 })
+  await expect(page.getByRole('button', { name: '工作流工具' })).toHaveCount(0)
+  expect(await position()).toBe('before')
+  await run.fill('已绑定')
+  await draft.fill('未保存的模板')
+  await list.evaluate((el) => {
+    el.scrollTop = 72
+  })
+  await choose('运行优先')
+  expect(await position()).toBe('after')
+  await expect(draft).toBeFocused()
+  await run.focus()
+  await page.keyboard.press('Tab')
+  await expect(draft).toBeFocused()
+  await capture(page, 'flow')
+  for (const width of [820, 940, 1440, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await position()).toBe(width === 1440 ? 'left' : 'after')
+    if (width === 1440) {
+      await choose('底部')
+      expect(await position()).toBe('after')
+      await choose('运行优先')
+    }
+    await expect(draft).toBeFocused()
+    await expect(list).toHaveJSProperty('scrollTop', 72)
+  }
+  await expect(draft).toHaveValue('未保存的模板')
+  await expect(run).toHaveValue('已绑定')
+  await expect(page.getByRole('button', { name: '调整属性' })).toHaveAttribute('aria-expanded', 'false')
+})

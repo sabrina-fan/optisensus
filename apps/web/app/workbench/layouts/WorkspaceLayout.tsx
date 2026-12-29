@@ -18,7 +18,12 @@ type Common = {
   /** 嵌入已有滚动页用 flow。viewport 预留壳高，可由父级指定 --workspace-height。 */
   scroll?: 'flow' | 'viewport'
 }
-type Creation = Common & { assets?: WorkspacePanelProps }
+// tools 与折叠素材共用左栏。before/after 指窄屏相对主区的顺序，bottom 是用户显式选择的全宽底部模式。
+type Creation = Common &
+  (
+    | { assets?: WorkspacePanelProps; tools?: never }
+    | { tools: WorkspacePanelProps & { placement?: 'before' | 'after' | 'bottom' }; assets?: never }
+  )
 /** IC 无限画布、节点工作流。主区编排节点与连线，素材和属性分居两侧。
  * 窄屏按需展开，保存与退出留在工具栏。快捷键归画布，取消拖动恢复选区，关闭工具回焦来源节点。 */
 export type CanvasLayoutProps = Creation & { variant: 'canvas' }
@@ -60,14 +65,13 @@ export function WorkspaceLayout(props: WorkspaceLayoutProps) {
     variant,
   } = props
   if (state) return <StateView compact {...state} />
-  const side = sidePanel(props)
   return (
     <div className={blocks.workspace}>
       <div className={styles.frame} data-layout={variant} data-scroll={scroll}>
         {navigation}
         {toolbar}
         <div className={styles.content}>
-          {side && <WorkspacePanel {...side} overlay={variant === 'canvas'} />}
+          {sidePanel(props)}
           <div className={styles.stage}>
             {'player' in props && present(props.player) && (
               <section className={styles.player} aria-label="播放器">
@@ -94,8 +98,16 @@ export function WorkspaceLayout(props: WorkspaceLayoutProps) {
 }
 
 function sidePanel(props: WorkspaceLayoutProps) {
-  if (props.variant === 'browser') return props.filters
-  return 'assets' in props ? props.assets : undefined
+  if ('tools' in props && props.tools) {
+    const { label, children, placement = 'before' } = props.tools
+    return (
+      <section className={styles.tools} aria-label={label} data-placement={placement}>
+        {children}
+      </section>
+    )
+  }
+  const side = props.variant === 'browser' ? props.filters : 'assets' in props ? props.assets : undefined
+  return side && <WorkspacePanel {...side} overlay={props.variant === 'canvas'} />
 }
 
 function present(node: ReactNode) {
