@@ -81,6 +81,7 @@ export function Nodes({ b, nodes, edit }: Props) {
         aria-label={node.title}
         tabIndex={0}
         onFocus={(e) => {
+          if (b.surface.current) b.reveal(b.surface.current, e.currentTarget, e.target)
           if (e.target === e.currentTarget && !selected) b.select([node.id])
         }}
         onDoubleClick={() => edit(node.id)}

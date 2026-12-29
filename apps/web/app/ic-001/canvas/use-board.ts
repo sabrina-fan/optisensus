@@ -1,3 +1,4 @@
+import { useBoardFocus } from './use-board-focus.ts'
 import { copyMetadata } from './board-copy.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CanvasDocument, CanvasNode, CanvasPersonalImport } from '../../../lib/canvas-archive-types.ts'
@@ -111,17 +112,18 @@ function copyNode(node: CanvasNode): CanvasNode {
 
 function useBoardView(history: ReturnType<typeof useHistory>, doc: CanvasDocument) {
   const { current, surface } = history
-  const [view, setView] = useState(doc.viewport)
+  const { view, viewport, setView, reveal } = useBoardFocus(doc.viewport)
   const [background, setBackground] = useState(doc.backgroundMode)
   const size = () => ({ x: surface.current?.clientWidth ?? 800, y: surface.current?.clientHeight ?? 600 })
   const dirty =
     current.nodes !== doc.nodes ||
     current.edges !== doc.edges ||
-    !sameViewport(view, doc.viewport) ||
+    !sameViewport(viewport, doc.viewport) ||
     background !== doc.backgroundMode
   return {
     view,
     setView,
+    reveal,
     background,
     setBackground,
     size,
@@ -130,7 +132,7 @@ function useBoardView(history: ReturnType<typeof useHistory>, doc: CanvasDocumen
       ...doc,
       nodes: current.nodes,
       edges: current.edges,
-      viewport: view,
+      viewport,
       backgroundMode: background,
     },
   }
