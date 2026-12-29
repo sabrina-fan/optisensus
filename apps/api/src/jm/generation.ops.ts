@@ -163,7 +163,7 @@ async function cancelStoppedInvocation(
   task: JmTaskRecord,
   record: JmGenerationRecord,
 ): Promise<void> {
-  if (record.invocationId === null) return
+  if (record.provider === 'jimeng' || record.invocationId === null) return
   if (record.status !== 'pending' && record.status !== 'running') return
   const original = originalContextOf(task, record, context)
   try {

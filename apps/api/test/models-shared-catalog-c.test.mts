@@ -273,6 +273,7 @@ test('OPT-JIMENG 刷新目录按服务环境、租户、命名空间和获批版
     new URL('../dist/model-gateway.client.js', import.meta.url).href
   )) as typeof import('../src/model-gateway.client.ts')
   const grant = {
+    purpose: 'media.generate',
     environment: 'test',
     tenantId: 'tenant-shared',
     ownerNamespace: 'ns_alpha',
@@ -290,7 +291,45 @@ test('OPT-JIMENG 刷新目录按服务环境、租户、命名空间和获批版
     else process.env.OPTISENSUS_JIMENG_APPROVAL = original
   })
   let modelId = grant.modelId
-  const server = createServer((_req, res) =>
+  const server = syntheticCatalog(() => modelId)
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  const addr = server.address()
+  assert.ok(addr && typeof addr === 'object')
+  const client = new ModelGatewayClient(
+    { baseUrl: 'http://127.0.0.1:' + addr.port, timeoutMs: 3000 },
+    resolveIdentityConfig(baseBizEnv()).serviceJwt,
+  )
+  const read = (ownerNamespace = 'ns_alpha') =>
+    client.listCapabilities({ actorId: 'tester', ownerNamespace }, { purpose: 'media.generate' }, 'fixture')
+  delete process.env.OPTISENSUS_JIMENG_APPROVAL
+  assert.deepEqual(await read(), [])
+  process.env.OPTISENSUS_JIMENG_APPROVAL = JSON.stringify(grant)
+  assert.equal((await read())[0]?.modelId, grant.modelId)
+  assert.deepEqual(await read('ns_beta'), [])
+  process.env.OPTISENSUS_JIMENG_APPROVAL = JSON.stringify([{ ...grant, purpose: 'video.generate' }, grant])
+  assert.equal((await read())[0]?.modelId, grant.modelId)
+  for (const patch of [
+    { purpose: 'video.generate' },
+    { environment: 'other' },
+    { configVersion: 2 },
+    { webConfirmation: false },
+    { tenantId: 'other' },
+  ]) {
+    process.env.OPTISENSUS_JIMENG_APPROVAL = JSON.stringify({ ...grant, ...patch })
+    assert.deepEqual(await read(), [])
+  }
+  modelId = 'seedance2.5'
+  process.env.OPTISENSUS_JIMENG_APPROVAL = JSON.stringify({ ...grant, modelId })
+  assert.deepEqual(await read(), [])
+})
+
+function syntheticCatalog(current: () => string) {
+  return createServer((_req, res) =>
     res.writeHead(200, { 'content-type': 'application/json' }).end(
       JSON.stringify({
         contractVersion: '0.8.0',
@@ -301,7 +340,7 @@ test('OPT-JIMENG 刷新目录按服务环境、租户、命名空间和获批版
             purpose: 'media.generate',
             displayName: '合成',
             provider: 'jimeng',
-            modelId,
+            modelId: current(),
             configVersion: 1,
             capabilities: ['media.generate'],
             parameters: { prompt: { type: 'string' }, durationSec: { type: 'integer', min: 4, max: 15 } },
@@ -324,35 +363,15 @@ test('OPT-JIMENG 刷新目录按服务环境、租户、命名空间和获批版
       }),
     ),
   )
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  t.after(() => {
-    server.closeAllConnections()
-    server.close()
-  })
-  const addr = server.address()
-  assert.ok(addr && typeof addr === 'object')
-  const client = new ModelGatewayClient(
-    { baseUrl: 'http://127.0.0.1:' + addr.port, timeoutMs: 3000 },
-    resolveIdentityConfig(baseBizEnv()).serviceJwt,
-  )
-  const read = (ownerNamespace = 'ns_alpha') =>
-    client.listCapabilities({ actorId: 'tester', ownerNamespace }, { purpose: 'media.generate' }, 'fixture')
-  delete process.env.OPTISENSUS_JIMENG_APPROVAL
-  assert.deepEqual(await read(), [])
-  process.env.OPTISENSUS_JIMENG_APPROVAL = JSON.stringify(grant)
-  assert.equal((await read())[0]?.modelId, grant.modelId)
-  assert.deepEqual(await read('ns_beta'), [])
-  for (const patch of [
-    { environment: 'other' },
-    { configVersion: 2 },
-    { webConfirmation: false },
-    { tenantId: 'other' },
-  ]) {
-    process.env.OPTISENSUS_JIMENG_APPROVAL = JSON.stringify({ ...grant, ...patch })
-    assert.deepEqual(await read(), [])
+}
+
+test('OPT-JIMENG 契约容纳 12 项，非即梦档案仍拒绝第 9 项', async () => {
+  const { parseGenerationConfigInput } = (await import(
+    new URL('../dist/mp-005-admin-generation.js', import.meta.url).href
+  )) as typeof import('../src/mp-005-admin-generation.ts')
+  for (const provider of ['happywan', 'seedance']) {
+    assert.equal(parseGenerationConfigInput({ kinds: ['video'], maxReferences: 9 }, provider), undefined)
+    assert.ok(parseGenerationConfigInput({ kinds: ['video'], maxReferences: 8 }, provider))
   }
-  modelId = 'seedance2.5'
-  process.env.OPTISENSUS_JIMENG_APPROVAL = JSON.stringify({ ...grant, modelId })
-  assert.deepEqual(await read(), [])
+  assert.ok(parseGenerationConfigInput({ kinds: ['video'], maxReferences: 12 }, 'jimeng'))
 })

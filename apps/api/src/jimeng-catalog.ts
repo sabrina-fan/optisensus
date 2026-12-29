@@ -2,21 +2,22 @@ import { isRecord } from './mp-005-contract-base.ts'
 import type { ModelCapabilityView } from './mp-005-views.ts'
 
 // Administrator's written release, scoped to one published revision. Never infer approval from an account.
-function approval() {
+function approvals() {
   try {
-    const raw: unknown = JSON.parse(process.env.OPTISENSUS_JIMENG_APPROVAL ?? 'null')
-    if (
-      isRecord(raw) &&
-      raw.accountTerms === true &&
-      raw.watermark === true &&
-      raw.portraitRights === true &&
-      raw.webConfirmation === true
-    )
-      return raw
+    const raw: unknown = JSON.parse(process.env.OPTISENSUS_JIMENG_APPROVAL ?? '[]')
+    const grants: unknown[] = Array.isArray(raw) ? raw : [raw]
+    return grants
+      .filter(isRecord)
+      .filter(
+        (grant) =>
+          grant.accountTerms === true &&
+          grant.watermark === true &&
+          grant.portraitRights === true &&
+          grant.webConfirmation === true,
+      )
   } catch {
-    return undefined
+    return []
   }
-  return undefined
 }
 const verified = new Set([
   'seedance2.0',
@@ -34,34 +35,56 @@ export function scopedVideoCatalog(
   tenantId: string,
   ownerNamespace: string,
 ) {
-  const grant = approval()
-  return profiles.filter((p) => {
-    if (p.provider !== 'jimeng') return true
-    const g = p.generation
-    return (
-      grant?.environment === environment &&
+  const grants = approvals().filter(
+    (grant) =>
+      grant.environment === environment &&
       grant.tenantId === tenantId &&
-      grant.ownerNamespace === ownerNamespace &&
-      grant.profileKey === p.profileKey &&
-      grant.modelId === p.modelId &&
-      grant.configVersion === p.configVersion &&
-      verified.has(p.modelId) &&
-      p.available &&
-      p.authorization.authorized &&
-      p.authorization.state === 'active' &&
-      (p.authorization.expiresAt === null || Date.parse(p.authorization.expiresAt) > Date.now()) &&
-      ['media.generate', 'video.generate'].includes(p.purpose) &&
-      g?.kinds.length === 1 &&
-      g.kinds[0] === 'video' &&
-      g.modes?.length &&
-      g.maxCount === 1 &&
-      !g.workflows.length &&
-      !g.referenceRoles.includes('mask') &&
-      g.resolutions.length > 0 &&
-      g.resolutions.every((r) => r === '720p' || r === '1080p') &&
-      p.parameters.prompt?.type === 'string' &&
-      p.parameters.durationSec?.type === 'integer' &&
-      Object.keys(p.parameters).every((k) => k === 'prompt' || k === 'durationSec')
-    )
-  })
+      grant.ownerNamespace === ownerNamespace,
+  )
+  return profiles.filter((p) => p.provider !== 'jimeng' || grants.some((grant) => approved(grant, p)))
+}
+
+function approved(grant: Record<string, unknown>, p: ModelCapabilityView) {
+  return (
+    grant.purpose === p.purpose &&
+    grant.profileKey === p.profileKey &&
+    grant.modelId === p.modelId &&
+    grant.configVersion === p.configVersion &&
+    verified.has(p.modelId) &&
+    authorized(p) &&
+    supported(p)
+  )
+}
+
+function authorized(p: ModelCapabilityView) {
+  const auth = p.authorization
+  return (
+    p.available &&
+    auth.authorized &&
+    auth.state === 'active' &&
+    (auth.expiresAt === null || Date.parse(auth.expiresAt) > Date.now()) &&
+    ['media.generate', 'video.generate'].includes(p.purpose)
+  )
+}
+function supported(p: ModelCapabilityView) {
+  const g = p.generation
+  return (
+    g &&
+    g.kinds.length === 1 &&
+    g.kinds[0] === 'video' &&
+    g.modes?.length &&
+    g.maxCount === 1 &&
+    !g.workflows.length &&
+    !g.referenceRoles.includes('mask') &&
+    validOptions(p.parameters, g.resolutions)
+  )
+}
+function validOptions(fields: ModelCapabilityView['parameters'], resolutions: readonly string[]) {
+  return (
+    resolutions.length > 0 &&
+    resolutions.every((r) => r === '720p' || r === '1080p') &&
+    fields.prompt?.type === 'string' &&
+    fields.durationSec?.type === 'integer' &&
+    Object.keys(fields).every((k) => k === 'prompt' || k === 'durationSec')
+  )
 }

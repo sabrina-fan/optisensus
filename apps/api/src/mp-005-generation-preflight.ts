@@ -310,6 +310,7 @@ function buildPlan(
 }
 
 function profileFailure(profile: ModelCapabilityView, submission: ModelGenerationSubmission, video: boolean) {
+  if (profile.provider === 'jimeng' && submission.kind !== 'video') return combinationUnsupported()
   const unavailable = modelUnavailable(profile)
   if (unavailable !== undefined) return unavailable
   const expected = submission.expectedModel
@@ -341,7 +342,6 @@ export function preflightGeneration(
   mediaTypes: readonly string[],
   context: 'preflight' | 'video-order' = 'preflight',
 ): GenerationPreflightResult {
-  if (profile.provider === 'jimeng' && submission.kind !== 'video') return combinationUnsupported()
   const video = usesVideoAdapter(profile, submission)
   const unavailable = profileFailure(profile, submission, video)
   if (unavailable !== undefined) return unavailable

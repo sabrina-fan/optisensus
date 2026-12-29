@@ -176,6 +176,15 @@ async function reconcileSubmitting(input: ReconcileInput): Promise<ReconcileOutc
     if (!ownsSubmission(fresh.record, claimed, deps.now())) return fresh
     if (fresh.state.stoppedAt !== null || fresh.record.stopRequested) {
       await stopUnacceptedSubmission({ deps, task, record, context: original })
+    } else if (fresh.record.provider === 'jimeng') {
+      await markUncertainAndReview({
+        deps,
+        task,
+        record,
+        context: original,
+        code: 'MODEL_INVOCATION_UNKNOWN',
+        message: '即梦结果不明，需人工确认，请勿重提或换模',
+      })
     } else if (!budgetCanResume(fresh.task, fresh.record)) {
       await markUncertainAndReview({
         deps,
@@ -213,7 +222,7 @@ async function reconcileWithoutInvocationId(input: ReconcileInput): Promise<Reco
 function samePendingInvocation(record: JmGenerationRecord, invocation: ModelInvocationView): boolean {
   if (invocation.status !== 'pending' && invocation.status !== 'running') return false
   if (record.status !== invocation.status) return false
-  if (record.errorCode !== null) return false
+  if (record.errorCode !== null || invocation.error?.code === 'JIMENG_NEED_LOGIN') return false
   if (!invocationMatches(record, invocation)) return false
   const provider = invocation.providerRequestId ?? record.providerRequestId
   return record.providerRequestId === provider

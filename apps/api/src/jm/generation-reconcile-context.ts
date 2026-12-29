@@ -54,6 +54,7 @@ export function invocationMatches(record: JmGenerationRecord, invocation: ModelI
   if (invocation.purpose !== JM_MODEL_PURPOSE) return false
   if (invocation.profileKey !== record.profileKey) return false
   if (invocation.configVersion !== record.configVersion) return false
+  if ((record.provider ?? invocation.provider) !== invocation.provider) return false
   if (invocation.modelId !== record.modelId) return false
   if (record.invocationId !== null && invocation.invocationId !== record.invocationId) return false
   return (

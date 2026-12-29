@@ -310,7 +310,10 @@ test('生成请求固定任务类型、参考角色、比例、数量与工作�
     generationInputSchema({ ...generationInput, references: [reference, { ...reference, role: 'mask' }] }),
   ).toBe(true)
   expect(
-    generationInputSchema({ ...generationInput, references: Array.from({ length: 9 }, () => reference) }),
+    generationInputSchema({ kind: 'video', references: Array.from({ length: 12 }, () => reference) }),
+  ).toBe(true)
+  expect(
+    generationInputSchema({ kind: 'video', references: Array.from({ length: 13 }, () => reference) }),
   ).toBe(false)
   for (const bad of [
     { ...generationInput, kind: 'audio' },
@@ -383,6 +386,9 @@ test('生成结果固定产物版本描述、尺寸、时长与类型', () => {
 
 test('生成配置由配置声明任务类型并规范化默认值', () => {
   expect(generationConfigSchema({ kinds: ['image'] })).toBe(true)
+  expect(generationConfigSchema({ kinds: ['video'], maxReferences: 12, modes: ['multimodal2video'] })).toBe(
+    true,
+  )
   expect(
     generationConfigSchema({
       kinds: ['image', 'video', 'workflow'],
@@ -402,7 +408,9 @@ test('生成配置由配置声明任务类型并规范化默认值', () => {
     { kinds: ['image'], maxCount: 0 },
     { kinds: ['image'], maxCount: 11 },
     { kinds: ['image'], referenceRoles: ['background'] },
-    { kinds: ['image'], maxReferences: 9 },
+    { kinds: ['video'], maxReferences: 13 },
+    { kinds: ['video'], modes: ['session'] },
+    { kinds: ['video'], modes: ['image2video', 'image2video'] },
     { kinds: ['image'], workflows: [{ key: 'upscale', versions: [] }] },
     { kinds: ['image'], workflows: [{ key: 'upscale', versions: ['v1'], extra: true }] },
     { kinds: ['image'], extra: true },

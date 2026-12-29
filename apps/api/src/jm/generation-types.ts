@@ -124,6 +124,7 @@ export type JmGenerationRecord = {
   baseVersionId: string | null
   profileKey: string
   configVersion: number
+  provider?: string
   modelId: string
   resolution: '480p' | '720p' | '1080p'
   aspectRatio: '9:16'
@@ -246,6 +247,7 @@ function validRecordModel(value: Record<string, unknown>): boolean {
     validStatus(value.status) &&
     validString(value.profileKey) &&
     typeof value.configVersion === 'number' &&
+    (value.provider === undefined || validString(value.provider)) &&
     validString(value.modelId) &&
     validResolution(value.resolution) &&
     value.aspectRatio === '9:16'

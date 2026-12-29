@@ -14,6 +14,9 @@ const requiredRatio = segmentGenerationProfile('tour', 1, {}).aspectRatio
 export function supportsJmVideo({ generation, provider }: ModelCapabilityView): boolean {
   if (provider === 'jimeng' && !generation?.modes?.includes('multimodal2video')) return false
   if (!generation) return true
+  return supportsReferences(generation)
+}
+function supportsReferences(generation: ModelGenerationConfigView) {
   return (
     generation.kinds.includes('video') &&
     generation.aspectRatios.includes(requiredRatio) &&
@@ -49,12 +52,7 @@ export function assertVideoRows(
   for (const row of rows) {
     const pending = ['draft', 'released', 'cancelled'].includes(row.state)
     if (segmentIndex === undefined ? pending : row.index === segmentIndex) {
-      const field = model.parameters.durationSec
-      if (
-        field?.type === 'integer' &&
-        (row.duration < (field.min ?? 0) || row.duration > (field.max ?? Infinity))
-      )
-        unsupported('本段时长超出所选模型档案范围')
+      assertDuration(model, row)
       assertVideoSegment(model.generation, row.profile.resolution, minimumReferences(task, row.index))
     }
   }
@@ -119,4 +117,13 @@ export function assertReserveVideo(
   assertVideoSegment(model.generation, resolution, minimumReferences(task, index))
   const record = task.generationState?.records.find((entry) => entry.budgetRequestKey === key)
   if (record) assertVideoPlan(model, record, record.modelIdempotencyKey)
+}
+
+function assertDuration(model: ModelCapabilityView, row: JmBudgetRowView) {
+  const field = model.parameters.durationSec
+  if (
+    field?.type === 'integer' &&
+    (row.duration < (field.min ?? 0) || row.duration > (field.max ?? Infinity))
+  )
+    unsupported('本段时长超出所选模型档案范围')
 }

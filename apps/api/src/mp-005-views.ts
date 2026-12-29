@@ -1,3 +1,4 @@
+import { parseCredits, type CreditObservation } from './jimeng-credits.ts'
 import { chatFields, type ChatModes } from './mp-005-chat.ts'
 import { formatCny, type Cny } from './cny.ts'
 import { legacyMicros } from './budget-cny.ts'
@@ -57,14 +58,11 @@ type ModelStreamState = { complete: boolean; chunkCount: number }
 
 type ModelInvocationErrorView = { code: string; retryable: boolean; reason?: string }
 
-export type ModelUsageView = {
+export type ModelUsageView = CreditObservation & {
   inputTokens?: number
   outputTokens?: number
   totalTokens?: number
   audioMs?: number
-  creditCount?: number
-  creditSource?: 'jimeng.credit_count'
-  creditToProviderFeeMicros?: number
   providerFeeMicros?: number
   providerFeeCny?: Cny | null
 }
@@ -343,20 +341,8 @@ const allowedUsageKeys = new Set<string>([
 function parseUsageView(value: unknown): ModelUsageView | undefined {
   if (!isRecord(value)) return undefined
   if (Object.keys(value).some((key) => !allowedUsageKeys.has(key))) return undefined
-  const usage: ModelUsageView = {}
-  const { creditCount, creditSource, creditToProviderFeeMicros: rate } = value
-  if (creditCount !== undefined) {
-    if (typeof creditCount !== 'number' || !Number.isFinite(creditCount)) return undefined
-    usage.creditCount = creditCount
-  }
-  if (creditSource !== undefined) {
-    if (creditSource !== 'jimeng.credit_count') return undefined
-    usage.creditSource = creditSource
-  }
-  if (rate !== undefined) {
-    if (typeof rate !== 'number' || !Number.isSafeInteger(rate) || rate < 1) return undefined
-    usage.creditToProviderFeeMicros = rate
-  }
+  const usage: ModelUsageView | undefined = parseCredits(value)
+  if (!usage) return undefined
   for (const key of usageKeys) {
     if (!Object.hasOwn(value, key)) continue
     const parsed = parseNonNegativeInt(value[key])

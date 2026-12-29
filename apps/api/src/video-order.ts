@@ -144,6 +144,7 @@ export function projectVideoOrders(deps: Dependencies, owner: VideoOwner) {
         confirmation: signature(deps.secret, proof),
         available,
         priceVersion: proof.priceVersion,
+        ...(proof.provider === 'jimeng' ? { cancellable: false } : {}),
         source: proof.source ?? 'provider',
         estimate: proof.estimate,
         overrunRisk: proof.estimate === null,
