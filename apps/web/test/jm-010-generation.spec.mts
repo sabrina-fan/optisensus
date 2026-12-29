@@ -27,6 +27,7 @@ import {
   openGenerationTask,
   reloadAndOpenGenerationTask,
   seedGenerationWebProfiles,
+  seedTourProgressProfile,
   seedGenerationWebUsage,
   submitGenerationViaApi,
 } from './support/jm-010-generation-web-flow.mts'
@@ -193,3 +194,64 @@ test('只读成员可查看生成记录、供应商任务号与版本，但所�
   await services.screenshot(page, '09-viewer-readonly.png')
   await finishWebAudit(page, traffic, services, blocked)
 })
+
+import { createLibrary } from './support/jm-001-narration-web-fixtures.mts'
+import { singlePortrait } from '../../api/test/support/jm-008-synthetic-portrait.mts'
+for (const mode of ['口播', '带看']) {
+  test('OPT-JIMENG R1 ' + mode + ' 停止仅阻止后续派发', async ({ page }) => {
+    const blocked: string[] = []
+    await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+    const tour = mode === '带看'
+    if (tour) seedTourProgressProfile(services)
+    const params = tour
+      ? {
+          tourLibrary: await createLibrary(services.apiBase, services.ownerCookie, services.workspaceId, {
+            name: '合成带看',
+            validUntil: null,
+            tourPortrait: singlePortrait(),
+          }),
+        }
+      : {}
+    const taskId = await createGenerationTaskViaApi(services, {
+      ...params,
+      name: '合成' + mode + '停止提示',
+      profileKey: tour ? 'tour-progress-async' : WEB_GEN_ASYNC_PROFILE,
+      segments: [{ text: '我们从生产区走向包装区。', duration: 5 }],
+    })
+    const pending = await submitGenerationViaApi(
+      services,
+      taskId,
+      1,
+      'local-stop-' + (tour ? 'tour' : 'speech'),
+    )
+    const original = await getGenerationViaApi(services, taskId)
+    const generation = {
+      ...original,
+      activeJimeng: true,
+      stopped: true,
+      stoppedAt: new Date().toISOString(),
+      stopReason: '用户停止',
+    }
+    const path = '**/tasks/' + taskId + '/generation'
+    // 注入已停止后续派发、供应商原单仍在途的响应，仅验证两个页面共用的停止反馈。
+    await page.route(path + '/stop', async (route) => {
+      await page.route(path, (r) => r.fulfill({ json: { status: 'ok', generation } }))
+      await route.fulfill({ json: { status: 'ok', generation, attempt: pending } })
+    })
+    await loginNarration(page, services)
+    await openNarrationPage(page, services, true)
+    await openGenerationTask(page, services, taskId)
+    await page.getByRole('button', { name: '分段生成', exact: true }).first().click({ timeout: 8000 })
+    await page.getByTestId('narration-generation-stop').click({ timeout: 8000 })
+    const panel = page.getByTestId('narration-generation-panel')
+    await expect(panel).toContainText('已停止后续提交，已提交的即梦任务不可取消，请继续查询原单')
+    const notice = page.getByTestId('narration-generation-notice')
+    await expect(notice).toContainText('已提交的即梦任务不可取消')
+    await notice.scrollIntoViewIfNeeded()
+    await page.locator('#jm-generation').screenshot({
+      animations: 'disabled',
+      path: '../../.cache/audit/' + (tour ? 'tour' : 'speech') + '.png',
+    })
+    expect(blocked).toEqual([])
+  })
+}

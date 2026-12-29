@@ -12,6 +12,7 @@ import {
 } from './support/jm-010-generation-jm008-helpers.mts'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
 import {
+  assertSubmitBlocked,
   requestsOf,
   tourBase,
   narrationBase,
@@ -328,6 +329,7 @@ test('OPT-JIMENG B2 停止后原单暂缺保留预留，找回只结算一次', 
   const held = await readBudget(base)
   assert.equal(held.requests[0]?.status, 'review_required')
   assert.equal(held.reserved_total, 500)
+  await assertSubmitBlocked(base, 2, 'local-stop-next', 409, 'JM_GENERATION_STOPPED')
   assert.equal((await refresh()).invocationId, invocation.id)
   const completed = await refresh()
   assert.equal(completed.status, 'stopped')
