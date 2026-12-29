@@ -2,6 +2,7 @@ import { permissionLabel, type WorkbenchDetail, type ProjectSummary } from '../.
 import { cyProjectLink } from '../cy-start/cy-links.ts'
 import { JmStart } from '../jm-start/JmStart.tsx'
 import { NewProject } from '../NewProject.tsx'
+import { UpdatedTime } from './StudioEntries.tsx'
 import { creationLinks } from './project-links.ts'
 import styles from './project-links.module.css'
 import layout from './studio-detail.module.css'
@@ -80,7 +81,7 @@ function ProjectRows({ detail, projects }: { detail: WorkbenchDetail; projects: 
               <span className={styles.title}>{project.name}</span>
             )}
             <div className={styles.meta}>
-              <time dateTime={project.updatedAt}>{project.updatedAt.slice(0, 10)}</time>
+              <UpdatedTime value={project.updatedAt} />
               <small>版本 {project.version}</small>
               <span data-testid="detail-project-permission" data-can-write={String(canWrite)}>
                 {permissionLabel(canWrite)}
