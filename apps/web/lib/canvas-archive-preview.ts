@@ -126,7 +126,9 @@ async function previewResponse(response: Response, range: ByteRange | undefined)
   await cancelBody(response)
   if (response.status === 416 && range)
     return unsatisfiable(response.headers.get('content-range') ?? '', range)
-  return unavailable([400, 401, 403, 404, 409, 410, 422].includes(response.status) ? response.status : 502)
+  return unavailable(
+    [400, 401, 403, 404, 409, 410, 412, 422].includes(response.status) ? response.status : 502,
+  )
 }
 
 export async function proxyCanvasPreview(request: Request, endpoint: string) {
