@@ -12,75 +12,77 @@
 - ZIP 读取拒绝加密、ZIP64、路径穿越、重复成员、符号链接、特殊文件和 CRC 错误。
 - 不执行来源中的 JS、TSX、Python、DLL、Remotion 或 Codex，不自动续跑旧 job。
 
-## 使用
+## 一次隔离演练
 
-先构建 API，再在隔离测试环境中设置七个运行时数据库 URL。
+选用已授权导出的只读副本。先记录逐件字节数和 SHA-256，再在独立测试空间准备现有项目。原数据库应为已关闭且完整的快照。发现非空的 `-wal` 或 `-journal` 时停止，取得一致性快照后重做。不得丢弃旁存文件或就地改写原件。
+
+同一批命令使用相同的来源、账号、空间、三台命名域、映射文件和目标参数。离线计划不能查询授权，显式传入三台真实命名域才能和联机批次对齐。下例使用 Bash，变量由隔离测试环境提供。来源、私有映射、缓存和报告各用独立路径。
 
 ```bash
+set -eu
+umask 077
 pnpm --filter @optisensus/api build
-
-node tools/original-data-migration/cli.mts plan \
-  --source /path/to/isolated-copy \
-  --workspace-id test-workspace \
-  --owner-namespace test-owner \
-  --user-id test-user \
-  --cache-dir .cache/original-data-migration-1229/run \
-  --output .cache/original-data-migration-1229/report-plan.json \
-  --markdown .cache/original-data-migration-1229/report-plan.md
-
-node tools/original-data-migration/cli.mts apply \
-  --source /path/to/isolated-copy \
-  --workspace-id test-workspace \
-  --owner-namespace test-owner \
-  --user-id test-user \
-  --cache-dir .cache/original-data-migration-1229/run \
-  --output .cache/original-data-migration-1229/report-apply.json \
-  --markdown .cache/original-data-migration-1229/report-apply.md
-
-node tools/original-data-migration/cli.mts verify --source /path/to/isolated-copy \
-  --workspace-id test-workspace --owner-namespace test-owner --user-id test-user \
-  --cache-dir .cache/original-data-migration-1229/run
-
-node tools/original-data-migration/cli.mts rollback --source /path/to/isolated-copy \
-  --workspace-id test-workspace --owner-namespace test-owner --user-id test-user \
-  --cache-dir .cache/original-data-migration-1229/run
-
-node tools/original-data-migration/cli.mts report --source /path/to/isolated-copy \
-  --workspace-id test-workspace --owner-namespace test-owner --user-id test-user \
-  --cache-dir .cache/original-data-migration-1229/run
+cli=(node tools/original-data-migration/cli.mts)
+scope=(--source "${SOURCE:?}" --cache-dir "${CACHE:?}"
+  --workspace-id "${SPACE:?}" --user-id "${ACTOR:?}" --owner-namespace "${IC_NS:?}"
+  --workbench-namespace "ic=$IC_NS" --workbench-namespace "cy=${CY_NS:?}"
+  --workbench-namespace "jm=${JM_NS:?}")
+mkdir -p "${REPORTS:?}"
+"${cli[@]}" plan "${scope[@]}" --output "$REPORTS/inventory.json"
 ```
 
-支持命令：`plan`、`apply`、`verify`、`rollback`、`report`。可用 `--batch-id` 固定批次号，用 `--json` 输出完整报告。
+从计划的 `units[]` 读取每项的 `kind`、`id` 和 `sourceDigest`，逐项确认要写入的已有项目。项目映射的摘要取自计划单元，IC 来源账号映射使用 SQLite 文件本身的摘要。不要混用两者。
 
-## 报告语义
+- 含 IC SQLite 时，`--ic-owner-map` 指向不含链接、至多 1 MiB 的私有 JSON 数组。每行只有 `sourceDigest`、`ownerDigest`、`workspaceId`、`ownerNamespace`、`userId` 五个字符串。用构建产物 `apps/api/dist/original-migration/ic-binding-file.js` 的 `icOwnerDigest(sourceDigest, sourceOwnerId)` 在本地计算旧账号绑定，目标填已授权的 IC 命名域和用户。重复或相互矛盾的绑定不接受。不要把原账号、文件正文或凭据写入共享报告。
+- 项目参数可重复，每项格式为 `--project-target kind:unit_id:64位小写摘要=projectId`。类型取 `jm-task`、`script-video`、`cy-studio-project`、`cy-job`、`popost-zip`、`popost-media`、`remake-zip` 或 `remake-media`。CY 每个导入版本需要独立的授权项目，同一目标冲突会在写入前拒绝。无唯一依据的文件保留原件，不猜映射。
+- 联机命令核验三台工作台的写角色。隔离库需有 identity、project、canvas、assets、books、jm、workflows 七个运行时地址。workflows 仍执行库环境检查，迁移不打开工作流写入接口。使用 CY 历史或 Popost、Remake 项目映射时还需 imports 运行时地址。JM 和脚本视频映射可独立执行。
 
-- `summary` 是当前批次的历史累计，包含来源文件、转换结果、历史创建目标数和缺失引用数。
-- `thisRun` 是本次调用的真实写入。`apply` 记录本次创建、复用和候选目标，重复执行时 `targetsCreated` 必须为 0。`verify`、`plan`、`report` 不写业务数据，`thisRun.targetsCreated` 为 0。
-- `rollback` 分别记录移除、保留、释放的对象持有和保留的对象持有。存在保留目标或用户修改后的目标时，保留其批次对象持有，不删除用户进度。
-- `retainedOriginals` 和 `files` 列出未转换字段、候选产物和原样归档。报告不包含正文、绝对路径或凭据值。
+下例演示一个 JM 单元和已核对的 IC 映射。按实际清单增加项目参数，无对应来源时省略该项。先检查第二份计划，确认归属和来源没有变化再执行其余命令。
 
-## 当前覆盖
+```bash
+bindings=(--ic-owner-map "${PRIVATE_MAP:?}"
+  --project-target "jm-task:${UNIT_ID:?}:${UNIT_DIGEST:?}=${JM_PROJECT:?}")
+args=("${scope[@]}" "${bindings[@]}")
+"${cli[@]}" plan "${args[@]}" --output "$REPORTS/plan.json"
+```
 
-| 来源                       | 当前落地                                       | 说明                                         |
-| -------------------------- | ---------------------------------------------- | -------------------------------------------- |
-| IC 标准 v3 画布 ZIP        | 画布、节点、连线、媒体                         | 完整归档导入为业务画布                       |
-| IC SQLite                  | 工作流、提示词、完整无媒体画布、候选画布       | 有媒体引用的画布只生成候选，不伪装成完整画布 |
-| JM task.json、素材库、草稿 | 任务、素材库、素材资产、编辑草稿、历史快照候选 | 当前为 Store 级写入                          |
-| CY `.book-studio` 图书     | 图书和书页                                     | 已验证书数和页数                             |
-| CY `.studio-projects`、job | 候选归档                                       | 只保留候选，不计为已落业务                   |
-| ScriptVideo                | Store 级副本                                   | 正式项目授权映射待接入                       |
-| Popost、Remake             | 候选归档和原样媒体                             | 不计为已落业务                               |
+```bash
+"${cli[@]}" apply "${args[@]}" --output "$REPORTS/first.json"
+"${cli[@]}" verify "${args[@]}" --output "$REPORTS/verified.json"
+"${cli[@]}" apply "${args[@]}" --output "$REPORTS/repeated.json"
+"${cli[@]}" report "${args[@]}" --output "$REPORTS/summary.json" --markdown "$REPORTS/summary.md"
+```
 
-## 已知边界
+`--json` 可打印报告。单独指定 `--batch-id` 时仍校验来源和作用域。未绑定的盘点计划与绑定后的计划是不同批次。用 `plan` 和 `report` 查看本地账本时，业务目标检查标为跳过，需用 `verify` 验收。
 
-- 本切片验证公开 Store 与隔离 PostgreSQL，不等同于正式 HTTP 入口可用性。JM 任务当前使用由来源任务派生的项目编号，正式 `JmAccess.withProjectScope` 仍要求 `business.projects` 中存在对应可授权项目。后续需要增加现有项目映射参数并用 `AccessStore.projectFor` 校验。
-- 独立 IC SQLite 媒体目前只记录引用摘要和候选，尚不能通过业务媒体 API 重新打开。
-- CY job、CY studio project、Popost 和 Remake 目前保留候选归档，后续需要分别补齐业务目标适配器。
-- ScriptVideo 副本需要接入正式项目授权后再宣称可从项目路由打开。
+## 如何判定结果
 
-## 适配器接口与并行交接
+1. 先核 `files` 的总件数、逐件摘要、处置和原因，再对 `units`、`mappings`、`retainedOriginals`、`failures` 和 `checks`。来源、隔离副本和归档应逐件吻合。禁止因目标格式不支持而漏报。
+2. `summary` 是本批累计。只有业务目标实际创建才计 `targetsCreated`。`targetsRetained` 含复用、候选和保留等非创建映射，需按状态和种类拆分。私有档案不能作为可编辑或可执行目标签收。
+3. `thisRun` 只统计本次操作。重入要求新增为零、原业务行与用户后改不变。失败恢复只补缺失项。即使 `apply` 返回零也要检查失败明细。`verify` 有失败项或检查失败时先输出报告再以非零退出。业务目标按编号去重回读，覆盖本批新建与复用项。还需核对实际授权入口、缺件和保留范围。
+4. 在隔离副本中验证故障恢复。例如损坏归档副本后验证必须失败，恢复原字节后再验。回滚演练前另存当前业务行、资源持有、用户改名、默认库和任务引用。仅在本次演练的隔离库运行下面的命令。
 
-- 来源适配器统一实现 `Adapter = (context: AdapterContext) => Promise<AdapterResult>`，类型由 `apps/api/src/original-migration/adapter-types.ts` 导出，并从 `apps/api/src/original-migration/index.ts` 公开。
-- `CatalogUnit.kind` 决定适配器路由。独立模块只新增 `apps/api/src/original-migration/<source>-adapter.ts` 并导出 `Adapter` 函数；接入默认路由时在 `engine.ts` 的 `adapterOf` 注册一行，或由调用方通过 `MigrationRunOptions.adapters` 注入，不直接改其他适配器。
-- `AdapterContext` 提供只读 `unit`、`sourceFiles`、`scope`、`paths`、`now`，以及 `deps` 和私有 `artifacts`。业务写入只能通过 `deps` 暴露的公开 Store；原始文件归档、批次账本、幂等、失败保留、回滚和报告由引擎统一处理。
-- 当前 `legacy-adapter.ts` 只输出 CY studio/job、Popost、Remake 候选，不计为业务落地。接手线程可替换对应导出函数或注入新适配器，保留候选不落业务与来源映射契约。
+```bash
+"${cli[@]}" rollback "${args[@]}" --output "$REPORTS/rollback.json"
+"${cli[@]}" rollback "${args[@]}" --output "$REPORTS/rollback-again.json"
+```
+
+回滚只撤销能证明由本批创建、未改且满足安全删除条件的业务目标。核清两份报告的移除、保留、原因、持有和业务行。保留的 JM 素材库需逐条核对默认设置、任务关联和媒体。已回滚批次不再接受 `apply`。该命令不会恢复历史上已经删除的记录，也不替代数据库备份。
+
+## 各来源的去向
+
+| 来源 | 业务目标和保留规则 |
+| --- | --- |
+| IC v3 标准包和大包 | 按正式限制处理完整画布、节点、连线和媒体。超限、缺件或不能转换的部分独立说明。 |
+| IC SQLite | 只取绑定用户。可落地的画布和提示词按权限回读，缺媒体的画布保留候选。旧工作流按 `ic_workflow_history` 私有留存，核验来源和逐条内容，不创建可执行工作流。旧批次若含无法证明可用的工作流写入，需重新核对。 |
+| IC 个人包和 SQLite 个人资料 | 逐件检查授权、引用和现行单件 512 KiB 限制。保留超限文件和缺件原因，不切分单件媒体。 |
+| CY 图书和历史工程 | 完整图书回读书页。授权映射的工程和 job 保存为只读历史快照，按摘要核私人归档媒体。缺件留痕，不发起创作。 |
+| JM 任务、素材库、草稿和成片 | 任务显式绑定已有 JM 项目。核对任务段、适用草稿、素材库和关联。历史金额以 `jm_history_cost` 独立保存，保留原单位与未知状态，不入当前预算。旧派单不重发。素材库回滚一律保留。 |
+| 脚本视频 | 绑定 IC 项目，核对副本和首版摘要，保留用户另存版本。仅归档的附件单列。 |
+| Popost 和 Remake | 有明确来源、授权目标及唯一可用入口时创建受限项目或副本。无法唯一匹配的包和媒体保留原件与原因，不自动渲染。 |
+
+## 代码与回归
+
+`apps/api/src/original-migration/engine-batch.ts` 负责默认路由，正式 CLI 通过 `MigrationRunOptions.adapters` 注入账号与项目适配器。业务写入只使用 `MigrationDeps` 暴露的 Store。授权后使用 `readIcWorkflowHistory`、`readCyStudioImport`、`readCyStudioMedia` 和 `readJmHistoryCost` 做本地明细复核，正文不得进入公开报告。
+
+`apps/api/test/original-migration.test.mts` 聚合自动化专测，只用合成数据和临时 PostgreSQL。授权原件演练和自动化结果分开记录。

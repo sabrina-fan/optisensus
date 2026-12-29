@@ -162,8 +162,8 @@ async function retained({ apply, mapping, scope, h, sc, sourceDigest, paths, low
   assert.ok(!report.units[0]!.reasonCodes.includes('WORKFLOW_PROJECT_MAPPING_MISSING'))
   assert.equal(report.units[0]!.metrics.workflows_mapped, 0)
   assert.deepEqual(workflowListOf(await h.listWorkflows(sc)), [])
-  const { readIcWorkflowHistory, verifyIcWorkflowHistory } = (await load(
-    'original-migration/ic-workflow-history',
+  const { readIcWorkflowHistory, verifyIcWorkflowHistory } = (await import(
+    new URL('../dist/original-migration/ic-workflow-history.js', import.meta.url).href
   )) as typeof import('../src/original-migration/ic-workflow-history.ts')
   const store = new ArtifactStore(paths.artifactsDir)
   for (const r of [report, await apply(mapping), await low()]) {
