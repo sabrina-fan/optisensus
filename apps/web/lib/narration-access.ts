@@ -3,6 +3,24 @@ import { sha256HexOf } from './upload-stream.ts'
 
 export type AccessLoss = 'expired' | 'denied' | 'changed'
 
+function listVerifier(check: () => Promise<void>) {
+  // 同一次加载并行读取任务和回收站。等这批响应全部到达再查账号，不跨批缓存。
+  let lists: { reads: Promise<unknown>[]; verified: Promise<void> } | undefined
+  return function verifyLists(read: Promise<unknown>) {
+    if (!lists) {
+      const reads: Promise<unknown>[] = []
+      const verified = Promise.resolve().then(async () => {
+        lists = undefined
+        await Promise.allSettled(reads)
+        await check()
+      })
+      lists = { reads, verified }
+    }
+    lists.reads.push(read)
+    return lists.verified
+  }
+}
+
 // 请求发出时绑定本次项目实例，卸载后迟到的回执不能影响新实例。
 export function narrationAccess(actorFingerprint: string, onLoss: (reason: AccessLoss) => void) {
   let active = true
@@ -50,6 +68,10 @@ export function narrationAccess(actorFingerprint: string, onLoss: (reason: Acces
       throw new Error('暂时无法核对项目访问权限，请稍后重试')
   }
   return {
+    actorFingerprint,
+    verifyLists: listVerifier(async () => {
+      if (active) await check()
+    }),
     checkProject,
     check,
     stop,
@@ -64,6 +86,7 @@ type Access = ReturnType<typeof narrationAccess>
 const mounted = new Map<string, Access>()
 
 export function bindNarrationAccess(projectPath: string, access: Access) {
+  mounted.get(projectPath)?.close()
   mounted.set(projectPath, access)
   return () => {
     access.close()
@@ -71,17 +94,11 @@ export function bindNarrationAccess(projectPath: string, access: Access) {
   }
 }
 
-// 资料 URL 只含工作空间。发起操作时绑定当前制作台，迟到回执不能重新查找新会话。
-export function narrationPresetAccess(workspaceId: string) {
-  const prefix = '/api/workbench/workspaces/' + encodeURIComponent(workspaceId) + '/workbenches/jm/projects/'
-  for (const [project, access] of mounted) {
-    if (project.startsWith(prefix))
-      return {
-        ...access,
-        verify: () => access.checkProject(project),
-      }
-  }
-  return undefined
+export function narrationPresetAccess(projectPath: string) {
+  const access = mounted.get(projectPath)
+  if (!access) throw new Error('当前项目会话已结束')
+  access.ensureActive()
+  return { ...access, verify: () => access.checkProject(projectPath) }
 }
 
 function accessForRequest(path: string) {
@@ -117,11 +134,11 @@ function failureOf(error: unknown) {
 }
 
 // 模型、素材等单项授权失败沿用原操作提示，不能误判为项目撤权。
-async function checkFailure(access: Access, snapshot: boolean, error: unknown) {
+async function checkFailure(access: Access, snapshot: boolean, error: unknown, lists?: Promise<void>) {
   const failure = failureOf(error)
   if (failure?.status === 401) return access.stop('expired')
   if (failure?.status === 403 && (snapshot || projectDenials.has(failure.code))) return access.stop('denied')
-  if (snapshot) await access.check()
+  if (snapshot) await (lists ?? access.check())
 }
 
 export async function withNarrationAccess<T>(
@@ -135,11 +152,13 @@ export async function withNarrationAccess<T>(
   const write = method !== 'GET'
   const snapshot = !write && /\/jm\/tasks(?:\/[^/?]+(?:\/(?:budget|draft))?)?$/u.test(path)
   if (write) await access.check()
-  const result = await send().catch(async (error: unknown) => {
-    await checkFailure(access, snapshot, error)
+  const response = send()
+  const lists = !write && /\/jm\/tasks(?:\/trash)?$/u.test(path) ? access.verifyLists(response) : undefined
+  const result = await response.catch(async (error: unknown) => {
+    await checkFailure(access, snapshot, error, lists)
     throw error
   })
-  if (snapshot || write) await access.check()
+  if (snapshot || write) await (lists ?? access.check())
   access.ensureActive()
   return result
 }

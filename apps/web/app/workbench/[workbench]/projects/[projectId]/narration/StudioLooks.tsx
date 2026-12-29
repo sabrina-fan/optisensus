@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { bundleClient, type BundleSummary } from '../../../../../../lib/bundles.ts'
+import { jmPresetClient } from './jm-preset-requests.ts'
+import type { BundleSummary } from '../../../../../../lib/bundles.ts'
 import { directory, imageURL, groups } from './jm-presets.ts'
 import { ToolButton } from './StudioTool.tsx'
 import { useLatestRequest } from './use-latest-request.ts'
@@ -10,14 +11,22 @@ function Sample({ src }: { src: string }) {
   return failed ? null : <img src={src} alt="" onError={() => fail(true)} />
 }
 
-export function StudioLooks({ workspaceId, tour }: { workspaceId: string; tour: boolean }) {
-  const client = useMemo(() => bundleClient(workspaceId, 'jm'), [workspaceId])
+export function StudioLooks({
+  workspaceId,
+  projectId,
+  tour,
+}: {
+  workspaceId: string
+  projectId: string
+  tour: boolean
+}) {
+  const client = useMemo(() => jmPresetClient(workspaceId, projectId), [workspaceId, projectId])
   const [rows, setRows] = useState<BundleSummary[]>([])
   const requests = useLatestRequest()
   useEffect(() => {
     const ticket = requests.begin()
     void client
-      .list()
+      .run((batch) => batch.list())
       .then(({ items }) => {
         if (requests.isCurrent(ticket)) setRows(items.filter((row) => row.visibility === 'shared'))
       })
