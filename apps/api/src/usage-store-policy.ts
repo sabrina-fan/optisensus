@@ -14,7 +14,7 @@ export function sameReversal(
   )
 }
 
-export function projectWhere({
+function projectWhere({
   projectId,
   visibleProjectIds,
 }: Pick<BudgetSummaryFilter, 'projectId' | 'visibleProjectIds'>) {
