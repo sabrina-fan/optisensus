@@ -148,3 +148,24 @@ test('JM-010 档案允许三秒但 Seedance 适配器不支持时，完整计划
   })
   await blocked(base)
 })
+
+test('JM-010 整单预检指出首个不兼容段与可选操作，不预留也不派单', async () => {
+  for (const [base, segment] of [
+    [await narrationBase(env, 'jm-channel-plan'), '口播第 2 段'],
+    [await tourBase(env, 'jm-channel-tour'), '带看第 1 段'],
+  ] as const) {
+    publish(base, { resolutions: ['720p', '1080p'] })
+    const response = await generateTask(base.ctx, base.group, base.project, base.task.id, {
+      expectedVersion: base.task.version,
+    })
+    assertJmError(response, base.group, 409, 'JM_MODEL_UNAVAILABLE')
+    const budget = await readBudget(base)
+    assert.deepEqual(budget.ledger_entries, [])
+    assert.deepEqual(budget.requests, [])
+    assert.equal(submitOperations(base), 0)
+    assert.equal(
+      (response.body as { message: string }).message,
+      `${segment}需要 480p，当前模型仅支持 720p、1080p。请改选支持 480p 的模型并重新检查。`,
+    )
+  }
+})

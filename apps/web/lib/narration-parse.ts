@@ -187,6 +187,17 @@ function parseBudget(value: unknown): JmBudget | undefined {
   return { totals, accounts }
 }
 
+function videoCapabilities(item: unknown) {
+  const resolutions = asRecord(asRecord(item)?.generation)?.resolutions
+  if (resolutions === undefined) return {}
+  if (
+    !Array.isArray(resolutions) ||
+    !resolutions.every((r): r is string => typeof r === 'string' && /^[1-9][0-9]{0,3}p$/u.test(r))
+  )
+    return undefined
+  return resolutions.length ? { generation: { resolutions } } : {}
+}
+
 export function parseModelsEnvelope(payload: unknown): JmModels | undefined {
   const body = asRecord(payload)
   if (!body || body.status !== 'ok' || !isNonEmptyText(body.purpose, 64)) return undefined
@@ -194,8 +205,9 @@ export function parseModelsEnvelope(payload: unknown): JmModels | undefined {
   const models = []
   for (const item of body.models) {
     const model = parseModelCapability(item)
-    if (!model) return undefined
-    models.push(model)
+    const video = videoCapabilities(item)
+    if (!model || !video) return undefined
+    models.push({ ...model, ...video })
   }
   const budget = parseBudget(body.budget)
   return budget ? { purpose: body.purpose, models, budget } : undefined

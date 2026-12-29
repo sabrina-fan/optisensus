@@ -1,14 +1,15 @@
 'use client'
 
 import { ParameterFields } from '../../../../settings/models/ModelMemberFields.tsx'
-import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
+import type { JmVideoModel as ModelCapability } from '../../../../../../lib/narration-types.ts'
 import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
 import { modelAuthorizationText, modelStatusText } from '../../../../../../lib/narration-format.ts'
 import styles from './narration.module.css'
 
 type FieldChange = (field: keyof NarrationForm, value: string) => void
 
-function SelectedModelInfo({ model }: { model: ModelCapability }) {
+function SelectedModelInfo({ model, kind }: { model: ModelCapability; kind: NarrationForm['kind'] }) {
+  const resolutions = model.generation?.resolutions
   return (
     <>
       <p className={styles.selectedLine} data-testid="narration-selected-model">
@@ -17,6 +18,13 @@ function SelectedModelInfo({ model }: { model: ModelCapability }) {
         {modelAuthorizationText(model.authorization)}
         {model.provider === 'jimeng' && ' · 本机即梦单机通道，非高可用。供应商不支持撤销，提交后不可取消。'}
       </p>
+      {model.available && resolutions && !resolutions.includes('480p') && (
+        <p className={styles.noticeError} role="status" data-testid="jm-model-warning">
+          {kind === 'tour' ? '带看各段需要 480p' : '口播续段需要 480p'}，当前模型仅支持{' '}
+          {resolutions.join('、')}。请改选支持 480p 的模型
+          {kind === 'narration' && '，或仅单独生成符合档位的首段'}。
+        </p>
+      )}
       {!model.available ? (
         <p className={styles.noticeError} data-testid="narration-selected-model-warning">
           {modelStatusText(model)}，仍可保存草稿，但不能发起生成。
@@ -61,7 +69,7 @@ export function NarrationModelFields({
           {models.map(modelOption)}
         </select>
       </label>
-      {selected ? <SelectedModelInfo model={selected} /> : null}
+      {selected ? <SelectedModelInfo model={selected} kind={form.kind} /> : null}
       {missingModel ? (
         <p className={styles.noticeError} data-testid="narration-selected-model-warning">
           当前模型配置未在平台发布或不可用，保存时保留草稿中的原参数快照。
