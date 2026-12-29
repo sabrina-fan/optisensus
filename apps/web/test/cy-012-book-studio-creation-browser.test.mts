@@ -26,10 +26,24 @@ import {
 test(
   'CY-012 图书创作模式页面全流程：五种模式、1～30 款风格、历史片延续、自由创作确认与沙箱阻断及批量创作',
   { timeout: 600000 },
-  () => {
-    const free = freeModelCost()
-    return withStudio((page, services, blocked) => runCreationFlow(page, services, blocked, free), { free })
-  },
+  (t) =>
+    withStudio(
+      async (page, services, blocked) => {
+        const confirmations: number[] = []
+        page.on('response', (response) => {
+          if (
+            response.request().method() === 'POST' &&
+            /\/creation\/runs\/[^/]+\/confirm$/u.test(new URL(response.url()).pathname)
+          ) {
+            confirmations.push(response.status())
+            t.diagnostic(`自由创作确认 HTTP ${response.status()}`)
+          }
+        })
+        await runCreationFlow(page, services, blocked, { profileKey: 'free-default' })
+        expect(confirmations).toEqual([200, 422, 200])
+      },
+      { free: freeModelCost() },
+    ),
 )
 
 test('CY-010/012 同名书隔离、损坏 PDF 与同稿智能随机延续重开', { timeout: 215000 }, () =>
