@@ -1,0 +1,66 @@
+.clipboardPanel {
+  padding: 0 14px 12px;
+}
+.clipboardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 8px;
+}
+.primaryButton {
+  composes: primaryButton from '../../lab-warm.module.css';
+}
+.secondaryButton {
+  composes: secondaryButton from '../../lab-warm.module.css';
+}
+.clipboardStatus {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.statusIdle {
+  color: var(--os-color-accent-soft-text);
+}
+.statusOk {
+  color: var(--os-color-success);
+}
+.statusWarning,
+.statusError {
+  color: var(--os-color-danger);
+}
+.clipboardRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: flex-start;
+}
+.fileLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.875rem;
+  color: var(--os-color-accent-soft-text);
+}
+.fileInput {
+  font-size: 0.8125rem;
+  max-width: 240px;
+}
+.manualForm {
+  display: flex;
+  flex: 1;
+  min-width: 280px;
+  gap: 8px;
+  align-items: flex-start;
+}
+.manualInput {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+}
+
+@media (max-width: 800px) {
+  .manualForm {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+}

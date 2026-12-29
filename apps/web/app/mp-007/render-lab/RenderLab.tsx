@@ -1,17 +1,12 @@
 'use client'
 
-import { useMemo, useState } from 'react'
 import { AstGuardSection } from './AstGuardSection.tsx'
 import { LicenseGateSection } from './LicenseGateSection.tsx'
 import { RecipePreflightSection } from './RecipePreflightSection.tsx'
 import { SandboxPolicySection } from './SandboxPolicySection.tsx'
 import { LAB_RECIPE_FORMAT, LAB_RECIPE_VERSION } from './recipe-scenarios.ts'
-import {
-  LAB_SANDBOX_POLICY,
-  defaultLabApprovals,
-  injectedRemotionApprovals,
-  type LabApprovals,
-} from './render-lab-model.ts'
+import { LAB_SANDBOX_POLICY } from './render-lab-model.ts'
+import { useRenderLabState } from './use-render-lab-state.ts'
 import styles from './RenderLab.module.css'
 
 function LabHeader() {
@@ -50,23 +45,13 @@ function LabVersion() {
   )
 }
 
-function approvalState(injected: boolean, base: LabApprovals): LabApprovals {
-  return injected ? injectedRemotionApprovals() : base
-}
-
 export function RenderLab() {
-  const base = useMemo(() => defaultLabApprovals(), [])
-  const [injected, setInjected] = useState(false)
-  const approvals = useMemo(() => approvalState(injected, base), [injected, base])
+  const { mode, injected, approvals, accesses, toggleInjection } = useRenderLabState()
   return (
-    <main className={styles.lab} data-testid="render-lab" data-hydrated="true">
+    <main className={styles.lab} data-testid="render-lab" data-hydrated="true" data-approval-mode={mode}>
       <LabHeader />
       <RecipePreflightSection approvals={approvals} />
-      <LicenseGateSection
-        approvals={approvals}
-        injected={injected}
-        onToggle={() => setInjected((value) => !value)}
-      />
+      <LicenseGateSection accesses={accesses} injected={injected} onToggle={toggleInjection} />
       <AstGuardSection />
       <SandboxPolicySection />
       <LabVersion />

@@ -1,7 +1,8 @@
 'use client'
 
-import { listLabEngineAccess, type LabApprovals, type LabEngineAccess } from './render-lab-model.ts'
-import styles from './RenderLab.module.css'
+import type { LabEngineAccess } from './render-lab-model.ts'
+import styles from './LicenseGateSection.module.css'
+import sharedStyles from './RenderLab.module.css'
 
 type EngineCardProps = {
   access: LabEngineAccess
@@ -25,7 +26,7 @@ function EngineCard({ access, detail }: EngineCardProps) {
       data-blocked-code={access.blockedCode ?? 'none'}
     >
       <h3>{access.label}</h3>
-      <p className={styles.hint}>{detail}</p>
+      <p className={sharedStyles.hint}>{detail}</p>
       <dl className={styles.kv}>
         <div>
           <dt>许可</dt>
@@ -37,7 +38,7 @@ function EngineCard({ access, detail }: EngineCardProps) {
         </div>
         <div>
           <dt>证据</dt>
-          <dd className={styles.monoSmall}>{access.license.evidenceRef}</dd>
+          <dd className={sharedStyles.monoSmall}>{access.license.evidenceRef}</dd>
         </div>
         <div>
           <dt>遥测</dt>
@@ -62,30 +63,29 @@ function EngineCard({ access, detail }: EngineCardProps) {
 }
 
 type LicenseGateSectionProps = {
-  approvals: LabApprovals
+  accesses: readonly LabEngineAccess[]
   injected: boolean
   onToggle: () => void
 }
 
-export function LicenseGateSection({ approvals, injected, onToggle }: LicenseGateSectionProps) {
-  const accesses = listLabEngineAccess(approvals)
+export function LicenseGateSection({ accesses, injected, onToggle }: LicenseGateSectionProps) {
   const remotion = accesses.find((entry) => entry.engine === 'remotion')
   const remotionLicense = remotion?.license.state ?? 'blocked'
   const remotionRuntime = remotion?.runtime.executable ?? false
   const remotionCode = remotion?.blockedCode ?? 'none'
   return (
-    <section tabIndex={-1} id="license" className={styles.panel} data-testid="render-license-section">
-      <div className={styles.panelHeader}>
+    <section tabIndex={-1} id="license" className={sharedStyles.panel} data-testid="render-license-section">
+      <div className={sharedStyles.panelHeader}>
         <div>
           <h2>引擎许可门禁与可注入批准配置</h2>
-          <p className={styles.hint}>
+          <p className={sharedStyles.hint}>
             ENG-RIGHTS：Remotion 4.0.484
             自动化渲染尚未获书面放行。默认门禁阻断；注入批准仅演示配置路径，运行时仍不可用且从不执行。
           </p>
         </div>
         <button
           type="button"
-          className={styles.secondaryButton}
+          className={sharedStyles.secondaryButton}
           data-testid="render-remotion-inject"
           aria-pressed={injected}
           onClick={onToggle}
@@ -94,7 +94,7 @@ export function LicenseGateSection({ approvals, injected, onToggle }: LicenseGat
         </button>
       </div>
       <div
-        className={styles.result}
+        className={sharedStyles.result}
         data-testid="render-license-result"
         data-remotion-license={remotionLicense}
         data-remotion-runtime={String(remotionRuntime)}

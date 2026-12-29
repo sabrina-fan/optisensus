@@ -2,10 +2,12 @@
 
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import type { ClipboardStatus } from './use-clipboard-import.ts'
-import styles from './CanvasLab.module.css'
+import shellStyles from './CanvasLab.module.css'
+import styles from './CanvasClipboard.module.css'
 
 export type ClipboardPanelProps = {
   status: ClipboardStatus
+  isReading: boolean
   onReadClipboard: () => void
   onImportFile: (file: File) => void
   onManualSubmit: (text: string) => boolean
@@ -26,18 +28,22 @@ function statusClassName(state: ClipboardStatus['state']): string {
 
 function ClipboardHeader({
   status,
+  isReading,
   onReadClipboard,
 }: {
   status: ClipboardStatus
+  isReading: boolean
   onReadClipboard: () => void
 }) {
   return (
     <div className={styles.clipboardHeader}>
-      <h2 className={styles.panelTitle}>剪贴板导入与回退</h2>
+      <h2 className={shellStyles.panelTitle}>剪贴板导入与回退</h2>
       <button
         type="button"
         className={styles.primaryButton}
         data-testid="paste-clipboard"
+        aria-busy={isReading}
+        aria-disabled={isReading || undefined}
         onClick={onReadClipboard}
       >
         读取剪贴板
@@ -46,6 +52,8 @@ function ClipboardHeader({
         className={`${styles.clipboardStatus ?? ''} ${statusClassName(status.state)}`}
         data-testid="canvas-clipboard-status"
         data-state={status.state}
+        role="status"
+        aria-live="polite"
       >
         {status.message}
       </span>
@@ -104,7 +112,11 @@ function ManualTextForm({ onManualSubmit }: { onManualSubmit: (text: string) => 
 export function ClipboardPanel(props: ClipboardPanelProps) {
   return (
     <section className={styles.clipboardPanel} aria-label="剪贴板导入与回退">
-      <ClipboardHeader status={props.status} onReadClipboard={props.onReadClipboard} />
+      <ClipboardHeader
+        status={props.status}
+        isReading={props.isReading}
+        onReadClipboard={props.onReadClipboard}
+      />
       <div className={styles.clipboardRow}>
         <FilePicker onImportFile={props.onImportFile} />
         <ManualTextForm onManualSubmit={props.onManualSubmit} />

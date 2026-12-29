@@ -1,7 +1,7 @@
 'use client'
 
 import type { CanvasLabViewport } from './model.ts'
-import styles from './CanvasLab.module.css'
+import styles from './CanvasSurface.module.css'
 
 export type CanvasZoomControlsProps = {
   viewport: CanvasLabViewport

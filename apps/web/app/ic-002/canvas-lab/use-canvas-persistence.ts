@@ -4,16 +4,16 @@ import { parsePersistedCanvasLabDocument } from './persistence.ts'
 import type { CanvasWorkspaceCore } from './use-canvas-workspace-core.ts'
 
 export function useCanvasPersistence(core: CanvasWorkspaceCore): void {
-  const { document, hydrated, replaceDocument, setHydrated, setStatus } = core
+  const { document, hydrated, replaceDocument, markHydrated, publishStatus } = core
 
   useEffect(() => {
     const stored = parsePersistedCanvasLabDocument(readStoredRaw())
     if (stored !== null) {
       replaceDocument(stored)
-      setStatus({ state: 'info', message: '已从本地存储恢复画布；编辑历史已重置。' })
+      publishStatus({ state: 'info', message: '已从本地存储恢复画布；编辑历史已重置。' })
     }
-    setHydrated(true)
-  }, [])
+    markHydrated()
+  }, [markHydrated, publishStatus, replaceDocument])
 
   useEffect(() => {
     if (!hydrated) {

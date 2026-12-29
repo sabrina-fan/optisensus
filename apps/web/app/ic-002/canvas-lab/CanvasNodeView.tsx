@@ -3,7 +3,7 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { formatNumber } from './format.ts'
 import { metadataNumber, metadataString, type CanvasLabNode, type CanvasLabNodeType } from './model.ts'
-import styles from './CanvasLab.module.css'
+import styles from './CanvasSurface.module.css'
 
 const WAVEFORM_BARS = [32, 58, 44, 76, 52, 88, 64, 40, 70, 48, 34, 60]
 

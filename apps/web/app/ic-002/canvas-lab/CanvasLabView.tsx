@@ -6,16 +6,13 @@ import { CanvasLabFooter, CanvasLabHeader } from './CanvasLabChrome.tsx'
 import { CanvasSurface } from './CanvasSurface.tsx'
 import { CanvasToolbar } from './CanvasToolbar.tsx'
 import { ShortcutHints } from './ShortcutHints.tsx'
-import { metadataString, type CanvasLabDocument } from './model.ts'
+import { canGroupSelection } from './grouping.ts'
 import type { CanvasLabController } from './use-canvas-lab-controller.ts'
 import styles from './CanvasLab.module.css'
 
-function canGroupSelection(document: CanvasLabDocument, selection: ReadonlySet<string>): boolean {
-  const selectedNodes = document.nodes.filter((node) => selection.has(node.id))
-  const eligible =
-    selectedNodes.length >= 2 &&
-    selectedNodes.every((node) => node.type !== 'group' && metadataString(node, 'groupId') === undefined)
-  return eligible
+function resetCanvasWorkspace(controller: CanvasLabController): void {
+  controller.clipboard.cancelPendingRead()
+  controller.resetWorkspace()
 }
 
 export function CanvasLabView({ controller }: { controller: CanvasLabController }) {
@@ -41,7 +38,7 @@ export function CanvasLabView({ controller }: { controller: CanvasLabController 
               onRedo={workspace.redo}
               onGroup={workspace.groupSelection}
               onDelete={workspace.deleteSelection}
-              onReset={controller.resetWorkspace}
+              onReset={() => resetCanvasWorkspace(controller)}
             />
           </header>
         }
@@ -49,6 +46,7 @@ export function CanvasLabView({ controller }: { controller: CanvasLabController 
           <footer className={styles.feedback}>
             <ClipboardPanel
               status={clipboard.status}
+              isReading={clipboard.isReading}
               onReadClipboard={clipboard.readClipboard}
               onImportFile={clipboard.importFile}
               onManualSubmit={clipboard.submitManualText}
