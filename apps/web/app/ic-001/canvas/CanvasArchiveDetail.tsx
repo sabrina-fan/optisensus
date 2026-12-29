@@ -1,4 +1,5 @@
 import { StateView } from '@optisensus/ui'
+import { useState } from 'react'
 import { CanvasDirectors } from '../../ic-005/director-lab/CanvasDirectors.tsx'
 import { CanvasMaskPanel } from './CanvasMaskPanel.tsx'
 import { CanvasNodeGeneration } from './canvas-node-generation.tsx'
@@ -7,10 +8,12 @@ import {
   BACKGROUND_LABELS,
   BACKGROUND_OPTIONS,
   groupsOf,
+  IDLE_EXPORT_STATUS,
   type ActionState,
   type BusyState,
   type CanvasProjectOption,
 } from './canvas-archive-model.ts'
+import { useCanvasActionButton } from './CanvasArchiveControl.tsx'
 import type { CanvasEditor } from './use-canvas-editor.ts'
 import type { CanvasExport } from './use-canvas-export.ts'
 import type { CanvasFrame } from './use-canvas-frame.ts'
@@ -72,6 +75,8 @@ function CanvasNameField({
   busy: BusyState
   editor: CanvasEditor
 }) {
+  const disabled = !canWrite || busy !== null || editor.nameDraft.trim() === canvas.name
+  const renameAction = useCanvasActionButton(editor.handleRename, disabled)
   return (
     <div className={styles.fieldGroup}>
       <label htmlFor="canvas-name-input">画布名称</label>
@@ -85,11 +90,12 @@ function CanvasNameField({
           disabled={!canWrite || busy !== null}
         />
         <button
+          ref={renameAction.buttonRef}
           type="button"
           className={styles.button}
           data-testid="canvas-rename-button"
-          onClick={() => void editor.handleRename()}
-          disabled={!canWrite || busy !== null || editor.nameDraft.trim() === canvas.name}
+          onClick={renameAction.onClick}
+          disabled={disabled}
         >
           重命名
         </button>
@@ -107,6 +113,8 @@ function CanvasViewportField({
   busy: BusyState
   editor: CanvasEditor
 }) {
+  const disabled = !canWrite || busy !== null
+  const saveAction = useCanvasActionButton(editor.handleSave, disabled)
   return (
     <div className={styles.fieldGroup}>
       <label htmlFor="canvas-viewport-k">缩放倍数</label>
@@ -140,11 +148,12 @@ function CanvasViewportField({
           ))}
         </select>
         <button
+          ref={saveAction.buttonRef}
           type="button"
           className={styles.primaryButton}
           data-testid="canvas-save-button"
-          onClick={() => void editor.handleSave()}
-          disabled={!canWrite || busy !== null}
+          onClick={saveAction.onClick}
+          disabled={disabled}
         >
           保存画布文档
         </button>
@@ -153,24 +162,36 @@ function CanvasViewportField({
   )
 }
 
-function CanvasExportRow({ busy, exported }: { busy: BusyState; exported: CanvasExport }) {
+function CanvasExportRow({
+  canvasId,
+  busy,
+  exported,
+}: {
+  canvasId: string
+  busy: BusyState
+  exported: CanvasExport
+}) {
+  const [receiptOwner, setReceiptOwner] = useState<string | null>(null)
+  const disabled = busy !== null
+  const exportAction = useCanvasActionButton(async () => {
+    setReceiptOwner(canvasId)
+    await exported.handleExport()
+  }, disabled)
+  const status = receiptOwner === canvasId ? exported.exportStatus : IDLE_EXPORT_STATUS
   return (
     <div className={styles.exportRow}>
       <button
+        ref={exportAction.buttonRef}
         type="button"
         className={styles.button}
         data-testid="archive-export-button"
-        onClick={() => void exported.handleExport()}
-        disabled={busy !== null}
+        onClick={exportAction.onClick}
+        disabled={disabled}
       >
         {busy === 'export' ? '正在导出…' : '导出画布归档'}
       </button>
-      <p
-        className={styles.status}
-        data-testid="archive-export-status"
-        data-state={exported.exportStatus.state}
-      >
-        {exported.exportStatus.message}
+      <p className={styles.status} data-testid="archive-export-status" data-state={status.state}>
+        {status.message}
       </p>
     </div>
   )
@@ -213,7 +234,7 @@ function CanvasDetailPanel(props: {
       <p className={styles.status} data-testid="canvas-action-status" data-state={actionState.state}>
         {actionState.message}
       </p>
-      <CanvasExportRow busy={busy} exported={exported} />
+      <CanvasExportRow canvasId={canvas.id} busy={busy} exported={exported} />
       <CanvasDirectors key={JSON.stringify([props.workspaceId, canvas.id, canvas.version])} {...generation} />
       <CanvasMaskPanel key={'mask-' + canvas.id + '-' + canvas.version} {...generation} />
       <CanvasNodeGeneration key={JSON.stringify([canvas.id, canvas.version])} {...generation} />
@@ -269,7 +290,7 @@ export function CanvasDetailArea(props: {
     )
   }
   if (!canvas) return <CanvasStart canWrite={rest.canWrite} />
-  return <CanvasDetailPanel canvas={canvas} {...rest} />
+  return <CanvasDetailPanel key={canvas.id} canvas={canvas} {...rest} />
 }
 
 function CanvasStart({ canWrite }: { canWrite: boolean }) {

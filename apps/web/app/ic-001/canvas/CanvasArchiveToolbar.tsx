@@ -1,4 +1,5 @@
 import { CanvasManagement } from './CanvasManagement.tsx'
+import { useCanvasActionButton } from './CanvasArchiveControl.tsx'
 import type { CanvasWorkspaceController } from './use-canvas-workspace.ts'
 import type { CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import styles from './CanvasArchive.module.css'
@@ -23,6 +24,8 @@ export function CanvasToolbar({
   state: CanvasWorkspaceController
 }) {
   const { activeWorkspace, canWrite, busy, handleRefresh } = state
+  const disabled = busy !== null || state.collection.listLoading || state.collection.detailLoading
+  const refreshAction = useCanvasActionButton(handleRefresh, disabled)
   return (
     <div className={styles.toolbar}>
       <label className={styles.toolbarField} htmlFor="canvas-workspace">
@@ -50,11 +53,12 @@ export function CanvasToolbar({
         {activeWorkspace ? `${activeWorkspace.role} · ${canWrite ? '可编辑' : '只读'}` : '—'}
       </span>
       <button
+        ref={refreshAction.buttonRef}
         type="button"
         className={styles.button}
         data-testid="canvas-refresh-button"
-        onClick={() => void handleRefresh()}
-        disabled={busy !== null || state.collection.listLoading || state.collection.detailLoading}
+        onClick={refreshAction.onClick}
+        disabled={disabled}
       >
         刷新列表
       </button>
