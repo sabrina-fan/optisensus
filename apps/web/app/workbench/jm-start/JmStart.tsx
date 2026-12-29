@@ -1,4 +1,4 @@
-import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
+import type { WorkbenchDetail, ProjectSummary } from '../../../lib/workbench-model.ts'
 import { JmMoney } from '../[workbench]/projects/[projectId]/narration/JmMoney.tsx'
 import { NarrationWorkspace } from '../[workbench]/projects/[projectId]/narration/NarrationWorkspace.tsx'
 import studio from '../[workbench]/projects/[projectId]/narration/studio.module.css'
@@ -11,7 +11,11 @@ function ProjectNavigation({ detail, current }: { detail: WorkbenchDetail; curre
   const { workspace, projects } = detail
   return (
     <nav className={styles.navigation} aria-label="即梦项目">
-      <ProjectPicker current={current} projects={projects} />
+      {projects.length > 1 ? (
+        <ProjectPicker current={current} projects={projects} />
+      ) : (
+        <a href="#jm-projects">项目管理</a>
+      )}
       {detail.canWrite && (
         <NewProject workspaceId={workspace.id} workspaceName={workspace.name} workbench="jm" />
       )}
@@ -19,10 +23,8 @@ function ProjectNavigation({ detail, current }: { detail: WorkbenchDetail; curre
   )
 }
 
-export function JmStart({ detail, projectId }: { detail: WorkbenchDetail; projectId: string | undefined }) {
-  const { workspace, projects } = detail
-  const project = projectId === undefined ? projects[0] : projects.find((item) => item.id === projectId)
-  if (!project) return projects.length ? <p role="status">该项目不可用，请从项目列表重新选择。</p> : null
+export function JmStart({ detail, project }: { detail: WorkbenchDetail; project: ProjectSummary }) {
+  const { workspace } = detail
   const canWrite = project.canWrite && detail.canWrite
   return (
     <section className={studio.studio} aria-label="即梦创作区">
@@ -35,14 +37,17 @@ export function JmStart({ detail, projectId }: { detail: WorkbenchDetail; projec
             canWrite={canWrite}
             projectNavigation={<ProjectNavigation detail={detail} current={project.id} />}
           >
-            <a
-              className={styles.open}
-              data-testid="jm-start-project"
-              href={projectHref('jm', workspace.id, project.id)}
-            >
-              <span>{project.name}</span>
-              <small>{canWrite ? '打开制作台' : '只读查看'}</small>
-            </a>
+            <div className={styles.tools}>
+              <a
+                className={styles.open}
+                data-testid="jm-start-project"
+                href={projectHref('jm', workspace.id, project.id)}
+              >
+                <span>{project.name}</span>
+                <small>{canWrite ? '打开制作台' : '只读查看'}</small>
+              </a>
+              {detail.projects.length > 1 && <a href="#jm-projects">项目管理</a>}
+            </div>
           </NarrationWorkspace>
         </JmMoney>
       </div>

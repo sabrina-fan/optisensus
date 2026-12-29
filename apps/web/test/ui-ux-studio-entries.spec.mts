@@ -125,6 +125,11 @@ test('只读成员可以选择作品，不能创建画布或项目', async ({ pa
     await expect(page.getByTestId('detail-permission')).toHaveText('只读')
     await expect(page.getByRole('button', { name: /新建画布|新建项目|新建图片工作流/ })).toHaveCount(0)
     if (bench === 'ic') await expect(page.getByRole('link', { name: /潮间带/ })).toBeVisible()
+    if (bench === 'jm') {
+      for (const action of ['script', 'new', 'save', 'generate'])
+        await expect(page.getByTestId('narration-task-' + action)).toBeDisabled()
+      await expect(page.getByRole('button', { name: '管理人物与音色' })).toBeDisabled()
+    }
   }
 })
 
@@ -243,5 +248,90 @@ test('JM 单项目进入即显示任务栏和文案，无自动创建或派单',
   await page.screenshot({ path: info.outputPath('jm-single.png') })
   await expect(page.getByTestId('narration-task-panel')).toBeVisible()
   await expect(page.getByTestId('narration-task-script')).toBeEditable()
+  const script = page.getByTestId('narration-task-script')
+  const copy = '灯塔下的步道。\n潮水涌上海岸，SeasideStudio2026EditionWithLongEnglishWords 与 12 km 环线。'
+  await script.fill(copy)
+  const second = page.getByRole('button', { name: '预览第 2 段' })
+  await second.press('Enter')
+  await page.getByRole('button', { name: '播放分镜台词' }).press('Enter')
+  await page.getByRole('button', { name: '暂停分镜台词' }).press('Enter')
+  for (const width of [390, 820, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(second).toHaveAttribute('aria-pressed', 'true')
+    await expect(script).toHaveValue(copy)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
   expect(writes).toEqual([])
+})
+
+test('JM 选择项目后返回原项目，未知项目不代开，未登录不加载任务', async ({ page }) => {
+  await page.goto(detail('jm'))
+  const picker = page.getByRole('combobox', { name: '当前项目' })
+  const initial = await picker.inputValue()
+  const [chosen] = await picker.selectOption({ label: '沿岸公路' })
+  await expect(page).toHaveURL(detail('jm') + '&projectId=' + chosen)
+  await expect(picker).toHaveValue(chosen!)
+  await expect(page.getByTestId('jm-start-project')).toHaveAttribute(
+    'href',
+    '/workbench/jm/projects/' + chosen + '/narration?workspaceId=' + space,
+  )
+  await expect(page.getByTestId('narration-task-script')).toHaveValue('')
+  await page.goBack()
+  await expect(picker).toHaveValue(initial)
+  const reads: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/jm/tasks')) reads.push(r.url())
+  })
+  await page.goto(detail('jm') + '&projectId=prj_inaccessible')
+  await expect(page.getByText(/该项目不可用/)).toBeVisible()
+  await expect(page.getByTestId('narration-workspace')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '新建项目' })).toBeVisible()
+  await page.context().clearCookies()
+  await page.goto(detail('jm'))
+  await expect(page).toHaveURL(/\/login/)
+  expect(reads).toEqual([])
+})
+
+test('JM 加载失败重试保留输入，键盘切带看、素材库和项目管理可返回', async ({ page }, info) => {
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    '**/jm/models',
+    async (route) => {
+      await hold
+      await route.fulfill({ status: 503, json: { message: '服务暂不可用' } })
+    },
+    { times: 1 },
+  )
+  await page.goto(detail('jm'), { waitUntil: 'domcontentloaded' })
+  try {
+    await expect(page.getByTestId('narration-loading')).toBeVisible()
+    await page.screenshot({ path: info.outputPath('loading.png') })
+  } finally {
+    release()
+  }
+  await expect(page.getByTestId('narration-load-error')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('error.png') })
+  const script = page.getByTestId('narration-task-script')
+  const copy = '山谷晨光。\n沿岸步道 12 km，欢迎来到 Seaside Studio。'
+  await script.fill(copy)
+  await page.getByRole('button', { name: '重新加载任务与授权' }).press('Enter')
+  await expect(page.getByTestId('narration-load-error')).toHaveCount(0)
+  await expect(page.getByTestId('narration-loading')).toHaveCount(0)
+  await page.getByRole('radio', { name: '连续口播' }).press('ArrowRight')
+  await expect(page.getByRole('radio', { name: '场景带看' })).toBeChecked()
+  await expect(script).toHaveValue(copy)
+  const library = page.getByRole('button', { name: '管理人物与音色' })
+  await library.press('Enter')
+  await expect(page.getByRole('dialog', { name: '人物与音色素材库' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(library).toBeFocused()
+  const management = page.getByRole('link', { name: '项目管理', exact: true })
+  await expect(management).toBeVisible()
+  await management.press('Enter')
+  await expect(page.getByTestId('detail-project-list')).toBeInViewport()
+  await page.goBack()
+  await expect(script).toHaveValue(copy)
 })
