@@ -57,22 +57,52 @@ function SelectFilter({
 function option(value: string) {
   return { value, label: value }
 }
-export function PersonalAssetsFilters({
-  entries,
-  filter,
-  onChange,
-}: {
+type FilterProps = {
   entries: readonly PersonalAssetEntryView[]
   filter: PersonalAssetsFilter
   onChange: (next: PersonalAssetsFilter) => void
-}) {
-  const [expanded, setExpanded] = useState(false)
-  const active = [filter.kind, filter.category, filter.tag].filter(Boolean).length
+}
+
+function FilterOptions({ entries, filter, onChange }: FilterProps) {
   const categories = useMemo(
     () => uniqueSorted(entries.map((entry) => entry.category)).map(option),
     [entries],
   )
   const tags = useMemo(() => uniqueSorted(entries.flatMap((entry) => entry.tags)).map(option), [entries])
+  return (
+    <div className="personal-create-row">
+      <SelectFilter
+        label="类型"
+        testId="personal-kind-filter"
+        value={filter.kind}
+        allLabel="全部类型"
+        options={KIND_OPTIONS}
+        onChange={(value) => onChange({ ...filter, kind: value as PersonalAssetsFilter['kind'] })}
+      />
+      <SelectFilter
+        label="分类"
+        testId="personal-category-filter"
+        value={filter.category}
+        allLabel="全部分类"
+        options={categories}
+        onChange={(value) => onChange({ ...filter, category: value })}
+      />
+      <SelectFilter
+        label="标签"
+        testId="personal-tag-filter"
+        value={filter.tag}
+        allLabel="全部标签"
+        options={tags}
+        onChange={(value) => onChange({ ...filter, tag: value })}
+      />
+    </div>
+  )
+}
+
+export function PersonalAssetsFilters(props: FilterProps) {
+  const { filter, onChange } = props
+  const [expanded, setExpanded] = useState(false)
+  const active = [filter.kind, filter.category, filter.tag].filter(Boolean).length
   return (
     <div className="personal-filters" data-testid="personal-assets-filters">
       <button
@@ -96,34 +126,7 @@ export function PersonalAssetsFilters({
           onChange={(event) => onChange({ ...filter, keyword: event.target.value })}
         />
       </label>
-      {expanded ? (
-        <div className="personal-create-row">
-          <SelectFilter
-            label="类型"
-            testId="personal-kind-filter"
-            value={filter.kind}
-            allLabel="全部类型"
-            options={KIND_OPTIONS}
-            onChange={(value) => onChange({ ...filter, kind: value as PersonalAssetsFilter['kind'] })}
-          />
-          <SelectFilter
-            label="分类"
-            testId="personal-category-filter"
-            value={filter.category}
-            allLabel="全部分类"
-            options={categories}
-            onChange={(value) => onChange({ ...filter, category: value })}
-          />
-          <SelectFilter
-            label="标签"
-            testId="personal-tag-filter"
-            value={filter.tag}
-            allLabel="全部标签"
-            options={tags}
-            onChange={(value) => onChange({ ...filter, tag: value })}
-          />
-        </div>
-      ) : null}
+      {expanded ? <FilterOptions {...props} /> : null}
     </div>
   )
 }
