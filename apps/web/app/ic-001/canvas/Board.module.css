@@ -3,8 +3,8 @@
   color: var(--os-color-text);
   background: var(--os-color-bg);
   font-size: 14px;
-  --line: 1px solid var(--os-color-border);
-  --lift: 0 5px 18px #15213814, 0 2px 4px #1521380a;
+  --board-line: 1px solid var(--os-color-border);
+  --board-lift: 0 5px 18px #15213814, 0 2px 4px #1521380a;
 }
 .board :is(button, a, select) {
   display: inline-flex;
@@ -34,10 +34,7 @@
   outline: 3px solid var(--os-color-focus);
   outline-offset: 2px;
 }
-.board .primary {
-  background: var(--os-color-accent);
-  color: var(--os-color-on-accent);
-}
+.board .primary,
 .board :global(.os-button--primary) {
   background: var(--os-color-accent);
   color: var(--os-color-on-accent);
@@ -46,15 +43,31 @@
   background: var(--os-color-accent-hover);
   color: var(--os-color-on-accent);
 }
+.node,
+.legend,
+.rail,
+.zoom,
+.menu,
+.board .map,
+.links,
+.dialog {
+  background: var(--os-color-surface);
+  border: var(--board-line);
+  border-radius: 15px;
+  box-shadow: var(--board-lift);
+  color: var(--os-color-text);
+}
+
+/* 顶部工具栏与底部状态栏 */
 .bar,
-.board footer,
+.board > footer,
 .dialog header {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 6px 14px;
   flex-wrap: wrap;
-  border-bottom: var(--line);
+  border-bottom: var(--board-line);
   background: var(--os-color-surface);
 }
 .bar strong {
@@ -65,10 +78,21 @@
   overflow: hidden;
   margin-right: 6px;
 }
-.board footer {
+.board > footer {
   font-size: 12px;
   color: var(--os-color-text-muted);
 }
+.bar button {
+  gap: 6px;
+  font-size: 13px;
+}
+.count {
+  margin-right: auto;
+  color: var(--os-color-text-muted);
+  font-size: 12px;
+}
+
+/* 画布坐标、连线和辅助线 */
 .surface {
   position: relative;
   min-height: 500px;
@@ -103,20 +127,50 @@
 .edges path:hover {
   stroke-width: 5;
 }
-.node,
-.legend,
-.rail,
-.zoom,
-.menu,
-.board .map,
-.links,
-.dialog {
-  background: var(--os-color-surface);
-  border: var(--line);
-  border-radius: 15px;
-  box-shadow: var(--lift);
+.box,
+.guideX,
+.guideY {
+  position: absolute;
+  pointer-events: none;
+  background: var(--os-color-accent);
+}
+.box {
+  opacity: 0.25;
+  border: 2px solid var(--os-color-focus);
+}
+.guideX {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.guideY {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.empty {
+  position: absolute;
+  inset: 40% 5% auto 15%;
+  text-align: center;
+  pointer-events: none;
+  color: var(--os-color-text-muted);
+}
+.empty strong {
+  font-size: 24px;
   color: var(--os-color-text);
 }
+.hint {
+  position: absolute;
+  bottom: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--os-color-surface);
+  white-space: nowrap;
+}
+
+/* 节点、端口与悬浮操作 */
 .node {
   position: absolute;
   pointer-events: auto;
@@ -128,6 +182,9 @@
 }
 .node:active {
   cursor: grabbing;
+}
+.surface[data-wiring='true'] .node {
+  cursor: crosshair;
 }
 .board [data-kind='text'] {
   --tint: #db8500;
@@ -150,11 +207,15 @@
   outline: 2px solid var(--tint);
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--tint) 14%, transparent);
 }
+.node[data-dim='true']:not(:hover, :focus-within) {
+  opacity: 0.35;
+}
 .node header {
   display: flex;
-  gap: 8px;
+  gap: var(--os-space-2);
   align-items: center;
   flex-shrink: 0;
+  margin-bottom: 5px;
 }
 .node header i {
   display: grid;
@@ -182,6 +243,9 @@
 }
 .node header button {
   margin-left: auto;
+  padding: var(--os-space-1);
+  min-height: 28px;
+  color: var(--os-color-text-muted);
 }
 .node p {
   color: var(--os-color-text-muted);
@@ -208,7 +272,7 @@
   transform: translate(-50%, -50%);
   padding: 0;
 }
-.port:before {
+.port::before {
   transform: translateX(var(--port-shift)) scale(var(--port-scale));
   content: '';
   height: 13px;
@@ -225,12 +289,19 @@
   visibility: hidden;
   display: flex;
   background: var(--os-color-surface);
-  border-radius: 10px;
-  box-shadow: var(--lift);
+  border-radius: var(--os-radius-sm);
+  box-shadow: var(--board-lift);
 }
 .node:is(:hover, :focus-within, [data-selected='true']) .hover {
   visibility: visible;
 }
+.hover::before {
+  content: '';
+  position: absolute;
+  inset: 100% 0 -6px;
+}
+
+/* 画布工具、缩放与小地图 */
 .rail,
 .zoom,
 .legend,
@@ -263,6 +334,9 @@
   left: 50%;
   transform: translateX(-50%);
   font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 12px;
 }
 .zoom span {
   padding: 0 10px;
@@ -276,39 +350,13 @@
   max-width: calc(100% - 32px);
   overflow: auto;
 }
-.palette {
-  display: flex;
+.legend button {
+  padding: 5px 7px;
+  min-height: 28px;
 }
-.menu .palette button {
-  justify-content: flex-start;
-  gap: 6px;
-}
-.palette button:before {
-  content: '+';
-  color: var(--os-color-accent);
-  margin-right: 4px;
-}
-.menu,
-.links {
-  flex-direction: column;
-  align-items: stretch;
-  min-width: 168px;
-  z-index: 2;
-}
-.links {
-  right: 12px;
-  top: 54px;
-  max-height: 70vh;
-  overflow: auto;
-  max-width: min(600px, calc(100% - 24px));
-}
-.links section {
-  display: grid;
-  padding: 10px;
-  border-top: var(--line);
-}
-.menu .palette {
-  flex-direction: column;
+.zoom button {
+  min-height: 28px;
+  padding: 4px 8px;
 }
 .board .map {
   bottom: 16px;
@@ -319,37 +367,19 @@
   padding: 0;
   overflow: hidden;
 }
-.box,
-.guideX,
-.guideY {
-  position: absolute;
-  pointer-events: none;
-  background: var(--os-color-accent);
+
+/* 节点选项、右键菜单和创作来源 */
+.palette {
+  display: flex;
 }
-.box {
-  opacity: 0.25;
-  border: 2px solid var(--os-color-focus);
+.menu .palette button {
+  justify-content: flex-start;
+  gap: 6px;
 }
-.guideX {
-  top: 0;
-  bottom: 0;
-  width: 1px;
-}
-.guideY {
-  left: 0;
-  right: 0;
-  height: 1px;
-}
-.empty {
-  position: absolute;
-  inset: 40% 5% auto 15%;
-  text-align: center;
-  pointer-events: none;
-  color: var(--os-color-text-muted);
-}
-.empty strong {
-  font-size: 24px;
-  color: var(--os-color-text);
+.palette button::before {
+  content: '+';
+  color: var(--os-color-accent);
+  margin-right: var(--os-space-1);
 }
 .palette button[data-kind]::before {
   display: inline-grid;
@@ -385,67 +415,15 @@
 .palette [data-kind='config'] {
   --chip: #764786;
 }
-.node header {
-  margin-bottom: 5px;
+.menu,
+.links {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 168px;
+  z-index: 2;
 }
-.node header button {
-  padding: 4px;
-  min-height: 28px;
-  color: var(--os-color-text-muted);
-}
-.hover::before {
-  content: '';
-  position: absolute;
-  inset: 100% 0 -6px;
-}
-.bar button {
-  gap: 6px;
-  font-size: 13px;
-}
-.count {
-  margin-right: auto;
-  color: var(--os-color-text-muted);
-  font-size: 12px;
-}
-.legend button {
-  padding: 5px 7px;
-  min-height: 28px;
-}
-.zoom {
-  font-size: 12px;
-  padding: 2px 6px;
-  border-radius: 12px;
-}
-.zoom button {
-  min-height: 28px;
-  padding: 4px 8px;
-}
-.hint {
-  position: absolute;
-  bottom: 68px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 12px;
-  border-radius: 12px;
-  background: var(--os-color-surface);
-  white-space: nowrap;
-}
-.surface[data-wiring='true'] .node {
-  cursor: crosshair;
-}
-.links :is(input, select, fieldset, section, div) {
-  min-width: 0;
-  max-width: 100%;
-}
-.links [data-canvas-source='delivery'] > section {
-  display: block;
-  overflow: auto;
-}
-.links > * {
-  flex-shrink: 0;
-}
-.node[data-dim='true']:not(:hover, :focus-within) {
-  opacity: 0.35;
+.menu .palette {
+  flex-direction: column;
 }
 dialog.menu {
   width: 184px;
@@ -455,6 +433,30 @@ dialog.menu {
 }
 dialog.menu strong {
   padding: 6px 10px;
+}
+
+.links {
+  right: 12px;
+  top: 54px;
+  max-height: 70vh;
+  overflow: auto;
+  max-width: min(600px, calc(100% - 24px));
+}
+.links section {
+  display: grid;
+  padding: 10px;
+  border-top: var(--board-line);
+}
+.links > * {
+  flex-shrink: 0;
+}
+.links :is(input, select, fieldset, section, div) {
+  min-width: 0;
+  max-width: 100%;
+}
+.links [data-canvas-source='delivery'] > section {
+  display: block;
+  overflow: auto;
 }
 
 /* 节点属性检查器 */
@@ -487,7 +489,7 @@ dialog.menu strong {
   color: inherit;
   background: var(--os-color-surface-muted);
   padding: 10px;
-  border: var(--line);
+  border: var(--board-line);
   border-radius: 8px;
   max-width: 100%;
 }
@@ -523,7 +525,7 @@ dialog.menu strong {
   margin: auto;
   background: var(--os-color-surface);
   color: var(--os-color-text);
-  border: var(--line);
+  border: var(--board-line);
   border-radius: 16px;
   --tint: var(--os-color-accent);
 }
@@ -605,7 +607,7 @@ dialog.menu strong {
 }
 .failure button {
   color: var(--os-color-accent);
-  border: var(--line);
+  border: var(--board-line);
 }
 
 /* 画布助手及嵌入视图 */
@@ -618,7 +620,7 @@ dialog.menu strong {
   z-index: 4;
   width: min(400px, calc(100vw - 16px));
   max-width: calc(100% - 16px);
-  box-shadow: var(--lift);
+  box-shadow: var(--board-lift);
   border-radius: 16px;
 }
 .assistantPanel {
@@ -628,7 +630,7 @@ dialog.menu strong {
   height: min(680px, calc(100svh - 165px));
   overflow: hidden;
   background: var(--os-color-surface);
-  border: var(--line);
+  border: var(--board-line);
   border-radius: 16px;
 }
 .assistantBar {
@@ -639,7 +641,7 @@ dialog.menu strong {
   justify-content: space-between;
   padding: 8px 10px 8px 14px;
   background: var(--os-color-surface-raised);
-  border-bottom: var(--line);
+  border-bottom: var(--board-line);
 }
 .assistantHeading {
   display: flex;
@@ -663,7 +665,7 @@ dialog.menu strong {
   min-width: 0;
   padding: 2px;
   background: var(--os-color-surface-muted);
-  border: var(--line);
+  border: var(--board-line);
   border-radius: 999px;
 }
 .assistant .assistantTab {
@@ -696,7 +698,7 @@ dialog.menu strong {
   font-weight: 600;
   color: var(--os-color-text);
   background: var(--os-color-surface);
-  border: var(--line);
+  border: var(--board-line);
   border-radius: 999px;
   cursor: pointer;
 }
@@ -760,7 +762,7 @@ dialog.menu strong {
 }
 .assistant button {
   white-space: normal;
-  border: var(--line);
+  border: var(--board-line);
 }
 
 /* 仅在允许动效时启用 */
