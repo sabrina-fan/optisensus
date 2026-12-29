@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { PersonalAssetEntryView, PersonalAssetKind } from '../../../lib/personal-assets-model.ts'
 import type { PersonalAssetsDraft } from '../../../lib/personal-assets-state.ts'
 import type { PersonalAssetPreviewMap } from '../../../lib/personal-assets-previews.ts'
@@ -93,6 +93,7 @@ function CardActionButtons({
       <button
         className="os-button os-button--ghost personal-mini-button"
         type="button"
+        data-edit=""
         data-testid="personal-asset-edit"
         disabled={busy}
         onClick={() => onEdit(true)}
@@ -122,9 +123,18 @@ export function PersonalAssetCard({
   actions: CardActions
 }) {
   const [editing, setEditing] = useState(false)
+  const row = useRef<HTMLElement>(null)
+  const wasEditing = useRef(false)
+  useLayoutEffect(() => {
+    if (editing) row.current?.querySelector<HTMLInputElement>('form input')?.focus()
+    else if (wasEditing.current) row.current?.querySelector<HTMLButtonElement>('[data-edit]')?.focus()
+    wasEditing.current = editing
+  }, [editing])
   const busy = actions.busyKey !== undefined
   return (
     <article
+      ref={row}
+      data-selected={actions.selected}
       className="personal-card"
       data-testid="personal-asset-item"
       data-entry-id={entry.id}
@@ -133,8 +143,10 @@ export function PersonalAssetCard({
       data-asset-version-id={entry.assetVersionId ?? ''}
     >
       <CardHeader entry={entry} actions={actions} editing={editing} onEdit={setEditing} />
-      <PersonalAssetPreview entry={entry} previews={previews} />
-      <PersonalAssetMeta entry={entry} />
+      <div>
+        <PersonalAssetPreview entry={entry} previews={previews} />
+        <PersonalAssetMeta entry={entry} />
+      </div>
       {editing ? (
         <PersonalAssetEditForm
           entry={entry}
