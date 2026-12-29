@@ -13,6 +13,8 @@ export function RemakeDepthPanel(props: {
   const { workspaceId, projectId, canWrite, reference } = props
   return (
     <section
+      id="remake-depth"
+      tabIndex={-1}
       data-testid="remake-depth-panel"
       data-workspace-id={workspaceId}
       data-project-id={projectId}
@@ -20,14 +22,14 @@ export function RemakeDepthPanel(props: {
     >
       {reference === null ? (
         <p className={styles.muted} data-testid="remake-depth-empty">
-          选择参考片后可提交复刻入口的云深度任务。
+          选定参考片后可计算深度和相机轨迹。
         </p>
       ) : (
         <DepthJobPanel
           key={reference.id}
           testId="remake-depth-job-panel"
-          heading="复刻入口 · 统一轨迹实现"
-          hint="从锁定的参考片源版本提交云深度任务，查看完整轨迹与深度视频；复刻入口不回写画布。"
+          heading="深度视频与相机轨迹"
+          hint="使用已锁定的参考片计算轨迹和深度视频。结果仅在这里查看，不回写画布。"
           workspaceId={workspaceId}
           workbench="ic"
           projectId={projectId}

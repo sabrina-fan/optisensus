@@ -30,6 +30,7 @@ function RunsHeader({
       <div className={styles.importControls}>
         <select
           className={styles.select}
+          aria-label="预览与导出引擎"
           data-testid="replica-engine-select"
           value={selectedEngine}
           onChange={(event) => onSelectEngine(event.target.value as 'self' | 'internal-popost')}

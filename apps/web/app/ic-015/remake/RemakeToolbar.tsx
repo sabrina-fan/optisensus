@@ -7,12 +7,8 @@ import styles from './Remake.module.css'
 export function RemakeHeader() {
   return (
     <header className={styles.header}>
-      <p className={styles.eyebrow}>IC-015 · 视频复刻</p>
-      <h1>参考片导入与按时间点取帧</h1>
-      <p className={styles.lede}>
-        仅开通无限画布即可导入本地参考片：通过通用素材接口上传并由 MP-003
-        探测锁定源版本；按指定时间点取帧后核对实际显示帧与输出依据，异常源或无法确定时拒绝生成依据。
-      </p>
+      <h1>视频复刻</h1>
+      <p className={styles.lede}>导入参考片，分析分镜，再逐镜替换素材、调整声音并导出。</p>
     </header>
   )
 }

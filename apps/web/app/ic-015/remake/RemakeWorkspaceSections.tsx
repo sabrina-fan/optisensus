@@ -63,6 +63,19 @@ export function RemakeWorkspaceMain(props: { state: RemakeWorkspaceController; w
   const { state, workspaceId } = props
   return (
     <section className={styles.mainColumn}>
+      {state.selectedReference && (
+        <nav className={styles.shortcuts} aria-label="参考片操作">
+          <a href="#remake-plan">分镜复刻</a>
+          <a href="#remake-frame">按时间取帧</a>
+          <a href="#remake-depth">深度处理</a>
+        </nav>
+      )}
+      <RemakeReplicaPanel
+        workspaceId={workspaceId}
+        projectId={state.projectId}
+        canWrite={state.canWrite}
+        reference={state.selectedReference}
+      />
       <ReferenceDetailPanel
         key={state.selectedReference?.id ?? 'empty'}
         reference={state.selectedReference}
@@ -70,18 +83,6 @@ export function RemakeWorkspaceMain(props: { state: RemakeWorkspaceController; w
         busy={state.busy}
         actionStatus={state.actionStatus}
         onExtract={state.handleExtract}
-      />
-      <RemakeDepthPanel
-        workspaceId={workspaceId}
-        projectId={state.projectId}
-        canWrite={state.canWrite}
-        reference={state.selectedReference}
-      />
-      <RemakeReplicaPanel
-        workspaceId={workspaceId}
-        projectId={state.projectId}
-        canWrite={state.canWrite}
-        reference={state.selectedReference}
       />
       <FramesPanel
         frames={state.frames}
@@ -91,6 +92,12 @@ export function RemakeWorkspaceMain(props: { state: RemakeWorkspaceController; w
         canWrite={state.canWrite}
         busy={state.busy}
         onReconcile={(frameId) => void state.handleReconcile(frameId)}
+      />
+      <RemakeDepthPanel
+        workspaceId={workspaceId}
+        projectId={state.projectId}
+        canWrite={state.canWrite}
+        reference={state.selectedReference}
       />
     </section>
   )
