@@ -9,7 +9,7 @@ import {
   type LabEngineAccess,
 } from './render-lab-model.ts'
 
-export type RenderLabApprovalMode = 'default' | 'injected'
+type RenderLabApprovalMode = 'default' | 'injected'
 
 export type RenderLabState = {
   mode: RenderLabApprovalMode

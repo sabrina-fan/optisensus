@@ -100,8 +100,3 @@ export type UsageSummary = {
   reservations: UsageReservation[]
   ledgerEntries: UsageLedgerEntry[]
 }
-
-export type CallResult<T> =
-  | { kind: 'data'; data: T }
-  | { kind: 'redirect'; to: string }
-  | { kind: 'error'; message: string }

@@ -87,7 +87,7 @@ export function SwitchExample() {
   )
 }
 
-export function SwitchNavigation({ allowed, alternate }: { allowed: boolean; alternate?: ReactNode }) {
+function SwitchNavigation({ allowed, alternate }: { allowed: boolean; alternate?: ReactNode }) {
   const { current, projects, requestSwitch, pending, disabled, error } = useProjectNavigation()
   const selected = projects.find((project) => project.id === current.projectId)
   if (!selected) return null

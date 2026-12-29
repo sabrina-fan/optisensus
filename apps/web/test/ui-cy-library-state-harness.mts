@@ -29,7 +29,7 @@ export function deferred<T>(): Deferred<T> {
   return { promise, resolve, reject }
 }
 
-export type FetchCall = { url: string; method: string; init: RequestInit | undefined; call: number }
+type FetchCall = { url: string; method: string; init: RequestInit | undefined; call: number }
 export type FetchRoute = (call: FetchCall) => Response | Promise<Response>
 
 export function requestUrl(input: RequestInfo | URL): string {

@@ -41,5 +41,3 @@ export function useLatestRequest() {
 
   return { begin, invalidate, isCurrent }
 }
-
-export type LatestRequest = ReturnType<typeof useLatestRequest>

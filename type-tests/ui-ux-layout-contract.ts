@@ -1,4 +1,7 @@
-import type { BrowserLayoutProps, EditorLayoutProps } from '../app/workbench/layouts/WorkspaceLayout.tsx'
+import type {
+  BrowserLayoutProps,
+  EditorLayoutProps,
+} from '../apps/web/app/workbench/layouts/WorkspaceLayout.tsx'
 
 type ToolKey = 'label' | 'children' | 'placement'
 type PanelControl =

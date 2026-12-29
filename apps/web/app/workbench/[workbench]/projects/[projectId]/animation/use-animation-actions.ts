@@ -18,7 +18,7 @@ import type { AnimationRenderView } from '../../../../../../lib/animation-types.
 import type { AnimationConsistencyController } from './use-animation-consistency.ts'
 import { loadAnimationWorkspaceData, type AnimationDocumentsController } from './use-animation-store.ts'
 
-export type AnimationMode = 'preview' | 'final'
+type AnimationMode = 'preview' | 'final'
 
 export function useSnapshotSelection(
   docs: AnimationDocumentsController,
