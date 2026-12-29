@@ -97,19 +97,24 @@ async function recycle(page: Page) {
   await page.getByTestId('history-create-download').click()
   await expect(page.getByTestId('history-download-link')).toBeVisible()
 }
+
+async function openHistory(page: Page, s: EditApprovalWebServices) {
+  await page.goto(s.webBase + '/login')
+  await page.getByTestId('login-email').fill(s.email)
+  await page.getByTestId('login-password').fill(s.password)
+  await page.getByTestId('login-submit').click()
+  await expect(page).toHaveURL(/\/workbench$/u)
+  await page.goto(
+    s.webBase + '/workbench/cy/projects/' + s.projectId + '/history?workspaceId=' + s.workspaceId,
+  )
+}
+
 test('CY-008 · 版本筛选、回收确认与恢复下载保持焦点和版本一致', async ({ page }) => {
   const s = await startEditApprovalWebServices()
   const blocked: string[] = []
   try {
     await blockExternal(page, s.webBase, blocked, [new URL(s.platform.url).origin, new URL(s.apiBase).origin])
-    await page.goto(s.webBase + '/login')
-    await page.getByTestId('login-email').fill(s.email)
-    await page.getByTestId('login-password').fill(s.password)
-    await page.getByTestId('login-submit').click()
-    await expect(page).toHaveURL(/\/workbench$/u)
-    await page.goto(
-      s.webBase + '/workbench/cy/projects/' + s.projectId + '/history?workspaceId=' + s.workspaceId,
-    )
+    await openHistory(page, s)
     await expect(page.getByTestId('history-empty')).toBeVisible()
     await page.getByText('离线草稿与恢复', { exact: true }).click()
     await capture(page, 'empty')
@@ -218,3 +223,96 @@ async function inspectVersion(page: Page) {
   expect(calls).toEqual([expect.stringMatching(/^GET .*\/history\/[^/]+$/u)])
   await page.setViewportSize({ width: 390, height: 844 })
 }
+
+async function inspectPendingDetail(
+  page: Page,
+  url: string,
+  outcome: 'close' | 'error' | 'empty' | 'active',
+) {
+  const title = page.getByTestId('history-select-entry')
+  const toggle = page.getByRole('button', { name: '版本详情与引用', exact: true })
+  const panel = page.getByTestId('history-detail-panel')
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    url,
+    async (route) => {
+      await gate
+      if (outcome === 'error') {
+        await route.fulfill({ status: 503, json: { code: 'HISTORY_OFFLINE', message: '历史服务暂不可用' } })
+      } else await route.continue()
+    },
+    { times: 1 },
+  )
+  try {
+    await title.press('Enter')
+    await expect(toggle).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.getByTestId('history-detail-loading')).toBeVisible()
+    await expect(panel).toBeFocused()
+    if (outcome === 'close') {
+      await page.keyboard.press('Escape')
+      await expect(title).toBeFocused()
+      await expect(panel).toBeHidden()
+    }
+  } finally {
+    release()
+  }
+  if (outcome === 'error') {
+    await expect(page.getByTestId('history-error')).toContainText('HISTORY_OFFLINE')
+  } else {
+    await expect(page.getByTestId('history-detail-reference-count')).toHaveText(
+      outcome === 'active' ? '1' : '0',
+    )
+  }
+  if (outcome === 'close') {
+    await expect(title).toBeFocused()
+    await expect(panel).toBeHidden()
+    return
+  }
+  if (outcome === 'active') await expect(page.getByRole('button', { name: '释放引用' })).toBeFocused()
+  else await expect(panel).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(title).toBeFocused()
+  await expect(panel).toBeHidden()
+}
+
+test('CY-008 · 详情请求未返回时 Tab 进入面板，Escape 回到版本且迟到响应不抢焦点', async ({ page }) => {
+  const s = await startEditApprovalWebServices()
+  const blocked: string[] = []
+  try {
+    await blockExternal(page, s.webBase, blocked, [new URL(s.platform.url).origin, new URL(s.apiBase).origin])
+    await approve(page, s)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openHistory(page, s)
+    const entry = page.getByTestId('history-entry')
+    const id = await entry.getAttribute('data-history-id')
+    const path =
+      '/workbench/workspaces/' + s.workspaceId + '/workbenches/cy/projects/' + s.projectId + '/history/' + id
+    const url = s.webBase + '/api' + path
+    const calls: string[] = []
+    page.on('request', (r) => {
+      if (r.url().includes('/history') || r.method() !== 'GET') calls.push(r.method() + ' ' + r.url())
+    })
+    for (const result of ['close', 'empty', 'error'] as const) await inspectPendingDetail(page, url, result)
+    const response = await page.request.post(s.apiBase + '/v1' + path + '/references', {
+      headers: { cookie: s.cookie },
+      data: { holderId: 'history-ref-holder' },
+      maxRedirects: 0,
+    })
+    expect(response.status()).toBe(201)
+    await inspectPendingDetail(page, url, 'active')
+    const toggle = page.getByRole('button', { name: '版本详情与引用', exact: true })
+    await toggle.press('Space')
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: '释放引用' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('history-select-entry')).toBeFocused()
+    expect(calls).toEqual(Array(4).fill('GET ' + url))
+    expect(blocked).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
