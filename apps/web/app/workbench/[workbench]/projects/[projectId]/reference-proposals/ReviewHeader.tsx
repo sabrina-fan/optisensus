@@ -19,19 +19,19 @@ export function ReviewHeader({ detail, project, current }: Props) {
       <a className={entry.back} href={'/workbench/cy?' + query} data-testid="back-to-workbench">
         ← 工作台
       </a>
-      <div className={entry.title}>
-        <small>
-          <span data-testid={prefix + '-workspace-name'}>{workspace.name}</span>
-        </small>
-        <h1>
-          {approval ? '截图与样片审批' : '参考片研究'}
-          <span data-testid={prefix + '-project-name'}>{project.name}</span>
-        </h1>
+      <div className={styles.reviewTitle}>
+        <h1>{approval ? '截图与样片审批' : '参考片研究'}</h1>
+        <details className={styles.context}>
+          <summary title={project.name}>
+            <span data-testid={prefix + '-project-name'}>{project.name}</span>
+          </summary>
+          工作空间 · <span data-testid={prefix + '-workspace-name'}>{workspace.name}</span>
+        </details>
       </div>
       <span className={entry.access} data-testid={prefix + '-permission'} data-can-write={project.canWrite}>
         {permissionLabel(project.canWrite)}
       </span>
-      <div className={entry.actions}>
+      <div className={entry.actions + ' ' + styles.reviewActions}>
         {approval ? (
           <a
             data-testid="edit-history-link"
@@ -41,7 +41,7 @@ export function ReviewHeader({ detail, project, current }: Props) {
           </a>
         ) : (
           <>
-            <a href="#reference-interval">区间取帧</a>
+            <a href="#reference-interval">{project.canWrite ? '区间取帧' : '关键帧'}</a>
             <a href="#proposals">提案</a>
           </>
         )}
