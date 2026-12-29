@@ -1,6 +1,6 @@
 import { BundleDirectory } from './BundleDirectory.tsx'
 import { BundleDraft } from './BundleDraft.tsx'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { bundleClient, type BundleSummary, type BundleResource } from '../../../lib/bundles.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import type { CanvasProjectOption } from './canvas-archive-model.ts'
@@ -9,8 +9,8 @@ import styles from './CanvasArchive.module.css'
 import shelf from './BundleShelf.module.css'
 
 type Options = {
-  canvasId: string | undefined
-  canWrite: boolean
+  catalog: ReturnType<typeof useBundleCatalog>
+  director: ReactNode
   workspace: string
   projects: readonly CanvasProjectOption[]
   disabled: boolean
@@ -59,15 +59,11 @@ function Materials({ row, workspace }: { row: BundleResource; workspace: string 
   )
 }
 
-function DirectorLink({ workspace, canvasId, canWrite, disabled }: Options) {
-  if (!canWrite) return <p>只读画布无法进入导演台编辑。</p>
-  if (disabled) return <p>画布处理中，请稍后打开导演台。</p>
-  if (!canvasId) return <p>请先选择或新建画布，再打开导演台。</p>
-  const query = new URLSearchParams({ workspaceId: workspace, canvasId })
-  return <a href={'/ic-005/director-lab?' + query.toString()}>查看导演台</a>
-}
-function Content({ row, options }: { row: BundleResource; options: Options }) {
-  const { workspace } = options
+function Content({
+  row,
+  workspace,
+  director,
+}: Pick<Options, 'workspace' | 'director'> & { row: BundleResource }) {
   const project = asRecord(row.payload.project)
   const docs = asRecord(row.payload.documents)
   return (
@@ -97,7 +93,7 @@ function Content({ row, options }: { row: BundleResource; options: Options }) {
         </>
       )}
       {typeof row.payload.referenceStatus === 'string' && <p>{row.payload.referenceStatus}</p>}
-      {row.kind === 'ic-director' && <DirectorLink {...options} />}
+      {row.kind === 'ic-director' && director}
       {row.kind === 'ic-directory' && <p>内部检索，仅列元数据。未载入模板代码、音效或字体文件。</p>}
       {docs &&
         Object.entries(docs).map(([title, content]) => (
@@ -178,7 +174,11 @@ function Related({
   )
 }
 
-function useCatalog(workspace: string) {
+// 首次创建画布会切换到编辑区布局，目录选择保留在当前工作空间。
+export function useBundleCatalog(workspace: string) {
+  const [canWrite, setCanWrite] = useState(false)
+  const [open, setOpen] = useState(false)
+  const focusAfterCreate = useRef(false)
   const [items, setItems] = useState<BundleSummary[]>([])
   const [row, setRow] = useState<BundleResource>()
   const [error, setError] = useState('')
@@ -205,26 +205,32 @@ function useCatalog(workspace: string) {
     setItems([])
     void run(async () => {
       const result = await client.list()
+      setCanWrite(result.canWrite)
       setItems(result.items.filter((x) => groups.has(x.kind) && x.visibility !== 'copy'))
     })
   }
-  return { client, run, refresh, items, busy, row, select, error }
+  return { canWrite, open, setOpen, focusAfterCreate, client, run, refresh, items, busy, row, select, error }
 }
 
 export function BundleShelf(options: Options) {
-  const { workspace, disabled, copy } = options
+  const { workspace, disabled, copy, catalog } = options
   const panel = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     if (location.hash === '#ic-data' && panel.current) panel.current.open = true
   }, [])
-  const { client, run, refresh, items, busy, row, select, error } = useCatalog(workspace)
+  const { client, run, refresh, items, busy, row, select, error } = catalog
   return (
     <details
       id="ic-data"
       ref={panel}
+      open={catalog.open}
       className={shelf.box}
       onToggle={(e) => {
-        if (e.currentTarget.open) refresh()
+        const next = e.currentTarget.open
+        if (next === catalog.open) return
+        catalog.setOpen(next)
+        if (!next) catalog.focusAfterCreate.current = false
+        if (next) refresh()
       }}
     >
       <summary>随包创作资料</summary>
@@ -250,7 +256,7 @@ export function BundleShelf(options: Options) {
               )}
               <Related row={row} items={items} busy={busy} select={select} />
               <BundleDraft key={row.id} {...options} row={row} />
-              <Content row={row} options={options} />
+              <Content row={row} workspace={workspace} director={busy ? null : options.director} />
             </>
           )}
         </div>
