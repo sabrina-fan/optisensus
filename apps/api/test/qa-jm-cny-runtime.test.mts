@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { execFileSync } from 'node:child_process'
-import { runtime } from './qa-jm-cny-runtime.mts'
+import { runtime, videoTariff } from './qa-jm-cny-runtime.mts'
 import { cny, modelId, profileKey, credentialAlias } from './qa-model-cost-runtime.mts'
 import {
   assertJmError,
@@ -12,15 +11,13 @@ import {
   jmTaskPath,
   taskOf,
 } from './support/jm-http-flow.mts'
-import { createReadyLibrary } from './support/jm-http-fixtures.mts'
-import { clip } from './support/qa-runtime-mediakit-vendor.mts'
 import { budgetOf, putTaskBudget, getBudget, seedJmPricingRules } from './support/jm-009-http-fixtures.mts'
 import { generationResponseOf, NARRATION_SEGMENTS } from './support/jm-010-generation-fixtures.mts'
 
 type Runtime = Awaited<ReturnType<typeof runtime>>
-async function prepare(base: Runtime, unknown = false) {
+async function prepare(base: Runtime, unknown = false, unfunded = false) {
   const { ctx, group, project } = base
-  await fund(base, unknown)
+  if (!unfunded) await fund(base, unknown)
   const segments = NARRATION_SEGMENTS.slice(0, 2)
   const task = taskOf(
     await createTask(ctx, group, project, {
@@ -36,7 +33,7 @@ async function prepare(base: Runtime, unknown = false) {
     }),
     201,
   )
-  const library = await syntheticLibrary(base)
+  const library = await base.library()
   const applied = taskOf(await applyLibrary(ctx, group, project, task.id, { libraryId: library.id }), 200)
   const path = jmTaskPath(group, project.id) + '/' + task.id + '/generation/'
 
@@ -58,10 +55,12 @@ async function prepare(base: Runtime, unknown = false) {
       rows: [{ index: 1, estimated_amount_cny: cny('5.000125'), can_reserve: false }],
     })
   }
-  const changed = taskOf(
-    await putTaskBudget(base, task.id, { expectedVersion: applied.version, budget_cny: cny('100') }),
-    200,
-  )
+  const changed = unfunded
+    ? applied
+    : taskOf(
+        await putTaskBudget(base, task.id, { expectedVersion: applied.version, budget_cny: cny('100') }),
+        200,
+      )
   const request = { expectedVersion: changed.version, segmentIndex: 1, idempotencyKey: 'jm-real-1' }
   return {
     replace: async () =>
@@ -322,11 +321,77 @@ async function checkUnpriced(base: Runtime, task: { id: string }) {
   assert.equal(base.count(), 0)
 }
 
-async function syntheticLibrary({ ctx, group }: Runtime) {
-  const voice = execFileSync(
-    'ffmpeg',
-    ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-f', 'mp3', 'pipe:1'],
-    { timeout: 10000 },
-  )
-  return createReadyLibrary(ctx, group, { person: clip(false), voice })
+function moneyEntries({ ledger_entries }: ReturnType<typeof budgetOf>) {
+  for (const e of ledger_entries) {
+    assert.equal(e.reserved_delta, 0)
+    if (e.kind === 'review') assert.deepEqual([e.settled_delta, e.reversed_delta], [0, 0])
+  }
+  return ledger_entries
+    .map((e) => e.kind)
+    .filter((kind) => kind !== 'review')
+    .sort()
 }
+
+test('QA-CHANNEL 无预算账户、无报价的即梦单只派一次，补算和实扣退款同单回读', async (t) => {
+  const base = await runtime(t, true, true)
+  const task = await prepare(base, true, true)
+  const first = generationResponseOf(await task.submit())
+  assert.equal(first.attempt?.status, 'succeeded')
+  const { providerRequestId, attemptId } = first.attempt
+  const initial = await task.read()
+  const usageId = initial.requests[0]?.usage_id
+  assert.ok(usageId && providerRequestId)
+  assert.partialDeepStrictEqual(initial, {
+    meter_only: true,
+    account: { available_amount_cny: cny('0.000000') },
+    requests: [{ price_source: 'unknown', estimated_amount_cny: null, reservation_id: null }],
+  })
+  assert.ok(initial.ledger_entries.length > 0)
+  assert.deepEqual(moneyEntries(initial), [])
+  assert.equal(generationResponseOf(await task.submit()).replayed, true)
+  const original = await base.usage(usageId, 'cost')
+  assert.ok('priceVersion' in original && typeof original.priceVersion === 'string')
+  assert.partialDeepStrictEqual(original, { state: 'pending', calculatedCny: null, chargedCny: null })
+  assert.partialDeepStrictEqual(base.recalculate(usageId), { reason: 'PRICE_NOT_FOUND', source: 'unknown' })
+  await base.post('cost/prices', { ...videoTariff(), priceVersion: 'late-720' })
+  const matched = {
+    usageId,
+    units: '50000',
+    revisions: 1,
+    priceVersion: 'late-720',
+    calculatedCny: cny('3.250000'),
+  }
+  const batch = base.recalculate('--batch')
+  assert.partialDeepStrictEqual(batch, { ...matched, source: 'calculated', chargedCny: null })
+  assert.deepEqual(base.recalculate(usageId), batch)
+  assert.partialDeepStrictEqual(await base.usage(usageId, 'cost'), {
+    priceVersion: original.priceVersion,
+    calculatedCny: matched.calculatedCny,
+    chargedCny: null,
+  })
+  generationResponseOf(await task.refresh(attemptId))
+  assert.partialDeepStrictEqual(await task.read(), {
+    requests: [{ usage_id: usageId, calculated_cny: matched.calculatedCny, charged_cny: null }],
+  })
+  const bill = { usageId, providerRequestId, credentialAlias, billId: 'metered', chargedCny: cny('3.10') }
+  for (const line of [bill, { ...bill, kind: 'refund', billId: 'refund', chargedCny: cny('1') }]) {
+    await Promise.all([base.post('cost/bills', line), base.post('cost/bills', line)])
+    for (const res of await Promise.all([task.refresh(attemptId), task.refresh(attemptId)]))
+      generationResponseOf(res)
+  }
+  const final = await task.read()
+  assert.equal(final.requests.length, 1)
+  assert.deepEqual(moneyEntries(final), ['reversal', 'settle'])
+  assert.partialDeepStrictEqual(final, {
+    actual_spent_total_cny: cny('2.100000'),
+    account: { available_amount_cny: cny('-2.100000') },
+  })
+  assert.partialDeepStrictEqual(base.recalculate(usageId), {
+    ...matched,
+    source: 'actual',
+    chargedCny: cny('3.100000'),
+    refundedCny: cny('1.000000'),
+    netCny: cny('2.100000'),
+  })
+  assert.equal(base.count(), 1)
+})

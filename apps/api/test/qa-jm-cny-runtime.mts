@@ -1,6 +1,8 @@
+import { createReadyLibrary } from './support/jm-http-fixtures.mts'
 import { seededOpeningId } from './support/qa-load-pricing.mts'
 import { isRecord } from '../src/mp-005-contract-base.ts'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { randomBytes, generateKeyPairSync, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
@@ -66,12 +68,13 @@ export async function provider(setup: Pick<QaLoadSetup, 'defer'>, video = clip(f
   return { endpoint, secret, orders, count: () => orders.length }
 }
 
-async function services(s: QaLoadSetup, adminKey: string) {
+async function services(s: QaLoadSetup, adminKey: string, metered: boolean) {
   const gateway = await tlsGateway(s)
   const { state, secrets, runtimeSecrets } = s.context
   const target = { ...s.context, ports: state.ports, databaseName: state.databaseName }
   const platform = {
     ...buildPlatformApiEnv(target),
+    PLATFORM_MODEL_METER_ALL: String(metered),
     PLATFORM_EXECUTION_DISPATCH: 'inline',
     PLATFORM_CAPACITY_POLICY: '',
     PLATFORM_STORAGE_PART_SIZE_BYTES: '1048576',
@@ -85,6 +88,7 @@ async function services(s: QaLoadSetup, adminKey: string) {
   }
   const business = {
     ...buildBusinessApiEnv(target),
+    OPTISENSUS_MODEL_METER_ONLY: String(metered),
     TC_PLATFORM_BASE_URL: gateway.url,
     OPTISENSUS_RENDER_SANDBOX_DRIVER: 'local',
     OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'deny',
@@ -274,7 +278,7 @@ export async function price(
     })
 }
 
-export async function runtime(t: TestContext, unpriced = false) {
+export async function runtime(t: TestContext, unpriced = false, metered = false) {
   const s = await prepareQaLoadSetup(resolve(import.meta.dirname, '../../..'))
   t.after(async () => {
     await s.dispose()
@@ -286,7 +290,7 @@ export async function runtime(t: TestContext, unpriced = false) {
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
   })
   const vendor = await provider(s)
-  await services(s, admin.publicKey)
+  await services(s, admin.publicKey, metered)
   const base = await identity(s)
   const post = adminOf(s, base.group, admin.privateKey)
   const rotate = await price(post, vendor.endpoint, vendor.secret, false, { unpriced })
@@ -295,6 +299,8 @@ export async function runtime(t: TestContext, unpriced = false) {
     post,
     rotate,
     usage: usageReader(s, base.group),
+    library: () => syntheticLibrary(base),
+    recalculate: (target: string) => calculate(s, target),
     orders: vendor.orders,
     count: vendor.count,
   }
@@ -353,4 +359,34 @@ function orderSummary(data: unknown) {
     duration: data.duration,
     roles: content.map((item) => (isRecord(item) ? (item.role ?? item.type) : null)),
   }
+}
+
+function calculate(setup: QaLoadSetup, target: string) {
+  const { manifest, runtimeSecrets } = setup.context
+  const url = new URL(runtimeSecrets.runtimeUrl)
+  assert.equal(url.hostname, '127.0.0.1')
+  assert.match(manifest.databaseName, /^tc_platform_test_[a-z0-9_]+$/u)
+  assert.equal(url.pathname, '/' + manifest.databaseName)
+  const cli = resolve(setup.runtimeRoot, 'platform/database/dist/cli/recalculate.js')
+  const lines = execFileSync(process.execPath, [cli, target], {
+    cwd: setup.runtimeRoot,
+    timeout: 15000,
+    env: { NODE_ENV: 'test', PLATFORM_DATABASE_URL: runtimeSecrets.runtimeUrl, PATH: process.env.PATH },
+    encoding: 'utf8',
+  })
+    .trim()
+    .split('\n')
+  assert.equal(lines.length, 1)
+  const result: unknown = JSON.parse(lines[0]!)
+  assert.ok(isRecord(result))
+  return result
+}
+
+async function syntheticLibrary({ ctx, group }: Awaited<ReturnType<typeof identity>>) {
+  const voice = execFileSync(
+    'ffmpeg',
+    ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-f', 'mp3', 'pipe:1'],
+    { timeout: 10000 },
+  )
+  return createReadyLibrary(ctx, group, { person: clip(false), voice })
 }
