@@ -141,6 +141,7 @@ type NarrationPromptsPanelProps = {
 }
 
 function PromptStyleFields(props: {
+  tour: boolean
   shootingMode: JmShootingMode
   wardrobe: string
   effectiveWardrobe: string
@@ -150,19 +151,21 @@ function PromptStyleFields(props: {
 }) {
   return (
     <div className={styles.twoColumns}>
-      <label className={styles.field}>
-        <span>拍摄机位 / 运镜</span>
-        <select
-          className={styles.select}
-          data-testid="narration-shooting-mode"
-          value={props.shootingMode}
-          disabled={props.disabled}
-          onChange={(event) => props.onShootingModeChange(event.target.value as JmShootingMode)}
-        >
-          <option value="tripod">固定机位（一镜到底）</option>
-          <option value="selfie">手机手持自拍</option>
-        </select>
-      </label>
+      {!props.tour && (
+        <label className={styles.field}>
+          <span>拍摄机位 / 运镜</span>
+          <select
+            className={styles.select}
+            data-testid="narration-shooting-mode"
+            value={props.shootingMode}
+            disabled={props.disabled}
+            onChange={(event) => props.onShootingModeChange(event.target.value as JmShootingMode)}
+          >
+            <option value="tripod">固定机位（一镜到底）</option>
+            <option value="selfie">手机手持自拍</option>
+          </select>
+        </label>
+      )}
       <label className={styles.field}>
         <span>目标服装</span>
         <input
@@ -215,7 +218,7 @@ function PromptLoadState(props: NarrationPromptsPanelProps) {
   return (
     <div className={styles.sectionBlock} data-testid="narration-prompts-panel">
       <div className={styles.subHead}>
-        <h3>连续口播与镜头提示词</h3>
+        <h3>{currentTask?.kind === 'tour' ? '场景带看与镜头提示词' : '连续口播与镜头提示词'}</h3>
       </div>
       {currentTask && props.promptLoadError ? (
         <>
@@ -243,10 +246,11 @@ export function NarrationPromptsPanel(props: NarrationPromptsPanelProps) {
   return (
     <div className={styles.sectionBlock} data-testid="narration-prompts-panel">
       <div className={styles.subHead}>
-        <h3>连续口播与镜头提示词</h3>
+        <h3>{currentTask?.kind === 'tour' ? '场景带看与镜头提示词' : '连续口播与镜头提示词'}</h3>
         <span className={styles.metaText}>{prompts.segments.length} 段</span>
       </div>
       <PromptStyleFields
+        tour={currentTask.kind === 'tour'}
         shootingMode={props.shootingMode}
         wardrobe={props.wardrobe}
         effectiveWardrobe={prompts.effective_wardrobe}

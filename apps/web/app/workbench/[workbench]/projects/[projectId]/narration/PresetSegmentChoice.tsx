@@ -17,7 +17,11 @@ function areaHint({ editor, row }: Props, position: number) {
     editor.tour.planRows[position]?.theme !== info.theme
   )
     return { disabled: true, hint: '先选用该主题与风格，再指定分段区域。' }
-  return { disabled: false, hint: '更换区域会重置本段动线、切镜和搭配。' }
+  const same = editor.tour.planRows[position].area === info.area
+  return {
+    disabled: false,
+    hint: same ? '已是本段区域，保留当前设置。' : '更换区域会重置本段动线、切镜和搭配。',
+  }
 }
 function guidance(props: Props, position: number) {
   const { editor, row } = props

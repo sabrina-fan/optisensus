@@ -1,3 +1,4 @@
+import type { PresetFilters } from './jm-preset-pair.ts'
 import { usePresetEntry, useToolOpen } from './StudioTool.tsx'
 import { PresetPreview } from './PresetPreview.tsx'
 import { useState } from 'react'
@@ -85,11 +86,16 @@ function categoryChoices(editor: PresetEditor, group: Group, details: BundleReso
         new Set(details.map((d) => d.payload.category).filter((c): c is string => typeof c === 'string')),
       )
 }
-function Browser({ editor, group }: { editor: PresetEditor; group: Group }) {
+type FiltersProps = {
+  filters: PresetFilters
+  update: (next: PresetFilters) => void
+}
+function Browser({ editor, group, filters, update }: { editor: PresetEditor; group: Group } & FiltersProps) {
   const { client, rows, details, loading, error, refresh } = useDirectory(editor, group)
   const view = usePreview(client, editor)
-  const [filter, setFilter] = useState('')
-  const [query, setQuery] = useState('')
+  const { category: filter, query } = filters[group] ?? { category: '', query: '' }
+  const setFilter = (category: string) => update({ ...filters, [group]: { category, query } })
+  const setQuery = (text: string) => update({ ...filters, [group]: { category: filter, query: text } })
 
   const scene = sceneOf(details, editor.form.scene)
   const available = matches({ editor, group, rows, details, scene, filter, query })
@@ -98,13 +104,19 @@ function Browser({ editor, group }: { editor: PresetEditor; group: Group }) {
     <>
       <div className={styles.bar}>
         <input
+          disabled={view.busy}
           aria-label="检索预设"
           placeholder="名称或标签"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         {categories.length > 0 && group !== 'jm-camera' && (
-          <select aria-label="预设分类" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <select
+            disabled={view.busy}
+            aria-label="预设分类"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
             <option value="">全部分类</option>
             {categories.map((c) => (
               <option key={c}>{c}</option>
@@ -120,6 +132,7 @@ function Browser({ editor, group }: { editor: PresetEditor; group: Group }) {
         >
           刷新
         </button>
+        <PairButton {...{ editor, group, view, filters, loading, error }} />
         <span>{loading ? '正在读取…' : `共 ${available.length} 项`}</span>
       </div>
       {group === 'jm-scene' && editor.form.kind === 'narration' && (
@@ -130,6 +143,34 @@ function Browser({ editor, group }: { editor: PresetEditor; group: Group }) {
     </>
   )
 }
+function PairButton({
+  editor,
+  group,
+  view,
+  filters,
+  loading,
+  error,
+}: {
+  editor: PresetEditor
+  group: Group
+  view: ReturnType<typeof usePreview>
+  filters: PresetFilters
+  loading: boolean
+  error: string
+}) {
+  if (group === 'copy') return null
+  return (
+    <button
+      type="button"
+      className={styles.apply}
+      disabled={loading || !!error || view.busy || locked(editor)}
+      onClick={() => void view.pair(filters)}
+    >
+      自动搭配一套
+    </button>
+  )
+}
+
 function quickApply(editor: PresetEditor, row: BundleSummary) {
   return (
     row.visibility === 'shared' &&
@@ -189,6 +230,7 @@ export function JmPresetLibrary(editor: PresetEditor) {
   const [open, setOpen] = useState(false)
   const tour = editor.form.kind === 'tour'
   const [group, setGroup] = usePresetGroup(tour)
+  const [filters, update] = useState<PresetFilters>({})
   const tabs: Group[] = tour
     ? ['jm-tour', 'jm-wardrobe', 'jm-scene', 'jm-camera', 'copy']
     : ['jm-scene', 'jm-wardrobe', 'jm-camera', 'copy']
@@ -220,7 +262,7 @@ export function JmPresetLibrary(editor: PresetEditor) {
               </button>
             ))}
           </div>
-          <Browser key={group} group={group} editor={editor} />
+          <Browser key={group} group={group} editor={editor} filters={filters} update={update} />
         </>
       )}
     </details>

@@ -12,6 +12,8 @@ import {
   ensureOption,
   optionLabel,
   tourAreaOptions,
+  tourThemeOptions,
+  tourThemeAreas,
   tourEndAreaOptions,
   tourOutfitOptions,
   tourShotEndOptions,
@@ -32,7 +34,8 @@ type SegmentPlanProps = {
   row: TourPlanRow
   summary: TourSegmentSummary | undefined
   catalog: TourCatalog | null
-  settings: TourSettings | null
+  settings: TourSettings
+  penultimate: boolean
   outfitConflict: boolean
   frozen: boolean
   disabled: boolean
@@ -126,26 +129,32 @@ function SegmentSummary({ index, summary }: { index: number; summary: TourSegmen
 type CutPlanProps = Pick<SegmentPlanProps, 'index' | 'row' | 'catalog' | 'disabled' | 'onFieldChange'>
 
 function CutFields({ index, row, catalog, disabled, onFieldChange }: CutPlanProps) {
-  const shotOptions = ensureOption(tourShotEndOptions(catalog, row.theme, row.area), row.shot_end_area)
-  return (
-    <div className={ui.pair}>
+  if (row.cut_policy === 'long_action')
+    return (
       <PlanInput
         label="省略过程说明"
         testId={`tour-plan-cut-reason-${index}`}
         value={row.cut_reason}
         maxLength={300}
-        disabled={disabled || row.cut_policy === 'continuous'}
+        disabled={disabled}
         onChange={(value) => onFieldChange(index, 'cut_reason', value)}
       />
-      <TourSelect
-        label="第二镜区域"
-        testId={`tour-plan-shot-end-area-${index}`}
-        value={row.shot_end_area}
-        options={shotOptions}
-        disabled={disabled || row.cut_policy !== 'reframe'}
-        onChange={(value) => onFieldChange(index, 'shot_end_area', value)}
-      />
-    </div>
+    )
+  if (row.cut_policy !== 'reframe') return null
+  const shotOptions = tourShotEndOptions(catalog, row.theme, row.area).filter(
+    (option) =>
+      !option.value ||
+      tourOutfitOptions(catalog, row.theme, option.value).some((o) => o.value === row.outfit_mode),
+  )
+  return (
+    <TourSelect
+      label="第二镜区域"
+      testId={`tour-plan-shot-end-area-${index}`}
+      value={row.shot_end_area}
+      options={ensureOption(shotOptions, row.shot_end_area)}
+      disabled={disabled}
+      onChange={(value) => onFieldChange(index, 'shot_end_area', value)}
+    />
   )
 }
 
@@ -163,6 +172,19 @@ function SceneFields(props: SegmentPlanProps) {
     <>
       <div className={ui.pair}>
         <TourSelect
+          label="本段地点"
+          testId={`tour-plan-theme-${index}`}
+          value={row.theme}
+          options={tourThemeOptions(catalog)}
+          disabled={disabled || !catalog || props.settings.route !== 'auto'}
+          onChange={(theme) => {
+            const area = tourThemeAreas(catalog, theme)[0]
+            if (!area) return
+            onFieldChange(index, 'theme', theme)
+            changeArea(area.id)
+          }}
+        />
+        <TourSelect
           label="本段区域"
           testId={`tour-plan-area-${index}`}
           value={row.area}
@@ -170,14 +192,39 @@ function SceneFields(props: SegmentPlanProps) {
           disabled={disabled}
           onChange={changeArea}
         />
-        <SegmentCamera {...props} />
       </div>
+      <SegmentSound {...props} />
       {fixed && (
         <span className={styles.metaText}>
           {fixed === 'follow' ? '泳池边仅支持跟随他拍。' : '泳池内仅支持手持自拍。'}
         </span>
       )}
     </>
+  )
+}
+
+function SegmentSound({ index, row, catalog }: SegmentPlanProps) {
+  const areas = tourThemeAreas(catalog, row.theme)
+  const start = areas.find((area) => area.id === row.area)
+  const second = row.cut_policy === 'reframe'
+  const target = second ? row.shot_end_area : row.movement === 'walk' ? row.end_area : ''
+  const end = areas.find((area) => area.id === target)
+  return (
+    <details className={ui.summary} data-testid={`tour-plan-sound-${index}`}>
+      <summary>
+        环境声 · {start?.title}
+        {end && ' → ' + end.title}　自然可辨，低于人声，不加 BGM
+      </summary>
+      <p className={styles.metaText}>{start?.ambience}</p>
+      {end && (
+        <p className={styles.metaText}>
+          {second ? '第二镜' : '步行到达'} · {end.title}　{end.ambience}
+        </p>
+      )}
+      <p className={styles.metaText}>
+        只保留现场真实声源，安静室内不强加底噪。参考音频只取音色，不带入配乐、杂音或其他人声。
+      </p>
+    </details>
   )
 }
 
@@ -192,8 +239,13 @@ function RouteEditFields({ index, row, catalog, disabled, onFieldChange }: Segme
           testId={`tour-plan-movement-${index}`}
           value={row.movement}
           options={ensureOption(MOVEMENT_OPTIONS, row.movement)}
+          disabledOption={endOptions.some((o) => o.value) ? undefined : 'walk'}
           disabled={disabled}
-          onChange={(value) => onFieldChange(index, 'movement', value)}
+          onChange={(value) => {
+            if (value === 'walk' && row.cut_policy === 'reframe')
+              onFieldChange(index, 'cut_policy', 'continuous')
+            onFieldChange(index, 'movement', value)
+          }}
         />
         {row.movement === 'walk' && (
           <TourSelect
@@ -210,8 +262,12 @@ function RouteEditFields({ index, row, catalog, disabled, onFieldChange }: Segme
           testId={`tour-plan-cut-policy-${index}`}
           value={row.cut_policy}
           options={ensureOption(CUT_POLICY_OPTIONS, row.cut_policy)}
+          disabledOption={row.movement === 'walk' && row.end_area ? undefined : 'multi_area'}
           disabled={disabled}
-          onChange={(value) => onFieldChange(index, 'cut_policy', value)}
+          onChange={(value) => {
+            if (value === 'reframe' && row.movement === 'walk') onFieldChange(index, 'movement', 'stay')
+            onFieldChange(index, 'cut_policy', value)
+          }}
         />
       </div>
       {row.cut_policy !== 'continuous' && (
@@ -256,6 +312,7 @@ function LookEditFields(props: SegmentPlanProps) {
   return (
     <div className={styles.formGrid}>
       <div className={ui.pair}>
+        <SegmentCamera {...props} />
         <TourSelect
           label="本段服装"
           testId={`tour-plan-outfit-${index}`}
@@ -266,14 +323,16 @@ function LookEditFields(props: SegmentPlanProps) {
           onChange={(value) => onFieldChange(index, 'outfit_mode', value)}
         />
 
-        <TourSelect
-          label="收尾姿态"
-          testId={`tour-plan-ending-pose-${index}`}
-          value={row.ending_pose}
-          options={ensureOption(POSE_OPTIONS, row.ending_pose)}
-          disabled={disabled}
-          onChange={(value) => onFieldChange(index, 'ending_pose', value)}
-        />
+        {props.penultimate && (
+          <TourSelect
+            label="收尾姿态"
+            testId={`tour-plan-ending-pose-${index}`}
+            value={row.ending_pose}
+            options={ensureOption(POSE_OPTIONS, row.ending_pose)}
+            disabled={disabled}
+            onChange={(value) => onFieldChange(index, 'ending_pose', value)}
+          />
+        )}
       </div>
       {props.outfitConflict && (
         <p className={styles.noticeError} role="alert" id={`tour-plan-outfit-${index}-error`}>
@@ -306,7 +365,7 @@ function LookEditFields(props: SegmentPlanProps) {
 
 export function TourPlanSegment(props: SegmentPlanProps) {
   const { index, row, summary, settings, frozen } = props
-  const theme = row.theme || settings?.theme || 'factory'
+  const theme = row.theme || settings.theme
   const drawer = useToolOpen('tour')
   const areaTitle = optionLabel(tourAreaOptions(props.catalog, theme), row.area)
   return (

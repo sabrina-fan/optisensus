@@ -325,7 +325,8 @@ function TourPlanList(props: PlanProps) {
               outfitConflict={conflicts.includes(index)}
               summary={summary}
               catalog={tour.catalog}
-              settings={detail?.settings ?? null}
+              settings={tour.settings}
+              penultimate={index === tour.planRows.length - 2}
               frozen={frozen}
               disabled={disabled}
               onFieldChange={tour.setPlanField}
