@@ -1,19 +1,44 @@
 'use client'
 
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { PreviewPlayer } from './FinalCompositionCard.tsx'
 import type { FinalCompositionState } from './use-final-composition.ts'
+import type { SegmentReviewState } from './use-segment-review.ts'
+import type { JmTask } from '../../../../../../lib/narration-types.ts'
+import { issueSegmentPreviewGrant } from '../../../../../../lib/jm-review-client.ts'
+import { libraryApi } from './library-client.ts'
+import { runAuthoringTask } from './authoring-scope.ts'
+import { useAuthoringScope } from './use-authoring-scope.ts'
+import { STATE_LABELS } from './segment-review-format.ts'
 import css from './stage.module.css'
 
 const Destination = createContext<HTMLDivElement | null>(null)
 const Mount = createContext<((element: HTMLDivElement | null) => void) | null>(null)
 
+type Slot = { node: HTMLDivElement; index: number; person: string | undefined }
+const SegmentTarget = createContext<Slot | null>(null)
+const SetTarget = createContext<((value: Slot | null) => void) | null>(null)
+
+export function SegmentSlot({ index, person }: { index: number; person: string | undefined }) {
+  const set = useContext(SetTarget)
+  const mount = useCallback(
+    (node: HTMLDivElement | null) => set?.(node ? { node, index, person } : null),
+    [set, index, person],
+  )
+  return <div className={css.media} ref={mount} />
+}
+
 export function FilmScreen({ children }: { children: ReactNode }) {
+  const [slot, set] = useState<Slot | null>(null)
   const [target, mount] = useState<HTMLDivElement | null>(null)
   return (
     <Mount.Provider value={mount}>
-      <Destination.Provider value={target}>{children}</Destination.Provider>
+      <Destination.Provider value={target}>
+        <SetTarget.Provider value={set}>
+          <SegmentTarget.Provider value={slot}>{children}</SegmentTarget.Provider>
+        </SetTarget.Provider>
+      </Destination.Provider>
     </Mount.Provider>
   )
 }
@@ -79,4 +104,114 @@ function FilmControls({ final, screen }: FilmProps) {
 export function StudioFilm(props: FilmProps) {
   const target = useContext(Destination)
   return target ? createPortal(<FilmControls {...props} />, target) : null
+}
+
+// 使用复核面板已经取得的版本，不再加载一次列表。切段、换轮和撤权都销毁播放器。
+type ScreenProps = {
+  workspaceId: string
+  projectId: string
+  currentTask: JmTask | null
+  review: SegmentReviewState
+}
+export function SegmentScreen({ workspaceId, projectId, currentTask, review }: ScreenProps) {
+  const slot = useContext(SegmentTarget)
+  if (!slot || !currentTask) return null
+  const segment =
+    review.data?.taskId === currentTask.id
+      ? review.data.segments.find((row) => row.index === slot.index)
+      : null
+  const version = segment?.activeVersionId
+  const player = review.error ? (
+    <span>片段读取失败，请在复核片段中重试。</span>
+  ) : review.loading || !segment ? (
+    <span>正在核对片段…</span>
+  ) : (
+    <Clip
+      key={[
+        currentTask.id,
+        currentTask.version,
+        currentTask.round_key,
+        slot.index,
+        version,
+        slot.person,
+      ].join('/')}
+      workspaceId={workspaceId}
+      projectId={projectId}
+      taskId={currentTask.id}
+      index={slot.index}
+      person={slot.person}
+      version={version}
+      status={version ? 'v' + segment.versionNumber + ' · ' + STATE_LABELS[segment.state] : '本段暂无视频'}
+    />
+  )
+  return createPortal(player, slot.node)
+}
+
+type ClipProps = Pick<ScreenProps, 'workspaceId' | 'projectId'> & {
+  taskId: string
+  index: number
+  person: string | undefined
+  version: string | null | undefined
+  status: string
+}
+async function clipUrl({ workspaceId, projectId, taskId, index, person, version }: ClipProps) {
+  if (version) {
+    const grant = await issueSegmentPreviewGrant(workspaceId, projectId, taskId, index, version)
+    if (grant.purpose !== 'preview' || grant.method !== 'GET' || !(Date.parse(grant.expiresAt) > Date.now()))
+      throw new Error()
+    return grant.url
+  }
+  if (!person) throw new Error()
+  return libraryApi(workspaceId).preview(person, 'person')
+}
+function Clip(props: ClipProps) {
+  const { workspaceId, projectId, taskId, index, person, version, status } = props
+  const scope = useAuthoringScope({ workspaceId, projectId, taskId })
+  const [busy, setBusy] = useState(false)
+  const [url, setUrl] = useState('')
+  const [failed, setFailed] = useState(false)
+  const label = version ? '播放第 ' + (index + 1) + ' 段' : '查看人物参考'
+  function open() {
+    void runAuthoringTask({
+      scope,
+      key: 'preview-' + index,
+      exclusive: true,
+      start: () => {
+        setBusy(true)
+        setFailed(false)
+        setUrl('')
+      },
+      work: () => clipUrl(props),
+      success: setUrl,
+      failure: () => setFailed(true),
+      finish: () => setBusy(false),
+    })
+  }
+  return (
+    <>
+      <div className={css.controls}>
+        <strong>{status}</strong>
+        {(version || person) && (
+          <button type="button" disabled={busy} onClick={url ? () => setUrl('') : open}>
+            {busy ? '正在申请授权…' : url ? '关闭预览' : label}
+          </button>
+        )}
+      </div>
+      {failed && <span role="alert">无法播放，请核对素材与授权后再试。</span>}
+      {url ? (
+        <video
+          aria-label={label}
+          controls
+          playsInline
+          src={url}
+          onError={() => {
+            setUrl('')
+            setFailed(true)
+          }}
+        />
+      ) : (
+        !version && <small>可先按时长试读，或在复核片段中上传视频。</small>
+      )}
+    </>
+  )
 }

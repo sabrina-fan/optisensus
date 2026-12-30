@@ -91,38 +91,26 @@ function editorBudgetProps(editor: EditorState) {
   }
 }
 
-function NarrationEditorPanel({
-  children,
-  workspaceId,
-  projectId,
-  models,
-  libraries,
-  canWrite,
-  editor,
-  setNotice,
-}: {
-  workspaceId: string
-  projectId: string
+type EditorPanelProps = Pick<
+  ContentProps,
+  'workspaceId' | 'projectId' | 'canWrite' | 'children' | 'editor' | 'setNotice'
+> & {
+  projectHeader?: React.ReactNode
+  notice?: React.ReactNode
   models: readonly ModelCapability[]
   libraries: NarrationDataState['libraries']
-  canWrite: boolean
-  children: React.ReactNode
-  editor: EditorState
-  setNotice: (notice: NarrationNotice | null) => void
-}) {
+}
+
+function NarrationEditorPanel({ children, editor, ...context }: EditorPanelProps) {
   return (
     <NarrationEditor
+      {...context}
       modelPanel={children}
-      workspaceId={workspaceId}
-      projectId={projectId}
-      models={models}
-      libraries={libraries}
       form={editor.form}
       currentTask={editor.currentTask}
       segmentDrafts={editor.segmentDrafts}
       busy={editor.busy}
       formError={editor.formError}
-      canWrite={canWrite}
       onFieldChange={editor.setField}
       onModelChange={editor.setModel}
       onParameterChange={editor.setParameter}
@@ -145,7 +133,6 @@ function NarrationEditorPanel({
       draft={editor.draft}
       onRestartTask={editor.syncTaskAfterRestart}
       onSyncTaskTemplate={editor.syncTaskAfterTemplate}
-      setNotice={setNotice}
     />
   )
 }
@@ -199,24 +186,32 @@ function WorkspaceContent(props: ContentProps) {
         tools={{ label: '任务与项目', children: <TaskSidebar {...props} /> }}
       >
         <div className={studio.main}>
-          {props.children}
-          <NoticeBar notice={notice} />
-          <WorkspaceStatus {...data} />
-          {browsing && <ViewerStart data={data} />}
-          <div hidden={browsing}>
-            <NarrationEditorPanel
-              workspaceId={workspaceId}
-              projectId={projectId}
-              models={models}
-              libraries={data.libraries}
-              canWrite={canWrite}
-              editor={editor}
-              setNotice={setNotice}
-            >
-              {!browsing && modelPanel}
-            </NarrationEditorPanel>
-          </div>
-          {browsing && modelPanel}
+          {browsing ? (
+            <>
+              {props.children}
+              <NoticeBar notice={notice} />
+              <WorkspaceStatus {...data} />
+              <ViewerStart data={data} />
+              {modelPanel}
+            </>
+          ) : (
+            <>
+              <WorkspaceStatus {...data} />
+              <NarrationEditorPanel
+                projectHeader={props.children}
+                notice={notice ? <NoticeBar notice={notice} /> : null}
+                workspaceId={workspaceId}
+                projectId={projectId}
+                models={models}
+                libraries={data.libraries}
+                canWrite={canWrite}
+                editor={editor}
+                setNotice={setNotice}
+              >
+                {modelPanel}
+              </NarrationEditorPanel>
+            </>
+          )}
         </div>
       </WorkspaceLayout>
     </div>

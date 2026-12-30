@@ -52,8 +52,9 @@ function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: 
   const task = props.currentTask
   return (
     <section className={studio.run} data-new={!task}>
-      <div className={studio.row}>
+      <div className={studio.runHead}>
         <h2>生成费用</h2>
+        <span className={studio.runTag}>{task ? '先核价再生成' : '保存后核价'}</span>
       </div>
       <div className={studio.row}>
         <ToolButton tool={task ? 'budget' : 'settings'}>{budgetLabel(props)}</ToolButton>
@@ -85,6 +86,8 @@ function RunPanel({ props, disabled }: { props: NarrationEditorProps; disabled: 
 
 type NarrationEditorProps = {
   modelPanel: React.ReactNode
+  projectHeader?: React.ReactNode
+  notice?: React.ReactNode
   workspaceId: string
   projectId: string
   models: readonly ModelCapability[]
@@ -234,12 +237,28 @@ function EditorFieldsTail(props: EditorFieldsProps) {
   )
 }
 
+function referenceLibrary({ currentTask, libraries, canWrite, references }: NarrationEditorProps) {
+  if (!canWrite || references.locked) return undefined
+  const person = currentTask?.media.person
+  return libraries.find(
+    (item) =>
+      item.ready &&
+      item.id === person?.sourceLibraryId &&
+      item.assetRevision === person.sourceLibraryRevision &&
+      item.media.person?.sha256 === person.sha256,
+  )?.id
+}
 function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
-  const { form, currentTask, libraries } = props
-  const selectedLibrary = libraries.find((item) => item.id === form.libraryId)
+  const { form, currentTask } = props
+  const planned = form.script === currentTask?.script && props.segmentDrafts.length > 0
   const fields = { form, disabled, onFieldChange: props.onFieldChange, kindLocked: currentTask !== null }
   return (
-    <div className={studio.desk} data-new={!currentTask} data-empty={!currentTask && !form.script.trim()}>
+    <div
+      className={studio.desk}
+      data-planned={planned}
+      data-new={!currentTask}
+      data-empty={!currentTask && !form.script.trim()}
+    >
       <div className={studio.column}>
         <ModeFields {...fields} />
         <ScriptFields {...fields} />
@@ -248,36 +267,60 @@ function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled
         key={currentTask?.id ?? 'new'}
         tour={form.kind === 'tour'}
         script={form.script}
-        savedScript={currentTask?.script}
+        planned={planned}
+        person={referenceLibrary(props)}
+        scenes={props.tour.detail?.task_id === currentTask?.id ? props.tour.detail?.segments : undefined}
         drafts={props.segmentDrafts}
         disabled={disabled}
         onChange={props.onSegmentFieldChange}
         onSave={props.onSaveSegments}
         speed={Number(form.speed)}
       >
-        <StudioLooks
-          workspaceId={props.workspaceId}
-          projectId={props.projectId}
-          tour={form.kind === 'tour'}
-        />
         <RunPanel props={props} disabled={disabled} />
       </StoryboardPreview>
-      <section className={studio.cast} id="jm-cast">
-        <LibraryFields
-          canWrite={props.canWrite}
-          libraries={libraries}
-          form={form}
-          currentTask={props.currentTask}
-          selectedLibrary={selectedLibrary}
-          disabled={disabled || props.references.locked}
-          onFieldChange={props.onFieldChange}
-          onApplyLibrary={props.onApplyLibrary}
-        />
-      </section>
+      <MediaSettings props={props} disabled={disabled} planned={planned} />
     </div>
   )
 }
 
+function MediaSettings({
+  props,
+  disabled,
+  planned,
+}: {
+  props: NarrationEditorProps
+  disabled: boolean
+  planned: boolean
+}) {
+  const { form, currentTask, libraries } = props
+  const selectedLibrary = libraries.find((item) => item.id === form.libraryId)
+  const applied = currentTask?.media.person && currentTask.media.voice && planned
+  return (
+    <details
+      className={studio.cast}
+      id="jm-cast"
+      open={!applied}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.open) return
+        event.currentTarget.open = false
+        event.currentTarget.querySelector('summary')?.focus()
+      }}
+    >
+      <summary>人物、音色与画面设置</summary>
+      <StudioLooks workspaceId={props.workspaceId} projectId={props.projectId} tour={form.kind === 'tour'} />
+      <LibraryFields
+        canWrite={props.canWrite}
+        libraries={libraries}
+        form={form}
+        currentTask={props.currentTask}
+        selectedLibrary={selectedLibrary}
+        disabled={disabled || props.references.locked}
+        onFieldChange={props.onFieldChange}
+        onApplyLibrary={props.onApplyLibrary}
+      />
+    </details>
+  )
+}
 function EditorFields(props: EditorFieldsProps) {
   const { form, currentTask, disabled } = props
   return (
@@ -334,7 +377,12 @@ export function NarrationEditor(props: NarrationEditorProps) {
       <FilmScreen>
         <StudioTools taskId={props.currentTask?.id}>
           <section className={studio.editor} data-testid="narration-editor">
-            <EditorHeader props={props} disabled={disabled} />
+            <EditorHeader
+              props={props}
+              projectHeader={props.projectHeader}
+              notice={props.notice}
+              disabled={disabled}
+            />
             <StudioDesk props={props} disabled={disabled} />
             <StudioShelf tour={props.form.kind === 'tour'}>
               <EditorFields {...props} disabled={disabled} />

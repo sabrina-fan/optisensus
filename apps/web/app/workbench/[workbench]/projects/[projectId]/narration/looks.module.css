@@ -1,43 +1,66 @@
 .looks {
-  padding: 10px 20px 14px;
-  border-bottom: 1px solid var(--os-color-border);
+  display: grid;
+  gap: 6px;
+  padding: 0 0 14px;
+  border: 0;
+
+  border-radius: 0;
+  background: transparent;
 }
 .links,
 .samples {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
+}
+.links {
+  flex-wrap: wrap;
+}
+.samples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .samples button[aria-haspopup] {
   position: relative;
   flex: 1;
+  min-width: 0;
   background: var(--os-color-surface-muted);
+  border: 0;
+  border-radius: 8px;
   padding: 0;
   overflow: hidden;
-  min-height: 40px;
+  min-height: 36px;
+}
+.samples button[aria-haspopup]:hover {
+  background: var(--os-color-accent-soft);
 }
 .samples img {
   width: 100%;
-  height: 90px;
-  object-fit: contain;
+  height: 50px;
+  object-fit: cover;
+  background: var(--os-color-surface-muted);
 }
 .samples img + span {
   position: absolute;
   bottom: 0;
   left: 0;
-  padding: 3px 8px;
+  padding: 2px 7px;
   color: var(--jm-light);
-  background: var(--jm-dark);
+  background: color-mix(in srgb, var(--jm-dark) 88%, transparent);
+  font-size: 10.5px;
+  border-radius: 0 7px 0 0;
 }
-@media (min-width: 1000px) {
-  .looks:has(img) {
-    padding-top: 8px;
-  }
-}
-
-@container (max-width:710px) {
+@container (max-width: 710px) {
   .looks {
-    grid-area: 5/1;
-    padding-inline: 12px;
+    margin-top: 0;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--os-color-border);
+    border-radius: 0;
+    background: transparent;
+  }
+  .samples img {
+    height: 54px;
   }
 }

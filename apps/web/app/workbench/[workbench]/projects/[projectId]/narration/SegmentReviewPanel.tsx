@@ -3,6 +3,7 @@
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import type { JmSegmentReviewsState } from '../../../../../../lib/jm-review-types.ts'
 import { SegmentCard, type SegmentCardProps } from './SegmentReviewSegment.tsx'
+import { SegmentScreen } from './StudioFilm.tsx'
 import { TASK_STATUS_LABELS } from './segment-review-format.ts'
 import styles from './segment-review.module.css'
 import {
@@ -273,6 +274,12 @@ function TaskReviewPanel(props: SegmentReviewPanelProps) {
       data-testid="segment-review-panel"
       data-can-write={props.canWrite ? 'true' : 'false'}
     >
+      <SegmentScreen
+        review={review}
+        workspaceId={props.workspaceId}
+        projectId={props.projectId}
+        currentTask={props.currentTask}
+      />
       <ReadonlyNote canWrite={props.canWrite} />
       {props.currentTask ? (
         <PanelBody

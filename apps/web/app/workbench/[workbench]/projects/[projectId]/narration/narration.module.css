@@ -667,3 +667,120 @@
   background: var(--os-color-accent-soft);
   min-height: 40px;
 }
+
+.segmentRow {
+  transition:
+    border-color var(--os-motion-fast) var(--os-ease),
+    background var(--os-motion-fast) var(--os-ease);
+}
+
+.segmentRow[aria-current='true'] {
+  border-color: var(--os-color-accent);
+  background: var(--os-color-accent-soft);
+  box-shadow: inset 3px 0 0 var(--os-color-accent);
+}
+
+.costLabel {
+  color: var(--os-color-text-muted);
+}
+
+.costValue {
+  color: var(--os-color-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.costSummary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--os-color-text);
+  font: 400 12px/1.55 var(--os-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.costItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  padding: 3px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--os-color-border) 70%, transparent);
+}
+
+.costLibrary {
+  min-width: 0;
+  padding-top: 4px;
+  color: var(--os-color-text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.segmentHead [data-testid^='narration-generation-state-'][data-status='none'] {
+  color: var(--os-color-text-muted);
+  background: var(--os-color-surface-muted);
+  border-color: var(--os-color-border);
+}
+
+.primaryButton,
+.ghostButton,
+.dangerButton {
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  transition:
+    color var(--os-motion-fast) var(--os-ease),
+    background var(--os-motion-fast) var(--os-ease),
+    border-color var(--os-motion-fast) var(--os-ease);
+}
+
+.dangerLink {
+  min-height: 36px;
+  border-radius: 10px;
+}
+
+.primaryButton:hover:not(:disabled),
+.dangerButton:hover:not(:disabled) {
+  background: var(--os-color-accent-hover);
+  border-color: var(--os-color-accent-hover);
+}
+
+.ghostButton:hover:not(:disabled) {
+  border-color: var(--os-color-border-strong);
+  background: var(--os-color-surface-muted);
+}
+
+.dangerButton:hover:not(:disabled) {
+  background: var(--os-color-danger);
+  border-color: var(--os-color-danger);
+}
+
+.primaryButton:focus-visible,
+.ghostButton:focus-visible,
+.dangerButton:focus-visible,
+.dangerLink:focus-visible {
+  outline: 3px solid var(--os-color-focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segmentRow,
+  .primaryButton,
+  .ghostButton,
+  .dangerButton {
+    transition: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .primaryButton,
+  .ghostButton,
+  .dangerButton {
+    min-height: 40px;
+  }
+}

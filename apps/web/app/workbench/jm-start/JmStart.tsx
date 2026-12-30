@@ -9,14 +9,16 @@ import styles from './start.module.css'
 function ProjectNavigation({ detail, current }: { detail: WorkbenchDetail; current: string }) {
   const { workspace, projects } = detail
   return (
-    <nav className={styles.navigation} aria-label="即梦项目">
+    <nav className={styles.navigation} aria-label="即梦项目" data-jm-project-nav="">
       {projects.length > 1 ? (
         <ProjectPicker current={current} projects={projects} />
       ) : (
         <a href="#jm-projects">项目管理</a>
       )}
       {detail.canWrite && (
-        <NewProject workspaceId={workspace.id} workspaceName={workspace.name} workbench="jm" />
+        <span className={styles.newProject} data-jm-new-project="">
+          <NewProject workspaceId={workspace.id} workspaceName={workspace.name} workbench="jm" />
+        </span>
       )}
     </nav>
   )

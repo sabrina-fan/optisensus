@@ -1,9 +1,15 @@
 .sheet {
-  grid-area: 3/1;
-  padding: 0 20px 12px;
+  grid-area: sheet;
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--os-color-border);
+  align-content: start;
 }
 .sheet header,
-.frame footer,
+.current,
+.actions,
+.controls,
 .film {
   display: flex;
   align-items: center;
@@ -11,26 +17,29 @@
   gap: 6px;
   flex-wrap: wrap;
 }
-.sheet header {
-  padding: 10px 0;
-  border-top: 1px solid var(--os-color-border);
-}
 .sheet h2 small {
   margin-left: 6px;
 }
 .cues {
-  max-height: 32dvh;
+  grid-auto-rows: max-content;
+  display: grid;
+  gap: 5px;
+  max-height: 33dvh;
   overflow: auto;
-  padding: 3px;
-  margin: -3px;
+  padding: 2px;
+  margin: -2px;
+  scrollbar-gutter: stable;
 }
 .cue {
-  transition: background var(--os-motion-fast) var(--os-ease);
+  transition:
+    background var(--os-motion-fast) var(--os-ease),
+    box-shadow var(--os-motion-fast) var(--os-ease);
   display: flex;
   align-items: center;
   gap: 6px;
-  padding-right: 10px;
-  min-height: 44px;
+  padding-right: 8px;
+  min-height: 38px;
+  border-radius: 8px;
 }
 .cue button,
 .cue textarea,
@@ -46,35 +55,54 @@
   display: flex;
   align-items: baseline;
   text-align: left;
-  padding: 11px;
-  gap: 14px;
+  padding: 8px 10px;
+  gap: 10px;
 }
 .save {
   color: var(--os-color-accent-soft-text);
-  font-weight: 600;
-  font-size: 13px;
-  padding: 6px;
+  font-weight: 650;
+  font-size: 12.5px;
+  padding: 6px 10px;
+  border: 1px solid var(--os-color-accent-soft);
+  border-radius: 999px;
+  background: var(--os-color-accent-soft);
+}
+.save:hover {
+  border-color: var(--os-color-accent);
 }
 .save:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 .cue textarea {
-  padding: 6px 4px;
+  margin-block: 5px;
+  padding: 0 4px;
   flex: 1;
-  resize: vertical;
+  min-height: 1lh;
+  resize: none;
   field-sizing: content;
-  max-height: 8em;
+  line-height: 1.55;
+  max-height: 6lh;
+  overflow-y: auto;
 }
 .cue small {
   margin-left: auto;
+  padding: 2px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--os-color-text-muted);
+  font: 500 10.5px/1.5 var(--os-font-sans);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .cue button:has(span) {
   flex: 1;
+  min-width: 0;
 }
 .cue b {
-  font: 500 12px var(--os-font-mono);
+  flex: none;
+  width: 22px;
+  font: 600 11px/1.5 var(--os-font-mono);
   color: var(--os-color-text-muted);
 }
 .cue:hover,
@@ -83,120 +111,10 @@
 }
 .cue:has([aria-pressed='true']) {
   background: var(--os-color-accent-soft);
-
+  box-shadow: inset 3px 0 var(--os-color-accent);
   color: var(--os-color-accent-soft-text);
-}
-.inspector {
-  grid-area: 1/2/5/3;
-  border-left: 1px solid var(--os-color-border);
-}
-.stage {
-  margin: 16px 18px 0;
-  display: flex;
-  flex-direction: column-reverse;
-}
-.frame {
-  background: var(--jm-dark);
-  color: var(--jm-light);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  padding: 14px 18px;
-  height: clamp(150px, 20dvh, 225px);
-}
-.frame small,
-.frame footer {
-  color: #dfc9ad;
-  font-size: 12px;
-}
-.frame p {
-  margin: auto;
-  text-align: center;
-  max-height: 100%;
-  overflow: auto;
-  font: 500 18px/1.6 var(--jm-serif);
-  overflow-wrap: anywhere;
-  scrollbar-color: #dfc9ad transparent;
-  white-space: pre-wrap;
-}
-.frame button,
-.film button {
-  background: none;
-  color: inherit;
-  font: 600 12px var(--os-font-sans);
-  border: 0;
-  padding: 6px;
-  cursor: pointer;
-}
-.frame button:hover,
-.film button:hover {
-  text-decoration: underline;
-}
-.film {
-  font-size: 12px;
-  color: var(--os-color-text-muted);
-  padding-block: 6px;
-}
-.film button {
-  color: var(--os-color-accent-soft-text);
-}
-.film video {
-  width: 100%;
-  height: clamp(186px, 27dvh, 320px);
-  background: var(--jm-dark);
-  object-fit: contain;
-}
-.film:has(video) {
-  padding-top: 0;
-}
-.film:has(video) + .frame {
-  display: none;
-}
-@container (max-width:710px) {
-  .inspector {
-    display: contents;
-    border: none;
-  }
-  .stage {
-    grid-area: 3/1;
-    margin: 0 12px;
-  }
-  .sheet {
-    grid-area: 4/1;
-    padding: 0 12px 12px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cue {
-    transition: none;
-  }
-}
-.frame[hidden],
-.stage:has(.frame[hidden]):has(.film:empty) {
-  display: none;
-}
-.stage:has(.frame[hidden]) .film:not(:has(button)) {
-  display: none;
-}
-
-.frame footer {
-  font-variant-numeric: tabular-nums;
-}
-.frame footer button {
-  min-height: 36px;
-  padding: 6px 12px;
-  background: var(--jm-light);
-  color: var(--jm-dark);
-  border-radius: 8px;
-  font-size: 13px;
-}
-.frame footer button:focus-visible {
-  outline-color: var(--jm-light);
-}
-.frame button span {
-  margin-right: 4px;
 }
 .cue button[aria-pressed='true'] b {
-  font-weight: 700;
   color: inherit;
 }
 .cue button span {
@@ -206,54 +124,143 @@
 .cue button:focus-visible {
   outline-offset: -3px;
 }
-@container (max-width:710px) {
-  .frame {
-    height: 168px;
-    padding: 10px 14px;
-  }
-  .frame footer {
-    grid-row: 1;
-  }
-  .frame small {
-    grid-row: 3;
-  }
-  .frame footer button {
-    min-height: 40px;
-  }
+.inspector {
+  grid-area: inspector;
+  align-self: start;
+  min-width: 0;
+  border-left: 1px solid var(--os-color-border);
+  padding-left: clamp(12px, 1.6vw, 26px);
 }
-.current {
-  grid-area: 1/1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 16px;
-  background: var(--os-color-accent-soft);
-  color: var(--os-color-accent-soft-text);
-  font-size: 13px;
+.stage {
+  display: grid;
+  gap: 12px;
+  padding: 14px 0;
+}
+.stage:not(:has(header, .film button)) {
+  display: none;
 }
 .current label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  font: 650 16px/1.5 var(--os-font-sans);
+  min-width: 0;
   flex: 1;
   white-space: nowrap;
 }
 .current select {
-  flex: 1;
   width: 0;
-  min-height: 40px;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  font: inherit;
+  flex: 1;
+  font: 500 14px/1.5 var(--os-font-sans);
+  color: var(--os-color-text);
   text-overflow: ellipsis;
+  padding: 6px 8px;
+  background: var(--os-color-surface-muted);
+  border: 0;
+  border-radius: 6px;
 }
-.current button {
-  flex: none;
-  font-weight: 600;
+.stage button {
+  cursor: pointer;
+  background: transparent;
+  color: var(--os-color-accent-soft-text);
+  font: 600 13px/1.5 var(--os-font-sans);
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 0;
+  min-height: 36px;
+}
+.stage button:hover {
+  background: var(--os-color-accent-soft);
+}
+.scene,
+.media {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.scene {
+  font-size: 14px;
+  padding: 12px 14px;
+  background: var(--os-color-surface-muted);
+  border-radius: 8px;
+}
+.controls button,
+.actions button:first-child,
+.expand {
+  background: var(--os-color-surface);
+  box-shadow: 0 0 0 1px var(--os-color-border);
+}
+.media video,
+.film video {
+  display: block;
+  width: 100%;
+  max-height: clamp(220px, 32dvh, 360px);
+  border-radius: 6px;
+  background: var(--jm-dark);
+  object-fit: contain;
+}
+.media:has(video) .controls {
+  font-size: 13px;
+}
+.film {
+  font-size: 13px;
+  color: var(--os-color-text-muted);
+}
+.film:not(:has(button)) {
+  display: none;
+}
+@container (width > 710px) {
+  .expand {
+    display: none;
+  }
 }
 @container (max-width:710px) {
-  .current {
-    padding-inline: 10px;
+  .inspector {
+    display: contents;
+  }
+  .stage {
+    grid-area: stage;
+    gap: 5px;
+    padding: 8px 0;
+    border-block: 1px solid var(--os-color-border);
+  }
+  .current .expand {
+    display: inline-flex;
+    align-items: center;
+  }
+  .stage[data-open='false'] .scene:not(:has(video)) {
+    display: none;
+  }
+  .sheet {
+    border: 0;
+    padding: 8px 0;
+  }
+  .cues {
+    max-height: 29dvh;
+    scroll-snap-type: y proximity;
+  }
+  .cue {
+    scroll-snap-align: center;
+  }
+  .cue:not(:has([aria-pressed='true'])) textarea {
+    max-height: 3lh;
+  }
+  .cue:has([aria-pressed='true']) textarea {
+    max-height: 8lh;
+  }
+
+  .current label {
+    font-size: 14px;
+  }
+  .cue button {
+    padding: 8px;
+  }
+  .cue b {
+    width: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cue {
+    transition: none;
   }
 }
