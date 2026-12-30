@@ -5,15 +5,26 @@ type SettingsSelectProps = {
   testId: string
   value: string
   options: readonly TourOption[]
+  invalid?: boolean
   disabled: boolean
   onChange: (value: string) => void
 }
 
-export function TourSelect({ label, testId, value, options, disabled, onChange }: SettingsSelectProps) {
+export function TourSelect({
+  invalid,
+  label,
+  testId,
+  value,
+  options,
+  disabled,
+  onChange,
+}: SettingsSelectProps) {
   return (
     <label className={ui.choice}>
       <span>{label}</span>
       <select
+        aria-invalid={invalid}
+        aria-describedby={invalid ? testId + '-error' : undefined}
         className={ui.menu}
         data-testid={testId}
         value={value}

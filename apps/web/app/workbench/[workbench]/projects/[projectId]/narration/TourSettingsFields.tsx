@@ -7,6 +7,7 @@ import {
   tourThemeOptions,
 } from '../../../../../../lib/narration-tour-form.ts'
 import type { TourCatalog, TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'
+import { useToolOpen } from './StudioTool.tsx'
 import { TourChoice, TourSelect } from './TourSelect.tsx'
 import ui from './tour-layout.module.css'
 import styles from './narration.module.css'
@@ -177,34 +178,15 @@ function SettingsTextFields({ form, disabled, onTourFieldChange }: SettingsField
   )
 }
 
-function StyleSummary({
-  form,
-  catalog,
-  catalogError,
-}: {
-  form: NarrationForm
-  catalog: TourCatalog | null
-  catalogError: string | null
-}) {
+function StyleSummary({ form, catalog }: Pick<SettingsFieldsProps, 'form' | 'catalog'>) {
   const theme = catalog?.themes[form.tourSettings.theme]
   const style = theme?.styles.find((item) => item.id === form.tourSettings.style)
   return (
-    <>
-      {theme && style ? (
-        <p className={styles.metaText} data-testid="tour-style-summary">
-          {theme.title} · {style.title}：{style.description}
-        </p>
-      ) : (
-        <p className={styles.metaText} data-testid="tour-style-summary">
-          按主题、风格、区域、动线、动作与环境声编排场景带看路线。
-        </p>
-      )}
-      {catalogError ? (
-        <p className={styles.noticeError} data-testid="tour-catalog-error">
-          场景目录加载失败：{catalogError}
-        </p>
-      ) : null}
-    </>
+    <p className={styles.metaText} data-testid="tour-style-summary">
+      {theme && style
+        ? `${theme.title} · ${style.title}：${style.description}`
+        : '按主题、风格、区域、动线、动作与环境声编排场景带看路线。'}
+    </p>
   )
 }
 
@@ -216,12 +198,21 @@ export function TourSettingsFields({
   onTourFieldChange,
 }: SettingsFieldsProps & { catalogError: string | null }) {
   const props = { form, catalog, disabled, onTourFieldChange }
+  const drawer = useToolOpen('tour')
   return (
     <div className={ui.settings} data-testid="tour-settings-panel">
       <StyleFields {...props} />
-      <StyleSummary form={form} catalog={catalog} catalogError={catalogError} />
-      <PlanOptionFields {...props} />
-      <SettingsTextFields {...props} />
+      <details className={ui.summary} open={!drawer}>
+        <summary>风格说明、服装与拍摄要求</summary>
+        <StyleSummary form={form} catalog={catalog} />
+        <PlanOptionFields {...props} />
+        <SettingsTextFields {...props} />
+      </details>
+      {catalogError && (
+        <p className={styles.noticeError} role="alert" data-testid="tour-catalog-error">
+          场景目录加载失败：{catalogError}
+        </p>
+      )}
     </div>
   )
 }
