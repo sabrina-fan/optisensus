@@ -4,13 +4,12 @@ import type { AccessResult } from './access-policy.js'
 import { JmAccess, type JmLibraryRoute, type JmProjectRoute } from './jm-access.js'
 import { JmError } from './jm/errors.js'
 import { issueTaskReadGrant as issueTaskReadGrantOp } from './jm/media.ops.js'
-import { checkGenerationReady, listJmModels, resolveTaskModel } from './jm/model.ops.js'
+import { checkGenerationReady, listJmModels } from './jm/model.ops.js'
 import { activeLibrary, requireMediaRole, requireTask } from './jm/ops-shared.js'
 import { calibrateTaskPace } from './jm/pace.ops.js'
 import {
   assertVersion,
   baseUpdateInput,
-  createTiming,
   selectionForUpdate,
   withRefreshedPrompts,
 } from './jm/narration-plan-fields.js'
@@ -30,15 +29,9 @@ import {
   parseGenerateTaskBody,
   parseUpdateTaskBody,
 } from './jm/task-policy.js'
+import { createProjectTask } from './jm/task-creation.js'
 import { updatedTaskInput } from './jm/narration-update-input.js'
-import {
-  applyDefaultLibrary,
-  applyLibraryCore,
-  createTaskRecord,
-  listTaskSummaries,
-  readTaskRecord,
-  updateTaskRecord,
-} from './jm/task.ops.js'
+import { applyLibraryCore, listTaskSummaries, readTaskRecord, updateTaskRecord } from './jm/task.ops.js'
 import { requireSegmentReviewReady } from './jm/segment-review.ops.js'
 import type { JmTaskRecord } from './jm/types.js'
 import { paceMeasurementView, taskView } from './jm/views.js'
@@ -62,17 +55,7 @@ export class JmNarrationService {
     const action = 'create_jm_task'
     return this.access.withProjectScope(route, action, true, async (context, deps) => {
       const input = parseJm(parseCreateTaskBody(body))
-      const selection = await resolveTaskModel(deps, context, {
-        modelProfileKey: input.modelProfileKey,
-        modelParameters: input.modelParameters,
-      })
-      const timing = createTiming(input)
-      const created = await createTaskRecord(deps, context, {
-        ...input,
-        ...timing,
-        ...selection,
-      })
-      const outcome = await applyDefaultLibrary(deps, context, created)
+      const outcome = await createProjectTask(deps, context, input)
       this.access.audit(action, context, {
         taskId: outcome.task.id,
         appliedDefault: outcome.applied,
