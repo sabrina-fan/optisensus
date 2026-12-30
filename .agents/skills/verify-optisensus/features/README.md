@@ -19,6 +19,7 @@
 | CY-BATCH-LIMIT 同时制作数量 | 分别用自动和手动上限提交，重启降额后仅补交失败项 | API `cy-batch-limit.test.mts`、Web `cy-batch-queue-browser.test.mts` |
 | IC-SKILL-SELECT 画布助手 | 混选系统与个人技能，移除、换号或撤权后核对实际送单和拒绝 | Web `ic-skill-select.spec.mts` |
 | CY-REVISION-LOOK 受控改片 | 从样片调整配色，核对字幕、动效、插画和原声音轨，重开撤销 | Web `cy-revision-look-browser.test.mts` |
+| IC-POPOST-SCENES 文案分镜 | 确认重拆保留原稿，移动镜头后核对预览与导出帧序 | Web `ic-014-popost.spec.mts` |
 | [统一验证与复验](cli.md) | pnpm verify | .cache/verify/ 下的运行记录 |
 | [筛选与检查行为对照](report.md) | pnpm migration:verify | .cache/migration/report.png |
 | [本地媒体代理与下载截图](player.md) | pnpm test:media 和 pnpm migration:verify | .cache/migration/player.png |
