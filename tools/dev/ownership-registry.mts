@@ -5,10 +5,12 @@ export type AccessBoundaries = { admin?: readonly string[]; test?: readonly stri
 export type OwnershipRegistry = {
   tables: Table[]
   sources: Record<string, string[]>
+  testTables?: Record<string, string[]>
   boundaries?: AccessBoundaries
 }
 export type AccessOptions = {
   sources?: Record<string, readonly string[]>
+  testTables?: Record<string, readonly string[]>
   boundaries?: AccessBoundaries
   droppedTables?: ReadonlySet<string>
 }
@@ -147,10 +149,26 @@ function validateBoundaries(value: unknown, sourcePatterns: string[]): AccessBou
   return result
 }
 
+function validateTestTables(value: unknown, sources: string[], tables: Table[]) {
+  if (value === undefined) return {}
+  if (!isRecord(value)) throw new Error('数据所有权测试表登记必须是对象')
+  const known = new Set(tables.map(qualified))
+  const testTables: Record<string, string[]> = {}
+  for (const [file, names] of Object.entries(value)) {
+    if (!/^apps\/api\/test\/[a-z0-9-]+\.mts$/u.test(file) || !sources.includes(file))
+      throw new Error('数据所有权测试表须绑定已登记的 API 测试文件 ' + file)
+    const list = validatePathList(names, '测试表 ' + file + ' ')
+    if (!list.length || list.length !== new Set(list).size || list.some((name) => !known.has(name)))
+      throw new Error('数据所有权测试表缺失、重复或未登记 ' + file)
+    testTables[file] = list
+  }
+  return { testTables }
+}
+
 export function validateRegistry(value: unknown): OwnershipRegistry {
   if (!isRecord(value)) throw new Error('数据所有权登记必须是对象')
   for (const key of Object.keys(value)) {
-    if (key !== 'tables' && key !== 'sources' && key !== 'boundaries') {
+    if (key !== 'tables' && key !== 'sources' && key !== 'boundaries' && key !== 'testTables') {
       throw new Error('数据所有权登记包含未知字段 ' + key)
     }
   }
@@ -161,8 +179,14 @@ export function validateRegistry(value: unknown): OwnershipRegistry {
   const tables = value.tables as Table[]
   const owners = new Set(tables.map((row) => row.owner))
   const sources = validateSources(value.sources, owners)
-  const boundaries = validateBoundaries(value.boundaries, Object.values(sources).flat())
-  return { tables, sources, ...(Object.keys(boundaries).length > 0 ? { boundaries } : {}) }
+  const paths = Object.values(sources).flat()
+  const boundaries = validateBoundaries(value.boundaries, paths)
+  return {
+    tables,
+    sources,
+    ...validateTestTables(value.testTables, paths, tables),
+    ...(Object.keys(boundaries).length > 0 ? { boundaries } : {}),
+  }
 }
 
 // 用于临时数据库验证。角色、表须预先建立，运行账号不持有表所有权。

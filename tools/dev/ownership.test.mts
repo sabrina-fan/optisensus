@@ -221,6 +221,36 @@ test('登记源码映射决定文件归属，显式边界跳过且不扩大普�
   ).toThrow(/数据所有权/)
 })
 
+test('IC-CLIPBOARD-CROSS 仅指定的 API 夹具可见证登记的外部表，保留普通所有权校验', () => {
+  const fixture = 'apps/api/test/canvas-clipboard-http.mts'
+  const source = 'apps/api/src/canvas-clipboard-store.ts'
+  const rows = [
+    { owner: 'platform/canvas', schema: 'business', table: 'copies', model: 'copy', role: 'canvas_app' },
+    { owner: 'platform/assets', schema: 'business', table: 'assets', model: 'asset', role: 'assets_app' },
+    { owner: 'platform/assets', schema: 'business', table: 'orders', model: 'order', role: 'assets_app' },
+  ]
+  const sources = { 'platform/canvas': [source, fixture], 'platform/assets': ['apps/api/src/assets.ts'] }
+  const configuration = { tables: rows, sources, testTables: { [fixture]: ['business.assets'] } }
+  const registry = validateRegistry(configuration)
+  const check = (path: string, query: string) => checkAccess(path, query, rows, registry)
+  expect(() => check(fixture, 'db.copy.count({})')).not.toThrow()
+  expect(() => check(fixture, 'db.asset.updateMany({})')).not.toThrow()
+  expect(() => check(fixture, 'SELECT * FROM business.assets')).not.toThrow()
+  expect(() => check(fixture, 'db.order.findFirst({})')).toThrow(/数据所有权/)
+  expect(() => check(fixture, 'SELECT * FROM business.orders')).toThrow(/数据所有权/)
+  for (const other of [source, fixture + '.mts', 'apps/api/test/other.mts'])
+    expect(() => check(other, 'db.asset.findFirst({})')).toThrow(/数据所有权/)
+  for (const testTables of [
+    { [source]: ['business.assets'] },
+    { 'apps/api/test/': ['business.assets'] },
+    { 'apps/api/test/other.mts': ['business.assets'] },
+    { [fixture]: ['business.unknown'] },
+    { [fixture]: ['business.assets', 'business.assets'] },
+    { [fixture]: [] },
+  ])
+    expect(() => validateRegistry({ ...configuration, testTables })).toThrow(/数据所有权/)
+})
+
 test('登记文件必须给出唯一源码映射，边界仅限显式数据库管理或测试路径', () => {
   const rows = [
     { owner: 'platform/auth', schema: 'auth', table: 'invitation', model: 'invitation', role: 'auth_app' },

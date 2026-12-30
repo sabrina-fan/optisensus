@@ -133,8 +133,11 @@ function insideBoundary(file: string, boundaries?: AccessBoundaries): boolean {
 
 function allowedFor(file: string, rows: Table[], options: AccessOptions): Table[] {
   if (!options.sources) return rows.filter((row) => file.startsWith(row.owner + '/'))
-  return rows.filter((row) =>
-    (options.sources?.[row.owner] ?? []).some((pattern) => matchesPattern(file, pattern)),
+  const extra = options.testTables?.[file]
+  return rows.filter(
+    (row) =>
+      (options.sources?.[row.owner] ?? []).some((pattern) => matchesPattern(file, pattern)) ||
+      extra?.includes(qualified(row)),
   )
 }
 
@@ -266,6 +269,7 @@ export function checkOwnership(files: string[]): void {
   const registry = validateRegistry(JSON.parse(readFileSync('tools/dev/ownership.json', 'utf8')))
   const options: AccessOptions = {
     sources: registry.sources,
+    ...(registry.testTables ? { testTables: registry.testTables } : {}),
     ...(registry.boundaries ? { boundaries: registry.boundaries } : {}),
     droppedTables: droppedTablesFromMigrations(files),
   }
