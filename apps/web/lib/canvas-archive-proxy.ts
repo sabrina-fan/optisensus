@@ -5,7 +5,12 @@ import { isCanvasDeriveInput } from './canvas-archive-client.ts'
 import { proxyCanvasPreview } from './canvas-archive-preview.ts'
 import { canvasPngContentType, canvasPngSignature, isCanvasPng } from './canvas-png-proxy.ts'
 import { jsonError, sameOriginRequest } from './identity-proxy.ts'
-import { readBoundedResponseText, readBoundedStream, requestSignalWithTimeout } from './proxy-body.ts'
+import {
+  declaredLengthExceeds,
+  readBoundedResponseText,
+  readBoundedStream,
+  requestSignalWithTimeout,
+} from './proxy-body.ts'
 import { resolveWebUploadLimits } from './upload-limits.ts'
 
 const PREFIX = '/api/ic/canvas'
@@ -172,34 +177,21 @@ function timeoutFor(segments: readonly string[]): number {
   return DEFAULT_STANDARD_TIMEOUT_MS
 }
 
-async function readRequestBody(
-  request: Request,
-  method: string,
-  limit: number,
-): Promise<{ ok: true; body: ArrayBuffer | undefined } | { ok: false; response: Response }> {
-  if (method === 'GET') return { ok: true, body: undefined }
-  const declared = Number(request.headers.get('content-length') ?? '0')
-  if (Number.isFinite(declared) && declared > limit) {
+async function readRequestBody(request: Request, limit: number) {
+  if (request.method === 'GET') return
+  if (declaredLengthExceeds(request, limit)) {
     await request.body?.cancel().catch(() => undefined)
-    return { ok: false, response: payloadTooLarge() }
+    return payloadTooLarge()
   }
+  const unreadable = () => jsonError(400, safeCode('BODY_UNREADABLE'), '请求内容无法读取')
   try {
     const result = await readBoundedStream(request.body, limit)
-    if (!result.ok) {
-      if (result.tooLarge) return { ok: false, response: payloadTooLarge() }
-      return {
-        ok: false,
-        response: jsonError(400, safeCode('BODY_UNREADABLE'), '请求内容无法读取'),
-      }
-    }
-    const copy = new ArrayBuffer(result.bytes.byteLength)
-    new Uint8Array(copy).set(result.bytes)
-    return { ok: true, body: copy }
+    if (!result.ok) return result.tooLarge ? payloadTooLarge() : unreadable()
+    const { buffer, byteOffset, byteLength } = result.bytes
+    if (buffer instanceof ArrayBuffer && byteOffset === 0 && buffer.byteLength === byteLength) return buffer
+    return result.bytes.slice().buffer
   } catch {
-    return {
-      ok: false,
-      response: jsonError(400, safeCode('BODY_UNREADABLE'), '请求内容无法读取'),
-    }
+    return unreadable()
   }
 }
 
@@ -385,10 +377,13 @@ async function upstreamResponse(
   }
   if (resultPage(segments)) return resultResponse(upstream, segments[5])
   if (isCanvasPng(segments)) return jsonResponse(upstream)
-  if (isArchiveExport(method, segments) && upstream.ok) return archiveResponse(upstream)
-  const contentType = upstream.headers.get('content-type')?.toLowerCase() ?? ''
-  if (upstream.ok && contentType.startsWith('application/zip')) return archiveResponse(upstream)
+  if (upstream.ok && (isArchiveExport(method, segments) || zipResponse(upstream)))
+    return archiveResponse(upstream)
   return jsonResponse(upstream)
+}
+
+function zipResponse(response: Response) {
+  return response.headers.get('content-type')?.toLowerCase().startsWith('application/zip') === true
 }
 
 async function readCanvasBody(request: Request, url: URL, segments: readonly string[]) {
@@ -401,11 +396,9 @@ async function readCanvasBody(request: Request, url: URL, segments: readonly str
     headers.set('Content-Type', type)
     limit = Math.min(limit, 64 * 1024 * 1024)
   }
-  const result = await readRequestBody(request, request.method, limit)
-  if (!result.ok) return result.response
-  const { body } = result
-  if (isCanvasPng(segments) && !canvasPngSignature(body, headers.get('content-type') ?? ''))
-    return invalidImage()
+  const body = await readRequestBody(request, limit)
+  if (body instanceof Response) return body
+  if (isCanvasPng(segments) && !canvasPngSignature(body, headers.get('content-type'))) return invalidImage()
   if (resultPage(segments) && !validPageRequest(request, body))
     return jsonError(400, 'INVALID_INPUT', '媒体查询参数无效')
   if (isDerive(segments) && !validDerivation(request, url, body))
