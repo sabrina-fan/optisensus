@@ -10,6 +10,8 @@
 
 **2026-12-30 产品决定**　[个人库、平台公共库与三台功能补齐](../.scratch/delivery/asset-library-decision.md)列出已确认范围、架构约束和分项验收。共享素材目录只覆盖主动入库的内容，项目及任务仍按工作台隔离。原版差异待逐项核实，不能据此勾选完成。
 
+**2026-12-30 画布第二批**　[生成、素材替换与视频控制](../.scratch/delivery/canvas-generation-decision.md)列出 7 项确认范围和 3 项等价复核。保留本地放大，不做 AI 超分，不新增停止生成入口，暂不新增费用预估展示。
+
 **[工单与排期](../.scratch/delivery/ticket-plan.md)**　先查[唯一归属](../.scratch/delivery/ownership.md)，按[覆盖表](../.scratch/delivery/coverage.md)验收。排期由执行票生成。
 
 **原版实测进度**　三个 Windows 原版均已打开，另在 Mac 隔离环境做了补测。53 个来源编号中，34 项取得代表结果，10 项只测了局部或依赖模拟，5 项只到入口或授权拦截，CY-017～020 为占位。仍有待测场景，详见[使用问题与待测范围](baseline/usage-issues.md)及[原版行为与效果基线](baseline/original-behavior.md)。
