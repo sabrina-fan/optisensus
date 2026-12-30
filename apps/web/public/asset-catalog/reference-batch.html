@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>批量导入对标资料 · 个人库</title>
+    <link rel="stylesheet" href="./catalog.css" />
+    <link rel="stylesheet" href="./reference-batch.css" />
+  </head>
+  <body>
+    <main class="catalog ref-batch">
+      <header>个人库　/　对标资料</header>
+      <h1>批量导入对标资料</h1>
+      <p>确认后仅保存到个人库，标记为待核实。链接只作记录，导入不会分析或计费。</p>
+      <div id="tools" hidden>
+        <details class="format">
+          <summary>查看文件格式与字段</summary>
+          <p>
+            CSV 和 Excel 首行为表头，JSON 使用对象数组。Excel 仅读取首张表，请使用纯文本，不含公式和外部链接。
+          </p>
+          <p>
+            必填列为标题、摘要、来源、采集时间（如
+            2026-11-09T08:30:00+08:00）。文案、来源链接、素材编号至少填一项。用途默认 reference，仅供参考。
+          </p>
+        </details>
+        <div class="picker">
+          <label>选择文件<input type="file" accept=".csv,.xlsx,.json" aria-label="选择资料文件" /></label
+          ><span id="filename"></span>
+          <small>CSV、XLSX 或 JSON · 最多 500 条，5 MB</small>
+        </div>
+        <div class="batch-actions">
+          <button type="button" id="confirm" hidden>确认导入</button>
+          <button type="button" id="cancel" hidden>取消预览</button>
+        </div>
+      </div>
+      <div role="status">请从已登录的工作台打开此页。</div>
+      <div id="preview" hidden>
+        <table aria-label="导入预览">
+          <thead>
+            <tr>
+              <th>行号</th>
+              <th>资料与字段</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <small>需修正的行请在源文件中修改后重新选择。已保存的相同资料将跳过。</small>
+      </div>
+    </main>
+    <script id="context" type="application/json">
+      null
+    </script>
+    <script type="module">
+      import { bindBusinessHost } from './host.js'
+      import * as shared from './shared.js'
+      const batch = shared.referenceBatch
+      const context = document.querySelector('#context')
+      const scope = JSON.parse(context.textContent)
+      context.remove()
+      const tools = document.querySelector('#tools')
+      const status = document.querySelector('[role=status]')
+      const file = tools.querySelector('input')
+      const filename = tools.querySelector('#filename')
+      const confirm = document.querySelector('#confirm')
+      const cancel = document.querySelector('#cancel')
+      const preview = document.querySelector('#preview')
+      const body = preview.querySelector('tbody')
+      const saved = new Map()
+      let rows = []
+      function renderRow(row) {
+        const tr = body.insertRow()
+        tr.insertCell().textContent = row.line
+        const details = document.createElement('details')
+        const title = document.createElement('summary')
+        title.textContent = row.fields.title || '未命名资料'
+        details.append(title)
+        for (const text of batch.rowDetails(row)) {
+          const item = document.createElement('small')
+          item.textContent = text
+          details.append(item)
+        }
+        const cell = tr.insertCell()
+        cell.append(details)
+        const note = document.createElement('small')
+        note.textContent = row.fields.sourceLabel || '未填写来源'
+        cell.append(note)
+        tr.dataset.state = row.savedId ? 'saved' : row.error ? 'error' : 'ready'
+        tr.insertCell().textContent = row.savedId ? '已保存' : row.error || '可导入'
+      }
+      function show(next, message) {
+        rows = next
+        const { count, action, summary } = batch.batchStatus(rows)
+        file.disabled = confirm.disabled = cancel.disabled = false
+        preview.hidden = cancel.hidden = !rows.length
+        cancel.textContent = rows.some((row) => row.savedId) ? '清空列表' : '取消预览'
+        confirm.hidden = !count
+        confirm.textContent = action
+        status.textContent = message || (rows.length ? summary : '选择文件后先在本地预览。')
+        body.replaceChildren()
+        rows.forEach(renderRow)
+      }
+      function busy(message) {
+        file.disabled = confirm.disabled = cancel.disabled = true
+        status.textContent = message
+      }
+      function mount() {
+        const host = bindBusinessHost({
+          ...scope,
+          clear() {
+            saved.clear()
+            rows = []
+            tools.replaceChildren()
+            preview.replaceChildren()
+            status.textContent = ''
+          },
+          onLoss() {
+            status.textContent = '访问已变化，请重新打开工作台。'
+          },
+        })
+        const api = { workspaceId: scope.detail.workspace.id, workbench: scope.detail.workbench }
+        tools.hidden = false
+        show([])
+        cancel.onclick = () => {
+          file.value = ''
+          filename.textContent = ''
+          show([])
+        }
+        file.onchange = async () => {
+          const selected = file.files[0]
+          if (!selected) return
+          filename.textContent = selected.name
+          busy('正在读取文件…')
+          try {
+            const source = await batch.readReferenceFile(selected)
+            if (!host.signal.aborted) show(batch.previewReferences(source, api, saved))
+          } catch (error) {
+            file.value = ''
+            filename.textContent = ''
+            if (!host.signal.aborted) show([], error.message)
+          }
+        }
+        confirm.onclick = () => {
+          if (confirm.disabled) return
+          busy('正在保存…')
+          const save = (input, signal) => shared.referenceEntry.saveReference(api, input, signal)
+          host
+            .run(
+              (signal) =>
+                batch.importReferences(rows, save, signal, (n) => {
+                  status.textContent = '已处理 ' + n + ' 条'
+                }),
+              (result) => {
+                for (const row of result) if (row.savedId) saved.set(row.input.requestId, row.savedId)
+                show(result)
+              },
+            )
+            .catch(() => {
+              status.textContent = '访问中断，请重新打开工作台。'
+            })
+        }
+      }
+      if (scope?.detail?.canWrite) mount()
+      else if (scope) status.textContent = '当前账号没有导入权限。'
+    </script>
+  </body>
+</html>

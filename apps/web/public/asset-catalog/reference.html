@@ -123,6 +123,10 @@
           status.textContent = '当前工作台只读，无法登记资料。'
           return
         }
+        const batch = document.createElement('a')
+        batch.href = './reference-batch.html?' + new URLSearchParams(api)
+        batch.textContent = '批量导入对标资料'
+        document.querySelector('nav').append(batch)
         form.hidden = false
         form.elements.collectedAt.value = referenceEntry.localMinute(new Date())
         function media() {
