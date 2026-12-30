@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { resolve } from 'node:path'
 import { chromium, expect, type Locator, type Page } from '@playwright/test'
+import { videoBudget, videoPrice } from '../../api/test/support/ic-video-price.mts'
 import { seedLProfile } from '../../api/test/support/mp-005-l-fixtures.mts'
 import { configureWebModelBudget } from './support/model-budget-web-api.mts'
 import { root } from './support/identity-fixtures.mts'
@@ -230,7 +231,9 @@ async function seedVideoProfile(runtime: ImageCreationRuntime) {
     workbench: 'ic',
     operation: 'media.generate',
     model: 'demo-video',
+    ...videoBudget,
   })
+  videoPrice(sim, 'demo-video', true)
 }
 async function imageOrder(
   page: Page,
@@ -246,7 +249,8 @@ async function imageOrder(
   await selectImage()
   const bodies: unknown[] = []
   page.on('request', (r) => {
-    if (r.method() === 'POST' && r.url().includes('/models/generate')) bodies.push(r.postDataJSON())
+    if (r.method() === 'POST' && /\/models\/generate(?:\/preflight)?$/u.test(r.url()))
+      bodies.push(r.postDataJSON())
   })
   const submit = panel.getByRole('button', { name: '提交生成' })
   await submit.click()
@@ -334,6 +338,10 @@ async function mediaOrders(page: Page, { services, projectId }: ImageCreationRun
   await panel.getByLabel('模型档案').selectOption('demo-video')
   await panel.getByLabel('归档项目').selectOption(projectId)
   await submit.click()
+  const dialog = page.getByRole('dialog', { name: '确认视频费用' })
+  await expect(dialog).toContainText('渠道报价')
+  assert.equal(sim.operations.filter((o) => o.kind === 'submit').length, 3)
+  await dialog.getByRole('button', { name: '确认生成' }).click()
   await expect(panel).toContainText('succeeded')
   assert.deepEqual(
     bodies.slice(2).map((b) => (b as { parameters: { prompt: string } }).parameters.prompt),

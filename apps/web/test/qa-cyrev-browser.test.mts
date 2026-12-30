@@ -304,6 +304,8 @@ async function checkViewer(next: Page, { env, account, s, member }: Fixture) {
   const denied = await next.request.post(path, { data: { prompt, idempotencyKey: 'viewer-denied' } })
   assert.equal(denied.status(), 403)
   assert.equal(env.modelsSimulator!.operations.filter((op) => op.kind === 'submit').length, 4)
+  await next.locator('summary').filter({ hasText: '项目与权限' }).press('Enter')
+  await expect(next.getByTestId('revisions-permission')).toBeVisible()
   await next
     .getByTestId('revisions-permission')
     .screenshot({ path: '../../.cache/qa48/cyrev-permission.png' })

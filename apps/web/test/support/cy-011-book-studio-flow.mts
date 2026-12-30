@@ -1,3 +1,4 @@
+import { showCyProject } from './cy-project-list.mts'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -256,10 +257,8 @@ async function selectAndApproveLayout(page: Page, option: '0' | '1' | '2'): Prom
 
 export async function openStudio(page: Page, services: StudioWebServices): Promise<void> {
   await login(page, services)
-  await page.goto(`${services.webBase}/workbench/cy?workspaceId=${services.workspaceId}`, {
-    waitUntil: 'domcontentloaded',
-  })
-  const studioLink = page.getByTestId('detail-book-studio-link').first()
+  const project = await showCyProject(page, services, services.projectId)
+  const studioLink = project.getByTestId('detail-book-studio-link')
   await expect(studioLink).toBeVisible()
   await expect(studioLink).toHaveAttribute('href', new RegExp(`/projects/${services.projectId}/books`, 'u'))
   await studioLink.click()

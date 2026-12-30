@@ -1,3 +1,4 @@
+import { showCyProject } from './cy-project-list.mts'
 import assert from 'node:assert/strict'
 import { expect, type Page } from '@playwright/test'
 import {
@@ -121,7 +122,21 @@ export async function submitQaBookHandoff(page: Page, input: QaHandoffInput): Pr
   await expect(page.getByTestId('editor-handoff-panel')).toBeVisible()
   await fillMidFields(page, input)
   await fillHandoffDims(page, input)
-  await page.getByTestId('editor-handoff-submit').click()
+  // 重新上传相同字节产生新版本，不能用工作室原导出号冒认该版本。
+  const submit = page.getByTestId('editor-handoff-submit')
+  const rejected = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/handoffs'),
+  )
+  await submit.click()
+  const conflict = await rejected
+  assert.equal(conflict.status(), 409)
+  const reason: unknown = await conflict.json()
+  assert.partialDeepStrictEqual(reason, { code: 'HANDOFF_SOURCE_MISSING' })
+  await expect(page.getByTestId('editor-handoff-error')).toContainText('源素材缺失或不可访问')
+  await expect(page.getByTestId('editor-handoff-item')).toHaveCount(0)
+  await expect(page.getByTestId('editor-handoff-notice')).toHaveCount(0)
+  await page.getByTestId('editor-handoff-source-id').fill(input.sourceAssetId)
+  await submit.click()
   const notice = page.getByTestId('editor-handoff-notice')
   await expect(notice).toBeVisible({ timeout: 30000 })
   await expect(notice).toHaveAttribute('data-reused', 'false')
@@ -132,7 +147,9 @@ export async function submitQaBookHandoff(page: Page, input: QaHandoffInput): Pr
   assert.ok(targetProjectId)
   const item = page.locator('[data-testid="editor-handoff-item"]').first()
   await expect(item).toHaveAttribute('data-kind', 'book-draft')
-  await expect(item).toHaveAttribute('data-source-id', input.sourceId)
+  await expect(page.getByTestId('editor-handoff-item')).toHaveCount(1)
+  await expect(item).toHaveAttribute('data-source-id', input.sourceAssetId)
+  await expect(item).toHaveAttribute('data-source-version', String(input.sourceVersion))
   await expect(item).toHaveAttribute('data-target-project-id', targetProjectId)
   await expect(item.getByTestId('editor-handoff-book')).toContainText('6 页')
   await expect(page.getByTestId('editor-handoff-error')).toHaveCount(0)
@@ -156,10 +173,7 @@ export async function verifyQaProjectListed(
     listed.some((project) => project.id === projectId),
     `项目列表 API 缺少交接目标 ${projectId}，现有 ${listed.map((entry) => entry.id).join(',')}`,
   )
-  const query = new URLSearchParams({ workspaceId: services.workspaceId })
-  await page.goto(`${services.webBase}/workbench/cy?${query}`, { waitUntil: 'domcontentloaded' })
-  const item = page.locator(`[data-testid="detail-project-item"][data-project-id="${projectId}"]`)
-  await expect(item).toHaveCount(1, { timeout: 15000 })
+  const item = await showCyProject(page, services, projectId)
   await expect(item).toContainText(name)
 }
 

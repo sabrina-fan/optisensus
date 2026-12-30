@@ -165,14 +165,19 @@ async function checkProof(runtime: ImageCreationRuntime, id: string) {
   )
   const otherId = 'cd6ac43c-69f0-4557-94e2-bfbc795e9294'
   const saved = { ...original }
-  for (const [change, status] of [
-    [{ id: otherId }, 409],
-    [{ inputDigest: 'f'.repeat(64) }, 404],
-    [{ parameters: { prompt: '错误回执' } }, 404],
+  // 同键改参重提属于冲突。只查原单时，任何绑定不符都不得暴露其他调用。
+  refused(await call({ ...request, aspectRatio: '1:1' }, ''), 409)
+  for (const change of [
+    { id: otherId },
+    { inputDigest: 'f'.repeat(64) },
+    { parameters: { prompt: '错误回执' } },
   ] as const) {
     Object.assign(original, change)
     try {
-      refused(await call(request), status)
+      const result = await call(request)
+      refused(result, 404)
+      assert.equal(result.data.code, 'MODEL_INVOCATION_NOT_FOUND')
+      assert.ok(!JSON.stringify(result.data).includes(otherId))
     } finally {
       Object.assign(original, saved)
     }

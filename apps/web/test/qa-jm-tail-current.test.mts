@@ -261,7 +261,10 @@ async function revoked(s: Scenario) {
   const denied = page.waitForResponse((r) => r.url().endsWith(tail))
   await bind.click()
   assert.equal((await denied).status(), 403)
-  await expect(page.getByTestId('segment-review-notice')).toHaveAttribute('data-tone', 'error')
+  await expect(page.getByRole('alert').filter({ hasText: '无法访问此项目' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '重新检查权限' })).toBeFocused()
+  await expect(page.getByTestId('narration-task-name')).toHaveCount(0)
+  await expect(bind).toHaveCount(0)
   assert.equal((await rows()).length, 2)
 }
 

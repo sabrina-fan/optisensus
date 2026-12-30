@@ -125,7 +125,10 @@ test('IC-006 保存前及提交前进程中断重开无孤儿，同版本并发�
   console.log('重开端口', new URL(h.base).port)
   const afterFailure = await state.read()
   const member = await h.addMember(state.sc)
-  const results = await Promise.all([state.bind(), state.bind(member.cookie)])
+  assert.equal((await state.bind(member.cookie)).status, 403)
+  assert.deepEqual(await state.read(), unchanged)
+  const otherAdmin = await h.addAdmin(state.sc)
+  const results = await Promise.all([state.bind(), state.bind(otherAdmin.cookie)])
   assert.deepEqual(
     results.map((r) => r.status).sort((a, b) => a - b),
     [201, 412],

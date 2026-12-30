@@ -1,3 +1,4 @@
+import { showCyProject } from './cy-project-list.mts'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
@@ -256,11 +257,7 @@ async function exportAndReopen(
     probeVideo: false,
   })
   assert.deepEqual(secondCheck, firstCheck)
-  const query = new URLSearchParams({ workspaceId: services.workspaceId })
-  await page.goto(`${services.webBase}/workbench/cy?${query}`, { waitUntil: 'domcontentloaded' })
-  await expect(
-    page.locator(`[data-testid="detail-project-item"][data-project-id="${ctx.projectId}"]`),
-  ).toBeVisible()
+  await showCyProject(page, services, ctx.projectId)
   await qaShot(page, 'talk-05-project-reopened.png')
   return { exportId, hashes: firstCheck, subtitle: reloaded.subtitle }
 }

@@ -48,6 +48,7 @@ export type ModelHarness = {
   createProject(sc: ModelScenario, name?: string): Promise<ProjectIdentity>
   addViewer(sc: ModelScenario): Promise<ActiveAccount>
   addMember(sc: ModelScenario): Promise<ActiveAccount>
+  addAdmin(sc: ModelScenario): Promise<ActiveAccount>
   output(): string
   setEnv(updates: Record<string, string | undefined>): void
   restart(): Promise<void>
@@ -201,7 +202,7 @@ async function createModelScenario(
 async function addScenarioAccount(
   context: PermissionContext,
   sc: ModelScenario,
-  role: 'viewer' | 'member',
+  role: 'viewer' | 'member' | 'admin',
 ): Promise<ActiveAccount> {
   const email = `models-${role}-${randomUUID().slice(0, 8)}@example.test`
   const account = await createActiveAccount(context, email, role === 'viewer' ? '模型只读成员' : '模型成员')
@@ -302,6 +303,7 @@ function harnessFrom(resources: HarnessResources): ModelHarness {
     createProject: (sc, name = '模型测试项目') => createNamedProject(context, sc.group, name),
     addViewer: (sc) => addScenarioAccount(context, sc, 'viewer'),
     addMember: (sc) => addScenarioAccount(context, sc, 'member'),
+    addAdmin: (sc) => addScenarioAccount(context, sc, 'admin'),
     output: () => outputOf(resources),
     setEnv(updates) {
       Object.assign(resources.extraEnv, updates)
