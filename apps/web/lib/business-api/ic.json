@@ -5,6 +5,7 @@
     "canvas",
     "canvasMedia",
     "canvasNodes",
+    "nodeWorkflow",
     "canvasPng",
     "image",
     "imageProfiles",

@@ -189,7 +189,7 @@ function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b)
 }
 
-function validateOptions(meta: Meta) {
+export function validateOptions(meta: Meta) {
   if (meta.videoEdit) throw new Error('尚未授权视频编辑，已保留原片和编辑要求，不能按普通视频生成')
   if (
     [

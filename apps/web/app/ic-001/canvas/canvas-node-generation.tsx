@@ -1,6 +1,7 @@
 'use client'
 import { VideoOrderHistory } from '../../../lib/VideoOrderHistory.tsx'
 import { NodeSettings, useNodeEdits, type NodeEdit } from './canvas-node-settings.tsx'
+import { NodeWorkflow } from './NodeWorkflow.tsx'
 import { NodePromptField } from './NodePromptField.tsx'
 import { useProfiles, useNodePrompt } from './use-node-prompt.ts'
 import { useState } from 'react'
@@ -337,9 +338,10 @@ function GenerationPanel({ id, select, ...props }: Props & { id: string; select:
           ))}
         </select>
       </label>
-      {edit ? (
+      {edit && !edit.node.metadata.workflowRef ? (
         <NodeForm key={JSON.stringify([id, edit.mode])} {...props} node={edit.node} edit={edit} />
       ) : null}
+      {edit && <NodeWorkflow key={id} {...props} edit={edit} />}
     </section>
   )
 }
