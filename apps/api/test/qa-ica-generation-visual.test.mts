@@ -1,3 +1,4 @@
+import * as profiles from './support/qa-ica-generation-profiles.mts'
 import { withVideoPrices } from './video-order-ic-fixture.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
@@ -404,3 +405,10 @@ async function checkEdit(fx: flow.GenerationFixture) {
     [flow.GEN_IMAGE_SECOND_VERSION, flow.GEN_IMAGE_OWNER_VERSION],
   )
 }
+
+test('IC-010 通用媒体为空时仅展示已授权且声明视频类型和能力的专用档案', profiles.checkVideoConfig)
+test('IC-010 语音用途兼容新旧合成能力，拒绝错用途、撤权及视频能力', profiles.checkAudioConfig)
+test('IC-010 专用视频恢复查无原单时无确认不得送单', profiles.checkMissingOrder)
+test('IC-010 视频档案冲突、错版、能力和用途错配均不核价，不下单', profiles.checkInvalidProfiles)
+test('IC-010 仅有显式视频能力的档案核价和执行使用同款同版，错用途回执拒收', profiles.checkPinnedProfile)
+test('IC-010 同时存在专用档案时旧视频按通用媒体原键恢复', profiles.checkLegacyRecovery)
