@@ -107,6 +107,22 @@ function addedKeys(document: CanvasDocument, selection: string[], previous: Set<
   }
   return mediaKeys
 }
+function inheritHistory({ past, current }: Edit, mediaKeys: Set<string> | undefined) {
+  return function inherit(
+    document: CanvasDocument,
+    selection: string[],
+    authorize: () => Promise<void>,
+    clipboard = false,
+  ) {
+    appended.set(document, {
+      clipboard,
+      mediaKeys: addedKeys(document, selection, mediaKeys),
+      past: selection.length ? [...past.slice(-59), current] : past,
+      selection,
+      authorize,
+    })
+  }
+}
 function useHistory(doc: CanvasDocument, locked: boolean) {
   const [transfer] = useState(() => (locked ? undefined : appended.get(doc)))
   useEffect(() => {
@@ -158,20 +174,7 @@ function useHistory(doc: CanvasDocument, locked: boolean) {
     message,
     report,
     mediaKeys: transfer?.mediaKeys,
-    inherit(
-      document: CanvasDocument,
-      selection: string[],
-      authorize: () => Promise<void>,
-      clipboard = false,
-    ) {
-      appended.set(document, {
-        clipboard,
-        mediaKeys: addedKeys(document, selection, transfer?.mediaKeys),
-        past: selection.length ? [...past.slice(-59), current] : past,
-        selection,
-        authorize,
-      })
-    },
+    inherit: inheritHistory(edit, transfer?.mediaKeys),
     canUndo: !!past.length,
     canRedo: !!future.length,
   }

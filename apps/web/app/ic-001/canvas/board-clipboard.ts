@@ -4,7 +4,7 @@ import {
   copySelection,
   pasteSelection,
 } from '../../../lib/ic/canvas/canvas-clipboard-client.ts'
-import { useContext, useRef, type ClipboardEvent } from 'react'
+import { useContext, useRef, type ClipboardEvent, type ContextType, type RefObject } from 'react'
 import { directorWriter } from '../../ic-005/director-lab/director-draft.ts'
 import { copyMetadata } from './board-copy.ts'
 import { bounds, type Snapshot, type Graph } from './board-model.ts'
@@ -61,6 +61,41 @@ type Clip = { token: string; graph: Graph; owner: Promise<string | null>; index:
 function writer(workspace: string) {
   return directorWriter(workspace).catch(() => null)
 }
+function pasteMessage(count: number, pending: boolean) {
+  return '已粘贴 ' + count + ' 个节点' + (pending ? '，请重新选择失效素材' : '')
+}
+async function pasteRemote(
+  token: string,
+  workspace: string,
+  scope: NonNullable<ContextType<typeof ImageScope>>,
+  latest: RefObject<Board>,
+) {
+  const board = latest.current
+  if (board.dirty || scope.editing) throw Error('请先保存当前画布的修改，再粘贴')
+  const owner = await writer(workspace)
+  async function authorize() {
+    if (!owner || owner !== (await writer(workspace))) throw Error('账号或写入权限已变化，无法粘贴')
+  }
+  if (!owner) throw Error('账号或写入权限已变化，无法粘贴')
+  if (!board.surface.current || latest.current.locked || latest.current.dirty) return
+  const { x: width, y: height } = board.size()
+  const { canvas, ids, pending } = await pasteSelection(workspace, scope.canvas, token, {
+    ...board.view,
+    width,
+    height,
+  })
+  await authorize()
+  if (!board.surface.current) return
+  if (latest.current.dirty || latest.current.locked) throw Error('粘贴已保存，当前编辑有变化，请刷新核对')
+  board.inherit(canvas.document, ids, authorize, true)
+  const { collection } = scope.state
+  collection.applyCanvas(canvas)
+  collection.mergeSummary(canvas)
+  collection.setActionState({
+    state: 'success',
+    message: pasteMessage(ids.length, pending),
+  })
+}
 export function useBoardClipboard(b: Board, workspace: string) {
   const scope = useContext(ImageScope)!
   const active = useRef<Clip | null>(null)
@@ -104,33 +139,6 @@ export function useBoardClipboard(b: Board, workspace: string) {
     board.commit(place(board, clip.graph, clip.index++))
     board.report('已粘贴 ' + clip.graph.nodes.length + ' 个节点')
   }
-  async function remote(token: string) {
-    const board = latest.current
-    if (board.dirty || scope.editing) throw Error('请先保存当前画布的修改，再粘贴')
-    const owner = await writer(workspace)
-    async function authorize() {
-      if (!owner || owner !== (await writer(workspace))) throw Error('账号或写入权限已变化，无法粘贴')
-    }
-    if (!owner) throw Error('账号或写入权限已变化，无法粘贴')
-    if (!board.surface.current || latest.current.locked || latest.current.dirty) return
-    const { x: width, y: height } = board.size()
-    const { canvas, ids, pending } = await pasteSelection(workspace, scope.canvas, token, {
-      ...board.view,
-      width,
-      height,
-    })
-    await authorize()
-    if (!board.surface.current) return
-    if (latest.current.dirty || latest.current.locked) throw Error('粘贴已保存，当前编辑有变化，请刷新核对')
-    board.inherit(canvas.document, ids, authorize, true)
-    const { collection } = scope.state
-    collection.applyCanvas(canvas)
-    collection.mergeSummary(canvas)
-    collection.setActionState({
-      state: 'success',
-      message: '已粘贴 ' + ids.length + ' 个节点' + (pending ? '，请重新选择失效素材' : ''),
-    })
-  }
   function paste(e: ClipboardEvent) {
     if (editable(e) || b.locked) return true
     const token = e.clipboardData.getData(format)
@@ -140,7 +148,7 @@ export function useBoardClipboard(b: Board, workspace: string) {
     if (clip?.token === token) queue.current = queue.current.then(() => insert(clip))
     else if (clipboardToken.test(token))
       queue.current = queue.current
-        .then(() => remote(token))
+        .then(() => pasteRemote(token, workspace, scope, latest))
         .catch((error) => b.report(error instanceof Error ? error.message : '粘贴失败'))
     else b.report('请先保存源画布并重新复制')
     return true

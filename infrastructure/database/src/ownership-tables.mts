@@ -24,6 +24,8 @@ import { USAGE_OWNERSHIP } from './usage-ownership.mts'
 import { WORKFLOW_OWNED_TABLES } from './workflow-roles.mts'
 import { AGENT_EVALUATION_OWNERSHIP } from './agent-evaluation-ownership.mts'
 
+const clipboardOwner = { owner: 'platform/canvas', schema: 'business', role: 'canvas_app' } as const
+
 export const OWNERSHIP: readonly OwnedTable[] = [
   ...AUTH_OWNERSHIP,
   {
@@ -248,20 +250,16 @@ export const OWNERSHIP: readonly OwnedTable[] = [
   },
   ...CANVAS_OWNERSHIP,
   {
-    owner: 'platform/canvas',
-    schema: 'business',
+    ...clipboardOwner,
     table: 'canvas_clipboard_snapshots',
     model: 'CanvasClipboardSnapshot',
     delegate: 'canvasClipboardSnapshot',
-    role: 'canvas_app',
   },
   {
-    owner: 'platform/canvas',
-    schema: 'business',
+    ...clipboardOwner,
     table: 'canvas_clipboard_pastes',
     model: 'CanvasClipboardPaste',
     delegate: 'canvasClipboardPaste',
-    role: 'canvas_app',
   },
   {
     owner: 'platform/canvas',

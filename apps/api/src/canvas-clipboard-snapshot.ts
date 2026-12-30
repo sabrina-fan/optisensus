@@ -1,3 +1,4 @@
+import { authoringFields, omitField, idleStatus, sensitiveValue } from './canvas-clipboard-fields.ts'
 import {
   CanvasError,
   type CanvasDocument,
@@ -9,95 +10,6 @@ import {
 
 export const MEDIA_PREFIX = '__optisensus_clipboard_media_'
 export const REF_KEY = '__optisensus_clipboard_ref'
-const authoring = new Set([
-  'content',
-  'prompt',
-  'composerContent',
-  'fontSize',
-  'fontFamily',
-  'fontWeight',
-  'textAlign',
-  'color',
-  'backgroundColor',
-  'groupId',
-  'freeResize',
-  'generationMode',
-  'model',
-  'size',
-  'quality',
-  'count',
-  'imageOutputFormat',
-  'cameraControl',
-  'excludeUpstreamText',
-  'seconds',
-  'vquality',
-  'mode',
-  'negativePrompt',
-  'multiShot',
-  'shotType',
-  'generateAudio',
-  'watermark',
-  'audioVoice',
-  'audioSpeed',
-  'audioFormat',
-  'audioInstructions',
-  'aspectRatio',
-  'resolution',
-  'duration',
-  'seed',
-  'panoramaProjection',
-  'panoramaView',
-  'directorProject',
-  'videoEdit',
-  'fps',
-  'frameIndex',
-  'timeSeconds',
-  'derivedKind',
-  'assetReference',
-  'sourceAssetReference',
-  'sourceAssets',
-  'storageKey',
-  'sourceStorageKey',
-  'originalStorageKey',
-  'mimeType',
-])
-const transientKeys = new Set([
-  'assetId',
-  'versionId',
-  'versionLinkId',
-  'referenceId',
-  'holderId',
-  'taskId',
-  'generationInvocationId',
-  'generationOutputIndex',
-  'imageEdit',
-  'orderId',
-  'requestId',
-  'usageId',
-  'importRequestId',
-  'jobId',
-  'generationTaskId',
-  'synthesisId',
-  'reservationId',
-  'generationOrder',
-  'generationRequestId',
-  'batchId',
-  'batchTaskIds',
-  'dataUrl',
-  'signedUrl',
-  'downloadUrl',
-  'previewUrl',
-  'blobUrl',
-  'objectUrl',
-  'assetState',
-])
-const sensitiveKey =
-  /secret|token|password|credential|authorization|api[_-]?key|access[_-]?key|cookie|signature|presign|error|stack|trace|exception|cause|base64|cache|taskId|resultUrl|privateKey|providerKey|binary|buffer/iu
-const sensitiveUrl = /(?:data:[^,\s]*,|blob:|file:|Bearer\s|__optisensus_clipboard_)/iu
-const signedUrl =
-  /https?:\/\/[^\s]+[?&](?:x-amz-[^=]+|sig|signature|token|expires|access_token|x-goog-signature)=/iu
-const runningStatus = new Set(['loading', 'pending', 'queued', 'running', 'processing', 'generating'])
-
 type ClipboardAssetRef = {
   assetId: string
   versionId: string
@@ -167,47 +79,45 @@ export function isRecord(value: unknown): value is RecordValue {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function recordRef(value: unknown): { present: boolean; ref?: ClipboardAssetRef } {
+type ParsedReference = { present: boolean; ref?: ClipboardAssetRef }
+function recordRef(value: unknown): ParsedReference {
   if (value === undefined) return { present: false }
   if (!isRecord(value)) return { present: true }
-  const assetId = value.assetId
-  const versionId = value.versionId
-  const versionLinkId = value.versionLinkId
-  const referenceId = value.referenceId
-  if (referenceId !== undefined && (!referenceId || typeof referenceId !== 'string')) return { present: true }
-  if (
-    typeof assetId !== 'string' ||
-    assetId.length === 0 ||
-    typeof versionId !== 'string' ||
-    versionId.length === 0
-  )
-    return { present: true }
-  if (versionLinkId !== undefined && (typeof versionLinkId !== 'string' || versionLinkId.length === 0))
-    return { present: true }
-  return {
-    present: true,
-    ref: {
-      assetId,
-      versionId,
-      ...(referenceId === undefined ? {} : { referenceId }),
-      ...(versionLinkId === undefined ? {} : { versionLinkId }),
-    },
+  const assetId = text(value.assetId)
+  const versionId = text(value.versionId)
+  if (!assetId || !versionId) return { present: true }
+  const ref: ClipboardAssetRef = { assetId, versionId }
+  for (const key of ['referenceId', 'versionLinkId'] as const) {
+    if (value[key] === undefined) continue
+    const id = text(value[key])
+    if (!id) return { present: true }
+    ref[key] = id
   }
+  return { present: true, ref }
 }
 
+function mergeReference(entry: ClipboardSnapshotMedia, ref: ClipboardAssetRef) {
+  if (entry.assetId && (entry.assetId !== ref.assetId || entry.versionId !== ref.versionId))
+    throw new CanvasError('INVALID_CANVAS_DOCUMENT', '同一媒体的素材引用不一致')
+  for (const key of ['referenceId', 'versionLinkId'] as const) {
+    if (entry[key] && entry[key] !== ref[key]) entry.unavailable = true
+  }
+  if (!entry.assetId) Object.assign(entry, ref)
+}
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-function sensitiveValue(key: string, value: CanvasJson): boolean {
-  if (typeof value !== 'string') return false
-  if (sensitiveUrl.test(value) || signedUrl.test(value)) return true
-  return /url|uri|href|endpoint|download|preview/iu.test(key) && /^https?:\/\//iu.test(value)
-}
-
+const bindingKeys = new Set([
+  'storageKey',
+  'sourceStorageKey',
+  'originalStorageKey',
+  'assetReference',
+  'sourceAssetReference',
+])
 class SnapshotBuilder {
   private readonly entries: ClipboardSnapshotMedia[] = []
-  private readonly byStorageKey = new Map<string, string>()
+  private readonly byStorageKey = new Map<string, ClipboardSnapshotMedia>()
   private readonly byReference = new Map<string, string>()
 
   constructor(private readonly document: CanvasDocument) {}
@@ -224,54 +134,29 @@ class SnapshotBuilder {
   ): string {
     const summary = storageKey ? this.mediaSummary(storageKey) : undefined
     const nextKey = MEDIA_PREFIX + this.entries.length + '__'
-    this.entries.push({
-      key: nextKey,
-      ...(summary === undefined ? {} : { hasFile: true }),
-      ...(ref === undefined ? {} : { assetId: ref.assetId, versionId: ref.versionId }),
-      ...(ref?.referenceId === undefined ? {} : { referenceId: ref.referenceId }),
-      ...(ref?.versionLinkId === undefined ? {} : { versionLinkId: ref.versionLinkId }),
-      ...(summary === undefined
-        ? {}
-        : {
-            mimeType: summary.mimeType,
-            bytes: summary.bytes,
-            ...(summary.sha256 === undefined ? {} : { sha256: summary.sha256 }),
-          }),
-      ...(unavailable ? { unavailable: true } : {}),
-    })
-    this.byStorageKey.set(key, nextKey)
+    const entry: ClipboardSnapshotMedia = { key: nextKey, ...ref }
+    if (summary) {
+      entry.hasFile = true
+      entry.mimeType = summary.mimeType
+      entry.bytes = summary.bytes
+      if (summary.sha256 !== undefined) entry.sha256 = summary.sha256
+    }
+    if (unavailable) entry.unavailable = true
+    this.entries.push(entry)
+    this.byStorageKey.set(key, entry)
     if (ref) this.byReference.set(`${ref.assetId}\u0000${ref.versionId}`, nextKey)
     return nextKey
   }
 
-  mediaToken(storageKey: string, explicit?: { present: boolean; ref?: ClipboardAssetRef }): string {
-    const ref = explicit?.ref
-    const existing = this.byStorageKey.get(storageKey)
-    const unavailable = !!explicit?.present && !explicit.ref
-    if (existing) {
-      const entry = this.entries.find((item) => item.key === existing)
-      if (entry?.assetId && ref && (entry.assetId !== ref.assetId || entry.versionId !== ref.versionId))
-        throw new CanvasError('INVALID_CANVAS_DOCUMENT', '同一媒体的素材引用不一致')
-      if (unavailable && entry) entry.unavailable = true
-      if (
-        entry &&
-        ref &&
-        ((entry.referenceId && entry.referenceId !== ref.referenceId) ||
-          (entry.versionLinkId && entry.versionLinkId !== ref.versionLinkId))
-      )
-        entry.unavailable = true
-      if (ref && entry && !entry.assetId) {
-        entry.assetId = ref.assetId
-        entry.versionId = ref.versionId
-        if (ref.versionLinkId) entry.versionLinkId = ref.versionLinkId
-        if (ref.referenceId) entry.referenceId = ref.referenceId
-      }
-      return existing
-    }
-    return this.addEntry(storageKey, storageKey, ref, unavailable)
+  mediaToken(storageKey: string, explicit: ParsedReference): string {
+    const { ref, present } = explicit
+    const entry = this.byStorageKey.get(storageKey)
+    if (!entry) return this.addEntry(storageKey, storageKey, ref, present && !ref)
+    if (present && !ref) entry.unavailable = true
+    if (ref) mergeReference(entry, ref)
+    return entry.key
   }
-
-  referenceToken(ref: { present: boolean; ref?: ClipboardAssetRef }, fallbackStorageKey?: string): string {
+  referenceToken(ref: ParsedReference, fallbackStorageKey?: string): string {
     if (fallbackStorageKey) return this.mediaToken(fallbackStorageKey, ref)
     if (ref.ref) {
       const key = `${ref.ref.assetId}\u0000${ref.ref.versionId}`
@@ -281,113 +166,100 @@ class SnapshotBuilder {
     return this.addEntry('', undefined, ref.ref, ref.ref === undefined)
   }
 
-  sanitize(
-    value: unknown,
-    used: Set<string>,
-    options: { inDirector?: boolean } = {},
-  ): CanvasJson | typeof deleted {
-    if (typeof value === 'string') return sensitiveValue('', value) ? deleted : value
-    if (typeof value === 'number' || typeof value === 'boolean' || value === null) return value
-    if (Array.isArray(value)) {
-      const result: CanvasJson[] = []
-      for (const item of value) {
-        const clean = this.sanitize(item, used, options)
-        if (clean !== deleted) result.push(clean)
-      }
-      return result
+  private binding(value: RecordValue, key: string, used: Set<string>) {
+    const raw = value[key]
+    if (key === 'assetReference' || key === 'sourceAssetReference') {
+      const storageKey =
+        key === 'sourceAssetReference'
+          ? (text(value.sourceStorageKey) ?? text(value.originalStorageKey))
+          : text(value.storageKey)
+      const token = this.referenceToken(recordRef(raw), storageKey)
+      used.add(token)
+      return { [REF_KEY]: token }
     }
-    if (!isRecord(value)) return deleted
-    const result: Record<string, CanvasJson> = {}
-    for (const [key, raw] of Object.entries(value)) {
-      if (key === REF_KEY || key === '__proto__' || sensitiveKey.test(key)) continue
-      if (transientKeys.has(key) && !(options.inDirector && key === 'assetId')) continue
-      if (key === 'status' && typeof raw === 'string' && runningStatus.has(raw)) {
-        result.status = 'idle'
-        continue
-      }
-      if (key === 'storageKey' || key === 'sourceStorageKey' || key === 'originalStorageKey') {
-        if (typeof raw === 'string' && raw.length > 0) {
-          const ref = key === 'storageKey' ? value.assetReference : value.sourceAssetReference
-          const token = this.mediaToken(raw, recordRef(ref))
-          used.add(token)
-          result[key] = token
-        }
-        continue
-      }
-      if (!options.inDirector && (key === 'sha256' || key === 'bytes')) continue
-      if (key === 'assetReference' || key === 'sourceAssetReference') {
-        const parsed = recordRef(raw)
-        const storageKey =
-          key === 'sourceAssetReference'
-            ? (text(value.sourceStorageKey) ?? text(value.originalStorageKey))
-            : text(value.storageKey)
-        const token = this.referenceToken(parsed, storageKey)
-        used.add(token)
-        result[key] = { [REF_KEY]: token } as unknown as CanvasJson
-        continue
-      }
-      if (typeof raw === 'string' && sensitiveValue(key, raw)) continue
-      const clean = this.sanitize(raw, used, { inDirector: options.inDirector || key === 'directorProject' })
-      if (clean !== deleted) result[key] = clean
-    }
-    return result as CanvasJson
+    const storageKey = text(raw)
+    if (!storageKey) return deleted
+    const ref = key === 'storageKey' ? value.assetReference : value.sourceAssetReference
+    const token = this.mediaToken(storageKey, recordRef(ref))
+    used.add(token)
+    return token
   }
 
+  private field(
+    value: RecordValue,
+    key: string,
+    used: Set<string>,
+    inDirector: boolean,
+  ): CanvasJson | typeof deleted {
+    if (key === REF_KEY || omitField(key, inDirector)) return deleted
+    const raw = value[key]
+    if (idleStatus(key, raw)) return 'idle'
+    if (bindingKeys.has(key)) return this.binding(value, key, used)
+    if (typeof raw === 'string' && sensitiveValue(key, raw)) return deleted
+    return this.sanitize(raw, used, inDirector || key === 'directorProject')
+  }
+
+  sanitize(value: unknown, used: Set<string>, inDirector: boolean): CanvasJson | typeof deleted {
+    if (typeof value === 'string') return sensitiveValue('', value) ? deleted : value
+    if (typeof value === 'number' || typeof value === 'boolean' || value === null) return value
+    if (Array.isArray(value))
+      return value
+        .map((item: unknown) => this.sanitize(item, used, inDirector))
+        .filter((item) => item !== deleted)
+    if (!isRecord(value)) return deleted
+    const result: CanvasJsonObject = {}
+    for (const key of Object.keys(value)) {
+      const clean = this.field(value, key, used, inDirector)
+      if (clean !== deleted) result[key] = clean
+    }
+    return result
+  }
   entriesValue(): ClipboardSnapshotMedia[] {
     return this.entries
   }
 }
 
+function validNode(node: unknown) {
+  return (
+    isRecord(node) &&
+    typeof node.id === 'string' &&
+    typeof node.type === 'string' &&
+    isRecord(node.position) &&
+    isRecord(node.metadata) &&
+    isRecord(node.clipboard) &&
+    Array.isArray(node.clipboard.mediaKeys)
+  )
+}
+function validMedia(media: unknown) {
+  return isRecord(media) && typeof media.key === 'string' && media.key.startsWith(MEDIA_PREFIX)
+}
+function validEdge(edge: unknown) {
+  return (
+    isRecord(edge) &&
+    typeof edge.id === 'string' &&
+    typeof edge.fromNodeId === 'string' &&
+    typeof edge.toNodeId === 'string'
+  )
+}
+function validList(value: unknown, max: number, valid: (item: unknown) => boolean, min = 0) {
+  if (!Array.isArray(value) || value.length < min || value.length > max) return false
+  for (const item of value) if (!valid(item)) return false
+  return true
+}
 export function parseClipboardSnapshotPayload(value: unknown): ClipboardSnapshot {
-  if (!isRecord(value) || value.schema !== 'optisensus.canvas-clipboard/1') {
-    throw new CanvasError('CANVAS_CLIPBOARD_UNAVAILABLE', '剪贴板快照无效')
-  }
   if (
-    !Array.isArray(value.nodes) ||
-    value.nodes.length === 0 ||
-    value.nodes.length > 500 ||
-    !Array.isArray(value.edges) ||
-    value.edges.length > 2000 ||
-    !Array.isArray(value.media) ||
-    value.media.length > 2000
+    !isRecord(value) ||
+    value.schema !== 'optisensus.canvas-clipboard/1' ||
+    !validList(value.nodes, 500, validNode, 1) ||
+    !validList(value.media, 2000, validMedia) ||
+    !validList(value.edges, 2000, validEdge)
   ) {
     throw new CanvasError('CANVAS_CLIPBOARD_UNAVAILABLE', '剪贴板快照无效')
-  }
-  for (const node of value.nodes) {
-    if (
-      !isRecord(node) ||
-      typeof node.id !== 'string' ||
-      typeof node.type !== 'string' ||
-      !isRecord(node.position) ||
-      !isRecord(node.metadata) ||
-      !isRecord(node.clipboard) ||
-      !Array.isArray(node.clipboard.mediaKeys)
-    ) {
-      throw new CanvasError('CANVAS_CLIPBOARD_UNAVAILABLE', '剪贴板快照无效')
-    }
-  }
-  for (const media of value.media) {
-    if (!isRecord(media) || typeof media.key !== 'string' || !media.key.startsWith(MEDIA_PREFIX)) {
-      throw new CanvasError('CANVAS_CLIPBOARD_UNAVAILABLE', '剪贴板快照无效')
-    }
-  }
-  for (const edge of value.edges) {
-    if (
-      !isRecord(edge) ||
-      typeof edge.id !== 'string' ||
-      typeof edge.fromNodeId !== 'string' ||
-      typeof edge.toNodeId !== 'string'
-    ) {
-      throw new CanvasError('CANVAS_CLIPBOARD_UNAVAILABLE', '剪贴板快照无效')
-    }
   }
   return value as unknown as ClipboardSnapshot
 }
 
-export function createClipboardSnapshot(
-  document: CanvasDocument,
-  selectedIds: readonly string[],
-): ClipboardSnapshot {
+function expandSelection(document: CanvasDocument, selectedIds: readonly string[]) {
   if (selectedIds.length === 0) {
     throw new CanvasError('CANVAS_CLIPBOARD_SELECTION_INVALID', '请选择要复制的节点或分组')
   }
@@ -402,35 +274,34 @@ export function createClipboardSnapshot(
     if (node.type !== 'group') continue
     for (const member of document.nodes) if (member.metadata.groupId === id) selected.add(member.id)
   }
-  const builder = new SnapshotBuilder(document)
-  const nodes: ClipboardSnapshotNode[] = []
-  for (const node of document.nodes) {
-    if (!selected.has(node.id)) continue
-    const used = new Set<string>()
-    const hadInlineMedia = !!node.metadata.dataUrl
-    const fields = Object.fromEntries(
-      Object.entries(node.metadata).filter(([key]) => authoring.has(key) || /nodeIds?$/iu.test(key)),
-    )
-    if (
-      node.type === 'config' &&
-      typeof fields.composerContent === 'string' &&
-      Object.hasOwn(fields, 'prompt')
-    )
-      fields.prompt = fields.composerContent
-    const metadata = builder.sanitize({ ...fields, status: 'idle' }, used)
-    if (metadata === deleted || !isRecord(metadata)) {
-      throw new CanvasError('INVALID_CANVAS_DOCUMENT', '节点元数据无法生成剪贴板快照')
-    }
-    nodes.push({
-      ...node,
-      title: sensitiveValue('', node.title) ? '副本' : node.title,
-      metadata: { ...metadata, status: 'idle' } as CanvasJsonObject,
-      clipboard: {
-        mediaKeys: [...used],
-        unverifiable: (hadInlineMedia || node.metadata.assetState === 'needs_reselect') && used.size === 0,
-      },
-    })
+  return selected
+}
+function snapshotNode(node: CanvasNode, builder: SnapshotBuilder): ClipboardSnapshotNode {
+  const used = new Set<string>()
+  const hadInlineMedia = !!node.metadata.dataUrl
+  const metadata = builder.sanitize(authoringFields(node), used, false)
+  if (metadata === deleted || !isRecord(metadata)) {
+    throw new CanvasError('INVALID_CANVAS_DOCUMENT', '节点元数据无法生成剪贴板快照')
   }
+  return {
+    ...node,
+    title: sensitiveValue('', node.title) ? '副本' : node.title,
+    metadata: { ...metadata, status: 'idle' } as CanvasJsonObject,
+    clipboard: {
+      mediaKeys: [...used],
+      unverifiable: (hadInlineMedia || node.metadata.assetState === 'needs_reselect') && used.size === 0,
+    },
+  }
+}
+export function createClipboardSnapshot(
+  document: CanvasDocument,
+  selectedIds: readonly string[],
+): ClipboardSnapshot {
+  const selected = expandSelection(document, selectedIds)
+  const builder = new SnapshotBuilder(document)
+  const nodes = document.nodes
+    .filter((node) => selected.has(node.id))
+    .map((node) => snapshotNode(node, builder))
   const edges = document.edges
     .filter((edge) => selected.has(edge.fromNodeId) && selected.has(edge.toNodeId))
     .map((edge) => structuredClone(edge))

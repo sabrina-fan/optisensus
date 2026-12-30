@@ -160,6 +160,19 @@ function positiveInteger(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 ? value : undefined
 }
 
+function clipboardSelection(ids: unknown) {
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 500) return
+  const selectedIds: string[] = []
+  const seen = new Set<string>()
+  for (const value of ids) {
+    if (typeof value !== 'string' || !canvasNodeIdPattern.test(value) || seen.has(value)) {
+      return
+    }
+    seen.add(value)
+    selectedIds.push(value)
+  }
+  return selectedIds
+}
 export function parseCopyCanvasClipboardBody(body: unknown): CanvasParseResult<CopyCanvasClipboardPayload> {
   const parsed = optionalFields<RecordValue>(
     body as RecordValue,
@@ -172,45 +185,26 @@ export function parseCopyCanvasClipboardBody(body: unknown): CanvasParseResult<C
   if (
     typeof sourceCanvasId !== 'string' ||
     !canvasNodeIdPattern.test(sourceCanvasId) ||
-    sourceVersion === undefined ||
-    !Array.isArray(parsed.value.selectedIds) ||
-    parsed.value.selectedIds.length === 0 ||
-    parsed.value.selectedIds.length > 500
+    sourceVersion === undefined
   )
     return { ok: false, tampered: false }
-  const selectedIds: string[] = []
-  const seen = new Set<string>()
-  for (const value of parsed.value.selectedIds) {
-    if (typeof value !== 'string' || !canvasNodeIdPattern.test(value) || seen.has(value)) {
-      return { ok: false, tampered: false }
-    }
-    seen.add(value)
-    selectedIds.push(value)
-  }
+  const selectedIds = clipboardSelection(parsed.value.selectedIds)
+  if (!selectedIds) return { ok: false, tampered: false }
   return { ok: true, value: { sourceCanvasId, selectedIds, sourceVersion } }
 }
 
+function finite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+function positive(value: unknown): value is number {
+  return finite(value) && value > 0
+}
 function clipboardViewport(value: unknown): PasteCanvasClipboardPayload['viewport'] | undefined {
   const record = recordOf(value)
   if (!record || Object.keys(record).some((key) => !['x', 'y', 'k', 'width', 'height'].includes(key)))
     return undefined
   const { x, y, k, width, height } = record
-  if (
-    typeof x !== 'number' ||
-    !Number.isFinite(x) ||
-    typeof y !== 'number' ||
-    !Number.isFinite(y) ||
-    typeof k !== 'number' ||
-    !Number.isFinite(k) ||
-    k <= 0 ||
-    typeof width !== 'number' ||
-    !Number.isFinite(width) ||
-    width <= 0 ||
-    typeof height !== 'number' ||
-    !Number.isFinite(height) ||
-    height <= 0
-  )
-    return undefined
+  if (!finite(x) || !finite(y) || !positive(k) || !positive(width) || !positive(height)) return undefined
   return { x, y, k, width, height }
 }
 

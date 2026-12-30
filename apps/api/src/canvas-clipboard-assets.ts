@@ -1,3 +1,4 @@
+import type { ReferenceRecord, VersionLinkRecord } from './asset-records.ts'
 import { randomUUID } from 'node:crypto'
 import { AccessError } from './access-policy.ts'
 import { CanvasError } from './canvas/index.ts'
@@ -39,6 +40,31 @@ type Decision =
       sourceReferenceId: string
     }
 
+async function candidateLinks(entry: ClipboardSnapshotMedia, assets: ClipboardAssets, scope: ClipboardScope) {
+  const { workspaceId, ownerNamespace } = scope
+  if (entry.versionId) {
+    const link = await assets.versionLinkByPlatformId(entry.versionId, workspaceId, ownerNamespace)
+    return link ? [link] : []
+  }
+  if (!entry.sha256 || entry.unavailable) return []
+  return assets.versionLinksBySha256(entry.sha256, workspaceId, ownerNamespace)
+}
+function matchesLink(entry: ClipboardSnapshotMedia, link: VersionLinkRecord) {
+  if (entry.assetId && entry.assetId !== link.assetId) return false
+  if (entry.versionLinkId && entry.versionLinkId !== link.id) return false
+  return summaryMatches(entry, {
+    mimeType: normalizedContentType(link.contentType),
+    bytes: link.byteSize,
+    sha256: link.sha256,
+  })
+}
+function activeReference(
+  ref: ReferenceRecord | null,
+  linkId: string,
+  versionId: string,
+): ref is ReferenceRecord {
+  return ref?.state === 'active' && ref.versionLinkId === linkId && ref.platformVersionId === versionId
+}
 export async function bindSource(
   entry: ClipboardSnapshotMedia,
   assets: ClipboardAssets,
@@ -46,38 +72,13 @@ export async function bindSource(
   canvasId: string,
 ) {
   const { workspaceId, ownerNamespace } = scope
-  const explicit = entry.versionId
-    ? await assets.versionLinkByPlatformId(entry.versionId, workspaceId, ownerNamespace)
-    : null
-  const links = explicit
-    ? [explicit]
-    : !entry.versionId && entry.sha256 && !entry.unavailable
-      ? await assets.versionLinksBySha256(entry.sha256, workspaceId, ownerNamespace)
-      : []
+  const links = await candidateLinks(entry, assets, scope)
   const matches = []
   for (const link of links) {
-    if (
-      (entry.assetId && entry.assetId !== link.assetId) ||
-      (entry.versionLinkId && entry.versionLinkId !== link.id)
-    )
-      continue
-    if (
-      !summaryMatches(entry, {
-        mimeType: normalizedContentType(link.contentType),
-        bytes: link.byteSize,
-        sha256: link.sha256,
-      })
-    )
-      continue
+    if (!matchesLink(entry, link)) continue
     const ref = await assets.referenceFor(canvasId, link.assetId, workspaceId, ownerNamespace)
-    if (
-      !entry.unavailable &&
-      (!entry.referenceId || entry.referenceId === ref?.id) &&
-      ref?.state === 'active' &&
-      ref.versionLinkId === link.id &&
-      ref.platformVersionId === link.platformVersionId
-    )
-      matches.push(link)
+    if (entry.unavailable || (entry.referenceId && entry.referenceId !== ref?.id)) continue
+    if (activeReference(ref, link.id, link.platformVersionId)) matches.push(link)
   }
   delete entry.referenceId
   delete entry.versionLinkId
@@ -144,12 +145,7 @@ async function authorizedSource(input: ResolveInput, assetId: string, entries: C
   }
   if (!entries.every((e) => summaryMatches(e, summary))) return
   const source = await assets.referenceFor(sourceCanvasId, assetId, scope.workspaceId, scope.ownerNamespace)
-  if (
-    source?.state !== 'active' ||
-    source.versionLinkId !== link.id ||
-    source.platformVersionId !== versionId
-  )
-    return
+  if (!activeReference(source, link.id, versionId)) return
   return {
     assetId,
     versionId,
@@ -180,12 +176,7 @@ async function resolveAsset(
     return
   const target = await assets.referenceFor(targetCanvasId, assetId, scope.workspaceId, scope.ownerNamespace)
   if (target) {
-    if (
-      target.state !== 'active' ||
-      target.versionLinkId !== source.versionLinkId ||
-      target.platformVersionId !== versionId
-    )
-      return
+    if (!activeReference(target, source.versionLinkId, versionId)) return
     return { ...source, pending: false, decision: 'reuse', targetReferenceId: target.id }
   }
   const targetReferenceId = 'ref_' + randomUUID()
@@ -204,9 +195,7 @@ async function resolveAsset(
   )
   return { ...source, pending: false, decision: 'new', targetReferenceId, holderId }
 }
-export async function resolveSnapshotMedia(input: ResolveInput) {
-  const { snapshot } = input
-  const decisions = pendingEntries(snapshot.media)
+function groupByAsset(snapshot: ClipboardSnapshot) {
   const byAsset = new Map<string, ClipboardSnapshotMedia[]>()
   for (const entry of snapshot.media) {
     if (!entry.assetId || !entry.versionId || entry.unavailable) continue
@@ -215,7 +204,12 @@ export async function resolveSnapshotMedia(input: ResolveInput) {
     byAsset.set(entry.assetId, group)
   }
 
-  for (const [assetId, entries] of byAsset) {
+  return byAsset
+}
+export async function resolveSnapshotMedia(input: ResolveInput) {
+  const { snapshot } = input
+  const decisions = pendingEntries(snapshot.media)
+  for (const [assetId, entries] of groupByAsset(snapshot)) {
     try {
       const decision = await resolveAsset(input, assetId, entries)
       if (decision) for (const entry of entries) decisions.set(entry.key, decision)

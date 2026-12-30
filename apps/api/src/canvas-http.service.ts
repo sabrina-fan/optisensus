@@ -19,23 +19,7 @@ import {
   releaseDeletedCanvas,
   type CanvasResourceRelease,
 } from './canvas-resource-release.ts'
-import {
-  parseCaptureCanvasFrameBody,
-  parseCanvasDeriveBody,
-  parseCopyCanvasBody,
-  parseCopyCanvasClipboardBody,
-  parseCreateCanvasBody,
-  parseDeleteCanvasBody,
-  parseExportCanvasPackageBody,
-  parseImportCanvasArchiveBody,
-  parseImportCanvasPackageBody,
-  parseListCanvasesQuery,
-  parseMediaPreviewQuery,
-  parsePasteCanvasClipboardBody,
-  parseRenameCanvasBody,
-  parseSaveCanvasDocumentBody,
-  type CanvasParseResult,
-} from './canvas-http-policy.js'
+import * as policy from './canvas-http-policy.js'
 import { type CanvasHttpScope, type CanvasRoute, withCanvasScope } from './canvas-http-scope.js'
 import { parseExpectedVersion } from './canvas/scope.js'
 import { IdentityService } from './identity.service.js'
@@ -47,6 +31,9 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
 
 export type { CanvasHttpScope, CanvasRoute } from './canvas-http-scope.js'
 
+function auditScope({ userId, workspaceId, workbench }: CanvasHttpScope) {
+  return { userId, workspaceId, workbench }
+}
 function canvasScopeOf(scope: CanvasHttpScope) {
   const { workspaceId, workbench, ownerNamespace } = scope
   return { workspaceId, workbench, ownerNamespace }
@@ -68,7 +55,7 @@ export class CanvasService {
 
   async createCanvas(route: CanvasRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'create_canvas', true, async (scope) => {
-      const input = this.parse(parseCreateCanvasBody(body), scope, 'create_canvas')
+      const input = this.parse(policy.parseCreateCanvasBody(body), scope, 'create_canvas')
       const store = await this.database.store()
       const canvas = await store.create({
         scope: canvasScopeOf(scope),
@@ -82,7 +69,7 @@ export class CanvasService {
 
   async listCanvases(route: CanvasRoute, query: unknown): Promise<AccessResult> {
     return this.withScope(route, 'list_canvases', false, async (scope) => {
-      const input = this.parse(parseListCanvasesQuery(query), scope, 'list_canvases')
+      const input = this.parse(policy.parseListCanvasesQuery(query), scope, 'list_canvases')
       const store = await this.database.store()
       const canvases = await store.list({
         scope: canvasScopeOf(scope),
@@ -103,7 +90,7 @@ export class CanvasService {
 
   async renameCanvas(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'rename_canvas', true, async (scope) => {
-      const input = this.parse(parseRenameCanvasBody(body), scope, 'rename_canvas')
+      const input = this.parse(policy.parseRenameCanvasBody(body), scope, 'rename_canvas')
       const store = await this.database.store()
       const canvas = await store.rename({
         scope: canvasScopeOf(scope),
@@ -118,7 +105,7 @@ export class CanvasService {
 
   async saveCanvasDocument(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'save_canvas_document', true, async (scope) => {
-      const input = this.parse(parseSaveCanvasDocumentBody(body), scope, 'save_canvas_document')
+      const input = this.parse(policy.parseSaveCanvasDocumentBody(body), scope, 'save_canvas_document')
       const store = await this.database.store()
       const canvas = await saveCanvasDocumentWithPersonalAssets({
         scope: { ...canvasScopeOf(scope), userId: scope.userId },
@@ -140,7 +127,7 @@ export class CanvasService {
   async deriveCanvasMedia(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
     const action = 'derive_canvas_media'
     return this.mediaWrite(route, action, async (scope) => {
-      const input = this.parse(parseCanvasDeriveBody(body), scope, action)
+      const input = this.parse(policy.parseCanvasDeriveBody(body), scope, action)
       const result = await deriveCanvasMedia({
         ...(await this.mediaContext(scope, canvasId, route, action)),
         body: input,
@@ -160,7 +147,7 @@ export class CanvasService {
   async captureCanvasFrame(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
     const action = 'capture_canvas_frame'
     return this.mediaWrite(route, action, async (scope) => {
-      const input = this.parse(parseCaptureCanvasFrameBody(body), scope, action)
+      const input = this.parse(policy.parseCaptureCanvasFrameBody(body), scope, action)
       return runCanvasFrameCapture({
         ...(await this.mediaContext(scope, canvasId, route, action)),
         body: input,
@@ -201,7 +188,7 @@ export class CanvasService {
 
   async copyCanvas(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'copy_canvas', true, async (scope) => {
-      const input = this.parse(parseCopyCanvasBody(body), scope, 'copy_canvas')
+      const input = this.parse(policy.parseCopyCanvasBody(body), scope, 'copy_canvas')
       const store = await this.database.store()
       const canvas = await store.copy({
         scope: canvasScopeOf(scope),
@@ -218,7 +205,7 @@ export class CanvasService {
     const action = 'copy_canvas_clipboard'
     return this.withScope(route, action, false, async (scope) => {
       try {
-        const input = this.parse(parseCopyCanvasClipboardBody(body), scope, action)
+        const input = this.parse(policy.parseCopyCanvasClipboardBody(body), scope, action)
         const clipboard = await copyCanvasClipboard({
           ...input,
           scope,
@@ -237,7 +224,7 @@ export class CanvasService {
   async pasteCanvasClipboard(route: CanvasRoute, body: unknown): Promise<AccessResult> {
     const action = 'paste_canvas_clipboard'
     return this.mediaWrite(route, action, async (scope) => {
-      const input = this.parse(parsePasteCanvasClipboardBody(body), scope, action)
+      const input = this.parse(policy.parsePasteCanvasClipboardBody(body), scope, action)
       const context = await this.mediaContext(scope, input.targetCanvasId, route, action)
       const result = await pasteCanvasClipboard({
         ...context,
@@ -251,7 +238,7 @@ export class CanvasService {
 
   async deleteCanvas(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'delete_canvas', true, async (scope) => {
-      const input = this.parse(parseDeleteCanvasBody(body), scope, 'delete_canvas')
+      const input = this.parse(policy.parseDeleteCanvasBody(body), scope, 'delete_canvas')
       const store = await this.database.store()
       const { workspaceId, ownerNamespace, workbench, userId } = scope
       const key = { canvasId, workspaceId, ownerNamespace, workbench }
@@ -278,7 +265,7 @@ export class CanvasService {
 
   async importCanvasPackage(route: CanvasRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'import_canvas_package', true, async (scope) => {
-      const input = this.parse(parseImportCanvasPackageBody(body), scope, 'import_canvas_package')
+      const input = this.parse(policy.parseImportCanvasPackageBody(body), scope, 'import_canvas_package')
       const store = await this.database.store()
       const canvases = await store.importPackage({
         scope: canvasScopeOf(scope),
@@ -294,7 +281,7 @@ export class CanvasService {
 
   async exportCanvasPackage(route: CanvasRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'export_canvas_package', false, async (scope) => {
-      const input = this.parse(parseExportCanvasPackageBody(body), scope, 'export_canvas_package')
+      const input = this.parse(policy.parseExportCanvasPackageBody(body), scope, 'export_canvas_package')
       const store = await this.database.store()
       const canvasPackage = await store.exportPackage({
         scope: canvasScopeOf(scope),
@@ -307,7 +294,7 @@ export class CanvasService {
 
   async importCanvasArchive(route: CanvasRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'import_canvas_archive', true, async (scope) => {
-      const input = this.parse(parseImportCanvasArchiveBody(body), scope, 'import_canvas_archive')
+      const input = this.parse(policy.parseImportCanvasArchiveBody(body), scope, 'import_canvas_archive')
       const parsed = parseImportArchive(input.archive, {
         workbench: 'ic',
         fileName: input.fileName,
@@ -344,7 +331,7 @@ export class CanvasService {
     range: string | undefined,
   ): Promise<AccessResult> {
     return this.withScope(route, 'preview_canvas_media', false, async (scope) => {
-      const input = this.parse(parseMediaPreviewQuery(query), scope, 'preview_canvas_media')
+      const input = this.parse(policy.parseMediaPreviewQuery(query), scope, 'preview_canvas_media')
       const store = await this.database.store()
       return previewCanvasMedia({
         open: () => store.open({ scope: canvasScopeOf(scope), projectId: canvasId }),
@@ -417,40 +404,21 @@ export class CanvasService {
     )
   }
 
-  private parse<T>(parsed: CanvasParseResult<T>, scope: CanvasHttpScope, action: string): T {
+  private parse<T>(parsed: policy.CanvasParseResult<T>, scope: CanvasHttpScope, action: string): T {
     if (parsed.ok) return parsed.value
     return this.guard.deny(
       action,
       parsed.tampered ? 'identity_tampering' : 'invalid_canvas_input',
-      {
-        userId: scope.userId,
-        workspaceId: scope.workspaceId,
-        workbench: scope.workbench,
-      },
+      auditScope(scope),
       { code: 'INVALID_CANVAS_INPUT', message: '请求参数不合法', status: 400 },
     )
   }
 
   private audit(scope: CanvasHttpScope, action: string, canvasId: string, version: number): void {
-    this.guard.log('canvas.audit', {
-      outcome: 'ok',
-      action,
-      userId: scope.userId,
-      workspaceId: scope.workspaceId,
-      workbench: scope.workbench,
-      canvasId,
-      version,
-    })
+    this.guard.log('canvas.audit', { outcome: 'ok', action, ...auditScope(scope), canvasId, version })
   }
 
   private auditRejected(scope: CanvasHttpScope, action: string, code: string): void {
-    this.guard.log('canvas.audit', {
-      outcome: 'rejected',
-      action,
-      userId: scope.userId,
-      workspaceId: scope.workspaceId,
-      workbench: scope.workbench,
-      code,
-    })
+    this.guard.log('canvas.audit', { outcome: 'rejected', action, ...auditScope(scope), code })
   }
 }

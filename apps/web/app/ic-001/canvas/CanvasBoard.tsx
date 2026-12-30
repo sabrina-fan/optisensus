@@ -252,13 +252,14 @@ function useInspectorFocus(id: string, surface: Board['surface']) {
     previous.current = id
   }, [id, surface])
 }
-export function CanvasBoard({
-  canvas,
-  state,
-  changed,
-  cyHref,
-  layers,
-}: Props & { layers: HTMLDivElement | null; changed: (v: boolean) => void }) {
+function boardMessage(state: CanvasWorkspaceController, message: string) {
+  const status = state.collection.actionState
+  if (status.state === 'error') return status.message
+  return message || (status.state === 'success' ? status.message : '')
+}
+type BoardProps = Props & { layers: HTMLDivElement | null; changed: (v: boolean) => void }
+export function CanvasBoard(props: BoardProps) {
+  const { canvas, state, changed, cyHref, layers } = props
   const board = useBoardSpace()
   const b = useBoard(canvas.document, !state.canWrite || state.busy !== null)
   const [id, edit] = useState('')
@@ -268,7 +269,6 @@ export function CanvasBoard({
   const imageScope = useMemo(() => ({ canvas, state, editing: !!node }), [canvas, state, node])
   const dirty = state.canWrite && (b.dirty || draftChanged)
   useUnsavedChanges(dirty, changed)
-  const status = state.collection.actionState
   return (
     <section
       ref={board}
@@ -304,10 +304,7 @@ export function CanvasBoard({
         {b.pending && !b.locked && <ConnectionMenu b={b} anchor={b.pending.anchor} />}
       </WorkspaceLayout>
       <footer role="status" data-testid="board-status">
-        {boardStatus(state.canWrite, dirty)} · v{canvas.version}　
-        {status.state === 'error'
-          ? status.message
-          : b.message || (status.state === 'success' ? status.message : '')}
+        {boardStatus(state.canWrite, dirty)} · v{canvas.version}　{boardMessage(state, b.message)}
       </footer>
     </section>
   )

@@ -30,23 +30,33 @@ function remapMentions(value: string, ids: ReadonlyMap<string, string>): string 
   })
 }
 
+function remapText(value: string, ids: ReadonlyMap<string, string>, key: string, inDirector: boolean) {
+  if (!inDirector && (key === 'groupId' || /nodeIds?$/iu.test(key))) return ids.get(value) ?? deleted
+  if (inDirector && key === 'sourceRef') {
+    const prefix = 'project-model:'
+    if (value.startsWith(prefix)) {
+      const mapped = ids.get(value.slice(prefix.length))
+      return mapped ? prefix + mapped : deleted
+    }
+  }
+  return remapMentions(value, ids)
+}
+function remapFields(record: Record<string, unknown>, ids: ReadonlyMap<string, string>, inDirector: boolean) {
+  const result: Record<string, unknown> = {}
+  for (const [childKey, child] of Object.entries(record)) {
+    const clean = remapMetadata(child, ids, childKey, inDirector)
+    if (clean !== deleted) result[childKey] = clean
+  }
+  return result
+}
+
 function remapMetadata(
   value: unknown,
   ids: ReadonlyMap<string, string>,
   key = '',
   inDirector = false,
 ): unknown {
-  if (typeof value === 'string') {
-    if (!inDirector && (key === 'groupId' || /nodeIds?$/iu.test(key))) return ids.get(value) ?? deleted
-    if (inDirector && key === 'sourceRef') {
-      const prefix = 'project-model:'
-      if (value.startsWith(prefix)) {
-        const mapped = ids.get(value.slice(prefix.length))
-        return mapped ? prefix + mapped : deleted
-      }
-    }
-    return remapMentions(value, ids)
-  }
+  if (typeof value === 'string') return remapText(value, ids, key, inDirector)
   if (Array.isArray(value)) {
     return value.map((item) => remapMetadata(item, ids, key, inDirector)).filter((item) => item !== deleted)
   }
@@ -58,23 +68,48 @@ function remapMetadata(
     if (!mapped) return deleted
     record = { ...record, sourceNodeId: mapped }
   }
+  return remapFields(record, ids, nextDirector)
+}
+
+const pendingFields = new Set([
+  'storageKey',
+  'sourceStorageKey',
+  'originalStorageKey',
+  'assetReference',
+  'sourceAssetReference',
+  'dataUrl',
+  'sha256',
+  'bytes',
+  'assetState',
+])
+function replaceBindingFields(
+  record: Record<string, unknown>,
+  resolved: ReadonlyMap<string, ResolvedClipboardMedia>,
+  pending: boolean,
+) {
   const result: Record<string, unknown> = {}
-  for (const [childKey, child] of Object.entries(record)) {
-    const clean = remapMetadata(child, ids, childKey, nextDirector)
-    if (clean !== deleted) result[childKey] = clean
+  for (const [key, child] of Object.entries(record)) {
+    if (pending && pendingFields.has(key)) continue
+    const clean = replaceBindings(child, resolved, pending)
+    if (clean !== deleted) result[key] = clean
   }
   return result
 }
 
+function replaceStorageKey(
+  value: string,
+  resolved: ReadonlyMap<string, ResolvedClipboardMedia>,
+  pending: boolean,
+) {
+  if (!value.startsWith(MEDIA_PREFIX)) return value
+  return pending ? deleted : (resolved.get(value)?.storageKey ?? deleted)
+}
 function replaceBindings(
   value: unknown,
   resolved: ReadonlyMap<string, ResolvedClipboardMedia>,
   pending: boolean,
 ): unknown {
-  if (typeof value === 'string') {
-    if (!value.startsWith(MEDIA_PREFIX)) return value
-    return pending ? deleted : (resolved.get(value)?.storageKey ?? deleted)
-  }
+  if (typeof value === 'string') return replaceStorageKey(value, resolved, pending)
   if (Array.isArray(value)) {
     return value.map((item) => replaceBindings(item, resolved, pending)).filter((item) => item !== deleted)
   }
@@ -84,56 +119,42 @@ function replaceBindings(
     const entry = resolved.get(String(value[REF_KEY]))
     return entry?.reference ? { ...entry.reference } : deleted
   }
-  const result: Record<string, unknown> = {}
-  for (const [key, child] of Object.entries(value)) {
-    if (
-      pending &&
-      [
-        'storageKey',
-        'sourceStorageKey',
-        'originalStorageKey',
-        'assetReference',
-        'sourceAssetReference',
-        'dataUrl',
-        'sha256',
-        'bytes',
-      ].includes(key)
-    )
-      continue
-    if (key === 'assetState' && pending) continue
-    const clean = replaceBindings(child, resolved, pending)
-    if (clean !== deleted) result[key] = clean
-  }
-  return result
+  return replaceBindingFields(value, resolved, pending)
 }
-
-function extensionFor(mimeType: string): string {
+const extensions = new Map([
+  ['image/png', 'png'],
+  ['image/jpeg', 'jpg'],
+  ['image/webp', 'webp'],
+  ['image/gif', 'gif'],
+  ['video/mp4', 'mp4'],
+  ['video/webm', 'webm'],
+  ['audio/mpeg', 'mp3'],
+  ['audio/wav', 'wav'],
+  ['audio/webm', 'webm'],
+])
+function extensionFor(mimeType: string) {
   const normalized = mimeType.split(';')[0]?.trim().toLowerCase() ?? ''
-  if (normalized === 'image/png') return 'png'
-  if (normalized === 'image/jpeg') return 'jpg'
-  if (normalized === 'image/webp') return 'webp'
-  if (normalized === 'image/gif') return 'gif'
-  if (normalized === 'video/mp4') return 'mp4'
-  if (normalized === 'video/webm') return 'webm'
-  if (normalized === 'audio/mpeg') return 'mp3'
-  if (normalized === 'audio/wav') return 'wav'
-  if (normalized === 'audio/webm') return 'webm'
-  return 'bin'
+  return extensions.get(normalized) ?? 'bin'
 }
-
+function needsReselection(
+  node: ClipboardSnapshot['nodes'][number],
+  resolved: ReadonlyMap<string, ResolvedClipboardMedia>,
+) {
+  return (
+    node.clipboard.unverifiable ||
+    node.clipboard.mediaKeys.some((key) => {
+      const entry = resolved.get(key)
+      return !entry || entry.pending
+    })
+  )
+}
 function bindMetadata(
   node: ClipboardSnapshot['nodes'][number],
   ids: ReadonlyMap<string, string>,
   resolved: ReadonlyMap<string, ResolvedClipboardMedia>,
   mediaByStorageKey: Map<string, NonNullable<ResolvedClipboardMedia['media']>>,
 ) {
-  const pending =
-    node.clipboard.unverifiable ||
-    node.clipboard.mediaKeys.some((key) => {
-      const entry = resolved.get(key)
-      return !entry || entry.pending
-    })
-
+  const pending = needsReselection(node, resolved)
   let metadata = replaceBindings(node.metadata, resolved, pending) as Record<string, unknown>
   metadata = remapMetadata(metadata, ids) as Record<string, unknown>
   metadata = { ...metadata, status: 'idle' }
@@ -142,8 +163,7 @@ function bindMetadata(
   } else {
     for (const key of node.clipboard.mediaKeys) {
       const entry = resolved.get(key)
-      if (!entry) continue
-      if (entry.media) mediaByStorageKey.set(entry.storageKey, entry.media)
+      if (entry?.media) mediaByStorageKey.set(entry.storageKey, entry.media)
     }
     if (typeof node.metadata.storageKey === 'string') {
       const binding = resolved.get(node.metadata.storageKey)

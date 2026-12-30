@@ -31,6 +31,13 @@ export async function copySelection(workspace: string, source: CanvasProject, se
     throw Error('复制令牌无效')
   return clip.token
 }
+function validSelection(ids: unknown, canvas: CanvasProject): ids is string[] {
+  if (!Array.isArray(ids) || !ids.length) return false
+  return (
+    ids.every((id: unknown) => typeof id === 'string' && canvas.document.nodes.some((n) => n.id === id)) &&
+    new Set(ids).size === ids.length
+  )
+}
 export async function pasteSelection(
   workspace: string,
   target: CanvasProject,
@@ -51,12 +58,7 @@ export async function pasteSelection(
     !canvas ||
     canvas.id !== target.id ||
     canvas.version !== target.version + 1 ||
-    !Array.isArray(ids) ||
-    !ids.length ||
-    !ids.every(
-      (id: unknown): id is string => typeof id === 'string' && canvas.document.nodes.some((n) => n.id === id),
-    ) ||
-    new Set(ids).size !== ids.length
+    !validSelection(ids, canvas)
   )
     throw Error('无法确认粘贴结果，请刷新画布')
   return {
