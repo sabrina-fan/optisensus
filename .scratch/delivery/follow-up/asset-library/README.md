@@ -41,7 +41,7 @@
 | C、D、N | [范围决定](../../asset-library-decision.md) | 音乐失效入口、Linux.do 登录和桌面运维无实现票。 |
 | I、J | [SH-004](../../issues/SH-004.md)、[SH-AI-MODE](../../issues/SH-AI-MODE.md)、[IC-010](../../issues/IC-010.md) | 分别复用管理配置、用户选授权模型和服务端工具能力。禁止传递密钥，截图及视频帧需核对用途授权。 |
 | L | [SH-007](../../issues/SH-007.md)、[JM-014](../../issues/JM-014.md) | 核对远端归档、按版本预览和自主下载，不做静默写盘。 |
-| M 现有渠道 | [即梦适配规划](../../../jimeng-adapter/spec.md) | 既有受管渠道继续按原范围交付。执行票 21 仅核验用户自有电脑未来接入契约。 |
+| M 现有渠道 | [JM-EXEC-CAPABILITY 的复用边界](../../issues/JM-EXEC-CAPABILITY.md) | 既有受管渠道继续按原范围交付。执行票 21 仅核验用户自有电脑未来接入契约。 |
 | H、K 排除项 | [范围决定](../../asset-library-decision.md) | 不做关页目录监控、整目录后台同步、三方平台自动采集或定时调研。不加团队库或发布审核。 |
 
 ## 并行与集成

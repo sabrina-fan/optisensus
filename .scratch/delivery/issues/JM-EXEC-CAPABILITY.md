@@ -12,7 +12,7 @@
 
 **产品追溯**　M · [产品决定与原版验收](../asset-library-decision.md) · [分票索引 21](../follow-up/asset-library/README.md)
 
-**复用核对**　核对 jimeng-adapter 中已有的受管 jimeng-hub、模型 API 和 MP-005 契约。受管节点与用户自有电脑分别识别。
+**复用核对**　按[即梦适配规划](../../jimeng-adapter/spec.md)核对已有的受管 jimeng-hub、模型 API 和 MP-005 契约。受管节点与用户自有电脑分别识别。
 
 **改动边界**　先证明现有能力能否表达目标。仅补缺失的契约与测试，不实现本机客户端、登录、安装、真实任务或不可用按钮。
 
