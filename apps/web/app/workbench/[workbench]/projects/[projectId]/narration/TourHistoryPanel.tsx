@@ -2,6 +2,7 @@
 
 import { SOURCE_LABELS, segmentNumbers } from '../../../../../../lib/narration-tour-form.ts'
 import type { JmTourDetail } from '../../../../../../lib/narration-tour-types.ts'
+import ui from './tour-layout.module.css'
 import styles from './narration.module.css'
 
 function sourceLabel(source: string): string {
@@ -10,7 +11,7 @@ function sourceLabel(source: string): string {
 
 function VersionItem({ version }: { version: JmTourDetail['route_versions'][number] }) {
   return (
-    <li className={styles.taskItem} data-testid={`tour-route-version-${version.route_version}`}>
+    <li className={ui.record} data-testid={`tour-route-version-${version.route_version}`}>
       <div className={styles.taskItemHead}>
         <strong>路线 v{version.route_version}</strong>
         <span className={styles.badge}>{sourceLabel(version.source)}</span>
@@ -29,7 +30,7 @@ function OperationItem({ operation }: { operation: JmTourDetail['operations'][nu
   const pacing = operation.summary.pacing as Record<string, unknown> | undefined
   const warning = typeof pacing?.warning === 'string' ? pacing.warning : ''
   return (
-    <li className={styles.taskItem} data-testid={`tour-operation-${operation.sequence}`}>
+    <li className={ui.record} data-testid={`tour-operation-${operation.sequence}`}>
       <div className={styles.taskItemHead}>
         <strong>
           #{operation.sequence} {sourceLabel(operation.kind)}
@@ -52,23 +53,23 @@ function OperationItem({ operation }: { operation: JmTourDetail['operations'][nu
 
 export function TourHistoryPanel({ detail }: { detail: JmTourDetail }) {
   return (
-    <div className={styles.sectionBlock} data-testid="tour-history-panel">
-      <div className={styles.subHead}>
-        <h3>路线版本与操作历史</h3>
+    <details className={ui.summary} data-testid="tour-history-panel">
+      <summary>
+        路线版本与操作历史 ·
         <span className={styles.metaText} data-testid="tour-history-route-version">
           当前路线 v{detail.route_version} · {detail.operations.length} 条操作
         </span>
-      </div>
-      <ul className={styles.taskList} data-testid="tour-route-versions">
+      </summary>
+      <ul className={ui.records} data-testid="tour-route-versions">
         {detail.route_versions.map((version) => (
           <VersionItem key={version.id} version={version} />
         ))}
       </ul>
-      <ul className={styles.taskList} data-testid="tour-operations">
+      <ul className={ui.records} data-testid="tour-operations">
         {detail.operations.map((operation) => (
           <OperationItem key={operation.id} operation={operation} />
         ))}
       </ul>
-    </div>
+    </details>
   )
 }

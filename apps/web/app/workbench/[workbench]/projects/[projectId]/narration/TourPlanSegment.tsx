@@ -1,5 +1,6 @@
 'use client'
 
+import { useToolOpen } from './StudioTool.tsx'
 import { fixedCamera } from './tour-camera.ts'
 import {
   CAMERA_OPTIONS,
@@ -32,6 +33,7 @@ type SegmentPlanProps = {
   summary: TourSegmentSummary | undefined
   catalog: TourCatalog | null
   settings: TourSettings | null
+  outfitConflict: boolean
   frozen: boolean
   disabled: boolean
   onFieldChange: (index: number, field: TourPlanField, value: string) => void
@@ -64,10 +66,16 @@ function PlanInput({ label, testId, value, disabled, maxLength, multiline, onCha
   )
 }
 
-function SegmentHeader({ index, frozen }: { index: number; frozen: boolean }) {
+function SegmentHeader({ index, frozen, row, catalog }: SegmentPlanProps) {
+  const destination =
+    row.movement === 'walk' && row.end_area
+      ? optionLabel(tourEndAreaOptions(catalog, row.theme, row.area), row.end_area)
+      : ''
   return (
     <div className={styles.segmentHead}>
-      <strong>第 {index + 1} 段</strong>
+      <strong data-testid={`tour-plan-area-hint-${index}`}>
+        第 {index + 1} 段{destination && ' · 步行至' + destination}
+      </strong>
       <span className={frozen ? styles.okBadge : styles.badge} data-testid={`tour-segment-status-${index}`}>
         {frozen ? '已生成 · 冻结' : '待生成'}
       </span>
@@ -85,35 +93,33 @@ function SegmentSummary({ index, summary }: { index: number; summary: TourSegmen
   }
   const shots = summary.shots.map((shot) => shot.description).join(' ')
   return (
-    <div className={styles.formGrid}>
+    <details className={ui.summary}>
+      <summary>
+        已存<span data-testid={`tour-segment-route-${index}`}>路线：{summary.route}</span> · 分镜与声音
+      </summary>
       <p className={styles.selectedLine} data-testid={`tour-segment-area-${index}`}>
         区域：{summary.area_title}（{summary.area}）
       </p>
-      <p className={styles.selectedLine} data-testid={`tour-segment-route-${index}`}>
-        路线：{summary.route}
+
+      <p className={styles.metaText} data-testid={`tour-segment-movement-${index}`}>
+        动线：{MOVEMENT_LABEL_MAP[summary.movement] ?? summary.movement} · 连贯方式：
+        {CUT_POLICY_LABEL_MAP[summary.cut_policy] ?? summary.cut_policy}
+        {summary.cut_reason ? `（${summary.cut_reason}）` : ''}
+        {summary.shot_end_area ? ` · 第二镜：${summary.shot_end_area}` : ''}
       </p>
-      <details className={ui.summary}>
-        <summary>动线、分镜与声音</summary>
-        <p className={styles.metaText} data-testid={`tour-segment-movement-${index}`}>
-          动线：{MOVEMENT_LABEL_MAP[summary.movement] ?? summary.movement} · 连贯方式：
-          {CUT_POLICY_LABEL_MAP[summary.cut_policy] ?? summary.cut_policy}
-          {summary.cut_reason ? `（${summary.cut_reason}）` : ''}
-          {summary.shot_end_area ? ` · 第二镜：${summary.shot_end_area}` : ''}
-        </p>
-        <p className={styles.metaText} data-testid={`tour-segment-action-${index}`}>
-          动作：{summary.action}
-        </p>
-        <p className={styles.metaText} data-testid={`tour-segment-sound-${index}`}>
-          声音：{summary.sound}
-        </p>
-        <p className={styles.metaText} data-testid={`tour-segment-shots-${index}`}>
-          分镜 {summary.shots.length} 镜：{shots}
-        </p>
-        <p className={styles.metaText} data-testid={`tour-segment-text-${index}`}>
-          台词：{summary.text}
-        </p>
-      </details>
-    </div>
+      <p className={styles.metaText} data-testid={`tour-segment-action-${index}`}>
+        动作：{summary.action}
+      </p>
+      <p className={styles.metaText} data-testid={`tour-segment-sound-${index}`}>
+        声音：{summary.sound}
+      </p>
+      <p className={styles.metaText} data-testid={`tour-segment-shots-${index}`}>
+        分镜 {summary.shots.length} 镜：{shots}
+      </p>
+      <p className={styles.metaText} data-testid={`tour-segment-text-${index}`}>
+        台词：{summary.text}
+      </p>
+    </details>
   )
 }
 
@@ -143,12 +149,18 @@ function CutFields({ index, row, catalog, disabled, onFieldChange }: CutPlanProp
   )
 }
 
-function RouteEditFields({ index, row, catalog, disabled, onFieldChange }: SegmentPlanProps) {
-  const theme = row.theme
-  const areaOptions = ensureOption(tourAreaOptions(catalog, theme), row.area)
-  const endOptions = ensureOption(tourEndAreaOptions(catalog, theme, row.area), row.end_area)
+function SceneFields(props: SegmentPlanProps) {
+  const { index, row, catalog, disabled, onFieldChange } = props
+  const areaOptions = ensureOption(tourAreaOptions(catalog, row.theme), row.area)
+  function changeArea(value: string) {
+    // 切换区域会重置路线字段和服装。服装及其手写说明由用户决定是否更换。
+    onFieldChange(index, 'area', value)
+    if (row.outfit_mode !== 'base') onFieldChange(index, 'outfit_mode', row.outfit_mode)
+    if (row.outfit_custom) onFieldChange(index, 'outfit_custom', row.outfit_custom)
+  }
+  const fixed = fixedCamera(row.area)
   return (
-    <div className={styles.formGrid}>
+    <>
       <div className={ui.pair}>
         <TourSelect
           label="本段区域"
@@ -156,8 +168,25 @@ function RouteEditFields({ index, row, catalog, disabled, onFieldChange }: Segme
           value={row.area}
           options={areaOptions}
           disabled={disabled}
-          onChange={(value) => onFieldChange(index, 'area', value)}
+          onChange={changeArea}
         />
+        <SegmentCamera {...props} />
+      </div>
+      {fixed && (
+        <span className={styles.metaText}>
+          {fixed === 'follow' ? '泳池边仅支持跟随他拍。' : '泳池内仅支持手持自拍。'}
+        </span>
+      )}
+    </>
+  )
+}
+
+function RouteEditFields({ index, row, catalog, disabled, onFieldChange }: SegmentPlanProps) {
+  const theme = row.theme
+  const endOptions = ensureOption(tourEndAreaOptions(catalog, theme, row.area), row.end_area)
+  return (
+    <div className={styles.formGrid}>
+      <div className={ui.pair}>
         <TourSelect
           label="段落动线"
           testId={`tour-plan-movement-${index}`}
@@ -166,15 +195,13 @@ function RouteEditFields({ index, row, catalog, disabled, onFieldChange }: Segme
           disabled={disabled}
           onChange={(value) => onFieldChange(index, 'movement', value)}
         />
-      </div>
-      <div className={ui.pair}>
         {row.movement === 'walk' && (
           <TourSelect
             label="步行终点区域"
             testId={`tour-plan-end-area-${index}`}
             value={row.end_area}
             options={endOptions}
-            disabled={disabled || row.movement !== 'walk'}
+            disabled={disabled}
             onChange={(value) => onFieldChange(index, 'end_area', value)}
           />
         )}
@@ -213,10 +240,19 @@ function SegmentCamera({ index, row, disabled, onFieldChange }: SegmentPlanProps
     />
   )
 }
+function outfitChoices(catalog: TourCatalog | null, row: TourPlanRow) {
+  const outfitOptions = tourOutfitOptions(catalog, row.theme, row.area)
+  if (!outfitOptions.some((item) => item.value === row.outfit_mode)) {
+    outfitOptions.push({
+      value: row.outfit_mode,
+      label: catalog?.outfits[row.outfit_mode] ?? row.outfit_mode,
+    })
+  }
+  return outfitOptions
+}
+
 function LookEditFields(props: SegmentPlanProps) {
   const { index, row, catalog, disabled, onFieldChange } = props
-  const theme = row.theme
-  const outfitOptions = ensureOption(tourOutfitOptions(catalog, theme, row.area), row.outfit_mode)
   return (
     <div className={styles.formGrid}>
       <div className={ui.pair}>
@@ -224,13 +260,12 @@ function LookEditFields(props: SegmentPlanProps) {
           label="本段服装"
           testId={`tour-plan-outfit-${index}`}
           value={row.outfit_mode}
-          options={outfitOptions}
+          options={outfitChoices(catalog, row)}
+          invalid={props.outfitConflict}
           disabled={disabled}
           onChange={(value) => onFieldChange(index, 'outfit_mode', value)}
         />
-        <SegmentCamera {...props} />
-      </div>
-      <div className={ui.pair}>
+
         <TourSelect
           label="收尾姿态"
           testId={`tour-plan-ending-pose-${index}`}
@@ -239,16 +274,21 @@ function LookEditFields(props: SegmentPlanProps) {
           disabled={disabled}
           onChange={(value) => onFieldChange(index, 'ending_pose', value)}
         />
-        <PlanInput
-          multiline
-          label="本段补充要求"
-          testId={`tour-plan-notes-${index}`}
-          value={row.notes}
-          maxLength={1000}
-          disabled={disabled}
-          onChange={(value) => onFieldChange(index, 'notes', value)}
-        />
       </div>
+      {props.outfitConflict && (
+        <p className={styles.noticeError} role="alert" id={`tour-plan-outfit-${index}-error`}>
+          当前服装不适用于此区域，请重新选择本段服装。
+        </p>
+      )}
+      <PlanInput
+        multiline
+        label="本段补充要求"
+        testId={`tour-plan-notes-${index}`}
+        value={row.notes}
+        maxLength={1000}
+        disabled={disabled}
+        onChange={(value) => onFieldChange(index, 'notes', value)}
+      />
       {row.outfit_mode === 'custom' ? (
         <PlanInput
           multiline
@@ -260,12 +300,6 @@ function LookEditFields(props: SegmentPlanProps) {
           onChange={(value) => onFieldChange(index, 'outfit_custom', value)}
         />
       ) : null}
-      <p className={styles.metaText} data-testid={`tour-plan-area-hint-${index}`}>
-        当前区域：{optionLabel(tourAreaOptions(catalog, theme), row.area)}
-        {row.movement === 'walk' && row.end_area
-          ? ` → ${optionLabel(tourEndAreaOptions(catalog, theme, row.area), row.end_area)}`
-          : ''}
-      </p>
     </div>
   )
 }
@@ -273,7 +307,8 @@ function LookEditFields(props: SegmentPlanProps) {
 export function TourPlanSegment(props: SegmentPlanProps) {
   const { index, row, summary, settings, frozen } = props
   const theme = row.theme || settings?.theme || 'factory'
-  const areaTitle = summary?.area_title || optionLabel(tourAreaOptions(props.catalog, theme), row.area)
+  const drawer = useToolOpen('tour')
+  const areaTitle = optionLabel(tourAreaOptions(props.catalog, theme), row.area)
   return (
     <li
       className={ui.segment}
@@ -285,10 +320,14 @@ export function TourPlanSegment(props: SegmentPlanProps) {
       data-route={summary?.route ?? ''}
       data-area-title={areaTitle}
     >
-      <SegmentHeader index={index} frozen={frozen} />
-      <SegmentSummary index={index} summary={summary} />
-      <RouteEditFields {...props} />
+      <SegmentHeader {...props} />
+      <SceneFields {...props} />
       <LookEditFields {...props} />
+      <details className={ui.summary} open={!drawer}>
+        <summary>段落动线与连贯方式</summary>
+        <RouteEditFields {...props} />
+      </details>
+      <SegmentSummary index={index} summary={summary} />
     </li>
   )
 }
