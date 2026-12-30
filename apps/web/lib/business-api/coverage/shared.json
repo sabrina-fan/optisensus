@@ -1203,6 +1203,26 @@
   },
   {
     "features": ["SH-002"],
+    "operation": "列出本人素材目录",
+    "entry": "apps/web/app/asset-catalog/Catalog.tsx",
+    "client": "shared.assetCatalog.list",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog",
+    "test": "apps/web/test/asset-catalog.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
+    "operation": "查看本人素材版本",
+    "entry": "apps/web/app/asset-catalog/Catalog.tsx",
+    "client": "shared.assetCatalog.detail",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}",
+    "test": "apps/web/test/asset-catalog.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
     "operation": "读取本人素材与引用",
     "entry": "apps/web/lib/personal-assets-state.ts",
     "client": "shared.personalAssets.listPersonalAssets",

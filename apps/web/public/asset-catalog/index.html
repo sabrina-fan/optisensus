@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>个人库 · Optisensus</title>
+    <link rel="stylesheet" href="./catalog.css" />
+  </head>
+  <body>
+    <main class="catalog">
+      <header>Optisensus　/　素材中心</header>
+      <h1>个人库</h1>
+      <div role="status">请从已登录的工作台打开此页。</div>
+      <section>
+        <nav aria-label="素材"></nav>
+        <article aria-live="polite"></article>
+      </section>
+    </main>
+    <script id="context" type="application/json">
+      null
+    </script>
+    <script type="module">
+      import { bindBusinessHost } from './host.js'
+      import { assetCatalog } from './shared.js'
+      const context = document.querySelector('#context')
+      const scope = JSON.parse(context.textContent)
+      context.remove()
+      const list = document.querySelector('nav')
+      const panel = document.querySelector('article')
+      const status = document.querySelector('[role=status]')
+      function element(tag, text) {
+        const node = document.createElement(tag)
+        node.textContent = text
+        return node
+      }
+      function clear() {
+        for (const node of [list, panel, status]) node.replaceChildren()
+      }
+      function mount() {
+        const host = bindBusinessHost({
+          ...scope,
+          clear,
+          onLoss: () => {
+            status.textContent = '访问已变化，请重新打开工作台。'
+          },
+        })
+        const { workspace, workbench } = scope.detail
+        function failure(target, message, retry) {
+          const button = element('button', '重试')
+          button.onclick = retry
+          target.replaceChildren(message, button)
+        }
+        function open(item, button) {
+          panel.textContent = '正在读取详情…'
+          for (const row of list.children) row.setAttribute('aria-pressed', String(row === button))
+          host.run(
+            (signal) => assetCatalog.detail(workspace.id, workbench, item.id, signal),
+            (result) => {
+              if (!result.ok) return failure(panel, result.message, () => open(item, button))
+              const detail = result.data
+              panel.replaceChildren(
+                element('small', '无限画布 · 仅自己可见'),
+                element('h2', detail.title),
+                element('p', detail.content ?? '文件版本 ' + detail.version),
+              )
+            },
+            panel,
+          )
+        }
+        function load() {
+          clear()
+          status.textContent = '正在读取个人库…'
+          host.run(
+            (signal) => assetCatalog.list(workspace.id, workbench, signal),
+            (result) => {
+              if (!result.ok) return failure(status, result.message, load)
+              const { entries, preflight } = result.data
+              status.textContent =
+                entries.length +
+                ' 项 · 仅自己可见' +
+                (preflight.unresolved ? ' · ' + preflight.unresolved + ' 项归属待核实' : '')
+              for (const item of entries) {
+                const button = element('button', item.title)
+                button.setAttribute('aria-label', item.title)
+                button.append(element('small', assetCatalog.describeEntry(item)))
+                button.onclick = () => open(item, button)
+                list.append(button)
+              }
+              panel.textContent = entries.length
+                ? '选择左侧素材查看详情'
+                : '个人库暂无素材，请先在工作台加入素材。'
+            },
+          )
+        }
+        load()
+      }
+      if (scope) mount()
+    </script>
+  </body>
+</html>

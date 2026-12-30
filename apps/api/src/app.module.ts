@@ -1,3 +1,4 @@
+import { AssetCatalogController } from './asset-catalog/controller.js'
 import { VideoOrderWorker } from './video-order-worker.js'
 import { VideoOrderApi } from './video-order-api.js'
 import { Module } from '@nestjs/common'
@@ -160,7 +161,7 @@ import { WorkflowService } from './workflows/workflow.service.js'
 import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
 
 @Module({
-  controllers: APP_CONTROLLERS,
+  controllers: [...APP_CONTROLLERS, AssetCatalogController],
   providers: [
     IdentityService,
     AccessDatabaseService,

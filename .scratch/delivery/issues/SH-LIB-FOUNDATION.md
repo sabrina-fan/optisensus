@@ -23,3 +23,11 @@
 - [ ] 重复迁移和中断恢复不新增重复条目、持有或上传。回退后旧项目、连线、媒体和摘要可读，存量私有内容没有公共记录。
 - [ ] 记录新旧目录的来源与目标权限测试、迁移前后数量及回退证据。跨仓按现有 SDK 契约交接，若需变更先核对兼容性。
 - [ ] 依照[共同验收约定](../follow-up/asset-library/README.md#共同验收约定)记录原有行为、复验结果和剩余差异。功能已经等价时附证据收口，保留既有实现。
+
+## 2026-12-30 只读兼容验证
+
+基线 4d9b4313，work/parity-lib，t1g3。按 SH-002 产品决定新增目录，保留 IC-011 原入口。只读核对 InfiniteCanvas 的 asset-library/page.tsx 搜索与分类，未运行原版。
+
+合成旧库 4 条、2 版本、3 个条目持有。新路由首测 404，接入后跨空间读取通过。撤销来源开通后曾返回 4 条，核对来源开通和成员后全部列为待核实。旧库回读一致，未增加上传或持有。回退只需移除投影入口。
+
+证据见 apps/api/test/asset-catalog-http.test.mts 和 apps/web/test/asset-catalog.spec.mts。HTML 与 React 共用 shared.assetCatalog.list、detail。离线验证不含生产、真实中台和原版回放，组合门禁由 t1fx 汇总。
