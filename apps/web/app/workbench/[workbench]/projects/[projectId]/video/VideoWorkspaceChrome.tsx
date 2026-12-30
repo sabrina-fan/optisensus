@@ -81,10 +81,11 @@ export function videoPanelSlots(
   state: VideoWorkspaceController,
   canWrite: boolean,
   picker: ReturnType<typeof useVideoLayout>,
+  visibleTasks: VideoWorkspaceController['tasks'],
 ) {
   if (canWrite) {
-    const current = state.tasks.findIndex((task) => task.registered.length > 0)
-    const result = state.tasks[current]?.registered[0]
+    const current = visibleTasks.findIndex((task) => task.registered.length > 0)
+    const result = visibleTasks[current]?.registered[0]
     return {
       toolbar: (
         <div className={styles.toolbar}>

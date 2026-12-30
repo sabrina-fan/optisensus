@@ -107,5 +107,5 @@ export default async function ImageCreationPage({ searchParams }: ToolPageProps)
       />
     )
   }
-  return <ImageCreationWorkbench key={actorId} workspaces={workspaces} />
+  return <ImageCreationWorkbench key={actorId} accountId={actorId} workspaces={workspaces} />
 }

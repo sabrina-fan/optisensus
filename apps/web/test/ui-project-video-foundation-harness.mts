@@ -49,7 +49,11 @@ function createTraffic(): Traffic {
 
 type RecordedLog = 'capabilities' | 'assets' | 'preflights' | 'quotes' | 'submits' | 'orders' | 'collects'
 
-type RecordedRoute = { log?: RecordedLog; handler: keyof FixtureHandlers; fallback: Stub }
+type RecordedRoute = {
+  log?: RecordedLog
+  handler: Exclude<keyof FixtureHandlers, 'historyRoute'>
+  fallback: Stub
+}
 
 function submitSucceeded(): unknown {
   return resultPayload({ status: 'succeeded', invocationId: 'inv-submit' })
@@ -126,6 +130,26 @@ function parseApiRequest(route: Route, url: URL): ParsedRequest | null {
   return { context, parts, tail: parts.slice(projectId ? 8 : 6).join('/') }
 }
 
+const accounts = new WeakMap<Page, string>()
+async function serveHistory(route: Route, url: URL, handlers: FixtureHandlers) {
+  if (url.pathname.includes('/generation-history') || url.pathname === '/api/workbench') {
+    if (handlers.historyRoute) return handlers.historyRoute(route, url)
+    if (url.pathname === '/api/workbench')
+      return json(route, {
+        status: 'ok',
+        user: { id: accounts.get(route.request().frame().page()) ?? 'account-a' },
+      })
+    if (url.pathname.endsWith('/visibility')) return json(route, { status: 'ok', excludedIds: [] })
+    return json(route, { status: 'ok', items: [], canManage: false, nextCursor: null })
+  }
+  if (url.pathname.endsWith('/projects'))
+    return json(route, {
+      status: 'ok',
+      projects: [{ id: 'p-a', name: '合成项目', canWrite: true, updatedAt: '2026-12-01T00:00:00Z' }],
+    })
+  return false
+}
+
 async function handleHarnessRequest(route: Route, traffic: Traffic, handlers: FixtureHandlers) {
   const url = new URL(route.request().url())
   if (url.origin !== origin) {
@@ -133,6 +157,7 @@ async function handleHarnessRequest(route: Route, traffic: Traffic, handlers: Fi
     return route.abort()
   }
   if ((await serveHarnessStatic(route, url, traffic)) !== false) return
+  if ((await serveHistory(route, url, handlers)) !== false) return
   const parsed = parseApiRequest(route, url)
   if (!parsed) {
     traffic.blocked.push(url.pathname)
@@ -148,13 +173,17 @@ async function handleHarnessRequest(route: Route, traffic: Traffic, handlers: Fi
   return route.abort()
 }
 
-export async function setupHarness(page: Page, handlers: FixtureHandlers = {}) {
+export async function setupHarness(
+  page: Page,
+  handlers: FixtureHandlers = {},
+  kind: 'image' | 'video' = 'video',
+) {
   const traffic = createTraffic()
   page.on('download', () => {
     traffic.downloads += 1
   })
   await page.route('**/*', (route) => handleHarnessRequest(route, traffic, handlers))
-  await page.goto(origin)
+  await page.goto(kind === 'image' ? origin + '/?image' : origin)
   await page.waitForFunction(() => Boolean((window as never as { __videoHarness?: unknown }).__videoHarness))
   return traffic
 }
@@ -181,6 +210,7 @@ export async function storedTasks(page: Page, workspaceId: string, projectId: st
 }
 
 export async function setScope(page: Page, patch: Partial<Scope>) {
+  if (patch.storageScope) accounts.set(page, patch.storageScope)
   await page.evaluate((next) => {
     ;(
       window as never as { __videoHarness: { setScope: (value: Partial<Scope>) => void } }

@@ -5,8 +5,10 @@ import type { ImageCreationWorkspaceOption } from '../../../lib/image-creation-t
 import { ImageCreationWorkspace } from './ImageCreationWorkspace.tsx'
 
 export function ImageCreationWorkbench({
+  accountId,
   workspaces,
 }: {
+  accountId: string
   workspaces: readonly ImageCreationWorkspaceOption[]
 }) {
   const [workspaceId, setWorkspaceId] = useState(workspaces[0]?.id ?? '')
@@ -15,6 +17,7 @@ export function ImageCreationWorkbench({
   return (
     <ImageCreationWorkspace
       key={workspace.storageScope}
+      accountId={accountId}
       workspaces={workspaces}
       workspace={workspace}
       onWorkspaceChange={setWorkspaceId}

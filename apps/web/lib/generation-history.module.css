@@ -1,0 +1,73 @@
+.panel {
+  min-width: 0;
+  margin-block: 16px;
+  padding: 16px;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-md);
+  background: var(--os-color-surface);
+  color: var(--os-color-text);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.panel h2 {
+  font-size: 17px;
+  margin: 0 auto 0 0;
+}
+.line,
+.file {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.line > *,
+.file > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.panel p,
+.panel time,
+.line span,
+.file span {
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+  margin: 0;
+}
+.panel p,
+.line + .line,
+.file {
+  margin-block: 8px;
+}
+.panel article {
+  border-top: 1px solid var(--os-color-border);
+  padding-block: 12px;
+}
+.panel input {
+  accent-color: var(--os-color-accent);
+  vertical-align: middle;
+}
+.panel button {
+  border: 1px solid var(--os-color-border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.panel button[aria-pressed='true'],
+.panel button:hover {
+  border-color: var(--os-color-accent);
+  background: color-mix(in srgb, var(--os-color-accent) 12%, transparent);
+}
+.panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.file {
+  justify-content: space-between;
+}
+.file span {
+  flex: 1;
+}
