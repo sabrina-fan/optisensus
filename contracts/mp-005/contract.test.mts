@@ -33,9 +33,10 @@ for (const [path, methods] of Object.entries(doc.paths)) {
         for (const example of Object.values(examples)) {
           expect(validate(example.value), ajv.errorsText(validate.errors)).toBe(true)
           if ('contractVersion' in example.value) {
-            expect(example.value.contractVersion).toBe('0.8.0')
+            expect(example.value.contractVersion).toBe('0.9.0')
             const accepts = (contractVersion: string) => validate({ ...example.value, contractVersion })
             const mediaTool = hasMediaTool(example.value)
+            expect(accepts('0.8.0')).toBe(body === op.requestBody)
             expect(accepts('0.7.0')).toBe(body === op.requestBody && !mediaTool)
             expect(accepts('0.6.0')).toBe(
               body === op.requestBody && !mediaTool && !('expectedModel' in example.value),
@@ -181,7 +182,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(streamStateSchema({ complete: true, chunkCount: 1, extra: true })).toBe(false)
 
   const chunk = {
-    contractVersion: '0.8.0',
+    contractVersion: '0.9.0',
     traceId: 'trace-stream-01',
     invocationId: 'inv-1',
     index: 0,
@@ -194,7 +195,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(chunkEventSchema({ ...chunk, extra: true })).toBe(false)
 
   const completed = {
-    contractVersion: '0.8.0',
+    contractVersion: '0.9.0',
     traceId: 'trace-stream-01',
     replayed: false,
     invocation: { ...invocationExample.invocation, stream: { complete: true, chunkCount: 2 } },
@@ -206,7 +207,7 @@ test('流式调用契约固定 SSE 事件形状并拒绝缺失版本与畸形分
   expect(completedEventSchema({ ...completed, invocation: missingStream })).toBe(false)
 
   const failure = {
-    contractVersion: '0.8.0',
+    contractVersion: '0.9.0',
     traceId: 'trace-stream-01',
     code: 'MODEL_STREAM_INTERRUPTED',
     message: 'MODEL_STREAM_INTERRUPTED',
