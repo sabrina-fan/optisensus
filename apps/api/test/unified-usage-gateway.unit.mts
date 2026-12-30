@@ -1,6 +1,5 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto'
 import { afterEach, expect, it, vi } from 'vitest'
-import { MP005_CONTRACT } from '../src/mp-005-contract.ts'
 import { ModelGatewayClient } from '../src/model-gateway.client.ts'
 import { SpeechGatewayClient } from '../src/speech-gateway.client.ts'
 
@@ -104,35 +103,51 @@ it('MP-COST 错账、未确认实扣、漏字段、浮点和跨币种均拒绝',
   }
 })
 
-it('MP-COST 同一输入只读核价并锁定版本，拒绝错请求或缺价', async () => {
-  const request = {
-    purpose: 'media.generate',
-    profileKey: 'seedance-cost',
-    idempotencyKey: 'order-1',
-    parameters: { durationSec: 5 },
-    input: { generation: { kind: 'video', resolution: '720p' } },
-  }
-  const traceId = randomUUID()
-  const quote = { priceVersion: 'seed-v1', estimatedCny: money('5.000000') }
-  let response: Record<string, unknown> = {}
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    expect(String(url)).toBe('https://usage.invalid/v1/models/cost/quote')
-    if (typeof init.body !== 'string') throw new Error('缺少报价请求正文')
-    const body: unknown = JSON.parse(init.body)
-    expect(body).toMatchObject({ ...request, context: { traceId, actorId: caller.actorId } })
-    return Response.json({ contractVersion: MP005_CONTRACT.version, traceId, quote, ...response })
-  })
-  expect(await model.quoteCost(caller, request, traceId)).toEqual(quote)
-  for (const invalid of [
-    { traceId: randomUUID() },
-    { contractVersion: '0.0.0' },
-    { quote: { ...quote, estimatedCny: null } },
-    { quote: { ...quote, priceVersion: '' } },
-  ]) {
-    response = invalid
-    await expect(model.quoteCost(caller, request, traceId)).rejects.toMatchObject({
-      status: 502,
-      code: 'PLATFORM_RESPONSE_INVALID',
+it.each([
+  { path: '/v1/models/cost/quote', version: '0.8.0', mismatch: '0.9.0', client: model },
+  {
+    path: '/v1/models/v0.9/cost/quote',
+    version: '0.9.0',
+    mismatch: '0.8.0',
+    client: new ModelGatewayClient({ ...platform, mp005Version: '0.9.0' }, identity),
+  },
+])(
+  'MP-COST 同一输入只读核价并锁定版本，拒绝错请求或缺价 $version',
+  async ({ path, version, mismatch, client }) => {
+    const request = {
+      purpose: 'media.generate',
+      profileKey: 'seedance-cost',
+      idempotencyKey: 'order-1',
+      parameters: { durationSec: 5 },
+      input: { generation: { kind: 'video', resolution: '720p' } },
+    }
+    const traceId = randomUUID()
+    const quote = { priceVersion: 'seed-v1', estimatedCny: money('5.000000') }
+    let response: Record<string, unknown> = {}
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      expect(String(url)).toBe(platform.baseUrl + path)
+      if (typeof init.body !== 'string') throw new Error('缺少报价请求正文')
+      const body: unknown = JSON.parse(init.body)
+      expect(body).toMatchObject({
+        ...request,
+        contractVersion: '0.8.0',
+        context: { traceId, actorId: caller.actorId },
+      })
+      return Response.json({ contractVersion: version, traceId, quote, ...response })
     })
-  }
-})
+    expect(await client.quoteCost(caller, request, traceId)).toEqual(quote)
+    for (const invalid of [
+      { traceId: randomUUID() },
+      { contractVersion: mismatch },
+      { contractVersion: '0.0.0' },
+      { quote: { ...quote, estimatedCny: null } },
+      { quote: { ...quote, priceVersion: '' } },
+    ]) {
+      response = invalid
+      await expect(client.quoteCost(caller, request, traceId)).rejects.toMatchObject({
+        status: 502,
+        code: 'PLATFORM_RESPONSE_INVALID',
+      })
+    }
+  },
+)

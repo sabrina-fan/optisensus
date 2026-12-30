@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createPrivateKey, generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { MP005_CONTRACT } from '../src/mp-005-contract.ts'
+import { MP005_LEGACY } from '../src/mp-005-contract.ts'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
@@ -233,7 +233,7 @@ export async function fixture(t: TestContext) {
     }
     const result = await post(
       'invocations',
-      { contractVersion: MP005_CONTRACT.version, context, ...request },
+      { contractVersion: MP005_LEGACY.version, context, ...request },
       409,
       false,
       traceId,
