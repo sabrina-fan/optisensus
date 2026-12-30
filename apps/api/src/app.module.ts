@@ -1,3 +1,4 @@
+import { CatalogReferenceController } from './asset-catalog/reference.controller.js'
 import { AssetCatalogController } from './asset-catalog/controller.js'
 import { VideoOrderWorker } from './video-order-worker.js'
 import { VideoOrderApi } from './video-order-api.js'
@@ -161,7 +162,7 @@ import { WorkflowService } from './workflows/workflow.service.js'
 import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
 
 @Module({
-  controllers: [...APP_CONTROLLERS, AssetCatalogController],
+  controllers: [...APP_CONTROLLERS, AssetCatalogController, CatalogReferenceController],
   providers: [
     IdentityService,
     AccessDatabaseService,

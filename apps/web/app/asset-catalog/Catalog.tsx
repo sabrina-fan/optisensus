@@ -24,6 +24,11 @@ function useRead<T>(read: (signal: AbortSignal) => Promise<CatalogResult<T>>) {
     },
   }
 }
+function referenceHref({ workspaceId, workbench }: Tools['api'], id?: string) {
+  const query = new URLSearchParams({ workspaceId, workbench })
+  if (id) query.set('id', id)
+  return '/asset-catalog/reference?' + query.toString()
+}
 function Detail({ tools, id }: { tools: Tools; id: string }) {
   const { api } = tools
   const read = useMemo(
@@ -45,6 +50,9 @@ function Detail({ tools, id }: { tools: Tools; id: string }) {
       <small>{sourceLabel(item)}</small>
       <h2>{item.title}</h2>
       <p>{item.content ?? '文件版本 ' + item.version}</p>
+      {item.isReference && !item.public && !item.favorite && (
+        <a href={referenceHref(api, item.id)}>查看原始资料</a>
+      )}
       <PublicOptions item={item} tools={tools} />
       <Actions item={item} tools={tools} />
     </>
@@ -110,6 +118,7 @@ function Library({ canWrite, workspaceId, workbench, projects, shared }: Props &
           select('')
         }}
       />
+      {!shared && canWrite && <a href={referenceHref(api)}>登记对标资料</a>}
       {!shared && <SavePanel tools={tools} />}
       <output>{tools.message}</output>
       {data && (
