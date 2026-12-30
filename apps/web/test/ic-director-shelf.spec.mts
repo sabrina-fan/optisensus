@@ -59,6 +59,13 @@ function model() {
 type State = ReturnType<typeof model>
 function response(state: State, path: string) {
   const { canWrite, revoked, boards } = state
+  if (path === '/v1/workbench') {
+    return {
+      status: 'ok',
+      user: { id: 'demo', name: '合成成员', email: 'demo@example.test', role: 'user' },
+      entry: { id: 'home', protected: true },
+    }
+  }
   if (path === '/api/auth/get-session') return { user: { id: 'demo' } }
   if (path === '/v1/workbench/workbenches') {
     const entry = {

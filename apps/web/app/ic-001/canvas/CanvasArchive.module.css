@@ -441,6 +441,10 @@
   gap: 8px;
 }
 
+.fieldGroup .inlineControls > .button {
+  scroll-margin-block: 4px;
+}
+
 .inlineControls > label:has(select),
 .subPanel > label:has(select),
 .fieldGroup > label:has(input) {

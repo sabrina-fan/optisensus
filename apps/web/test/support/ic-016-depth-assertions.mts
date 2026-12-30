@@ -113,6 +113,8 @@ async function expectWrittenCanvasDom(input: WrittenCanvasInput): Promise<void> 
   await expect(page.getByTestId('canvas-node-count')).toHaveText('3')
   await expect(page.getByTestId('canvas-edge-count')).toHaveText('2')
   await expect(page.getByTestId('canvas-media-count')).toHaveText('2')
+  const inventory = page.getByText('节点、连线与媒体明细', { exact: true })
+  if (!(await page.getByTestId('canvas-nodes-section').isVisible())) await inventory.click()
   const videoNode = page.locator(`[data-testid="canvas-node"][data-node-id="${videoId}"]`)
   await expect(videoNode).toBeVisible()
   await expect(videoNode).toHaveAttribute('data-node-type', 'video')

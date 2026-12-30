@@ -11,7 +11,7 @@ import {
   registerArchiveSuite,
   seedWorkspace,
   wait,
-} from './ui-ic-canvas-archive-fixture.spec.mts'
+} from './support/ui-ic-canvas-archive-fixture.mts'
 
 const getFixture = registerArchiveSuite({
   email: 'ic-canvas-archive@example.test',
