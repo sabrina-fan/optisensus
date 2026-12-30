@@ -3,6 +3,7 @@ import { hypitMediaLedger } from './asset-store-hypit-media.js'
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
 import { assetStoreOperations } from './asset-store-assets.js'
 import { draftStoreOperations } from './draft-store.js'
+import { generationHistoryOperations } from './asset-store-generation-history.js'
 import { generatedStoreOperations } from './asset-store-generated.js'
 import { importAssetStoreOperations } from './asset-store-import.js'
 import { outboxStoreOperations } from './asset-store-outbox.js'
@@ -20,6 +21,7 @@ function operations(assetsClient: ConnectedBusinessClient) {
     ...outboxStoreOperations(assetsClient),
     ...importAssetStoreOperations(assetsClient),
     ...draftStoreOperations(assetsClient),
+    generationHistory: generationHistoryOperations(assetsClient),
     ...generatedStoreOperations(assetsClient),
     ...imageOrderOperations(assetsClient),
   }
