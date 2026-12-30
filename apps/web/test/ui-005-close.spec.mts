@@ -68,57 +68,7 @@ test('UI-005 暂缓入口在所有 CY 页面、项目导航和焦点序列中均
     await expect(modules.getByRole('link')).toHaveText([/工程剪辑/u, /代码动画/u, /图书剪辑/u])
     await expectNoDeferredEntry(page)
 
-    const routes = [
-      'editor',
-      'animation',
-      'books',
-      'library',
-      'frame-jobs?studio=1&',
-      'history',
-      'script-pairing',
-      'manuscript',
-      'reference-proposals',
-      'edit-approvals',
-    ]
-    for (const route of routes) {
-      const separator = route.endsWith('&') ? '' : '?'
-      await page.goto(`${webBase}/workbench/cy/projects/${projectId}/${route}${separator}${query}`, {
-        waitUntil: 'domcontentloaded',
-      })
-      await expect(page.locator('main')).toBeVisible()
-      await expectNoDeferredEntry(page)
-      const toolsButton = page.getByRole('button', { name: /项目导航/u })
-      if ((await toolsButton.count()) > 0) await toolsButton.click()
-      const menu = page.getByRole('navigation', { name: '项目导航' })
-      await expect(menu).toBeVisible()
-      const links = menu.getByRole('link')
-      await expect(links.filter({ hasNotText: '版本改片' })).toHaveCount(10)
-      const revisions = menu.getByRole('link', { name: '版本改片', exact: true })
-      await expect(revisions).toHaveCount(1)
-      await expect(links).toHaveCount(routes.length + 1)
-      const base = `/workbench/cy/projects/${projectId}/`
-      for (const [index, target] of routes.entries()) {
-        const url = new URL(await links.nth(index).evaluate((node: HTMLAnchorElement) => node.href))
-        expect(url.origin).toBe(webBase)
-        expect(url.pathname).toBe(base + target.split('?')[0])
-        expect(url.searchParams.get('workspaceId')).toBe(workspaceId)
-        if (target.startsWith('frame-jobs')) expect(url.searchParams.get('studio')).toBe('1')
-      }
-      await expect(revisions).toHaveAttribute('href', base + 'revisions?' + query)
-      await expectNoDeferredEntry(page)
-      if (route === 'edit-approvals') {
-        await menu.screenshot({ path: test.info().outputPath('revisions-nav.png') })
-        await revisions.press('Enter')
-        await expect(page.getByTestId('revisions-missing-edit')).toBeVisible()
-        await expect(page.getByRole('link', { name: '返回审批流程' })).toHaveAttribute(
-          'href',
-          base + 'edit-approvals?' + query,
-        )
-        await expectNoDeferredEntry(page)
-        continue
-      }
-      if ((await toolsButton.count()) > 0) await page.keyboard.press('Escape')
-    }
+    await checkProjectNavigation(page, services, query)
 
     await page.goto(`${webBase}/workbench/cy/projects/${projectId}/frame-jobs?${query}`, {
       waitUntil: 'domcontentloaded',
@@ -131,6 +81,64 @@ test('UI-005 暂缓入口在所有 CY 页面、项目导航和焦点序列中均
     await services.close()
   }
 })
+
+async function checkProjectNavigation(
+  page: Page,
+  { webBase, workspaceId, projectId }: EditorWebServices,
+  query: URLSearchParams,
+) {
+  const routes = [
+    'editor',
+    'animation',
+    'books',
+    'library',
+    'frame-jobs?studio=1&',
+    'history',
+    'script-pairing',
+    'manuscript',
+    'reference-proposals',
+    'edit-approvals',
+  ]
+  for (const route of routes) {
+    const separator = route.endsWith('&') ? '' : '?'
+    await page.goto(`${webBase}/workbench/cy/projects/${projectId}/${route}${separator}${query}`, {
+      waitUntil: 'domcontentloaded',
+    })
+    await expect(page.locator('main')).toBeVisible()
+    await expectNoDeferredEntry(page)
+    const toolsButton = page.getByRole('button', { name: /项目导航/u })
+    if ((await toolsButton.count()) > 0) await toolsButton.click()
+    const menu = page.getByRole('navigation', { name: '项目导航' })
+    await expect(menu).toBeVisible()
+    const links = menu.getByRole('link')
+    await expect(links.filter({ hasNotText: '版本改片' })).toHaveCount(10)
+    const revisions = menu.getByRole('link', { name: '版本改片', exact: true })
+    await expect(revisions).toHaveCount(1)
+    await expect(links).toHaveCount(routes.length + 1)
+    const base = `/workbench/cy/projects/${projectId}/`
+    for (const [index, target] of routes.entries()) {
+      const url = new URL(await links.nth(index).evaluate((node: HTMLAnchorElement) => node.href))
+      expect(url.origin).toBe(webBase)
+      expect(url.pathname).toBe(base + target.split('?')[0])
+      expect(url.searchParams.get('workspaceId')).toBe(workspaceId)
+      if (target.startsWith('frame-jobs')) expect(url.searchParams.get('studio')).toBe('1')
+    }
+    await expect(revisions).toHaveAttribute('href', base + 'revisions?' + query)
+    await expectNoDeferredEntry(page)
+    if (route === 'edit-approvals') {
+      await menu.screenshot({ path: test.info().outputPath('revisions-nav.png') })
+      await revisions.press('Enter')
+      await expect(page.getByTestId('revisions-missing-edit')).toBeVisible()
+      await expect(page.getByRole('link', { name: '返回审批流程' })).toHaveAttribute(
+        'href',
+        base + 'edit-approvals?' + query,
+      )
+      await expectNoDeferredEntry(page)
+      continue
+    }
+    if ((await toolsButton.count()) > 0) await page.keyboard.press('Escape')
+  }
+}
 
 test('UI-005 动画创建与预览快速双击只发单一次并保留冻结参数和选区', async ({ page }) => {
   const services = await startAnimationWebServices()
