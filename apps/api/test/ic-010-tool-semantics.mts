@@ -92,6 +92,11 @@ function assertMediaSemantics({ tool, field }: ToolMap) {
     'b6f56c6fffa9fa8297042b42591bedbe2e93acc289651561549f4ad7508a9931',
   )
   assert.match(tool('analyze_video').description, /只把视频作为生成参考时无需调用。.*未授权时不要调用/u)
+  const video = tool('analyze_video').description
+  assert.match(video, /未指定区间.*长片.*四个窗口.*稀疏取帧/u)
+  assert.match(video, /显式指定区间.*成对.*普通最多32秒.*精细最多16秒/u)
+  assert.match(video, /不得推断未采样.*不得声称.*全片/u)
+  assert.doesNotMatch(video, /长片请指定区间/u)
   assert.match(tool('generate_image').description, /总张数|总图数/u)
   assert.match(field('generate_image', 'count'), /总张数|总图数/u)
   assert.match(field('generate_image', 'count'), /1[–-]15/u)
@@ -219,8 +224,25 @@ function digest(value: string) {
 }
 async function verifyLock({ tool }: ToolMap) {
   const fields = mediaFields.map(([name, key]) => [name, key, tool(name).parameters.properties?.[key]])
+  const definitions = toolNames.map(tool)
   assert.equal(
-    digest(JSON.stringify(toolNames.map(tool))),
+    digest(JSON.stringify(definitions)),
+    'a5524e2696691c4c488c15c9dca66ad5ab0282d11da3323a11e74c7b01df2e53',
+  )
+  // 仅回退本次视频说明，核对其他工具和视频参数仍与原确认稿逐字一致。
+  const previous = definitions.map((item) =>
+    item.name === 'analyze_video'
+      ? {
+          ...item,
+          description: item.description.replace(
+            '未指定区间时省略 startMs 和 endMs，长片自动分散到含首尾的四个窗口稀疏取帧，无需用户手拆。仅在用户显式指定区间时传成对的起止毫秒，普通最多32秒，精细最多16秒。按切点和关键帧描述可见动作，不得推断未采样时段，不得声称覆盖全片。动作补查须用户单独允许，最多一次。同版本已授权转写仅作参考，不主动发起转写',
+            '起止毫秒须成对，普通最多32秒，精细最多16秒；长片请指定区间',
+          ),
+        }
+      : item,
+  )
+  assert.equal(
+    digest(JSON.stringify(previous)),
     'f7aa05abd2d4bf5eb28d1016e71aeedc0b3a47b071f03328732938144860490d',
   )
   assert.equal(
