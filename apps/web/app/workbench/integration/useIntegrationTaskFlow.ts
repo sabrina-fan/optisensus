@@ -9,14 +9,18 @@ import type {
   UsageSummary,
   VersionView,
 } from '../../../lib/integration-types.ts'
-import { integrationFailure, type IntegrationFailure, type IntegrationResult } from './integration-failure.ts'
+import {
+  integrationFailure,
+  type IntegrationFailure,
+  type IntegrationResult,
+} from '../../../lib/integration-failure.ts'
 import {
   createTask,
   loadUsageSummary,
   newTaskCreateIntent,
   reconcileTask,
   type TaskCreateIntent,
-} from './integration-request.ts'
+} from '../../../lib/integration-request.ts'
 import { intentKeyFor, latestVersion, type IntegrationSelection } from './integration-selection.ts'
 
 type Router = ReturnType<typeof useRouter>

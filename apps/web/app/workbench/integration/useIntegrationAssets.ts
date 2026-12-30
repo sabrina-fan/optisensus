@@ -3,8 +3,8 @@
 import { useRouter } from 'next/navigation.js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { AssetPanelData, IntegrationScope } from '../../../lib/integration-types.ts'
-import type { IntegrationFailure, IntegrationResult } from './integration-failure.ts'
-import { loadAssetPanel } from './integration-request.ts'
+import type { IntegrationFailure, IntegrationResult } from '../../../lib/integration-failure.ts'
+import { loadAssetPanel } from '../../../lib/integration-request.ts'
 import type { IntegrationSelection } from './integration-selection.ts'
 
 type Router = ReturnType<typeof useRouter>

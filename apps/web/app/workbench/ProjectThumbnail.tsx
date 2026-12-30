@@ -1,8 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { deliveryBasePath } from '../../lib/delivery-model.ts'
-import { requestCover, type Preview, type Status } from '../../lib/project-cover-client.ts'
+import { coverPath, requestCover, type Preview, type Status } from '../../lib/project-cover-client.ts'
 import type { ProjectSummary, WorkbenchKind } from '../../lib/workbench-model.ts'
 import { StudioMark } from './StudioPoster.tsx'
 import styles from './home.module.css'
@@ -44,7 +43,7 @@ function usePreview(path: string) {
 }
 
 export function ProjectThumbnail({ workspaceId, kind, project }: Props) {
-  const { ref, value, setValue } = usePreview(deliveryBasePath(workspaceId, kind, project.id) + '/cover')
+  const { ref, value, setValue } = usePreview(coverPath(workspaceId, kind, project.id))
   return (
     <span className={styles.thumb} ref={ref}>
       {typeof value === 'string' ? (

@@ -8,8 +8,8 @@ import {
   type SetStateAction,
 } from 'react'
 import type { IntegrationScope, UsageSummary } from '../../../lib/integration-types.ts'
-import type { IntegrationFailure } from './integration-failure.ts'
-import { loadUsageSummary } from './integration-request.ts'
+import type { IntegrationFailure } from '../../../lib/integration-failure.ts'
+import { loadUsageSummary } from '../../../lib/integration-request.ts'
 import styles from './integration.module.css'
 
 // 任务成功与账本结算分两次提交。只重读账本，不再触发对账操作。

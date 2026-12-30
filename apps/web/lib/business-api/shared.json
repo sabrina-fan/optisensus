@@ -1,5 +1,5 @@
 {
-  "SH-001": ["workspace", "accessGuard", "projectCover"],
+  "SH-001": ["workspace", "projectIntent", "accessGuard", "projectCover"],
   "SH-002": [
     "preview",
     "gallery",
@@ -14,9 +14,9 @@
   "SH-004": ["models"],
   "SH-005": ["workflow"],
   "SH-006": ["draft", "workflow", "gallery", "prompts", "bundles", "bundleAdmin"],
-  "SH-007": ["delivery", "draft"],
+  "SH-007": ["delivery", "draft", "projectCover"],
   "PL-001": ["auth", "identity", "workspace", "admin"],
-  "PL-002": ["admin", "budgetReview", "integration"],
+  "PL-002": ["admin", "budgetReview", "workspace", "integration"],
   "PL-003": [],
   "PL-004": ["admin"],
   "PL-005": ["admin", "diagnostics"],

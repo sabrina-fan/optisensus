@@ -1,4 +1,10 @@
+import { deliveryBasePath } from './delivery-model.ts'
 import { asRecord, readJsonRecord } from './identity-client.ts'
+import type { WorkbenchKind } from './workbench-model.ts'
+
+export function coverPath(workspaceId: string, workbench: WorkbenchKind, projectId: string) {
+  return deliveryBasePath(workspaceId, workbench, projectId) + '/cover'
+}
 
 export type Preview = { src: string; expires: number }
 export type Status = '加载预览' | '暂无成品图' | '预览已过期' | '预览不可用' | '预览无权限'

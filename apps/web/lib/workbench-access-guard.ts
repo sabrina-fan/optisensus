@@ -1,8 +1,9 @@
-import { asRecord, readJsonRecord } from '../../../lib/identity-client.ts'
-import { sha256HexOf } from '../../../lib/upload-stream.ts'
-import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
-import { recordWorkbenchReview } from '../../../lib/workbench-review.ts'
+import { asRecord, readJsonRecord } from './identity-client.ts'
+import { sha256HexOf } from './upload-stream.ts'
+import type { WorkbenchDetail } from './workbench-model.ts'
+import { recordWorkbenchReview } from './workbench-review.ts'
 import { snapshotLoss } from './workbench-access-snapshot.ts'
+import { readSession, readWorkbenchDetail, workbenchProjectsPath } from './workspace-client.ts'
 
 export type AccessLoss = 'expired' | 'denied' | 'changed' | 'permissions' | 'unavailable'
 type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -10,22 +11,12 @@ type StopAccess = (reason: AccessLoss) => void
 
 type AccessChecker = {
   check: () => Promise<AccessLoss | null>
+  wake: () => void
   observe: (response: Response, path: string, method: string) => Promise<void>
 }
 type GuardState = { stopped: boolean; revision: number; reviewing: number }
 type FetchContext = { fetch: Fetch; detail: WorkbenchDetail; checker: AccessChecker; state: GuardState }
-
-const CHECK_TIMEOUT_MS = 5000
-
-function workbenchPath(detail: WorkbenchDetail) {
-  return (
-    '/api/workbench/workspaces/' +
-    encodeURIComponent(detail.workspace.id) +
-    '/workbenches/' +
-    encodeURIComponent(detail.workbench) +
-    '/projects'
-  )
-}
+type ObserveContext = { actor: string; detail: WorkbenchDetail; detailRequest: string; stop: StopAccess }
 
 function within(path: string, base: string) {
   return path === base || path.startsWith(base + '/')
@@ -57,16 +48,6 @@ function methodOf(input: RequestInfo | URL, init: RequestInit | undefined) {
   return (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
 }
 
-function checkInit(): RequestInit {
-  return {
-    cache: 'no-store',
-    credentials: 'same-origin',
-    headers: { Accept: 'application/json' },
-    redirect: 'error',
-    signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
-  }
-}
-
 function cancelled() {
   return new DOMException('工作台访问已变化，请重新检查权限。', 'AbortError')
 }
@@ -88,7 +69,7 @@ async function readUserFingerprint(response: Response) {
 
 async function verifySession(nativeFetch: Fetch, actor: string): Promise<AccessLoss | null> {
   try {
-    const response = await nativeFetch('/api/workbench', checkInit())
+    const response = await readSession(undefined, nativeFetch)
     const loss = statusLoss(response.status)
     if (loss) return loss
     if (!response.ok) return 'unavailable'
@@ -102,7 +83,7 @@ async function verifySession(nativeFetch: Fetch, actor: string): Promise<AccessL
 
 async function verifyScope(nativeFetch: Fetch, detail: WorkbenchDetail): Promise<AccessLoss | null> {
   try {
-    const response = await nativeFetch(workbenchPath(detail), checkInit())
+    const response = await readWorkbenchDetail(detail.workspace.id, detail.workbench, undefined, nativeFetch)
     const loss = statusLoss(response.status, true)
     if (loss) return loss
     if (!response.ok) return 'unavailable'
@@ -110,12 +91,6 @@ async function verifyScope(nativeFetch: Fetch, detail: WorkbenchDetail): Promise
   } catch {
     return 'unavailable'
   }
-}
-
-async function verifyAccess(nativeFetch: Fetch, actor: string, detail: WorkbenchDetail) {
-  const sessionLoss = await verifySession(nativeFetch, actor)
-  if (sessionLoss) return sessionLoss
-  return verifyScope(nativeFetch, detail)
 }
 
 async function inspectSessionResponse(response: Response, actor: string, stop: StopAccess) {
@@ -129,6 +104,30 @@ async function inspectDetailResponse(response: Response, detail: WorkbenchDetail
   if (reason) stop(reason)
 }
 
+async function observeResponse(
+  response: Response,
+  path: string,
+  method: string,
+  { actor, detail, detailRequest, stop }: ObserveContext,
+  review: (response: Response) => Promise<void>,
+) {
+  const authoritative = method === 'GET' && (path === '/api/workbench' || path === detailRequest)
+  if (response.status === 403 && !authoritative) return review(response)
+  const loss = statusLoss(response.status, path === detailRequest)
+  if (loss) {
+    stop(loss)
+    return
+  }
+  if (method !== 'GET' || !response.ok) return
+  if (path === '/api/workbench') {
+    void inspectSessionResponse(response, actor, stop).catch(() => stop('unavailable'))
+    return
+  }
+  if (path === detailRequest) {
+    void inspectDetailResponse(response, detail, stop).catch(() => stop('unavailable'))
+  }
+}
+
 function createAccessChecker(
   nativeFetch: Fetch,
   actor: string,
@@ -136,21 +135,33 @@ function createAccessChecker(
   stop: StopAccess,
   state: GuardState,
 ): AccessChecker {
-  const detailRequest = workbenchPath(detail)
+  const detailRequest = workbenchProjectsPath(detail.workspace.id, detail.workbench)
   let pending: Promise<AccessLoss | null> | undefined
-  const finish = (reason: AccessLoss | null) => {
-    if (reason) stop(reason)
-    return reason
-  }
   const check = () => {
     if (pending) return pending
-    const current = verifyAccess(nativeFetch, actor, detail)
-      .then(finish)
+    const current: Promise<AccessLoss | null> = verifySession(nativeFetch, actor)
+      .then((loss) => {
+        if (loss || state.stopped || pending !== current) return loss
+        return verifyScope(nativeFetch, detail)
+      })
+      .then((reason) => {
+        if (reason && pending === current) stop(reason)
+        return reason
+      })
       .finally(() => {
         if (pending === current) pending = undefined
       })
     pending = current
     return current
+  }
+  // 立即拦住唤醒前的写入，同步到达的唤醒事件和新写入共用一次新核验。
+  const wake = () => {
+    if (state.stopped) return
+    state.revision++
+    pending = undefined
+    queueMicrotask(() => {
+      if (!state.stopped) void check()
+    })
   }
   // 单项资料、角色和项目拒绝不能证明整台失权。旧的写前检查不能跨过这次拒绝。
   async function review(response: Response) {
@@ -171,24 +182,9 @@ function createAccessChecker(
       state.reviewing--
     }
   }
-  const observe = async (response: Response, path: string, method: string) => {
-    const authoritative = method === 'GET' && (path === '/api/workbench' || path === detailRequest)
-    if (response.status === 403 && !authoritative) return review(response)
-    const loss = statusLoss(response.status, path === detailRequest)
-    if (loss) {
-      stop(loss)
-      return
-    }
-    if (method !== 'GET' || !response.ok) return
-    if (path === '/api/workbench') {
-      void inspectSessionResponse(response, actor, stop).catch(() => stop('unavailable'))
-      return
-    }
-    if (path === detailRequest) {
-      void inspectDetailResponse(response, detail, stop).catch(() => stop('unavailable'))
-    }
-  }
-  return { check, observe }
+  const observe = (response: Response, path: string, method: string) =>
+    observeResponse(response, path, method, { actor, detail, detailRequest, stop }, review)
+  return { check, wake, observe }
 }
 
 async function guardFetch(input: RequestInfo | URL, init: RequestInit | undefined, context: FetchContext) {
@@ -224,16 +220,14 @@ export function installAccessGuard(
   const context: FetchContext = { fetch: nativeFetch, detail, checker, state }
   const guarded: Fetch = (input, init) => guardFetch(input, init, context)
   window.fetch = guarded
-  const recheck = () => {
-    if (!state.stopped) void checker.check()
-  }
+  const recheck = checker.wake
   const onVisibility = () => {
     if (document.visibilityState === 'visible') recheck()
   }
   window.addEventListener('focus', recheck)
   window.addEventListener('pageshow', recheck)
   document.addEventListener('visibilitychange', onVisibility)
-  recheck()
+  void checker.check()
   return () => {
     state.stopped = true
     window.removeEventListener('focus', recheck)

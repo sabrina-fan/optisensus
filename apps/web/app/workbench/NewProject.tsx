@@ -1,40 +1,15 @@
 'use client'
 
-import { createProject } from '../../lib/workspace-client.ts'
-import { refreshDeniedAccess } from '../../lib/access-refresh.ts'
 import { useId, useRef, useState, type FormEvent } from 'react'
-import { asRecord, readJsonRecord } from '../../lib/identity-client.ts'
+import { createProjectIntent } from '../../lib/project-intent.ts'
 import type { WorkbenchKind } from '../../lib/workbench-model.ts'
 import { projectHref, workbenchNames } from './project-links.ts'
 import styles from './home.module.css'
 
 type Target = { workspaceId: string; workbench: WorkbenchKind; workspaceName: string }
 
-async function create(target: Target, name: string) {
-  const { workspaceId, workbench } = target
-  const response = await createProject(workspaceId, workbench, name)
-  if (response.status === 401) return { error: '登录已过期，请重新登录。' }
-  if (response.status === 403) refreshDeniedAccess(response, await readJsonRecord(response))
-  if ([403, 404].includes(response.status)) return { error: '当前工作台已不可写，请刷新后查看权限。' }
-  if (!response.ok) return { error: '无法创建项目，请稍后重试。' }
-  const id = await createdId(response)
-  return { href: projectHref(workbench, workspaceId, id) }
-}
-
-async function createdId(response: Response) {
-  const payload = await readJsonRecord(response)
-  const id = asRecord(payload?.project)?.id
-  if (
-    response.status !== 201 ||
-    payload?.status !== 'ok' ||
-    typeof id !== 'string' ||
-    !/^prj_[\w-]+$/u.test(id)
-  )
-    throw Error()
-  return id
-}
-
 function useProjectForm(target: Target) {
+  const [intent] = useState(createProjectIntent)
   const ref = useRef<HTMLDialogElement>(null)
   const title = useId()
   const [busy, setBusy] = useState(false)
@@ -45,23 +20,25 @@ function useProjectForm(target: Target) {
     if (busy || !name.trim()) return
     setBusy(true)
     setError('')
-    try {
-      const result = await create(target, name.trim())
-      if (result.href !== undefined) {
-        window.location.assign(result.href)
-        return
-      }
-      setError(result.error)
-    } catch {
-      setError('未能确认创建结果，请先刷新查看项目列表，避免重复创建。')
+    const result = await intent.submit(target.workspaceId, target.workbench, name)
+    if ('busy' in result) return
+    if ('id' in result) {
+      window.location.assign(projectHref(target.workbench, target.workspaceId, result.id))
+      return
     }
+    setError(result.error)
     setBusy(false)
   }
   const reset = () => {
+    intent.reset()
     setError('')
     setName('')
   }
-  return { ref, title, name, setName, submit, error, busy, reset }
+  function changeName(value: string) {
+    if (value.trim() !== name.trim()) intent.reset()
+    setName(value)
+  }
+  return { ref, title, name, setName: changeName, submit, error, busy, reset }
 }
 
 export function NewProject({ describedBy, ...target }: Target & { describedBy?: string }) {

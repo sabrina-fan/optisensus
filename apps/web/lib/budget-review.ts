@@ -1,5 +1,5 @@
-import { listWorkspaces } from '../../../lib/workspace-client.ts'
-import { asRecord, readJsonRecord, type JsonRecord } from '../../../lib/identity-client.ts'
+import { listWorkspaces } from './workspace-client.ts'
+import { asRecord, readJsonRecord, type JsonRecord } from './identity-client.ts'
 import {
   rawQuantity,
   reservationAmounts,
@@ -7,8 +7,8 @@ import {
   usageUnit,
   usageText,
   type UsageAmount,
-} from '../../../lib/usage-amount.ts'
-import { parseCnyInput } from '../../../lib/cny.ts'
+} from './usage-amount.ts'
+import { parseCnyInput } from './cny.ts'
 
 export const decisions = {
   review: '标记已核实',

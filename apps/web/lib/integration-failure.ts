@@ -1,5 +1,5 @@
-import type { JsonRecord } from '../../../lib/identity-client.ts'
-import { safeErrorMessage } from '../../../lib/identity-client.ts'
+import type { JsonRecord } from './identity-client.ts'
+import { safeErrorMessage } from './identity-client.ts'
 
 type IntegrationFailureKind =
   | 'configuration'

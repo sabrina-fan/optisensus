@@ -13,7 +13,7 @@ import {
   isTimeoutError,
   type IntegrationFailure,
   type IntegrationResult,
-} from './integration-failure.ts'
+} from '../../../lib/integration-failure.ts'
 
 import { readWorkbenchIdentity, readWorkbenchList, type WorkbenchRead } from '../workbench-read.ts'
 
