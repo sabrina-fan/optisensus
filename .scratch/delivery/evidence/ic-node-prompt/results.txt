@@ -1,0 +1,27 @@
+IC-NODE-PROMPT
+版本　4358f829b3f43076ca7318f9973e424284cdd686
+复跑　node --test apps/web/test/ic-node-prompt.test.mts
+复跑　pnpm --dir apps/web exec playwright test ic-node-prompt.spec.mts --reporter=line
+结果　单元 1/1，浏览器 2/2。模拟拒绝写入与授权变化，未发起付费任务。
+
+4358f829b3f43076ca7318f9973e424284cdd686 IC-NODE-PROMPT 按授权版本复制原提示词并支持放大编辑
+
+apps/web/app/ic-001/canvas/BoardQuick.tsx
+apps/web/app/ic-001/canvas/NodePromptField.tsx
+apps/web/app/ic-001/canvas/PromptEditor.tsx
+apps/web/lib/business-api/ic.json
+apps/web/lib/business-api/ic.ts
+apps/web/lib/ic/canvas/node-prompt-snapshot.ts
+apps/web/test/ic-node-prompt.spec.mts
+apps/web/test/ic-node-prompt.test.mts
+
+prompt-browser
+  2 passed (11.0s)
+
+prompt-arch
+$ node tools/dev/architecture.mts
+架构边界通过 · 重复片段对 2493 · 可维护性提醒 0 · 新增重复率 0.00%  .cache/architecture/index.html
+
+prompt-plan
+$ node tools/dev/affected.mts --plan
+回归范围 全量验证
