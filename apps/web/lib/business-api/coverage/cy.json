@@ -2061,6 +2061,94 @@
   },
   {
     "features": ["CY-008"],
+    "operation": "加载项目最近的动画审批和图书制作任务",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx",
+    "client": "cy.projectHistory.fetchProjectHistoryTasks",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks",
+    "test": "apps/web/test/cy-history-reopen-fulltext.spec.mts",
+    "kind": "api",
+    "reason": "可见页面按项目读取至多 20 条，关闭状态、阶段、版本与更新时间用于定位续作。"
+  },
+  {
+    "features": ["CY-006", "CY-008"],
+    "operation": "确认关闭动画审批任务并保留进度",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx",
+    "client": "cy.projectHistory.closeProjectHistoryTask",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/edit/{id}/close",
+    "test": "apps/web/test/cy-history-reopen-fulltext.spec.mts",
+    "kind": "api",
+    "reason": "EditFlowList 的关闭按钮经 CloseTask 确认，提交 confirmed、version 和 updatedAt。成功后进入项目历史。"
+  },
+  {
+    "features": ["CY-006", "CY-008"],
+    "operation": "从最近任务重开动画审批任务",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx",
+    "client": "cy.projectHistory.reopenProjectHistoryTask",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/edit/{id}/reopen",
+    "test": "apps/web/test/cy-history-reopen-fulltext.spec.mts",
+    "kind": "api",
+    "reason": "仅对已关闭且可写的任务开放。携带原版本与更新时间，成功后回到原审批检查点。"
+  },
+  {
+    "features": ["CY-006", "CY-008"],
+    "operation": "确认删除已关闭的动画审批任务",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx",
+    "client": "cy.projectHistory.deleteProjectHistoryTask",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/edit/{id}/delete",
+    "test": "apps/web/test/cy-history-reopen-fulltext.spec.mts",
+    "kind": "api",
+    "reason": "取消确认不写入。确认后按版本及更新时间删除任务并刷新列表，保留素材与成片。"
+  },
+  {
+    "features": ["CY-008", "CY-012"],
+    "operation": "确认关闭图书制作任务并保留进度",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx",
+    "client": "cy.projectHistory.closeProjectHistoryTask",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/book/{id}/close",
+    "test": "apps/web/test/cy-history-reopen-fulltext.spec.mts",
+    "kind": "api",
+    "reason": "StudioCreationRuns 的关闭按钮经 CloseTask 确认，提交 confirmed、version 和 updatedAt。成功后进入项目历史。"
+  },
+  {
+    "features": ["CY-008", "CY-012"],
+    "operation": "从最近任务重开图书制作任务",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx",
+    "client": "cy.projectHistory.reopenProjectHistoryTask",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/book/{id}/reopen",
+    "test": "apps/web/test/cy-history-reopen-fulltext.spec.mts",
+    "kind": "api",
+    "reason": "仅对已关闭且可写的任务开放。携带原版本与更新时间，成功后按 bookId 和制作记录 ID 回到原书。"
+  },
+  {
+    "features": ["CY-008", "CY-012"],
+    "operation": "确认删除已关闭的图书制作任务",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx",
+    "client": "cy.projectHistory.deleteProjectHistoryTask",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/book/{id}/delete",
+    "test": "apps/web/test/cy-history-reopen-fulltext.spec.mts",
+    "kind": "api",
+    "reason": "取消确认不写入。确认后按版本及更新时间删除任务并刷新列表，保留素材与成片。"
+  },
+  {
+    "features": ["CY-008"],
+    "operation": "按历史成片版本分段展开字幕全文",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/history/HistoryText.tsx",
+    "client": "cy.projectHistory.fetchProjectHistoryFullText",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/{historyId}/fulltext/{versionNo}?part={part}",
+    "test": "apps/web/test/cy-history-reopen-fulltext.spec.mts",
+    "kind": "api",
+    "reason": "按需从第 0 段读取并核对版本、段号、总段数、字符数和 SHA-256。切换时取消原请求，缺失或校验失败不显示残文。"
+  },
+  {
+    "features": ["CY-008"],
     "operation": "按条件分页查找历史版本",
     "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/history/use-history-workspace.ts",
     "client": "cy.projectHistory.fetchProjectHistoryList",
@@ -2799,6 +2887,28 @@
     "test": "apps/web/test/qa-cy-book.test.mts",
     "kind": "server",
     "reason": "由图书出片请求触发。"
+  },
+  {
+    "features": ["CY-014"],
+    "operation": "读取 CC0 动作音效目录状态和刷新权限",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreation.ts",
+    "client": "cy.bookCreation.getStudioCreationCatalog",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation",
+    "test": "apps/web/test/cy-cc0-catalog-browser.test.mts",
+    "kind": "api",
+    "reason": "共用创作目录响应的 creation.soundCatalog，区分未配置、离线、同步和可用状态，读取不触发手动刷新。"
+  },
+  {
+    "features": ["CY-014"],
+    "operation": "手动刷新图书创作的 CC0 动作音效目录",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreation.ts",
+    "client": "cy.bookCreation.refreshStudioSoundCatalog",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/sound-catalog/refresh",
+    "test": "apps/web/test/cy-cc0-catalog-browser.test.mts",
+    "kind": "api",
+    "reason": "逐次按账号和图书验权。仅在可刷新且本页无在途刷新时提交，不传文稿或素材内容。回执读取 soundCatalog，离线时保留可用目录。"
   },
   {
     "features": ["CY-012", "CY-015"],

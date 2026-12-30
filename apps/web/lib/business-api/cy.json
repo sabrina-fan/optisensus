@@ -27,6 +27,7 @@
   "CY-006": [
     "editApproval",
     "editApprovalOriginal",
+    "projectHistory",
     "animation",
     "editor",
     "editRevision",
@@ -49,7 +50,7 @@
     "shared.upload",
     "shared.models"
   ],
-  "CY-012": ["bookCreation", "bookStudio", "bookBatch"],
+  "CY-012": ["bookCreation", "bookStudio", "bookBatch", "projectHistory"],
   "CY-013": ["manuscript", "editor", "shared.preview"],
   "CY-014": [
     "sound",

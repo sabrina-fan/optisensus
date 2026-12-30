@@ -191,6 +191,24 @@ async function runVisionAndModelsProbes(state: ProbeState) {
   }
 }
 
+async function runSoundCatalogProbes(state: ProbeState) {
+  const base = state.modules.get('cy')!.bookStudio!.bookStudioBasePath!(state.work)
+  await probeEndpoint(state, 'cy.bookCreation.getStudioCreationCatalog', base, 'book-1')
+  await probeEndpoint(state, 'cy.bookCreation.refreshStudioSoundCatalog', base, 'book-1')
+}
+
+async function runProjectHistoryProbes(state: ProbeState) {
+  const base = state.modules.get('cy')!.projectHistory!.projectHistoryBasePath!(state.work, 'p')
+  const { signal } = new AbortController()
+  await probeEndpoint(state, 'cy.projectHistory.fetchProjectHistoryTasks', base, signal)
+  for (const kind of ['edit', 'book']) {
+    const task = { kind, id: 'task-1', version: 5, updatedAt: '2026-12-01T00:00:00Z' }
+    for (const action of ['close', 'reopen', 'delete'])
+      await probeEndpoint(state, 'cy.projectHistory.' + action + 'ProjectHistoryTask', base, task, signal)
+  }
+  await probeEndpoint(state, 'cy.projectHistory.fetchProjectHistoryFullText', base, 'item', 7, signal)
+}
+
 async function runFrameStudioProbes(state: ProbeState) {
   const base = state.modules.get('cy')!.frameJobs!.frameJobsBasePath!(state.work, 'p')
   await probeEndpoint(state, 'cy.frameStudio.studioSourceVideoUrl', base, 'v')
@@ -282,6 +300,8 @@ async function executeProbe() {
     await runJmStaticProbes(state)
     const api = await runNarrationProbes(state)
     await runVisionAndModelsProbes(state)
+    await runProjectHistoryProbes(state)
+    await runSoundCatalogProbes(state)
     await runFrameStudioProbes(state)
     await runReferenceUploadProbes(state)
     return await runSessionSwitchProbe(state, api)
@@ -302,6 +322,8 @@ export const probeScenarios = [
   runJmStaticProbes,
   runNarrationProbes,
   runVisionAndModelsProbes,
+  runProjectHistoryProbes,
+  runSoundCatalogProbes,
   runFrameStudioProbes,
   runReferenceUploadProbes,
   assertSessionChanged,
