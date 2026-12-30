@@ -130,8 +130,7 @@ async function syncCatalog(mode: Catalog) {
   }
 }
 
-await runAdapter((input: Input | { catalog: Catalog }) => {
-  if ('catalog' in input) return syncCatalog(input.catalog)
+function inspectMix(input: Input) {
   const { profile, mutedShots = [], voiceSamples = 96000, license } = input
   const externalSounds = soundsFor(license)
   try {
@@ -181,4 +180,8 @@ await runAdapter((input: Input | { catalog: Catalog }) => {
       return { error: error.code }
     throw error
   }
-})
+}
+
+await runAdapter((input: Input | { catalog: Catalog }) =>
+  'catalog' in input ? syncCatalog(input.catalog) : inspectMix(input),
+)
