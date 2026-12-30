@@ -170,21 +170,42 @@ test('MP-CNY 旧取帧详情按元展示预估与结算，毫秒保持原单位'
     await clickReconcile(page)
     await expectJobStatus(page, 'succeeded')
     await assertSucceededSettlement(page, services, jobId)
+    const usage = page.getByTestId('frame-job-card').getByText('执行记录与用量', { exact: true })
+    await expect(usage).toBeVisible()
+    await usage.click()
+    const section = page.getByTestId('frame-job-usage-section')
+    await expect(section).toBeVisible()
+    await page.getByTestId('frame-event-panel').locator('summary').click()
+    await expect(page.getByTestId('frame-event-item').first()).toBeVisible()
     const row = page.locator('[data-testid="frame-reservation"][data-unit="provider_fee_micros"]')
+    await expect(row).toBeVisible()
     await expect(row).toContainText('0.000300 元')
     await expect(row).toContainText('0.000360 元')
     await row.screenshot({ path: test.info().outputPath('frame.png') })
-    for (const width of [1600, 1180, 920, 360]) {
+    // 920px 时工作区切为单栏，账表容器与 1600px 双栏时一样超过 700px。
+    const table = section.getByTestId('frame-reservations')
+    for (const [width, layout] of [
+      [1600, 'columns'],
+      [1180, 'labels'],
+      [920, 'columns'],
+      [360, 'labels'],
+    ] as const) {
       await page.setViewportSize({ width, height: 900 })
-      const section = page.getByTestId('frame-job-usage-section')
+      await expect(section).toBeVisible()
+      const containerWidth = await table.evaluate((el) => el.parentElement!.clientWidth)
+      console.log('取帧账表', width, containerWidth, layout)
+      if (layout === 'columns') expect(containerWidth).toBeGreaterThan(700)
+      else expect(containerWidth).toBeLessThanOrEqual(700)
       await section.screenshot({ path: test.info().outputPath('frame-' + width + '.png') })
-      // 920px 时工作区切为单栏，详情反而比桌面双栏更宽。
-      await checkAmountTable(
-        section.getByTestId('frame-reservations'),
-        width,
-        width === 920 ? 'columns' : 'labels',
-        ['单位', '模型', '状态', '预估', '实测', '结算', '冲正/释放原因'],
-      )
+      await checkAmountTable(table, width, layout, [
+        '单位',
+        '模型',
+        '状态',
+        '预估',
+        '实测',
+        '结算',
+        '冲正/释放原因',
+      ])
     }
     expect(blocked).toEqual([])
   } finally {
