@@ -1,3 +1,4 @@
+import type { SpeechSelection } from './remake-replica-speech.ts'
 import {
   cancelRemakeAnalysis,
   cancelRemakeRun,
@@ -15,7 +16,7 @@ import { uploadAssetMedia } from '../../../lib/remake-upload.ts'
 export type ReplicaCreateForm = {
   name: string
   cutsText: string
-  speechProfileKey: string
+  speech: SpeechSelection | null
   ocrProfileKey: string
 }
 
@@ -40,7 +41,7 @@ export function replicaCreatePayload(
     referenceId: reference.id,
     name: input.name.trim() || `${reference.fileName} 复刻`,
     ...(cuts.length > 0 ? { cuts } : {}),
-    ...(input.speechProfileKey.trim().length > 0 ? { speechProfileKey: input.speechProfileKey.trim() } : {}),
+    ...(input.speech ? { speechProfileKey: input.speech.profile.profileKey } : {}),
     ...(input.ocrProfileKey.trim().length > 0 ? { ocrProfileKey: input.ocrProfileKey.trim() } : {}),
   }
 }

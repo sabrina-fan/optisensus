@@ -1,3 +1,4 @@
+import { speechOrder } from './remake-replica-speech.ts'
 import { getRemakePlan, listRemakeEngines, listRemakePlans } from '../../../lib/remake-plan-client.ts'
 import { isWriteDenied, requestFingerprint, unexpectedFailure } from './remake-request-control.ts'
 import {
@@ -78,15 +79,15 @@ function applyCreatePlanResult(
   runtime: ReplicaRuntime,
   scope: ReplicaScope,
   result: Awaited<ReturnType<typeof submitCreatePlan>>,
-  fingerprint: string,
+  order: { complete: () => void; persistent: boolean },
 ): void {
   if (!runtime.isCurrent(scope)) return
   if (!result.ok) {
-    if (result.error.status > 0) runtime.vault.release(fingerprint)
+    if (!order.persistent && result.error.status > 0) order.complete()
     runtime.reportFailure(result.error, scope)
     return
   }
-  runtime.vault.release(fingerprint)
+  order.complete()
   if (!runtime.canWriteNow(scope)) return
   runtime.syncDetail(result.value)
   runtime.setStatus({
@@ -95,20 +96,17 @@ function applyCreatePlanResult(
   })
 }
 
+function creationAllowed(runtime: ReplicaRuntime, scope: ReplicaScope) {
+  return isWritableIdle(runtime, scope) && !runtime.soundRef.current.dirty && !runtime.shotsDirtyRef.current
+}
+
 export async function createReplicaPlan(runtime: ReplicaRuntime, input: ReplicaCreateForm): Promise<void> {
   const scope = runtime.scopeRef.current
   const currentReference = runtime.propsRef.current.reference
-  if (
-    !currentReference ||
-    !isWritableIdle(runtime, scope) ||
-    runtime.soundRef.current.dirty ||
-    runtime.shotsDirtyRef.current
-  ) {
-    return
-  }
+  if (!currentReference || !creationAllowed(runtime, scope)) return
   if (!runtime.beginBusy('create')) return
   runtime.mutationEpochRef.current += 1
-  runtime.setStatus({ state: 'loading', message: '正在分析参考片分镜、运镜与人声区间…' })
+  runtime.setStatus({ state: 'loading', message: '正在分析参考片…' })
   const payload = replicaCreatePayload(currentReference, input)
   const fingerprint = requestFingerprint({
     action: 'create-plan',
@@ -116,16 +114,23 @@ export async function createReplicaPlan(runtime: ReplicaRuntime, input: ReplicaC
     projectId: scope.projectId,
     payload,
   })
-  const requestKey = runtime.vault.acquire('rmp', fingerprint)
   try {
+    const order = input.speech
+      ? await speechOrder(scope.workspaceId, input.speech, fingerprint)
+      : {
+          key: runtime.vault.acquire('rmp', fingerprint),
+          complete: () => runtime.vault.release(fingerprint),
+          persistent: false,
+        }
+    if (!runtime.canWriteNow(scope)) return
     const result = await submitCreatePlan(
       scope.workspaceId,
       scope.projectId,
       currentReference,
       input,
-      requestKey,
+      order.key,
     )
-    applyCreatePlanResult(runtime, scope, result, fingerprint)
+    applyCreatePlanResult(runtime, scope, result, order)
   } catch (error) {
     if (runtime.isCurrent(scope)) runtime.reportFailure(unexpectedFailure('', error), scope)
   } finally {

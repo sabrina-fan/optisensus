@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { speechAnalysisEvidence } from '../../api/test/support/mp-006-analysis-fixtures.mts'
 import { seedLProfile } from '../../api/test/support/mp-005-l-fixtures.mts'
 import { resolveTools } from '../../api/src/render/engine-support.ts'
 import {
@@ -24,7 +25,7 @@ import {
 import { permissionPasswords } from './support/permissions-web-fixtures.mts'
 import { startRemakeServices } from './support/ic-015-remake-services.mts'
 
-const screenshotDir = resolve(root, '.scratch/delivery/evidence/ic-015-b')
+const screenshotDir = resolve(root, process.env.IC015_SCREENSHOT_DIR ?? '.scratch/delivery/evidence/ic-015-b')
 const speechProfileKey = 'speech-analysis-review'
 const ownerEmail = 'web-ic-015-b-owner@example.test'
 const viewerEmail = 'web-ic-015-b-viewer@example.test'
@@ -49,7 +50,7 @@ async function loginAs(page: Page, email: string): Promise<void> {
   await expect(page).toHaveURL(/\/workbench$/u)
 }
 
-async function importAndAnalyzeShots(page: Page): Promise<void> {
+async function importReference(page: Page): Promise<void> {
   await page
     .getByTestId('remake-file-input')
     .setInputFiles({ name: 'multi-shot-ref.mp4', mimeType: 'video/mp4', buffer: multiShotBytes })
@@ -57,8 +58,12 @@ async function importAndAnalyzeShots(page: Page): Promise<void> {
   await expect(page.getByTestId('remake-import-status')).toHaveAttribute('data-state', 'success', {
     timeout: 30_000,
   })
+}
+
+async function importAndAnalyzeShots(page: Page): Promise<void> {
+  await importReference(page)
   await page.getByTestId('replica-name-input').fill('三镜复刻验收')
-  await page.getByTestId('replica-speech-profile-input').fill(speechProfileKey)
+  await page.getByTestId('replica-speech-profile-input').selectOption(speechProfileKey)
   await page.getByTestId('replica-create-button').click()
   await expect(page.getByTestId('replica-status')).toHaveAttribute('data-state', 'success', {
     timeout: 45_000,
@@ -131,6 +136,34 @@ async function previewAndExport(page: Page): Promise<void> {
   await shot(page, '05-export-report-and-grant.png', page.getByTestId('replica-runs-box'))
 }
 
+const vadKey = 'studio-voice-detector'
+function seedDetectionProfiles(ns: string) {
+  const sim = services.modelSimulator
+  const vad = {
+    purpose: 'speech.vad',
+    modelId: 'detect-voice-activity',
+    provider: 'volcengine-mediakit',
+    credentialAlias: 'mk-vad',
+    parameters: {},
+  }
+  for (const entry of [
+    { profileKey: vadKey },
+    { profileKey: 'revoked-vad' },
+    { profileKey: 'wrong-model', modelId: 'separate-voice' },
+    { profileKey: 'wrong-provider', provider: 'http', credentialAlias: 'other-vad' },
+    { profileKey: 'wrong-tag', capabilities: ['speech.analysis'] },
+    { profileKey: 'foreign-purpose', purpose: 'speech.transcribe', capabilities: ['speech.vad'] },
+  ])
+    seedLProfile(sim, ns, { ...vad, ...entry })
+  sim.setAuthorization(ns, 'revoked-vad', 'revoked', null)
+  seedLProfile(sim, ns, {
+    profileKey: 'legacy-analyze',
+    purpose: 'speech.analyze',
+    capabilities: ['speech.analysis'],
+    modelId: 'synthetic-analysis',
+  })
+}
+
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
@@ -149,6 +182,14 @@ test.beforeAll(async () => {
   const owner = await createSessionAccount(services.apiBase, ownerEmail, '合成 IC-015-B 作者')
   const workspaceId = await createWorkspace(services.apiBase, ownerEmail, 'IC-015-B 复刻空间')
   const namespace = await grantEntitlement(services.apiBase, owner.cookie, workspaceId, 'ic')
+  seedDetectionProfiles(namespace)
+  await configureWebModelBudget(services.apiBase, owner, {
+    workspaceId,
+    workbench: 'ic',
+    taskKind: 'speech',
+    model: 'detect-voice-activity',
+    operation: 'speech.vad',
+  })
   const operation = 'speech.analysis'
   const model = `vendor-speech-${speechProfileKey}`
   seedLProfile(services.modelSimulator, namespace, {
@@ -201,10 +242,142 @@ test('只读成员访问时复刻写入控件全部禁用', async ({ page }) => 
   await page.goto(`${services.webBase}/ic-015/remake`, { waitUntil: 'networkidle' })
   await expect(page.getByTestId('remake-workbench')).toHaveAttribute('data-can-write', 'false')
   await expect(page.getByTestId('replica-create-button')).toBeDisabled()
+  await expect(page.getByTestId('replica-speech-profile-input')).toBeDisabled()
   await expect(page.getByTestId('replica-preview-button')).toBeDisabled()
   await expect(page.getByTestId('replica-export-button')).toBeDisabled()
   await expect(page.getByTestId('replica-shot-replace-input-0')).toBeDisabled()
   await expect(page.getByTestId('replica-shot-approve-0')).toBeDisabled()
   await shot(page, '06-viewer-readonly.png', page.getByTestId('remake-replica-panel'))
+  expect(blocked).toEqual([])
+})
+
+async function openVoiceForm(page: Page) {
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked, [services.proxyUrl, services.assets.url])
+  await loginAs(page, ownerEmail)
+  await page.goto(services.webBase + '/ic-015/remake', { waitUntil: 'networkidle' })
+  if (!(await page.getByTestId('replica-name-input').count())) await importReference(page)
+  return blocked
+}
+
+test('IC-015 独立人声检测可选，未选择时不派语音单', async ({ page }) => {
+  const blocked = await openVoiceForm(page)
+  const selector = page.getByTestId('replica-speech-profile-input')
+  await expect(selector).toHaveValue('')
+  await expect(selector.locator('option')).toHaveCount(4)
+  const keys = await selector
+    .locator('option')
+    .evaluateAll((options) => options.map((o) => o.getAttribute('value')))
+  expect(new Set(keys)).toEqual(new Set(['', speechProfileKey, 'legacy-analyze', vadKey]))
+  const start = services.modelSimulator.requests.length
+  await page.getByTestId('replica-name-input').fill('仅分析画面')
+  await page.getByTestId('replica-create-button').click()
+  await expect(page.getByTestId('replica-status')).toHaveAttribute('data-state', 'success', {
+    timeout: 30000,
+  })
+  expect(
+    services.modelSimulator.requests.slice(start).some((r) => r.path.startsWith('/v1/speech/')),
+  ).toBeFalsy()
+  expect(blocked).toEqual([])
+})
+
+test('IC-015 人声检测选定后切换账号或撤权，阻止创建计划', async ({ page }) => {
+  const blocked = await openVoiceForm(page)
+  const selected = page.getByTestId('replica-speech-profile-input')
+  await selected.selectOption(vadKey)
+  const posts: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/remake-plans')) posts.push(r.url())
+  })
+  const send = async () => {
+    await page.getByTestId('replica-create-button').click()
+    await expect(page.getByTestId('replica-status')).toContainText('账号或语音档案已变更')
+  }
+  await page.route('**/api/workbench', (route) =>
+    route.fulfill({ json: { status: 'ok', user: { id: 'switched-user' } } }),
+  )
+  await send()
+  await page.unroute('**/api/workbench')
+  await page.reload({ waitUntil: 'networkidle' })
+  await selected.selectOption(vadKey)
+  const sim = services.modelSimulator
+  const ns = sim.requests.findLast((r) => r.path === '/v1/models/capabilities')?.claims?.ownerNamespace
+  expect(ns).toBeTruthy()
+  sim.setAuthorization(ns!, vadKey, 'revoked', null)
+  try {
+    await send()
+  } finally {
+    sim.setAuthorization(ns!, vadKey, 'active', null)
+  }
+  expect(posts).toEqual([])
+  expect(blocked).toEqual([])
+})
+
+function setVoiceIntervals() {
+  const evidence = speechAnalysisEvidence({ silence: { noiseDb: -40, minDurationMs: 1500 } })
+  services.modelSimulator.setAnalysisScenario({
+    submitStatus: 'succeeded',
+    evidence: {
+      ...evidence,
+      speechRate: {
+        value: null,
+        spokenCharacters: 0,
+        effectiveMs: null,
+        excludedPauseMs: 0,
+        wordCount: 0,
+        timedWordCount: 0,
+      },
+    },
+  })
+}
+
+test('IC-015 人声检测回执失联，刷新后原用户重试只查冻结原单', async ({ page }) => {
+  const blocked = await openVoiceForm(page)
+  const sim = services.modelSimulator
+  setVoiceIntervals()
+  const start = sim.requests.length
+  const requests: unknown[] = []
+  await page.route('**/remake-plans', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    requests.push(route.request().postDataJSON())
+    if (requests.length > 2) return route.continue()
+    const accepted = await route.fetch()
+    expect(accepted.status()).toBe(requests.length === 1 ? 201 : 200)
+    await route.fulfill({
+      status: 503,
+      json: { code: 'REMAKE_PLAN_ANALYSIS_PENDING', message: '原单待核对' },
+    })
+  })
+  const submit = async () => {
+    await page.getByTestId('replica-name-input').fill('原片人声区间')
+    await page.getByTestId('replica-speech-profile-input').selectOption(vadKey)
+    await page.getByTestId('replica-create-button').click()
+  }
+  await submit()
+  await expect(page.getByTestId('replica-status')).toHaveAttribute(
+    'data-code',
+    'REMAKE_PLAN_ANALYSIS_PENDING',
+    { timeout: 30000 },
+  )
+  await expect(page.getByTestId('replica-status')).toContainText('查询原单')
+  await submit()
+  await expect(page.getByTestId('replica-status')).toContainText('查询原单')
+  await page.reload({ waitUntil: 'networkidle' })
+  await submit()
+  await expect(page.getByTestId('replica-status')).toHaveAttribute('data-state', 'success', {
+    timeout: 30000,
+  })
+  expect(requests).toHaveLength(3)
+  expect(requests[1]).toEqual(requests[0])
+  expect(requests[2]).toEqual(requests[0])
+  const posts = sim.requests.slice(start).filter((r) => r.path === '/v1/speech/analyses')
+  expect(posts).toHaveLength(1)
+  expect(posts[0]?.body).toMatchObject({ model: { purpose: 'speech.vad', profileKey: vadKey } })
+  const audit = page.getByTestId('replica-voice-audit')
+  await expect(page.getByTestId('replica-voice-intervals')).toContainText('2 段人声')
+  await expect(page.getByTestId('replica-voice-intervals')).toContainText('无逐词时间戳')
+  await expect(audit).not.toContainText('字/秒')
+  await shot(page, 'vad-selection.png', page.getByTestId('replica-create-form'))
+  await shot(page, 'vad-recovered.png', page.getByTestId('replica-analysis-box'))
   expect(blocked).toEqual([])
 })
