@@ -1,6 +1,6 @@
 'use client'
 
-import { ActionButton, FormMessage, TextField, usePendingActions } from '@optisensus/ui'
+import { ActionButton, FormMessage, PasswordField, usePasswordPair, usePendingActions } from '@optisensus/ui'
 import { useState, type FormEvent } from 'react'
 import { AuthShell } from '../../lib/auth-shell.tsx'
 import { readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
@@ -13,7 +13,7 @@ export function ChangePasswordForm({
   mustChangePassword: boolean
 }) {
   const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
+  const pair = usePasswordPair('change-new-password')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const { pending, run } = usePendingActions()
@@ -21,6 +21,8 @@ export function ChangePasswordForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!pair.matches) return
+    const newPassword = pair.password
     await run('submit', async () => {
       setError('')
       try {
@@ -30,7 +32,7 @@ export function ChangePasswordForm({
           return
         }
         setCurrentPassword('')
-        setNewPassword('')
+        pair.clear()
         setSuccess(true)
       } catch {
         setError('业务服务暂不可用，请稍后重试')
@@ -50,11 +52,10 @@ export function ChangePasswordForm({
       ) : (
         <ChangePasswordFields
           currentPassword={currentPassword}
-          newPassword={newPassword}
+          pair={pair}
           error={error}
           busy={busy}
           onCurrentChange={setCurrentPassword}
-          onNewChange={setNewPassword}
           onSubmit={submit}
         />
       )}
@@ -95,46 +96,36 @@ function PasswordUpdated() {
 
 function ChangePasswordFields({
   currentPassword,
-  newPassword,
+  pair,
   error,
   busy,
   onCurrentChange,
-  onNewChange,
   onSubmit,
 }: {
   currentPassword: string
-  newPassword: string
+  pair: ReturnType<typeof usePasswordPair>
   error: string
   busy: boolean
   onCurrentChange: (value: string) => void
-  onNewChange: (value: string) => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>
 }) {
   return (
     <form
+      method="post"
       className="os-form"
       onSubmit={(event) => {
         void onSubmit(event)
       }}
     >
-      <TextField
+      <PasswordField
+        name="currentPassword"
         label="当前密码"
         testId="change-current-password"
-        type="password"
         autoComplete="current-password"
         value={currentPassword}
         onChange={onCurrentChange}
-        required
       />
-      <TextField
-        label="新密码"
-        testId="change-new-password"
-        type="password"
-        autoComplete="new-password"
-        value={newPassword}
-        onChange={onNewChange}
-        required
-      />
+      {pair.fields}
       {error ? (
         <FormMessage kind="error" testId="change-password-error">
           {error}
@@ -142,6 +133,7 @@ function ChangePasswordFields({
       ) : null}
       <ActionButton
         type="submit"
+        disabled={!pair.matches}
         variant="primary"
         fullWidth
         busy={busy}

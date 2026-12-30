@@ -9,13 +9,19 @@ function text(data: FormData, field: string) {
   return typeof raw === 'string' ? raw.trim() : ''
 }
 
+function createAccount(data: FormData, email: string) {
+  const password = data.get('password')
+  if (typeof password !== 'string' || !password || password !== data.get('confirmPassword')) return undefined
+  return request('/v1/admin/users', { name: text(data, 'name'), email, password })
+}
+
 async function account(data: FormData) {
   const email = text(data, 'email')
   switch (text(data, 'action')) {
     case 'space':
       return request(spacesPath, { name: text(data, 'name') })
     case 'user':
-      return request('/v1/admin/users', { name: text(data, 'name'), email, password: data.get('password') })
+      return createAccount(data, email)
     case 'grant':
       return request('/v1/admin/platform-admins', { email })
     case 'revoke': {

@@ -1,6 +1,13 @@
 'use client'
 
-import { ActionButton, FormMessage, StateView, TextField, usePendingActions } from '@optisensus/ui'
+import {
+  ActionButton,
+  FormMessage,
+  StateView,
+  PasswordField,
+  TextField,
+  usePendingActions,
+} from '@optisensus/ui'
 import { useState, type FormEvent } from 'react'
 import { AuthShell } from '../../lib/auth-shell.tsx'
 import { asRecord, readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
@@ -96,6 +103,7 @@ function LoginFields({
 }) {
   return (
     <form
+      method="post"
       className="os-form"
       onSubmit={(event) => {
         void onSubmit(event)
@@ -103,6 +111,7 @@ function LoginFields({
     >
       <TextField
         label="邮箱"
+        name="email"
         testId="login-email"
         type="email"
         autoComplete="username"
@@ -110,14 +119,13 @@ function LoginFields({
         onChange={onEmailChange}
         required
       />
-      <TextField
+      <PasswordField
+        name="password"
         label="密码"
         testId="login-password"
-        type="password"
         autoComplete="current-password"
         value={password}
         onChange={onPasswordChange}
-        required
       />
       {error ? (
         <FormMessage kind="error" testId="login-error">

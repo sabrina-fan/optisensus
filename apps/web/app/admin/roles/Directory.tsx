@@ -1,3 +1,4 @@
+import { CreateAccount } from './CreateAccount.tsx'
 import { ResetRequests } from './ResetRequests.tsx'
 import { id, read, rows, spacesPath } from './access.ts'
 import { update } from './actions.ts'
@@ -32,22 +33,7 @@ function Accounts() {
       <Administrator grant />
       <Administrator grant={false} />
       <h3>创建账号</h3>
-      <form className={styles.form} action={update}>
-        <input type="hidden" name="action" value="user" />
-        <label>
-          姓名
-          <input name="name" required />
-        </label>
-        <label>
-          邮箱
-          <input type="email" name="email" required />
-        </label>
-        <label>
-          初始密码
-          <input type="password" autoComplete="new-password" name="password" required />
-        </label>
-        <Submit label="创建账号" />
-      </form>
+      <CreateAccount />
     </details>
   )
 }

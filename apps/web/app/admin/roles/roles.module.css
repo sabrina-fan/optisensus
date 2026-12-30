@@ -251,3 +251,14 @@
     grid-column: 1/-1;
   }
 }
+
+.form > :global(.os-field) {
+  flex: 1 1 190px;
+  gap: 4px;
+  font-size: 14px;
+}
+@media (max-width: 700px) {
+  .form > :global(.os-field) {
+    flex-basis: 100%;
+  }
+}

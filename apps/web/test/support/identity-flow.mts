@@ -1,3 +1,4 @@
+import { verifyToggle, verifyMismatch } from './password-fields.mts'
 import { expect, type Page } from '@playwright/test'
 import {
   adminToken,
@@ -101,7 +102,15 @@ export async function loginFirstTimeAndVerifyGate(ctx: WebFlowContext): Promise<
 export async function changePasswordAndRelogin(ctx: WebFlowContext): Promise<void> {
   const { page, webBase } = ctx
   await page.getByTestId('change-current-password').fill('wrong-Base003-2026!')
+  await verifyToggle(page, 'change-current-password', '当前密码', 'current-password')
   await page.getByTestId('change-new-password').fill(changedPassword)
+  await verifyToggle(page, 'change-new-password', '新密码', 'new-password')
+  await verifyMismatch(
+    page,
+    'change-new-password',
+    changedPassword,
+    page.getByTestId('change-password-submit'),
+  )
   await page.getByTestId('change-password-submit').click()
   await expect(page.getByTestId('change-password-error')).toBeVisible()
   await page.getByTestId('change-current-password').fill(initialPassword)
@@ -199,6 +208,13 @@ export async function verifyUnapprovedAndExpiredReset(ctx: WebFlowContext): Prom
     waitUntil: 'networkidle',
   })
   await page.getByTestId('reset-new-password').fill(expiredAttemptPassword)
+  await verifyToggle(page, 'reset-new-password', '新密码', 'new-password')
+  await verifyMismatch(
+    page,
+    'reset-new-password',
+    expiredAttemptPassword,
+    page.getByTestId('reset-password-submit'),
+  )
   await page.getByTestId('reset-password-submit').click()
   await expect(page.getByTestId('reset-password-error')).toBeVisible()
   await expect(page.getByTestId('reset-password-success')).toHaveCount(0)
@@ -217,6 +233,7 @@ export async function verifyUnapprovedAndExpiredReset(ctx: WebFlowContext): Prom
   await new Promise((resolveWait) => setTimeout(resolveWait, 2600))
   await page.goto(String(firstLink), { waitUntil: 'networkidle' })
   await page.getByTestId('reset-new-password').fill(expiredAttemptPassword)
+  await page.getByTestId('reset-new-password-confirm').fill(expiredAttemptPassword)
   await page.getByTestId('reset-password-submit').click()
   await expect(page.getByTestId('reset-password-error')).toBeVisible()
   await expect(page.getByTestId('reset-password-success')).toHaveCount(0)
@@ -254,12 +271,14 @@ export async function completeAndReuseReset(
   expect(secondToken).toBeTruthy()
   await page.goto(secondLink, { waitUntil: 'networkidle' })
   await page.getByTestId('reset-new-password').fill(resetPassword)
+  await page.getByTestId('reset-new-password-confirm').fill(resetPassword)
   await page.getByTestId('reset-password-submit').click()
   await expect(page.getByTestId('reset-password-success')).toContainText('密码已重置')
   await screenshot(page, '09-reset-success.png')
 
   await page.goto(secondLink, { waitUntil: 'networkidle' })
   await page.getByTestId('reset-new-password').fill('replay-Base003-2026!')
+  await page.getByTestId('reset-new-password-confirm').fill('replay-Base003-2026!')
   await page.getByTestId('reset-password-submit').click()
   await expect(page.getByTestId('reset-password-error')).toBeVisible()
   await expect(page.getByTestId('reset-password-success')).toHaveCount(0)
