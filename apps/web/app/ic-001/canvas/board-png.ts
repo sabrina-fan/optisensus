@@ -147,7 +147,18 @@ export async function verifyOriginal(
   )
     throw Error('当前画布无权读取这份原件，请重新打开画布')
 }
-export async function grant(workspace: string, node: CanvasNode, project: string, signal: AbortSignal) {
+function sourceOf(canvas: CanvasProject, node: CanvasNode) {
+  if (!Number.isSafeInteger(canvas.version) || canvas.version < 1) throw Error('请先保存画布再授权')
+  return { canvasId: canvas.id, version: canvas.version, nodeId: node.id }
+}
+export async function grant(
+  workspace: string,
+  canvas: CanvasProject,
+  node: CanvasNode,
+  project: string,
+  signal: AbortSignal,
+) {
+  const sourceCanvas = sourceOf(canvas, node)
   const version = asset(node)
   if (!version || !project) throw Error('请核对图片版本和目标项目')
   const path =
@@ -161,7 +172,7 @@ export async function grant(workspace: string, node: CanvasNode, project: string
   const response = await requestJson(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ versionId: version.versionId }),
+    body: JSON.stringify({ versionId: version.versionId, sourceCanvas }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
   })
   if (!response.ok) throw Error(response.error.message)

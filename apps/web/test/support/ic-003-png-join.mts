@@ -1,4 +1,7 @@
-import { test, type Page } from '@playwright/test'
+import { buildZip } from '../../../api/test/support/imports-zip-builder.mts'
+import { readFile } from 'node:fs/promises'
+import { graph } from './ic-002-board-tools.mts'
+import { expect, test, type Page } from '@playwright/test'
 import { freePort, startOnPort } from '../../../../tools/dev/services-harness.mts'
 import {
   createTestFlowContext,
@@ -110,4 +113,46 @@ export async function inspectTiles(page: Page) {
       overlap: boxes[0]!.right > boxes[1]!.left || boxes[0]!.bottom > boxes[2]!.top,
     }
   })
+}
+
+export async function importViews(page: Page) {
+  const data = await readFile('public/ic-003/fixtures/mask-sample.png')
+  const metadata = { storageKey: 'private-cover', mimeType: 'image/png', bytes: data.length }
+  const exportedAt = '2026-12-22T10:00:00.000Z'
+  const path = 'projects/scene/files/cover.png'
+  const nodes = ['panorama', 'image'].map((type, index) => ({
+    type,
+    id: 'photo' + index,
+    title: '海岸',
+    position: { x: 130 + index * 310, y: 145 },
+    width: 288,
+    height: 210,
+    metadata,
+  }))
+  const project = {
+    id: 'scene',
+    title: '日光',
+    createdAt: exportedAt,
+    updatedAt: exportedAt,
+    connections: [],
+    nodes,
+    viewport: { x: 0, y: 0, k: 1 },
+  }
+  const manifest = {
+    exportedAt,
+    app: 'infinite-canvas',
+    version: 3,
+    projects: [{ project, files: [{ path, ...metadata }] }],
+  }
+  const buffer = buildZip([
+    { name: 'projects.json', data: JSON.stringify(manifest) },
+    { name: path, data },
+  ])
+  await page
+    .getByTestId('archive-file-input')
+    .setInputFiles({ name: 'scene.zip', mimeType: 'application/zip', buffer })
+  await page.getByTestId('archive-import-button').click()
+  await expect(page.getByTestId('archive-import-status')).toHaveAttribute('data-state', 'success')
+  await graph(page, 2, 0)
+  return data
 }

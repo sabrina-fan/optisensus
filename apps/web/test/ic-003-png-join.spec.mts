@@ -1,18 +1,15 @@
 import { createCanvas } from '../../api/test/support/canvas-http-client.mts'
-import { startBoard, inspectTiles } from './support/ic-003-png-join.mts'
 import { login, observePosts } from './support/qa-ica-browser.mts'
 import { seedLProfile } from '../../api/test/support/mp-005-l-fixtures.mts'
 import { modelRequests } from '../../api/test/support/script-video-http-model-helpers.mts'
-import { save } from './support/ic-002-board-tools.mts'
 import { createActiveAccount, revokeEntitlement } from '../../api/test/support/permissions-http-flow.mts'
-import { buildZip } from '../../api/test/support/imports-zip-builder.mts'
 import { readZipEntry } from '../lib/manuscript-zip.ts'
-import { open, fixtures } from './support/ic-003-png-join.mts'
+import { open, fixtures, startBoard, inspectTiles, importViews } from './support/ic-003-png-join.mts'
 import { createNamedProject } from '../../api/test/support/projects-http-flow.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { graph, picture, button, tool, read } from './support/ic-002-board-tools.mts'
+import { save, graph, picture, button, tool, read } from './support/ic-002-board-tools.mts'
 
 fixtures()
 test.use({ actionTimeout: 6000, viewport: { width: 1440, height: 900 }, trace: 'off', video: 'off' })
@@ -95,47 +92,6 @@ test('IC-003 高熵 4K 追加及 ZIP 四块保存、历史、原件下载', asyn
   expect(actual).toEqual({ sizes: Array(4).fill([2048, 2048]), differences: 0, overlap: false })
   expect(blocked).toEqual([])
 })
-async function importViews(page: Page) {
-  const data = await readFile('public/ic-003/fixtures/mask-sample.png')
-  const metadata = { storageKey: 'private-cover', mimeType: 'image/png', bytes: data.length }
-  const exportedAt = '2026-12-22T10:00:00.000Z'
-  const path = 'projects/scene/files/cover.png'
-  const nodes = ['panorama', 'image'].map((type, index) => ({
-    type,
-    id: 'photo' + index,
-    title: '海岸',
-    position: { x: 130 + index * 310, y: 145 },
-    width: 288,
-    height: 210,
-    metadata,
-  }))
-  const project = {
-    id: 'scene',
-    title: '日光',
-    createdAt: exportedAt,
-    updatedAt: exportedAt,
-    connections: [],
-    nodes,
-    viewport: { x: 0, y: 0, k: 1 },
-  }
-  const manifest = {
-    exportedAt,
-    app: 'infinite-canvas',
-    version: 3,
-    projects: [{ project, files: [{ path, ...metadata }] }],
-  }
-  const buffer = buildZip([
-    { name: 'projects.json', data: JSON.stringify(manifest) },
-    { name: path, data },
-  ])
-  await page
-    .getByTestId('archive-file-input')
-    .setInputFiles({ name: 'scene.zip', mimeType: 'application/zip', buffer })
-  await page.getByTestId('archive-import-button').click()
-  await expect(page.getByTestId('archive-import-status')).toHaveAttribute('data-state', 'success')
-  await graph(page, 2, 0)
-  return data
-}
 test('IC-003 归档全景经预览取原件，分组保留中文名称并去重', async ({ page }) => {
   const { blocked } = await open(page, 'join-panoramas')
   const data = await importViews(page)
@@ -317,6 +273,33 @@ test('IC-003 追加前切号拒绝写稿，过期画布不覆盖另一个版本'
   await expect(page.getByTestId('board-save')).toBeEnabled()
   expect((await read(user, doc.id)).viewport.x).toBe(933)
   expect(types).toEqual([])
+  expect(blocked).toEqual([])
+})
+test('IC-003 授权按已保存来源版本提交，拒绝后不退回无来源请求', async ({ page }) => {
+  const { blocked, user, doc, ctx, group } = await open(page, 'join-denied')
+  const project = await createNamedProject(ctx, group, '拒绝测试')
+  await page.reload()
+  const source = await picture(page)
+  await source.press('Shift+F10')
+  await button(page, '新建授权副本').click()
+  await store(page)
+  await graph(page, 2, 1)
+  const saved = await read(user, doc.id)
+  const node = saved.nodes[1]!
+  const ref = node.metadata.assetReference as Record<string, string>
+  const bodies: unknown[] = []
+  await page.route('**/assets/*/references', (route) => {
+    bodies.push(route.request().postDataJSON())
+    return route.fulfill({ status: 403, json: { code: 'ROLE_FORBIDDEN', message: '拒绝授权' } })
+  })
+  await page.getByTestId('board-node').last().press('Shift+F10')
+  await button(page, '授权给项目').click()
+  await page.getByLabel('目标项目').selectOption(project.id)
+  await button(page, '确认授权').click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+  expect(bodies).toEqual([
+    { versionId: ref.versionId, sourceCanvas: { canvasId: doc.id, version: 3, nodeId: node.id } },
+  ])
   expect(blocked).toEqual([])
 })
 test('IC-003 本地图手动授权副本与项目授权分开', async ({ page }) => {

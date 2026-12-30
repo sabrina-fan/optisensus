@@ -27,7 +27,7 @@ async function share(
   if (!target?.projects?.some((p) => p.id === project && p.canWrite)) throw Error('目标项目不可写')
   await verifyOriginal(canvas, intent.node, intent.src, signal)
   await check()
-  await grant(target.id, intent.node, project, signal)
+  await grant(target.id, canvas, intent.node, project, signal)
   await check()
   close()
   b.report('已授权所选项目使用此版本，可手动选择看图档案')
