@@ -114,6 +114,8 @@ export type BusinessModels = {
   galleryHistoryClip: RecordDelegate
   galleryTask: RecordDelegate
   galleryTaskItem: RecordDelegate
+  assetCatalogEntry: Omit<RecordDelegate, 'deleteMany'>
+  assetCatalogPublication: Omit<RecordDelegate, 'deleteMany'>
   personalAsset: RecordDelegate
   personalAssetVersion: RecordDelegate
   personalAssetReference: RecordDelegate

@@ -6,10 +6,21 @@ export type CatalogEntry = {
   category: string | null
   content: string | null
   version: string | null
-  source: 'ic'
+  source: 'ic' | 'cy' | 'jm'
+  managed?: boolean
 }
 export type CatalogResult<T> = { ok: true; data: T } | { ok: false; message: string; code?: string }
 export type CatalogList = {
   entries: CatalogEntry[]
   preflight: { entries: number; versions: number; holds: number; unresolved: number }
+}
+
+export type CatalogScope = { workspaceId: string; workbench: CatalogEntry['source'] }
+export type SaveInput = {
+  requestId: string
+  projectId: string
+  assetId: string
+  version: string
+  title: string
+  category: string
 }

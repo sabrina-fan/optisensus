@@ -96,6 +96,7 @@ export function secondaryBatchRows(batch: {
   return {
     ...hypitBatchRows(batch.label),
     ...historyExample(batch.label),
+    ...catalogExample(batch.label),
     ...clipboardExample(batch.label),
     'business.project_create_intents': [
       {
@@ -177,6 +178,50 @@ function textUsageExample(label: string) {
     inputDigest: 'a'.repeat(64),
     createdAt: new Date('2026-12-30T04:00:00Z'),
     updatedAt: new Date('2026-12-30T04:00:00Z'),
+  }
+}
+
+function catalogExample(label: string) {
+  const entryId = 'entry-' + label
+  const timestamp = '2026-01-01T00:00:00.000Z'
+  const common = {
+    userId: 'user-' + label,
+    workspaceId: 'workspace-' + label,
+    rights: { synthetic: true },
+    status: 'active',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  }
+  const snapshot = { kind: 'text', title: '合成目录条目', content: '合成内容' }
+  return {
+    'business.asset_catalog_entries': [
+      {
+        ...common,
+        ...snapshot,
+        id: entryId,
+        requestId: 'save-' + label,
+        requestDigest: 'a'.repeat(64),
+        workbench: 'ic',
+        ownerNamespace: 'ic-' + label,
+        category: null,
+        assetVersionId: null,
+        publicationId: null,
+        source: { synthetic: true },
+      },
+    ],
+    'business.asset_catalog_publications': [
+      {
+        ...common,
+        id: 'publication-' + label,
+        entryId,
+        requestId: 'publish-' + label,
+        requestDigest: 'b'.repeat(64),
+        version: 'v1',
+        snapshot,
+        sourceDigest: 'c'.repeat(64),
+        withdrawnAt: null,
+      },
+    ],
   }
 }
 
