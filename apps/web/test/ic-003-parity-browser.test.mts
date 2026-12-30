@@ -5,6 +5,7 @@ import { chromium, expect, type Page } from '@playwright/test'
 import { root } from './support/identity-fixtures.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { startPreviewWebServices } from './support/preview-web-services.mts'
+import { canvasEstimate } from './support/canvas-video-estimate.mts'
 
 const layout = { position: { x: 0, y: 0 }, width: 240, height: 120 }
 const document = {
@@ -215,6 +216,34 @@ function textReceipt(model: typeof profile) {
   }
 }
 
+async function mediaRoutes(page: Page, base: string) {
+  const requests: Record<string, unknown>[] = []
+  const previous: unknown[] = []
+  const quotes: unknown[] = []
+  await page.route(base + '/projects/*/models/generate**', (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (path.endsWith('/video/orders') && request.method() === 'GET')
+      return route.fulfill({ json: { status: 'ok', orders: [] } })
+    assert.equal(request.method(), 'POST')
+    const body = request.postDataJSON() as Record<string, unknown>
+    if (path.endsWith('/video/recover')) {
+      previous.push(body)
+      return route.fulfill({ status: 404, json: { code: 'VIDEO_ORDER_NOT_FOUND', message: '未找到原单' } })
+    }
+    if (path.endsWith('/video/quote')) {
+      quotes.push(body)
+      return route.fulfill({ json: { status: 'ok', quote: canvasEstimate } })
+    }
+    if (path.endsWith('/preflight'))
+      return route.fulfill({ json: { status: 'ok', preflight: { ...body, configVersion: 1 } } })
+    assert.ok(path.endsWith('/models/generate'))
+    requests.push(body)
+    return route.fulfill({ status: 403, json: { code: 'BUDGET_INSUFFICIENT', message: '合成预算不足' } })
+  })
+  return { requests, previous, quotes }
+}
+
 async function checkMedia(page: Page, base: string) {
   const model = {
     ...profile,
@@ -226,20 +255,19 @@ async function checkMedia(page: Page, base: string) {
   await page.route(base + '/models/capabilities**', (r) =>
     r.fulfill({ json: { status: 'ok', profiles: [model] } }),
   )
-  const requests: unknown[] = []
-  await page.route(base + '/projects/*/models/generate**', (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>
-    if (route.request().url().endsWith('/preflight'))
-      return route.fulfill({ json: { status: 'ok', preflight: { ...body, configVersion: 1 } } })
-    requests.push(body)
-    return route.fulfill({ status: 403, json: { code: 'BUDGET_INSUFFICIENT', message: '合成预算不足' } })
-  })
+  const { requests, previous, quotes } = await mediaRoutes(page, base)
   const panel = page.getByTestId('canvas-node-generation')
   for (const node of ['picture', 'movie']) {
     await panel.getByLabel('生成节点').selectOption(node)
     await panel.getByLabel('模型档案').selectOption(model.profileKey)
     await panel.getByLabel('归档项目').selectOption({ index: 1 })
     await panel.getByRole('button', { name: '提交生成' }).click()
+    if (node === 'movie') {
+      const dialog = page.getByRole('dialog', { name: '确认视频费用' })
+      await expect(dialog).toContainText('管理员估价 ¥1.50')
+      assert.equal(requests.length, 1)
+      await dialog.getByRole('button', { name: '确认生成' }).click()
+    }
     await expect(panel.getByRole('alert')).toContainText('BUDGET_INSUFFICIENT')
   }
   const common = {
@@ -263,8 +291,14 @@ async function checkMedia(page: Page, base: string) {
       count: 1,
       aspectRatio: '16:9',
       resolution: '720p',
+      expectedModel: { modelId: model.modelId, configVersion: model.configVersion },
+      confirmation: canvasEstimate.confirmation,
     },
   ])
+  const { confirmation, ...priced } = requests[1]!
+  assert.equal(confirmation, canvasEstimate.confirmation)
+  expect(quotes).toEqual([priced])
+  expect(previous).toEqual([{ operation: model.purpose, idempotencyKey: priced.idempotencyKey }])
   await checkDisconnect(page)
   assert.equal(requests.length, 2)
 }
