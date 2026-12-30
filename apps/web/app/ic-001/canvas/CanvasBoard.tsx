@@ -244,6 +244,14 @@ function boardShortcut(state: CanvasWorkspaceController, b: Board, enabled: bool
     }
   }
 }
+function useInspectorFocus(id: string, surface: Board['surface']) {
+  const previous = useRef(id)
+  useEffect(() => {
+    if (previous.current && !id && document.activeElement === document.body)
+      surface.current?.focus({ preventScroll: true })
+    previous.current = id
+  }, [id, surface])
+}
 export function CanvasBoard({
   canvas,
   state,
@@ -254,6 +262,7 @@ export function CanvasBoard({
   const board = useBoardSpace()
   const b = useBoard(canvas.document, !state.canWrite || state.busy !== null)
   const [id, edit] = useState('')
+  useInspectorFocus(id, b.surface)
   const node = b.current.nodes.find((n) => n.id === id)
   const [draftChanged, markDraft] = useState(false)
   const imageScope = useMemo(() => ({ canvas, state, editing: !!node }), [canvas, state, node])
