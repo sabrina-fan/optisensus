@@ -1,5 +1,6 @@
 'use client'
 
+import { useGenerationHistory } from '../../../lib/use-generation-history.ts'
 import { useCallback } from 'react'
 import { createStoreTask, useImageGenerationActions } from './use-image-generation-actions.ts'
 import { useImageProjectResources } from './use-image-project-resources.ts'
@@ -19,7 +20,26 @@ function useRefreshAll(
   }, [reloadProjects, reloadCapabilities, reloadAssets])
 }
 
+function useImageHistory(
+  accountId: string,
+  workspaceId: string,
+  projectId: string,
+  session: ReturnType<typeof useImageSession>,
+) {
+  const history = useGenerationHistory(
+    { kind: 'image', accountId, workspaceId, projectId },
+    session.hydrated ? session.tasks : [],
+  )
+  const selectedTask =
+    history.tasks.find((task) => task.id === session.selectedTaskId) ?? history.tasks[0] ?? null
+  if (selectedTask?.invocation && !selectedTask.invocationId) {
+    return { history, selectedTask: { ...selectedTask, invocationId: selectedTask.invocation.invocationId } }
+  }
+  return { history, selectedTask }
+}
+
 export function useImageCreationWorkspace(
+  accountId: string,
   activeWorkspace: ImageCreationWorkspaceOption,
   workspaces: readonly ImageCreationWorkspaceOption[],
 ) {
@@ -46,8 +66,7 @@ export function useImageCreationWorkspace(
     storeTask,
     reloadAssets: resources.reloadAssets,
   })
-  const selectedTask =
-    session.tasks.find((task) => task.id === session.selectedTaskId) ?? session.tasks[0] ?? null
+  const { history, selectedTask } = useImageHistory(accountId, workspaceId, selection.projectId, session)
   const references = useImageReferenceActions({
     taskId: selectedTask?.id ?? null,
     workspaceId,
@@ -70,6 +89,8 @@ export function useImageCreationWorkspace(
     ...selection,
     ...resources,
     ...session,
+    history,
+    tasks: history.tasks,
     ...generation,
     ...references,
   }

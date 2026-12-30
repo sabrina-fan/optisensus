@@ -1,5 +1,6 @@
 'use client'
 
+import { ImageCreationTaskUsage } from './ImageCreationTaskUsage.tsx'
 import type { ImageCreationTask } from '../../../lib/image-creation-types.ts'
 import type { ImageCreationController } from './use-image-creation-workspace.ts'
 import { formatTaskTime, shortPrompt, taskStatusLabel } from './image-creation-ui-helpers.ts'
@@ -42,13 +43,29 @@ function TaskItem({
   )
 }
 
+function UsageReceipts({ controller }: { controller: ImageCreationController }) {
+  const receipts = controller.history.excludedTasks.filter((task) => task.usage)
+  if (!receipts.length) return null
+  return (
+    <details className={styles.inspector}>
+      <summary>我的其他用量回执 · {receipts.length} 笔</summary>
+      {receipts.map((task) => (
+        <div key={task.id}>
+          <time dateTime={task.createdAt}>{formatTaskTime(task.createdAt)}</time>
+          <ImageCreationTaskUsage task={task} />
+        </div>
+      ))}
+    </details>
+  )
+}
+
 export function ImageCreationTaskList({ controller }: { controller: ImageCreationController }) {
   const { tasks, selectedTask, setSelectedTaskId } = controller
-  if (tasks.length === 0) return null
+  if (tasks.length === 0) return <UsageReceipts controller={controller} />
   return (
     <section className={styles.panel} data-testid="image-task-list">
       <div className={styles.panelHeader}>
-        <h2>生成记录</h2>
+        <h2>生成记录 · 本机任务</h2>
         <span className={styles.toolbarTag}>{tasks.length} 条</span>
       </div>
       <div className={styles.taskList}>
@@ -61,6 +78,7 @@ export function ImageCreationTaskList({ controller }: { controller: ImageCreatio
           />
         ))}
       </div>
+      <UsageReceipts controller={controller} />
     </section>
   )
 }

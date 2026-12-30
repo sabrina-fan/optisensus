@@ -47,6 +47,7 @@ export type RequestContext = {
 export type Stub = (context: RequestContext) => unknown
 
 export type FixtureHandlers = {
+  historyRoute?: (route: Route, url: URL) => Promise<void>
   capabilities?: Stub
   assets?: Stub
   systemPrompts?: Stub
@@ -97,6 +98,7 @@ import { createRoot } from 'react-dom/client'
 import '../../../apps/web/node_modules/@optisensus/ui/src/tokens.css'
 import '../../../apps/web/node_modules/@optisensus/ui/src/styles.css'
 import '../../../apps/web/app/globals.css'
+import { ImageCreationWorkbench } from '../../../apps/web/app/ic-007/image/ImageCreationWorkbench.tsx'
 import { VideoWorkspace } from '../../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/VideoWorkspace.tsx'
 
 const initial = { workspaceId: 'ws-a', projectId: 'p-a', workbench: 'ic', canWrite: true, storageScope: 'account-a' }
@@ -107,6 +109,10 @@ function Harness() {
       setScope: (next) => setScope((current) => ({ ...current, ...next })),
     }
   }, [])
+  if(location.search === '?image') return <ImageCreationWorkbench accountId={scope.storageScope} workspaces={[{
+    id:scope.workspaceId, name:'合成空间',canWrite:true,role:'member',
+    storageScope:JSON.stringify([scope.storageScope,scope.workspaceId,'opening'])
+  }]} />
   return <VideoWorkspace {...scope} />
 }
 createRoot(document.getElementById('root')).render(<Harness />)

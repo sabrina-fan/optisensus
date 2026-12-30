@@ -1,5 +1,6 @@
 'use client'
 
+import { GenerationHistory } from '../../../lib/GenerationHistory.tsx'
 import { useState } from 'react'
 import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
 import type { ImageCreationWorkspaceOption } from '../../../lib/image-creation-types.ts'
@@ -15,17 +16,18 @@ import { ImageCreationToolbar } from './ImageCreationToolbar.tsx'
 import { useImageCreationWorkspace } from './use-image-creation-workspace.ts'
 import styles from './ImageCreation.module.css'
 
-export function ImageCreationWorkspace({
-  workspaces,
-  workspace,
-  onWorkspaceChange,
-}: {
+type WorkspaceProps = {
+  accountId: string
   workspaces: readonly ImageCreationWorkspaceOption[]
   workspace: ImageCreationWorkspaceOption
   onWorkspaceChange: (workspaceId: string) => void
-}) {
-  const controller = useImageCreationWorkspace(workspace, workspaces)
+}
+
+export function ImageCreationWorkspace(props: WorkspaceProps) {
+  const { accountId, workspaces, workspace, onWorkspaceChange } = props
+  const controller = useImageCreationWorkspace(accountId, workspace, workspaces)
   const [referencesOpen, setReferencesOpen] = useState(true)
+  if (controller.history.current?.denied) return <p role="alert">账号或项目权限已变化，请重新进入项目。</p>
   return (
     <main
       className={styles.page}
@@ -68,6 +70,9 @@ export function ImageCreationWorkspace({
         <section id="results" tabIndex={-1} className={styles.mainColumn}>
           <ImageCreationTaskDetail controller={controller} />
           <ImageCreationTaskList controller={controller} />
+          {controller.projectId && (
+            <GenerationHistory history={controller.history} canWrite={controller.canWrite} />
+          )}
         </section>
       </WorkspaceLayout>
     </main>
