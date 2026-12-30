@@ -285,6 +285,7 @@ test('百炼配置档案按镜头发送带时间的图片，只复用同授权�
   assert.match(request, /不可信/)
   assert.doesNotMatch(request, /窗外字幕|不可转发全文|video_asset|video\/mp4|https:|base64/)
   assert.equal(request.match(/image_asset/g)?.length, 2)
+  assert.equal(request.match(/"assetVersionId":"av_[A-Za-z0-9_-]+"/g)?.length, 2)
   assert.doesNotMatch(JSON.stringify(response.body), /合成引语/)
 })
 
@@ -389,4 +390,12 @@ test('取帧后撤销转写权限，不允许携带原转写发模型', async (t
   }
   await assert.rejects(s.request(), { code: 'ASSISTANT_TARGET_FORBIDDEN' })
   assert.equal(s.calls.length + s.uploads.length, 0)
+})
+
+test('同批去重图片合计超过中台 8 MiB 时不上传也不调用模型', async (t) => {
+  const s = session(t, { ...args, detailed: false })
+  sceneClip(t, s, 3000, true)
+  const response = await s.request()
+  assert.equal(s.uploads.length + s.calls.length, 0)
+  assert.partialDeepStrictEqual(response.body, { result: { status: 'failed' } })
 })
