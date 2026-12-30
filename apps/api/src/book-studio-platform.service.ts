@@ -1,3 +1,5 @@
+import { modelMeterOnly } from './budget-policy.js'
+import { METER_RULE } from './model-meter-account.js'
 import { createHash } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessError } from './access-policy.js'
@@ -346,7 +348,12 @@ export class BookStudioPlatformService {
         client: this.gateway.forModel(this.gatewayScope(scope), scope.userId, {
           taskKind: input.billing.taskKind,
           // 未启用预算时，展示的参考价目不能授权随后启用的预算扣款。
-          pricingRuleId: input.billing.status === 'priced' ? input.billing.pricingRuleId : null,
+          pricingRuleId:
+            input.billing.status === 'usage_only' && modelMeterOnly(scope.workbench)
+              ? (input.billing.pricingRuleId ?? METER_RULE)
+              : input.billing.status === 'priced'
+                ? input.billing.pricingRuleId
+                : null,
         }),
         caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
         traceId: this.trace(),

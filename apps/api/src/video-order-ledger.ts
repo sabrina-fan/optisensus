@@ -19,6 +19,7 @@ import { TaskError } from './task-policy.js'
 
 export type VideoBill = {
   invocation: ModelInvocationView
+  calculatedCny?: import('./cny.js').Cny | null
   review?: string
   charge?: { gross: number; refunded: number }
   measured?: Record<string, number>
@@ -39,6 +40,7 @@ function accept(order: VideoOrder, i: ModelInvocationView) {
   )
     mismatch()
   compareReferences(order, i)
+  recordUsage(order, i)
   advanceStatus(order, i)
   order.invocationId = i.invocationId
   order.credentialAlias = i.credentialAlias
@@ -90,7 +92,7 @@ function checkHold(order: VideoOrder, row?: BudgetReservationRecord) {
     !row ||
     row.id !== order.reservationId ||
     row.accountId !== order.accountId ||
-    row.estimatedAmount !== order.estimate ||
+    row.estimatedAmount !== (order.meterOnly ? 0 : order.estimate) ||
     row.feeCurrency !== 'CNY'
   )
     mismatch()
@@ -145,6 +147,7 @@ export async function applyVideoBill(
   bill: VideoBill,
 ): Promise<BudgetedReconcileOutcome> {
   accept(order, bill.invocation)
+  if (bill.calculatedCny) order.calculatedCny = bill.calculatedCny
   const now = new Date()
   const rows = await listReservations(tx, order.taskId)
   if (rows.length)
@@ -181,7 +184,7 @@ function computeDelta(
   const reversed = row?.reversedAmount ?? order.refunded
   const refund = Math.max(0, bill.refunded - reversed)
   const debit = first ? bill.gross : 0
-  const held = first ? (order.estimate ?? 0) : 0
+  const held = first ? videoHold(order) : 0
   return { first, refund, debit, held }
 }
 
@@ -216,4 +219,11 @@ function advanceStatus(order: VideoOrder, i: ModelInvocationView) {
   )
     order.statusReason = 'JIMENG_NEED_LOGIN'
   else delete order.statusReason
+}
+
+function recordUsage(order: VideoOrder, i: ModelInvocationView) {
+  if (order.meterOnly && i.usage) order.usage = i.usage
+}
+function videoHold(order: VideoOrder) {
+  return order.meterOnly ? 0 : (order.estimate ?? 0)
 }

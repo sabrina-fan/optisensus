@@ -1,3 +1,4 @@
+import { modelMeterOnly } from './budget-policy.js'
 import { managedText } from './text-model-policy.js'
 import { termCny } from './budget-cny.js'
 import type { Cny } from './cny.js'
@@ -130,6 +131,7 @@ export class BookCreationBillingService {
     const rule =
       (await store.findPricingRule(scope, FREE_BILLING_TASK_KIND, FREE_BILLING_OPERATION, model)) ??
       (await store.findPricingRule(scope, MODEL_BILLING_TASK_KIND, FREE_BILLING_OPERATION, model))
+    if (modelMeterOnly(scope.workbench)) return meterBilling(rule, model)
     const base = {
       taskKind: rule?.taskKind ?? FREE_BILLING_TASK_KIND,
       operation: FREE_BILLING_OPERATION,
@@ -145,4 +147,19 @@ export class BookCreationBillingService {
     }
     return { ...base, digest: digestOf(base) }
   }
+}
+
+function meterBilling(rule: PricingRuleRecord | null, model: string) {
+  const view = {
+    taskKind: rule?.taskKind ?? FREE_BILLING_TASK_KIND,
+    operation: FREE_BILLING_OPERATION,
+    model,
+    status: 'usage_only' as const,
+    pricingRuleId: rule?.id ?? null,
+    pricingRuleVersion: rule?.version ?? null,
+    terms: termsOf(rule),
+    description:
+      '按原单记录实际用量，未知费用待核。首次创作调用一次，预检未通过时最多再调用一次修正，分别记账。',
+  }
+  return { ...view, digest: digestOf(view) }
 }

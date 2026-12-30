@@ -1,3 +1,4 @@
+import { modelMeterOnly } from './budget-policy.js'
 import { pinnedTextRequest } from './text-model-policy.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
 import { accessFail } from './access-policy.js'
@@ -32,14 +33,14 @@ export async function pricedRequest(
   if (!fee) return request
   if (fee.metadata?.modelRequestDigest) return replayPrice(fee.metadata.modelPriceVersion, request)
   const caller = { actorId: handle.userId, ownerNamespace: handle.scope.ownerNamespace }
-  const quote = await client.quoteCost(caller, request, trace)
-  if (
-    quote.estimatedCny === null ||
-    fee.multiplierNumerator !== fee.multiplierDenominator ||
-    parseCny(quote.estimatedCny) !== BigInt(fee.estimatedAmount) ||
-    (request.expectedPriceVersion !== undefined && request.expectedPriceVersion !== quote.priceVersion)
+  const { expectedPriceVersion, ...unpriced } = request
+  const quote = await client.quoteCost(caller, unpriced, trace)
+  checkQuote(
+    fee,
+    quote,
+    expectedPriceVersion,
+    request.purpose !== 'text.generate' && modelMeterOnly(handle.scope.workbench),
   )
-    changed()
   return { ...request, expectedPriceVersion: quote.priceVersion }
 }
 
@@ -59,4 +60,21 @@ function pinnedOrder(handle: BudgetedCallHandle, request: ModelInvocationInput) 
   if (handle.text) return pinnedTextRequest(handle.text, request)
   if (handle.video) return videoRequest(handle.video, request)
   return undefined
+}
+
+function checkQuote(
+  fee: BudgetedCallHandle['reservations'][number],
+  quote: Awaited<ReturnType<ModelGatewayClient['quoteCost']>>,
+  expectedPriceVersion: string | undefined,
+  allowUnknown: boolean,
+) {
+  if (
+    (quote.estimatedCny === null && !allowUnknown) ||
+    fee.multiplierNumerator !== fee.multiplierDenominator ||
+    (quote.estimatedCny !== null &&
+      !fee.metadata?.meterOnly &&
+      parseCny(quote.estimatedCny) !== BigInt(fee.estimatedAmount)) ||
+    (expectedPriceVersion !== undefined && expectedPriceVersion !== quote.priceVersion)
+  )
+    changed()
 }

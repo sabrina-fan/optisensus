@@ -21,3 +21,19 @@ export function unconfiguredBudgetAllowed(
 ): boolean {
   return resolveBudgetUnconfiguredMode(env) === 'allow'
 }
+
+export function modelMeterOnly(workbench: string): boolean {
+  return (workbench === 'ic' || workbench === 'cy') && process.env.OPTISENSUS_MODEL_METER_ONLY === 'true'
+}
+
+export interface ReserveInput {
+  readonly attemptId?: string
+  readonly modelKeyDigest?: string
+  readonly scope: TaskScope
+  readonly userId: string
+  readonly taskId: string
+  readonly request: { readonly taskKind: string; readonly operation: string }
+  readonly model?: string | null
+  readonly expectedRuleId?: string | null
+  readonly now: Date
+}

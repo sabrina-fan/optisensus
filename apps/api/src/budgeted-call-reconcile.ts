@@ -220,7 +220,9 @@ export async function recoverReceipt(
   ) {
     accessFail('LEDGER_IDEMPOTENCY_CONFLICT', '原调用与预留不一致', 409, 'invocation_mismatch')
   }
-  if (reservations.some((r) => r.status === 'reserved')) {
+  if (
+    reservations.some((r) => r.status === 'reserved' || (r.status === 'settled' && r.metadata?.meterOnly))
+  ) {
     await reconcile(groupHandle(taskId, reservations), invocation)
   }
   return invocation

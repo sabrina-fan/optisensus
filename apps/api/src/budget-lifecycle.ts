@@ -1,3 +1,5 @@
+import { frameEvidence } from './model-meter-receipt.js'
+import { metered } from './model-meter-account.js'
 import type { VideoOrder } from './video-order-types.js'
 import { confirmedRule, type ReserveInput } from './task-budget-call-policy.js'
 import { randomUUID } from 'node:crypto'
@@ -15,6 +17,7 @@ import {
   type SettleBudgetResult,
 } from './budget-records.js'
 import {
+  meterAccount,
   updateCallAttempts,
   canReserve,
   incrementReserved,
@@ -83,7 +86,8 @@ async function reserveTerm(
 export async function budgetMode(client: BusinessModels, scope: BudgetWorkspace): Promise<BudgetMode> {
   const { workspaceId, ownerNamespace, workbench } = scope
   const existingAccount = await client.budgetAccount.findFirst({
-    where: { workspaceId, ownerNamespace, workbench },
+    // 自动建立的零额度计量账户不能改变历史环境的未开户策略。
+    where: { workspaceId, ownerNamespace, workbench, NOT: { id: { startsWith: 'meter_' }, limitAmount: 0n } },
     select: { id: true },
   })
   if (existingAccount === null) return unconfiguredBudgetAllowed() ? 'unmetered' : 'missing'
@@ -112,12 +116,17 @@ export async function reserveBudget(
       await updateCallAttempts(client, existing, input.attemptId, 'submit')
     return existing
   }
-  if (!(await hasBudgetAccounts(client, scope))) return []
+  if (!metered(input) && !(await hasBudgetAccounts(client, scope))) return []
   const rule = await confirmedRule(client, input)
   return reserveRule(client, input, rule)
 }
 
 export async function reserveRule(client: BusinessModels, input: ReserveInput, rule: PricingRuleRecord) {
+  if (metered(input)) {
+    const account = await meterAccount(client, input, rule.model, true)
+    const term = rule.terms.find((t) => t.unit === 'provider_fee_micros')
+    return term ? [await reserveTerm(client, input, rule, { ...term, estimateAmount: 0 }, account.id)] : []
+  }
   const reservations: BudgetReservationRecord[] = []
   const terms = await reservationAccounts(client, input, rule)
   // 先写本单记录，最后按计价单位顺序短暂锁住共享账户。任何一个单位不足都会回滚整个事务。
@@ -177,7 +186,7 @@ export async function releaseBudget(
     const entry = await releaseReservation(client, reservation, reason, now, options)
     if (entry !== null) released.push(entry)
   }
-  for (const entry of released) await consumeReserved(client, entry, now)
+  for (const entry of released) if (!entry.metadata?.meterOnly) await consumeReserved(client, entry, now)
   if (options.syncReview !== false) {
     for (const taskId of new Set(released.map((entry) => entry.taskId))) {
       if (released.some((entry) => entry.taskId === taskId && entry.reviewId != null)) {
@@ -229,7 +238,7 @@ export async function settleReservation(
       settledDelta: BigInt(input.charge),
       reversedDelta: 0n,
       idempotencyKey: input.idempotencyKey ?? `settle:${reservation.id}`,
-      reason: null,
+      reason: reservation.metadata?.meterOnly ? 'meter_only' : null,
       createdAt: input.now,
       ...(input.reviewActionId ? { reviewActionId: input.reviewActionId } : {}),
     },
@@ -243,7 +252,7 @@ export async function settleStep(
   input: MeasuredUsageInput,
 ): Promise<void> {
   await settleReservation(client, taskId, step.reservation, {
-    charge: step.charge,
+    charge: step.reservation.metadata?.meterOnly ? 0 : step.charge,
     measuredQuantity: step.measured,
     executionId: input.executionId,
     usageId: input.usageId,
@@ -262,12 +271,14 @@ async function settleBudget(
   if (reservations.every((entry) => entry.status === 'settled')) return { kind: 'already_settled' }
   const conflict = settlementConflict(reservations, input)
   if (conflict !== null) return { kind: 'review', reason: conflict }
+  await writeMeter(client, frameEvidence(reservations, input))
   const plan = planSettlement(reservations, input.measured)
   if (!Array.isArray(plan)) return { kind: 'review', reason: plan.review }
   for (const step of plan) {
     await settleStep(client, taskId, step, input)
   }
-  for (const step of plan) await consumeReserved(client, step.reservation, input.now, step.charge)
+  for (const step of plan.filter((s) => !s.reservation.metadata?.meterOnly))
+    await consumeReserved(client, step.reservation, input.now, step.charge)
   if (reservations.some((entry) => entry.reviewId != null)) {
     await closeSettledReview(client, taskId, input.now)
   }
@@ -396,4 +407,13 @@ export async function lockReviewCase(
     await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`jm_budget:${jmTaskId}`})::bigint)::text)`
   }
   await tx.$queryRaw`VALUES (pg_advisory_xact_lock(hashtext(${`budget:${taskId}`})::bigint)::text)`
+}
+
+export async function writeMeter(
+  client: BusinessModels,
+  evidence?: { id: string; metadata: Record<string, unknown> },
+) {
+  if (!evidence) return
+  const { id, metadata } = evidence
+  await client.budgetReservation.update({ where: { id }, data: { metadata, updatedAt: new Date() } })
 }

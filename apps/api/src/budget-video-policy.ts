@@ -43,7 +43,7 @@ export function videoSettlementEntry(order: VideoOrder, now: Date) {
     ...videoLedgerBase(order, now),
     id: 'bldg_' + randomUUID(),
     kind: 'settle' as const,
-    reservedDelta: -BigInt(order.estimate ?? 0),
+    reservedDelta: order.meterOnly ? 0n : -BigInt(order.estimate ?? 0),
     settledDelta: BigInt(order.gross),
     idempotencyKey: 'video:charge:' + order.taskId,
   }

@@ -23,11 +23,14 @@ export type VideoPrice = VideoIntent & {
   estimate: number | null
 }
 export type VideoProof = VideoPrice & {
+  meterOnly?: true
   accountId: string
   entitlementId: string
   pricingRuleId: string
 }
 export type VideoOrder = VideoProof & {
+  calculatedCny?: import('./cny.js').Cny | null
+  usage?: import('./mp-005-views.js').ModelUsageView
   attemptId: string
   state: 'submitting' | 'accepted' | 'confirmed' | 'rejected'
   review: string | null

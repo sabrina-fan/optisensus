@@ -1,3 +1,4 @@
+import { meterReplay } from './model-meter-receipt.js'
 import { prepareText } from './text-meter.js'
 import { managedText } from './text-model-policy.js'
 import { isJimengModel } from './jimeng-catalog.ts'
@@ -121,6 +122,8 @@ async function bindRequest(
     )
   )
     conflict()
+  // 计量原单一经绑定，普通重放只能按原键查回；显式恢复仍需获得业务补交资格。
+  if (!beforeResubmit && meterReplay(handle)) return 'lookup' as const
   const first = await budgeted.bindModelRequest(handle, proof)
   if (first === false) return 'lookup' as const
   // 已按原键明确查无。授权和摘要通过后，由业务持久化唯一补交资格。
@@ -277,7 +280,7 @@ function submissionGateway<T>(
 ) {
   const { handle } = prepared
   const lookupFirst = !input.beforeResubmit && !prepared.readOnly && lostReceipt(handle)
-  let textReplay = false
+  let lookupOnly = false
   let binding = false
   let priced: ModelInvocationInput | undefined
   let boundDigest: string | undefined
@@ -296,7 +299,7 @@ function submissionGateway<T>(
     }
     priced = await pricedRequest(client, handle, request, input.trace)
     binding = true
-    textReplay = (await bindRequest(input.budgeted, handle, priced, input.beforeResubmit)) === 'lookup'
+    lookupOnly = (await bindRequest(input.budgeted, handle, priced, input.beforeResubmit)) === 'lookup'
     boundDigest = digest
     binding = false
   }
@@ -308,13 +311,13 @@ function submissionGateway<T>(
       request = await businessProtocol(client, input.context, caller, request, trace)
       await bind(request)
       const order = priced ?? request
-      if (textReplay)
+      if (lookupOnly)
         return replayClient(client, handle, input.idempotencyKey).submitInvocation(caller, order, trace)
       if (lookupFirst) return authorizedRetry(client, handle, input.idempotencyKey)(caller, order, trace)
       return prepared.client.submitInvocation(caller, order, trace)
     },
   }
-  return { gateway, bind, isBinding: () => binding || textReplay }
+  return { gateway, bind, isBinding: () => binding || lookupOnly }
 }
 
 export async function runBudgetedModelCall<T extends { readonly invocation: ModelInvocationView }>(

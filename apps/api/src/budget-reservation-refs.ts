@@ -255,6 +255,12 @@ async function speechReservations(client: BusinessModels, scope: SpeechScope, ta
   const rows = await requireScopedReservations(client, taskId, scope)
   const first = rows[0]
   if (!first || !rows.some((row) => row.status === 'reserved')) return
+  if (
+    first.metadata?.meterOnly &&
+    first.metadata.taskKind === 'speech' &&
+    typeof first.metadata.operation === 'string'
+  )
+    return { rows, operation: first.metadata.operation }
   const rule = await client.pricingRule.findFirst({
     where: { ...speechTenant(scope), id: first.pricingRuleId, taskKind: 'speech' },
     select: { operation: true },

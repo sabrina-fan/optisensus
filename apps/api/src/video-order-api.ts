@@ -37,6 +37,7 @@ function videoFee(order: VideoOrder) {
     estimate,
     gross,
     refunded,
+    ...(order.meterOnly && { calculatedCny: order.calculatedCny ?? null }),
     net: gross === null ? null : gross - refunded,
     source: source ?? 'provider',
     priceVersion,
@@ -73,6 +74,7 @@ function historyView(order: VideoOrder) {
     ...(order.provider === 'jimeng' && order.statusReason === 'JIMENG_NEED_LOGIN'
       ? { statusReason: 'JIMENG_NEED_LOGIN' }
       : {}),
+    ...(order.meterOnly && { usage: order.usage, usageId: order.usageId, provider: order.provider }),
     fee: videoFee(order),
   }
 }
