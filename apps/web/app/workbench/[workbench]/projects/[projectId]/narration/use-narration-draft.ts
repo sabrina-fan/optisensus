@@ -19,11 +19,13 @@ import {
   type DraftRuntime,
   type DraftOptionsRef,
   type DraftStatusSetter,
-  type NarrationDraftController,
+  type NarrationDraftController as DraftController,
   type NarrationDraftOptions,
 } from './narration-draft-runtime.ts'
 
-export type { NarrationDraftController, NarrationDraftOptions } from './narration-draft-runtime.ts'
+export type { NarrationDraftOptions } from './narration-draft-runtime.ts'
+
+export type NarrationDraftController = DraftController & { restoringPrompts: boolean }
 
 function useDraftRuntime() {
   const [runtime] = useState(createDraftRuntime)
@@ -98,14 +100,15 @@ export function useNarrationDraft(options: NarrationDraftOptions): NarrationDraf
 
   const hasDraft = useCallback(() => hasDraftRuntime(runtime), [runtime])
 
+  // 恢复的快照包含自动提示词。只有当前轮次、版本的提示词读回后才能区分手改项。
+  const pending = options.promptsState.prompts ? null : pendingPrompts(runtime, options.currentTask)
   return {
     status,
     conflict,
     openTask,
     markDirty,
-    retryPrompts: options.promptsState.prompts
-      ? undefined
-      : pendingPrompts(runtime, options.currentTask)?.retry,
+    restoringPrompts: !!pending && !pending.retry,
+    retryPrompts: pending?.retry,
     afterExplicitSave,
     restoreConflict,
     discardConflict,
