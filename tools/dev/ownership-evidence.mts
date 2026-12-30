@@ -188,6 +188,7 @@ function validateGrantPrivileges(name: string, privileges: Set<string>): void {
             'business.generation_history',
             'business.asset_catalog_entries',
             'business.asset_catalog_publications',
+            'business.canvas_node_orders',
           ].includes(name)
         ? ['SELECT', 'INSERT', 'UPDATE']
         : dml

@@ -1,0 +1,21 @@
+X
+
+Failed tests:
+
+✖ 最近任务关闭、重开保持原阶段，旧回执不能覆盖新状态 (10226.911917ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Cannot POST /v1/workbench/workspaces/ws_7bc06ea9-ddb6-4483-bc5c-4e9f2d40842e/workbenches/cy/projects/prj_5077d1f7-6f81-49c9-ad40-29bd1dfbf56c/history/tasks/edit/eda_605efba5-870c-4567-b38a-907390767e78/close","error":"Not Found","statusCode":404}
+
+  404 !== 200
+
+      at Object.bodyOf (file:///Users/tongchong/Desktop/.optisensus-worktrees/20261227-real/cy-history-complete-1230/apps/api/test/support/project-history-http-env.mts:153:12)
+      at TestContext.<anonymous> (file:///Users/tongchong/Desktop/.optisensus-worktrees/20261227-real/cy-history-complete-1230/apps/api/test/project-history-http.test.mts:162:17)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

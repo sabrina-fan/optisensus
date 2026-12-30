@@ -89,6 +89,7 @@ function retainsRows(entry: OwnedTable) {
     'generation_history_events',
     'asset_catalog_entries',
     'asset_catalog_publications',
+    'canvas_node_orders',
   ].includes(entry.table)
 }
 

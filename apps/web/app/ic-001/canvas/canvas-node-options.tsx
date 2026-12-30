@@ -74,7 +74,7 @@ function VideoFields({ profile, options, disabled, change }: Settings) {
   )
 }
 
-export function ProjectSelect({
+function ProjectSelect({
   vision,
   projects,
   id,
@@ -106,5 +106,56 @@ export function ProjectSelect({
           ))}
       </select>
     </label>
+  )
+}
+
+export function ModelSelect({
+  state,
+}: {
+  state: {
+    profile: ModelCapability | undefined
+    projects: readonly CanvasProjectOption[]
+    media: boolean
+    profiles: ModelCapability[]
+    selection: string
+    projectId: string
+    locked: boolean
+    vision: boolean
+    selectModel: (key: string) => void
+    selectProject: (id: string) => void
+  }
+}) {
+  const { projects, media, profiles, selection, projectId, locked, selectModel, selectProject } = state
+  return (
+    <div className={styles.inlineControls}>
+      <label>
+        模型档案{' '}
+        <select
+          className={styles.select}
+          value={selection}
+          disabled={locked}
+          onChange={(e) => selectModel(e.target.value)}
+        >
+          <option value="">选择已授权模型</option>
+          {profiles.map((p) => (
+            <option key={p.profileKey} value={p.profileKey}>
+              {p.displayName} · {p.modelId} v{p.configVersion}
+            </option>
+          ))}
+        </select>
+      </label>
+      {state.profile?.provider === 'jimeng' && (
+        <p>本机即梦单机通道，非高可用。供应商不支持撤销，提交后不可取消。</p>
+      )}
+      {media ? (
+        <ProjectSelect
+          vision={state.vision}
+          projects={projects}
+          id={projectId}
+          disabled={locked}
+          change={selectProject}
+        />
+      ) : null}
+    </div>
   )
 }

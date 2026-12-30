@@ -238,6 +238,31 @@ model CanvasProject {
   @@schema("business")
 }
 
+model CanvasNodeOrder {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  userId         String   @map("user_id")
+  projectId      String   @map("project_id")
+  canvasId       String   @map("canvas_id")
+  nodeId         String   @map("node_id")
+  kind           String
+  requestKey     String   @map("request_key")
+  sourceDigest   String   @map("source_digest")
+  sourceVersion  Int      @map("source_version")
+  snapshot       Json
+  taskId         String?  @map("task_id")
+  appliedVersion Int?     @map("applied_version")
+  appliedOutputs Json     @default("[]") @map("applied_outputs")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([workspaceId, ownerNamespace, userId, canvasId, requestKey], map: "canvas_order_request")
+  @@unique([workspaceId, ownerNamespace, canvasId, taskId], map: "canvas_order_task")
+  @@index([workspaceId, ownerNamespace, userId, canvasId, appliedVersion], map: "canvas_order_pending")
+  @@map("canvas_node_orders")
+  @@schema("business")
+}
+
 model CanvasClipboardSnapshot {
   id             String    @id
   workspaceId    String    @map("workspace_id")

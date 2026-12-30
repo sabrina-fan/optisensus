@@ -1,3 +1,4 @@
+import { CanvasNodeService } from './canvas-node.service.ts'
 import { Controller, Delete, Get, Inject, Patch, Post, Put, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
@@ -22,7 +23,17 @@ function queryOf(request: FastifyRequest): Record<string, unknown> {
 
 @Controller()
 export class CanvasController {
-  constructor(@Inject(CanvasService) private readonly canvases: CanvasService) {}
+  constructor(
+    @Inject(CanvasService) private readonly canvases: CanvasService,
+    @Inject(CanvasNodeService) private readonly nodes: CanvasNodeService,
+  ) {}
+
+  @Post(base + '/:canvasId/node-orders')
+  nodeOrders(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.nodes.nodeOrders(routeOf(request), routeParam(request, 'canvasId'), request.body),
+    )
+  }
 
   @Get(base)
   listCanvases(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {

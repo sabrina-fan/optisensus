@@ -62,7 +62,7 @@ function decodeSegment(raw: string): string | undefined {
 function validFourthSegment(third: string, fourth: string): boolean {
   if (third === 'archive') return fourth === 'import'
   if (third === 'import' || third === 'export') return false
-  return fourth === 'archive' || fourth === 'document' || fourth === 'copy'
+  return fourth === 'node-orders' || fourth === 'archive' || fourth === 'document' || fourth === 'copy'
 }
 
 const reservedCanvasIds = new Set(['archive', 'import', 'export'])
@@ -302,6 +302,7 @@ function isPreview(segments: readonly string[]) {
 }
 
 function allowedMethodsFor(segments: readonly string[] | undefined): readonly string[] {
+  if (segments?.[3] === 'node-orders') return ['POST']
   if (segments?.[2] === 'clipboard') return ['POST']
   if (segments && (isDerive(segments) || isCanvasPng(segments))) return ['POST']
   return segments && isPreview(segments) ? ['GET'] : ALLOWED_METHODS

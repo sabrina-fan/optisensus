@@ -20,6 +20,24 @@ ssh optisensus-server 'curl -fsS --max-time 10 https://airesp.tongchongpet.cn/pl
 
 本次业务健康版本为 `p0-cf81afa86425`，中台版本的提交号以 `897b215ba4ea` 开头。两端就绪检查应返回 `ready` 和 `workerReady=true`。切换后还需用授权账号核对三台目录、素材和原单，禁止以重新提交代替查单。
 
+## 生产登录账号与密码查找
+
+登录地址为 [https://optisensus.tazhuyipet.com/login](https://optisensus.tazhuyipet.com/login)。以下为生产登录账号及授权范围。日常创作用工作台账号，生产核验只用测试空间内的合成项目。
+
+| 登录邮箱 | 身份 | 授权范围 |
+| --- | --- | --- |
+| `admin@optisensus.tazhuyipet.com` | 平台管理员 | 平台配置、权限分配和连接诊断；初始没有创作空间 |
+| `studio@optisensus.tazhuyipet.com` | 工作台管理员 | 创作空间的 IC、CY、JM 三台管理与创作 |
+| `qa-check@optisensus.tazhuyipet.com` | 核验专用普通用户 | 测试空间的 IC、CY、JM 三台创作，无平台管理权限 |
+
+密码保存在初始化所用 Mac 的登录钥匙串中。仅在受信任的本机终端执行所需账号对应的一行。`-w` 会将密码明文显示在终端，请避开录屏、共享终端和日志采集，不要将输出粘贴到工单或提交到 Git。
+
+```bash
+security find-generic-password -s 'Optisensus-Production-admin' -w
+security find-generic-password -a 'studio@optisensus.tazhuyipet.com' -s 'Optisensus-Production-studio' -w
+security find-generic-password -a 'qa-check@optisensus.tazhuyipet.com' -s 'Optisensus-Production-qa06' -w
+```
+
 ## 生产恢复点和回退边界
 
 各机恢复点均在本机应用根目录下的 `backups/`，由管理员读取。下表时间为 UTC，数量仅代表该次快照。两次恢复均在不监听 TCP 的临时实例完成，逐表核对字段、重复行和序列。业务库按 UTC 复核，避免把同一时间的不同显示误判为数据变化。

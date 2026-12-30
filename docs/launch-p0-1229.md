@@ -1,5 +1,25 @@
 # Optisensus 非公开部署、服务器联调与正式上线清单
 
+## 2026-12-30　非公开内测增量候选（部署前，待审批）
+
+**本轮停在部署前。** 当前只形成下一轮非公开内测的本地候选，尚未推送或切换。线上仍运行下方部署回执所记的业务 `cf81afa86425` 与中台 `897b215ba4ea`，本轮未修改生产、未覆盖现有数据，也未发起付费调用。
+
+| 仓库 | 候选基线 | 本轮范围 |
+|---|---|---|
+| Optisensus 代码 | `4d9b4313b5e71f8d1550c9d6f7c595f08dcfef64` | 父提交 `6bc02a540f00d097b15d66c71d4f357be9804228`，已含质量提交 `a9251ccfa`；追加四项跨画布、历史与 CC0 增量的迁移登记，并完成 `CY-014` 复杂度拆分与 `IC-CLIPBOARD-CROSS` 可维护性收口 |
+| tc-agent-runtime | `b01b17648fb109f5c03e0b3f6e6eee402812f40f` | 既有已验中台候选，业务与中台 10 项契约及缺陷索引一致 |
+
+五张前置票已完成本地验收与合入：[CY-CC0-CATALOG](../.scratch/delivery/issues/CY-CC0-CATALOG.md)、[IC-CLIPBOARD-CROSS](../.scratch/delivery/issues/IC-CLIPBOARD-CROSS.md)、[CY-HISTORY-REOPEN](../.scratch/delivery/issues/CY-HISTORY-REOPEN.md)、[CY-HISTORY-FULLTEXT](../.scratch/delivery/issues/CY-HISTORY-FULLTEXT.md)、[CY-LAYER-REPLACE](../.scratch/delivery/issues/CY-LAYER-REPLACE.md)。汇总及逐票证据见[封板验收记录](../.scratch/delivery/evidence/QA-FINAL.md#p0-candidate-1230)。
+
+| 检查 | 候选结果 |
+|---|---|
+| 全量业务验证 | `pnpm verify full` 通过：57 个测试文件、483 项测试，迁移自测 22 项、浏览器 4 项；Python 84 项及 65 个子测试通过 |
+| 行为与容器 | 新版行为 74 项、816 条通过；PostgreSQL 三模块权限和 Redis 入队、出队通过，30 次越权拒绝 |
+| 静态与双仓 | 形式化、类型、Knip 通过；架构 39 项测试通过且 `newDebt=0`；两仓 10 项契约与缺陷索引一致 |
+| 严格迁移门禁 | `IC-CLIPBOARD-CROSS`、`CY-HISTORY-REOPEN`、`CY-HISTORY-FULLTEXT`、`CY-CC0-CATALOG`、`CY-001`、`CY-003` 全部通过，每项样例一致 71/78、待定 4 项、浏览器 4 项通过 |
+
+本轮沿用并复算了上一阶段的 49 项有效能力、978 件原始数据、21 笔调用和 3 份成片。待核事项保持原口径：`CY-REMOTION` 及其许可登记未闭环，实际扣款与退款仍未知，OpenGameArt 默认系统 DNS 仍拒绝保留地址 `198.18.2.125` 而仅在受控 DNS 联调中通过，浏览器矩阵仅覆盖 Chromium，`ui-004-canvas-browser` 的旧全宽断言与现有 295px 侧栏不一致。当前结论仅支持提交下一次非公开内测的放行审阅，部署前仍须确认变更、备份、恢复库、版本与授权。
+
 ## 2026-12-30　内部生产部署回执
 
 **两台服务器已分开运行。** 仅保留生产和本地两个环境。线上版本按运行进程和接口确认，后续文档提交单列。生产入口为 [Optisensus 登录](https://optisensus.tazhuyipet.com/login)。[当前巡检和恢复步骤](launch-p0-commands.md)取代旧测试机命令。

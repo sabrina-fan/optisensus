@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>画布节点设置复验</title>
+  <style>
+    body {
+      font: 16px/1.6 system-ui;
+      background: #f6f7fa;
+      color: #202633;
+    }
+    main {
+      margin: 10vh auto;
+      max-width: 36rem;
+      padding: 2rem;
+      background: white;
+      border-radius: 14px;
+    }
+    label,
+    output {
+      display: block;
+      margin: 1rem 0;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      padding: 0.4rem;
+      border: 1px solid #abb7cb;
+      border-radius: 6px;
+    }
+    button {
+      background: #344ea5;
+      color: white;
+      padding: 0.5rem 1rem;
+    }
+  </style>
+  <main>
+    <h2>节点生成设置</h2>
+    <form>
+      <label
+        >生成模式
+        <select id="mode">
+          <option value="text">文本</option>
+          <option value="image">图片</option>
+          <option value="video">视频</option>
+          <option value="audio">音频</option>
+        </select></label
+      >
+      <label
+        >音色
+        <select id="voice"></select
+      ></label>
+      <label>语速 <input type="number" min=".5" max="2" step=".01" id="speed" /></label>
+      <button disabled>保存节点设置</button>
+    </form>
+    <output></output>
+  </main>
+  <script type="module">
+    import { canvas, canvasNodes } from './ic.js'
+    const [ws, id] = location.hash.slice(1).split('/')
+    const form = document.querySelector('form')
+    const output = document.querySelector('output')
+    const { mode, voice, speed } = form.elements
+    async function load() {
+      const result = await canvas.openCanvas(ws, id)
+      if (!result.ok) throw Error(result.error.message)
+      const current = result.value
+      const meta = current.document.nodes[0].metadata
+      const [profile] = await canvasNodes.nodeProfiles(ws, 'audio')
+      voice.replaceChildren(...profile.parameters.voice.enum.map((v) => new Option(v, v)))
+      mode.value = meta.generationMode
+      voice.value = meta.audioVoice
+      speed.value = meta.audioSpeed
+      form.querySelector('button').disabled = false
+      form.onsubmit = async (e) => {
+        e.preventDefault()
+        const nodes = current.document.nodes.map((n, i) =>
+          i
+            ? n
+            : {
+                ...n,
+                metadata: {
+                  ...meta,
+                  generationMode: mode.value,
+                  audioVoice: voice.value,
+                  audioSpeed: speed.value,
+                },
+              },
+        )
+        const saved = await canvas.saveCanvasDocument(ws, id, current.version, { ...current.document, nodes })
+        if (!saved.ok) {
+          output.textContent = saved.error.message
+          return
+        }
+        await load()
+      }
+      output.textContent = '画布版本 ' + current.version + ' · ' + meta.prompt
+    }
+    load().catch((e) => (output.textContent = e.message))
+  </script>
+</html>

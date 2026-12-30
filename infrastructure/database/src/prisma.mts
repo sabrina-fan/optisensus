@@ -83,6 +83,7 @@ export type BusinessModels = {
   template: RecordDelegate
   templateVersion: RecordDelegate
   canvasProject: RecordDelegate
+  canvasNodeOrder: Omit<RecordDelegate, 'deleteMany'>
   canvasClipboardSnapshot: RecordDelegate
   canvasClipboardPaste: RecordDelegate
   canvasAssistantGrant: RecordDelegate

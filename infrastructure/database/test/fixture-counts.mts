@@ -8,6 +8,7 @@ function total(counts: Record<string, number>) {
 }
 
 const extraTables = {
+  'business.canvas_node_orders': 1,
   'business.asset_catalog_entries': 1,
   'business.asset_catalog_publications': 1,
   'business.canvas_clipboard_snapshots': 1,
@@ -41,10 +42,9 @@ export function assertFixtureCounts(actualCounts: Record<string, number>) {
 export function assertBatchCounts(batch: SyntheticBatch) {
   const counts = { ...originalCounts, ...extraTables, 'business.ic_system_prompts': 1 }
   assert.deepEqual(expectedTableCounts(batch), counts)
+  const beforeOrders = expectedTotal(batch) - counts['business.canvas_node_orders']
   const beforeCatalog =
-    expectedTotal(batch) -
-    counts['business.asset_catalog_entries'] -
-    counts['business.asset_catalog_publications']
+    beforeOrders - counts['business.asset_catalog_entries'] - counts['business.asset_catalog_publications']
   const beforeClipboard =
     beforeCatalog - counts['business.canvas_clipboard_snapshots'] - counts['business.canvas_clipboard_pastes']
   const beforeHistory =
@@ -63,5 +63,6 @@ export function assertBatchCounts(batch: SyntheticBatch) {
   assert.equal(beforeHistory, 172)
   assert.equal(beforeClipboard, 174)
   assert.equal(beforeCatalog, 176)
-  assert.equal(expectedTotal(batch), 178)
+  assert.equal(beforeOrders, 178)
+  assert.equal(expectedTotal(batch), 179)
 }
