@@ -49,7 +49,7 @@ export async function setup(s: WorkflowWebServices) {
 export type Context = Awaited<ReturnType<typeof setup>>
 export type Target = Context['cy']
 
-async function visit(page: Page, ctx: Context, target: Target, account = ctx.user) {
+export async function visit(page: Page, ctx: Context, target: Target, account = ctx.user) {
   await page.context().clearCookies()
   const split = account.cookie.indexOf('=')
   await page

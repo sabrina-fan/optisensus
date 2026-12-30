@@ -29,8 +29,31 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : '请求未完成，请刷新核对。'
 }
 
-function useCatalog(base: string, sample?: WorkflowSample) {
-  const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof listPublished>>>([])
+type Entry = Awaited<ReturnType<typeof listPublished>>[number]
+
+function visibleEntries(rows: Entry[], configure: boolean) {
+  const latest = new Map<string, Entry>()
+  for (const row of rows) {
+    const previous = latest.get(row.workflowId)
+    if (!previous || row.latestVersion > previous.latestVersion) latest.set(row.workflowId, row)
+  }
+  return [...latest.values()].filter((row) => configure || row.runnable !== false)
+}
+
+async function readCurrent(base: string, entry: Entry, configure: boolean) {
+  const saved = await readPublished(base, entry.workflowId)
+  if (saved.workflowId !== entry.workflowId || saved.latestVersion < entry.latestVersion) {
+    throw Error('工作流版本已变化，请刷新后重试。')
+  }
+  // 旧接口可能只在列表返回状态，不能把旧版本的状态套到新版上。
+  const runnable =
+    saved.latestVersion === entry.latestVersion ? (saved.runnable ?? entry.runnable) : saved.runnable
+  if (!configure && runnable === false) throw Error('当前版本不可运行，请刷新工作流列表。')
+  return { ...saved, runnable }
+}
+
+function useCatalog({ base, sample, configure }: Props) {
+  const [catalog, setCatalog] = useState<Entry[]>([])
   const [current, setCurrent] = useState<Saved>()
   const [example, setExample] = useState(sample)
   const [error, setError] = useState('')
@@ -39,14 +62,12 @@ function useCatalog(base: string, sample?: WorkflowSample) {
     let active = true
     async function load() {
       try {
-        const [entries, initial] = await Promise.all([
-          listPublished(base),
-          sample ?? fetchWorkflowSample(base),
-        ])
+        const [rows, initial] = await Promise.all([listPublished(base), sample ?? fetchWorkflowSample(base)])
+        const entries = visibleEntries(rows, configure)
         const first = entries[0]
-        const saved = first ? await readPublished(base, first.workflowId) : undefined
+        const saved = first ? await readCurrent(base, first, configure) : undefined
         if (!active) return
-        setCatalog(entries)
+        setCatalog(saved ? [saved, ...entries.slice(1)] : entries)
         setExample(initial)
         setCurrent(saved)
       } catch (e) {
@@ -59,9 +80,12 @@ function useCatalog(base: string, sample?: WorkflowSample) {
     return () => {
       active = false
     }
-  }, [base, sample])
+  }, [base, sample, configure])
   async function choose(key: string) {
-    const saved = key ? await readPublished(base, key) : undefined
+    const entry = catalog.find((row) => row.workflowId === key)
+    if (!entry) return setCurrent(undefined)
+    const saved = await readCurrent(base, entry, configure)
+    setCatalog((rows) => rows.map((row) => (row.workflowId === key ? saved : row)))
     setCurrent(saved)
   }
   function save(next: Saved) {
@@ -71,8 +95,9 @@ function useCatalog(base: string, sample?: WorkflowSample) {
   return { catalog, selected: current?.workflowId ?? '', current, example, error, busy, choose, save }
 }
 
-function useEditor({ base, sample }: Props) {
-  const state = useCatalog(base, sample)
+function useEditor(props: Props) {
+  const { base } = props
+  const state = useCatalog(props)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -94,7 +119,11 @@ function useEditor({ base, sample }: Props) {
     const definition: unknown = JSON.parse(field(data, 'definition'))
     const saved = await publishDefinition(base, field(data, 'name'), definition, current)
     state.save({ ...saved, definition })
-    setNotice('已发布版本 v' + saved.latestVersion)
+    setNotice(
+      saved.runnable === false
+        ? '已保存版本 v' + saved.latestVersion + '，当前不可运行。请检查步骤与依赖。'
+        : '已发布版本 v' + saved.latestVersion,
+    )
   }
 
   return { state, pending, error, notice, submit, publish, setNotice }
@@ -120,11 +149,17 @@ function Picker({ editor, configure }: { editor: Editor; configure: boolean }) {
           {state.catalog.map((row) => (
             <option key={row.workflowId} value={row.workflowId}>
               {row.name} · v{row.latestVersion}
+              {row.runnable === false && ' · 不可运行'}
             </option>
           ))}
         </select>
       </label>
-      {current && <span>当前版本 v{current.latestVersion}</span>}
+      {current && (
+        <span>
+          当前版本 v{current.latestVersion}
+          {current.runnable === false && ' · 不可运行'}
+        </span>
+      )}
     </>
   )
 }
@@ -267,7 +302,7 @@ function Run({ editor, example, onRun, base }: Props & { editor: Editor; example
   const { current } = state
   return (
     <>
-      {current && onRun && (
+      {current && current.runnable !== false && onRun && (
         <form
           key={state.selected}
           onSubmit={(event) => {
@@ -290,6 +325,10 @@ function Run({ editor, example, onRun, base }: Props & { editor: Editor; example
   )
 }
 export function PublishedWorkflows(props: Props) {
+  return <WorkflowCatalog key={props.base + ':' + props.configure} {...props} />
+}
+
+function WorkflowCatalog(props: Props) {
   const editor = useEditor(props)
   const { state, error, notice } = editor
   const { example } = state
@@ -298,7 +337,7 @@ export function PublishedWorkflows(props: Props) {
   return (
     <section className={styles.panel}>
       <div className={styles.heading}>
-        <h2>已发布工作流</h2>
+        <h2>{props.configure ? '工作流定义' : '已发布工作流'}</h2>
         <Picker editor={editor} configure={props.configure} />
       </div>
       {state.error && <p role="alert">{state.error}</p>}
