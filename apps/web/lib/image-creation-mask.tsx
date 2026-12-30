@@ -130,7 +130,7 @@ function MaskForm({
       {system && prompt.trim() ? <p className={styles.prompt}>{markedPrompt(prompt, system)}</p> : null}
       <small>
         仅上传蓝色标记图 · {target.profileKey} v{target.configVersion} · {target.aspectRatio} · 1 张 ·
-        使用工作空间预算
+        费用待核
       </small>
       {error ? <span role="alert">{error}</span> : null}
       <div>

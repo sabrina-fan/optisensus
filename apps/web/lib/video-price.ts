@@ -2,7 +2,7 @@ import { asRecord } from './identity-client.ts'
 
 export type VideoWorkbench = 'ic' | 'cy'
 type Price = { source: 'admin' | 'provider' | 'unknown'; estimate: number | null; priceVersion: string }
-export type VideoQuote = Price & { confirmation: string; available: number; cancellable?: false }
+export type VideoQuote = Price & { confirmation: string; available: number | null; cancellable?: false }
 export type VideoFee = Price & {
   overBudget?: boolean
   gross: number | null
@@ -30,8 +30,7 @@ export function parseVideoQuote(input: unknown): VideoQuote {
     !r ||
     typeof r.confirmation !== 'string' ||
     !/^[a-f0-9]{64}$/u.test(r.confirmation) ||
-    !amount(r.available) ||
-    r.available === 0
+    (r.available !== null && (typeof r.available !== 'number' || !Number.isSafeInteger(r.available)))
   )
     invalid()
   return {
@@ -95,10 +94,8 @@ export async function confirmVideo(
   price.textContent = videoQuoteText(quote)
   const hint = document.createElement('p')
   hint.textContent =
-    '当前可用 ' +
-    yuan(quote.available) +
-    '。' +
-    (quote.estimate === null ? '本次不预留人民币额度。' : '') +
+    (quote.available !== null && quote.available > 0 ? '当前可用 ' + yuan(quote.available) + '。' : '') +
+    (quote.estimate === null ? '费用待核，本次不预留人民币额度。' : '') +
     (quote.cancellable === false
       ? '本机即梦不支持撤销，提交后不可取消。最终按实际账单结算。'
       : '最终按实际账单结算，取消也可能产生费用。')

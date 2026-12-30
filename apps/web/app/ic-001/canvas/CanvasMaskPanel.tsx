@@ -88,9 +88,7 @@ function EditControls(props: Controls) {
       {system.error ? <p role="alert">{system.error}</p> : null}
       {target && system.value !== undefined ? (
         <div key={JSON.stringify(target)} className={styles.fieldGroup}>
-          <p className={styles.hint}>
-            原图版本 {target.versionId} · 改视角仅引用原图 · 生成 1 张 · 使用工作空间预算
-          </p>
+          <p className={styles.hint}>原图版本 {target.versionId} · 改视角仅引用原图 · 生成 1 张 · 费用待核</p>
           <ImageCreationMask
             system={system.value}
             target={target}
@@ -198,7 +196,7 @@ function EditHistory({
           onClick={recover}
         >
           {meta.status === 'error'
-            ? '确认重新生成（使用新预算）'
+            ? '确认重新生成（新单另计费）'
             : meta.generationInvocationId
               ? '查询原单并回写'
               : '按原幂等键恢复'}

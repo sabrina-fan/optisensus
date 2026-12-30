@@ -92,6 +92,7 @@ export type WorkflowProgress = {
 }
 
 export type WorkflowRun = {
+  meterOnly?: boolean
   runId: string
   workflowId: string
   workflowVersion: number

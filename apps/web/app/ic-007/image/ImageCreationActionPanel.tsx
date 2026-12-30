@@ -76,7 +76,7 @@ export function ImageCreationActionPanel({
         data-state={action.state}
         data-code={action.code}
       >
-        {action.message || '使用工作空间预算，按实际用量计费。'}
+        {action.message || '费用待核，按实际用量计费。'}
       </div>
     </section>
   )
@@ -96,7 +96,7 @@ function SplitPlan({ controller }: { controller: ImageCreationController }) {
         {references.length} 张参考图
       </p>
       <p>
-        已超过该模型的单笔上限。将按顺序逐笔计费，占用工作空间预算。费用以每笔用量回执为准，失败或结果不明时停止后续请求。
+        已超过该模型的单笔上限。将按顺序逐笔计费。费用待核，以每笔用量回执为准，失败或结果不明时停止后续请求。
       </p>
       <button
         type="button"

@@ -124,6 +124,9 @@ export function legacyBillingTerms(terms: readonly CreationBillingTerm[]) {
 }
 
 export function billingDescription(billing: CreationBilling) {
+  if (billing.status === 'usage_only' || (billing.status === 'unmetered' && !billing.terms.length)) {
+    return billing.description.includes('待核') ? billing.description : '费用待核。' + billing.description
+  }
   let text = billing.description
   for (const term of billing.terms) {
     if (term.unit !== feeUnit || term.estimateAmount == null) continue
@@ -143,7 +146,7 @@ export function showsBillingTerms(billing: CreationBilling): boolean {
 
 export function billingSummary(billing: CreationBilling | null | undefined): string {
   if (billing === null || billing === undefined) return '未提供计费条件'
-  if (!showsBillingTerms(billing)) return billing.description || '未配置定价规则'
+  if (!showsBillingTerms(billing)) return billingDescription(billing) || '未配置定价规则'
   return billing.terms.map(billingTermText).join('；')
 }
 
