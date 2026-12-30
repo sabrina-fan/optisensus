@@ -83,7 +83,40 @@ test('DATA-001 三表限 imports_app 及两处导入存储入口', () => {
   }
 })
 
+test('IC-007/008 生成历史仅素材模块写入，历史不可删除、审计只追加', () => {
+  const policy = registry()
+  for (const [table, delegate, grants] of [
+    ['generation_history', 'generationHistory', 'SELECT, UPDATE, INSERT'],
+    ['generation_history_events', 'generationHistoryEvent', 'SELECT, INSERT'],
+  ] as const) {
+    const rows = policy.tables.filter((row) => row.table === table)
+    assert.deepEqual(rows, [
+      { owner: 'platform/assets', schema: 'business', table, model: delegate, role: 'assets_app' },
+    ])
+    assert.throws(
+      () =>
+        checkAccess(
+          'apps/api/src/canvas-store.ts',
+          'tx.' + delegate + '.findMany({})',
+          policy.tables,
+          policy,
+        ),
+      /数据所有权/,
+    )
+    for (const invalid of [grants + ', DELETE', 'SELECT', 'SELECT, INSERT, UPDATE, DELETE']) {
+      const changed = evidence()
+      const expected = 'GRANT ' + grants + ' ON TABLE "business"."' + table + '"'
+      const sql = changed.migrations.flatMap((m) => m.sources).find((file) => file.source.includes(expected))
+      assert.ok(sql, table)
+      sql.source = sql.source.replace(expected, expected.replace(grants, invalid))
+      assert.throws(() => validateRealTableRegistry(policy, changed), /数据所有权/)
+    }
+  }
+})
+
 const assetTables = new Set([
+  'generation_history',
+  'generation_history_events',
   'hypit_build_runs',
   'hypit_media_runs',
   'hypit_media_receipts',

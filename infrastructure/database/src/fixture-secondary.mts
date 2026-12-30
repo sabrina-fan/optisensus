@@ -95,6 +95,7 @@ export function secondaryBatchRows(batch: {
 }): Record<string, Row[]> {
   return {
     ...hypitBatchRows(batch.label),
+    ...historyExample(batch.label),
     'business.project_create_intents': [
       {
         id: createHash('sha256')
@@ -175,5 +176,41 @@ function textUsageExample(label: string) {
     inputDigest: 'a'.repeat(64),
     createdAt: new Date('2026-12-30T04:00:00Z'),
     updatedAt: new Date('2026-12-30T04:00:00Z'),
+  }
+}
+
+function historyExample(label: string) {
+  const historyId = 'gen-history-' + label
+  const actorId = 'user-' + label
+  const createdAt = new Date('2026-12-01T00:00:00Z')
+  return {
+    'business.generation_history': [
+      {
+        id: historyId,
+        workspaceId: 'workspace-' + label,
+        userId: actorId,
+        ownerNamespace: 'ic-' + label,
+        projectId: 'project-' + label + '-ic',
+        kind: 'image',
+        model: 'fixture',
+        state: 'failed',
+        outputs: [],
+        pendingReview: false,
+        version: 2,
+        createdAt,
+        hiddenAt: createdAt,
+        trashedAt: null,
+      },
+    ],
+    'business.generation_history_events': [
+      {
+        id: 'gen-event-' + label,
+        historyId,
+        actorId,
+        action: 'hide',
+        version: 2,
+        createdAt,
+      },
+    ],
   }
 }

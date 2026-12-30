@@ -92,15 +92,21 @@ async function assertOwnTableAccess(client: Client, role: RuntimeRole): Promise<
     const count = before.rows[0]?.count ?? 0
     assert.ok(count > 0, `${role} 应有本模块合成记录 ${table}`)
     counts.set(table, count)
+    if (entry.table === 'generation_history_events')
+      await assertDenied(client, `UPDATE ${table} SET "id"="id" WHERE false`)
+    if (entry.table === 'generation_history' || entry.table === 'generation_history_events')
+      await assertDenied(client, `DELETE FROM ${table} WHERE false`)
   }
   await client.query('BEGIN')
   try {
     for (const entry of entries) {
+      if (entry.table === 'generation_history_events') continue
       const table = qualify(entry)
       const updated = await client.query(`UPDATE ${table} SET "id" = "id"`)
       assert.equal(updated.rowCount, counts.get(table), `${role} 应能更新本模块表 ${table}`)
     }
     for (const entry of [...entries].reverse()) {
+      if (entry.table === 'generation_history' || entry.table === 'generation_history_events') continue
       const table = qualify(entry)
       const deleted = await client.query(`DELETE FROM ${table}`)
       assert.equal(deleted.rowCount, counts.get(table), `${role} 应能删除本模块表 ${table}`)

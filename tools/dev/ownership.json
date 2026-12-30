@@ -241,6 +241,20 @@
     {
       "owner": "platform/assets",
       "schema": "business",
+      "table": "generation_history",
+      "model": "generationHistory",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "generation_history_events",
+      "model": "generationHistoryEvent",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
       "table": "image_order_bindings",
       "model": "imageOrderBinding",
       "role": "assets_app"

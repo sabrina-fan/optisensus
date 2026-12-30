@@ -181,9 +181,15 @@ function validateGrantTarget(
 }
 
 function validateGrantPrivileges(name: string, privileges: Set<string>): void {
-  const extra = [...privileges].filter((privilege) => !(dml as readonly string[]).includes(privilege))
+  const allowed: readonly string[] =
+    name === 'business.generation_history_events'
+      ? ['SELECT', 'INSERT']
+      : name === 'business.generation_history'
+        ? ['SELECT', 'INSERT', 'UPDATE']
+        : dml
+  const extra = [...privileges].filter((privilege) => !allowed.includes(privilege))
   if (extra.length > 0) fail(`中央迁移授权超出最小 DML 权限 ${name}: ${extra.join(', ')}`)
-  if (!dml.every((privilege) => privileges.has(privilege))) {
+  if (!allowed.every((privilege) => privileges.has(privilege))) {
     fail(`中央迁移授权权限不完整 ${name}`)
   }
 }

@@ -3368,6 +3368,45 @@ model ImageOrderBinding {
   @@schema("business")
 }
 
+/// IC-007/008 生成回执的可见性。原单、计量和持有关系由各自模块维护。
+model GenerationHistory {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  projectId      String   @map("project_id")
+  userId         String   @map("user_id")
+  kind           String
+  model          String
+  state          String
+  pendingReview  Boolean  @default(true) @map("pending_review")
+  outputs        Json
+  version        Int      @default(1)
+  hiddenAt       DateTime? @map("hidden_at")
+  trashedAt      DateTime? @map("trashed_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  events         GenerationHistoryEvent[]
+
+  @@index([ownerNamespace, projectId, kind, createdAt, id], map: "generation_history_project")
+  @@map("generation_history")
+  @@schema("business")
+}
+
+model GenerationHistoryEvent {
+  id        String   @id
+  historyId String   @map("history_id")
+  actorId   String   @map("actor_id")
+  action    String
+  version   Int
+  createdAt DateTime @default(now()) @map("created_at")
+
+  history   GenerationHistory @relation(fields: [historyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([historyId, version], map: "generation_history_events_revision")
+  @@map("generation_history_events")
+  @@schema("business")
+}
+
 model HypitBuildRun {
   id             String    @id
   workspaceId    String    @map("workspace_id")

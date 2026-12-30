@@ -68,6 +68,10 @@ export type BusinessModels = {
   hypitBuildRun: RecordDelegate
   hypitMediaRun: RecordDelegate
   hypitMediaReceipt: RecordDelegate
+  generationHistory: Omit<RecordDelegate, 'deleteMany'> & {
+    createMany(args: { data: Row[]; skipDuplicates: true }): Promise<{ count: number }>
+  }
+  generationHistoryEvent: Omit<RecordDelegate, 'deleteMany' | 'updateMany' | 'update'>
   imageOrderBinding: RecordDelegate & {
     createMany(args: { data: Row[]; skipDuplicates: true }): Promise<{ count: number }>
   }
