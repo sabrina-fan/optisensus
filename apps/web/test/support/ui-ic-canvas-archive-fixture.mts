@@ -73,7 +73,7 @@ export function recordCanvasRequests(page: Page, workspace: string) {
   return requests
 }
 
-export async function prepareArchivePage(page: Page, fixture: ArchiveFixture) {
+async function prepareArchivePage(page: Page, fixture: ArchiveFixture) {
   await blockExternal(page, fixture.services.webBase, fixture.services.blocked)
   const split = fixture.account.cookie.indexOf('=')
   await page.context().addCookies([
@@ -85,7 +85,7 @@ export async function prepareArchivePage(page: Page, fixture: ArchiveFixture) {
   ])
 }
 
-export function expectNoBlockedExternal(fixture: ArchiveFixture) {
+function expectNoBlockedExternal(fixture: ArchiveFixture) {
   expect(fixture.services.blocked).toEqual([])
 }
 
@@ -131,7 +131,7 @@ export async function seedWorkspace(fixture: ArchiveFixture, prefix: string, cou
   return { workspace, ids }
 }
 
-export async function startArchiveFixture(options: ArchiveFixtureOptions) {
+async function startArchiveFixture(options: ArchiveFixtureOptions) {
   const services = await startWebServices()
   const account = await createSessionAccount(services.apiBase, options.email, options.accountName)
   const workspaceId = await createWorkspace(services.apiBase, account.email, options.workspaceName)
