@@ -23,7 +23,10 @@ import studio from './CanvasStudio.module.css'
 
 type Props = { cyHref: string | undefined; canvas: CanvasProject; state: CanvasWorkspaceController }
 type Gestures = ReturnType<typeof useGestures>
-function Zoom({ b, fit }: { b: Board; fit: () => void }) {
+function Zoom({ b, fit, g }: { b: Board; fit: () => void; g: Gestures }) {
+  const image =
+    b.current.selection.length === 1 &&
+    b.current.nodes.find((n) => n.id === b.current.selection[0] && ['image', 'panorama'].includes(n.type))
   const zoom = (factor: number) => {
     const size = b.size()
     b.setView((v) => zoomViewportAt(v, { x: size.x / 2, y: size.y / 2 }, v.k * factor))
@@ -49,6 +52,14 @@ function Zoom({ b, fit }: { b: Board; fit: () => void }) {
         }
         dirty={b.dirty}
       />
+      {image && (
+        <button
+          disabled={b.locked}
+          onClick={() => g.setMenu({ node: image.id, x: b.size().x / 2, y: b.size().y - 390 })}
+        >
+          图片工具
+        </button>
+      )}
       <ExpandMedia nodes={b.current.nodes} selection={b.current.selection} />
     </div>
   )
@@ -114,7 +125,7 @@ function Surface({ b, edit, workspace }: SurfaceProps) {
       onPointerMove={g.move}
       onPointerUp={g.up}
       onPointerCancel={g.cancel}
-      onKeyDown={g.key}
+      onKeyDown={surfaceKey(b, g)}
       onKeyUp={g.release}
       onBlur={g.release}
       onContextMenu={contextMenu(b, g)}
@@ -144,8 +155,8 @@ function Surface({ b, edit, workspace }: SurfaceProps) {
           {b.link ? '选择目标节点 · Esc 取消' : '选择来源节点 · Esc 取消'}
         </div>
       )}
-      <Rail b={b} g={g} fit={fit} edit={edit} />
-      <Zoom b={b} fit={fit} />
+      <Rail workspace={workspace?.id ?? ''} b={b} g={g} fit={fit} edit={edit} />
+      <Zoom b={b} fit={fit} g={g} />
     </div>
   )
 }
@@ -326,12 +337,38 @@ function Background({ b }: { b: Board }) {
   )
 }
 
+function surfaceKey(b: Board, g: Gestures) {
+  return (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const el = e.target
+    if (
+      el instanceof Element &&
+      el.matches('[data-node],[data-edge]') &&
+      ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu')
+    ) {
+      e.preventDefault()
+      const r = el.getBoundingClientRect()
+      const anchor = point({
+        currentTarget: e.currentTarget,
+        clientX: r.left + r.width / 2,
+        clientY: r.top + r.height / 2,
+      })
+      const node = el.getAttribute('data-node')
+      g.cancel()
+      if (node) b.select([node])
+      g.setMenu(node ? { ...anchor, node } : { ...anchor, edge: el.getAttribute('data-edge')! })
+      return
+    }
+    g.key(e)
+  }
+}
 function contextMenu(b: Board, g: Gestures) {
   return (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     e.currentTarget.focus({ preventScroll: true })
     g.cancel()
     const node = e.target instanceof Element && e.target.closest<HTMLElement>('[data-node]')?.dataset.node
+    const edge = e.target instanceof Element && e.target.getAttribute('data-edge')
+    if (edge) return g.setMenu({ ...point(e), edge })
     if (node) b.select([node])
     g.setMenu(node ? { ...point(e), node } : point(e))
   }

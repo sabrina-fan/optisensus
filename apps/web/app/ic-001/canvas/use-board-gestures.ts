@@ -98,7 +98,7 @@ type GestureView = {
   showBox: (value: Box | null) => void
   wiring: boolean
   stopWiring: () => void
-  setMenu: (value: (Point & { node?: string }) | null) => void
+  setMenu: (value: (Point & { node?: string; edge?: string }) | null) => void
 }
 export function useGestures(b: Board) {
   useSurfaceEvents(b)
@@ -109,7 +109,7 @@ export function useGestures(b: Board) {
   const [pan, setPan] = useState(false)
   const [box, showBox] = useState<Box | null>(null)
   const [preview, show] = useState<Preview | null>(null)
-  const [menu, setMenu] = useState<(Point & { node?: string }) | null>(null)
+  const [menu, setMenu] = useState<(Point & { node?: string; edge?: string }) | null>(null)
   const view: GestureView = {
     drag,
     link: linkGesture,
