@@ -21,12 +21,21 @@ function AdminPanelHeader({ target, onRefresh }: { target: AdminConsoleTarget; o
   return (
     <div className={`${primitives.panelHeader} ${adminSectionStyles.panelHeader}`}>
       <div>
-        <h2 data-testid="admin-panel-title">{target.workspaceName}</h2>
+        <h2 data-testid="admin-panel-title">
+          <span data-testid="admin-workspace">{target.workspaceName}</span>
+        </h2>
         <p className={primitives.metaText} data-testid="admin-panel-meta">
-          {ROLE_LABELS[target.role]}
-          {target.workbench
-            ? ` · ${target.workbenchLabel ?? target.workbench}（${target.workbench}）`
-            : ' · 尚未开通工作台'}
+          <span data-testid="admin-role" data-role={target.role}>
+            {ROLE_LABELS[target.role]}
+          </span>
+          {target.workbench ? (
+            <>
+              {' '}
+              · {target.workbenchLabel}（<span data-testid="admin-workbench">{target.workbench}</span>）
+            </>
+          ) : (
+            ' · 尚未开通工作台'
+          )}
         </p>
       </div>
       <div className={primitives.row}>
@@ -57,7 +66,7 @@ function SectionTabGroup({
   onSelect,
 }: {
   label: string
-  scope: string
+  scope: React.ReactNode
   tabs: readonly AdminSectionTab[]
   active: AdminSectionId
   focusRequest: AdminFocusRequest | null
@@ -127,7 +136,11 @@ function SectionNav({
     <div className={adminStyles.sectionNav} data-testid="admin-section-nav">
       <SectionTabGroup
         label="工作空间级管理"
-        scope="空间级"
+        scope={
+          <span data-testid="admin-space-scope" data-role="admin">
+            空间级
+          </span>
+        }
         tabs={SPACE_TABS}
         active={active}
         focusRequest={focusRequest}

@@ -30,7 +30,11 @@ function switcherLink(
       aria-current={active ? 'page' : undefined}
     >
       {workspace.name} · {entry.label}
-      <small>
+      <small
+        data-testid={active ? 'admin-permission' : undefined}
+        data-can-manage={String(entry.canManageMembers)}
+        data-workbench={entry.workbench}
+      >
         {entry.workbench} · {ROLE_LABELS[entry.role ?? 'admin']}
       </small>
     </a>
@@ -72,46 +76,6 @@ function AdminSwitcher({
         {managed.flatMap((workspace) => linksFor(workspace, selectedWorkspaceId, selectedWorkbench, section))}
       </div>
     </nav>
-  )
-}
-
-function AdminMeta({ workspace, entry }: { workspace: WorkspaceEntry; entry: WorkbenchEntry }) {
-  const role = entry.role ?? 'admin'
-  return (
-    <dl className={`meta ${adminStyles.meta}`}>
-      <div>
-        <dt>工作空间</dt>
-        <dd data-testid="admin-workspace">{workspace.name}</dd>
-      </div>
-      <div>
-        <dt>当前工作台</dt>
-        <dd>
-          <code data-testid="admin-workbench">{entry.workbench}</code>
-        </dd>
-      </div>
-      <div>
-        <dt>工作台角色</dt>
-        <dd data-testid="admin-role" data-role={role}>
-          {ROLE_LABELS[role]}
-        </dd>
-      </div>
-      <div>
-        <dt>空间管理</dt>
-        <dd data-testid="admin-space-scope" data-role="admin">
-          成员与工作空间设置
-        </dd>
-      </div>
-      <div>
-        <dt>工作台管理</dt>
-        <dd
-          data-testid="admin-permission"
-          data-can-manage={String(entry.canManageMembers)}
-          data-workbench={entry.workbench}
-        >
-          {entry.label} · 模型、技能、用量与日志
-        </dd>
-      </div>
-    </dl>
   )
 }
 
@@ -176,14 +140,9 @@ export function AdminConsoleView({
         data-workbench={entry.workbench}
       >
         <div className="head">
-          <div>
-            <p className="eyebrow">WORKBENCH · 管理后台</p>
-            <h1>管理后台</h1>
-            <p className="lede">管理空间成员与设置，查看当前工作台的模型、技能、用量与日志。</p>
-          </div>
+          <h1>管理后台</h1>
           <AdminHeaderActions workspace={workspace} entry={entry} />
         </div>
-        <AdminMeta workspace={workspace} entry={entry} />
         <AdminSwitcher
           workspaces={workspaces}
           selectedWorkspaceId={workspace.id}

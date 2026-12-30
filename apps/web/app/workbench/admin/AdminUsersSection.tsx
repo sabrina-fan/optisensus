@@ -4,14 +4,17 @@ import { fetchAdminUsers } from '../../../lib/admin-console-client.ts'
 import type { AdminUserRow } from '../../../lib/admin-console-model.ts'
 import { ROLE_LABELS } from '../../../lib/workbench-model.ts'
 import styles from '../settings/models/SettingsPrimitives.module.css'
+import local from './admin-sections.module.css'
 import { AdminSectionHeader } from './AdminShared.tsx'
 import { useAdminData } from './use-admin-data.ts'
 
 function UserRow({ user }: { user: AdminUserRow }) {
   return (
     <tr data-testid="admin-user-row" data-user-id={user.userId} data-role={user.role}>
-      <td>{user.name}</td>
-      <td>{user.email}</td>
+      <td>
+        <strong>{user.name}</strong>
+        <div>{user.email}</div>
+      </td>
       <td>
         <span className={styles.badge}>{ROLE_LABELS[user.role]}</span>
       </td>
@@ -36,12 +39,16 @@ function UsersTable({ users }: { users: readonly AdminUserRow[] }) {
     )
   }
   return (
-    <div className={styles.tableWrap} role="region" aria-label="用户与角色表格" tabIndex={0}>
+    <div
+      className={`${styles.tableWrap} ${local.records}`}
+      role="region"
+      aria-label="用户与角色表格"
+      tabIndex={0}
+    >
       <table className={styles.table} data-testid="admin-users-table">
         <thead>
           <tr>
-            <th>姓名</th>
-            <th>邮箱</th>
+            <th>姓名与邮箱</th>
             <th>角色</th>
             <th>改密状态</th>
             <th>用户 ID</th>
@@ -69,11 +76,11 @@ export function AdminUsersSection({
   return (
     <section className={styles.section} data-testid="admin-users-section">
       <AdminSectionHeader
-        title="用户与角色"
-        description="成员身份、空间主角色与改密状态；不含密码、令牌或密钥。"
+        title="成员与角色"
+        description="只读列表。请用邮箱和 ID 核对同名成员。"
         badge={
           <span className={styles.countBadge} data-testid="admin-users-count">
-            {count} 位成员
+            {state.data ? `${count} 位成员` : '—'}
           </span>
         }
       />

@@ -1,34 +1,18 @@
+.consolePage:global(.workbench-card) {
+  max-width: 1120px;
+  padding: 24px;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+}
+
 .consolePage > :global(.head) {
-  margin-bottom: 4px;
+  align-items: center;
+  gap: 8px;
 }
 
-.meta {
-  gap: 0;
-  margin-top: 16px;
-}
-
-.meta > div {
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 12px;
-  align-items: baseline;
-  padding: 9px 0;
-  border-top: 1px solid var(--os-color-border);
-}
-
-.meta > div:last-child {
-  border-bottom: 1px solid var(--os-color-border);
-}
-
-.meta dt {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.meta dd {
-  font-size: 13px;
-  line-height: 1.5;
+.consolePage h1 {
+  margin: 0;
+  font-size: 24px;
 }
 
 .switcher {
@@ -38,9 +22,6 @@
   align-items: center;
   margin: 14px 0 0;
   padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
 }
 
 .switcherLabel {
@@ -96,10 +77,19 @@
   color: var(--os-color-accent-soft-text);
 }
 
+@media (min-width: 1024px) {
+  .consolePage:global(.workbench-card) {
+    padding: 32px;
+  }
+}
+
 @media (max-width: 720px) {
-  .meta > div {
-    grid-template-columns: 84px minmax(0, 1fr);
-    padding: 8px 0;
+  .consolePage:global(.workbench-card) {
+    padding: 16px;
+  }
+
+  .consolePage > :global(.head) {
+    align-items: flex-start;
   }
 
   .switcher {
@@ -109,7 +99,6 @@
   }
 
   .switcherLink {
-    min-height: 44px;
     align-items: center;
   }
 }
@@ -140,7 +129,7 @@
 .navTabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
 }
 
 .navTab {
@@ -151,21 +140,26 @@
   font-weight: 600;
   line-height: 1.35;
   color: var(--os-color-text);
-  background: var(--os-color-surface);
-  border: 1px solid var(--os-color-border);
-  border-radius: var(--os-radius-sm);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
   cursor: pointer;
 }
 
 .navTab:hover {
   background: var(--os-color-surface-muted);
-  border-color: var(--os-color-border-strong);
 }
 
 .navTab[aria-selected='true'] {
   color: var(--os-color-accent-soft-text);
+  border-bottom-color: var(--os-color-accent);
   background: var(--os-color-accent-soft);
-  border-color: var(--os-color-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .navTab {
+    transition: background-color 160ms ease-out, border-color 160ms ease-out;
+  }
 }
 
 .navTab:focus-visible {
@@ -185,7 +179,7 @@
   }
 
   .navTab {
-    min-height: 40px;
+    padding-inline: 4px;
   }
 }
 
@@ -193,4 +187,11 @@
 .sectionPanel {
   min-width: 0;
   max-width: 100%;
+}
+
+@media (max-width: 850px), (pointer: coarse) {
+  .switcherLink,
+  .navTab {
+    min-height: 44px;
+  }
 }

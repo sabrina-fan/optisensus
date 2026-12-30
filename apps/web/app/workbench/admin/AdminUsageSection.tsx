@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { BudgetReviewPanel } from './BudgetReviewPanel.tsx'
 import { displayAccount } from '../../../lib/usage-units.ts'
 import { feeUnit, usageText, usageUnit, type UsageAmount } from '../../../lib/usage-amount.ts'
@@ -136,7 +136,29 @@ function UsageLedger({ entries }: { entries: readonly UsageLedgerEntry[] }) {
   )
 }
 
-function UsageBody({ summary }: { summary: AdminUsagePage }) {
+function Breakdown({
+  label,
+  count,
+  children,
+  expanded = false,
+}: {
+  label: string
+  count: number
+  children: ReactNode
+  expanded?: boolean
+}) {
+  if (!count) return children
+  return (
+    <details open={expanded}>
+      <summary>
+        {label} · {count}
+      </summary>
+      {children}
+    </details>
+  )
+}
+
+function UsageBody({ summary, paged }: { summary: AdminUsagePage; paged: boolean }) {
   const accounts = useMemo(() => summary.accounts.map(displayAccount), [summary.accounts])
   return (
     <>
@@ -149,9 +171,19 @@ function UsageBody({ summary }: { summary: AdminUsagePage }) {
         预算账户 {summary.counts.accounts} · 预占 {summary.counts.reservations} · 账本{' '}
         {summary.counts.ledgerEntries}
       </p>
-      <UsageAccounts accounts={accounts} />
-      <UsageReservations reservations={summary.reservations} />
-      <UsageLedger entries={summary.ledgerEntries} />
+      <Breakdown label="预算账户明细" count={accounts.length}>
+        <UsageAccounts accounts={accounts} />
+      </Breakdown>
+      <Breakdown label="预占明细" count={summary.reservations.length}>
+        <UsageReservations reservations={summary.reservations} />
+      </Breakdown>
+      <Breakdown
+        label="账本流水"
+        count={summary.ledgerEntries.length}
+        expanded={paged || summary.ledgerEntries.length === 1}
+      >
+        <UsageLedger entries={summary.ledgerEntries} />
+      </Breakdown>
     </>
   )
 }
@@ -190,7 +222,7 @@ function UsageDetails({
   }
   return (
     <>
-      <UsageBody summary={summary} />
+      <UsageBody summary={summary} paged={summary !== initial} />
       {summary.nextCursor && (
         <div className={styles.actions}>
           <button type="button" className={styles.button} disabled={task.busy} onClick={load}>
@@ -215,7 +247,7 @@ function UsageHeader({ summary }: { summary: UsageSummary | undefined }) {
   return (
     <AdminSectionHeader
       title="用量与账本"
-      description="预算账户、预占与账本记录。"
+      description="按单位核对预算与可用余额。"
       badge={
         <span className={styles.countBadge} data-testid="admin-usage-count">
           {summary ? `${summary.counts.ledgerEntries} 条账本` : '—'}
