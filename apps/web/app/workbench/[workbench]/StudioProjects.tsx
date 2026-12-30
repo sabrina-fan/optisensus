@@ -1,5 +1,6 @@
 import { permissionLabel, type WorkbenchDetail, type ProjectSummary } from '../../../lib/workbench-model.ts'
 import { cyProjectLink } from '../cy-start/cy-links.ts'
+import { projectHref } from '../project-links.ts'
 import { NewProject } from '../NewProject.tsx'
 import { UpdatedTime } from './StudioEntries.tsx'
 import { creationLinks } from './project-links.ts'
@@ -7,42 +8,46 @@ import styles from './project-links.module.css'
 import layout from './studio-detail.module.css'
 
 const actions = {
-  ic: [
-    ['image-workflows', '图片工作流', 'image-workflows'],
-    ['video', 'AI 视频创作', 'ic-video'],
-  ],
+  ic: [['video', 'AI 视频创作', 'ic-video']],
   cy: [
     ['library', '素材库', 'library'],
     ['frame-jobs', '取帧任务', 'frame-jobs'],
     ['books', '图书工作室', 'book-studio'],
   ],
-  jm: [['narration', '口播任务', 'jm-narration']],
+  jm: [],
 } as const
 
 function ProjectLinks({ detail, project }: { detail: WorkbenchDetail; project: ProjectSummary }) {
   const { workbench, workspace } = detail
   const projectId = project.id
+  const canWrite = project.canWrite && detail.canWrite
+  const primary = {
+    ic: ['图片工作流', 'image-workflows'],
+    cy: [canWrite ? '继续剪辑' : '查看剪辑', 'editor'],
+    jm: ['口播任务', 'jm-narration'],
+  } as const
+  const [label, id] = primary[workbench]
   function accessibleName(label: string, action: string) {
     if (workbench !== 'jm') return undefined
-    const access = project.canWrite && detail.canWrite ? action : '只读查看'
+    const access = canWrite ? action : '只读查看'
     return label + ' · ' + project.name + ' ' + access
   }
   const extra = creationLinks(workbench, workspace.id, projectId)
-  const href = (tool: string) =>
-    '/workbench/' +
-    workbench +
-    '/projects/' +
-    encodeURIComponent(projectId) +
-    '/' +
-    tool +
-    '?workspaceId=' +
-    encodeURIComponent(workspace.id)
+  const prefix = `/workbench/${workbench}/projects/${encodeURIComponent(projectId)}`
+  const href = (tool: string) => `${prefix}/${tool}?workspaceId=${encodeURIComponent(workspace.id)}`
   return (
     <div className={styles.links}>
+      <a
+        className={styles.resume}
+        aria-label={accessibleName(label, '打开制作台')}
+        href={projectHref(workbench, workspace.id, projectId)}
+        data-testid={'detail-' + id + '-link'}
+      >
+        {label}
+      </a>
       {actions[workbench].map(([path, label, id]) => (
         <a
           key={path}
-          aria-label={accessibleName(label, '打开制作台')}
           href={path === 'frame-jobs' ? cyProjectLink(workspace.id, projectId, path) : href(path)}
           data-testid={'detail-' + id + '-link'}
         >

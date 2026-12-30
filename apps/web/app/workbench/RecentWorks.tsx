@@ -1,16 +1,28 @@
 import type { WorkbenchEntry } from '../../lib/workbench-model.ts'
+import { UpdatedTime } from './[workbench]/StudioEntries.tsx'
 import { RecentCanvases } from './ic-start/RecentCanvases.tsx'
 import { ProjectThumbnail } from './ProjectThumbnail.tsx'
 import { projectHref } from './project-links.ts'
 import styles from './home.module.css'
 
 export function RecentWorks({ workspaceId, entries }: { workspaceId: string; entries: WorkbenchEntry[] }) {
+  const groups = entries.map((entry) => ({
+    ...entry,
+    projects: entry.projects.toSorted((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
+  }))
+  const latest = ({ projects }: WorkbenchEntry) =>
+    projects[0] ? Date.parse(projects[0].updatedAt) : -Infinity
+  groups.sort((a, b) => latest(b) - latest(a))
+  const count = groups.reduce((total, entry) => total + entry.projects.length, 0)
   return (
     <section className={styles.recent} aria-label="继续创作">
       {entries.some((entry) => entry.workbench === 'ic') && <RecentCanvases workspaceId={workspaceId} />}
-      <h3>最近作品</h3>
+      <div className={styles.worksHead}>
+        <h3>我的作品</h3>
+        {count > 0 && <span>{count} 个项目 · 按工作台分组</span>}
+      </div>
       <div className={styles.gallery}>
-        {entries.map((entry) => (
+        {groups.map((entry) => (
           <Projects key={entry.workbench} workspaceId={workspaceId} entry={entry} />
         ))}
       </div>
@@ -19,7 +31,7 @@ export function RecentWorks({ workspaceId, entries }: { workspaceId: string; ent
 }
 
 function Projects({ workspaceId, entry }: { workspaceId: string; entry: WorkbenchEntry }) {
-  const ordered = [...entry.projects].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+  const { projects } = entry
   const kind = { ic: '图片工作流', cy: '工程剪辑', jm: '口播与带看' }[entry.workbench]
   return (
     <ul
@@ -29,8 +41,8 @@ function Projects({ workspaceId, entry }: { workspaceId: string; entry: Workbenc
       data-workbench={entry.workbench}
       data-workspace-id={workspaceId}
     >
-      {ordered.length === 0 && <li data-testid="project-empty">{kind} · 暂无项目</li>}
-      {ordered.map((project) => {
+      {projects.length === 0 && <li data-testid="project-empty">{kind} · 暂无项目</li>}
+      {projects.map((project) => {
         const action = project.canWrite && entry.canWrite ? '继续创作' : '查看作品'
         return (
           <li key={project.id}>
@@ -48,7 +60,7 @@ function Projects({ workspaceId, entry }: { workspaceId: string; entry: Workbenc
                   {project.name}
                 </strong>
                 <small>
-                  {kind} · <time dateTime={project.updatedAt}>{project.updatedAt.slice(0, 10)}</time>
+                  {kind} · <UpdatedTime value={project.updatedAt} dateOnly />
                 </small>
               </span>
               <ProjectThumbnail workspaceId={workspaceId} kind={entry.workbench} project={project} />
