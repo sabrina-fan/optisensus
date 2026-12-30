@@ -1253,6 +1253,46 @@
   },
   {
     "features": ["SH-002"],
+    "operation": "创建所选文件上传意图",
+    "entry": "apps/web/app/asset-catalog/Actions.tsx",
+    "client": "shared.fileIntake.mountFileIntake",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/uploads",
+    "test": "apps/web/test/file-intake.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
+    "operation": "核对上传状态后重试",
+    "entry": "apps/web/app/asset-catalog/Actions.tsx",
+    "client": "shared.fileIntake.mountFileIntake",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/uploads/{uploadId}",
+    "test": "apps/web/test/file-intake.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
+    "operation": "签发分片上传授权",
+    "entry": "apps/web/app/asset-catalog/Actions.tsx",
+    "client": "shared.fileIntake.mountFileIntake",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/uploads/{uploadId}/grant",
+    "test": "apps/web/test/file-intake.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
+    "operation": "确认文件上传完成",
+    "entry": "apps/web/app/asset-catalog/Actions.tsx",
+    "client": "shared.fileIntake.mountFileIntake",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/uploads/{uploadId}/complete",
+    "test": "apps/web/test/file-intake.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
     "operation": "读取本人素材与引用",
     "entry": "apps/web/lib/personal-assets-state.ts",
     "client": "shared.personalAssets.listPersonalAssets",

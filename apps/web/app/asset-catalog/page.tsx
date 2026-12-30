@@ -8,6 +8,7 @@ import { WorkbenchAccessGuard } from '../workbench/[workbench]/WorkbenchAccessGu
 import { loadWorkbench } from '../workbench/workbench-session.ts'
 import { Catalog } from './Catalog.tsx'
 import '../../public/asset-catalog/catalog.css'
+import '../../public/file-intake/intake.css'
 
 type Query = { workspaceId?: string | string[]; workbench?: string | string[] }
 export default async function CatalogPage({ searchParams }: { searchParams: Promise<Query> }) {

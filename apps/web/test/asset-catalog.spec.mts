@@ -40,6 +40,12 @@ test('SH-LIB-FOUNDATION HTML 目录失败重试、查详情及切号清屏', asy
           : { status: 'ok', entry },
     })
   })
+  await page.route('http://127.0.0.1/file-intake/intake.css', (r) =>
+    r.fulfill({
+      contentType: 'text/css',
+      body: readFileSync(new URL('../public/file-intake/intake.css', import.meta.url), 'utf8'),
+    }),
+  )
   await page.route('http://127.0.0.1/catalog.css', (r) =>
     r.fulfill({
       contentType: 'text/css',
