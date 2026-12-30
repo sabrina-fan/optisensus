@@ -8,7 +8,7 @@
 
 **负责人**　t1gb
 
-**验收证据**　evidence/ic-node-prompt/results.txt
+**验收证据**　evidence/IC-NODE-PROMPT.md
 
 **原任务归属**　IC-NODE-PROMPT
 
