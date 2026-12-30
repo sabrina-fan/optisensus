@@ -1,4 +1,3 @@
-import { seedWorkspaceMembership } from '../../../infrastructure/database/support/workspace-fixtures.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { startWebServices, type WebServices } from './support/identity-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -95,6 +94,7 @@ test('UI-003 多台中文作品入口、普通账号零诊断与平台管理员�
   await page.reload({ waitUntil: 'networkidle' })
   expect(probes).toBe(0)
 
+  const ordinaryCookies = await page.context().cookies()
   const admin = await ensurePlatformAdminSession(services.apiBase)
   await page.context().clearCookies()
   const [name, ...rest] = admin.cookie.split('=')
@@ -103,23 +103,18 @@ test('UI-003 多台中文作品入口、普通账号零诊断与平台管理员�
   const probeButton = page.getByTestId('probe-button')
   await expect(probeButton).toBeVisible()
   expect(probes).toBe(0)
+  await page.context().clearCookies()
+  await page.context().addCookies(ordinaryCookies)
   await probeButton.click()
+  await expect(page.getByTestId('probe-error')).toContainText('没有平台管理权限')
   await expect(page.getByTestId('probe-status')).toHaveAttribute('data-state', 'error')
   await expect(page.getByTestId('workbench-entry')).toBeHidden()
   await expect(page.getByTestId('probe-service')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(probeButton).toBeFocused()
   expect(probes).toBe(1)
-  await seedWorkspaceMembership(services.identityUrl, {
-    id: 'membership-diagnostic-platform-admin',
-    workspaceId: 'workspace-web',
-    userId: admin.userId,
-    grants: {
-      'entitlement-web-ic': 'admin',
-      'entitlement-web-cy': 'admin',
-      'entitlement-web-jm': 'admin',
-    },
-  })
+  await page.context().clearCookies()
+  await page.context().addCookies([{ name: name!, value: rest.join('='), url: services.webBase }])
   await probeButton.click()
   await expect(page.getByTestId('probe-status')).toHaveAttribute('data-state', 'ok')
   await expect(page.getByTestId('probe-service')).toHaveText('platform-api')

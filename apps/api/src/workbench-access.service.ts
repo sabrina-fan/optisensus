@@ -379,6 +379,13 @@ export class WorkbenchAccessService {
     })
   }
 
+  // 平台诊断只验证服务身份，不能授予或借用任何工作台的成员权限。
+  async probePlatform(cookieHeader: string | undefined): Promise<AccessResult> {
+    const { user } = await this.identity.requirePlatformAdminSession(cookieHeader)
+    const { token } = createServiceToken(this.requireJwtConfig(), { actorId: user.id })
+    return this.runProbe(token, 'platform.connection_probe', { userId: user.id })
+  }
+
   async probeLegacy(cookieHeader: string | undefined): Promise<AccessResult> {
     const session = await this.identity.requireWorkbenchSession(cookieHeader)
     const config = this.requireJwtConfig()

@@ -12,6 +12,7 @@ type ProbeSubject = {
 }
 
 type ProbeResult = {
+  durationMs: number
   traceId?: string
   service?: string
   subject?: ProbeSubject
@@ -32,11 +33,15 @@ function pickSubject(subject: Record<string, unknown> | undefined): ProbeSubject
   return result
 }
 
-function parseProbe(payload: Record<string, unknown> | undefined): ProbeResult | undefined {
+function parseProbe(
+  payload: Record<string, unknown> | undefined,
+  durationMs: number,
+): ProbeResult | undefined {
   const probe = asRecord(payload?.probe)
   if (payload?.status !== 'ok' || probe?.service !== 'platform-api') return undefined
   const subject = pickSubject(asRecord(probe.subject))
   return {
+    durationMs,
     service: 'platform-api',
     ...(typeof payload.traceId === 'string' ? { traceId: payload.traceId } : {}),
     ...(typeof probe.jti === 'string' ? { jti: probe.jti } : {}),
@@ -48,7 +53,8 @@ type ProbeOutcome = { probe: ProbeResult; error?: never } | { probe?: never; err
 
 async function requestProbe(signal: AbortSignal): Promise<ProbeOutcome> {
   try {
-    const response = await fetch('/api/workbench/platform-probe', {
+    const start = performance.now()
+    const response = await fetch('/api/workbench/admin/platform-probe', {
       signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
       method: 'GET',
       headers: { Accept: 'application/json' },
@@ -56,13 +62,16 @@ async function requestProbe(signal: AbortSignal): Promise<ProbeOutcome> {
       credentials: 'same-origin',
     })
     const payload = await readJsonRecord(response)
-    if (response.status === 403) return { error: '当前账号无法查询默认连接。请联系平台管理员检查连接。' }
+    if (response.status === 401) return { error: '登录已失效，请重新登录后再试。' }
+    if (response.status === 403) return { error: '当前会话没有平台管理权限，请刷新页面核对账号。' }
     if (!response.ok) {
       return { error: safeErrorMessage(payload, '服务身份探针失败') }
     }
-    const probe = parseProbe(payload)
+    const probe = parseProbe(payload, Math.round(performance.now() - start))
     return probe ? { probe } : { error: '服务身份探针响应异常' }
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError')
+      return { error: '诊断超时，请稍后重试。' }
     return { error: '业务服务暂不可用，请稍后重试' }
   }
 }
@@ -79,14 +88,19 @@ function ProbeDetails({ probe }: { probe: ProbeResult }) {
     ['Scope', probe.subject?.scope, 'probe-scope'],
   ]
   return (
-    <dl className="meta compact">
-      {rows.map(([label, value, testId]) => (
-        <div key={testId}>
-          <dt>{label}</dt>
-          <dd data-testid={testId}>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <p>
+        <strong>中台连接正常，服务身份验证通过</strong> · 诊断耗时 {probe.durationMs} 毫秒
+      </p>
+      <dl className="meta compact">
+        {rows.map(([label, value, testId]) => (
+          <div key={testId}>
+            <dt>{label}</dt>
+            <dd data-testid={testId}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   )
 }
 

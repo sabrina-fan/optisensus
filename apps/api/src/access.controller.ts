@@ -77,6 +77,13 @@ export class AccessController {
     )
   }
 
+  @Get('v1/workbench/admin/platform-probe')
+  probePlatform(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'access.request_failed', () =>
+      this.workbench.probePlatform(requestHeader(request, 'cookie')),
+    )
+  }
+
   @Get('v1/workbench/platform-probe')
   probeLegacy(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'access.request_failed', () =>

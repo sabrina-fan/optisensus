@@ -45,7 +45,7 @@ export function WorkbenchView({
             </a>
           )}
         </header>
-        <WorkspaceDirectory key={user.id} workspaces={workspaces} />
+        <WorkspaceDirectory key={user.id} workspaces={workspaces} platformAdmin={user.platformAdmin} />
         <footer className={styles.heading}>
           <span data-testid="workbench-user">
             {user.name} · {user.email}
@@ -57,7 +57,13 @@ export function WorkbenchView({
   )
 }
 
-function WorkspaceDirectory({ workspaces }: { workspaces: WorkspaceEntry[] }) {
+function WorkspaceDirectory({
+  workspaces,
+  platformAdmin,
+}: {
+  workspaces: WorkspaceEntry[]
+  platformAdmin: boolean
+}) {
   return (
     <section aria-label="我的工作空间" data-testid="workspace-list">
       {workspaces.length === 0 ? (
@@ -67,7 +73,11 @@ function WorkspaceDirectory({ workspaces }: { workspaces: WorkspaceEntry[] }) {
           headingLevel={2}
           testId="workspace-empty"
           title="尚未加入任何工作空间"
-          description="请联系平台管理员分配工作台权限。"
+          description={
+            platformAdmin
+              ? '可在「平台权限管理」中管理空间和成员。使用连接诊断无需加入空间。'
+              : '请联系平台管理员分配工作台权限。'
+          }
           className="workspace-empty-state"
         />
       ) : (

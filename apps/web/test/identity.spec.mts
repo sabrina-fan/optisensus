@@ -1,6 +1,5 @@
 import { createSessionAccount, permissionApiRequest } from './support/permissions-web-api.mts'
 import { expect, test } from '@playwright/test'
-import { seedWorkspaceMembership } from '../../../infrastructure/database/support/workspace-fixtures.mts'
 import {
   changePasswordAndRelogin,
   completeAndReuseReset,
@@ -62,16 +61,6 @@ test('网页完成管理员分配账号登录、首次改密、普通用户首�
 
 test('平台管理员首页连接诊断验证中台短时 EdDSA JWT', async ({ browser }) => {
   const session = await ensurePlatformAdminSession(services.apiBase)
-  await seedWorkspaceMembership(services.identityUrl, {
-    id: 'membership-diagnostic-platform-admin',
-    workspaceId: 'workspace-web',
-    userId: session.userId,
-    grants: {
-      'entitlement-web-ic': 'admin',
-      'entitlement-web-cy': 'admin',
-      'entitlement-web-jm': 'admin',
-    },
-  })
   const context = await browser.newContext()
   try {
     const [name, ...rest] = session.cookie.split('=')
@@ -90,7 +79,10 @@ test('平台管理员首页连接诊断验证中台短时 EdDSA JWT', async ({ b
       observations: services.observations,
       blocked: services.blocked,
     }
+    await expect(page.getByTestId('workspace-empty')).toContainText('使用连接诊断无需加入空间')
+    await expect(page.getByTestId('workbench-link')).toHaveCount(0)
     await verifyWorkbenchProbe(ctx)
+    await expect(page.getByTestId('probe-status')).toContainText(/诊断耗时 \d+ 毫秒/u)
     expect(services.blocked).toEqual([])
   } finally {
     await context.close()

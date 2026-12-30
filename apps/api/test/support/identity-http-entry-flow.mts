@@ -254,6 +254,12 @@ export async function signInChangedAccount(ctx: FlowContext): Promise<Session> {
 }
 
 export async function verifyServiceProbe(ctx: FlowContext, secondSession: Session): Promise<void> {
+  const endpoint = '/v1/workbench/admin/platform-probe'
+  assert.equal((await ctx.client.request(endpoint)).status, 401)
+  const denied = await ctx.client.request(endpoint, { cookie: secondSession.cookie })
+  assert.equal(denied.status, 403)
+  assert.equal((await flowAdminRequest(ctx, '/v1/workbench/platform-probe')).status, 403)
+  assert.equal(ctx.probes.length, 0)
   const probe = await ctx.client.request('/v1/workbench/platform-probe', {
     cookie: secondSession.cookie,
   })
@@ -286,4 +292,16 @@ export async function verifyServiceProbe(ctx: FlowContext, secondSession: Sessio
   assert.ok(!probe.text.includes('PRIVATE KEY'))
   assert.ok(!probe.text.includes(observed.token))
   assert.ok(!ctx.output().includes(ctx.privatePem.split('\n')[1] ?? 'PRIVATE-KEY-SENTINEL'))
+  const admin = await flowAdminRequest(ctx, endpoint + '?ownerNamespace=wrong&actorId=wrong')
+  assert.equal(admin.status, 200)
+  assert.equal(ctx.probes.length, 2)
+  const signed = ctx.probes[1]!
+  assert.equal(signed.claims.ownerNamespace, ctx.identity.ownerNamespace)
+  const profile = await flowAdminRequest(ctx, '/v1/workbench')
+  assert.equal(profile.status, 200)
+  assert.equal(typeof signed.claims.actorId, 'string')
+  assert.equal(signed.claims.actorId, (profile.body as { user: { id: string } }).user.id)
+  assert.notEqual(signed.claims.jti, observed.claims.jti)
+  assert.ok(!admin.text.includes(signed.token))
+  assert.equal((admin.body as typeof probeBody).probe.service, 'platform-api')
 }

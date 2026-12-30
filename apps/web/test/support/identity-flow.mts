@@ -147,7 +147,7 @@ export async function verifyWorkbenchProbe(ctx: WebFlowContext): Promise<void> {
   const { page } = ctx
   const probeResponsePromise = page.waitForResponse(
     (response) =>
-      response.url().endsWith('/api/workbench/platform-probe') && response.request().method() === 'GET',
+      response.url().endsWith('/api/workbench/admin/platform-probe') && response.request().method() === 'GET',
   )
   await page.getByTestId('probe-button').click()
   const probeResponse = await probeResponsePromise
