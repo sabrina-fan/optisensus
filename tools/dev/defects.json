@@ -322,5 +322,31 @@
     "anchor": "IC-POPOST-SCENES HTML 同源保存、文案拆分与镜头移动交付",
     "red": "三行合并，五秒内未出现拆分入口",
     "green": "确认重拆后保留原工程，预览和导出均为绿红蓝顺序"
+  },
+  {
+    "id": "REG-025",
+    "module": "SH-007",
+    "fix": "928ccb78c",
+    "trigger": "保存交付时丢失回执，再次保存或切换项目",
+    "cause": "重试未保留选择对应的幂等键，晚到回执未隔离",
+    "impact": "重复上传、补传失败误报成功或旧回执覆盖新选择",
+    "related": "三台交付、分段视频与补传",
+    "test": "apps/web/test/media-save.spec.mts",
+    "anchor": "SH-MEDIA-SAVE 三台同源 HTML 保存、React 复用版本与回执丢失重试",
+    "red": "两次独立保存实收三次上传",
+    "green": "三台分别两次保存仅上传和持有两次，旧回执未清空新选择"
+  },
+  {
+    "id": "REG-026",
+    "module": "IC-003",
+    "fix": "673d9fc38",
+    "trigger": "工作流使用未发布版本预检和送单",
+    "cause": "预检仅校验能力令牌，新预留前未核对工作流发布清单",
+    "impact": "无效版本仍产生预算预留",
+    "related": "新单、原键查回、撤权与版本切换",
+    "test": "apps/api/test/ic-node-workflow.test.mts",
+    "anchor": "IC-NODE-WORKFLOW 未发布版本预检及直接送单在预算预留前拒绝",
+    "red": "仅发布 v1 时 v2 预检 200，直投被拒仍发生预留",
+    "green": "无效版本拒绝且零新增预留，换版后原单可查回"
   }
 ]

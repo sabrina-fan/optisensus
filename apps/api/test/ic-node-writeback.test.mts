@@ -1,3 +1,4 @@
+import './ic-node-writeback-media.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createEmptyCanvasDocument, parseCanvasDocument } from '../src/canvas/document.ts'

@@ -20,6 +20,14 @@
 | IC-SKILL-SELECT 画布助手 | 混选系统与个人技能，移除、换号或撤权后核对实际送单和拒绝 | Web `ic-skill-select.spec.mts` |
 | CY-REVISION-LOOK 受控改片 | 从样片调整配色，核对字幕、动效、插画和原声音轨，重开撤销 | Web `cy-revision-look-browser.test.mts` |
 | IC-POPOST-SCENES 文案分镜 | 确认重拆保留原稿，移动镜头后核对预览与导出帧序 | Web `ic-014-popost.spec.mts` |
+| SH-LIB-FOUNDATION 历史目录 | 切换账号和工作空间，比对旧库条目、固定版本和持有数 | Web `asset-catalog.spec.mts` |
+| SH-LIB-PRIVATE 个人资料库 | 保存、搜索、选用和移除，验证独立项目副本及待核拒绝 | Web `asset-catalog.spec.mts` |
+| SH-MEDIA-SAVE 媒体保存 | 丢失保存回执后重试，切项目和交付类型核对生效版本 | Web `media-save.spec.mts` |
+| SH-FILE-INTAKE 目录上传 | 拖入多种文件，断流续片，切号后复核授权和选中项 | Web `file-intake-linked.spec.mts` |
+| IC-NODE-WORKFLOW 节点工作流 | 保存绑定后重开，撤销发布时查回原单并拒绝新预留 | Web `ic-node-workflow.spec.mts` |
+| IC-NODE-WRITEBACK 节点结果恢复 | 发单后关页，重开播放已生成语音，混合失败只重试一项 | Web `ic-node-writeback.spec.mts` |
+| IC-NODE-MEDIA-EDIT 媒体原位替换 | 选择项目素材原位替换，撤销、重做和重开核对版本 | Web `ic-node-media-edit.spec.mts` |
+| IC-NODE-PROMPT 提示词 | 放大编辑，取消或切换节点，复制原文后撤权再试 | Web `ic-node-prompt.spec.mts` |
 | [统一验证与复验](cli.md) | pnpm verify | .cache/verify/ 下的运行记录 |
 | [筛选与检查行为对照](report.md) | pnpm migration:verify | .cache/migration/report.png |
 | [本地媒体代理与下载截图](player.md) | pnpm test:media 和 pnpm migration:verify | .cache/migration/player.png |

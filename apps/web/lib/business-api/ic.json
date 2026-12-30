@@ -8,6 +8,7 @@
     "nodeWorkflow",
     "nodeWriteback",
     "nodeMediaEdit",
+    "nodePromptSnapshot",
     "canvasPng",
     "image",
     "imageProfiles",
