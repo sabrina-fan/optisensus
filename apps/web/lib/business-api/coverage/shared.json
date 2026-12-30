@@ -1223,6 +1223,16 @@
   },
   {
     "features": ["SH-002"],
+    "operation": "提交或查回对标分析",
+    "entry": "apps/web/app/asset-catalog/analyze/ReferenceAnalysis.tsx",
+    "client": "shared.referenceAnalysis.analyzeReference",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/analysis",
+    "test": "apps/web/test/sh-ref-analyze.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
     "operation": "列出本人素材目录",
     "entry": "apps/web/app/asset-catalog/Catalog.tsx",
     "client": "shared.assetCatalog.list",

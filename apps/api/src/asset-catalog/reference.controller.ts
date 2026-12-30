@@ -7,10 +7,19 @@ import { IdentityService } from '../identity.service.js'
 import { WorkbenchAccessService } from '../workbench-access.service.js'
 import { readReference, saveReference, referenceDetail } from './reference.js'
 
+import { AssetDatabaseService } from '../asset-database.service.js'
+import { PlatformGatewayService } from '../platform-gateway.service.js'
+import { ReferencePlatformService } from '../reference-platform.service.js'
+import { ReferenceError, REFERENCE_FAILURES } from '../reference-proposals/errors.js'
+import { analyzeReference } from './reference-analysis.js'
+
 @Controller('v1/workbench/workspaces/:workspaceId/workbenches/:workbench/asset-catalog')
 export class CatalogReferenceController implements OnModuleDestroy {
   private client?: Promise<ConnectedBusinessClient>
   constructor(
+    @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
+    @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
+    @Inject(ReferencePlatformService) private readonly platform: ReferencePlatformService,
     @Inject(IdentityService) private readonly identity: IdentityService,
     @Inject(WorkbenchAccessService) private readonly access: WorkbenchAccessService,
   ) {}
@@ -40,6 +49,28 @@ export class CatalogReferenceController implements OnModuleDestroy {
       const actor = await this.authorize(req, false)
       const reference = await readReference(await this.database(), actor, routeParam(req, 'id'))
       return { status: 200, body: { status: 'ok', reference } }
+    })
+  }
+  @Post(':id/analysis')
+  analyze(@Req() req: FastifyRequest, @Res() reply: FastifyReply) {
+    return executeHttpResult(reply, 'asset_catalog.reference_analysis_failed', async () => {
+      const ctx = {
+        access: this.access,
+        gateway: this.gateway,
+        platform: this.platform,
+        workspaceId: routeParam(req, 'workspaceId'),
+        workbench: routeParam(req, 'workbench'),
+        cookieHeader: requestHeader(req, 'cookie'),
+        db: await this.database(),
+        assetStore: await this.assets.store(),
+      }
+      try {
+        return await analyzeReference(ctx, routeParam(req, 'id'), req.body)
+      } catch (error) {
+        if (!(error instanceof ReferenceError)) throw error
+        const { message, status } = REFERENCE_FAILURES[error.code]
+        return accessFail(error.code, message, status, 'catalog_analysis_media')
+      }
     })
   }
   @Post('references')

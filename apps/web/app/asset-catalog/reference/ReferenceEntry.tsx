@@ -13,7 +13,7 @@ import {
   type ReferenceDetail,
 } from '../../../lib/reference-entry-client.ts'
 
-type Props = { api: CatalogScope; id: string; canWrite: boolean }
+type Props = { projectId: string; api: CatalogScope; id: string; canWrite: boolean }
 
 function Media({ api }: { api: CatalogScope }) {
   const [media, set] = useState<CatalogEntry[]>([])
@@ -157,7 +157,7 @@ function Registration({ api }: { api: CatalogScope }) {
   )
 }
 
-function Detail({ api, id }: Pick<Props, 'api' | 'id'>) {
+function Detail({ api, id, projectId }: Pick<Props, 'api' | 'id' | 'projectId'>) {
   const [record, set] = useState<ReferenceDetail>()
   const [error, report] = useState('')
   const [attempt, retry] = useState(0)
@@ -182,9 +182,12 @@ function Detail({ api, id }: Pick<Props, 'api' | 'id'>) {
         )}
       </div>
     )
+  const params = new URLSearchParams({ ...api, id })
+  if (projectId) params.set('projectId', projectId)
   return (
     <>
       <h1>{record.title}</h1>
+      {record.usage === 'analysis' && <a href={'/asset-catalog/analyze?' + params}>分析对标资料</a>}
       <div role="status">已存入个人库</div>
       <dl>
         {referenceFields(record).map(([label, value]) => (
@@ -198,7 +201,7 @@ function Detail({ api, id }: Pick<Props, 'api' | 'id'>) {
   )
 }
 
-export function ReferenceEntry({ api, id, canWrite }: Props) {
+export function ReferenceEntry({ api, id, canWrite, projectId }: Props) {
   const back = '/asset-catalog?' + new URLSearchParams(api)
   return (
     <main className="ref-entry">
@@ -206,7 +209,7 @@ export function ReferenceEntry({ api, id, canWrite }: Props) {
         <a href={back}>返回个人库</a>
       </nav>
       {id ? (
-        <Detail key={id} api={api} id={id} />
+        <Detail projectId={projectId} key={id} api={api} id={id} />
       ) : (
         <>
           <h1>登记对标资料</h1>

@@ -90,6 +90,15 @@
         function show(item) {
           document.querySelector('h1').textContent = item.title
           form.remove()
+          if (item.usage === 'analysis') {
+            const params = new URLSearchParams({ ...api, id: item.id })
+            const projectId = query.get('projectId')
+            if (projectId) params.set('projectId', projectId)
+            const link = document.createElement('a')
+            link.href = './analyze.html?' + params
+            link.textContent = '分析对标资料'
+            document.querySelector('nav').append(link)
+          }
           status.textContent = '已存入个人库'
           for (const [label, value] of referenceEntry.referenceFields(item)) {
             const dt = document.createElement('dt'),

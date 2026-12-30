@@ -2,6 +2,7 @@
   "SH-001": ["workspace", "projectIntent", "accessGuard", "projectCover"],
   "SH-002": [
     "referenceEntry",
+    "referenceAnalysis",
     "preview",
     "gallery",
     "library",

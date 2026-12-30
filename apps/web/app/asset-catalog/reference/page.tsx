@@ -13,6 +13,7 @@ export default function ReferencePage({ searchParams }: { searchParams: Promise<
             api={api}
             id={typeof query.id === 'string' ? query.id : ''}
             canWrite={detail.canWrite}
+            projectId={typeof query.projectId === 'string' ? query.projectId : ''}
           />
         )
       }}
