@@ -11,6 +11,8 @@ export {
   ActionButton,
   FormMessage,
   TextField,
+  PasswordField,
+  usePasswordPair,
   SelectField,
   TextAreaField,
   type SelectFieldProps,

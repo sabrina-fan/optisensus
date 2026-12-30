@@ -1,3 +1,4 @@
+import { verifyMismatch, verifyToggle } from './support/password-fields.mts'
 import { createSessionAccount, permissionApiRequest } from './support/permissions-web-api.mts'
 import { expect, test } from '@playwright/test'
 import {
@@ -151,10 +152,41 @@ test('平台管理员在权限页拒绝或批准重置，链接只呈现一次�
   await page.context().clearCookies()
   await page.goto(link)
   await page.getByTestId('reset-new-password').fill('Changed-Reset-Example-2026!')
+  await page.getByTestId('reset-new-password-confirm').fill('Changed-Reset-Example-2026!')
   await page.getByTestId('reset-password-submit').click()
   await expect(page.getByTestId('reset-password-success')).toBeVisible()
   const denied = await permissionApiRequest(apiBase, '/v1/admin/password-reset-requests', {
     cookie: member.cookie,
   })
   expect([401, 403]).toContain(denied.status)
+})
+
+test('管理员创建账号与登录使用独立密码开关，确认不匹配时不能提交', async ({ page }) => {
+  const { webBase, apiBase } = services
+  await blockExternal(page, webBase, services.blocked)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(webBase + '/login', { waitUntil: 'networkidle' })
+  const password = 'Synthetic-Account-2026!'
+  await page.getByTestId('login-password').fill(password)
+  await verifyToggle(page, 'login-password', '密码', 'current-password')
+  await expect(page.getByLabel('确认密码', { exact: true })).toHaveCount(0)
+  const admin = await ensurePlatformAdminSession(apiBase)
+  const [name, ...rest] = admin.cookie.split('=')
+  await page.context().addCookies([{ name: name!, value: rest.join('='), url: webBase }])
+  await page.goto(webBase + '/admin/roles')
+  await page.getByText('账号与平台管理员', { exact: true }).click()
+  await page.getByLabel('姓名', { exact: true }).fill('密码确认样例')
+  await page.getByLabel('邮箱', { exact: true }).fill('password-pair@example.test')
+  const submit = page.getByRole('button', { name: '创建账号', exact: true })
+  let writes = 0
+  page.on('request', (r) => {
+    if (r.method() === 'POST') writes++
+  })
+  await page.getByTestId('account-password').fill(password)
+  await verifyToggle(page, 'account-password', '初始密码', 'new-password')
+  await verifyMismatch(page, 'account-password', password, submit)
+  expect(writes).toBe(0)
+  await submit.click()
+  await expect(page.getByText('更改已保存。', { exact: true })).toBeVisible()
+  expect(writes).toBe(1)
 })

@@ -1,12 +1,12 @@
 'use client'
 
-import { ActionButton, FormMessage, TextField, usePendingActions } from '@optisensus/ui'
+import { ActionButton, FormMessage, usePasswordPair, usePendingActions } from '@optisensus/ui'
 import { useState, type FormEvent } from 'react'
 import { AuthShell } from '../../lib/auth-shell.tsx'
 import { readJsonRecord, safeErrorMessage } from '../../lib/identity-client.ts'
 
 export function ResetPasswordForm({ token }: { token: string }) {
-  const [newPassword, setNewPassword] = useState('')
+  const pair = usePasswordPair('reset-new-password')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const { pending, run } = usePendingActions()
@@ -14,6 +14,8 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!pair.matches) return
+    const newPassword = pair.password
     await run('submit', async () => {
       setError('')
       try {
@@ -29,7 +31,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           setError(safeErrorMessage(payload, '重置链接无效或已过期'))
           return
         }
-        setNewPassword('')
+        pair.clear()
         setSuccess(true)
       } catch {
         setError('业务服务暂不可用，请稍后重试')
@@ -50,13 +52,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           <a href="/login">前往登录</a>
         </FormMessage>
       ) : (
-        <ResetPasswordFields
-          newPassword={newPassword}
-          error={error}
-          busy={busy}
-          onNewChange={setNewPassword}
-          onSubmit={submit}
-        />
+        <ResetPasswordFields pair={pair} error={error} busy={busy} onSubmit={submit} />
       )}
       {!success ? (
         <p className="os-auth-links">
@@ -68,34 +64,25 @@ export function ResetPasswordForm({ token }: { token: string }) {
 }
 
 function ResetPasswordFields({
-  newPassword,
+  pair,
   error,
   busy,
-  onNewChange,
   onSubmit,
 }: {
-  newPassword: string
+  pair: ReturnType<typeof usePasswordPair>
   error: string
   busy: boolean
-  onNewChange: (value: string) => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>
 }) {
   return (
     <form
+      method="post"
       className="os-form"
       onSubmit={(event) => {
         void onSubmit(event)
       }}
     >
-      <TextField
-        label="新密码"
-        testId="reset-new-password"
-        type="password"
-        autoComplete="new-password"
-        value={newPassword}
-        onChange={onNewChange}
-        required
-      />
+      {pair.fields}
       {error ? (
         <FormMessage kind="error" testId="reset-password-error">
           {error}
@@ -103,6 +90,7 @@ function ResetPasswordFields({
       ) : null}
       <ActionButton
         type="submit"
+        disabled={!pair.matches}
         variant="primary"
         fullWidth
         busy={busy}

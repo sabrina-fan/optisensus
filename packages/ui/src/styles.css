@@ -548,6 +548,39 @@ dd {
   overflow-wrap: anywhere;
 }
 
+.os-password {
+  position: relative;
+  min-width: 0;
+}
+
+.os-password input.os-input {
+  padding-inline-end: 46px;
+}
+.os-password input::-ms-reveal {
+  display: none;
+}
+.os-password > button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--os-radius-sm);
+  color: var(--os-color-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.os-password > button:is(:hover, :focus-visible) {
+  color: var(--os-color-accent);
+}
+.os-password > button:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: -4px;
+}
+
 .os-input::placeholder {
   color: var(--os-color-text-subtle);
 }

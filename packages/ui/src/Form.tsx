@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, type ComponentPropsWithRef, type ReactNode } from 'react'
+import { useId, useState, type ComponentPropsWithRef, type ReactNode } from 'react'
 import { usePendingActions } from './usePendingActions.ts'
 
 type FieldProps = {
@@ -69,6 +69,86 @@ export function TextField(props: TextFieldProps) {
     </Field>
   )
 }
+type PasswordProps = Pick<TextFieldProps, 'label' | 'name' | 'testId' | 'value' | 'onChange' | 'error'> & {
+  autoComplete: 'current-password' | 'new-password'
+}
+
+export function PasswordField(props: PasswordProps) {
+  const [visible, setVisible] = useState(false)
+  const { field, control } = useControl<'input'>(props)
+  const action = (visible ? '隐藏' : '显示') + props.label
+  return (
+    <Field {...field}>
+      <div className="os-password">
+        <input
+          {...control}
+          required
+          type={visible ? 'text' : 'password'}
+          spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
+        />
+        <button
+          type="button"
+          aria-label={action}
+          title={action}
+          aria-controls={control.id}
+          onClick={() => setVisible((v) => !v)}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            {visible && <path d="M3 3l18 18" />}
+          </svg>
+        </button>
+      </div>
+    </Field>
+  )
+}
+
+export function usePasswordPair(testId: string, label = '新密码') {
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const matches = password !== '' && password === confirm
+  const error = confirm !== '' && !matches ? '两次输入的密码不一致' : undefined
+  const fields = (
+    <>
+      <PasswordField
+        label={label}
+        name="password"
+        testId={testId}
+        autoComplete="new-password"
+        value={password}
+        onChange={setPassword}
+      />
+      <PasswordField
+        label="确认密码"
+        name="confirmPassword"
+        testId={testId + '-confirm'}
+        autoComplete="new-password"
+        value={confirm}
+        onChange={setConfirm}
+        error={error}
+      />
+    </>
+  )
+  function clear() {
+    setPassword('')
+    setConfirm('')
+  }
+  return { password, matches, fields, clear }
+}
+
 export function SelectField(props: SelectFieldProps) {
   const { field, control } = useControl<'select'>(props)
   return (
