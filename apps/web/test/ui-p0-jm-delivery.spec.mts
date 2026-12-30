@@ -66,7 +66,7 @@ async function enter(page: Page, s: NarrationWebServices, kind: Kind) {
 async function create(page: Page, kind: Kind, library: string) {
   const field = (name: string) => page.getByTestId('narration-' + name)
   await field('task-name').fill(kind + '样片')
-  await field('task-scene').fill('公园门口')
+  if (kind === '口播') await field('task-scene').fill('公园门口')
   await field('model-select').selectOption(kind === '口播' ? WEB_GEN_PROFILE : 'tour-progress-async')
   await page.getByTestId('model-param-prompt').fill('自然光下跟随讲解')
   await page.getByTestId('model-param-durationSec').fill('5')

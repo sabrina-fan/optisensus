@@ -130,7 +130,6 @@ export async function createTourWithOutfits(page: Page): Promise<string> {
   await page.getByTestId('tour-notes').fill('合成带看拍摄要求')
   await page.getByTestId('narration-task-name').fill(SOURCE_TASK_NAME)
   await page.getByTestId('narration-task-script').fill(TOUR_SCRIPT)
-  await page.getByTestId('narration-task-scene').fill('合成带看场景')
   await page.getByTestId('narration-task-speed').fill('2')
   await page.getByTestId('narration-task-budget').fill('300')
   await clickAndAwait(page, page.getByTestId('narration-task-save'), 'POST', '/jm/tasks', 201)
