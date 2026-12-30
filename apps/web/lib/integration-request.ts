@@ -1,17 +1,17 @@
-import { readJsonRecord, type JsonRecord } from '../../../lib/identity-client.ts'
+import { readJsonRecord, type JsonRecord } from './identity-client.ts'
 import {
   parseAssetDetail,
   parseAssetList,
   parseTaskPayloadTask,
   parseUsageSummary,
-} from '../../../lib/integration-parsers.ts'
+} from './integration-parsers.ts'
 import type {
   AssetPanelData,
   IntegrationScope,
   TaskSummary,
   UsageSummary,
   VersionView,
-} from '../../../lib/integration-types.ts'
+} from './integration-types.ts'
 import {
   classifyIntegrationResponse,
   classifyTransportFailure,

@@ -6,7 +6,7 @@ import { PUBLIC_BRAND, SHELL_OFFLINE_COPY } from '../../../lib/shell-config.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
 
-import { installAccessGuard, type AccessLoss } from './workbench-access-guard.ts'
+import { installAccessGuard, type AccessLoss } from '../../../lib/workbench-access-guard.ts'
 
 type LossCopy = {
   kind: 'session-expired' | 'forbidden' | 'error'

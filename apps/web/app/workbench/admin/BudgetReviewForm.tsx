@@ -8,7 +8,7 @@ import {
   type Decision,
   type Detail,
   type Intent,
-} from './budget-review.ts'
+} from '../../../lib/budget-review.ts'
 import styles from '../settings/models/SettingsPrimitives.module.css'
 import local from './BudgetReview.module.css'
 

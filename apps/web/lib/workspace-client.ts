@@ -1,14 +1,31 @@
 import type { WorkbenchKind } from './workbench-model.ts'
 
-export function readSession(signal?: AbortSignal, read: typeof fetch = fetch) {
+function readSnapshot(url: string, signal?: AbortSignal, read: typeof fetch = fetch) {
   const timeout = AbortSignal.timeout(5000)
-  return read('/api/workbench', {
+  return read(url, {
     cache: 'no-store',
     credentials: 'same-origin',
     redirect: 'error',
     headers: { Accept: 'application/json' },
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
+}
+
+export function readSession(signal?: AbortSignal, read?: typeof fetch) {
+  return readSnapshot('/api/workbench', signal, read)
+}
+
+export function workbenchProjectsPath(workspaceId: string, workbench: WorkbenchKind) {
+  return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/${encodeURIComponent(workbench)}/projects`
+}
+
+export function readWorkbenchDetail(
+  workspaceId: string,
+  workbench: WorkbenchKind,
+  signal?: AbortSignal,
+  read?: typeof fetch,
+) {
+  return readSnapshot(workbenchProjectsPath(workspaceId, workbench), signal, read)
 }
 
 export function listWorkspaces(signal: AbortSignal) {
@@ -21,13 +38,22 @@ export function listWorkspaces(signal: AbortSignal) {
   })
 }
 
-export function createProject(workspaceId: string, workbench: WorkbenchKind, name: string) {
-  const url =
-    '/api/workbench/workspaces/' + encodeURIComponent(workspaceId) + '/workbenches/' + workbench + '/projects'
-  return fetch(url, {
+export async function createProject(
+  workspaceId: string,
+  workbench: WorkbenchKind,
+  name: string,
+  idempotencyKey?: string,
+) {
+  if (
+    idempotencyKey !== undefined &&
+    (typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9_-]{16,96}$/u.test(idempotencyKey))
+  ) {
+    throw new TypeError('项目创建幂等键须为 16 至 96 位 ASCII 字母、数字、下划线或连字符。')
+  }
+  return fetch(workbenchProjectsPath(workspaceId, workbench), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, idempotencyKey }),
     signal: AbortSignal.timeout(15000),
     redirect: 'error',
   })

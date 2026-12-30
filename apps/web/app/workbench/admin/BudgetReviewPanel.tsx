@@ -18,7 +18,7 @@ import {
   type Issue,
   type Intent,
   type Review,
-} from './budget-review.ts'
+} from '../../../lib/budget-review.ts'
 import local from './BudgetReview.module.css'
 
 const messages = {

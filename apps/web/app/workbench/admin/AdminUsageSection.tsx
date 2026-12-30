@@ -5,7 +5,7 @@ import { displayAccount } from '../../../lib/usage-units.ts'
 import { feeUnit, usageText, usageUnit, type UsageAmount } from '../../../lib/usage-amount.ts'
 
 import { AdminUsageTotals } from './AdminUsageTotals.tsx'
-import { manager, issueOf, type Scope } from './budget-review.ts'
+import { manager, issueOf, type Scope } from '../../../lib/budget-review.ts'
 import { useClientActionLifecycle } from '../../../lib/client-action-lifecycle.ts'
 import type { AdminUsagePage } from '../../../lib/admin-usage-page.ts'
 import { adminAccessDenied, fetchAdminUsageSummary } from '../../../lib/admin-console-client.ts'

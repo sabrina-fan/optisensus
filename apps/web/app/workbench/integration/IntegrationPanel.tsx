@@ -8,7 +8,7 @@ import { buildShellNavigation, workbenchNavigationKey } from '../../../lib/shell
 import type { WorkspaceEntry } from '../../../lib/workbench-model.ts'
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout.tsx'
 import { WorkbenchShell } from '../WorkbenchShell.tsx'
-import type { IntegrationFailure } from './integration-failure.ts'
+import type { IntegrationFailure } from '../../../lib/integration-failure.ts'
 import {
   resolveSelection,
   type InitialSelection,

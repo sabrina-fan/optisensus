@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import type { TaskSummary, UsageSummary } from '../../../lib/integration-types.ts'
-import type { IntegrationFailure } from './integration-failure.ts'
+import type { IntegrationFailure } from '../../../lib/integration-failure.ts'
 import type { AssetViewData, AssetViewState } from './useIntegrationAssets.ts'
 import { IntegrationUsage } from './IntegrationUsage.tsx'
 import styles from './integration.module.css'

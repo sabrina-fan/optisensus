@@ -1,5 +1,5 @@
-import { asRecord, type JsonRecord } from '../../../lib/identity-client.ts'
-import type { WorkbenchDetail, WorkbenchRole } from '../../../lib/workbench-model.ts'
+import { asRecord, type JsonRecord } from './identity-client.ts'
+import type { WorkbenchDetail, WorkbenchRole } from './workbench-model.ts'
 
 type SnapshotBase = {
   workbench: WorkbenchDetail['workbench']
@@ -45,7 +45,7 @@ function parseScopeBase(body: JsonRecord): SnapshotBase | undefined {
 function parseProject(value: unknown, projects: Map<string, boolean>) {
   const project = asRecord(value)
   if (!project) return false
-  if (typeof project.id !== 'string') return false
+  if (typeof project.id !== 'string' || !project.id || project.id.trim() !== project.id) return false
   if (typeof project.canWrite !== 'boolean') return false
   if (projects.has(project.id)) return false
   projects.set(project.id, project.canWrite)
@@ -77,15 +77,15 @@ function matchesSnapshot(current: AccessSnapshot, detail: WorkbenchDetail) {
     current.role !== detail.role ||
     current.canWrite !== detail.canWrite ||
     current.canConfigure !== detail.canConfigure ||
-    current.canManageMembers !== detail.canManageMembers ||
-    current.projects.size !== detail.projects.length
+    current.canManageMembers !== detail.canManageMembers
   )
     return false
+  // 新建已落库但回执可能丢失。只核对页面已持有的项目，不把新增项并入原授权。
   return detail.projects.every((project) => current.projects.get(project.id) === project.canWrite)
 }
 
 export function snapshotLoss(payload: unknown, detail: WorkbenchDetail) {
   const snapshot = parseSnapshot(payload)
-  if (!snapshot) return 'unavailable'
+  if (!snapshot || !parseProjects(detail.projects)) return 'unavailable'
   return matchesSnapshot(snapshot, detail) ? null : 'permissions'
 }
