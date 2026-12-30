@@ -42,6 +42,7 @@ export type SegmentPreview = {
 }
 
 export type SegmentReviewModels = {
+  fileAsrProfileKey?: string
   transcribe: ModelCapability | null
   analysis: ModelCapability | null
   loading: boolean
@@ -69,7 +70,6 @@ export type SegmentReviewRuntime = {
 }
 
 const DEFAULT_PARAMETERS_ERROR = '语音转写模型默认参数不完整，请检查模型配置。'
-const NO_MODEL_ERROR = '没有可用的语音复核模型，请先在模型设置中检查授权。'
 
 function actionBlocked(runtime: SegmentReviewRuntime): boolean {
   return (
@@ -89,8 +89,8 @@ function defaultParametersOf(profile: ModelCapability): Record<string, unknown> 
 function modelNoticeOf(models: SegmentReviewModels): string | null {
   if (models.loading) return '模型能力仍在加载，请稍候重试。'
   if (models.error) return `语音模型加载失败：${models.error}`
-  if (!models.transcribe) return '没有可用的语音转写模型，请先在模型设置中检查授权。'
-  if (!models.analysis) return '没有可用的语音分析模型，请先在模型设置中检查授权。'
+  if (models.fileAsrProfileKey === undefined && !models.analysis)
+    return '没有可用的语音分析模型，请先在模型设置中检查授权。'
   return null
 }
 
@@ -100,9 +100,9 @@ function reviewPreparationOf(models: SegmentReviewModels): ReviewPreparation {
   const problem = modelNoticeOf(models)
   if (problem !== null) return { notice: { tone: 'error', text: problem } }
   const transcribe = models.transcribe
-  const analysis = models.analysis
-  if (!transcribe || !analysis) {
-    return { notice: { tone: 'error', text: NO_MODEL_ERROR } }
+  const analysis = models.fileAsrProfileKey === undefined ? models.analysis : null
+  if (!transcribe) {
+    return { notice: { tone: 'error', text: '没有可用的语音转写模型，请先在模型设置中检查授权。' } }
   }
   const parameters = defaultParametersOf(transcribe)
   if (parameters === null) {
@@ -112,7 +112,7 @@ function reviewPreparationOf(models: SegmentReviewModels): ReviewPreparation {
     payload: {
       modelProfileKey: transcribe.profileKey,
       modelParameters: parameters,
-      analysisProfileKey: analysis.profileKey,
+      ...(analysis && { analysisProfileKey: analysis.profileKey }),
     },
   }
 }
@@ -184,7 +184,9 @@ function prepareRecovery(segment: JmSegmentReviewSegmentView): ReviewPreparation
       ...(segment.recovery === 'analysisRequired' && { retryAnalysis: true }),
       modelProfileKey: original.profileKey,
       modelParameters: original.parameters,
-      analysisProfileKey: original.analysisProfileKey,
+      ...(original.analysisProfileKey !== 'local/ffmpeg' && {
+        analysisProfileKey: original.analysisProfileKey,
+      }),
     },
   }
 }

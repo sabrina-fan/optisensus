@@ -369,9 +369,15 @@ function parseBlocker(value: unknown): JmSegmentReviewBlocker | undefined {
   return { segmentIndex: record.segmentIndex as number | null, code, message: record.message }
 }
 
+function isOptionalText(value: unknown): value is string | undefined {
+  return value === undefined || isText(value)
+}
+
 function parsePolicy(value: unknown): JmSegmentReviewPolicy | undefined {
   const record = asRecord(value)
   if (!record) return undefined
+  const { fileAsrProfileKey } = record
+  if (!isOptionalText(fileAsrProfileKey)) return undefined
   const silence = asRecord(record.silence)
   if (
     !silence ||
@@ -384,6 +390,7 @@ function parsePolicy(value: unknown): JmSegmentReviewPolicy | undefined {
     return undefined
   }
   return {
+    ...(fileAsrProfileKey !== undefined && { fileAsrProfileKey }),
     silence: { noiseDb: silence.noiseDb, minDurationMs: silence.minDurationMs },
     gapThresholdMs: record.gapThresholdMs,
     assessmentVersion: record.assessmentVersion,

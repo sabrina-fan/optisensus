@@ -9,6 +9,7 @@ export type JmSegmentReviewsTaskStatus = 'draft' | 'reviewing' | 'review' | 'com
 export type JmSegmentCheckStatus = 'passed' | 'review' | 'confirmed'
 
 export type JmSegmentReviewPolicy = {
+  fileAsrProfileKey?: string
   silence: { noiseDb: number; minDurationMs: number }
   gapThresholdMs: number
   assessmentVersion: number
@@ -110,7 +111,7 @@ export type JmSegmentReviewPayload = {
   retryAnalysis?: true
   modelProfileKey: string
   modelParameters: Record<string, unknown>
-  analysisProfileKey: string
+  analysisProfileKey?: string
 }
 
 export type JmSegmentUploadTicket = JmBenchmarkUploadTicket

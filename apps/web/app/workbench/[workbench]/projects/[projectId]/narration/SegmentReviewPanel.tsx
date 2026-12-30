@@ -38,16 +38,20 @@ function PanelPolicy({ data }: { data: JmSegmentReviewsState | null }) {
           音高只在服务端对比音色参考与可用首段音区，明显偏差仅提示对比试听，不自动判定身份，也不会自动付费重做。
         </p>
       </details>
-      <p className={styles.metaText}>
-        {data?.policy.note ?? '本地识别初筛；口型、音色及识别歧义仍需试听检查'}
-      </p>
+      <p className={styles.metaText}>{data?.policy.note}</p>
     </div>
   )
 }
 
 function modelsTextOf(models: SegmentReviewModels): string {
-  if (models.loading) return '正在加载语音转写与语音分析模型能力…'
+  const key = models.fileAsrProfileKey
+  if (models.loading) return key === undefined ? '正在核对复核配置…' : '正在核对百炼转写授权…'
   if (models.error) return `语音模型加载失败：${models.error}`
+  if (key !== undefined) {
+    return models.transcribe
+      ? `百炼转写：${models.transcribe.displayName}（${key}）`
+      : `百炼转写档案（${key || '空键'}）不可用，请检查档案配置和授权。`
+  }
   if (!models.transcribe || !models.analysis) {
     return '没有可用的语音复核模型，请先在模型设置中检查授权。'
   }
@@ -237,7 +241,12 @@ function PanelBody({ panel, review, working, modelsReady }: PanelBodyProps) {
 }
 
 function modelsReadyOf(models: SegmentReviewModels): boolean {
-  return !models.loading && models.error === null && models.transcribe !== null && models.analysis !== null
+  return (
+    !models.loading &&
+    models.error === null &&
+    models.transcribe !== null &&
+    (models.fileAsrProfileKey !== undefined || models.analysis !== null)
+  )
 }
 
 type SegmentReviewPanelProps = {
