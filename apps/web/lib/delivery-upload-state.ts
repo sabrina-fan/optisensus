@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { createDeliveryArchive } from './delivery-client.ts'
 import {
   buildDeliveryItemPayload,
@@ -138,7 +138,7 @@ async function submitUpload(input: SubmissionInput): Promise<SubmitOutcome> {
     const items = await payloadsOf(input.selection.selected)
     const result = await createDeliveryArchive(input.basePath, {
       archiveDate: input.archiveDate,
-      ...(key.length > 0 ? { archiveKey: key } : {}),
+      archiveKey: key,
       items,
     })
     return result.ok
@@ -152,11 +152,27 @@ async function submitUpload(input: SubmissionInput): Promise<SubmitOutcome> {
 export function useUploadSubmission(input: SubmissionInput) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const intent = useRef<{ key: string; pending: boolean } | undefined>(undefined)
+  useLayoutEffect(() => {
+    setBusy(false)
+    setError('')
+    return () => {
+      intent.current = undefined
+    }
+  }, [input.basePath, input.archiveDate, input.archiveKey, input.selection.selected])
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const request = (intent.current ??= {
+      key: input.archiveKey.trim() || crypto.randomUUID(),
+      pending: false,
+    })
+    if (request.pending) return
+    request.pending = true
     setBusy(true)
     setError('')
-    const result = await submitUpload(input)
+    const result = await submitUpload({ ...input, archiveKey: request.key })
+    if (request !== intent.current) return
+    request.pending = false
     setBusy(false)
     if (!result.ok) {
       setError(result.message)

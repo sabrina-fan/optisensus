@@ -97,10 +97,13 @@ function upsertArchive(
 }
 
 function creationNotice(archive: DeliveryArchiveView, reused: boolean): DeliveryNotice {
-  if (reused) return { tone: 'info', text: '归档标识已存在，复用同一归档，未重复上传或覆盖清单。' }
   if (archive.status === 'partial_failure') {
-    return { tone: 'error', text: '部分文件上传失败，成功项已保留；可仅补传失败项，清单尚未生成。' }
+    return { tone: 'error', text: '仍有文件上传失败。已保留成功项，请仅补传失败项。' }
   }
+  if (archive.status !== 'complete' || !archive.manifestSha256) {
+    return { tone: 'info', text: '归档尚未确认，请稍后重新查看清单。' }
+  }
+  if (reused) return { tone: 'info', text: '归档标识已存在，复用同一归档，未重复上传或覆盖清单。' }
   return { tone: 'success', text: `归档完成，已生成 ${archive.archiveDate} 的清单与摘要，可按需显式下载。` }
 }
 
@@ -160,6 +163,11 @@ function useRetryArchive(basePath: string | undefined, store: DeliveryStore) {
     store.setArchives((current) => upsertArchive(current, result.data.archive))
     store.downloads.current?.clearGrants()
     store.setGrants({})
+    const { archive } = result.data
+    if (archive.status !== 'complete' || !archive.manifestSha256) {
+      store.setNotice(creationNotice(archive, false))
+      return
+    }
     const count = result.data.retriedItemKeys.length
     store.setNotice(
       count > 0
