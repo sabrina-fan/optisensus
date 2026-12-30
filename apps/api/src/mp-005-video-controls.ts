@@ -1,6 +1,6 @@
 import { hasExactKeys, isRecord, MP005_PATTERNS, matchesPattern } from './mp-005-contract-base.ts'
 
-export type DraftSource = { invocationId: string; platformVersionId: string }
+type DraftSource = { invocationId: string; platformVersionId: string }
 export type DraftPromotion = DraftSource & { canPromote: boolean; expiresAt: string }
 type ShotLimits = {
   maxCount: number
@@ -22,7 +22,7 @@ export type VideoControls = {
   elements?: ElementLimits
 }
 export type Shot = { prompt: string; durationSec: number }
-export type ElementRef = { assetId: string; versionId: string }
+type ElementRef = { assetId: string; versionId: string }
 export type VideoElement = { name: string; role: string; description?: string; references: ElementRef[] }
 export type VideoInput = { sourceDraft?: DraftSource; shots?: Shot[]; elements?: VideoElement[] }
 
