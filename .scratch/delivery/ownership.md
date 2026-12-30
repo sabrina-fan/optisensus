@@ -66,6 +66,7 @@
 | UI-004 | [UI-004](issues/UI-004.md) | 【无限画布】从空白画布到节点创作 | UI-002、IC-001、IC-002、IC-003 | 无 |
 | CY-001 | [CY-001](issues/CY-001.md) | 【CY·Studio】工程剪辑 · 时间线与工程修订 | SH-001、SH-002-P | 无 |
 | CY-007、CY-007-B | [CY-007](issues/CY-007.md) | 【CY·Studio】取帧批注、版本化改片与撤销 | FRAME-03 | CY-006 |
+| CY-REMOTION | [CY-REMOTION](issues/CY-REMOTION.md) | 【CY·Studio】Remotion 受控预览与自动渲染 | MP-007、ENG-RIGHTS | 无 |
 | IC-003-B、IC-003-C | [IC-003-B](issues/IC-003-B.md) | 【无限画布】波形、蒙版、裁剪与取帧生成节点 | IC-003、SH-002-P | 无 |
 | IC-017 | [IC-017](issues/IC-017.md) | 【无限画布】脚本视频与示例工程 · 脚本视频与示例副本 | MP-007、SH-006、SH-007 | 无 |
 | IC-CLIPBOARD | [IC-CLIPBOARD](issues/IC-CLIPBOARD.md) | 【无限画布】同一画布成组复制粘贴 | UI-004 | 无 |
@@ -100,6 +101,7 @@
 | IC-012 | [IC-012](issues/IC-012.md) | 【无限画布】账号与管理后台 · 管理画布账号和设置 | PL-004、SH-004 | 无 |
 | MP-007-P、IC-014 | [IC-014](issues/IC-014.md) | 【无限画布】Popost 场景渲染与打包 | MP-006-T、MP-007、SH-004、SH-007 | 无 |
 | MP-008、IC-016 | [IC-016](issues/IC-016.md) | 【无限画布】云深度结果、轨迹与画布回写 | IC-003、IC-015、MP-005-D、SH-004 | 无 |
+| IC-CLIPBOARD-CROSS | [IC-CLIPBOARD-CROSS](issues/IC-CLIPBOARD-CROSS.md) | 【无限画布】跨画布节点复制粘贴 | IC-CLIPBOARD | 无 |
 | IC-DIR/05 | [IC-DIR-CROWD](issues/IC-DIR-CROWD.md) | 【无限画布】群众阵列与单人调整 | IC-DIR-OBJECT | IC-GLB |
 | IC-DIR/11、IC-DIR/12 | [IC-DIR-MOTION](issues/IC-DIR-MOTION.md) | 【无限画布】动态分镜时间轴与关键帧 | IC-DIR-VIEW、IC-DIR-OBJECT | 无 |
 | IC-DIR/03、IC-DIR/10 | [IC-DIR-SHOT](issues/IC-DIR-SHOT.md) | 【无限画布】环绕取景与截图暂存筛选 | IC-DIR-VIEW | 无 |
@@ -112,6 +114,7 @@
 | QA-RUNTIME、QA-RENDER | [QA-RUNTIME](issues/QA-RUNTIME.md) | 【平台新增】跨仓契约与执行器验收 | ENG-ENV | CY-006、CY-012、IC-013、IC-014、IC-016、JM-010、MP-005-C、MP-005-I、MP-006-R |
 | CY-006 | [CY-006](issues/CY-006.md) | 【CY·Studio】截图与样片审批 · 画面与样片分步审批 | CY-003、CY-005@区间提案、SH-005 | 无 |
 | CY-011、CY-011-B | [CY-011](issues/CY-011.md) | 【CY·Studio】图书选稿、对齐与一键或分步出片 | CY-002、CY-003、CY-010、MP-005-L、MP-006、MP-006-T、SH-004、SH-005 | 无 |
+| CY-CC0-CATALOG | [CY-CC0-CATALOG](issues/CY-CC0-CATALOG.md) | 【CY·Studio】动作音效 · CC0 联网检索与目录同步 | CY-014 | 无 |
 | CY-DATA | [CY-DATA](issues/CY-DATA.md) | 【CY·Studio】发布风格图鉴、模板与声音资源 | DATA-001、CY-009、CY-014 | 无 |
 | ENG-EVAL | [ENG-EVAL](issues/ENG-EVAL.md) | 【平台新增】按批次评测 Agent | IC-010@授权工具 | 无 |
 | IC-015-B | [IC-015-B](issues/IC-015-B.md) | 【无限画布】视频复刻 · 分镜、替换与复刻导出 | IC-014、IC-015、MP-005-L、MP-006-V | 无 |
@@ -160,4 +163,4 @@
 | QA-PROD-ACCESS | [QA-PROD-ACCESS](issues/QA-PROD-ACCESS.md) | 四角色与跨账号隔离 | SH-ROLES、QA-SEC | 无 |
 | UI-UX-ALL | [UI-UX-ALL](issues/UI-UX-ALL.md) | 全站创作与管理界面补齐 | UI-002、UI-003、UI-004、UI-005、UI-006、QA-UX | 无 |
 | QA-FLOW | [QA-FLOW](issues/QA-FLOW.md) | 三台核心流程与缺陷复测 | QA-IC、QA-CY、QA-JM | 无 |
-| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX、IC-GLB、IC-DIR-SHOT、IC-DIR-SCENE、IC-DIR-CROWD、IC-DIR-ASSET、IC-DIR-VIDEO、IC-DIR-SAVE、IC-CLIPBOARD、CY-LAYOUT-FRAME、IC-010、CY-005、UI-UX-ALL、QA-RELEASE |
+| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX、IC-GLB、IC-DIR-SHOT、IC-DIR-SCENE、IC-DIR-CROWD、IC-DIR-ASSET、IC-DIR-VIDEO、IC-DIR-SAVE、IC-CLIPBOARD、CY-LAYOUT-FRAME、IC-010、CY-005、UI-UX-ALL、QA-RELEASE、CY-CC0-CATALOG、IC-CLIPBOARD-CROSS、CY-REMOTION |
