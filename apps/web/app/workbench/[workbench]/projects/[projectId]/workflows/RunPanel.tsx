@@ -31,8 +31,12 @@ function recoveryHint(steps: WorkflowStep[], meterOnly: boolean) {
   return '请先核对失败原因。恢复时只重试失败步骤及尚未完成的下游步骤。'
 }
 
+function isMeterOnlyRun(run: WorkflowRun) {
+  return run.meterOnly === true && (run.workbench === 'ic' || run.workbench === 'cy')
+}
+
 function RunBanners({ run }: { run: WorkflowRun }) {
-  const meterOnly = run.meterOnly === true && (run.workbench === 'ic' || run.workbench === 'cy')
+  const meterOnly = isMeterOnlyRun(run)
   const fee = meterOnly ? '费用待核，按实际用量记账。' : ''
   if (run.status === 'failed') {
     return (

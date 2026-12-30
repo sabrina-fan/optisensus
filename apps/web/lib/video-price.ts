@@ -73,6 +73,16 @@ export function videoFeeText(fee: VideoFee) {
   ].join(' · ')
 }
 
+function videoConfirmationHint(quote: VideoQuote) {
+  return (
+    (quote.available !== null && quote.available > 0 ? '当前可用 ' + yuan(quote.available) + '。' : '') +
+    (quote.estimate === null ? '费用待核，本次不预留人民币额度。' : '') +
+    (quote.cancellable === false
+      ? '本机即梦不支持撤销，提交后不可取消。最终按实际账单结算。'
+      : '最终按实际账单结算，取消也可能产生费用。')
+  )
+}
+
 // 所有生成入口都必须在持久化提交状态前取得显式确认。令牌只保留在本次调用中。
 export async function confirmVideo(
   quote: VideoQuote,
@@ -93,12 +103,7 @@ export async function confirmVideo(
   const price = document.createElement('strong')
   price.textContent = videoQuoteText(quote)
   const hint = document.createElement('p')
-  hint.textContent =
-    (quote.available !== null && quote.available > 0 ? '当前可用 ' + yuan(quote.available) + '。' : '') +
-    (quote.estimate === null ? '费用待核，本次不预留人民币额度。' : '') +
-    (quote.cancellable === false
-      ? '本机即梦不支持撤销，提交后不可取消。最终按实际账单结算。'
-      : '最终按实际账单结算，取消也可能产生费用。')
+  hint.textContent = videoConfirmationHint(quote)
   const cancel = document.createElement('button'),
     submit = document.createElement('button')
   cancel.className = 'os-button os-button--ghost'
