@@ -1,3 +1,4 @@
+import { matchesParameters, matchesReferences } from './node-checks.ts'
 import { fetchImageCreationProfiles, type ImageProfile } from '../../image-creation-capabilities.ts'
 import { sha256Hex } from '../../canvas-archive-wire.ts'
 import { openCanvas, saveCanvasDocument } from '../../canvas-archive-client.ts'
@@ -16,6 +17,7 @@ import { parseInvocationSubmitEnvelope } from '../../model-settings-envelopes.ts
 import type { ModelCapability, ModelInvocation } from '../../model-settings-types.ts'
 import { fetchVideoCreationModels } from '../../video-generation-client.ts'
 import { jimengIssue } from '../../video-generation-tasks.ts'
+import { recordNode, resultOf } from './node-order-run.ts'
 import { nodeVideo } from './canvas-node-video.ts'
 import { appendTextResult, field, planNode, textTargetCount } from './canvas-node-plan.ts'
 import { nodePurpose, nodeRequest, type VideoOptions } from './canvas-node-request.ts'
@@ -43,6 +45,9 @@ export type NodeRun = {
   imageCount?: number
   splitTotal?: number
   part?: ImagePart
+  writeback?: boolean
+  onWritten?: () => void | Promise<void>
+  regeneration?: string
   projectId: string
 }
 
@@ -250,14 +255,17 @@ async function execute(
   if (plan.kind === 'text' || plan.kind === 'audio') await currentCanvas(run)
   if (actor) await checkActor(run, actor)
   const requestBody = { ...body, idempotencyKey: key }
+  async function beforeSend() {
+    await reserve()
+    await recordNode(run, plan, requestBody)
+  }
+  if (plan.kind === 'audio' && !id) await beforeSend()
   const result = run.part
-    ? await dispatchPart(run, run.part, requestBody, id, { reserve, source })
-    : await dispatch(run, plan.kind, requestBody, id, reserve)
+    ? await dispatchPart(run, run.part, requestBody, id, { reserve: beforeSend, source })
+    : await dispatch(run, plan.kind, requestBody, id, beforeSend)
   if (actor) await checkActor(run, actor)
-  sessionStorage.setItem(key, result.id)
-  if (result.status === 'succeeded' && !result.output.trim())
-    throw new Error('任务返回空结果，请核对原单 ' + result.id)
-  return result
+  rememberResult(key, result)
+  return resultOf(run, plan.kind, result)
 }
 
 async function dispatchPart(
@@ -311,6 +319,7 @@ export function nodeScope(run: NodeRun, requestBody: Record<string, unknown>) {
     profile.configVersion,
     requestBody,
   ]
+  if (run.regeneration) scope.push({ regeneration: run.regeneration })
   if (run.splitTotal) scope.push({ splitTotal: run.splitTotal })
   return scope
 }
@@ -363,26 +372,6 @@ async function currentCanvas({ workspaceId, canvas }: NodeRun) {
   return latest.value.document
 }
 
-function matchesParameters(expected: unknown, actual: unknown) {
-  const parameters = asRecord(actual)
-  return parameters && Object.entries(asRecord(expected) ?? {}).every(([k, v]) => parameters[k] === v)
-}
-
-function referenceType(role: unknown) {
-  if (role === 'audio_reference') return 'audio/'
-  if (role === 'video_reference') return 'video/'
-  return 'image/'
-}
-function matchesReferences(expected: unknown, actual: unknown) {
-  if (!Array.isArray(expected) || !Array.isArray(actual) || actual.length !== expected.length) return false
-  return expected.every((item, index) => {
-    const ref = asRecord(item)
-    const checked = asRecord(actual[index])
-    if (!ref || !checked || !field(checked.mediaType).startsWith(referenceType(ref.role))) return false
-    return ['role', 'assetId', 'versionId'].every((k) => ref[k] === checked[k])
-  })
-}
-
 export async function saveNodeText(run: NodeRun, previous: NodeResult[]) {
   const { plan, node, doc } = await prepare(run)
   if (plan.kind !== 'text') throw new Error('仅可写回文本')
@@ -427,4 +416,10 @@ export function nodeErrorMessage(error: unknown) {
 
 function receiptText(invocation: ModelInvocation, output: string) {
   return jimengIssue(invocation)?.message ?? invocation.error?.code ?? output
+}
+
+function rememberResult(key: string, result: { id: string; status: string; output: string }) {
+  sessionStorage.setItem(key, result.id)
+  if (result.status === 'succeeded' && !result.output.trim())
+    throw new Error('任务返回空结果，请核对原单 ' + result.id)
 }

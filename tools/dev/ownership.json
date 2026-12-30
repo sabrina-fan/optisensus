@@ -374,6 +374,13 @@
     {
       "owner": "platform/canvas",
       "schema": "business",
+      "table": "canvas_node_orders",
+      "model": "canvasNodeOrder",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
       "table": "canvas_clipboard_snapshots",
       "model": "canvasClipboardSnapshot",
       "role": "canvas_app"
@@ -1122,6 +1129,7 @@
     "platform/templates": ["apps/api/src/template-store.ts"],
     "platform/canvas": [
       "apps/api/src/canvas-store.ts",
+      "apps/api/src/canvas-node-orders.ts",
       "apps/api/src/canvas-store-transactions.ts",
       "apps/api/src/canvas-clipboard-store.ts",
       "apps/api/src/remake-store.ts",

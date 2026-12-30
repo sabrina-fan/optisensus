@@ -96,6 +96,7 @@ export function secondaryBatchRows(batch: {
   return {
     ...hypitBatchRows(batch.label),
     ...historyExample(batch.label),
+    ...nodeExample(batch.label),
     ...clipboardExample(batch.label),
     'business.project_create_intents': [
       {
@@ -266,6 +267,31 @@ function historyExample(label: string) {
         action: 'hide',
         version: 2,
         createdAt,
+      },
+    ],
+  }
+}
+
+function nodeExample(label: string) {
+  return {
+    'business.canvas_node_orders': [
+      {
+        id: 'node-order-' + label,
+        workspaceId: 'workspace-' + label,
+        ownerNamespace: 'ic-' + label,
+        userId: 'user-' + label,
+        projectId: 'project-' + label,
+        canvasId: 'canvas-' + label,
+        nodeId: 'source-1',
+        kind: 'image',
+        requestKey: 'request-' + label,
+        sourceDigest: 'a'.repeat(64),
+        sourceVersion: 1,
+        snapshot: { prompt: '合成节点' },
+        taskId: null,
+        appliedVersion: null,
+        appliedOutputs: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
       },
     ],
   }

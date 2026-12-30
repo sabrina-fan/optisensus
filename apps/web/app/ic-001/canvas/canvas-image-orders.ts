@@ -1,3 +1,5 @@
+import { directorUser as fetchActor } from '../../ic-005/director-lab/director-access.ts'
+import { nodeOrder } from '../../../lib/ic/canvas/node-writeback.ts'
 import { imageOrderPlan } from '../../../lib/image-order-plan.ts'
 import { runNode, type NodeRun } from './canvas-node-client.ts'
 
@@ -12,7 +14,7 @@ export function attempted(source: string) {
   return Number(value)
 }
 
-export async function runImageOrders(
+async function executeOrders(
   batch: Batch,
   recover: boolean,
   active: () => boolean,
@@ -50,4 +52,30 @@ function checkedCount({ run, source }: Batch, recover: boolean) {
   if (sent < 0 || !plan?.split || run.imageCount !== 1 || sent > plan.total || sent > 0 !== recover)
     throw new Error('请重新核对分张计划')
   return recover ? sent : plan.total
+}
+
+export async function runImageOrders(...args: Parameters<typeof executeOrders>) {
+  const [{ run }, , active] = args
+  let failure: unknown
+  try {
+    await executeOrders(...args)
+  } catch (e) {
+    failure = e
+  }
+  {
+    if (run.writeback && active() && attempted(args[0].source) > 0) {
+      const response = await nodeOrder(run.workspaceId, run.canvas.id, { action: 'resume' })
+      if (response.results.some((row) => row.version !== null && row.version > run.canvas.version))
+        await run.onWritten?.()
+      if (!failure && response.errors.length) throw Error(response.errors.join('，'))
+    }
+  }
+  if (failure) throw failure
+}
+
+export async function retryImage({ run, actor }: Batch, failed: ImageOrder) {
+  if (failed.status !== 'failed' || !run.writeback) throw Error('只可重试已失败的分张任务')
+  const identity = await fetchActor()
+  if (identity !== actor) throw Error('当前用户已变化')
+  return runNode({ ...run, regeneration: 'retry-' + failed.id })
 }

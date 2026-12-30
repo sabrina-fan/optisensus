@@ -184,7 +184,7 @@ function validateGrantPrivileges(name: string, privileges: Set<string>): void {
   const allowed: readonly string[] =
     name === 'business.generation_history_events'
       ? ['SELECT', 'INSERT']
-      : name === 'business.generation_history'
+      : name === 'business.generation_history' || name === 'business.canvas_node_orders'
         ? ['SELECT', 'INSERT', 'UPDATE']
         : dml
   const extra = [...privileges].filter((privilege) => !allowed.includes(privilege))

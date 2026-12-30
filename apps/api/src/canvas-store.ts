@@ -1,3 +1,4 @@
+import { canvasNodeOrders } from './canvas-node-orders.ts'
 import { layoutSummaries } from './canvas-store-layout.js'
 import { randomUUID } from 'node:crypto'
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
@@ -82,6 +83,7 @@ type CanvasExportInput = {
 }
 
 export type CanvasStore = ReturnType<typeof canvasClipboardStoreOperations> & {
+  nodeOrders: ReturnType<typeof canvasNodeOrders>
   create(input: CanvasCreateInput): Promise<CanvasProject>
   open(input: CanvasOpenInput): Promise<CanvasProject>
   list(input: CanvasListInput): Promise<CanvasProjectSummary[]>
@@ -347,6 +349,7 @@ export async function connectCanvasStore(canvasUrl: string): Promise<CanvasStore
     importPackage: (input) => importCanvasPackage(canvasClient, input),
     importArchive: (input) => importCanvasArchive(canvasClient, input),
     exportPackage: (input) => exportCanvasPackage(canvasClient, input),
+    nodeOrders: canvasNodeOrders(canvasClient),
     ...clipboard,
     disconnect: () => canvasClient.$disconnect(),
   }

@@ -149,6 +149,19 @@ test('SH-001 创建意图仅允许项目模块读写', () => {
   }
 })
 
+test('IC-NODE-WRITEBACK 原单登记仅允许画布存储访问', () => {
+  const current = registry()
+  const table = 'canvas_node_orders'
+  const model = 'canvasNodeOrder'
+  assert.deepEqual(
+    current.tables.filter((row) => row.table === table),
+    [{ owner: 'platform/canvas', schema: 'business', table, model, role: 'canvas_app' }],
+  )
+  const query = 'tx.canvasNodeOrder.findMany({})'
+  assert.doesNotThrow(() => checkAccess('apps/api/src/canvas-node-orders.ts', query, current.tables, current))
+  assert.throws(() => checkAccess('apps/api/src/book-store.ts', query, current.tables, current), /数据所有权/)
+})
+
 const clipboardTables = [
   ['canvas_clipboard_snapshots', 'canvasClipboardSnapshot'],
   ['canvas_clipboard_pastes', 'canvasClipboardPaste'],
@@ -194,8 +207,7 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
     const withClipboard = entries
       .filter((item) => !assetTables.has(item.table))
       .map(({ schema, table }) => `${schema}.${table}`)
-    const withIntent = checkClipboardTables(withClipboard)
-    assert.equal(withIntent.length, 143)
+    const withIntent = checkNodeOrders(withClipboard)
     const namesWithOrders = withIntent.filter((name) => name !== 'business.project_create_intents')
     assert.equal(namesWithOrders.length, 142)
     const allNames = namesWithOrders.filter((name) => name !== 'business.image_order_bindings')
@@ -285,3 +297,12 @@ test('缺失授权、错误角色授权和 roles.mts 漂移会失败', () => {
   const roles = OWNERSHIP.filter((entry) => entry.table !== 'template_versions')
   assert.throws(() => validateRealTableRegistry(registry(), { ...evidence(), roles }), /数据所有权/)
 })
+
+function checkNodeOrders(withClipboard: string[]) {
+  const withIntent = checkClipboardTables(withClipboard).filter(
+    (name) => name !== 'business.canvas_node_orders',
+  )
+  assert.equal(withClipboard.filter((name) => name === 'business.canvas_node_orders').length, 1)
+  assert.equal(withIntent.length, 143)
+  return withIntent
+}
