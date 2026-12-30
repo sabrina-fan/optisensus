@@ -1,3 +1,4 @@
+import { draftFields, nodeDraft, composerDraft } from './node-prompt.ts'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
 const transient = [
   'taskId',
@@ -17,19 +18,35 @@ const transient = [
   'batchId',
   'batchTaskIds',
 ]
+function remapMentions(value: string, ids: Map<string, string>) {
+  return value.replace(/@\[node:([^\]]+)\]/gu, (token: string, id: string) =>
+    ids.has(id) ? '@[node:' + ids.get(id) + ']' : token,
+  )
+}
+
 function remap(value: unknown, key: string, ids: Map<string, string>): unknown {
   if (typeof value === 'string') {
     if (/nodeIds?$/iu.test(key)) return ids.get(value) ?? value
-    if (key === 'composerContent')
-      return value.replace(/@\[node:([^\]]+)\]/gu, (token: string, id: string) =>
-        ids.has(id) ? '@[node:' + ids.get(id) + ']' : token,
-      )
+    if (key === 'composerContent') return remapMentions(value, ids)
   }
   if (Array.isArray(value)) return value.map((item: unknown) => remap(item, key, ids))
   if (value && typeof value === 'object')
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, remap(v, k, ids)]))
   return value
 }
+function copyPrompt(node: CanvasNode, transform: (value: string) => string) {
+  if (node.type === 'config') {
+    if (composerDraft(node) === undefined && typeof node.metadata.prompt !== 'string') return {}
+    return draftFields(node, transform(nodeDraft(node)))
+  }
+  const fields: CanvasNode['metadata'] = {}
+  for (const key of ['prompt', 'composerContent']) {
+    const value = node.metadata[key]
+    if (typeof value === 'string') fields[key] = transform(value)
+  }
+  return fields
+}
+
 export function copyMetadata(node: CanvasNode, ids: Map<string, string>) {
   const metadata = { ...node.metadata }
   for (const key of transient) delete metadata[key]
@@ -40,7 +57,15 @@ export function copyMetadata(node: CanvasNode, ids: Map<string, string>) {
   const group = ids.get(String(metadata.groupId))
   if (group) metadata.groupId = group
   else delete metadata.groupId
-  for (const [key, value] of Object.entries(metadata)) metadata[key] = remap(value, key, ids)
+  for (const [key, value] of Object.entries(metadata)) {
+    if (node.type === 'config' && (key === 'prompt' || key === 'composerContent')) continue
+    metadata[key] = remap(value, key, ids)
+  }
+  if (node.type === 'config')
+    Object.assign(
+      metadata,
+      copyPrompt(node, (value) => remapMentions(value, ids)),
+    )
   return metadata
 }
 
@@ -71,10 +96,10 @@ export function settingsCopy(node: CanvasNode): CanvasNode {
   ]) {
     if (Object.hasOwn(node.metadata, key)) metadata[key] = structuredClone(node.metadata[key])
   }
-  for (const key of ['prompt', 'composerContent']) {
-    const value = node.metadata[key]
-    if (typeof value === 'string') metadata[key] = value.replace(/@\[node:[^\]]+\]/gu, '').trim()
-  }
+  Object.assign(
+    metadata,
+    copyPrompt(node, (value) => value.replace(/@\[node:[^\]]+\]/gu, '').trim()),
+  )
   return {
     ...node,
     id: crypto.randomUUID(),

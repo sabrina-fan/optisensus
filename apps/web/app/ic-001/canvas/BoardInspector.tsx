@@ -1,3 +1,4 @@
+import { draftFields, nodeDraft } from './node-prompt.ts'
 import { BoardReferences, useReferences } from './BoardReferences.tsx'
 import { useEffect, useRef, useState } from 'react'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
@@ -129,7 +130,11 @@ function formText(form: FormData, key: string) {
 function updated(node: CanvasNode, form: FormData, view: PanoramaView) {
   const metadata = { ...node.metadata }
   const title = formText(form, 'title').trim() || node.title
-  if (form.has('content')) metadata[node.type === 'text' ? 'content' : 'prompt'] = formText(form, 'content')
+  if (form.has('content')) {
+    const value = formText(form, 'content')
+    if (node.type === 'text') metadata.content = value
+    else Object.assign(metadata, draftFields(node, value))
+  }
   if (!form.has('camera')) return { ...node, title, metadata }
   metadata.cameraControl = {
     enabled: form.has('enabled'),
@@ -157,7 +162,7 @@ export function BoardInspector({ node, b, close }: { node: CanvasNode; b: Board;
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
-  const content = node.type === 'text' ? node.metadata.content : node.metadata.prompt
+  const content = node.type === 'text' ? node.metadata.content : nodeDraft(node)
   return (
     <dialog ref={dialog} className={styles.dialog} aria-label="节点属性" onCancel={close}>
       <form

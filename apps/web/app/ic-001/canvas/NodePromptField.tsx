@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react'
 import { saveCanvasDocument } from '../../../lib/canvas-archive-client.ts'
 import type { CanvasProject, CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import { PromptPicker } from '../../workbench/prompts/PromptPicker.tsx'
-import { nodeDraft } from './canvas-node-plan.ts'
+import { draftFields, nodeDraft } from './node-prompt.ts'
 import styles from './CanvasArchive.module.css'
 
 type Props = {
@@ -21,9 +21,8 @@ type Props = {
 }
 
 function withDraft(canvas: CanvasProject, node: CanvasNode, draft: string) {
-  const field = node.type === 'config' && node.metadata.composerContent != null ? 'composerContent' : 'prompt'
   const nodes = canvas.document.nodes.map((item) =>
-    item.id === node.id ? { ...item, metadata: { ...item.metadata, [field]: draft } } : item,
+    item.id === node.id ? { ...item, metadata: { ...item.metadata, ...draftFields(item, draft) } } : item,
   )
   return { ...canvas.document, nodes }
 }
