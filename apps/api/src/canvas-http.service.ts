@@ -3,6 +3,8 @@ import { Inject, Injectable } from '@nestjs/common'
 import { AccessError, type AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
 import { AssetDatabaseService } from './asset-database.service.js'
+import { copyCanvasClipboard, pasteCanvasClipboard } from './canvas-clipboard-service.ts'
+import { CanvasError } from './canvas/index.js'
 import { deriveCanvasMedia } from './canvas-derive.js'
 import { TaskDatabaseService } from './task-database.service.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
@@ -21,6 +23,7 @@ import {
   parseCaptureCanvasFrameBody,
   parseCanvasDeriveBody,
   parseCopyCanvasBody,
+  parseCopyCanvasClipboardBody,
   parseCreateCanvasBody,
   parseDeleteCanvasBody,
   parseExportCanvasPackageBody,
@@ -28,6 +31,7 @@ import {
   parseImportCanvasPackageBody,
   parseListCanvasesQuery,
   parseMediaPreviewQuery,
+  parsePasteCanvasClipboardBody,
   parseRenameCanvasBody,
   parseSaveCanvasDocumentBody,
   type CanvasParseResult,
@@ -207,6 +211,41 @@ export class CanvasService {
       })
       this.audit(scope, 'copy_canvas', canvas.id, canvas.version)
       return { status: 201, body: { status: 'ok', canvas } }
+    })
+  }
+
+  async copyCanvasClipboard(route: CanvasRoute, body: unknown): Promise<AccessResult> {
+    const action = 'copy_canvas_clipboard'
+    return this.withScope(route, action, false, async (scope) => {
+      try {
+        const input = this.parse(parseCopyCanvasClipboardBody(body), scope, action)
+        const clipboard = await copyCanvasClipboard({
+          ...input,
+          scope,
+          store: await this.database.store(),
+          assets: await this.assets.store(),
+        })
+        this.audit(scope, action, input.sourceCanvasId, input.sourceVersion)
+        return { status: 200, body: { status: 'ok', clipboard } }
+      } catch (error) {
+        if (error instanceof CanvasError) this.auditRejected(scope, action, error.code)
+        throw error
+      }
+    })
+  }
+
+  async pasteCanvasClipboard(route: CanvasRoute, body: unknown): Promise<AccessResult> {
+    const action = 'paste_canvas_clipboard'
+    return this.mediaWrite(route, action, async (scope) => {
+      const input = this.parse(parsePasteCanvasClipboardBody(body), scope, action)
+      const context = await this.mediaContext(scope, input.targetCanvasId, route, action)
+      const result = await pasteCanvasClipboard({
+        ...context,
+        ...input,
+        assets: context.assetStore,
+        caller: { ownerNamespace: scope.ownerNamespace, actorId: scope.userId },
+      })
+      return { status: 200, body: { status: 'ok', ...result } }
     })
   }
 

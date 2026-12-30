@@ -19,6 +19,18 @@ export type SaveCanvasDocumentPayload = {
   imports?: CanvasPersonalImportPayload[]
 }
 export type CopyCanvasPayload = { expectedVersion: unknown; name: unknown }
+export type CopyCanvasClipboardPayload = {
+  sourceCanvasId: string
+  selectedIds: string[]
+  sourceVersion: number
+}
+export type PasteCanvasClipboardPayload = {
+  token: string
+  targetCanvasId: string
+  targetVersion: number
+  idempotencyKey: string
+  viewport: { x: number; y: number; k: number; width: number; height: number }
+}
 export type DeleteCanvasPayload = { expectedVersion: unknown }
 export type ImportCanvasPackagePayload = { package: unknown; mediaDigests?: unknown }
 export type ExportCanvasPackagePayload = { projectIds?: unknown; exportedAt?: unknown }
@@ -142,6 +154,88 @@ export function parseSaveCanvasDocumentBody(body: unknown): CanvasParseResult<Sa
 
 export function parseCopyCanvasBody(body: unknown): CanvasParseResult<CopyCanvasPayload> {
   return optionalFields<CopyCanvasPayload>(body as RecordValue, ['expectedVersion', 'name'])
+}
+
+function positiveInteger(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 ? value : undefined
+}
+
+export function parseCopyCanvasClipboardBody(body: unknown): CanvasParseResult<CopyCanvasClipboardPayload> {
+  const parsed = optionalFields<RecordValue>(
+    body as RecordValue,
+    ['sourceCanvasId', 'selectedIds', 'sourceVersion'],
+    ['sourceCanvasId', 'selectedIds', 'sourceVersion'],
+  )
+  if (!parsed.ok) return parsed
+  const sourceCanvasId = parsed.value.sourceCanvasId
+  const sourceVersion = positiveInteger(parsed.value.sourceVersion)
+  if (
+    typeof sourceCanvasId !== 'string' ||
+    !canvasNodeIdPattern.test(sourceCanvasId) ||
+    sourceVersion === undefined ||
+    !Array.isArray(parsed.value.selectedIds) ||
+    parsed.value.selectedIds.length === 0 ||
+    parsed.value.selectedIds.length > 500
+  )
+    return { ok: false, tampered: false }
+  const selectedIds: string[] = []
+  const seen = new Set<string>()
+  for (const value of parsed.value.selectedIds) {
+    if (typeof value !== 'string' || !canvasNodeIdPattern.test(value) || seen.has(value)) {
+      return { ok: false, tampered: false }
+    }
+    seen.add(value)
+    selectedIds.push(value)
+  }
+  return { ok: true, value: { sourceCanvasId, selectedIds, sourceVersion } }
+}
+
+function clipboardViewport(value: unknown): PasteCanvasClipboardPayload['viewport'] | undefined {
+  const record = recordOf(value)
+  if (!record || Object.keys(record).some((key) => !['x', 'y', 'k', 'width', 'height'].includes(key)))
+    return undefined
+  const { x, y, k, width, height } = record
+  if (
+    typeof x !== 'number' ||
+    !Number.isFinite(x) ||
+    typeof y !== 'number' ||
+    !Number.isFinite(y) ||
+    typeof k !== 'number' ||
+    !Number.isFinite(k) ||
+    k <= 0 ||
+    typeof width !== 'number' ||
+    !Number.isFinite(width) ||
+    width <= 0 ||
+    typeof height !== 'number' ||
+    !Number.isFinite(height) ||
+    height <= 0
+  )
+    return undefined
+  return { x, y, k, width, height }
+}
+
+export function parsePasteCanvasClipboardBody(body: unknown): CanvasParseResult<PasteCanvasClipboardPayload> {
+  const parsed = optionalFields<RecordValue>(
+    body as RecordValue,
+    ['token', 'targetCanvasId', 'targetVersion', 'idempotencyKey', 'viewport'],
+    ['token', 'targetCanvasId', 'targetVersion', 'idempotencyKey', 'viewport'],
+  )
+  if (!parsed.ok) return parsed
+  const { token, targetCanvasId, idempotencyKey } = parsed.value
+  const targetVersion = positiveInteger(parsed.value.targetVersion)
+  const viewport = clipboardViewport(parsed.value.viewport)
+  if (
+    typeof token !== 'string' ||
+    !/^cbc_[A-Za-z0-9_-]{43}$/u.test(token) ||
+    typeof targetCanvasId !== 'string' ||
+    !canvasNodeIdPattern.test(targetCanvasId) ||
+    targetVersion === undefined ||
+    typeof idempotencyKey !== 'string' ||
+    !canvasNodeIdPattern.test(idempotencyKey) ||
+    viewport === undefined
+  )
+    return { ok: false, tampered: false }
+  return { ok: true, value: { token, targetCanvasId, targetVersion, idempotencyKey, viewport } }
 }
 
 export function parseDeleteCanvasBody(body: unknown): CanvasParseResult<DeleteCanvasPayload> {
@@ -280,4 +374,11 @@ export const canvasFailureByCode: Readonly<Record<CanvasErrorCode, { status: num
   INVALID_CANVAS_PACKAGE: { status: 400, message: '画布包不合法' },
   CANVAS_PROJECT_NOT_FOUND: { status: 404, message: '画布项目不存在或无权访问' },
   CANVAS_VERSION_CONFLICT: { status: 412, message: '画布项目版本已变化' },
+  CANVAS_CLIPBOARD_SELECTION_INVALID: { status: 400, message: '请选择要复制的节点或分组' },
+  CANVAS_CLIPBOARD_UNAVAILABLE: { status: 404, message: '剪贴板内容不存在或不属于当前账号' },
+  CANVAS_CLIPBOARD_EXPIRED: { status: 410, message: '剪贴板内容已过期，请重新复制' },
+  CANVAS_CLIPBOARD_REVOKED: { status: 410, message: '复制来源已撤销，请重新复制' },
+  CANVAS_CLIPBOARD_SOURCE_UNAVAILABLE: { status: 410, message: '源画布已不可访问，请重新复制' },
+  CANVAS_CLIPBOARD_IDEMPOTENCY_CONFLICT: { status: 409, message: '同一幂等键不能用于不同粘贴请求' },
+  CANVAS_CLIPBOARD_ASSET_CONFLICT: { status: 409, message: '目标画布素材引用已变化，请刷新后重试' },
 }

@@ -147,6 +147,7 @@ export const Preview = memo(function Preview({
 
 function Placeholder({ node }: { node: CanvasNode }) {
   const { content, prompt, storageKey } = node.metadata
+  if (node.metadata.assetState === 'needs_reselect') return <p>素材权限或版本已失效，请重新选择</p>
   const text = content || prompt
   if (storageKey && ['image', 'panorama', 'video', 'audio'].includes(node.type))
     return <p>媒体未保存或格式不支持预览</p>

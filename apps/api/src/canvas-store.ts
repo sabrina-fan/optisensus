@@ -1,6 +1,7 @@
 import { layoutSummaries } from './canvas-store-layout.js'
 import { randomUUID } from 'node:crypto'
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
+import { canvasClipboardStoreOperations } from './canvas-clipboard-store.ts'
 import {
   CanvasError,
   createCanvasExportPackage,
@@ -80,7 +81,7 @@ type CanvasExportInput = {
   exportedAt?: unknown
 }
 
-export type CanvasStore = {
+export type CanvasStore = ReturnType<typeof canvasClipboardStoreOperations> & {
   create(input: CanvasCreateInput): Promise<CanvasProject>
   open(input: CanvasOpenInput): Promise<CanvasProject>
   list(input: CanvasListInput): Promise<CanvasProjectSummary[]>
@@ -221,7 +222,13 @@ async function softDeleteCanvas(
         version: expectedVersion + 1,
       }
     },
-    onDeleted,
+    async (transaction) => {
+      await transaction.canvasClipboardSnapshot.updateMany({
+        where: { ...scope, sourceCanvasId: projectId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      })
+      await onDeleted?.(transaction)
+    },
   )
   return summaryView(row)
 }
@@ -327,6 +334,7 @@ async function exportCanvasPackage(
 
 export async function connectCanvasStore(canvasUrl: string): Promise<CanvasStore> {
   const canvasClient = await connectGeneratedClient('business', canvasUrl)
+  const clipboard = canvasClipboardStoreOperations(canvasClient)
   return {
     create: (input) => createCanvas(canvasClient, input),
     open: (input) => openCanvas(canvasClient, input),
@@ -339,6 +347,7 @@ export async function connectCanvasStore(canvasUrl: string): Promise<CanvasStore
     importPackage: (input) => importCanvasPackage(canvasClient, input),
     importArchive: (input) => importCanvasArchive(canvasClient, input),
     exportPackage: (input) => exportCanvasPackage(canvasClient, input),
+    ...clipboard,
     disconnect: () => canvasClient.$disconnect(),
   }
 }

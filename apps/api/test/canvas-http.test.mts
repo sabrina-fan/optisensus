@@ -1,3 +1,4 @@
+import './canvas-clipboard-http.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import type { FlowContext } from './support/identity-http-fixtures.mts'

@@ -78,7 +78,7 @@ export async function updateActiveRow(
   canvasClient: ConnectedBusinessClient,
   { scope, projectId, expectedVersion }: UpdateTarget,
   prepare: PrepareUpdate,
-  onSaved?: OnSaved,
+  onSaved?: (transaction: BusinessTransaction) => Promise<void>,
 ): Promise<Row> {
   return canvasClient.$transaction(async (transaction) => {
     await lockActiveRow(transaction, scope, projectId)

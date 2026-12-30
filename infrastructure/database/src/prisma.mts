@@ -83,6 +83,8 @@ export type BusinessModels = {
   template: RecordDelegate
   templateVersion: RecordDelegate
   canvasProject: RecordDelegate
+  canvasClipboardSnapshot: RecordDelegate
+  canvasClipboardPaste: RecordDelegate
   canvasAssistantGrant: RecordDelegate
   canvasAssistantChange: RecordDelegate
   canvasAssistantAudit: RecordDelegate

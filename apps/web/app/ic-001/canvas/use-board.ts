@@ -50,7 +50,13 @@ function useHistoryFocus(current: Snapshot) {
 // Transfer only to the exact document acknowledged by this save or append.
 const appended = new WeakMap<
   CanvasDocument,
-  { mediaKeys: Set<string>; past: Snapshot[]; selection: string[]; authorize: () => Promise<void> }
+  {
+    clipboard?: boolean
+    mediaKeys: Set<string>
+    past: Snapshot[]
+    selection: string[]
+    authorize: () => Promise<void>
+  }
 >()
 function useTravel({
   locked,
@@ -114,6 +120,9 @@ function useHistory(doc: CanvasDocument, locked: boolean) {
   const latest = useRef(edit)
   latest.current = edit
   const { focus, surface } = useHistoryFocus(current)
+  useEffect(() => {
+    if (transfer?.clipboard) surface.current?.focus({ preventScroll: true })
+  }, [surface, transfer])
   function update(next: Edit) {
     latest.current = next
     set(next)
@@ -149,8 +158,14 @@ function useHistory(doc: CanvasDocument, locked: boolean) {
     message,
     report,
     mediaKeys: transfer?.mediaKeys,
-    inherit(document: CanvasDocument, selection: string[], authorize: () => Promise<void>) {
+    inherit(
+      document: CanvasDocument,
+      selection: string[],
+      authorize: () => Promise<void>,
+      clipboard = false,
+    ) {
       appended.set(document, {
+        clipboard,
         mediaKeys: addedKeys(document, selection, transfer?.mediaKeys),
         past: selection.length ? [...past.slice(-59), current] : past,
         selection,

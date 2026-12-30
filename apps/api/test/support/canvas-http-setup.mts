@@ -1,6 +1,12 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { provisionTestSpace, syntheticBatch, type RolePasswords, type TestSpace } from '@optisensus/database'
+import {
+  databaseAdminUrl,
+  provisionTestSpace,
+  syntheticBatch,
+  type RolePasswords,
+  type TestSpace,
+} from '@optisensus/database'
 import {
   startTestPostgres,
   type TestPostgres,
@@ -26,6 +32,7 @@ const apiEntry = resolve(root, 'apps/api/dist/main.js')
 export type CanvasApiHarness = {
   readonly ctx: FlowContext
   readonly platform: AssetsPlatformStub | undefined
+  readonly adminDatabaseUrl: string
   restart(options?: { withoutAssetRole?: boolean }): Promise<FlowContext>
   stop(): Promise<void>
 }
@@ -137,6 +144,7 @@ export async function startCanvasApiHarness(
     return {
       ctx: contextFor(started.base, space, started.running, withPlatform),
       platform,
+      adminDatabaseUrl: databaseAdminUrl(container.adminUrl, space.database),
       async restart(options) {
         await started!.running.stop()
         const env = { ...space.runtimeEnv }

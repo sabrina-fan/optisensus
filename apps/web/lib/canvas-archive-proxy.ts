@@ -115,6 +115,8 @@ function validStandardSegments(decoded: readonly string[]): boolean {
 function validateSegments(decoded: readonly string[]): boolean {
   if (decoded.length < 2 || decoded.length > 7) return false
   if (decoded[1] !== 'canvases') return false
+  if (decoded[2] === 'clipboard')
+    return decoded.length === 4 && (decoded[3] === 'copy' || decoded[3] === 'paste')
   if (decoded[3] === 'assistant') return validAssistantSegments(decoded)
   return validStandardSegments(decoded)
 }
@@ -300,6 +302,7 @@ function isPreview(segments: readonly string[]) {
 }
 
 function allowedMethodsFor(segments: readonly string[] | undefined): readonly string[] {
+  if (segments?.[2] === 'clipboard') return ['POST']
   if (segments && (isDerive(segments) || isCanvasPng(segments))) return ['POST']
   return segments && isPreview(segments) ? ['GET'] : ALLOWED_METHODS
 }

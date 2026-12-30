@@ -1,10 +1,16 @@
-import { useRef, type ClipboardEvent } from 'react'
+import { ImageScope } from './BoardPng.tsx'
+import {
+  clipboardToken,
+  copySelection,
+  pasteSelection,
+} from '../../../lib/ic/canvas/canvas-clipboard-client.ts'
+import { useContext, useRef, type ClipboardEvent } from 'react'
 import { directorWriter } from '../../ic-005/director-lab/director-draft.ts'
 import { copyMetadata } from './board-copy.ts'
 import { bounds, type Snapshot, type Graph } from './board-model.ts'
 import type { Board } from './use-board.ts'
 
-const format = 'application/x-optisensus-board-selection'
+const format = 'text/plain'
 function editable(event: ClipboardEvent) {
   return (
     event.target instanceof Element &&
@@ -56,6 +62,7 @@ function writer(workspace: string) {
   return directorWriter(workspace).catch(() => null)
 }
 export function useBoardClipboard(b: Board, workspace: string) {
+  const scope = useContext(ImageScope)!
   const active = useRef<Clip | null>(null)
   const latest = useRef(b)
   latest.current = b
@@ -64,11 +71,25 @@ export function useBoardClipboard(b: Board, workspace: string) {
     if (editable(e) || b.locked || !b.current.selection.length) return
     const graph = selected(b)
     if (!graph?.nodes.length) return
-    const token = crypto.randomUUID()
-    active.current = { token, graph, owner: writer(workspace), index: 0 }
-    e.clipboardData.setData(format, token)
     e.preventDefault()
-    b.report('已复制 ' + graph.nodes.length + ' 个节点')
+    const clip = { token: 'local_' + crypto.randomUUID(), graph, owner: writer(workspace), index: 0 }
+    active.current = clip
+    e.clipboardData.setData(format, clip.token)
+    if (b.dirty) {
+      b.report('已复制 ' + graph.nodes.length + ' 个节点，跨画布复制请先保存')
+      return
+    }
+    b.report('正在复制…')
+    const result = copySelection(workspace, scope.canvas, b.current.selection)
+    void publish(result)
+      .then((token) => {
+        if (active.current !== clip) return
+        clip.token = token
+        b.report('已复制 ' + graph.nodes.length + ' 个节点')
+      })
+      .catch((error) => {
+        if (active.current === clip) b.report(error instanceof Error ? error.message : '复制失败，请重试')
+      })
   }
   async function insert(clip: Clip) {
     const owner = await clip.owner
@@ -83,15 +104,60 @@ export function useBoardClipboard(b: Board, workspace: string) {
     board.commit(place(board, clip.graph, clip.index++))
     board.report('已粘贴 ' + clip.graph.nodes.length + ' 个节点')
   }
+  async function remote(token: string) {
+    const board = latest.current
+    if (board.dirty || scope.editing) throw Error('请先保存当前画布的修改，再粘贴')
+    const owner = await writer(workspace)
+    async function authorize() {
+      if (!owner || owner !== (await writer(workspace))) throw Error('账号或写入权限已变化，无法粘贴')
+    }
+    if (!owner) throw Error('账号或写入权限已变化，无法粘贴')
+    if (!board.surface.current || latest.current.locked || latest.current.dirty) return
+    const { x: width, y: height } = board.size()
+    const { canvas, ids, pending } = await pasteSelection(workspace, scope.canvas, token, {
+      ...board.view,
+      width,
+      height,
+    })
+    await authorize()
+    if (!board.surface.current) return
+    if (latest.current.dirty || latest.current.locked) throw Error('粘贴已保存，当前编辑有变化，请刷新核对')
+    board.inherit(canvas.document, ids, authorize, true)
+    const { collection } = scope.state
+    collection.applyCanvas(canvas)
+    collection.mergeSummary(canvas)
+    collection.setActionState({
+      state: 'success',
+      message: '已粘贴 ' + ids.length + ' 个节点' + (pending ? '，请重新选择失效素材' : ''),
+    })
+  }
   function paste(e: ClipboardEvent) {
     if (editable(e) || b.locked) return true
     const token = e.clipboardData.getData(format)
-    if (!token) return false
+    if (!clipboardToken.test(token) && !/^local_[a-f0-9-]{36}$/u.test(token)) return false
     e.preventDefault()
     const clip = active.current
     if (clip?.token === token) queue.current = queue.current.then(() => insert(clip))
-    else b.report('仅可在复制时的画布中粘贴')
+    else if (clipboardToken.test(token))
+      queue.current = queue.current
+        .then(() => remote(token))
+        .catch((error) => b.report(error instanceof Error ? error.message : '粘贴失败'))
+    else b.report('请先保存源画布并重新复制')
     return true
   }
   return { copy, paste }
+}
+async function publish(result: Promise<string>) {
+  if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+    const blob = result.then((token) => new Blob([token], { type: format }))
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ [format]: blob })])
+      return await result
+    } catch {
+      await blob
+    }
+  }
+  const token = await result
+  await navigator.clipboard.writeText(token)
+  return token
 }

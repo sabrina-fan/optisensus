@@ -59,6 +59,20 @@ export class CanvasController {
     )
   }
 
+  @Post(`${base}/clipboard/copy`)
+  copyCanvasClipboard(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.copyCanvasClipboard(routeOf(request), request.body),
+    )
+  }
+
+  @Post(`${base}/clipboard/paste`)
+  pasteCanvasClipboard(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.pasteCanvasClipboard(routeOf(request), request.body),
+    )
+  }
+
   @Get(`${base}/:canvasId/media/preview`)
   previewMedia(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'canvases.request_failed', () =>

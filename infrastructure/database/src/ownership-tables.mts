@@ -250,6 +250,22 @@ export const OWNERSHIP: readonly OwnedTable[] = [
   {
     owner: 'platform/canvas',
     schema: 'business',
+    table: 'canvas_clipboard_snapshots',
+    model: 'CanvasClipboardSnapshot',
+    delegate: 'canvasClipboardSnapshot',
+    role: 'canvas_app',
+  },
+  {
+    owner: 'platform/canvas',
+    schema: 'business',
+    table: 'canvas_clipboard_pastes',
+    model: 'CanvasClipboardPaste',
+    delegate: 'canvasClipboardPaste',
+    role: 'canvas_app',
+  },
+  {
+    owner: 'platform/canvas',
+    schema: 'business',
     table: 'prompt_categories',
     model: 'PromptCategory',
     delegate: 'promptCategory',

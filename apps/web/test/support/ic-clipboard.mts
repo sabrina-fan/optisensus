@@ -59,7 +59,7 @@ async function seed(user: Owner) {
   assert.equal(result.status, 200, await result.text())
   return url
 }
-async function exercise(page: Page) {
+async function exercise(page: Page, base: string, user: Owner) {
   const surface = page.getByTestId('board')
   const nodes = page.getByTestId('board-node')
   const edges = page.getByTestId('board-edge')
@@ -77,6 +77,10 @@ async function exercise(page: Page) {
   await page.keyboard.press('ControlOrMeta+c')
   await page.keyboard.press('ControlOrMeta+v')
   await expect(nodes).toHaveCount(7)
+  await expect(page.getByTestId('board-status')).toContainText(/已复制|已粘贴/u)
+  await crossTab(page, base, user)
+  await page.bringToFront()
+  await surface.focus()
   await expect(edges).toHaveCount(5)
   await page.keyboard.press('ControlOrMeta+g')
   await expect(nodes).toHaveCount(8)
@@ -110,7 +114,7 @@ async function exercise(page: Page) {
   await expect(nodes).toHaveCount(16)
   await expect(edges).toHaveCount(9)
 }
-test('IC-CLIPBOARD 框选与分组粘贴只复制内部连线，整份撤销重做并保存重开', { timeout: 95000 }, async (t) => {
+test('IC-CLIPBOARD 框选与分组粘贴只复制内部连线，整份撤销重做并保存重开', { timeout: 150000 }, async (t) => {
   await mkdir(dir, { recursive: true })
   const services = await startWebServices()
   t.after(() => services.close())
@@ -125,7 +129,7 @@ test('IC-CLIPBOARD 框选与分组粘贴只复制内部连线，整份撤销重�
   page.on('request', (r) => {
     if (r.method() !== 'GET') writes.push(r.method() + ' ' + new URL(r.url()).pathname)
   })
-  await exercise(page)
+  await exercise(page, services.webBase, user)
   const saved = parseCanvas(asRecord(await (await fetch(url, { headers: user.headers })).json())?.canvas)
   assert.ok(saved)
   const { nodes, edges } = saved.document
@@ -156,7 +160,7 @@ test('IC-CLIPBOARD 框选与分组粘贴只复制内部连线，整份撤销重�
   await writeFile(resolve(dir, 'requests.json'), JSON.stringify(writes))
   assert.deepEqual(
     writes.map((w) => w.split('/').at(-1)),
-    ['document'],
+    ['copy', 'document', 'copy', 'paste'],
   )
 })
 async function verifyBoundaries(services: { apiBase: string; webBase: string }, user: Owner, page: Page) {
@@ -166,13 +170,14 @@ async function verifyBoundaries(services: { apiBase: string; webBase: string }, 
   await surface.focus()
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.press('ControlOrMeta+c')
+  await expect(page.getByTestId('board-status')).toContainText('已复制')
   const go = async (id: string) =>
     page.goto(services.webBase + '/ic-001/canvas?workspaceId=' + user.workspace + '&canvasId=' + id)
   await go(second.id)
   await surface.focus()
   await page.keyboard.press('ControlOrMeta+v')
-  await expect(page.getByTestId('board-status')).toContainText('仅可在复制时的画布')
-  await expect(page.getByTestId('board-node')).toHaveCount(0)
+  await expect(page.getByTestId('board-status')).toContainText('已粘贴 16 个节点')
+  await expect(page.getByTestId('board-node')).toHaveCount(16)
   const guest = await createSessionAccount(api, 'copyguest@example.test', 'copyguest')
   await acceptInvitation(
     api,
@@ -199,4 +204,51 @@ async function verifyBoundaries(services: { apiBase: string; webBase: string }, 
   await board.focus()
   await guestPage.keyboard.press('ControlOrMeta+v')
   await expect(guestPage.getByTestId('board-save')).toBeDisabled()
+}
+async function crossTab(source: Page, base: string, user: Owner) {
+  const context = source.context()
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
+  await expect.poll(() => source.evaluate(() => navigator.clipboard.readText())).toMatch(/^cbc_[\w-]{43}$/u)
+  const popup = source.waitForEvent('popup')
+  await source.evaluate(() => {
+    window.open('about:blank', '_blank')
+  })
+  const tab = await popup
+  await blockExternal(tab, base, [])
+  const board = tab.getByTestId('board')
+  const nodes = tab.getByTestId('board-node')
+  for (const width of [1440, 820, 390]) {
+    await tab.setViewportSize({ width, height: 900 })
+    for (const theme of ['light', 'dark'] as const) {
+      const target = await create(user, '目标 ' + width + ' ' + theme, false)
+      await tab.emulateMedia({ colorScheme: theme })
+      await tab.goto(base + '/ic-001/canvas?workspaceId=' + user.workspace + '&canvasId=' + target.id)
+      await expect(tab.locator('html')).toHaveAttribute('data-theme', theme)
+      await expect(board).toHaveAccessibleName('无限画布编辑区')
+      await board.focus()
+      await tab.screenshot({ path: resolve(dir, 'before-' + width + '-' + theme + '.png') })
+      await tab.keyboard.press('ControlOrMeta+v')
+      await expect(nodes).toHaveCount(3)
+      await expect(tab.getByTestId('board-edge')).toHaveCount(2)
+      await expect(board).toBeFocused()
+      await expect(tab.getByTestId('board-status')).toContainText('已粘贴 3 个节点')
+      await tab.screenshot({ path: resolve(dir, 'cross-' + width + '-' + theme + '.png') })
+      await tab.reload()
+      await expect(nodes).toHaveCount(3)
+      await board.focus()
+      await tab.keyboard.press('ControlOrMeta+v')
+      await expect(nodes).toHaveCount(6)
+      await tab.keyboard.press('ControlOrMeta+z')
+      await expect(nodes).toHaveCount(3)
+      await board.focus()
+      await tab.keyboard.press('ControlOrMeta+v')
+      await expect(tab.getByTestId('board-status')).toContainText('请先保存')
+      await tab.screenshot({ path: resolve(dir, 'error-' + width + '-' + theme + '.png') })
+      await tab.getByTestId('board-save').click()
+      await expect(tab.getByTestId('board-status')).toContainText('已保存')
+      await tab.reload()
+      await expect(nodes).toHaveCount(3)
+    }
+  }
+  await tab.close()
 }

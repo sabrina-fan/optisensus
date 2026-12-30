@@ -305,7 +305,9 @@ export function CanvasBoard({
       </WorkspaceLayout>
       <footer role="status" data-testid="board-status">
         {boardStatus(state.canWrite, dirty)} · v{canvas.version}　
-        {status.state === 'error' ? status.message : b.message}
+        {status.state === 'error'
+          ? status.message
+          : b.message || (status.state === 'success' ? status.message : '')}
       </footer>
     </section>
   )
