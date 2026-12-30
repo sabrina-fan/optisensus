@@ -1,3 +1,4 @@
+import { verifyPreview } from './voice-clone-preview.mts'
 import { videoPrice } from './support/ic-video-price.mts'
 import type { SpeechSynthesisView } from '../src/mp-006-synthesis-views.js'
 import type { SummaryView } from './support/budgeted-call-http-fixtures.mts'
@@ -336,6 +337,9 @@ test('IC-003 换源重验，结果文件不可用，人工最多八次，旧版�
   assert.equal(sends().length, count + 9)
   assert.equal(sends().at(-1)?.idempotencyKey, 'vcq-' + digest + '-8')
   assert.deepEqual((await summary()).ledgerEntries, before.ledgerEntries)
+})
+test('IC-003 本人显式试听只签原单 WAV，回读、切号、撤权与错版不重投', async () => {
+  await verifyPreview({ h, sc, projectId, post, summary, fault, synth, base })
 })
 test('IC-003 未配置计量拒绝派单，计量模式实扣未知待核，不可用终态不能续查', async () => {
   sc = await h.newScenario('ic')

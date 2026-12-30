@@ -1,3 +1,4 @@
+import { SpeechGatewayClient } from './speech-gateway.client.js'
 import { ModelGatewayClient } from './model-gateway.client.js'
 import { resolveApiConfig } from './platform-readiness.js'
 import { AssetDatabaseService } from './asset-database.service.js'
@@ -55,23 +56,24 @@ export class SpeechGatewayService {
     route: SpeechGatewayRoute & { projectId: string },
     action: string,
     body: unknown,
+    query: unknown,
   ): Promise<AccessResult> {
+    if (action === 'preview' && !isEmptySpeechActionBody(query)) invalidInput()
     const command = parseVoiceClone(action, body)
-    const { call } = await authorizeProjectCall(
-      this.workbench,
-      route,
-      'speech.voice-clones.' + command.action,
-    )
+    const authorize = async () =>
+      (await authorizeProjectCall(this.workbench, route, 'speech.voice-clones.' + command.action)).call
+    const call = await authorize()
+    const platform = resolveApiConfig(process.env).platform
+    const credentials = this.identity.serviceJwtConfig()
     return executeVoiceClone(
       {
         call,
         assets: await this.assets.store(),
         store: await this.tasks.store(),
         identity: this.identity,
-        client: new ModelGatewayClient(
-          resolveApiConfig(process.env).platform,
-          this.identity.serviceJwtConfig(),
-        ),
+        client: new ModelGatewayClient(platform, credentials),
+        previewReader: () => new SpeechGatewayClient(platform, credentials),
+        authorize,
         budgeted: this.budgeted,
         speech: this.client(call),
       },
