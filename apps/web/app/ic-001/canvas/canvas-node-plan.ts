@@ -3,6 +3,10 @@ import type { CanvasDocument, CanvasNode } from '../../../lib/canvas-archive-typ
 import { asRecord } from '../../../lib/identity-client.ts'
 import type { VideoGenerationReference } from '../../../lib/video-generation-types.ts'
 
+import { composerDraft, nodeDraft } from './node-prompt.ts'
+
+export { nodeDraft }
+
 type Graph = Pick<CanvasDocument, 'nodes' | 'edges'>
 export function field(value: unknown) {
   return typeof value === 'string' ? value : ''
@@ -108,7 +112,7 @@ export function planNode(doc: Graph, id: string, draft?: string) {
   const inputs = upstream(doc, id)
   const frameMap = frames(inputs, kind === 'video' ? meta : {})
   const ordered = doc.edges.some((e) => e.toNodeId === id && e.referenceOrder !== undefined)
-  const composer = config && Boolean(field(meta.composerContent).trim() || source.includes('@[node:'))
+  const composer = config && Boolean(field(composerDraft(node)).trim() || source.includes('@[node:'))
   if (!composer && source.includes('@[node:')) throw new Error('请在配置节点使用引用')
   const result = composer
     ? compose(inputs, source, ordered, kind === 'image', frameMap)
@@ -139,10 +143,6 @@ function plain(node: CanvasNode, inputs: CanvasNode[], source: string, frameMap:
 
 export function nodeKind(node: CanvasNode) {
   return node.type === 'config' ? field(node.metadata.generationMode) || 'image' : node.type
-}
-export function nodeDraft(node: CanvasNode) {
-  const meta = node.metadata
-  return field(node.type === 'config' ? (meta.composerContent ?? meta.prompt) : meta.prompt)
 }
 
 function mediaKind(n: CanvasNode) {
