@@ -30,7 +30,7 @@
     }
   },
   "draftPromotion": {
-    "invocationId": "inv-video-draft",
+    "invocationId": "00000000-0000-4000-8000-000000000001",
     "platformVersionId": "pv-draft-1",
     "expiresAt": "2030-01-01T00:00:00.000Z",
     "canPromote": true
@@ -55,7 +55,7 @@
           "kind": "video",
           "resolution": "1080p",
           "sourceDraft": {
-            "invocationId": "inv-video-draft",
+            "invocationId": "00000000-0000-4000-8000-000000000001",
             "platformVersionId": "pv-draft-1"
           }
         }
@@ -167,7 +167,7 @@
           "kind": "video",
           "resolution": "1080p",
           "sourceDraft": {
-            "invocationId": "inv-video-draft",
+            "invocationId": "00000000-0000-4000-8000-000000000001",
             "versionId": "pv-draft-1"
           }
         }
