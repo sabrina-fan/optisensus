@@ -1,0 +1,28 @@
+import type { JmError, JmErrorCode } from './errors.ts'
+
+export const VIDEO_PAUSE_CODES = {
+  MODEL_REQUIRED: 'JM_MODEL_REQUIRED',
+  MATERIAL_REQUIRED: 'JM_MATERIAL_REQUIRED',
+  MATERIAL_UNAVAILABLE: 'JM_MATERIAL_UNAVAILABLE',
+  AUTHORIZATION_REVOKED: 'JM_AUTHORIZATION_REVOKED',
+  AUTHORIZATION_EXPIRED: 'JM_AUTHORIZATION_EXPIRED',
+  AUTHORIZATION_DENIED: 'JM_AUTHORIZATION_DENIED',
+  MODEL_DISABLED: 'JM_MODEL_DISABLED',
+  MODEL_UNAVAILABLE: 'JM_MODEL_UNAVAILABLE',
+  MODEL_CONFIG_CHANGED: 'JM_MODEL_CONFIG_CHANGED',
+  MODEL_PARAMETERS_INVALID: 'JM_MODEL_PARAMETERS_INVALID',
+  GENERATION_NOT_READY: 'JM_PLAN_FAILED',
+  QUOTE_PENDING: 'JM_BUDGET_REQUEST_CONFLICT',
+  QUOTE_UNAVAILABLE: 'JM_BUDGET_REQUEST_CONFLICT',
+} as const satisfies Record<string, JmErrorCode>
+
+export type VideoPauseReason = keyof typeof VIDEO_PAUSE_CODES
+
+export function isVideoPause(reason: string): reason is VideoPauseReason {
+  return Object.hasOwn(VIDEO_PAUSE_CODES, reason)
+}
+
+export function videoPause(error: JmError): VideoPauseReason {
+  const reason = error.code.slice(3)
+  return isVideoPause(reason) ? reason : 'GENERATION_NOT_READY'
+}

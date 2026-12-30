@@ -40,7 +40,7 @@ export type LedgerTotalsInput = {
 }
 
 export type JmPauseReason =
-  | 'MODEL_REQUIRED'
+  | import('./video-preflight.ts').VideoPauseReason
   | 'PRICING_RULE_MISSING'
   | 'BUDGET_ACCOUNT_MISSING'
   | 'TASK_BUDGET_EXCEEDED'

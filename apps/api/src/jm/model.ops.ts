@@ -1,3 +1,4 @@
+import { VIDEO_PAUSE_CODES } from './video-preflight.ts'
 import { meterVideo, chargeOnlyRow } from './video-meter.ts'
 import { budgetTotals } from '../usage-totals.js'
 import { assertJmVideo, assertVideoRows, supportsJmVideo } from './model-video.ts'
@@ -249,7 +250,7 @@ async function assertBudgetReadyForGeneration(
   if (!reason || canProceedWithoutBudget(task, reason, segmentIndex)) return
   if (row && reason === 'REVIEW_REQUIRED' && chargeOnlyRow(task, row)) return
   const mapping: Record<JmPauseReason, JmError['code']> = {
-    MODEL_REQUIRED: 'JM_MODEL_REQUIRED',
+    ...VIDEO_PAUSE_CODES,
     SEGMENT_ACTIVE: 'JM_SEGMENT_BUDGET_ACTIVE',
     REVIEW_REQUIRED: 'JM_SEGMENT_BUDGET_ACTIVE',
     PRICING_RULE_MISSING: 'JM_PRICING_RULE_MISSING',

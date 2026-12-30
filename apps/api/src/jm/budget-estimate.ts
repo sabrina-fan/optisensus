@@ -40,6 +40,18 @@ const VALID_RESOLUTIONS = new Set<string>(['480p', '720p', '1080p'])
 
 export const PAUSE_MESSAGES: Readonly<Record<JmPauseReason, string>> = {
   MODEL_REQUIRED: '请先选择视频生成模型后再估算与预留费用',
+  MATERIAL_REQUIRED: '请先套用包含人物和音色的授权素材库',
+  MATERIAL_UNAVAILABLE: '素材不可用，请重新套用授权素材库',
+  AUTHORIZATION_REVOKED: '模型授权已撤销，请重新授权或选择其他模型',
+  AUTHORIZATION_EXPIRED: '授权已过期，请更新授权后重试',
+  AUTHORIZATION_DENIED: '素材授权不允许当前用途，请更换授权素材',
+  MODEL_DISABLED: '模型已停用，请重新选择模型',
+  MODEL_UNAVAILABLE: '模型不可用，请刷新模型列表后重新选择',
+  MODEL_CONFIG_CHANGED: '模型配置已更新，请重新保存草稿后再生成',
+  MODEL_PARAMETERS_INVALID: '请检查并重新保存模型参数',
+  GENERATION_NOT_READY: '请检查分段及参考素材后再生成',
+  QUOTE_PENDING: '轮到本段时按实际生成参数核价并确认费用',
+  QUOTE_UNAVAILABLE: '报价服务未配置，请联系管理员检查视频渠道配置',
   PRICING_RULE_MISSING: '尚未配置平台 API 价目规则，已暂停下一次付费提交',
   BUDGET_ACCOUNT_MISSING: '当前用户尚未配置平台预算账户，已暂停下一次付费提交',
   TASK_BUDGET_EXCEEDED: '任务预算不足，已暂停下一次付费提交',

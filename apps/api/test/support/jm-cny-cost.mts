@@ -37,6 +37,9 @@ class LocalCost {
   submittedVersion = ''
   duration = 0
   subjectId = ''
+  get estimatedCny() {
+    return this.priceSource === 'unknown' ? null : yuan(this.estimate)
+  }
   async handle(req: IncomingMessage, res: ServerResponse) {
     const path = req.url!
     const cost = /^\/v1\/usage\/([^/]+)\/cost$/u.exec(path)
@@ -48,8 +51,9 @@ class LocalCost {
           subjectKind: 'model_invocation',
           subjectId: this.subjectId,
           state: this.confirmed ? 'confirmed' : 'pending',
-          estimatedCny: yuan('5.000000'),
-          calculatedCny: yuan('3.250000'),
+          priceSource: this.priceSource,
+          estimatedCny: this.estimatedCny,
+          calculatedCny: this.priceSource === 'unknown' ? null : yuan('3.250000'),
           chargedCny: this.confirmed ? yuan('3.250000') : null,
           priceVersion: this.priceVersion,
         }),
@@ -88,7 +92,7 @@ class LocalCost {
         contractVersion: data.contractVersion,
         traceId: data.context.traceId,
         quote: {
-          estimatedCny: this.priceSource === 'unknown' ? null : yuan(this.estimate),
+          estimatedCny: this.estimatedCny,
           priceVersion: this.priceVersion,
           priceSource: this.priceSource,
         },
@@ -214,7 +218,9 @@ async function runScenario(env: ApiHttpTestEnvironment, cost: LocalCost) {
   await restartCharged(base)
   await cancellation(env)
 }
-export async function cnyCostScenario() {
+export const cnyCostScenario = () => withCostServer(false, runScenario)
+
+export async function withCostServer(metered: boolean, run: typeof runScenario) {
   const cost = new LocalCost()
   const server = createServer((req, res) => {
     void cost.handle(req, res).catch(() => res.destroy())
@@ -229,9 +235,12 @@ export async function cnyCostScenario() {
       label: '人民币回执',
       models: true,
       media: true,
-      extraEnv: { TC_PLATFORM_BASE_URL: 'http://127.0.0.1:' + addr.port },
+      extraEnv: {
+        OPTISENSUS_MODEL_METER_ONLY: String(metered),
+        TC_PLATFORM_BASE_URL: 'http://127.0.0.1:' + addr.port,
+      },
     })
-    await runScenario(cost.env, cost)
+    await run(cost.env, cost)
   } finally {
     await cost.env?.stop()
     server.closeAllConnections()
@@ -256,7 +265,7 @@ async function restartCharged(base: GenerationBase) {
   })
 }
 
-async function configure(base: GenerationBase, model: string) {
+export async function configure(base: GenerationBase, model: string) {
   const { ctx, group, project } = base
   const response = await ctx.client.request(
     `/v1/workbench/workspaces/${group.workspaceId}/workbenches/jm/usage/budgets`,
