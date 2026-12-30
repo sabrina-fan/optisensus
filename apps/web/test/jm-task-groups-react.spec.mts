@@ -1,3 +1,7 @@
+import { bundle } from './business-host-support.mts'
+import { sha256HexOf } from '../lib/upload-stream.ts'
+import { fileURLToPath } from 'node:url'
+import { narrationTasksPath } from '../lib/narration-client.ts'
 import { asRecord } from '../lib/identity-client.ts'
 import { test, expect, type Page } from '@playwright/test'
 import { createJm015Task, getJm015Task } from './support/jm-015-web-flow.mts'
@@ -26,7 +30,7 @@ test.afterAll(async () => s?.close())
 const groups = (page: Page) => page.getByTestId('narration-task-list').locator('button[aria-expanded]')
 const home = (workspace = s.workspaceId, project = s.projectId) =>
   s.webBase + '/workbench/jm?workspaceId=' + workspace + '&projectId=' + project
-async function enter(page: Page) {
+async function prepareAccount(page: Page) {
   const blocked: string[] = []
   await blockExternal(page, s.webBase, blocked, [s.assetsBase])
   await login(page, s.webBase, s.ownerCookie)
@@ -44,10 +48,93 @@ async function enter(page: Page) {
     }
     await route.fulfill({ response, json })
   })
+  return blocked
+}
+
+async function enter(page: Page) {
+  const blocked = await prepareAccount(page)
   await page.goto(home())
   await expect(groups(page)).toHaveCount(2)
   return blocked
 }
+
+async function openHtml(page: Page) {
+  const base = s.webBase + '/jm-prototype/'
+  const root = new URL('../../../docs/prototypes/redesign/', import.meta.url)
+  await page.route(base + '**', (route) => {
+    const asset = route.request().url().slice(base.length)
+    if (!/^(jm\.html|scripts\/[a-z-]+\.js|styles\/[a-z-]+\.css)$/.test(asset)) return route.abort()
+    return route.fulfill({ path: fileURLToPath(new URL(asset, root)) })
+  })
+  const host = s.webBase + '/jm-task-groups.html'
+  await page.route(host, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
+  for (const [path, body] of await bundle(['jm'])) {
+    await page.route(s.webBase + '/business-api' + path, (route) =>
+      route.fulfill({ contentType: 'text/javascript', body }),
+    )
+  }
+  await page.goto(host)
+  const actor = sha256HexOf(new TextEncoder().encode(s.ownerUserId))
+  const ids = await page.evaluate(
+    async ({ workspaceId, projectId, actor }) => {
+      const entry = '/business-api/jm.js'
+      const { narration } = (await import(entry)) as typeof import('../lib/business-api/jm.ts')
+      const session = narration.openNarrationSession(workspaceId, projectId, actor, (reason) => {
+        throw new Error(reason)
+      })
+      try {
+        const tasks = await narration.createNarrationApi(workspaceId, projectId).list()
+        // 仅将客户端返回的列表摘要适配到原型的本地输入，避免引入详情请求。
+        const rows = tasks.map(({ id, name, kind, createdAt, updatedAt }) => ({
+          id,
+          name,
+          createdAt,
+          updatedAt,
+          tour: kind === 'tour',
+          text: '',
+        }))
+        sessionStorage.setItem('optisensus:jmTasks', JSON.stringify(rows))
+        return tasks.map((task) => task.id)
+      } finally {
+        session.release()
+      }
+    },
+    { workspaceId: s.workspaceId, projectId: s.projectId, actor },
+  )
+  expect(ids).toContain(first)
+  await page.goto(base + 'jm.html')
+}
+
+test('JM-001 同源 HTML 通过共享客户端读取跨日任务，折叠不发请求', async ({ page }) => {
+  const blocked = await prepareAccount(page)
+  const requests: string[] = []
+  page.on('request', (request) => requests.push(request.method() + ' ' + new URL(request.url()).pathname))
+  await openHtml(page)
+  const api = requests.filter((request) => request.includes(' /api/'))
+  expect(requests).toContain('GET /business-api/jm.js')
+  expect(api).toHaveLength(2)
+  expect(api).toContain('GET /api/workbench')
+  expect(api).toContain('GET ' + narrationTasksPath(s.workspaceId, s.projectId))
+  const days = page.locator('#taskList button[aria-expanded]')
+  const visible = page.locator('.task-item:visible b')
+  await expect(days).toHaveCount(2)
+  await expect(days.first()).toContainText('2026-04-10')
+  await expect(days.last()).toContainText('2026-04-09')
+  await expect(visible).toHaveText(['夜色', '黄昏'])
+  const loaded = requests.slice()
+  await days.last().click()
+  await expect(visible).toHaveText(['夜色', '黄昏', '清晨'])
+  await days.first().click()
+  await expect(visible).toHaveText(['清晨'])
+  await page.getByRole('button', { name: '全部折叠任务' }).click()
+  await expect(visible).toHaveCount(0)
+  await page.getByRole('button', { name: '全部展开任务' }).click()
+  await expect(visible).toHaveText(['夜色', '黄昏', '清晨'])
+  await page.locator('.jm-side').screenshot({ path: '../../.cache/jm/groups-html-host.png' })
+  expect(requests).toEqual(loaded)
+  console.log('同源 HTML 读取', api, '折叠与展开新增请求', requests.length - loaded.length)
+  expect(blocked).toEqual([])
+})
 
 test('JM-001 日期分组保持任务身份、草稿和请求边界', async ({ page }) => {
   const blocked = await enter(page)
