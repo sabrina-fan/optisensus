@@ -227,7 +227,7 @@ async function reserveVerifiedBudget(
     throw new JmError('JM_REMAKE_PREVIEW_STALE', '预留与重做预览不一致，请重新预览')
   }
   if (!outcome.request) throw new JmError('JM_BUDGET_STATE_INVALID', '未取得生成预留')
-  return outcome.request.reservation_id === null ? 0 : outcome.request.estimated_amount
+  return outcome.request.reservation_id === null ? null : outcome.request.estimated_amount
 }
 
 async function reserveAttemptBudget(
@@ -240,7 +240,8 @@ async function reserveAttemptBudget(
   try {
     await acquirePortraitHold(deps, context, record, taskId)
     const amount = await reserveVerifiedBudget(deps, context, taskId, record, expectedQuoteSignature)
-    await markRecordReserved({ deps, context, taskId, attemptId: record.attemptId, amount })
+    if (amount !== null)
+      await markRecordReserved({ deps, context, taskId, attemptId: record.attemptId, amount })
     const task = await requireTask(deps.store, taskId, context.scope)
     if (!budgetCanResume(task, record)) throw new JmError('JM_BUDGET_STATE_INVALID', '预留与生成记录不一致')
     await assertSendModel(deps, context, task, record)

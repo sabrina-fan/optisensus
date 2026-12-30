@@ -1,3 +1,4 @@
+import { meteredOrders } from './support/jm-010-metered-orders.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { channel } from 'node:diagnostics_channel'
@@ -367,3 +368,5 @@ test('OPT-JIMENG R2 仅在登录状态变化时增加版本', async () => {
   assert.equal(await check(false), waiting + 1)
   assert.equal(await check(false), waiting + 1)
 })
+
+test('JM 仅计量原单、实扣和网页积分', meteredOrders)
