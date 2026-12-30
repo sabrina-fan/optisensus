@@ -87,7 +87,9 @@ test('UI-005 390 像素历史标题完整分行，返回当前项目继续编辑
     expect((await list).ok()).toBe(true)
     await expect(history.getByTestId('history-empty')).toBeVisible()
     await page.screenshot({ path: '../../.cache/history.png' })
-    const filter = history.getByRole('heading', { name: '版本历史筛选' })
+    const filter = history.getByRole('heading', { name: '查找成片', level: 2, exact: true })
+    await expect(filter).toBeVisible()
+    await expect(history.getByRole('tablist', { name: '历史成片筛选' })).toBeVisible()
     expect
       .soft(
         await filter.evaluate((node) => {
@@ -97,7 +99,7 @@ test('UI-005 390 像素历史标题完整分行，返回当前项目继续编辑
         }),
       )
       .toBe(1)
-    const title = history.getByRole('heading', { level: 1 })
+    const title = history.getByRole('heading', { name: '历史成片', level: 1, exact: true })
     const lines = await title.evaluate((node) => {
       const range = document.createRange()
       range.selectNodeContents(node)

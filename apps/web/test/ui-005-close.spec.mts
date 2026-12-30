@@ -91,11 +91,32 @@ test('UI-005 暂缓入口在所有 CY 页面、项目导航和焦点序列中均
       if ((await toolsButton.count()) > 0) await toolsButton.click()
       const menu = page.getByRole('navigation', { name: '项目导航' })
       await expect(menu).toBeVisible()
-      await expect(menu.getByRole('link')).toHaveCount(10)
-      for (const link of await menu.getByRole('link').all()) {
-        await expect(link).toHaveAttribute('href', new RegExp(`^/workbench/cy/projects/${projectId}/`, 'u'))
+      const links = menu.getByRole('link')
+      await expect(links.filter({ hasNotText: '版本改片' })).toHaveCount(10)
+      const revisions = menu.getByRole('link', { name: '版本改片', exact: true })
+      await expect(revisions).toHaveCount(1)
+      await expect(links).toHaveCount(routes.length + 1)
+      const base = `/workbench/cy/projects/${projectId}/`
+      for (const [index, target] of routes.entries()) {
+        const url = new URL(await links.nth(index).evaluate((node: HTMLAnchorElement) => node.href))
+        expect(url.origin).toBe(webBase)
+        expect(url.pathname).toBe(base + target.split('?')[0])
+        expect(url.searchParams.get('workspaceId')).toBe(workspaceId)
+        if (target.startsWith('frame-jobs')) expect(url.searchParams.get('studio')).toBe('1')
       }
+      await expect(revisions).toHaveAttribute('href', base + 'revisions?' + query)
       await expectNoDeferredEntry(page)
+      if (route === 'edit-approvals') {
+        await menu.screenshot({ path: test.info().outputPath('revisions-nav.png') })
+        await revisions.press('Enter')
+        await expect(page.getByTestId('revisions-missing-edit')).toBeVisible()
+        await expect(page.getByRole('link', { name: '返回审批流程' })).toHaveAttribute(
+          'href',
+          base + 'edit-approvals?' + query,
+        )
+        await expectNoDeferredEntry(page)
+        continue
+      }
       if ((await toolsButton.count()) > 0) await page.keyboard.press('Escape')
     }
 

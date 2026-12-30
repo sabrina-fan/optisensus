@@ -302,6 +302,34 @@ function sha256(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
+export function syntheticWalkPdf() {
+  const notes = [
+    '行前准备：翻开公园地图，找到最近的入口、饮水点和洗手间，把这些位置标在随身携带的小卡片上。',
+    '路线记录：每走到一处岔路口，就记下指示牌上的地名和箭头方向，方便返回时辨认。',
+    '沿途观察：湖边的树荫随时间移动，上午和下午可以分别记录一处适合休息的地方。',
+    '结伴出行：与同行的人约定集合地点，提前说好如果走散了，大家可以怎样回到入口处。',
+    '回程整理：把今天的路线画在笔记本上，比较实际行走时间与原来的计划，给下次出发留一份参考。',
+  ].join('\n')
+  const bytes = studioPdf([
+    '公园散步手册',
+    '目录\n规划游览路线、选择休息区、记录散步见闻',
+    '前言\n本书仅用于合成图书测试。',
+    ['第四节 规划游览路线', REAL_SCRIPT, notes].join('\n'),
+    ['第五节 选择休息区', '沿湖岸慢慢走，在树荫下找一处长椅休息，补充饮用水，确认返程路线。', notes].join(
+      '\n',
+    ),
+    [
+      '第六节 记录散步见闻',
+      '把今天看到的花和树写下来，记一记从入口到湖边走了多久，下一次可以尝试不同的路线。',
+      notes,
+    ].join('\n'),
+  ])
+  // 仅在这份合成 PDF 中留空作者，保持交叉引用表的字节偏移。
+  const author = /\/Author <[0-9A-F]+>/u.exec(bytes.toString('latin1'))
+  assert.ok(author)
+  return bytes.fill(32, author.index, author.index + author[0].length)
+}
+
 async function bookBytes(spec: (typeof BOOK_FILES)[number]): Promise<{
   bytes: Buffer
   fileName: string
@@ -319,7 +347,7 @@ async function bookBytes(spec: (typeof BOOK_FILES)[number]): Promise<{
     if (REQUIRE_REAL_DATA) {
       throw new Error(`缺少授权原版 PDF 或书页数据：${pdfPath} / ${pagesPath}`)
     }
-    const bytes = Buffer.from(studioPdf())
+    const bytes = spec.pagesFile === 'walk-pages.json' ? syntheticWalkPdf() : studioPdf()
     return {
       bytes,
       fileName: spec.fileName,

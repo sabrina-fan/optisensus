@@ -10,7 +10,7 @@ import {
   requestSummary,
   startRealSampleProject,
   type VisualScenarioMeta,
-} from './ui-cy-knowledge-visual-support.spec.mts'
+} from './ui-cy-knowledge-visual-support.mts'
 import {
   assertNarrowOwnerFlow,
   auditReadonlyAndRevocation,
@@ -19,13 +19,13 @@ import {
   createFilmDraft,
   importFiveBooks,
   submitBatchOnce,
-} from './ui-cy-knowledge-visual-book-flow.spec.mts'
+} from './ui-cy-knowledge-visual-book-flow.mts'
 import {
   auditLayoutPreviewLightbox,
   auditOriginalPageViewer,
   installSourcePageFixture,
-} from './ui-cy-knowledge-visual-source.spec.mts'
-import { captureOwnerScenarios, writeManifest } from './ui-cy-knowledge-visual-capture.spec.mts'
+} from './ui-cy-knowledge-visual-source.mts'
+import { captureOwnerScenarios, writeManifest } from './ui-cy-knowledge-visual-capture.mts'
 
 async function prepareOwnerWorkspace(page: Page, services: StudioWebServices) {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -40,7 +40,7 @@ async function prepareOwnerWorkspace(page: Page, services: StudioWebServices) {
   assert.equal(data.pages, data.source === 'optisensus-archive' ? 27 : 30)
   const longTitle = RENAMES.find((entry) => entry.index === 3)!.title
   const drafts = await createFilmDraft(page, data.longBookId, longTitle)
-  const sourcePageFixture = BASELINE_CAPTURE ? null : await installSourcePageFixture(page, data.longBookId)
+  const sourcePageFixture = BASELINE_CAPTURE ? null : await installSourcePageFixture(page, data)
   const sourcePageAudit = sourcePageFixture
     ? await auditOriginalPageViewer({
         page,
