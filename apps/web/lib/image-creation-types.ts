@@ -71,6 +71,7 @@ export type ImageCreationGeneration = {
 }
 
 export type ImageCreationRequest = {
+  lookupOnly?: true
   split?: { id: string; index: number; total: number }
   quality?: string
   resolution?: string

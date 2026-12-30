@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 import type { Page } from '@playwright/test'
 import {
   connectGeneratedClient,
+  provisionTestSpace,
+  RUNTIME_ENV_KEYS,
   type ConnectedBusinessClient,
 } from '../../../../infrastructure/database/src/index.mts'
 import { countProjectAssets, seedLAsset } from '../../../../infrastructure/database/support/mp-005-assets.mts'
@@ -24,7 +26,8 @@ import {
 
 export const IC007_EMAIL = 'web-ic-007-owner@example.test'
 export const IC007_VIEWER_EMAIL = 'web-ic-007-viewer@example.test'
-const IC007_EVIDENCE_DIR = resolve(root, '.scratch/delivery/evidence/ic-007')
+const IC007_EVIDENCE_DIR =
+  process.env.IC007_SCREENSHOT_DIR ?? resolve(root, '.scratch/delivery/evidence/ic-007')
 
 export const IC007_PROFILES = {
   standard: 'ic-image',
@@ -163,7 +166,18 @@ export async function setupImageCreationRuntime(modelUsage = false): Promise<Ima
   let services: WebServices | undefined
   let assetsDb: ConnectedBusinessClient | undefined
   try {
-    services = await startWebServices({ modelUsage })
+    const apiEnv: Record<string, string | undefined> = {}
+    services = await startWebServices(
+      { modelUsage, apiEnv },
+      {
+        async provision(options) {
+          const space = await provisionTestSpace(options)
+          const key = RUNTIME_ENV_KEYS.workflows
+          apiEnv[key] = space.runtimeEnv[key]
+          return space
+        },
+      },
+    )
     const seed = await createOwnerSeed(services.apiBase)
     seedImageProfiles(services, seed.namespace)
     const models = new Set(PROFILE_MODELS.filter(([, , withPrompt]) => withPrompt).map(([, model]) => model))

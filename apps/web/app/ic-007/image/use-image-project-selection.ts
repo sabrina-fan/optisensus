@@ -10,6 +10,11 @@ function pickProjectId(
   projects: readonly ImageCreationProjectOption[],
   current: string,
 ): string {
+  const query = new URLSearchParams(window.location.search)
+  if (query.has('projectId')) {
+    const ids = query.getAll('projectId')
+    return ids.length === 1 && projects.some((p) => p.id === ids[0]) ? ids[0]! : ''
+  }
   if (current && projects.some((project) => project.id === current)) return current
   const stored = loadSelectedProject(storageScope)
   if (stored && projects.some((project) => project.id === stored)) return stored
@@ -43,6 +48,11 @@ export function useImageProjectSelection(workspaceId: string, storageScope: stri
 
   const selectProject = useCallback(
     (nextId: string) => {
+      const url = new URL(window.location.href)
+      if (url.searchParams.has('projectId')) {
+        url.searchParams.set('projectId', nextId)
+        window.history.replaceState(window.history.state, '', url)
+      }
       setProjectId(nextId)
       saveSelectedProject(storageScope, nextId)
     },

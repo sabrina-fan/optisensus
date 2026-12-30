@@ -28,10 +28,15 @@ function PendingControls({ task, canWrite, busy, onCollect }: ControlsProps) {
 }
 
 function RecoverControls({ task, canWrite, busy, onRecover }: ControlsProps) {
+  const { lookupOnly, split, modelId, configVersion } = task.snapshot
   return (
     <div className={styles.actionRow} data-testid="image-task-uncertain">
-      <p>响应未确认。按原键重发时，已受理的原单沿用原结果，未受理的请求可能首次计费。</p>
-      {task.snapshot.split && task.snapshot.modelId && task.snapshot.configVersion ? (
+      <p>
+        {lookupOnly
+          ? '结果待核，请查询原单。查询不会再次生成或计费。'
+          : '响应未确认。按原键重发时，已受理的原单沿用原结果，未受理的请求可能首次计费。'}
+      </p>
+      {(lookupOnly || split) && modelId && configVersion ? (
         <button
           type="button"
           className={styles.primaryButton}
@@ -41,15 +46,17 @@ function RecoverControls({ task, canWrite, busy, onRecover }: ControlsProps) {
           只查原单
         </button>
       ) : null}
-      <button
-        type="button"
-        className={styles.smallButton}
-        data-testid="image-task-recover"
-        onClick={() => onRecover(task, 'resubmit')}
-        disabled={!canWrite || busy}
-      >
-        确认按原键重发（可能首次计费）
-      </button>
+      {!lookupOnly && (
+        <button
+          type="button"
+          className={styles.smallButton}
+          data-testid="image-task-recover"
+          onClick={() => onRecover(task, 'resubmit')}
+          disabled={!canWrite || busy}
+        >
+          确认按原键重发（可能首次计费）
+        </button>
+      )}
     </div>
   )
 }
