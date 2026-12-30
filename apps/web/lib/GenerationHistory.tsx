@@ -132,7 +132,8 @@ function Batch({
 }
 
 function downloadable(row: HistoryItem) {
-  return row.state === 'succeeded' && row.protectedReason !== 'pending' && row.outputs.length > 0
+  // 成品可读性由生成结果及逐件 transfer 授权决定。待核账单仍保护原单免于隐藏和回收。
+  return row.state === 'succeeded' && row.outputs.length > 0
 }
 
 function FileChoices({

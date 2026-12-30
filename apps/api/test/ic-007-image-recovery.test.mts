@@ -1,4 +1,4 @@
-import { expectHistory } from './generation-receipt.mts'
+import { expectHistory, verifyReplayVisibility } from './generation-receipt.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
@@ -70,6 +70,7 @@ test('IC-007 显式无预算时丢回执，重启按原键只查原图，重复�
   const replay = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, body), 200)
   assert.deepEqual(replay.registered, first.registered)
   assert.deepEqual(await expectHistory(fx, 'image', replay), recorded)
+  await verifyReplayVisibility(fx, first.invocation.invocationId, () => recover(body))
   assert.equal(replay.invocation.invocationId, first.invocation.invocationId)
   assert.equal(sim.operations.length, before + 1)
   await noBudget()
