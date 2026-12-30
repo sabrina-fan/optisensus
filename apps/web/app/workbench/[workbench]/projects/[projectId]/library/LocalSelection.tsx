@@ -1,55 +1,15 @@
 'use client'
 
 import { ActionButton, FormMessage } from '@optisensus/ui'
-import { useEffect, useRef, type ChangeEvent } from 'react'
+import { useEffect, useRef, useEffectEvent, useState } from 'react'
 import type { LibraryOptions } from '../../../../../../lib/library-types.ts'
+import { useWorkbenchSession } from '../../../../WorkbenchSessionProvider.tsx'
+import { mountFolder } from './local-folder.ts'
+import './local-folder.css'
 import { ComparisonTable } from './ComparisonTable.tsx'
 import { selectedCountOf } from './local-selection-model.ts'
 import styles from './library.module.css'
 import { useLocalSelection } from './useLocalSelectionState.ts'
-
-function LocalFilePickers({ onFiles }: { onFiles: (files: File[]) => void }) {
-  const directoryRef = useRef<HTMLInputElement | null>(null)
-
-  useEffect(() => {
-    const input = directoryRef.current
-    if (!input) return
-    input.setAttribute('webkitdirectory', '')
-    input.setAttribute('directory', '')
-  }, [])
-
-  function choose(event: ChangeEvent<HTMLInputElement>): void {
-    const files = Array.from(event.target.files ?? [])
-    event.target.value = ''
-    onFiles(files)
-  }
-
-  return (
-    <div className={styles.toolbar}>
-      <label className={styles.fileButton}>
-        选择文件
-        <input
-          className={styles.fileInput}
-          type="file"
-          multiple
-          data-testid="library-file-input"
-          onChange={choose}
-        />
-      </label>
-      <label className={styles.fileButton}>
-        选择文件夹
-        <input
-          ref={directoryRef}
-          className={styles.fileInput}
-          type="file"
-          multiple
-          data-testid="library-folder-input"
-          onChange={choose}
-        />
-      </label>
-    </div>
-  )
-}
 
 function UploadSettings({
   options,
@@ -126,7 +86,7 @@ function UploadActions({
   return (
     <div className={styles.actions}>
       <ActionButton
-        label={`上传所选（${selectedCount}）`}
+        label={`上传比对所选（${selectedCount}）`}
         variant="primary"
         testId="upload-selected"
         busy={uploading}
@@ -155,16 +115,48 @@ function UploadControls({
         onPurpose={state.setPurpose}
         onBookId={state.setBookId}
       />
-      <UploadActions
-        disabled={state.comparing || state.uploading}
-        uploading={state.uploading}
-        selectedCount={selectedCount}
-        onUpload={() => {
-          void state.uploadSelected()
-        }}
-      />
+      {state.comparison && (
+        <UploadActions
+          disabled={state.comparing || state.uploading}
+          uploading={state.uploading}
+          selectedCount={selectedCount}
+          onUpload={() => {
+            void state.uploadSelected()
+          }}
+        />
+      )}
     </>
   )
+}
+
+function useFolderBrowser(
+  base: string,
+  canWrite: boolean,
+  state: ReturnType<typeof useLocalSelection>,
+  onItemsChanged: () => Promise<void>,
+) {
+  const account = useWorkbenchSession()?.user?.accountKey
+  const host = useRef<HTMLDivElement>(null)
+  const [localBusy, setLocalBusy] = useState(false)
+  const settings = useEffectEvent(() => ({ purpose: state.purpose, bookId: state.bookId }))
+  const refresh = useEffectEvent(onItemsChanged)
+  const reset = useEffectEvent(state.clearFiles)
+  const compare = useEffectEvent(state.chooseFiles)
+  useEffect(() => {
+    if (!host.current) return
+    return mountFolder(host.current, {
+      base,
+      account,
+      writable: canWrite,
+      styles,
+      settings,
+      refresh,
+      reset,
+      compare,
+      busy: setLocalBusy,
+    })
+  }, [account, base, canWrite])
+  return { host, localBusy }
 }
 
 export function LocalSelection({
@@ -179,7 +171,8 @@ export function LocalSelection({
   onItemsChanged: () => Promise<void>
 }) {
   const state = useLocalSelection(base, onItemsChanged)
-  const busy = state.comparing || state.uploading
+  const { host, localBusy } = useFolderBrowser(base, canWrite, state, onItemsChanged)
+  const busy = state.comparing || state.uploading || localBusy
   return (
     <section className={styles.panel} id="import-media" tabIndex={-1} data-testid="local-selection-panel">
       {!canWrite && (
@@ -188,12 +181,8 @@ export function LocalSelection({
           <span className={styles.muted}>仅比对文件，不会上传。</span>
         </div>
       )}
-      <div className={styles.importRow}>
-        <LocalFilePickers
-          onFiles={(files) => {
-            void state.chooseFiles(files)
-          }}
-        />
+      <div ref={host} inert={state.uploading} />
+      <div className={styles.importRow} inert={busy}>
         {canWrite && <UploadControls state={state} options={options} />}
       </div>
       {state.comparing && <span role="status">正在比对…</span>}

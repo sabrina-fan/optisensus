@@ -289,6 +289,14 @@ export function useLocalSelection(base: string, onItemsChanged: () => Promise<vo
     notice: store.notice,
     setError: store.setError,
     setNotice: store.setNotice,
+    clearFiles: () => {
+      store.setManifest([])
+      store.setComparison(null)
+      store.setSelected(new Set())
+      store.setCategories({})
+      store.setError('')
+      store.setNotice('')
+    },
     chooseFiles,
     uploadSelected,
     toggle: (path: string) => store.setSelected((previous) => toggleInSet(previous, path)),

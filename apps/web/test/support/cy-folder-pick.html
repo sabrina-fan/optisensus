@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>本地素材 · CY</title>
+  <style>
+    body {
+      margin: 5%;
+      font: 15px system-ui;
+      color: #263446;
+    }
+    main {
+      max-width: 1040px;
+      margin: auto;
+    }
+  </style>
+  <main>
+    <h1>本地素材</h1>
+    <section></section>
+    <h2>项目素材</h2>
+    <ul></ul>
+  </main>
+  <script type="module">
+    import { mountFolder } from '../../app/workbench/[workbench]/projects/[projectId]/library/local-folder.ts'
+    import '../../app/workbench/[workbench]/projects/[projectId]/library/local-folder.css'
+    import { libraryBasePath, listLibraryItems } from '../../lib/library-client.ts'
+    import { readSession, readWorkbenchDetail } from '../../lib/workspace-client.ts'
+    import { sessionAccountKey } from '../../lib/workbench-session-identity.ts'
+    const session = await (await readSession()).json()
+    const account = sessionAccountKey(session.user.id)
+    const params = new URLSearchParams(location.search)
+    const base = libraryBasePath(params.get('workspaceId'), params.get('projectId'))
+    const detail = await (await readWorkbenchDetail(params.get('workspaceId'), 'cy')).json()
+    const project = detail.projects?.find((item) => item.id === params.get('projectId'))
+    if (!project) throw new Error('项目不可访问')
+    async function refresh() {
+      const { items } = await listLibraryItems(base)
+      document.querySelector('ul').replaceChildren(
+        ...items.map((item) => {
+          const li = document.createElement('li')
+          li.textContent = item.relativePath
+          li.dataset.testid = 'library-item'
+          return li
+        }),
+      )
+    }
+    mountFolder(document.querySelector('section'), {
+      base,
+      account,
+      writable: detail.canWrite && detail.role !== 'viewer' && project.canWrite,
+      settings: () => ({ purpose: 'footage', bookId: '' }),
+      refresh,
+      reset() {},
+    })
+    await refresh()
+  </script>
+</html>

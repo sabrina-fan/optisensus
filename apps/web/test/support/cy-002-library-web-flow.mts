@@ -40,6 +40,7 @@ export async function waitForCompare(page: Page, trigger: () => Promise<void>): 
     (response) => response.url().includes('/selection/compare') && response.request().method() === 'POST',
   )
   await trigger()
+  await page.getByTestId('local-compare').click()
   await expectStatus(await pending, 200, '比对')
 }
 
