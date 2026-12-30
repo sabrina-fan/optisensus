@@ -145,6 +145,7 @@ async function verifyScriptsHaveNoSecrets(ctx: WebFlowContext): Promise<void> {
 
 export async function verifyWorkbenchProbe(ctx: WebFlowContext): Promise<void> {
   const { page } = ctx
+  const issued = ctx.observations.length
   const probeResponsePromise = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/workbench/admin/platform-probe') && response.request().method() === 'GET',
@@ -166,6 +167,11 @@ export async function verifyWorkbenchProbe(ctx: WebFlowContext): Promise<void> {
   await expect(page.getByTestId('probe-owner-namespace')).toHaveText(identity.ownerNamespace)
   await expect(page.getByTestId('probe-scope')).toHaveText(identity.scope)
   await expect(page.getByTestId('probe-jti')).not.toBeEmpty()
+  if (ctx.localPlatform) {
+    expect(ctx.observations.length).toBeGreaterThan(0)
+    expect(ctx.observations).toHaveLength(issued + 1)
+    expect(ctx.observations.at(-1)?.traceId).toMatch(/^[0-9a-f-]{36}$/iu)
+  }
   await screenshot(page, '06-workbench-probe.png')
   await assertNoSecretText(await page.content())
   await verifyScriptsHaveNoSecrets(ctx)
@@ -322,8 +328,4 @@ export async function verifyLogsAndBrowserBoundary(
     verifyPlatformLogs(ctx.platformOutput(), evidence)
   }
   expect(ctx.blocked, `浏览器只允许访问 ${ctx.webBase}`).toEqual([])
-  if (ctx.localPlatform) {
-    expect(ctx.observations.length).toBeGreaterThan(0)
-    expect(ctx.observations.at(-1)?.traceId).toMatch(/^[0-9a-f-]{36}$/iu)
-  }
 }

@@ -90,10 +90,14 @@ async function setup(h: ModelHarness) {
 }
 
 type Env = Awaited<ReturnType<typeof setup>>
-async function snapshot(db: ConnectedBusinessClient, workspaceId: string) {
+export async function snapshot(db: ConnectedBusinessClient, workspaceId: string) {
   const args = { where: { workspaceId }, orderBy: { id: 'asc' } }
   return Promise.all(
     [
+      db.project,
+      db.asset,
+      db.assetUploadIntent,
+      db.template,
       db.businessTask,
       db.businessTaskIntent,
       db.businessTaskOutbox,

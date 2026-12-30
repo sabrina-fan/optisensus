@@ -59,7 +59,7 @@ test('网页完成管理员分配账号登录、首次改密、普通用户首�
   })
 })
 
-test('平台管理员首页连接诊断验证中台短时 EdDSA JWT', async ({ browser }) => {
+test('平台管理员首页连接诊断验证中台短时 EdDSA JWT', async ({ browser }, info) => {
   const session = await ensurePlatformAdminSession(services.apiBase)
   const context = await browser.newContext()
   try {
@@ -83,6 +83,26 @@ test('平台管理员首页连接诊断验证中台短时 EdDSA JWT', async ({ b
     await expect(page.getByTestId('workbench-link')).toHaveCount(0)
     await verifyWorkbenchProbe(ctx)
     await expect(page.getByTestId('probe-status')).toContainText(/诊断耗时 \d+ 毫秒/u)
+    const dialog = page.getByRole('dialog', { name: '连接诊断' })
+    await dialog.getByRole('button', { name: '关闭' }).click()
+    await expect(dialog).toBeHidden()
+    const member = await createSessionAccount(services.apiBase, 'switch@example.test', '合成切号成员')
+    const [key, ...value] = member.cookie.split('=')
+    await context.clearCookies()
+    await context.addCookies([{ name: key!, value: value.join('='), url: services.webBase }])
+    const issued = services.observations.length
+    const denied = page.waitForResponse(
+      (r) => r.url() === services.webBase + '/api/workbench/admin/platform-probe',
+    )
+    await page.getByTestId('probe-button').click()
+    expect((await denied).status()).toBe(403)
+    await expect(page.getByTestId('probe-error')).toContainText('没有平台管理权限')
+    await expect(page.getByTestId('probe-jti')).toHaveCount(0)
+    if (services.localPlatform) expect(services.observations).toHaveLength(issued)
+    await dialog.screenshot({ path: info.outputPath('switch-denied.png') })
+    await page.reload()
+    await expect(page.getByTestId('workspace-empty')).toBeVisible()
+    await expect(page.getByTestId('probe-button')).toHaveCount(0)
     expect(services.blocked).toEqual([])
   } finally {
     await context.close()
