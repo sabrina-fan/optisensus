@@ -153,6 +153,23 @@
   cursor: pointer;
 }
 
+.covers .namedCopy {
+  display: grid;
+  align-content: center;
+  width: auto;
+  padding-inline: 0.55rem;
+  color: var(--os-color-text);
+  font: 400 0.78rem/1.45 var(--os-font-sans);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.namedCopy span {
+  max-width: 6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .covers button[aria-pressed='true'] {
   border-color: var(--os-color-accent);
   box-shadow: 0 0 0 2px var(--os-color-surface), 0 0 0 3px var(--os-color-accent);

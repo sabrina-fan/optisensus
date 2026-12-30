@@ -41,6 +41,8 @@ test('CY-010 同名同页同版书在封面和下拉框均有可见区分，重�
       const text = '同名第 ' + (index + 1) + ' 本'
       const card = cards.filter({ hasText: text })
       await expect(card).toHaveCount(1)
+      await expect(card.getByText(text, { exact: true })).toBeVisible()
+      await expect(card.getByText('合成图书', { exact: true })).toBeVisible()
       await expect(card).toHaveAccessibleName(
         new RegExp('^打开图书 合成图书 · ' + text + ' · 导入 [0-9: -]+（6 页）$', 'u'),
       )

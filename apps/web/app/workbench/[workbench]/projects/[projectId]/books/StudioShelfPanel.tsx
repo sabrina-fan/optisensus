@@ -59,6 +59,7 @@ function BookCovers({
         <button
           type="button"
           key={entry.id}
+          className={entry.distinction ? shelf.namedCopy : undefined}
           aria-label={'打开图书 ' + entry.label}
           title={entry.label}
           aria-pressed={bookId === entry.id}
@@ -68,9 +69,16 @@ function BookCovers({
             else onSelectBook(entry.id)
           }}
         >
-          <span className={shelf.binding} aria-hidden="true">
-            <span className={shelf.folio}>{String(index + 1).padStart(2, '0')}</span>
-          </span>
+          {entry.distinction ? (
+            <>
+              <span>{entry.title}</span>
+              <strong>{entry.distinction}</strong>
+            </>
+          ) : (
+            <span className={shelf.binding} aria-hidden="true">
+              <span className={shelf.folio}>{String(index + 1).padStart(2, '0')}</span>
+            </span>
+          )}
         </button>
       ))}
     </div>
