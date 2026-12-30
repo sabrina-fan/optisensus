@@ -120,6 +120,11 @@ for (const home of [true, false]) {
           reducedMotion: colorScheme === 'light' ? 'reduce' : 'no-preference',
         })
         await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+        if (home && width === 390 && colorScheme === 'light') {
+          await expect(task).toBeHidden()
+          await page.getByRole('button', { name: '切换任务与更多' }).press('Enter')
+          await expect(task).toBeVisible()
+        }
         await checkReturn(page, width, colorScheme)
         await field.focus()
         await expect(field).toBeFocused()
