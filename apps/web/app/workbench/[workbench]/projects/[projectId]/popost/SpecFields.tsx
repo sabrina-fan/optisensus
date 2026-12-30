@@ -17,14 +17,9 @@ function sizePatch(name: 'width' | 'height', value: string): Partial<PopostSpec>
   return { [name]: Number.isSafeInteger(parsed) ? parsed : 0 }
 }
 
-function textPatch(name: string, value: string): Partial<PopostSpec> {
-  if (name === 'script') return { script: value.trim().length > 0 ? value : null }
-  return { fontFamily: value }
-}
-
 function specPatch(name: string, value: string): Partial<PopostSpec> {
   if (name === 'width' || name === 'height') return sizePatch(name, value)
-  if (name === 'script' || name === 'fontFamily') return textPatch(name, value)
+  if (name === 'fontFamily') return { fontFamily: value }
   if (name === 'style') return { style: value === 'signal' ? 'signal' : 'dissolve' }
   return formatPatch(value)
 }
@@ -110,15 +105,6 @@ function LayoutFields({
           />
         </label>
       </div>
-      <label className={styles.fieldWide}>
-        <span>图文说明</span>
-        <input
-          data-testid="popost-script-input"
-          value={spec.script ?? ''}
-          disabled={disabled}
-          onChange={(event) => controller.actions.updateSpec(specPatch('script', event.target.value))}
-        />
-      </label>
     </>
   )
 }

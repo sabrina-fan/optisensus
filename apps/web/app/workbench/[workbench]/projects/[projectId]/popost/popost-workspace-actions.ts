@@ -1,3 +1,4 @@
+import { moveScene } from '../../../../../../lib/ic/popost/scenes.ts'
 import { confirmPopost } from '../../../../../../lib/ic-dub.ts'
 import type { SetStateAction } from 'react'
 import {
@@ -128,7 +129,16 @@ function saveProjectAction(core: PopostWorkspaceCore): Promise<boolean> {
     if (!operation.isActive()) return ''
     const projects = await fetchPopostProjects(core.base)
     if (!operation.isActive()) return ''
-    operation.setState((prev) => ({ ...prev, projects, detail, draft: draftOfDetail(detail) }))
+    core.clearPreview()
+    operation.setState((prev) => ({
+      ...prev,
+      projects,
+      detail,
+      draft: draftOfDetail(detail),
+      previewRenderId: null,
+      grant: null,
+      inspectRenderId: null,
+    }))
     return `已保存 v${detail.project.latestVersion}，快照摘要 ${shortDigest(detail.version.snapshotDigest, 12)}`
   })
 }
@@ -272,24 +282,45 @@ function toggleNarration(core: PopostWorkspaceCore, enabled: boolean) {
   })
 }
 
-function importDraft(core: PopostWorkspaceCore, draft: PopostDraft) {
+function importDraft(core: PopostWorkspaceCore, draft: PopostDraft, split = false) {
   core.resetCreateRequestKey()
   core.clearPreview()
   core.setState((current) => ({
     ...current,
     detail: null,
-    mutedChoice: null,
+    mutedChoice: split ? current.mutedChoice : null,
     draft,
     previewRenderId: null,
     grant: null,
     inspectRenderId: null,
     action: {
       state: 'succeeded',
-      label: '导入工程',
-      message: '已导入分镜草稿，请创建工程保存。',
+      label: split ? '拆分文案' : '导入工程',
+      message: split ? '已按文案拆分，请创建工程保存新编排。' : '已导入分镜草稿，请创建工程保存。',
       code: null,
     },
   }))
+}
+
+function arrangeScenes(core: PopostWorkspaceCore, index: number, direction: -1 | 1) {
+  const { draft, action } = core.read()
+  if (action.state === 'running') return false
+  const scenes = moveScene(draft.spec.scenes, index, direction)
+  if (scenes === draft.spec.scenes) return false
+  core.clearPreview()
+  return core.setState((current) => ({
+    ...current,
+    draft: { ...draft, spec: { ...draft.spec, scenes } },
+    previewRenderId: null,
+    inspectRenderId: null,
+    grant: null,
+  }))
+}
+
+function splitDraft(core: PopostWorkspaceCore, scenes: PopostScene[]) {
+  const { draft, action } = core.read()
+  if (action.state === 'running') return
+  importDraft(core, { ...draft, spec: { ...draft.spec, scenes } }, true)
 }
 
 export function createPopostActions(core: PopostWorkspaceCore) {
@@ -302,6 +333,8 @@ export function createPopostActions(core: PopostWorkspaceCore) {
     return confirmPopost(spec)
   }
   return {
+    splitDraft: (scenes: PopostScene[]) => splitDraft(core, scenes),
+    moveScene: (index: number, direction: -1 | 1) => arrangeScenes(core, index, direction),
     importDraft: (draft: PopostDraft) => importDraft(core, draft),
     openProject: (popostId: string) => openProjectAction(core, popostId),
     createProject: () => createProjectAction(core),

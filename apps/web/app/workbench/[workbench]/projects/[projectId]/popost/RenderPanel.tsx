@@ -190,7 +190,7 @@ function selectedRenderOf(
   inspectRenderId: string | null,
 ): PopostRender | null {
   if (!renders) return null
-  return renders.find((render) => render.renderId === inspectRenderId) ?? renders[renders.length - 1] ?? null
+  return renders.find((render) => render.renderId === inspectRenderId) ?? null
 }
 
 export function RenderPanel({
@@ -212,7 +212,7 @@ export function RenderPanel({
     <>
       <section className={styles.panel} data-testid="popost-render-panel">
         <RenderHeader version={version} />
-        {dirty && <p className={styles.errorLine}>配音编排尚未保存，请先保存新版本。</p>}
+        {dirty && <p className={styles.errorLine}>分镜编排尚未保存，请先保存新版本。</p>}
         <RenderControls
           controller={controller}
           disabled={disabled}

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useDubOptions } from '../../../../../ic-015/remake/DubFields.tsx'
 import type { Transfer } from './handoff-access.ts'
+import type { PopostSpec } from '../../../../../../lib/popost-types.ts'
 import { popostBasePath } from '../../../../../../lib/popost-client.ts'
 import { ProjectPanel } from './ProjectPanel.tsx'
 import { RenderPanel } from './RenderPanel.tsx'
@@ -15,6 +16,13 @@ export function PopostWorkspace(props: Parameters<typeof ProjectWorkspace>[0]) {
     <ProjectWorkspace key={JSON.stringify([props.workspaceId, props.projectId, props.handoff])} {...props} />
   )
 }
+function unsavedScenes(saved: PopostSpec | undefined, spec: PopostSpec) {
+  if (!saved) return false
+  return saved.dub || spec.dub
+    ? JSON.stringify(spec) !== JSON.stringify(saved)
+    : JSON.stringify(spec.scenes) !== JSON.stringify(saved.scenes)
+}
+
 function ProjectWorkspace({
   handoff,
   workspaceId,
@@ -43,7 +51,7 @@ function ProjectWorkspace({
   const options = useDubOptions(workspaceId, draft, true)
   const scope = useMemo(() => ({ workspaceId, projectId }), [workspaceId, projectId])
   const saved = controller.state.detail?.version.spec
-  const dirty = !!(saved && (saved.dub || spec.dub) && JSON.stringify(spec) !== JSON.stringify(saved))
+  const dirty = unsavedScenes(saved, spec)
   const state = controller.state
   return (
     <div className={styles.page} data-testid="popost-workspace" data-can-write={String(canWrite)}>

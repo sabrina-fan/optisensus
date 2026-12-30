@@ -2,6 +2,7 @@
 
 import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { VideoDub, type EditorProps } from './VideoDub.tsx'
+import { SceneMoves, SceneScript } from './SceneScript.tsx'
 import { SceneNavigator } from './SceneNavigator.tsx'
 import { useState, useRef, useLayoutEffect, useCallback } from 'react'
 import { ImportProject } from './ImportProject.tsx'
@@ -144,7 +145,10 @@ function SceneList({
   }
   return (
     <>
-      <SceneNavigator scenes={spec.scenes} active={active} select={navigate} />
+      <div className={styles.sceneNavigation}>
+        <SceneNavigator scenes={spec.scenes} active={active} select={navigate} />
+        <SceneMoves active={active} select={select} controller={controller} disabled={disabled} />
+      </div>
       <div ref={list} className={styles.sceneList}>
         {spec.scenes.map((scene, index) => (
           <SceneFields
@@ -238,6 +242,28 @@ function isReadOnlyExample({ canWrite, state }: PopostWorkspaceController) {
   return !canWrite && !state.detail && !state.transfer
 }
 
+function SceneSummary({ controller }: { controller: PopostWorkspaceController }) {
+  const { state } = controller
+  const { spec } = state.draft
+  return (
+    <div className={styles.save}>
+      {state.detail ? (
+        <details>
+          <summary>版本记录</summary>
+          <VersionHistory
+            versions={state.detail.versions}
+            currentVersion={state.detail.project.latestVersion ?? 0}
+          />
+        </details>
+      ) : null}
+      <p className={styles.small} data-testid="popost-draft-sample-hint">
+        旁白授权：
+        {spec.voice.enabled ? '已开启，无上传配音的镜头按授权音色合成' : '未开启，无上传配音的镜头静音'}
+      </p>
+    </div>
+  )
+}
+
 function SceneTools({
   active,
   select,
@@ -268,6 +294,12 @@ function SceneTools({
             disabled={disabled}
           />
         </SceneAssets>
+        <SceneScript
+          key={state.detail?.project.popostId}
+          select={select}
+          controller={controller}
+          disabled={disabled}
+        />
         <SpecFields controller={controller} disabled={disabled} />
         {spec.format === 'video' && <VideoDub {...props} disabled={disabled} badReference={badReference} />}
         {!dub && (
@@ -279,21 +311,7 @@ function SceneTools({
           />
         )}
       </div>
-      <div className={styles.save}>
-        {state.detail ? (
-          <details>
-            <summary>版本记录</summary>
-            <VersionHistory
-              versions={state.detail.versions}
-              currentVersion={state.detail.project.latestVersion ?? 0}
-            />
-          </details>
-        ) : null}
-        <p className={styles.small} data-testid="popost-draft-sample-hint">
-          旁白授权：
-          {spec.voice.enabled ? '已开启，无上传配音的镜头按授权音色合成' : '未开启，无上传配音的镜头静音'}
-        </p>
-      </div>
+      <SceneSummary controller={controller} />
     </>
   )
 }
