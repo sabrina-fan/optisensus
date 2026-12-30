@@ -87,6 +87,7 @@
 }
 
 .resultList {
+  scroll-margin-top: 80px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -97,8 +98,8 @@
 .resultItem {
   display: grid;
   gap: 5px;
-  padding-top: 10px;
-  border-top: 1px solid var(--os-color-border);
+  padding-block: 8px;
+  border-bottom: 1px solid var(--os-color-border);
 }
 
 .resultHead {
@@ -122,7 +123,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 2px;
+  margin-block: 4px;
 }
 
 .previewPanel {
@@ -141,16 +142,7 @@
 .empty {
   display: grid;
   gap: 6px;
-  text-align: center;
   padding-bottom: 8px;
-}
-
-.empty svg {
-  width: 100%;
-  color: var(--os-color-accent);
-  background: linear-gradient(var(--os-color-accent-soft), var(--os-color-surface));
-  border-radius: var(--os-radius-sm);
-  margin-bottom: 12px;
 }
 
 .empty strong {

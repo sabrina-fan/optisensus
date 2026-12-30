@@ -8,53 +8,33 @@ import { MissingModelNotice, ModelSelector, NoModelsPanel, ReadonlyNote } from '
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
 import shared from './video.module.css'
 
-export function videoPanelSlots(state: VideoWorkspaceController, canWrite: boolean) {
-  const { selectedPolicy, loading, loadError, draft } = state
-  if (loading || loadError || !state.policies.length) return {}
-  const inspection = canWrite
-    ? {}
-    : {
-        inspector: { label: '查看模型与参数', children: <VideoModelPanel state={state} canWrite={false} /> },
-      }
-  if (!selectedPolicy || !draft) return inspection
-  const available = selectedPolicy.profile.available
-  return {
-    ...inspection,
-    cost: canWrite && (
-      <span className={shared.metaText}>
-        {selectedPolicy.profile.provider === 'jimeng'
-          ? '本机即梦 · 单机通道，非高可用。供应商不支持撤销，提交后不可取消。'
-          : available
-            ? '确认费用后才提交，取消也可能产生费用。'
-            : '此模型暂不可用，请切换模型。'}
-      </span>
-    ),
-    actions: <SubmitVideo state={state} canWrite={canWrite} available={available} />,
-  }
-}
-
-function SubmitVideo({
-  state,
-  canWrite,
-  available,
-}: {
-  state: VideoWorkspaceController
-  canWrite: boolean
-  available: boolean
-}) {
-  const { busyKey, wire } = state
+function SubmitVideo({ state, canWrite }: { state: VideoWorkspaceController; canWrite: boolean }) {
+  const { busyKey, wire, selectedPolicy, draft } = state
+  if (!selectedPolicy || !draft) return null
+  const { available, provider } = selectedPolicy.profile
   const blocked = state.tasks.some(needsOriginalOrder)
   return (
-    <ActionButton
-      className={shared.primaryButton}
-      label="核价并生成视频"
-      busyLabel="处理中…"
-      busy={busyKey !== null}
-      testId="video-submit"
-      disabled={!canWrite || busyKey !== null || !wire.ready || !available || blocked}
-      onClickCapture={(event) => event.currentTarget.focus({ preventScroll: true })}
-      onClick={() => void state.submit()}
-    />
+    <div className={shared.generate} role="group" aria-label="操作">
+      {canWrite && (
+        <span className={shared.metaText}>
+          {provider === 'jimeng'
+            ? '本机即梦 · 单机通道，非高可用。供应商不支持撤销，提交后不可取消。'
+            : available
+              ? '确认费用后才提交，取消也可能产生费用。'
+              : '此模型暂不可用，请切换模型。'}
+        </span>
+      )}
+      <ActionButton
+        className={shared.primaryButton}
+        label="核价并生成视频"
+        busyLabel="处理中…"
+        busy={busyKey !== null}
+        testId="video-submit"
+        disabled={!canWrite || busyKey !== null || !wire.ready || !available || blocked}
+        onClickCapture={(event) => event.currentTarget.focus({ preventScroll: true })}
+        onClick={() => void state.submit()}
+      />
+    </div>
   )
 }
 
@@ -77,8 +57,8 @@ export function VideoModelPanel({ state, canWrite }: { state: VideoWorkspaceCont
   if (!policies.length) return <NoModelsPanel />
   const disabled = !canWrite || state.busyKey !== null
   const ready = policy && draft
-  const controls = (
-    <>
+  return (
+    <section className={shared.panel} data-testid="video-model-panel" aria-label="生成参数">
       {ready && <CreativeInputs state={state} policy={policy} draft={draft} disabled={disabled} />}
       <ModelSelector
         policies={policies}
@@ -88,11 +68,7 @@ export function VideoModelPanel({ state, canWrite }: { state: VideoWorkspaceCont
       />
       {policy ? <SelectedModelInfo policy={policy} showAccess={canWrite} /> : <MissingModelNotice />}
       {ready && <GenerationSettings state={state} policy={policy} draft={draft} disabled={disabled} />}
-    </>
-  )
-  return (
-    <section className={shared.panel} data-testid="video-model-panel" aria-label="生成参数">
-      {controls}
+      <SubmitVideo state={state} canWrite={canWrite} />
     </section>
   )
 }

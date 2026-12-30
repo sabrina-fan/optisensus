@@ -19,18 +19,7 @@ function TaskList({
 }) {
   if (tasks.length === 0) {
     return (
-      <div className={styles.empty} data-video-empty="" data-testid="video-task-empty">
-        <svg aria-hidden="true" viewBox="0 0 480 220" fill="none">
-          <circle cx="335" cy="82" r="36" fill="currentColor" opacity=".48" />
-          <path fill="currentColor" opacity=".14" d="M0 147Q72 126 130 94T232 85T369 123L480 104V220H0Z" />
-          <path fill="currentColor" opacity=".28" d="M0 164C94 130 196 179 282 131S386 120 480 76V220H0Z" />
-          <path fill="currentColor" opacity=".38" d="M0 118C95 122 162 202 265 172S402 143 480 188V220H0Z" />
-          <path
-            stroke="currentColor"
-            strokeWidth="2"
-            d="M20 44V20H44M436 20H460V44M20 176V200H44M436 200H460V176M232 110H248M240 102V118"
-          />
-        </svg>
+      <div className={styles.empty} data-testid="video-task-empty">
         <strong>还没有生成任务</strong>
         <p className={shared.metaText}>
           {canWrite ? '确认费用后，任务会显示在这里。' : '此浏览器暂无可查看的任务。'}
@@ -41,9 +30,10 @@ function TaskList({
   const recoverableIds = new Set(recoverableVideoTasks(tasks).map((task) => task.id))
   return (
     <ul className={styles.taskList} data-testid="video-task-list">
-      {tasks.map((task) => (
+      {tasks.map((task, index) => (
         <VideoTaskItem
           key={task.id}
+          resultId={`video-take-${index}`}
           task={task}
           recoverable={recoverableIds.has(task.id)}
           canWrite={canWrite}
@@ -83,6 +73,11 @@ export function VideoTaskPanel({
           <h2>任务与结果</h2>
           <p className={shared.metaText}>此浏览器 · 生成中自动更新</p>
         </div>
+        {canWrite && (
+          <a className={shared.editLink} href="#video-editor">
+            返回编辑
+          </a>
+        )}
         <span className={shared.badge} data-testid="video-task-count">
           {tasks.length} 个任务
         </span>

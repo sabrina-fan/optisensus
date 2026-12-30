@@ -243,6 +243,7 @@ function TaskActions({
 }
 
 export function VideoTaskItem({
+  resultId,
   task,
   recoverable,
   canWrite,
@@ -253,12 +254,12 @@ export function VideoTaskItem({
   recoverable: boolean
   canWrite: boolean
   busyKey: string | null
+  resultId: string
   callbacks: TaskCallbacks
 }) {
   return (
     <li
       className={styles.taskItem}
-      data-video-task-item=""
       data-testid="video-task-item"
       data-task-id={task.id}
       data-status={task.status}
@@ -270,20 +271,8 @@ export function VideoTaskItem({
         <span className={styles.taskTime}>{task.updatedAt.replace('T', ' ').slice(0, 19)}</span>
       </div>
       <TaskStatusLine task={task} />
-      <TaskFee task={task} />
-      <TaskInvocationDetails task={task} />
-      <TaskErrorBlock task={task} />
-      <TaskActions
-        task={task}
-        recoverable={recoverable}
-        canWrite={canWrite}
-        busyKey={busyKey}
-        onRecover={callbacks.onRecover}
-        onRetry={callbacks.blocked ? undefined : callbacks.onRetry}
-        onCollect={callbacks.onCollect}
-      />
       {task.registered.length > 0 ? (
-        <ul className={styles.resultList} data-testid="video-result-list">
+        <ul id={resultId} tabIndex={-1} className={styles.resultList} data-testid="video-result-list">
           {task.registered.map((registration) => (
             <RegisteredResult
               key={`${registration.assetId}:${registration.version.versionId}`}
@@ -296,6 +285,18 @@ export function VideoTaskItem({
           ))}
         </ul>
       ) : null}
+      <TaskFee task={task} />
+      <TaskInvocationDetails task={task} />
+      <TaskErrorBlock task={task} />
+      <TaskActions
+        task={task}
+        recoverable={recoverable}
+        canWrite={canWrite}
+        busyKey={busyKey}
+        onRecover={callbacks.onRecover}
+        onRetry={callbacks.blocked ? undefined : callbacks.onRetry}
+        onCollect={callbacks.onCollect}
+      />
     </li>
   )
 }

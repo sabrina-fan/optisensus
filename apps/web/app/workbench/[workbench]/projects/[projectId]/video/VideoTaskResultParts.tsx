@@ -81,6 +81,13 @@ export function RegisteredResult({
         <span className={shared.badge}>v{version.versionNumber}</span>
       </div>
       {artifactSummary && <p className={styles.resultMeta}>{artifactSummary}</p>}
+      <ResultActions
+        task={task}
+        registration={registration}
+        busyKey={busyKey}
+        onPlay={onPlay}
+        onDownload={onDownload}
+      />
       <details className={styles.resultMeta}>
         <summary>资产与版本信息</summary>
         <p className={styles.resultFile}>
@@ -99,13 +106,6 @@ export function RegisteredResult({
           </code>
         </p>
       </details>
-      <ResultActions
-        task={task}
-        registration={registration}
-        busyKey={busyKey}
-        onPlay={onPlay}
-        onDownload={onDownload}
-      />
     </li>
   )
 }
