@@ -1,0 +1,25 @@
+.confirm[open] {
+  display: block;
+  padding: 24px;
+  width: min(410px, 92vw);
+  white-space: normal;
+}
+.confirm h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.confirm p {
+  margin: 12px 0 22px;
+  line-height: 1.7;
+  color: var(--os-color-text-muted);
+}
+.confirm footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.confirm button.danger {
+  color: var(--os-color-danger);
+  background: var(--os-color-danger-bg);
+  border: 1px solid var(--os-color-danger-border);
+}

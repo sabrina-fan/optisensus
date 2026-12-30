@@ -24,6 +24,11 @@
       border: 1px solid #667;
     }
   </style>
+  <button id="clear">清空画布</button>
+  <dialog>
+    <form method="dialog">清空当前画布？<button>取消</button><button id="confirm">确认清空</button></form>
+  </dialog>
+  <button id="undo" disabled>撤销</button>
   <button id="save">保存画布</button
   ><output>打开中</output>
   <main>
@@ -62,6 +67,19 @@
       menu.querySelector('button').onclick = () => {
         menu.hidden = true
         doc.nodes.push(createNode('text', screenToWorld(doc.viewport, point)))
+        render()
+      }
+    }
+    const undo = document.querySelector('#undo')
+    document.querySelector('#clear').onclick = () => document.querySelector('dialog').showModal()
+    document.querySelector('#confirm').onclick = () => {
+      const previous = doc
+      doc = { ...doc, nodes: [], edges: [] }
+      render()
+      undo.disabled = false
+      undo.onclick = () => {
+        doc = previous
+        undo.disabled = true
         render()
       }
     }
