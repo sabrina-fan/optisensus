@@ -1,5 +1,5 @@
 import { StateView } from '@optisensus/ui'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { CanvasDirectors } from '../../ic-005/director-lab/CanvasDirectors.tsx'
 import { CanvasMaskPanel } from './CanvasMaskPanel.tsx'
 import { CanvasNodeGeneration } from './canvas-node-generation.tsx'
@@ -22,6 +22,28 @@ import { BoardDerivePanel } from './BoardDerive.tsx'
 import { CanvasFramePanel } from './CanvasFramePanel.tsx'
 import { EdgesSection, GroupsSection, MediaSection, NodesSection } from './CanvasArchiveSections.tsx'
 import styles from './CanvasArchive.module.css'
+
+const VoiceClonePanel = lazy(() => import('./VoiceClonePanel.tsx'))
+
+function VoiceCloneEntry(props: {
+  workspaceId: string
+  projects: readonly CanvasProjectOption[]
+  canvas: CanvasProject
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section className={styles.subPanel} aria-label="授权音色复刻">
+      <button type="button" aria-expanded={open} className={styles.button} onClick={() => setOpen(!open)}>
+        授权音色复刻
+      </button>
+      {open && (
+        <Suspense fallback={<p role="status">正在打开音色复刻…</p>}>
+          <VoiceClonePanel {...props} />
+        </Suspense>
+      )}
+    </section>
+  )
+}
 
 function CanvasDetailHeading({ canvas }: { canvas: CanvasProject }) {
   const document = canvas.document
@@ -238,6 +260,12 @@ function CanvasDetailPanel(props: {
       <CanvasDirectors key={JSON.stringify([props.workspaceId, canvas.id, canvas.version])} {...generation} />
       <CanvasMaskPanel key={'mask-' + canvas.id + '-' + canvas.version} {...generation} />
       <CanvasNodeGeneration key={JSON.stringify([canvas.id, canvas.version])} {...generation} />
+      {canWrite && (
+        <VoiceCloneEntry
+          key={JSON.stringify([props.workspaceId, canvas.id, canvas.version])}
+          {...generation}
+        />
+      )}
       <BoardDerivePanel key={canvas.id} nodes={nodes} />
       <CanvasFramePanel canvas={canvas} canWrite={canWrite} busy={busy} frame={frame} />
       <CanvasDepthPanel

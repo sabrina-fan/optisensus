@@ -1,0 +1,41 @@
+.flow {
+  display: grid;
+  gap: 12px;
+  max-inline-size: 66ch;
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.flow p {
+  margin: 0;
+}
+.flow label {
+  display: grid;
+  gap: 4px;
+}
+.flow label:has(input[type='checkbox']) {
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: start;
+  cursor: pointer;
+}
+.flow input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin: 2px 0;
+  accent-color: var(--os-color-accent);
+}
+.flow button {
+  justify-self: start;
+}
+.flow textarea {
+  resize: vertical;
+}
+.flow [role='status'] {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.flow [role='alert'] {
+  color: var(--os-color-danger, var(--os-color-text));
+}
