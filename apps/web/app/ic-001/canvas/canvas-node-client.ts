@@ -410,10 +410,10 @@ async function checkActor(run: NodeRun, actor: string) {
   if ((await visionActor(run)) !== actor) throw new Error('当前用户已变化，请刷新画布')
 }
 
-// 取回原单也经项目授权和素材解析。业务侧按原键核对最终输入摘要及预留。
+// 查询和写回走只查入口，仍须重新核对项目授权与素材版本。
 async function vision(run: NodeRun, body: Record<string, unknown>, id: string | null) {
   const path = imageCreationProjectBase(run.workspaceId, run.projectId) + '/models/vision'
-  const result = parseInvocationSubmitEnvelope(await request(path, body))
+  const result = parseInvocationSubmitEnvelope(await request(id ? path + '/recover' : path, body))
   if (!result) throw new Error('看图回执无效，请按原输入恢复')
   const { invocation } = result
   return receipt(invocation, run.profile, id, field(asRecord(invocation.output)?.text))

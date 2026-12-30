@@ -165,8 +165,41 @@ test('项目识图只传有权版本与摘要，保留图片顺序、原始文�
   })
   assert.doesNotMatch(actual.text, /av_vision_|asset_vision_|base64,|data:image/u)
   assert.equal((await post(owner, body)).status, 200)
+  assert.equal(submissions().length, start + 1, '同一张图原键回读不得再次送单')
   assert.equal((await post(owner, { ...body, references: [first, second] })).status, 409)
   assert.equal((await post(other, { ...body, idempotencyKey: 'borrowed', references: [second] })).status, 202)
+})
+
+test('IC-003 看图查询须有本地原单证据，查无、错版、错项目和撤权都不补投', async () => {
+  const start = submissions().length
+  const order = { ...body, references: [second], idempotencyKey: 'recover-vision-order' }
+  const read = (pid = owner, payload: unknown = order) =>
+    harness.request(projectModelsPath(sc, pid, '/vision/recover'), {
+      method: 'POST',
+      body: payload,
+      cookie: sc.group.account.cookie,
+    })
+  assert.equal((await read()).status, 404)
+  assert.equal(submissions().length, start)
+  const submitted = await post(owner, order)
+  assert.equal(submitted.status, 202, submitted.text)
+  const id = (submitted.body as { invocation: { invocationId: string } }).invocation.invocationId
+  const readback = await read()
+  assert.equal(readback.status, 200, readback.text)
+  assert.equal((readback.body as { invocation: { invocationId: string } }).invocation.invocationId, id)
+  assert.equal((await read(other)).status, 409)
+  assert.equal((await read(owner, { ...order, references: [first] })).status, 409)
+  harness.simulator.failNextLookup(404, 'MODEL_INVOCATION_NOT_FOUND')
+  assert.equal((await post(owner, order)).status, 404)
+  await harness.restart()
+  assert.equal((await read()).status, 200)
+  harness.simulator.setAuthorization(sc.group.namespace, 'vision', 'revoked', null)
+  try {
+    assert.equal((await read()).status, 403)
+  } finally {
+    harness.simulator.setAuthorization(sc.group.namespace, 'vision', 'active', null)
+  }
+  assert.equal(submissions().length, start + 1)
 })
 
 test('\u767b\u5f55\u3001\u9879\u76ee\u6743\u9650\u548c\u7eaf\u6587\u672c\u6821\u9a8c\u5148\u4e8e\u8bc6\u56fe\u6388\u6743\uff0c\u9519\u8bef\u8bf7\u6c42\u4e0d\u67e5\u8be2\u5e73\u53f0', async () => {

@@ -75,6 +75,13 @@ export class ModelGatewayController {
     )
   }
 
+  @Post(`${projectBase}/vision/recover`)
+  recoverVision(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return modelResult(reply, 'models.vision_recover_failed', () =>
+      this.models.visionProjectSample(projectRouteOf(request), request.body, true),
+    )
+  }
+
   @Post(`${projectBase}/ocr`)
   ocrProjectSample(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return modelResult(reply, 'models.ocr_failed', () =>

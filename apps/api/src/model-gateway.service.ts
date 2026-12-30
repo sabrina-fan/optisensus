@@ -50,7 +50,7 @@ import {
   type GenerationOutputExpectation,
 } from './mp-005-generation.js'
 import { preflightGeneration } from './mp-005-generation-preflight.js'
-import { parseVisionBody, resolveVisionInput } from './mp-005-vision.js'
+import { projectVision } from './model-gateway-vision.js'
 import { parseOcrOutput, resolveOcrInput } from './mp-005-ocr.js'
 import type { ModelInvocationView, ModelInvocationSubmitResult } from './mp-005-views.js'
 import type { AssetStore } from './asset-store.js'
@@ -198,12 +198,15 @@ export class ModelGatewayService {
     })
   }
 
-  async visionProjectSample(route: ModelGatewayProjectRoute, body: unknown): Promise<AccessResult> {
-    const { scope, call } = await authorizeProjectCall(this.workbench, route, 'models.invocations.vision')
-    const parsed = parseVisionBody(body)
-    const input = await resolveVisionInput(await this.assets.store(), registrationScopeOf(scope), parsed)
-    const result = await this.submitSample(call, parsed.model, input)
-    return submissionResponse(result)
+  async visionProjectSample(
+    route: ModelGatewayProjectRoute,
+    body: unknown,
+    recover = false,
+  ): Promise<AccessResult> {
+    const { call } = await authorizeProjectCall(this.workbench, route, 'models.invocations.vision')
+    return submissionResponse(
+      await projectVision(await this.assets.store(), this.budgeted, this.modelClient(), call, body, recover),
+    )
   }
 
   async ocrProjectSample(route: ModelGatewayProjectRoute, body: unknown): Promise<AccessResult> {

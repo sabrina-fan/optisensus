@@ -214,6 +214,8 @@ test('IC-003 节点实际 HTTP 丢回执同键查询，项目授权、写回和�
   await assert.rejects(saveNodeText(run, results), /授权/u)
   sim.setAuthorization(fx.ns, key, 'active', null)
   await saveNodeText(run, results)
+  checkInput(fx)
+  assert.equal(browser.posts.at(-1)?.path, post.path + '/recover')
   const read = await fx.harness.request(path + '/canvases/' + run.canvas.id, {
     cookie: fx.sc.group.account.cookie,
   })
