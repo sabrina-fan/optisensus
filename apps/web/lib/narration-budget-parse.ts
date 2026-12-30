@@ -315,6 +315,7 @@ function parseBudgetDetails(record: JsonRecord, credit_plan: CreditPlan | null):
     return undefined
   }
   return {
+    ...(record.meter_only === true && { meter_only: true }),
     credit_plan,
     unit: 'provider_fee_micros',
     pricing_status: pricingStatus,

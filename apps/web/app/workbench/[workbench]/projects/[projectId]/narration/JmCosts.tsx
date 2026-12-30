@@ -20,6 +20,7 @@ function pendingIssue(row: Row) {
   return null
 }
 function unknownIssue(budget: Budget, row: Row) {
+  if (budget.meter_only && row.can_reserve && !row.pause_reason) return null
   if (!budget.account || budget.account.available_amount <= 0) return '账户未配置或余额不足'
   const amount = budget.available_amount_cny?.amount
   if (!amount || amount.startsWith('-') || amount === '0.000000') return '任务余额不足'

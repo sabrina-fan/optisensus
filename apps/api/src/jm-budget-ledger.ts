@@ -1,3 +1,4 @@
+import { meterVideo } from './jm/video-meter.ts'
 import { videoAccountKey } from './jm/video-journal.ts'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
@@ -354,14 +355,7 @@ export async function saveUnheld(db: BusinessModels, task: JmTaskRecord, order: 
     if (prior.unheldAccountId !== order.unheldAccountId) invalid()
     await postVideo(db, task, order, prior, now)
   } else {
-    const account = await db.budgetAccount.findFirst({ where: videoAccountKey(task, order) })
-    if (!account) throw new JmError('JM_BUDGET_ACCOUNT_MISSING', '当前用户尚未配置平台预算账户')
-    order.unheldAccountId = String(account.id)
-    await casAccount(db, order.unheldAccountId, now, (a) => {
-      if (a.limitAmount - a.reservedAmount <= a.settledAmount - a.reversedAmount)
-        throw new JmError('JM_BUDGET_EXCEEDED', '平台余额已耗尽')
-      return { data: {}, result: null }
-    })
+    order.unheldAccountId = await journalAccountId(db, task, order, now)
   }
   const revision = (prior?.journalRevision ?? 0) + 1
   order.journalRevision = revision
@@ -399,4 +393,29 @@ function ledgerQuery(scope: JmLedgerScope, ledgerTaskKeys: readonly string[]) {
     },
     orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
   }
+}
+
+async function journalAccountId(db: BusinessModels, task: JmTaskRecord, order: Order, now: Date) {
+  const where = videoAccountKey(task, order)
+  const metered = meterVideo(task)
+  let account = await db.budgetAccount.findFirst({ where })
+  if (!account && metered) {
+    // 账本需要归属。仅建零额度账户，并发开户或管理员已有设置均不覆盖。
+    const insert = {
+      data: [{ ...where, id: 'bacct_' + randomUUID(), limitAmount: 0n, createdAt: now, updatedAt: now }],
+      skipDuplicates: true,
+    }
+    await db.budgetAccount.createMany(insert)
+    account = await db.budgetAccount.findFirst({ where })
+    if (!account) throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '请先核实历史账户币种')
+  }
+  if (!account) throw new JmError('JM_BUDGET_ACCOUNT_MISSING', '当前用户尚未配置平台预算账户')
+  const id = String(account.id)
+  if (!metered)
+    await casAccount(db, id, now, (a) => {
+      if (a.limitAmount - a.reservedAmount <= a.settledAmount - a.reversedAmount)
+        throw new JmError('JM_BUDGET_EXCEEDED', '平台余额已耗尽')
+      return { data: {}, result: null }
+    })
+  return id
 }

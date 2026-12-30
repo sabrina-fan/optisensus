@@ -49,6 +49,7 @@ type JmBudgetLedgerEntryView = {
 }
 
 export type JmBudgetDetailView = JmBudgetEstimateResult & {
+  meter_only?: boolean
   credit_plan: ReturnType<typeof creditPlan>
   requests: JmBudgetRequestView[]
   ledger_entries: JmBudgetLedgerEntryView[]

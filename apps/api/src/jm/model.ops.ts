@@ -1,3 +1,4 @@
+import { meterVideo, chargeOnlyRow } from './video-meter.ts'
 import { budgetTotals } from '../usage-totals.js'
 import { assertJmVideo, assertVideoRows, supportsJmVideo } from './model-video.ts'
 import { snakeMoney } from './money-views.js'
@@ -240,6 +241,17 @@ async function assertBudgetReadyForGeneration(
   const row = budget.rows.find((entry) => entry.index === segmentIndex)
   if (segmentIndex !== undefined && !row) throw new JmError('JM_SEGMENTS_INVALID', '分段不存在')
   const reason = row ? row.pause_reason : budget.pause_reason
+  if (
+    meterVideo(task) &&
+    [
+      'BUDGET_ACCOUNT_MISSING',
+      'PRICING_RULE_MISSING',
+      'TASK_BUDGET_EXCEEDED',
+      'ACCOUNT_BUDGET_EXCEEDED',
+    ].includes(reason ?? '')
+  )
+    return
+  if (row && reason === 'REVIEW_REQUIRED' && chargeOnlyRow(task, row)) return
   if (needsVideoQuote(task, reason, segmentIndex)) return
   if (!reason) return
   const mapping: Record<JmPauseReason, JmError['code']> = {

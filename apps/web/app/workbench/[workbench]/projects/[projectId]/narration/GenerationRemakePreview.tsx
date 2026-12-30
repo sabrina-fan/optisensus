@@ -13,6 +13,7 @@ import {
   remakeStaleSegmentLine,
   remakeStaleSegmentsAttr,
 } from '../../../../../../lib/jm-generation-format.ts'
+import { useMeterOnly } from './GenerationPricing.tsx'
 import styles from './narration.module.css'
 
 type GenerationRemakePreviewProps = {
@@ -41,6 +42,7 @@ function RemakeHeader({ preview }: { preview: JmRemakePreview }) {
 function RemakePricing({ preview }: { preview: JmRemakePreview }) {
   const index = preview.segmentIndex
   const cost = preview.cost
+  const meterOnly = useMeterOnly()
   return (
     <>
       <p
@@ -54,7 +56,7 @@ function RemakePricing({ preview }: { preview: JmRemakePreview }) {
         {remakeCostText(cost)}
       </p>
       <p className={styles.metaText} data-testid={`narration-remake-budget-${index}`}>
-        {remakeBudgetText(cost)}
+        {meterOnly ? '仅计量，不限预算。实扣按原单核对。' : remakeBudgetText(cost)}
       </p>
       <p className={styles.metaText} data-testid={`narration-remake-plan-${index}`}>
         {remakePlanText(preview.plan, preview.model)}

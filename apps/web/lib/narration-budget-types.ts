@@ -85,6 +85,7 @@ export type CreditPlan = {
 }
 
 export type JmTaskBudget = Partial<ReturnType<typeof budgetMoney>> & {
+  meter_only?: boolean
   credit_plan?: CreditPlan | null
   unit: 'provider_fee_micros'
   pricing_status: 'configured' | 'partial' | 'unverified'

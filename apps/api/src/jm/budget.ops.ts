@@ -1,3 +1,4 @@
+import { meterVideo, awaitingCharge } from './video-meter.ts'
 import { legacyMicros } from '../budget-cny.ts'
 import {
   videoBudget,
@@ -92,10 +93,14 @@ function assertReserveAllowed(task: JmTaskRecord, input: ReserveBudgetBodyInput)
   if (input.expectedVersion !== undefined && task.version !== input.expectedVersion) {
     throw new JmError('JM_TASK_CONFLICT', '任务已变化，请刷新后重试')
   }
+  const replacement = task.generationState?.records.some(
+    (r) => r.budgetRequestKey === input.idempotencyKey && r.mode === 'replace',
+  )
   const active = task.budgetRequests.find(
     (req) =>
       req.segmentIndex === input.segmentIndex &&
-      (req.status === 'reserved' || req.status === 'review_required'),
+      (req.status === 'reserved' ||
+        (req.status === 'review_required' && !(replacement && awaitingCharge(task, req)))),
   )
   if (active) {
     throw new JmError('JM_SEGMENT_BUDGET_ACTIVE', `第${input.segmentIndex}段已有未决预留，请勿重复占额`)
@@ -128,16 +133,27 @@ async function prepareFreshReserve(
   const signature = quote ? quoteDigest(base, quote) : base
   assertReserveQuote(input, signature, quote ?? preview, local, durationSec)
   const { pricing, estimatedAmount, rule } = resolveCharge(local, quote, durationSec)
-  if (quote && taskBudgetUsed(task) >= task.budget)
+  const metered = !!quote && meterVideo(task)
+  if (!metered && quote && taskBudgetUsed(task) >= task.budget)
     throw new JmError('JM_TASK_BUDGET_EXCEEDED', '任务额度已耗尽')
   const shortfall = reservationShortfall(task.budget, taskBudgetUsed(task), estimatedAmount)
-  if (shortfall > 0) {
+  if (!metered && shortfall > 0) {
     throw new JmError(
       'JM_TASK_BUDGET_EXCEEDED',
       `任务预算不足（差额 ${displayFee(task, shortfall)}），已暂停下一次付费提交`,
     )
   }
-  return { model, modelId: model.modelId, durationSec, profile, rule, signature, estimatedAmount, pricing }
+  return {
+    metered,
+    model,
+    modelId: model.modelId,
+    durationSec,
+    profile,
+    rule,
+    signature,
+    estimatedAmount,
+    pricing,
+  }
 }
 
 type ReserveLedgerInput = {
@@ -205,16 +221,17 @@ export async function reserveSegmentBudget(
     const pricing = prepared.pricing
     const now = deps.now()
     const unknown = 'priceSource' in pricing && pricing.priceSource === 'unknown'
-    const reserved = unknown
-      ? null
-      : await reserveInLedger({
-          tx,
-          context,
-          jmTaskId: task.id,
-          ledgerTaskKey,
-          prepared,
-          now,
-        })
+    const reserved =
+      unknown || prepared.metered
+        ? null
+        : await reserveInLedger({
+            tx,
+            context,
+            jmTaskId: task.id,
+            ledgerTaskKey,
+            prepared,
+            now,
+          })
     const request = buildRequestMetadata({
       task,
       body: input,
@@ -229,7 +246,7 @@ export async function reserveSegmentBudget(
       reservation: reserved?.reservation ?? null,
       nowIso: now.toISOString(),
     })
-    if (!reserved) return recordUnpriced(tx, task, { ...request, ...pricing }, now)
+    if (!reserved) return recordUnheld(tx, task, { ...request, ...pricing }, prepared.estimatedAmount, now)
     await tx.updateReservationMetadata(
       ledgerTaskKey,
       { ...request, ...pricing, roundNumber: task.roundNumber },
@@ -285,10 +302,11 @@ function resolveCharge(
     },
   }
 }
-async function recordUnpriced(
+async function recordUnheld(
   tx: JmBudgetLedgerTx,
   task: JmTaskRecord,
   request: ReturnType<typeof buildRequestMetadata>,
+  estimatedAmount: number,
   now: Date,
 ) {
   const saved = await tx.saveUnheld(
@@ -299,7 +317,7 @@ async function recordUnpriced(
       roundNumber: task.roundNumber,
       feeCurrency: 'CNY',
       status: 'review_required',
-      estimatedAmount: 0,
+      estimatedAmount,
       reservedAmount: 0,
       settledAmount: 0,
       reversedAmount: 0,

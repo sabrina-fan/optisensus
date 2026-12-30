@@ -1,3 +1,4 @@
+import { awaitingCharge } from './video-meter.ts'
 import { money, quoteAmount } from './money.ts'
 import { createHash } from 'node:crypto'
 import type {
@@ -174,12 +175,11 @@ function importedSegment(segment: JmSegment): boolean {
   return file !== undefined && file !== null && file !== false && file !== '' && file !== 0
 }
 
-function latestSegmentRequest(
-  requests: readonly JmBudgetRequestRecord[],
-  segmentIndex: number,
-): JmBudgetRequestRecord | null {
-  const matched = requests.filter((req) => req.segmentIndex === segmentIndex)
-  const active = matched.find((req) => req.status === 'reserved' || req.status === 'review_required')
+function latestSegmentRequest(task: JmTaskRecord, segmentIndex: number): JmBudgetRequestRecord | null {
+  const matched = task.budgetRequests.filter((req) => req.segmentIndex === segmentIndex)
+  const active = matched.find(
+    (req) => req.status === 'reserved' || (req.status === 'review_required' && !awaitingCharge(task, req)),
+  )
   return active ?? matched.at(-1) ?? null
 }
 
@@ -310,7 +310,7 @@ function buildRowView(
   const duration = durationOf(segment)
   const profile = segmentGenerationProfile(task.kind, index, task.modelParameters)
   const rule = resolvePricingRuleForProfile(rules, limits.modelId, profile.resolution)
-  const latest = latestSegmentRequest(task.budgetRequests, index)
+  const latest = latestSegmentRequest(task, index)
   const totals = rowTotals(task.budgetRequests, index)
   const info = rowStateAndBasis(latest, importedSegment(segment), rule, profile, duration)
   const estimatedAmount = rule ? quoteAmount(rule.ratePerSecond, duration) : null
