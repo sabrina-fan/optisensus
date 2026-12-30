@@ -1,4 +1,5 @@
 export type ProjectHistoryErrorCode =
+  | 'HISTORY_TASK_CONFLICT'
   | 'HISTORY_INVALID_INPUT'
   | 'HISTORY_WORKBENCH_FORBIDDEN'
   | 'HISTORY_NOT_FOUND'
@@ -30,6 +31,7 @@ export class ProjectHistoryError extends Error {
 }
 
 export const PROJECT_HISTORY_FAILURES: Readonly<Record<ProjectHistoryErrorCode, ProjectHistoryFailure>> = {
+  HISTORY_TASK_CONFLICT: { status: 409, message: '任务状态冲突' },
   HISTORY_INVALID_INPUT: { status: 400, message: '请求参数不合法' },
   HISTORY_WORKBENCH_FORBIDDEN: { status: 403, message: '版本历史与回收仅属于 CY 工作台' },
   HISTORY_NOT_FOUND: { status: 404, message: '历史版本不存在或无权访问' },

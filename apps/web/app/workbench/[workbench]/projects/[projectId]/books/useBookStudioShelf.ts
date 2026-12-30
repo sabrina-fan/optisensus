@@ -71,7 +71,13 @@ function useInitialShelf(base: string, state: ShelfState) {
         setBooks(next)
       },
       applyBook,
-      list: () => listStudioBooks(base),
+      list: async () => {
+        const books = await listStudioBooks(base)
+        const preferred = new URLSearchParams(window.location.search).get('bookId')
+        return preferred
+          ? books.toSorted((a, b) => Number(b.id === preferred) - Number(a.id === preferred))
+          : books
+      },
       open: (bookId) => openStudioBook(base, bookId),
     })
       .catch((caught: unknown) => {

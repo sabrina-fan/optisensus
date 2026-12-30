@@ -1,5 +1,6 @@
 'use client'
 
+import { CloseTask } from '../history/RecentTasks.tsx'
 import { CyTaskRemoval } from '../CyTaskRemoval.tsx'
 import type {
   CreationCatalog,
@@ -94,7 +95,12 @@ function PendingConfirmation({
   const modelName = run.model?.displayName ?? '未知模型'
   const confirmedAt = confirmation.confirmedAt ?? '未确认'
   return (
-    <div className={styles.block} data-testid="creation-pending-confirmation" data-run-id={run.id}>
+    <div
+      className={styles.block}
+      data-testid="creation-pending-confirmation"
+      id={run.id}
+      data-run-id={run.id}
+    >
       <strong>待确认：{modelName} · 确认后才调用模型并渲染</strong>
       {run.model ? <ModelSummary model={run.model} testId="creation-pending-model" /> : null}
       <BillingCard billing={run.billing} testId="creation-pending-billing" />
@@ -133,7 +139,12 @@ function FreeEvidence({ run }: { run: CreationRun }) {
   const lines = sandboxEvidenceLines(freeMetaOf(run))
   if (lines.length === 0) return null
   return (
-    <div className={statusStyles.evidence} data-testid="creation-run-evidence" data-run-id={run.id}>
+    <div
+      className={statusStyles.evidence}
+      data-testid="creation-run-evidence"
+      id={run.id}
+      data-run-id={run.id}
+    >
       {lines.map((line, index) => (
         <span key={index}>{line}</span>
       ))}
@@ -176,16 +187,7 @@ function RunSummaryHint({ run }: { run: CreationRun }) {
   )
 }
 
-function RunCard({
-  onRemove,
-  run,
-  catalog,
-  checked,
-  busy,
-  canWrite,
-  onCheck,
-  onConfirm,
-}: {
+type RunCardProps = {
   onRemove: () => Promise<void>
   run: CreationRun
   catalog: CreationCatalog
@@ -194,11 +196,13 @@ function RunCard({
   canWrite: boolean
   onCheck: (checked: boolean) => void
   onConfirm: () => void
-}) {
+}
+function RunCard({ onRemove, run, catalog, checked, busy, canWrite, onCheck, onConfirm }: RunCardProps) {
   return (
     <article
       className={`${styles.record} ${styles.runCard}`}
       data-testid="creation-run"
+      id={run.id}
       data-run-id={run.id}
       data-mode={run.mode}
       data-status={run.status}
@@ -224,6 +228,12 @@ function RunCard({
         onConfirm={onConfirm}
       />
       <FreeEvidence run={run} />
+      {canWrite && (
+        <CloseTask
+          disabled={busy}
+          task={{ id: run.id, kind: 'book', updatedAt: run.updatedAt, version: run.version }}
+        />
+      )}
       {canWrite && (
         <CyTaskRemoval
           key={run.version}

@@ -1,3 +1,4 @@
+import { HistoryTasksService } from './project-history-tasks.service.js'
 import { Controller, Get, Inject, Post, Req, Res } from '@nestjs/common'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { executeHttpResult, requestHeader, routeParam } from './http-result.js'
@@ -24,7 +25,26 @@ function queryOf(request: FastifyRequest): Record<string, unknown> {
 
 @Controller()
 export class ProjectHistoryController {
-  constructor(@Inject(ProjectHistoryHttpService) private readonly history: ProjectHistoryHttpService) {}
+  @Get(`${base}/tasks`)
+  recent(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    return executeHttpResult(reply, 'project_history.request_failed', () => this.tasks.list(routeOf(request)))
+  }
+  @Post(`${base}/tasks/:kind/:id/:action`)
+  changeTask(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    return executeHttpResult(reply, 'project_history.request_failed', () =>
+      this.tasks.change(
+        routeOf(request),
+        routeParam(request, 'kind'),
+        routeParam(request, 'id'),
+        routeParam(request, 'action'),
+        request.body,
+      ),
+    )
+  }
+  constructor(
+    @Inject(HistoryTasksService) private readonly tasks: HistoryTasksService,
+    @Inject(ProjectHistoryHttpService) private readonly history: ProjectHistoryHttpService,
+  ) {}
 
   @Get(base)
   list(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {

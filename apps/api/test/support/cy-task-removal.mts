@@ -1,3 +1,4 @@
+import { removal, reopenBook } from './cy-task-reopen.mts'
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { createEditFixture, createLayoutFlow, editRequest, editsOf } from './edit-approval-http-flow.mts'
@@ -40,25 +41,6 @@ import {
   type CreationRunView,
 } from './book-studio-creation-http-support.mts'
 
-type Result = { status: number; text: string }
-async function removal(version: number, post: (body: unknown) => Promise<Result>) {
-  const body = { confirmed: true, version }
-  for (const [input, status] of [
-    [{ version }, 400],
-    [{ ...body, confirmed: false }, 400],
-    [{ ...body, extra: true }, 400],
-    [{ ...body, version: version + 1 }, 409],
-  ] as const) {
-    const r = await post(input)
-    assert.equal(r.status, status, r.text)
-  }
-  const results = await Promise.all([post(body), post(body)])
-  assert.deepEqual(
-    results.map((x) => x.status).sort((a, b) => a - b),
-    [200, 404],
-  )
-  assert.equal((await post(body)).status, 404)
-}
 test('CY-008 仅移除指定审批任务，拒绝错误确认和并发重放', async (t) => {
   const h = createProjectHistoryHttpHarness({ batch: 'cyremove', label: '移除审批' })
   await h.before()
@@ -133,6 +115,7 @@ test('CY-008 同书同稿出片后只移除一次，保留其他运行', async (
   const first = await make(),
     second = await make()
   assert.equal(first.status, 'completed')
+  await reopenBook(ctx, group, first)
   const list = async () => (await fetchCreationCatalog(ctx, group, book.id)).runs
   const before = await list()
   assert.ok(before.some((x) => x.id === second.id))
@@ -189,6 +172,12 @@ async function renderUnderContention(t: TestContext) {
     const active = post(op, body)
     try {
       await Promise.race([gate.started, active.then((r) => assert.fail('未进入渲染 ' + r.status))])
+      const close = await h.request(target, '/tasks/edit/' + edit.editId + '/close', {
+        method: 'POST',
+        body: { confirmed: true, version, updatedAt: edit.updatedAt },
+      })
+      assert.equal(close.status, 409, close.text)
+      assert.match(close.text, /正在处理/u)
       const denied = await remove(version)
       assert.equal(denied.status, 409, denied.text)
       assert.equal((denied.body as { code: string }).code, 'EDIT_APPROVAL_BUSY')

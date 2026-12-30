@@ -1,3 +1,4 @@
+import { TaskProject } from '../history/RecentTasks.tsx'
 import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { CyProjectHeader } from '../../../../cy-start/CyProjectHeader.tsx'
 import { AppShell, StateView } from '@optisensus/ui'
@@ -63,11 +64,13 @@ function BookStudioPageView({ detail, project, navigation, activeKey }: ProjectP
         data-can-write={String(project.canWrite)}
       >
         <CyProjectHeader detail={detail} project={project} current="books" />
-        <BookStudioWorkspace
-          workspaceId={detail.workspace.id}
-          projectId={project.id}
-          canWrite={project.canWrite}
-        />
+        <TaskProject workspaceId={detail.workspace.id} projectId={project.id}>
+          <BookStudioWorkspace
+            workspaceId={detail.workspace.id}
+            projectId={project.id}
+            canWrite={project.canWrite}
+          />
+        </TaskProject>
       </section>
     </WorkbenchShell>
   )

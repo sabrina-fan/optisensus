@@ -1,5 +1,6 @@
 'use client'
 
+import { CloseTask } from '../history/RecentTasks.tsx'
 import { CyTaskRemoval } from '../CyTaskRemoval.tsx'
 import { editModeLabel, editStageLabel, shortEditDigest } from '../../../../../../lib/edit-approval-model.ts'
 import type { EditApprovalSummary } from '../../../../../../lib/edit-approval-types.ts'
@@ -47,6 +48,12 @@ function FlowItem({
           样片 {shortEditDigest(flow.sampleOutputSha256)} · 成片 {shortEditDigest(flow.finalOutputSha256)}
         </span>
       </button>
+      {onRemove && (
+        <CloseTask
+          disabled={disabled}
+          task={{ id: flow.editId, kind: 'edit', updatedAt: flow.updatedAt, version: flow.version }}
+        />
+      )}
       {onRemove && (
         <CyTaskRemoval
           key={flow.version}

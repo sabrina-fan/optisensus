@@ -1,3 +1,4 @@
+import { TaskProject } from '../history/RecentTasks.tsx'
 import { ProjectUnavailable } from '../ProjectUnavailable.tsx'
 import { ReviewHeader } from '../reference-proposals/ReviewHeader.tsx'
 import entry from '../../../../cy-start/entry.module.css'
@@ -65,12 +66,14 @@ function EditPageView({ detail, project, navigation, activeKey }: ProjectPageCon
         data-can-write={String(project.canWrite)}
       >
         <ReviewHeader detail={detail} project={project} current="edit-approvals" />
-        <EditApprovalWorkspace
-          key={`${detail.workspace.id}:${project.id}`}
-          workspaceId={detail.workspace.id}
-          projectId={project.id}
-          canWrite={project.canWrite}
-        />
+        <TaskProject workspaceId={detail.workspace.id} projectId={project.id}>
+          <EditApprovalWorkspace
+            key={`${detail.workspace.id}:${project.id}`}
+            workspaceId={detail.workspace.id}
+            projectId={project.id}
+            canWrite={project.canWrite}
+          />
+        </TaskProject>
       </section>
     </WorkbenchShell>
   )

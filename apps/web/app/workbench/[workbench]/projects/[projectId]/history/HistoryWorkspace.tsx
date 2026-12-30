@@ -6,6 +6,7 @@ import { projectHistoryBasePath } from '../../../../../../lib/project-history-cl
 import type { ProjectHistoryList } from '../../../../../../lib/project-history-types.ts'
 import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
+import { RecentTasks } from './RecentTasks.tsx'
 import { HistoryDeleteDialog } from './HistoryDeleteDialog.tsx'
 import { HistoryDetailPanel } from './HistoryDetailPanel.tsx'
 import { HistoryEntryCard, type HistoryEntryHandlers } from './HistoryEntryCard.tsx'
@@ -301,6 +302,7 @@ export function HistoryWorkspace(project: HistoryProject) {
           aria-busy={state.loadingList}
           aria-labelledby={state.query.deleted ? 'history-filter-deleted' : 'history-filter-active'}
         >
+          <RecentTasks key={workspaceId + projectId} {...project} />
           <HistoryListPanel state={state} now={now} canWrite={canWrite} handlers={handlers} />
         </div>
       </WorkspaceLayout>

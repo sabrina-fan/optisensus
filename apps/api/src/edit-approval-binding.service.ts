@@ -1,3 +1,5 @@
+import { taskConflict } from './project-history-tasks.js'
+import type { EditApprovalFlowRecord } from './edit-approval/types.js'
 import { EditorDatabaseService } from './editor-database.service.js'
 import { AnimationContextService } from './animation-context.service.js'
 import { AnimationPlatformService } from './animation-platform.service.js'
@@ -95,6 +97,42 @@ export class EditApprovalBindingService {
     @Inject(ReferenceDatabaseService) private readonly references: ReferenceDatabaseService,
   ) {}
 
+  private async validateAssets(
+    scope: EditApprovalHttpScope,
+    flow: EditApprovalFlowRecord,
+    binding: EditBinding,
+  ) {
+    const { record } = await this.snapshotOf(scope, flow.animationSnapshotId)
+    const assets = await this.context.assetStore()
+    for (const source of [record.snapshot.input.asset, binding.referenceSource]) {
+      if (!source) continue
+      const asset = await assets.assetById(source.assetId, scope.workspaceId, scope.ownerNamespace)
+      const ref = await assets.referenceFor(
+        scope.projectId,
+        source.assetId,
+        scope.workspaceId,
+        scope.ownerNamespace,
+      )
+      if (asset?.status !== 'active' || ref?.state !== 'active' || ref.platformVersionId !== source.versionId)
+        taskConflict('原素材已失效或版本已变化。')
+    }
+  }
+  async validateReopen(scope: EditApprovalHttpScope, flow: EditApprovalFlowRecord) {
+    try {
+      const { binding } = await this.resolve(scope, flow)
+      if (
+        binding.animationSnapshotDigest !== flow.animationSnapshotDigest ||
+        binding.proposalRevision !== flow.proposalRevision ||
+        binding.proposalBindingKey !== flow.proposalBindingKey
+      )
+        taskConflict('动画或提案版本已变化。')
+      await this.validateAssets(scope, flow, binding)
+      await this.authorizeOriginal(scope, flow)
+    } catch (error) {
+      if (error instanceof EditApprovalError) taskConflict(error.message)
+      throw error
+    }
+  }
   async originalAccess(scope: EditApprovalHttpScope) {
     return { scope, editor: this.editor, assets: await this.context.assetStore(), platform: this.platform }
   }

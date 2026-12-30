@@ -1,3 +1,15 @@
+import { adminSqlSelect, adminSqlTransaction } from '@optisensus/database'
+import {
+  taskScope,
+  visibility,
+  taskConflict,
+  missingTask,
+  recentScope,
+  taskParams,
+  type RecentTask,
+  type TaskChange,
+} from './project-history-tasks.js'
+import type { ProjectHistoryHttpScope } from './project-history-context.service.js'
 import { withEditActivity } from './edit-approval-removal.js'
 import { randomUUID } from 'node:crypto'
 import { EditApprovalError } from './edit-approval/errors.js'
@@ -70,7 +82,7 @@ type EditApprovalCheckpointUpdate = {
   updatedAt: string
 }
 
-export type EditApprovalStore = {
+export type EditApprovalStore = ReturnType<typeof editTasks> & {
   activity<T>(id: string, operation: () => Promise<T>): Promise<T>
   remove(scope: EditApprovalScope, id: string, version: number, userId: string): Promise<void>
   createFlow(input: EditApprovalCreateInput): Promise<{
@@ -275,6 +287,7 @@ export async function connectEditApprovalStore(projectUrl: string): Promise<Edit
     remove: (scope, id, version, userId) => removeEdit(client, checkedScope(scope), id, version, userId),
     createFlow: (input) => createFlow(client, input),
     ...visibleFlowQueries(client),
+    ...editTasks(client, projectUrl),
     saveFlow: (input) => client.$transaction((tx) => saveFlowInTransaction(tx, input)),
     async findActiveCheckpoint(scope, flowId) {
       const row = await client.projectEditApprovalCheckpoint.findFirst({
@@ -361,6 +374,42 @@ function visibleFlowQueries(
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       })
       return rows.map(editApprovalEventRecord)
+    },
+  }
+}
+
+function editTasks(client: ConnectedBusinessClient, url: string) {
+  return {
+    recentEdits(s: ProjectHistoryHttpScope) {
+      return adminSqlSelect<RecentTask>(
+        url,
+        `SELECT id,'edit' AS kind,stage,NULL::text AS "bookId",version,updated_at AT TIME ZONE 'UTC' AS "updatedAt",task_closed AS closed
+ FROM business.project_edit_approval_flows WHERE workspace_id=$1 AND owner_namespace=$2 AND workbench='cy' AND created_by_user_id=$3 AND project_id=$4
+ AND (task_closed OR (removed_at IS NULL AND stage='final')) ORDER BY updated_at DESC,id DESC LIMIT 20`,
+        recentScope(s),
+      )
+    },
+    changeEdit(change: TaskChange, validate: (record: EditApprovalFlowRecord) => Promise<void>) {
+      const { id, scope, action } = change
+      return adminSqlTransaction(url, async (query) => {
+        const [lock] = (
+          await query('SELECT pg_try_advisory_xact_lock(hashtextextended($1,805)) AS idle', [id])
+        ).rows
+        if (!lock?.idle) taskConflict('任务正在处理，请稍后再试。')
+        const where = { ...taskScope(scope), projectId: scope.projectId, id }
+        const row = await client.projectEditApprovalFlow.findFirst({ where })
+        if (!row) missingTask()
+        const next = visibility(change, row)
+        if (action === 'reopen') await validate(editApprovalFlowRecord(row))
+        const saved = await query(
+          `UPDATE business.project_edit_approval_flows SET
+ task_closed=$4,removed_at=$5,removed_by_user_id=$6,updated_at=$7
+ WHERE id=$1 AND version=$2 AND updated_at=$3 AND task_closed=$8 AND (removed_at IS NOT NULL)=$8`,
+          taskParams(change, next),
+        )
+        if (!saved.rowCount) taskConflict()
+        return next.updatedAt
+      })
     },
   }
 }

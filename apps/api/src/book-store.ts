@@ -1,3 +1,16 @@
+import { adminSqlSelect, adminSqlTransaction } from '@optisensus/database'
+import {
+  taskScope,
+  visibility,
+  taskConflict,
+  missingTask,
+  recentScope,
+  taskParams,
+  type RecentTask,
+  type TaskChange,
+} from './project-history-tasks.js'
+import type { ProjectHistoryHttpScope } from './project-history-context.service.js'
+import { checkRevision, idle, draftRevision } from './book-store-tasks.js'
 import { randomUUID } from 'node:crypto'
 import {
   connectGeneratedClient,
@@ -45,7 +58,7 @@ export type StudioRow = {
   state: StudioState
 }
 
-export type BookStore = {
+export type BookStore = ReturnType<typeof bookTasks> & {
   list(scope: BookScope): Promise<BookRecord[]>
   detail(scope: BookScope, bookId: string): Promise<BookDetailRecord | null>
   create(input: CreateBookInput): Promise<BookRecord>
@@ -316,6 +329,7 @@ export async function connectBookStore(booksUrl: string): Promise<BookStore> {
   const creationBatches = await connectCreationBatchStore(client)
   return {
     ...creationRuns,
+    ...bookTasks(client, booksUrl),
     ...creationBatches,
     list: (scope) => listBooks(client, scope),
     detail: (scope, bookId) => bookDetail(client, scope, bookId),
@@ -328,6 +342,54 @@ export async function connectBookStore(booksUrl: string): Promise<BookStore> {
       saveStudioState(client, scope, bookId, expectedVersion, state),
     disconnect: async () => {
       await client.$disconnect().catch(() => undefined)
+    },
+  }
+}
+
+function bookTasks(client: ConnectedBusinessClient, url: string) {
+  return {
+    recentBooks(s: ProjectHistoryHttpScope) {
+      return adminSqlSelect<RecentTask>(
+        url,
+        `SELECT id,'book' AS kind,status AS stage,book_id AS "bookId",version,updated_at AT TIME ZONE 'UTC' AS "updatedAt",task_closed AS closed
+ FROM business.book_creation_runs WHERE workspace_id=$1 AND owner_namespace=$2 AND workbench='cy' AND created_by_user_id=$3
+ AND coalesce(task_project_id,request->>'footageProjectId',plan->'request'->>'footageProjectId')=$4
+ AND (task_closed OR (removed_at IS NULL AND status='completed')) ORDER BY updated_at DESC,id DESC LIMIT 20`,
+        recentScope(s),
+      )
+    },
+    changeBook(change: TaskChange) {
+      const { scope, id, action } = change
+      return adminSqlTransaction(url, async (query) => {
+        const row = await client.bookCreationRun.findFirst({ where: { ...taskScope(scope), id } })
+        if (!row) missingTask()
+        const [binding] = (
+          await query(
+            `SELECT coalesce(task_project_id,request->>'footageProjectId',plan->'request'->>'footageProjectId') AS project,closed_draft_revision AS revision FROM business.book_creation_runs WHERE id=$1`,
+            [id],
+          )
+        ).rows
+        if (!binding || (binding.project && binding.project !== scope.projectId)) missingTask()
+        const next = visibility(change, row)
+        const bookId = String(row.bookId)
+        await idle(query, client, scope, bookId, row)
+        const [studio] = (
+          await query<{ state: StudioState }>(
+            `SELECT state FROM business.book_studio_states WHERE book_id=$1 AND workspace_id=$2 AND owner_namespace=$3 AND workbench='cy' FOR SHARE`,
+            [bookId, scope.workspaceId, scope.ownerNamespace],
+          )
+        ).rows
+        const revision = action === 'delete' ? null : draftRevision(studio?.state, scope, String(row.draftId))
+        checkRevision(action, revision, binding.revision)
+        const saved = await query(
+          `UPDATE business.book_creation_runs SET
+ task_project_id=$9,closed_draft_revision=$10,task_closed=$4,removed_at=$5,removed_by_user_id=$6,updated_at=$7
+ WHERE id=$1 AND version=$2 AND updated_at=$3 AND task_closed=$8 AND (removed_at IS NOT NULL)=$8`,
+          [...taskParams(change, next), scope.projectId, next.closed ? revision : null],
+        )
+        if (!saved.rowCount) taskConflict()
+        return next.updatedAt
+      })
     },
   }
 }
