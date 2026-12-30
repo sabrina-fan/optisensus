@@ -8,6 +8,8 @@
 
 **原任务归属**　CY-HISTORY-REOPEN
 
+**增量覆盖**　CY-008
+
 **执行范围**　业务仓 · [验收与只读提示词](../guide.md#验收约定)
 
 **来源与范围决定**　反向审计确认原版具备关闭、最近任务列表和重开行为，现有 CY-008 只覆盖空闲制作的不可撤销移除及成片回收，不包含关闭后重开。原版依据为 `references/CY-Studio/app/web/app.js:517、677` 和 `server.py:704、1093`；当前 `project-history.controller.ts:29` 主要提供成片历史，`edit-approval.controller.ts:48` 与 `book-http.controller.ts:212` 只有局部移除，缺少统一的关闭后续作状态。

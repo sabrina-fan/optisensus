@@ -8,6 +8,8 @@
 
 **原任务归属**　CY-LAYER-REPLACE
 
+**增量覆盖**　CY-001、CY-003
+
 **执行范围**　业务仓 · [验收与只读提示词](../guide.md#验收约定)
 
 **来源与范围决定**　反向审计确认这是 CY-001/CY-003 的分层编辑遗漏，不重复实现工程修订、字幕、音效、暂停剪辑或 Remotion 运行时的既有能力。原版依据为 `references/CY-Studio/app/web/project-editor.js:92、127–164、476、499`；实测对照见 t1cy 的 `reverse-audit/checks/cy-node-replacement.log`。原版默认主视频 12–36 帧替换保留原音轨，但 `scene-art/main` 和 `video-main/copy-1` 在当前领域入口分别被以“元素不属于当前工程”和“仅支持默认替换实例”拒绝。

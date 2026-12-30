@@ -192,6 +192,7 @@ def coverage(
     pending: dict[str, str],
     rejected: dict[str, str],
     ancestors: dict[str, set[str]],
+    tickets: dict[str, Ticket],
 ) -> str:
     lines = [
         HEADER,
@@ -202,7 +203,20 @@ def coverage(
         "| 编号 | 功能 | 实现或决定 | 汇总验收 |",
         "|---|---|---|---|",
     ]
-    for code, name in features().items():
+    names = features()
+    additions: dict[str, list[str]] = {}
+    for key, ticket in sorted(tickets.items()):
+        codes = parts(field(ticket.text, "**增量覆盖**", "无"))
+        if field(ticket.text, "**产品追溯**", "无") != "无":
+            require(bool(codes), f"产品追溯票缺增量覆盖 {key}")
+        require(len(codes) == len(set(codes)), f"重复增量映射 {key}")
+        for code in codes:
+            require(
+                code in names and code not in pending and code not in rejected, f"无效增量编号 {key} → {code}"
+            )
+            require(key in tickets["QA-FINAL"].finish, f"增量票未纳入总签收 {key}")
+            additions.setdefault(code, []).append(key)
+    for code, name in names.items():
         if code in pending:
             lines.append(f"| {code} | {name} | {link(code)} | 待定 |")
             continue
@@ -214,6 +228,19 @@ def coverage(
         review = {"MP": "QA-RUNTIME", "SH": "QA-SHARED", "PL": "QA-SHARED"}.get(group, "QA-" + group)
         require(bool(tasks) and set(tasks) <= ancestors.get(review, set()), f"漏验 {code}")
         lines.append(f"| {code} | {name} | {join([link(k) for k in tasks])} | {link(review)} |")
+    if additions:
+        lines.extend(
+            [
+                "",
+                "## 增量验收",
+                "",
+                "原专项验收保留历史范围。下列新增行为由执行票逐项验收，QA-FINAL 汇总签收。",
+                "",
+            ]
+        )
+        lines.extend(["| 功能编号 | 增量执行票 | 签收 |", "|---|---|---|"])
+        for code, keys in sorted(additions.items()):
+            lines.append(f"| {code} | {join([link(key) for key in keys])} | {link('QA-FINAL')} |")
     return "\n".join(lines) + "\n"
 
 
@@ -295,7 +322,7 @@ def main() -> None:
     levels, ancestors = check_order(tickets)
     order = sorted(tickets, key=lambda k: (levels[k], k))
     outputs = {
-        "coverage.md": coverage(owners, pending, rejected, ancestors),
+        "coverage.md": coverage(owners, pending, rejected, ancestors, tickets),
         "ownership.md": ownership(tickets, order, ancestors["QA-FRAME"]),
         "ticket-plan.md": schedule(tickets, pending, rejected, levels, order),
     }

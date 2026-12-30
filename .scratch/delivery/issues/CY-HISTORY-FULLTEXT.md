@@ -8,6 +8,8 @@
 
 **原任务归属**　CY-HISTORY-FULLTEXT
 
+**增量覆盖**　CY-008
+
 **执行范围**　业务仓 · [验收与只读提示词](../guide.md#验收约定)
 
 **来源与范围决定**　反向审计对照 `references/CY-Studio/app/web/history.js:116` 与 `server.py:677`，确认原版能从长文案历史成片展开指定版本全文。当前 `apps/api/src/project-history/views.ts:8`、`project-history-http-support.ts:99` 和页面 `HistoryDetailPanel.tsx` 没有全文读取字段或展开入口。本票是 CY-008 的增量，不重复历史索引、下载授权或回收。

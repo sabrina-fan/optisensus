@@ -83,3 +83,32 @@
 | MP-010 | 【平台新增】用量计量 | [BASE-007](issues/BASE-007.md) | [QA-RUNTIME](issues/QA-RUNTIME.md) |
 | MP-011 | 【即梦自动生成工作台】即梦分段编排 | [JM-010](issues/JM-010.md) | [QA-RUNTIME](issues/QA-RUNTIME.md) |
 | MP-012 | 【平台新增】日志与监控 | [MP-012](issues/MP-012.md) | [QA-RUNTIME](issues/QA-RUNTIME.md) |
+
+## 增量验收
+
+原专项验收保留历史范围。下列新增行为由执行票逐项验收，QA-FINAL 汇总签收。
+
+| 功能编号 | 增量执行票 | 签收 |
+|---|---|---|
+| CY-001 | [CY-LAYER-REPLACE](issues/CY-LAYER-REPLACE.md)、[CY-PREVIEW-NAV](issues/CY-PREVIEW-NAV.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| CY-002 | [CY-FOLDER-PICK](issues/CY-FOLDER-PICK.md)、[SH-LIB-PICK](issues/SH-LIB-PICK.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| CY-003 | [CY-LAYER-REPLACE](issues/CY-LAYER-REPLACE.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| CY-005 | [SH-REF-ANALYZE](issues/SH-REF-ANALYZE.md)、[SH-REF-BATCH](issues/SH-REF-BATCH.md)、[SH-REF-ENTRY](issues/SH-REF-ENTRY.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| CY-008 | [CY-HISTORY-FULLTEXT](issues/CY-HISTORY-FULLTEXT.md)、[CY-HISTORY-REOPEN](issues/CY-HISTORY-REOPEN.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| CY-011 | [SH-REF-ANALYZE](issues/SH-REF-ANALYZE.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| CY-015 | [CY-BATCH-LIMIT](issues/CY-BATCH-LIMIT.md)、[CY-BATCH-QUEUE](issues/CY-BATCH-QUEUE.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| IC-001 | [IC-ARCHIVE-MULTI](issues/IC-ARCHIVE-MULTI.md)、[IC-DELETE-SCOPE](issues/IC-DELETE-SCOPE.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| IC-002 | [IC-BOARD-CLEAR](issues/IC-BOARD-CLEAR.md)、[IC-BOARD-PANELS](issues/IC-BOARD-PANELS.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| IC-003 | [IC-BOARD-QUICKADD](issues/IC-BOARD-QUICKADD.md)、[IC-LIB-NODE](issues/IC-LIB-NODE.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| IC-010 | [IC-SKILL-SELECT](issues/IC-SKILL-SELECT.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| IC-011 | [IC-LIB-NODE](issues/IC-LIB-NODE.md)、[SH-LIB-PICK](issues/SH-LIB-PICK.md)、[SH-LIB-PRIVATE](issues/SH-LIB-PRIVATE.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| IC-012 | [IC-BOARD-PANELS](issues/IC-BOARD-PANELS.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| JM-001 | [JM-TASK-GROUPS](issues/JM-TASK-GROUPS.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| JM-008 | [SH-LIB-PICK](issues/SH-LIB-PICK.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| MP-001 | [SH-LIB-PUBLISH](issues/SH-LIB-PUBLISH.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| MP-002 | [SH-LIB-FOUNDATION](issues/SH-LIB-FOUNDATION.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| MP-005 | [JM-EXEC-CAPABILITY](issues/JM-EXEC-CAPABILITY.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| SH-002 | [SH-FILE-INTAKE](issues/SH-FILE-INTAKE.md)、[SH-LIB-FOUNDATION](issues/SH-LIB-FOUNDATION.md)、[SH-LIB-PICK](issues/SH-LIB-PICK.md)、[SH-LIB-PRIVATE](issues/SH-LIB-PRIVATE.md)、[SH-LIB-PUBLISH](issues/SH-LIB-PUBLISH.md)、[SH-MEDIA-SAVE](issues/SH-MEDIA-SAVE.md)、[SH-REF-BATCH](issues/SH-REF-BATCH.md)、[SH-REF-ENTRY](issues/SH-REF-ENTRY.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| SH-003 | [JM-EXEC-CAPABILITY](issues/JM-EXEC-CAPABILITY.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| SH-004 | [SH-REF-ANALYZE](issues/SH-REF-ANALYZE.md) | [QA-FINAL](issues/QA-FINAL.md) |
+| SH-007 | [SH-MEDIA-SAVE](issues/SH-MEDIA-SAVE.md) | [QA-FINAL](issues/QA-FINAL.md) |

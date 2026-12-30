@@ -8,11 +8,13 @@
 
 ## 开发路线与下一步
 
+**2026-12-30 产品决定**　[个人库、平台公共库与三台功能补齐](../.scratch/delivery/asset-library-decision.md)列出已确认范围、架构约束和分项验收。共享素材目录只覆盖主动入库的内容，项目及任务仍按工作台隔离。原版差异待逐项核实，不能据此勾选完成。
+
 **[工单与排期](../.scratch/delivery/ticket-plan.md)**　先查[唯一归属](../.scratch/delivery/ownership.md)，按[覆盖表](../.scratch/delivery/coverage.md)验收。排期由执行票生成。
 
 **原版实测进度**　三个 Windows 原版均已打开，另在 Mac 隔离环境做了补测。53 个来源编号中，34 项取得代表结果，10 项只测了局部或依赖模拟，5 项只到入口或授权拦截，CY-017～020 为占位。仍有待测场景，详见[使用问题与待测范围](baseline/usage-issues.md)及[原版行为与效果基线](baseline/original-behavior.md)。
 
-**开发进度**　[执行排期](../.scratch/delivery/ticket-plan.md)登记 141 张执行票，139 张已完成，另有 8 张 `wontfix` 不计入执行票。UI-002 确认稿为 `598d2f2a`。QA-JM、QA-SHARED 和 QA-UX 已完成开发验收，真实渠道、许可、实机与签字见[人工验收清单](../.scratch/delivery/human-acceptance.md)。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。
+**开发进度**　[执行排期](../.scratch/delivery/ticket-plan.md)由执行票生成，详见[两库与三台增量排期](../.scratch/delivery/follow-up/asset-library/README.md)。完成状态以单票验收证据为准。UI-002 确认稿为 `598d2f2a`。QA-JM、QA-SHARED 和 QA-UX 已完成开发验收，真实渠道、许可、实机与签字见[人工验收清单](../.scratch/delivery/human-acceptance.md)。COS 离线验证与真实联调边界见 [ENG-COS](../.scratch/delivery/issues/ENG-COS.md)。保留[基础明细](../.scratch/foundation/ticket-plan.md)和[取帧 11 项明细](../.scratch/cy-007-frame/ticket-plan.md)。FRAME-01 复核 41 个原版组件点，区分请求、回读与保存时间。
 
 **剩余两票**　[全站界面整改](../.scratch/delivery/issues/UI-UX-ALL.md) 与 [QA-FINAL](../.scratch/delivery/issues/QA-FINAL.md) 进行中。按[确认范围](../.scratch/delivery/ux-scope-decision.md)，MP-VAD 与 QA-PARITY 已完成开发验收，部分短音效损失另列后续优化。
 
@@ -202,7 +204,7 @@
 下列 SH 编号沿用原规划，验收范围调整为技术复用。各工作台独立决定业务字段、操作顺序、状态文案及交付格式。
 
 - [ ] **【无限画布＋CY·Studio＋即梦自动生成工作台】创作项目** · SH-001　共享身份、工作空间、不透明 `ownerNamespace` 标识和访问检查。分别保存画布、剪辑工程和口播任务，不要求先建统一项目。
-- [ ] **【无限画布＋CY·Studio＋即梦自动生成工作台】素材中心** · SH-002　复用腾讯云 COS 直传存储、签名授权、转码、预览与 `asset_ref_holds` 引用保护。三个素材库分别管理分类、授权、检索和回收，文件去重不能扩大可见范围。
+- [ ] **【无限画布＋CY·Studio＋即梦自动生成工作台】素材中心** · SH-002　按[两库产品决定](../.scratch/delivery/asset-library-decision.md)共用个人库与平台公共库。用户可自行公开或撤回自己的条目，无需事前审核。各台保留项目归属、用途授权、格式校验和业务流程。复用 COS 直传、短时授权、转码、预览与 `asset_ref_holds` 引用保护。文件去重不能扩大可见范围。分别验收目录发布、跨台选用、撤回、历史引用及按需上传。
 - [ ] **【无限画布＋CY·Studio＋即梦自动生成工作台】任务中心** · SH-003　复用写前落库、幂等查单、执行队列、进度传输、限流与调度。分别保留节点、剪辑和口播任务页，重试与取消规则由业务模块决定。
 - [ ] **【无限画布＋CY·Studio＋即梦自动生成工作台】模型接入** · SH-004　在网页「系统设置 → 模型配置」按工作台和用途管理模型 ID、默认项、参数、启停与版本。核对平台管理员维护共享目录、工作台管理员维护本台默认项、普通用户选择授权模型及调整单次参数。拒绝越权修改，页面与网络响应不含密钥。
 - [x] **【无限画布＋CY·Studio＋即梦自动生成工作台】创作工作流** · SH-005　复用服务端任务调度和依赖计算。画布连线、剪辑审批、分段复核各自编排，不能强制用户通过画布发起任务。
