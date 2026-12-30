@@ -6,7 +6,7 @@ export type AssistantMessage = { role: 'user'; content: string }
 export type ModelSelection = NonNullable<ModelInvocationInput['expectedModel']>
 export type Compression = ModelSelection & { accepted: true; canvasVersion: number }
 export type RunAssistantPayload = {
-  systemSkill?: string
+  systemSkill?: string | string[]
   toolMode?: ToolMode
   expectedModel?: ModelSelection
   compression?: Compression
@@ -91,12 +91,25 @@ export function parseToolMode(record: Record<string, unknown>, value: RunAssista
   }
   return true
 }
+function validSelections(value: unknown): value is string | string[] {
+  const list: unknown[] = Array.isArray(value) ? value : [value]
+  return (
+    list.length > 0 &&
+    list.length <= 5 &&
+    new Set(list).size === list.length &&
+    list.every(
+      (item) =>
+        typeof item === 'string' &&
+        /^(?:[a-f0-9]{64}|cae_[a-f0-9-]{36}@\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)$/u.test(item),
+    )
+  )
+}
+
 export function parseSystemSkill(record: Record<string, unknown>, value: RunAssistantPayload) {
   if (record.systemSkill !== undefined) {
     const selection = record.systemSkill
     if (
-      typeof selection !== 'string' ||
-      !/^[a-f0-9]{64}$/u.test(selection) ||
+      !validSelections(selection) ||
       !value.grantId ||
       value.approveState !== undefined ||
       value.choiceAnswers !== undefined ||

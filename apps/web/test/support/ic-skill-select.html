@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>画布助手 · 创作技能</title>
+  <style>
+    body {
+      font: 16px/1.6 system-ui;
+      background: #f3f5f7;
+      color: #252e40;
+    }
+    main {
+      margin: 8vh auto;
+      width: 440px;
+      background: white;
+      padding: 28px;
+      border-radius: 16px;
+    }
+    label,
+    output {
+      display: block;
+      margin: 8px 0;
+    }
+    input,
+    button {
+      font: inherit;
+      padding: 6px 10px;
+      accent-color: #2844bd;
+    }
+    button {
+      background: #2844bd;
+      color: white;
+      border: 0;
+      border-radius: 8px;
+    }
+    fieldset {
+      border: 1px solid #ced4e0;
+      border-radius: 10px;
+      margin: 16px 0;
+    }
+  </style>
+  <main>
+    <h2>画布助手</h2>
+    <label>创作需求 <input id="question" /></label>
+    <label><input type="checkbox" id="reference" />引用合成笔记</label>
+    <fieldset>
+      <legend>本轮技能 · 最多 5 项</legend>
+      <div id="skills"></div>
+      <label>名称 <input id="title" maxlength="200" /></label>
+      <label>指令 <input id="content" maxlength="2000" /></label>
+      <button id="create" disabled>保存个人技能</button>
+    </fieldset>
+    <button id="submit" disabled>发送</button><output></output>
+  </main>
+  <script type="application/json" id="context">
+    null
+  </script>
+  <script type="module">
+    import { bindBusinessHost } from './host.js'
+    import { assistant } from './ic.js'
+    import { personalAssets, models } from './shared.js'
+    const el = (id) => document.getElementById(id)
+    const scope = JSON.parse(el('context').textContent)
+    const {
+      canvasId,
+      grantId,
+      detail: {
+        workspace: { id },
+      },
+    } = scope
+    const host = bindBusinessHost({
+      ...scope,
+      clear: () => document.querySelector('main').replaceChildren(),
+      onLoss: () => location.reload(),
+    })
+    const output = document.querySelector('output')
+    const base = '/api/workbench/workspaces/' + encodeURIComponent(id) + '/workbenches/ic/personal-assets'
+    const selected = new Set()
+    function option(name, value) {
+      const label = document.createElement('label'),
+        box = document.createElement('input')
+      box.type = 'checkbox'
+      box.value = value
+      box.onchange = () => {
+        const full = box.checked && selected.size >= 5
+        if (full) box.checked = false
+        if (box.checked) selected.add(value)
+        else selected.delete(value)
+        output.textContent = full ? '最多选择 5 项技能' : ''
+      }
+      label.append(box, name)
+      el('skills').append(label)
+    }
+    function personal(item) {
+      option('个人 · ' + item.title, item.id + '@' + item.updatedAt)
+    }
+    await host.run(
+      async () => Promise.all([models.fetchSkillOptions(id), personalAssets.listPersonalAssets(base)]),
+      ([items, list]) => {
+        for (const item of items) option('公共 · ' + item.id, item.selection)
+        if (list.ok)
+          for (const item of list.data.entries)
+            if (item.kind === 'text' && item.category === '创作技能') personal(item)
+      },
+    )
+    el('create').disabled = false
+    el('submit').disabled = false
+    el('create').onclick = async () => {
+      el('create').disabled = true
+      await host.run(
+        () =>
+          personalAssets.createPersonalText(base, {
+            title: el('title').value,
+            content: el('content').value,
+            tags: [],
+            category: '创作技能',
+          }),
+        (result) => {
+          if (result.ok) personal(result.data.entry)
+          else output.textContent = result.message
+          el('create').disabled = false
+        },
+      )
+    }
+    let previous, key
+    el('submit').onclick = async () => {
+      el('submit').disabled = true
+      const content = el('question').value,
+        systemSkill = [...selected]
+      const payload = {
+        purpose: 'text.generate',
+        profileKey: 'canvas-chat',
+        grantId,
+        parameters: { prompt: content },
+        messages: [{ role: 'user', content }],
+        selectedNodeIds: el('reference').checked ? ['text-1'] : [],
+        turnScope: { mode: 'read' },
+        toolMode: 'auto',
+        ...(systemSkill.length && { systemSkill }),
+      }
+      const signature = JSON.stringify(payload)
+      if (previous !== signature) key = crypto.randomUUID()
+      previous = signature
+      await host.run(
+        (signal) => assistant.runAssistant(id, canvasId, { ...payload, idempotencyKey: key }, signal),
+        (result) => {
+          if (result.ok) {
+            previous = undefined
+            selected.clear()
+          }
+          el('submit').disabled = false
+          output.textContent = result.ok ? '本轮已发送' : result.error.message
+          if (result.ok) for (const box of el('skills').querySelectorAll('input')) box.checked = false
+        },
+      )
+    }
+  </script>
+</html>

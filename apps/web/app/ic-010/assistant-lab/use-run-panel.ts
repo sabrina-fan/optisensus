@@ -153,7 +153,7 @@ function submissionFields(draft: TurnDraft, answers?: number[]) {
 
 function useTurnSkill(input: RunInput, draft: TurnDraft, dialog: ReturnType<typeof useDialog>) {
   const { scope, approval, summary } = draft
-  const [skill, setSkill] = useState('')
+  const [skill, setSkill] = useState<string | string[]>('')
   const canSelectSkill =
     input.grant?.allowedTools.includes('get_canvas_summary') &&
     scope.value.mode === 'read' &&
@@ -193,7 +193,7 @@ type TurnExecutionContext = {
   dialog: ReturnType<typeof useDialog>
   reasoning: Reasoning
   toolMode: ToolMode
-  systemSkill: string
+  systemSkill: string | string[]
   setResult: (result: AssistantRunResponse | null) => void
   setSkill: (skill: string) => void
   submit: ReturnType<typeof useSubmission>['submit']
@@ -305,7 +305,6 @@ export function useRunExecution(input: RunInput) {
   const request = useTurnRequest(input, draft, reasoning)
   const { dialog, submitting, busy, disabled, execute, cancel, clear } = request
   const { result, setResult, toolMode, setToolMode } = request
-  const { canSelectSkill, systemSkill, setSkill } = request.skill
   return {
     summary,
     scope,
@@ -323,7 +322,7 @@ export function useRunExecution(input: RunInput) {
       )
         return
       setToolMode(value)
-      setSkill('')
+      request.skill.setSkill('')
       setApproval('')
       summary.setAccepted(false)
       setError(null)
@@ -331,9 +330,9 @@ export function useRunExecution(input: RunInput) {
     },
     submitting,
     running: busy,
-    canSelectSkill,
-    systemSkill,
-    setSkill,
+    ...request.skill,
+    systemSkill: typeof request.skill.systemSkill === 'string' ? request.skill.systemSkill : '',
+    selectedSkills: Array.isArray(request.skill.systemSkill) ? request.skill.systemSkill : [],
     disabled,
     result,
     error,
@@ -351,7 +350,7 @@ export function useRunExecution(input: RunInput) {
       clear()
       reset()
       setResult(null)
-      setSkill('')
+      request.skill.setSkill('')
       void dialog.open(key)
     },
     selectedNodeIds: scope.selectedNodeIds,
