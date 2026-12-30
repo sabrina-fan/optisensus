@@ -37,6 +37,7 @@ export type BusinessModels = {
     upsert(args: { where: Row; create: Row; update: Row }): Promise<Row>
   }
   project: RecordDelegate
+  projectCreateIntent: RecordDelegate
   projectEditingRevision: RecordDelegate
   projectPauseTrimAnalysis: RecordDelegate
   projectHandoff: RecordDelegate

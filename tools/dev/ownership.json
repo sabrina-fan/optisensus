@@ -101,6 +101,13 @@
     {
       "owner": "platform/project",
       "schema": "business",
+      "table": "project_create_intents",
+      "model": "projectCreateIntent",
+      "role": "project_app"
+    },
+    {
+      "owner": "platform/project",
+      "schema": "business",
       "table": "project_editing_revisions",
       "model": "projectEditingRevision",
       "role": "project_app"
@@ -1080,9 +1087,7 @@
       "apps/api/src/personal-assets/",
       "apps/api/src/task-store-worker.ts"
     ],
-    "platform/templates": [
-      "apps/api/src/template-store.ts"
-    ],
+    "platform/templates": ["apps/api/src/template-store.ts"],
     "platform/canvas": [
       "apps/api/src/canvas-store.ts",
       "apps/api/src/canvas-store-transactions.ts",
@@ -1103,24 +1108,11 @@
       "apps/api/src/book-creation-store.ts",
       "apps/api/src/book-creation-batch-store.ts"
     ],
-    "platform/imports": [
-      "apps/api/src/imports-store.ts",
-      "apps/api/src/bundle-store.ts"
-    ],
-    "platform/library": [
-      "apps/api/src/library-store.ts"
-    ],
-    "platform/delivery": [
-      "apps/api/src/delivery-store.ts",
-      "apps/api/src/delivery-store-ops.ts"
-    ],
-    "platform/gallery": [
-      "apps/api/src/gallery-store.ts"
-    ],
-    "platform/observability": [
-      "apps/api/src/observability-store.ts",
-      "apps/api/src/agent-evaluation-store/"
-    ],
+    "platform/imports": ["apps/api/src/imports-store.ts", "apps/api/src/bundle-store.ts"],
+    "platform/library": ["apps/api/src/library-store.ts"],
+    "platform/delivery": ["apps/api/src/delivery-store.ts", "apps/api/src/delivery-store-ops.ts"],
+    "platform/gallery": ["apps/api/src/gallery-store.ts"],
+    "platform/observability": ["apps/api/src/observability-store.ts", "apps/api/src/agent-evaluation-store/"],
     "platform/jm": [
       "apps/api/src/jm-store.ts",
       "apps/api/src/jm-store-library.ts",
@@ -1168,10 +1160,7 @@
       "apps/api/test/support/jm-015-round-support.mts",
       "apps/api/test/support/jm-015-round-asserts.mts"
     ],
-    "platform/workflows": [
-      "apps/api/src/workflow-store.ts",
-      "apps/api/src/image-workflow-store.ts"
-    ]
+    "platform/workflows": ["apps/api/src/workflow-store.ts", "apps/api/src/image-workflow-store.ts"]
   },
   "boundaries": {
     "admin": [
@@ -1211,9 +1200,6 @@
       "infrastructure/database/src/fixture-popost.mts",
       "infrastructure/database/src/fixture-agent-evaluation.mts"
     ],
-    "test": [
-      "infrastructure/database/support/",
-      "infrastructure/database/test/"
-    ]
+    "test": ["infrastructure/database/support/", "infrastructure/database/test/"]
   }
 }

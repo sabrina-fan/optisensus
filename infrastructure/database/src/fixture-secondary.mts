@@ -95,6 +95,18 @@ export function secondaryBatchRows(batch: {
 }): Record<string, Row[]> {
   return {
     ...hypitBatchRows(batch.label),
+    'business.project_create_intents': [
+      {
+        id: createHash('sha256')
+          .update('create-project-' + batch.label)
+          .digest('hex'),
+        nameHash: createHash('sha256')
+          .update('project-name-' + batch.label)
+          .digest('hex'),
+        projectId: 'project-' + batch.label + '-ic',
+        createdAt: new Date('2026-12-01T00:00:00Z'),
+      },
+    ],
     'business.text_usage_orders': [textUsageExample(batch.label)],
     'business.image_order_bindings': [
       {

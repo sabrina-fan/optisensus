@@ -73,6 +73,14 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     delegate: 'project',
     role: 'project_app',
   },
+  {
+    owner: 'platform/project',
+    schema: 'business',
+    table: 'project_create_intents',
+    model: 'ProjectCreateIntent',
+    delegate: 'projectCreateIntent',
+    role: 'project_app',
+  },
   ...PROJECT_EDITING_OWNERSHIP,
   {
     owner: 'platform/assets',

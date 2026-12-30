@@ -90,6 +90,32 @@ const assetTables = new Set([
   'text_usage_orders',
 ])
 
+test('SH-001 创建意图仅允许项目模块读写', () => {
+  const current = registry()
+  const row = {
+    schema: 'business',
+    table: 'project_create_intents',
+    owner: 'platform/project',
+    role: 'project_app',
+  }
+  assert.deepEqual(
+    current.tables.filter((t) => t.table === row.table),
+    [{ ...row, model: 'projectCreateIntent' }],
+  )
+  assert.deepEqual(
+    OWNERSHIP.filter((t) => t.table === row.table),
+    [{ ...row, model: 'ProjectCreateIntent', delegate: 'projectCreateIntent' }],
+  )
+  for (const statement of [
+    'tx.projectCreateIntent.create({})',
+    'SELECT * FROM business.project_create_intents',
+  ]) {
+    const check = (file: string) => checkAccess(file, statement, current.tables, current)
+    assert.doesNotThrow(() => check('apps/api/src/access-project-store.ts'))
+    assert.throws(() => check('apps/api/src/canvas-store.ts'), /数据所有权/)
+  }
+})
+
 test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权一致', () => {
   const current = registry()
   assert.doesNotThrow(() => validateRegistry(current))
@@ -104,9 +130,11 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
       assert.equal(runs[0]?.role, 'assets_app')
       assert.equal(runs[0]?.owner, 'platform/assets')
     }
-    const namesWithOrders = entries
+    const withIntent = entries
       .filter((item) => !assetTables.has(item.table))
       .map(({ schema, table }) => `${schema}.${table}`)
+    assert.equal(withIntent.length, 143)
+    const namesWithOrders = withIntent.filter((name) => name !== 'business.project_create_intents')
     assert.equal(namesWithOrders.length, 142)
     const allNames = namesWithOrders.filter((name) => name !== 'business.image_order_bindings')
     assert.equal(allNames.length, 141)

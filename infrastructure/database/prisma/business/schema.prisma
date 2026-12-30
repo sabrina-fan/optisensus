@@ -63,6 +63,17 @@ model Project {
   @@schema("business")
 }
 
+// 项目可以改名或删除。创建意图按原请求独立保留，不跟随项目级联。
+model ProjectCreateIntent {
+  id        String   @id
+  nameHash  String   @map("name_hash")
+  projectId String   @map("project_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("project_create_intents")
+  @@schema("business")
+}
+
 model Asset {
   id                   String   @id
   workspaceId          String   @map("workspace_id")
