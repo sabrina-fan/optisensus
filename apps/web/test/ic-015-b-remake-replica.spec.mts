@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Download, type Page } from '@playwright/test'
 import { speechAnalysisEvidence } from '../../api/test/support/mp-006-analysis-fixtures.mts'
 import { seedLProfile } from '../../api/test/support/mp-005-l-fixtures.mts'
 import { resolveTools } from '../../api/src/render/engine-support.ts'
@@ -23,6 +23,11 @@ import {
   inviteMember,
 } from './support/permissions-web-api.mts'
 import { permissionPasswords } from './support/permissions-web-fixtures.mts'
+import {
+  downloadCurrentGrant,
+  expectExpiredGrantRejected,
+  expectRevokedGrantRejected,
+} from './support/ic-015-b-download-web.mts'
 import { startRemakeServices } from './support/ic-015-remake-services.mts'
 
 const screenshotDir = resolve(root, process.env.IC015_SCREENSHOT_DIR ?? '.scratch/delivery/evidence/ic-015-b')
@@ -32,6 +37,9 @@ const viewerEmail = 'web-ic-015-b-viewer@example.test'
 let services: Awaited<ReturnType<typeof startRemakeServices>>
 let multiShotBytes: Buffer
 let replacementPngBytes: Buffer
+
+// 下载授权由本机合成服务的临时自签名 TLS 桩提供。
+test.use({ ignoreHTTPSErrors: true })
 
 async function shot(page: Page, name: string, target?: ReturnType<Page['getByTestId']>): Promise<void> {
   await mkdir(screenshotDir, { recursive: true })
@@ -110,7 +118,7 @@ async function approveAndReplaceShot(page: Page): Promise<void> {
   await shot(page, '03-shot-replaced-v2.png', page.getByTestId('remake-replica-panel'))
 }
 
-async function previewAndExport(page: Page): Promise<void> {
+async function previewAndExport(page: Page): Promise<{ exportRunId: string; exportSha: string }> {
   await page.getByTestId('replica-preview-button').click()
   await expect(page.getByTestId('replica-status')).toHaveAttribute('data-state', 'success', {
     timeout: 45_000,
@@ -128,12 +136,16 @@ async function previewAndExport(page: Page): Promise<void> {
   const exportItem = page.locator('[data-testid="replica-run-item"][data-kind="export"]').first()
   await expect(exportItem).toHaveAttribute('data-status', 'succeeded')
   const exportRunId = await exportItem.getAttribute('data-run-id')
+  const exportSha = await exportItem.getAttribute('data-output-sha')
+  if (!exportRunId || !exportSha) throw new Error('复刻导出运行缺少编号或摘要')
   await expect(page.getByTestId('replica-review-report')).toContainText('帧数 90/90')
   await expect(page.getByTestId('replica-review-report')).toContainText('未替换镜头 1,3')
   await expect(page.getByTestId('replica-review-report')).toContainText('已替换镜头 2')
   await page.getByTestId(`replica-run-grant-${exportRunId}`).click()
   await expect(page.getByTestId('replica-grant-info')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByTestId('replica-download-grant')).toBeEnabled()
   await shot(page, '05-export-report-and-grant.png', page.getByTestId('replica-runs-box'))
+  return { exportRunId, exportSha }
 }
 
 const vadKey = 'studio-voice-detector'
@@ -221,13 +233,25 @@ test.afterAll(async () => {
 
 test('离线浏览器端到端：分镜与人声审计、单镜替换、复核失效、预览与复刻导出', async ({ page }) => {
   const blocked: string[] = []
-  await blockExternal(page, services.webBase, blocked, [services.proxyUrl, services.assets.url])
+  const downloads: Download[] = []
+  page.on('download', (file) => downloads.push(file))
+  await blockExternal(page, services.webBase, blocked, [
+    services.proxyUrl,
+    services.assets.url,
+    services.tlsUrl,
+  ])
   await loginAs(page, ownerEmail)
   await page.goto(`${services.webBase}/ic-015/remake`, { waitUntil: 'networkidle' })
   await expect(page.getByTestId('remake-workbench')).toHaveAttribute('data-can-write', 'true')
   await importAndAnalyzeShots(page)
   await approveAndReplaceShot(page)
-  await previewAndExport(page)
+  const { exportRunId, exportSha } = await previewAndExport(page)
+  await page.waitForTimeout(150)
+  expect(downloads).toEqual([])
+  await downloadCurrentGrant(page, downloads, exportRunId, exportSha)
+  await expectExpiredGrantRejected(page, downloads, exportRunId)
+  await expectRevokedGrantRejected(page, downloads, exportRunId, services.assets)
+  expect(downloads).toHaveLength(1)
   const html = await page.content()
   await assertNoSecretText(html)
   expect(html).not.toContain('/v1/cos/')
@@ -237,7 +261,11 @@ test('离线浏览器端到端：分镜与人声审计、单镜替换、复核�
 
 test('只读成员访问时复刻写入控件全部禁用', async ({ page }) => {
   const blocked: string[] = []
-  await blockExternal(page, services.webBase, blocked, [services.proxyUrl, services.assets.url])
+  await blockExternal(page, services.webBase, blocked, [
+    services.proxyUrl,
+    services.assets.url,
+    services.tlsUrl,
+  ])
   await loginAs(page, viewerEmail)
   await page.goto(`${services.webBase}/ic-015/remake`, { waitUntil: 'networkidle' })
   await expect(page.getByTestId('remake-workbench')).toHaveAttribute('data-can-write', 'false')
@@ -253,7 +281,11 @@ test('只读成员访问时复刻写入控件全部禁用', async ({ page }) => 
 
 async function openVoiceForm(page: Page) {
   const blocked: string[] = []
-  await blockExternal(page, services.webBase, blocked, [services.proxyUrl, services.assets.url])
+  await blockExternal(page, services.webBase, blocked, [
+    services.proxyUrl,
+    services.assets.url,
+    services.tlsUrl,
+  ])
   await loginAs(page, ownerEmail)
   await page.goto(services.webBase + '/ic-015/remake', { waitUntil: 'networkidle' })
   if (!(await page.getByTestId('replica-name-input').count())) await importReference(page)

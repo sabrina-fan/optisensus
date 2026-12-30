@@ -3645,9 +3645,9 @@
     "client": "ic.remakePlan.requestRemakeGrant",
     "method": "POST",
     "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}/runs/{runId}/download-grants",
-    "test": "apps/web/test/ic-015-b-remake-replica.spec.mts",
+    "test": "apps/web/test/ic-015-grant.spec.mts",
     "kind": "api",
-    "reason": "正式页为选中的运行申请临时授权，显示文件名、字节数和摘要。签发成功只证明拿到了授权。"
+    "reason": "正式页传入当前运行的输出版本，客户端拒绝过期、错版或非传输用途的授权。"
   },
   {
     "features": ["IC-015"],
@@ -3700,18 +3700,18 @@
     "test": "apps/web/test/ic-015-b-remake-replica.spec.mts",
     "kind": "api",
     "reason": "浏览器 img 读取方案详情中预览运行的 playback 地址，用例验证实际解码后的宽度。",
-    "mediaLine": 197
+    "mediaLine": 188
   },
   {
     "features": ["IC-015"],
     "operation": "下载当前复刻运行产物",
-    "entry": "apps/web/app/ic-015/remake/RemakeReplicaRuns.tsx",
-    "client": "",
-    "method": "",
-    "path": "",
-    "test": "",
-    "kind": "gap",
-    "reason": "当前页面仅展示复刻文件的授权信息，尚无读取产物并交付文件的入口。需核对实际取件、输出版本、长度、摘要和失权拒绝。"
+    "entry": "apps/web/app/ic-015/remake/remake-replica-run-operations.ts",
+    "client": "ic.remakePlan.downloadRemakeGrant",
+    "method": "GET",
+    "path": "{grantUrl}",
+    "test": "apps/web/test/ic-015-b-remake-replica.spec.mts",
+    "kind": "api",
+    "reason": "用户点击后由浏览器客户端直接读取授权地址，省略凭据并禁用重定向和缓存，校验版本、有效期、字节数、类型与 SHA-256 后以瞬时 Blob 链接触发下载。正式用例实测 ZIP 内容与一次下载，并验证过期、撤权不交付且页面 HTML 不含授权地址。"
   },
   {
     "features": ["IC-016"],

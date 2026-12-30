@@ -39,6 +39,8 @@ export type ReplicaRuntime = {
   readonly mutationEpochRef: RefObject<number>
   readonly vault: RequestKeyVault
   readonly detailRef: RefObject<RemakePlanDetail | null>
+  readonly selectedRunIdRef?: RefObject<string | null>
+  readonly grantRef?: RefObject<RemakeDownloadGrant | null>
   readonly draftShotsRef: RefObject<RemakePlanShot[]>
   readonly shotsDirtyRef: RefObject<boolean>
   readonly soundRef: RefObject<ReplicaSound>

@@ -263,6 +263,7 @@ function ReplicaAudioAndRuns({
         busy={state.busy}
         onPreview={() => void state.triggerRun('preview')}
         onExport={() => void state.triggerRun('export')}
+        onDownloadGrant={() => void state.downloadGrant()}
         onRunAction={(runId, action) => void state.runAction(runId, action)}
       />
     </>

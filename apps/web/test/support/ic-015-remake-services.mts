@@ -34,6 +34,7 @@ export async function startRemakeServices() {
       modelSimulator: platform.modelSimulator,
       assets: platform.assets,
       proxyUrl: proxy.proxyUrl,
+      tlsUrl: proxy.tlsUrl,
       close: () => cleanup.disposeAsync(),
     }
   } catch (error) {

@@ -10,6 +10,7 @@ import {
   selectReplicaPlan,
 } from './remake-replica-plan-operations.ts'
 import {
+  downloadReplicaGrant,
   runReplicaAction,
   saveReplicaAudio,
   setReplicaUploading,
@@ -59,6 +60,7 @@ function buildReplicaView(runtime: ReplicaRuntime, loadAll: () => Promise<void>)
     reviewShot: (index: number, status: 'pending' | 'approved' | 'flagged', note: string) =>
       reviewReplicaShot(runtime, index, status, note),
     triggerRun: (kind: 'preview' | 'export') => triggerReplicaRun(runtime, kind),
+    downloadGrant: () => downloadReplicaGrant(runtime),
     runAction: (runId: string, action: 'cancel' | 'recover' | 'grant') =>
       runReplicaAction(runtime, runId, action),
   }

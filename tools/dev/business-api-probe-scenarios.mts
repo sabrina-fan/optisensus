@@ -138,6 +138,18 @@ async function runCanvasProbes(state: ProbeState) {
   await probeEndpoint(state, state.canvasDownload, state.canvasUrl, state.jpeg.length)
   await verifyOriginalProbe(state, preview.path)
   await probeEndpoint(state, state.remakeDetail, state.work, 'p', 'plan')
+  const grant = {
+    method: 'GET',
+    purpose: 'transfer',
+    url: state.grant,
+    expiresAt: state.expiresAt,
+    versionId: 'remake-v2',
+    fileName: 'remake.zip',
+    contentType: 'application/zip',
+    bytes: 18,
+    sha256: 'a'.repeat(64),
+  }
+  await probeEndpoint(state, 'ic.remakePlan.downloadRemakeGrant', grant, grant.versionId)
 }
 
 async function runJmStaticProbes(state: ProbeState) {

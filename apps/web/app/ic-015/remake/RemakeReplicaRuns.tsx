@@ -181,51 +181,111 @@ function formatReviewSummary(review: NonNullable<RemakePlanRun['review']>): stri
   return `帧数 ${review.outputFrames}/${review.referenceFrames} · 音轨相关性 ${audio} · 未替换镜头 ${unreplaced} · 已替换镜头 ${replaced} · 需复看 ${flagged}`
 }
 
-function RunOutcome({
+function PreviewOutcome({ run }: { run: RemakePlanRun | null }) {
+  if (run?.status !== 'succeeded' || run.kind !== 'preview' || !run.playback) return null
+  return (
+    <img
+      src={run.playback.url}
+      alt="复刻预览图"
+      className={replicaStyles.replicaPreview}
+      data-testid="replica-preview-image"
+    />
+  )
+}
+
+type Review = NonNullable<RemakePlanRun['review']>
+type ReviewDubbing = NonNullable<Review['dubbing']>
+
+function DubbingOutcome({ dubbing }: { dubbing: ReviewDubbing }) {
+  return (
+    <>
+      <p className={styles.muted}>{timingSummary(null, dubbing.analysis)}</p>
+      {dubbing.scenes.map((audio, i) => (
+        <p className={styles.muted} key={i}>
+          第 {i + 1} 镜 · {timingSummary(audio, null) || '未配音'}
+        </p>
+      ))}
+    </>
+  )
+}
+
+function ReviewNotes({ notes }: { notes: Review['notes'] }) {
+  return notes.map((note, i) => (
+    <p className={styles.hint} key={i}>
+      {note}
+    </p>
+  ))
+}
+
+function ReviewOutcome({ run }: { run: RemakePlanRun | null }) {
+  const review = run?.review
+  if (!review) return null
+  return (
+    <div className={contentStyles.basisBox} data-testid="replica-review-report">
+      <h4>成片核对报告</h4>
+      <p className={styles.muted}>{formatReviewSummary(review)}</p>
+      {review.dubbing ? (
+        <>
+          <DubbingOutcome dubbing={review.dubbing} />
+          <ReviewNotes notes={review.notes} />
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+function GrantOutcome({
   activeRun,
   grant,
+  busy,
+  onDownload,
 }: {
   activeRun: RemakePlanRun | null
   grant: RemakeDownloadGrant | null
+  busy: boolean
+  onDownload: () => void
 }) {
-  const showPreview = activeRun?.status === 'succeeded' && activeRun.kind === 'preview' && activeRun.playback
-  const review = activeRun?.review ?? null
+  if (!grant || activeRun?.status !== 'succeeded' || activeRun.outputVersionId !== grant.versionId)
+    return null
+  return (
+    <p
+      className={styles.status}
+      data-testid="replica-grant-info"
+      data-sha256={grant.sha256}
+      data-bytes={String(grant.bytes)}
+      data-expires-at={grant.expiresAt}
+      data-file-name={grant.fileName}
+    >
+      {`已签发 ${grant.fileName}（${grant.bytes} 字节，SHA-256 ${grant.sha256.slice(0, 16)}…）`}
+      <button
+        type="button"
+        className={styles.button}
+        data-testid="replica-download-grant"
+        disabled={busy}
+        onClick={onDownload}
+      >
+        下载复刻文件
+      </button>
+    </p>
+  )
+}
+
+function RunOutcome({
+  activeRun,
+  grant,
+  busy,
+  onDownload,
+}: {
+  activeRun: RemakePlanRun | null
+  grant: RemakeDownloadGrant | null
+  busy: boolean
+  onDownload: () => void
+}) {
   return (
     <>
-      {showPreview ? (
-        <img
-          src={activeRun.playback!.url}
-          alt="复刻预览图"
-          className={replicaStyles.replicaPreview}
-          data-testid="replica-preview-image"
-        />
-      ) : null}
-      {review ? (
-        <div className={contentStyles.basisBox} data-testid="replica-review-report">
-          <h4>成片核对报告</h4>
-          <p className={styles.muted}>{formatReviewSummary(review)}</p>
-          {review.dubbing && (
-            <>
-              <p className={styles.muted}>{timingSummary(null, review.dubbing.analysis)}</p>
-              {review.dubbing.scenes.map((audio, i) => (
-                <p className={styles.muted} key={i}>
-                  第 {i + 1} 镜 · {timingSummary(audio, null) || '未配音'}
-                </p>
-              ))}
-              {review.notes.map((note, i) => (
-                <p className={styles.hint} key={i}>
-                  {note}
-                </p>
-              ))}
-            </>
-          )}
-        </div>
-      ) : null}
-      {grant ? (
-        <p className={styles.status} data-testid="replica-grant-info" data-sha256={grant.sha256}>
-          {`已签发 ${grant.fileName}（${grant.bytes} 字节，SHA-256 ${grant.sha256.slice(0, 16)}…）`}
-        </p>
-      ) : null}
+      <PreviewOutcome run={activeRun} />
+      <ReviewOutcome run={activeRun} />
+      <GrantOutcome activeRun={activeRun} grant={grant} busy={busy} onDownload={onDownload} />
     </>
   )
 }
@@ -244,6 +304,7 @@ export function RemakeReplicaRuns(props: {
   busy: string | null
   onPreview: () => void
   onExport: () => void
+  onDownloadGrant: () => void
   onRunAction: (runId: string, action: 'cancel' | 'recover' | 'grant') => void
 }) {
   const activeRun =
@@ -272,7 +333,12 @@ export function RemakeReplicaRuns(props: {
           />
         ))}
       </ul>
-      <RunOutcome activeRun={activeRun} grant={props.grant} />
+      <RunOutcome
+        activeRun={activeRun}
+        grant={props.grant}
+        busy={props.busy !== null}
+        onDownload={props.onDownloadGrant}
+      />
     </div>
   )
 }

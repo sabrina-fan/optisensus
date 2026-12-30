@@ -105,6 +105,10 @@ function useReplicaData(props: ReplicaProps) {
   const [draftShots, setDraftShots] = useState<RemakePlanShot[]>([])
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null)
   const [grant, setGrant] = useState<RemakeDownloadGrant | null>(null)
+  const selectedRunIdRef = useRef(selectedRunId)
+  selectedRunIdRef.current = selectedRunId
+  const grantRef = useRef(grant)
+  grantRef.current = grant
   const [status, setStatus] = useState<StatusLine>(IDLE_STATUS)
   const sound = useRemakeAudio(props.workspaceId, detail)
   const detailRef = useRef(detail)
@@ -128,7 +132,9 @@ function useReplicaData(props: ReplicaProps) {
     detail,
     draftShots,
     selectedRunId,
+    selectedRunIdRef,
     grant,
+    grantRef,
     status,
     sound,
     shotsDirty,

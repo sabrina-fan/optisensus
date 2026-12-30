@@ -1,4 +1,9 @@
-import { getRemakePlan, patchRemakePlan, requestRemakeGrant } from '../../../lib/remake-plan-client.ts'
+import {
+  downloadRemakeGrant,
+  getRemakePlan,
+  patchRemakePlan,
+  requestRemakeGrant,
+} from '../../../lib/remake-plan-client.ts'
 import { requestFingerprint, unexpectedFailure } from './remake-request-control.ts'
 import { submitRunAction, submitTriggerRun } from './remake-replica-actions.ts'
 import {
@@ -102,9 +107,18 @@ async function runGrantAction(
   planId: string,
   runId: string,
 ): Promise<void> {
+  const run = runtime.detailRef.current?.runs.find((item) => item.runId === runId)
+  if (run?.status !== 'succeeded' || !run.outputVersionId) return
   if (!runtime.beginBusy(`grant-${runId}`)) return
+  runtime.setGrant(null)
   try {
-    const result = await requestRemakeGrant(scope.workspaceId, scope.projectId, planId, runId)
+    const result = await requestRemakeGrant(
+      scope.workspaceId,
+      scope.projectId,
+      planId,
+      runId,
+      run.outputVersionId,
+    )
     if (!runtime.isCurrent(scope)) return
     if (!result.ok) {
       runtime.reportFailure(result.error, scope)
@@ -117,6 +131,64 @@ async function runGrantAction(
     if (runtime.isCurrent(scope)) runtime.reportFailure(unexpectedFailure('', error), scope)
   } finally {
     runtime.endBusy(`grant-${runId}`)
+  }
+}
+
+function activeGrantRun(runtime: ReplicaRuntime) {
+  const detail = runtime.detailRef.current
+  const grant = runtime.grant
+  if (!detail || !grant) return null
+  const activeRun = detail.runs.find((item) => item.runId === runtime.selectedRunId) ?? detail.runs[0]
+  if (activeRun?.status !== 'succeeded' || activeRun.outputVersionId !== grant.versionId) return null
+  return activeRun
+}
+
+function applyGrantDownloadResult(
+  runtime: ReplicaRuntime,
+  scope: ReplicaScope,
+  grant: NonNullable<ReplicaRuntime['grant']>,
+  result: Awaited<ReturnType<typeof downloadRemakeGrant>>,
+): void {
+  if (!runtime.isCurrent(scope) || runtime.grant !== grant) return
+  if (!result.ok) {
+    if (result.error.code === 'REMAKE_GRANT_INVALID') runtime.setGrant(null)
+    runtime.reportFailure(result.error, scope)
+    return
+  }
+  runtime.setStatus({ state: 'success', message: `已下载 ${grant.fileName}` })
+}
+
+function isDownloadTargetCurrent(
+  runtime: ReplicaRuntime,
+  scope: ReplicaScope,
+  grant: NonNullable<ReplicaRuntime['grant']>,
+  runId: string,
+): boolean {
+  if (!runtime.isCurrent(scope)) return false
+  const currentGrant = runtime.grantRef ? runtime.grantRef.current : runtime.grant
+  const selectedRunId = runtime.selectedRunIdRef ? runtime.selectedRunIdRef.current : runtime.selectedRunId
+  if (currentGrant !== grant || selectedRunId !== runId) return false
+  const current = runtime.detailRef.current?.runs.find((item) => item.runId === runId)
+  return current?.status === 'succeeded' && current.outputVersionId === grant.versionId
+}
+
+export async function downloadReplicaGrant(runtime: ReplicaRuntime): Promise<void> {
+  const grant = runtime.grant
+  const run = activeGrantRun(runtime)
+  const scope = runtime.scopeRef.current
+  if (!grant || !run?.outputVersionId) return
+  const busyKey = `download-${run.runId}`
+  if (!runtime.beginBusy(busyKey)) return
+  runtime.setStatus({ state: 'loading', message: '正在校验并准备复刻文件…' })
+  try {
+    const result = await downloadRemakeGrant(grant, run.outputVersionId, {
+      canSave: () => isDownloadTargetCurrent(runtime, scope, grant, run.runId),
+    })
+    applyGrantDownloadResult(runtime, scope, grant, result)
+  } catch (error) {
+    if (runtime.isCurrent(scope)) runtime.reportFailure(unexpectedFailure('', error), scope)
+  } finally {
+    runtime.endBusy(busyKey)
   }
 }
 
