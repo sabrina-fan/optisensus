@@ -15,9 +15,9 @@ import { budgetOf, putTaskBudget, getBudget, seedJmPricingRules } from './suppor
 import { generationResponseOf, NARRATION_SEGMENTS } from './support/jm-010-generation-fixtures.mts'
 
 type Runtime = Awaited<ReturnType<typeof runtime>>
-async function prepare(base: Runtime, unknown = false, unfunded = false) {
+async function prepare(base: Runtime, unknown = false) {
   const { ctx, group, project } = base
-  if (!unfunded) await fund(base, unknown)
+  if (!base.metered) await fund(base, unknown)
   const segments = NARRATION_SEGMENTS.slice(0, 2)
   const task = taskOf(
     await createTask(ctx, group, project, {
@@ -55,7 +55,7 @@ async function prepare(base: Runtime, unknown = false, unfunded = false) {
       rows: [{ index: 1, estimated_amount_cny: cny('5.000125'), can_reserve: false }],
     })
   }
-  const changed = unfunded
+  const changed = base.metered
     ? applied
     : taskOf(
         await putTaskBudget(base, task.id, { expectedVersion: applied.version, budget_cny: cny('100') }),
@@ -332,9 +332,28 @@ function moneyEntries({ ledger_entries }: ReturnType<typeof budgetOf>) {
     .sort()
 }
 
+async function verifyRecalculation(base: Runtime, usageId: string) {
+  const original = await base.usage(usageId, 'cost')
+  assert.ok('priceVersion' in original && typeof original.priceVersion === 'string')
+  assert.partialDeepStrictEqual(original, { state: 'pending', calculatedCny: null, chargedCny: null })
+  assert.partialDeepStrictEqual(base.recalculate(usageId), { reason: 'PRICE_NOT_FOUND', source: 'unknown' })
+  await base.post('cost/prices', { ...videoTariff(), priceVersion: 'late-720' })
+  const tariff = { priceVersion: 'late-720', calculatedCny: cny('3.250000') }
+  const matched = { usageId, units: '50000', revisions: 1, ...tariff }
+  const batch = base.recalculate('--batch')
+  assert.partialDeepStrictEqual(batch, { ...matched, source: 'calculated', chargedCny: null })
+  assert.deepEqual(base.recalculate(usageId), batch)
+  assert.partialDeepStrictEqual(await base.usage(usageId, 'cost'), {
+    priceVersion: original.priceVersion,
+    calculatedCny: matched.calculatedCny,
+    chargedCny: null,
+  })
+  return matched
+}
+
 test('QA-CHANNEL 无预算账户、无报价的即梦单只派一次，补算和实扣退款同单回读', async (t) => {
-  const base = await runtime(t, true, true)
-  const task = await prepare(base, true, true)
+  const base = await runtime(t, true, { metered: true })
+  const task = await prepare(base, true)
   const first = generationResponseOf(await task.submit())
   assert.equal(first.attempt?.status, 'succeeded')
   const { providerRequestId, attemptId } = first.attempt
@@ -349,26 +368,7 @@ test('QA-CHANNEL 无预算账户、无报价的即梦单只派一次，补算和
   assert.ok(initial.ledger_entries.length > 0)
   assert.deepEqual(moneyEntries(initial), [])
   assert.equal(generationResponseOf(await task.submit()).replayed, true)
-  const original = await base.usage(usageId, 'cost')
-  assert.ok('priceVersion' in original && typeof original.priceVersion === 'string')
-  assert.partialDeepStrictEqual(original, { state: 'pending', calculatedCny: null, chargedCny: null })
-  assert.partialDeepStrictEqual(base.recalculate(usageId), { reason: 'PRICE_NOT_FOUND', source: 'unknown' })
-  await base.post('cost/prices', { ...videoTariff(), priceVersion: 'late-720' })
-  const matched = {
-    usageId,
-    units: '50000',
-    revisions: 1,
-    priceVersion: 'late-720',
-    calculatedCny: cny('3.250000'),
-  }
-  const batch = base.recalculate('--batch')
-  assert.partialDeepStrictEqual(batch, { ...matched, source: 'calculated', chargedCny: null })
-  assert.deepEqual(base.recalculate(usageId), batch)
-  assert.partialDeepStrictEqual(await base.usage(usageId, 'cost'), {
-    priceVersion: original.priceVersion,
-    calculatedCny: matched.calculatedCny,
-    chargedCny: null,
-  })
+  const matched = await verifyRecalculation(base, usageId)
   generationResponseOf(await task.refresh(attemptId))
   assert.partialDeepStrictEqual(await task.read(), {
     requests: [{ usage_id: usageId, calculated_cny: matched.calculatedCny, charged_cny: null }],

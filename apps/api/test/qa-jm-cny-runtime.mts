@@ -278,7 +278,7 @@ export async function price(
     })
 }
 
-export async function runtime(t: TestContext, unpriced = false, metered = false) {
+export async function runtime(t: TestContext, unpriced = false, { metered = false } = {}) {
   const s = await prepareQaLoadSetup(resolve(import.meta.dirname, '../../..'))
   t.after(async () => {
     await s.dispose()
@@ -299,6 +299,7 @@ export async function runtime(t: TestContext, unpriced = false, metered = false)
     post,
     rotate,
     usage: usageReader(s, base.group),
+    metered,
     library: () => syntheticLibrary(base),
     recalculate: (target: string) => calculate(s, target),
     orders: vendor.orders,
