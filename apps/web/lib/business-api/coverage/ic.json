@@ -315,6 +315,28 @@
   },
   {
     "features": ["IC-002"],
+    "operation": "复制已保存的画布选区为跨画布快照",
+    "entry": "apps/web/app/ic-001/canvas/board-clipboard.ts",
+    "client": "ic.canvasClipboard.copySelection",
+    "method": "POST",
+    "path": "/api/ic/canvas/{workspaceId}/canvases/clipboard/copy",
+    "test": "apps/web/test/business-ic-clipboard.spec.mts",
+    "kind": "api",
+    "reason": "按源画布 ID、保存版本及所选节点或分组 ID 创建快照。系统剪贴板仅写令牌，不上传节点正文。"
+  },
+  {
+    "features": ["IC-002"],
+    "operation": "将跨画布快照粘贴到当前视口",
+    "entry": "apps/web/app/ic-001/canvas/board-clipboard.ts",
+    "client": "ic.canvasClipboard.pasteSelection",
+    "method": "POST",
+    "path": "/api/ic/canvas/{workspaceId}/canvases/clipboard/paste",
+    "test": "apps/web/test/business-ic-clipboard.spec.mts",
+    "kind": "api",
+    "reason": "令牌通过本地格式检查后按目标版本、视口和本次幂等键提交。仅接受对应目标的下一版和有效新节点 ID，素材失效时提示待处理。"
+  },
+  {
+    "features": ["IC-002"],
     "operation": "剪贴板粘贴媒体",
     "entry": "apps/web/app/ic-001/canvas/board-clipboard.ts",
     "client": "",

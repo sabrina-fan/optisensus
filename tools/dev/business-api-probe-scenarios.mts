@@ -152,6 +152,21 @@ async function runCanvasProbes(state: ProbeState) {
   await probeEndpoint(state, 'ic.remakePlan.downloadRemakeGrant', grant, grant.versionId)
 }
 
+async function runClipboardProbes(state: ProbeState) {
+  const source = { id: 'source', version: 3 }
+  const target = { id: 'destination', version: 7 }
+  await probeEndpoint(state, 'ic.canvasClipboard.copySelection', state.work, source, ['node-1'])
+  const viewport = { x: 20, y: 60, k: 1.25, width: 1280, height: 720 }
+  await probeEndpoint(
+    state,
+    'ic.canvasClipboard.pasteSelection',
+    state.work,
+    target,
+    'cbc_' + 'A'.repeat(43),
+    viewport,
+  )
+}
+
 async function runJmStaticProbes(state: ProbeState) {
   await probeEndpoint(state, 'jm.presets.jmPresetClient.mediaURL', state.bundle, 'key')
   for (const method of ['trash', 'create', 'rename', 'remove', 'restore', 'setDefault', 'preview'])
@@ -297,6 +312,7 @@ async function executeProbe() {
     await runAuthDiagnosticsProbes(state)
     await runImageProbes(state)
     await runCanvasProbes(state)
+    await runClipboardProbes(state)
     await runJmStaticProbes(state)
     const api = await runNarrationProbes(state)
     await runVisionAndModelsProbes(state)
@@ -319,6 +335,7 @@ export const probeScenarios = [
   previewRequest,
   verifyOriginalProbe,
   runCanvasProbes,
+  runClipboardProbes,
   runJmStaticProbes,
   runNarrationProbes,
   runVisionAndModelsProbes,

@@ -171,6 +171,12 @@ test('IC-CLIPBOARD-CROSS 快照与粘贴回执归画布模块，未登记入口�
   }
 })
 
+function checkClipboardTables(names: string[]) {
+  const clipboardNames = clipboardTables.map(([table]) => 'business.' + table)
+  assert.deepEqual(names.filter((name) => clipboardNames.includes(name)).sort(), clipboardNames.sort())
+  return names.filter((name) => !clipboardNames.includes(name))
+}
+
 test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权一致', () => {
   const current = registry()
   assert.doesNotThrow(() => validateRegistry(current))
@@ -188,12 +194,7 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
     const withClipboard = entries
       .filter((item) => !assetTables.has(item.table))
       .map(({ schema, table }) => `${schema}.${table}`)
-    const clipboardNames = clipboardTables.map(([table]) => 'business.' + table)
-    assert.deepEqual(
-      withClipboard.filter((name) => clipboardNames.includes(name)).sort(),
-      clipboardNames.sort(),
-    )
-    const withIntent = withClipboard.filter((name) => !clipboardNames.includes(name))
+    const withIntent = checkClipboardTables(withClipboard)
     assert.equal(withIntent.length, 143)
     const namesWithOrders = withIntent.filter((name) => name !== 'business.project_create_intents')
     assert.equal(namesWithOrders.length, 142)

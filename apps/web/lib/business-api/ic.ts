@@ -1,6 +1,7 @@
 export * as canvas from '../canvas-archive-client.ts'
 export * as canvasAccess from '../ic/canvas/canvas-access.ts'
 export * as canvasBundle from '../ic/canvas/bundle-archive.ts'
+export * as canvasClipboard from '../ic/canvas/canvas-clipboard-client.ts'
 export * as canvasMedia from '../ic/canvas/canvas-media.ts'
 export * as canvasNodes from '../ic/canvas/canvas-node-client.ts'
 export * as canvasPackage from '../ic/canvas/canvas-package-client.ts'

@@ -1,6 +1,6 @@
 {
   "IC-001": ["canvas", "canvasAccess", "canvasBundle", "canvasPackage", "shared.bundles"],
-  "IC-002": ["canvasMedia"],
+  "IC-002": ["canvasMedia", "canvasClipboard"],
   "IC-003": [
     "canvas",
     "canvasMedia",
