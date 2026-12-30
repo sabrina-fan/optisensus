@@ -1,5 +1,6 @@
 .directory {
   margin-block: 32px 12px;
+  overflow-wrap: anywhere;
 }
 .directory p {
   font-size: 14px;
@@ -44,7 +45,9 @@
 }
 .links a,
 .more summary {
-  padding-block: 9px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   cursor: pointer;
 }
 .links a {
@@ -54,7 +57,21 @@
 .more[open] {
   flex-basis: 100%;
 }
+.links .resume {
+  font-weight: 600;
+  gap: 6px;
+}
+.resume::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-block-start: 2px solid;
+  border-inline-end: 2px solid;
+  transform: rotate(45deg);
+}
 .more summary {
+  display: list-item;
+  padding-block: 11px;
   width: fit-content;
 }
 @container (max-width:600px) {
