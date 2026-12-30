@@ -6,6 +6,7 @@
     "canvasMedia",
     "canvasNodes",
     "nodeWriteback",
+    "nodeMediaEdit",
     "canvasPng",
     "image",
     "imageProfiles",

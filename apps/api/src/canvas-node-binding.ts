@@ -1,5 +1,6 @@
+import { isRecord } from './mp-005-contract-base.ts'
 import { randomUUID } from 'node:crypto'
-import { accessFail } from './access-policy.js'
+import { accessFail, isIdentifier } from './access-policy.js'
 import { referenceHolderId } from './asset-records.js'
 import type { AssetStore } from './asset-store.js'
 import { normalizedContentType } from './asset-views.js'
@@ -8,7 +9,7 @@ import type { CanvasHttpScope } from './canvas-http-scope.js'
 import type { CanvasStore } from './canvas-store.js'
 import type { PlatformAssetsClient } from './platform-assets.client.js'
 import { CanvasError } from './canvas/errors.ts'
-import { type BoundMedia } from './canvas-node-media-edit.ts'
+import { replaceable, replaceMedia, type BoundMedia } from './canvas-node-media-edit.ts'
 
 export type NodeContext = {
   scope: CanvasHttpScope
@@ -119,4 +120,34 @@ function verifyVersion(
     normalizedContentType(actual.contentType) !== mime
   )
     denied()
+}
+export async function editNodeMedia(ctx: NodeContext, body: unknown) {
+  if (!isRecord(body) || Object.keys(body).length !== 5) invalidNode()
+  const { projectId, nodeId, expectedVersion, assetId, versionId } = body
+  if (
+    !isIdentifier(projectId) ||
+    !isIdentifier(nodeId) ||
+    !isIdentifier(assetId) ||
+    !isIdentifier(versionId) ||
+    !Number.isSafeInteger(expectedVersion)
+  )
+    invalidNode()
+  const { workspaceId, ownerNamespace, workbench } = ctx.scope
+  const scope = { workspaceId, ownerNamespace, workbench }
+  const input = { scope, projectId: ctx.canvasId, expectedVersion, document: null }
+  const link = await verifiedLink(ctx, projectId, assetId, versionId)
+  return ctx.store.saveDocumentLocked(input, {
+    state: [] as Rollback,
+    abort: rollbackNode,
+    async run(locked, rollback) {
+      const { document, version } = locked.current
+      if (version !== expectedVersion)
+        throw new CanvasError('CANVAS_VERSION_CONFLICT', '画布已变更，请重新打开')
+      replaceable(document, nodeId, link.mime)
+      await ctx.check(projectId)
+      const bound = await bindNode(ctx, link, rollback)
+      await ctx.check(projectId)
+      return locked.persist(replaceMedia(document, nodeId, bound))
+    },
+  })
 }

@@ -1,3 +1,4 @@
+import { NodeMediaReplace } from './NodeMediaReplace.tsx'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Board } from './use-board.ts'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
@@ -103,7 +104,13 @@ export function QuickBar({ node, b, choose }: Target & { choose: Choose }) {
   const [show, open] = useState(false)
   const archive = useArchiveSource(node)
   const src = mediaSource(node) ?? archive
-  if (!src || b.locked) return null
+  if (b.locked) return null
+  if (node.type === 'audio' || node.type === 'video' || !src)
+    return (
+      <div data-panel role="group" aria-label="媒体快捷工具" className={s.bar}>
+        <NodeMediaReplace key={node.id} node={node} b={b} />
+      </div>
+    )
   const label = node.metadata.freeResize ? '锁定比例' : '自由缩放'
   function save(next: Settings) {
     set(next)
@@ -117,6 +124,7 @@ export function QuickBar({ node, b, choose }: Target & { choose: Choose }) {
   return (
     <>
       <div data-panel role="group" aria-label="图片快捷工具" className={s.bar}>
+        <NodeMediaReplace key={node.id} node={node} b={b} />
         {settings.tools.map((tool) => (
           <button key={tool} aria-label={tool} title={tool} onClick={() => choose({ node, tool, src })}>
             <span aria-hidden>{glyphs[tool]}</span>
