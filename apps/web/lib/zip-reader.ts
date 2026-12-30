@@ -369,3 +369,21 @@ export async function readZipEntry(
   const content = await inflateRaw(raw, maxBytes)
   return verifyContent(entry, content, maxBytes)
 }
+
+/** 仅读取中央目录。读取内容时仍需用 readZipEntry 校验大小与 CRC。 */
+export function listZipEntries(bytes: Uint8Array, maxEntries: number) {
+  const view = viewOf(bytes)
+  const directory = directoryOf(view)
+  if (!Number.isSafeInteger(maxEntries) || maxEntries < 1 || directory.entries > maxEntries)
+    throw new ZipReadError('too-large', '压缩包成员过多')
+  const limit = directory.cdOffset + directory.cdSize
+  let cursor = directory.cdOffset
+  const entries: { name: string; uncompressedSize: number }[] = []
+  for (let index = 0; index < directory.entries; index++) {
+    const { entry, next } = parseEntry(bytes, view, cursor, limit)
+    entries.push({ name: entry.name, uncompressedSize: entry.uncompressedSize })
+    cursor = next
+  }
+  if (cursor !== limit) throw unreadable()
+  return entries
+}
