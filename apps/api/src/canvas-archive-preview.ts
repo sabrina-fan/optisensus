@@ -5,7 +5,7 @@ import { normalizedContentType } from './asset-views.ts'
 import { CanvasError, type CanvasMediaSummary, type CanvasNode, type CanvasProject } from './canvas/index.ts'
 import { MAX_CANVAS_ARCHIVE_BYTES } from './canvas-archive-zip.ts'
 import { readPreview, safeFormat, type PreviewSource } from './canvas-preview-source.ts'
-import type { PlatformAssetsClient } from './platform-assets.client.ts'
+import type { PlatformVersion, PlatformAssetsClient } from './platform-assets.client.ts'
 import type { AuthorizedWorkbenchScope } from './workbench-access.service.ts'
 
 type Preview = {
@@ -40,6 +40,33 @@ function matchesReference(node: CanvasNode, ref: ReferenceRecord, link: VersionL
   )
 }
 
+type AuthorizedSource = PreviewSource & { pngHolder: string | undefined }
+
+function pngHolder(node: CanvasNode, link: VersionLinkRecord, ref: ReferenceRecord) {
+  const explicit = node.metadata.assetReference
+  if (!explicit || typeof explicit !== 'object' || Array.isArray(explicit)) return
+  if (
+    explicit.referenceId === ref.id &&
+    explicit.versionLinkId === link.id &&
+    explicit.versionId === link.platformVersionId &&
+    node.metadata.storageKey === 'image:' + link.assetId &&
+    /^canvas-png:[a-f0-9]{64}$/u.test(ref.holderId)
+  )
+    return ref.holderId
+  return undefined
+}
+
+function validReference(canvasId: string, node: CanvasNode, link: VersionLinkRecord, ref: ReferenceRecord) {
+  return (
+    ref.state === 'active' &&
+    ref.projectId === canvasId &&
+    ref.assetId === link.assetId &&
+    ref.versionLinkId === link.id &&
+    ref.platformVersionId === link.platformVersionId &&
+    matchesReference(node, ref, link)
+  )
+}
+
 async function authorizedLink(
   request: Preview,
   canvas: CanvasProject,
@@ -49,18 +76,15 @@ async function authorizedLink(
   const { assets, scope } = request
   const { workspaceId, ownerNamespace } = scope
   const ref = await assets.referenceFor(canvas.id, link.assetId, workspaceId, ownerNamespace)
-  if (
-    !ref ||
-    ref.state !== 'active' ||
-    ref.projectId !== canvas.id ||
-    ref.assetId !== link.assetId ||
-    ref.versionLinkId !== link.id ||
-    ref.platformVersionId !== link.platformVersionId ||
-    !matchesReference(node, ref, link)
-  )
-    return false
+  if (!ref || !validReference(canvas.id, node, link, ref)) return
   const asset = await assets.assetById(link.assetId, workspaceId, ownerNamespace)
-  return asset?.status === 'active'
+  if (asset?.status !== 'active') return
+  return {
+    pngHolder:
+      asset.projectId === canvas.id && asset.currentVersionLinkId === link.id
+        ? pngHolder(node, link, ref)
+        : undefined,
+  }
 }
 
 function checkModelSource(node: CanvasNode, media: CanvasMediaSummary) {
@@ -96,7 +120,7 @@ function selection(canvas: CanvasProject, nodeId: string) {
   return { node, media, sha256: media.sha256, contentType: checkedType(node, media) }
 }
 
-async function sourceOf(request: Preview): Promise<PreviewSource> {
+async function sourceOf(request: Preview): Promise<AuthorizedSource> {
   const { scope, assets } = request
   const canvas = await request.open()
   if (canvas.version !== request.version)
@@ -110,8 +134,9 @@ async function sourceOf(request: Preview): Promise<PreviewSource> {
       normalizedContentType(link.contentType) !== contentType
     )
       continue
-    if (await authorizedLink(request, canvas, node, link))
-      return { versionId: link.platformVersionId, sha256, contentType, bytes: media.bytes }
+    const access = await authorizedLink(request, canvas, node, link)
+    if (access)
+      return { ...access, versionId: link.platformVersionId, sha256, contentType, bytes: media.bytes }
   }
   return unavailable()
 }
@@ -125,23 +150,33 @@ function byteRange(range: string, size: number) {
   return { start, end }
 }
 
-async function verifyVersion(request: Preview, source: PreviewSource) {
+// MP-002 的 retentionUntil 是无持有临时对象的清理门槛。画布 PNG 仍须持有有效引用、
+// 版本 ready 并取得当次未过期的 preview grant，读取后复核相同持有者。
+function previewDeadline(source: AuthorizedSource, version: PlatformVersion) {
+  const until = Date.parse(version.retentionUntil)
+  if (!Number.isFinite(until)) return unavailable()
+  if (source.pngHolder && version.retentionClass === 'temp' && source.contentType === 'image/png')
+    return undefined
+  if (until <= Date.now()) return unavailable()
+  return until
+}
+
+async function verifyVersion(request: Preview, source: AuthorizedSource) {
   const { platform, scope } = request
   const caller = { actorId: scope.userId, ownerNamespace: scope.ownerNamespace }
   const version = await platform.getVersion(caller, source.versionId)
   if (
     version.status !== 'ready' ||
-    !(Date.parse(version.retentionUntil) > Date.now()) ||
     version.versionId !== source.versionId ||
     version.sha256 !== source.sha256 ||
     version.byteSize !== source.bytes ||
     normalizedContentType(version.contentType) !== source.contentType
   )
     return unavailable()
-  return { caller, until: Date.parse(version.retentionUntil) }
+  return { caller, until: previewDeadline(source, version) }
 }
 
-async function verifyAccess(request: Preview, source: PreviewSource) {
+async function verifyAccess(request: Preview, source: AuthorizedSource) {
   const scope = await request.reauthorize()
   if (
     scope.userId !== request.scope.userId ||
@@ -151,7 +186,7 @@ async function verifyAccess(request: Preview, source: PreviewSource) {
   )
     return unavailable()
   const current = await sourceOf(request)
-  if (current.versionId !== source.versionId) return unavailable()
+  if (current.versionId !== source.versionId || current.pngHolder !== source.pngHolder) return unavailable()
 }
 
 export async function previewCanvasMedia(request: Preview): Promise<AccessResult> {
@@ -173,7 +208,8 @@ export async function previewCanvasMedia(request: Preview): Promise<AccessResult
   const grant = await platform.issueReadGrant(caller, source.versionId, 'preview')
   const body = await readPreview({ source, grant, baseUrl, range })
   await verifyAccess(request, source)
-  if (Date.now() >= Math.min(until, Date.parse(grant.expiresAt))) return unavailable()
+  if (Date.now() >= Date.parse(grant.expiresAt) || (until !== undefined && Date.now() >= until))
+    return unavailable()
   return {
     status: range ? 206 : 200,
     contentType: source.contentType,
