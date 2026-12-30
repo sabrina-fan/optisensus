@@ -1,3 +1,4 @@
+import { filePaceScenario, fileRecoveryScenario } from './support/jm-005-pace-asr.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { syntheticClip } from './support/jm-014-composition-media.mts'
@@ -75,6 +76,10 @@ async function baseOf(slug: string): Promise<NarrationBase> {
 test('目标时长均衡分段、显式规划、版本冲突与回读', async () => {
   await balancedSegmentationScenario(await baseOf('seg'))
 })
+
+test('百炼校速只发一次转写，逐词计算且回读复用', filePaceScenario)
+
+test('百炼校速切换档案后旧分析和中断转写仅查原单', fileRecoveryScenario)
 
 test('从音色样本经 MP-006-V 测量语速并应用、记录与回读证据', async () => {
   await paceCalibrationScenario(await baseOf('pace'))

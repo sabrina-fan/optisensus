@@ -1,3 +1,4 @@
+import { naturalPace } from '../src/jm/pace-words.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { jmFailureStatus } from '../src/jm/errors.ts'
@@ -178,4 +179,34 @@ test('语速分析幂等键在未知提交结果时保持稳定，确定失败�
   assert.notEqual(rejectedKey, initial)
   assert.notEqual(paceIdempotencyKey('jmt_same', 2, digest, []), initial)
   assert.notEqual(paceIdempotencyKey('jmt_same', 1, 'b'.repeat(64), []), initial)
+})
+
+test('百炼校速按有效词计字，长停顿仅保留 300 毫秒，区间边界先判断再舍入', () => {
+  const word = (text: string, beginMs: number, endMs: number) => ({ text, beginMs, endMs, timingGap: false })
+  const first = word('甲乙丙丁戊己庚辛', 500, 2000)
+  const second = '壹贰叁ＡＢ１２！'
+  assert.deepEqual(naturalPace([first, word('，', 2150, 2500), word(second, 4000, 5500)]), {
+    spokenCharacters: 15,
+    wordCount: 3,
+    timedWordCount: 2,
+    effectiveMs: 3300,
+    excludedPauseMs: 1700,
+    value: 4.55,
+  })
+  assert.equal(naturalPace([first, word(second, 3500, 5000)]).effectiveMs, 4500)
+  assert.equal(naturalPace([first, word(second, 3501, 5001)]).effectiveMs, 3300)
+  assert.equal(naturalPace([first, word(second, 1500, 3000)]).value, 6)
+  const timed = (n: number, ms: number) => [word('字'.repeat(n), 0, ms)]
+  assert.equal(naturalPace(timed(15, 6000)).value, 2.5)
+  assert.equal(naturalPace(timed(21, 3000)).value, 7)
+  for (const words of [[], timed(14, 3000)])
+    assert.throws(() => naturalPace(words), { code: 'JM_NO_VALID_VOICE' })
+  for (const words of [
+    timed(15, 6001),
+    timed(21, 2999),
+    timed(15, 80),
+    [first, word(second, 400, 4200)],
+    [first, { ...word(second, 2100, 4000), beginMs: null, timingGap: true }],
+  ])
+    assert.throws(() => naturalPace(words), { code: 'JM_PACE_UNRELIABLE' })
 })

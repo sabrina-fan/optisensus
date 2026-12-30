@@ -14,6 +14,7 @@ import {
   JM_PACE_NORMALIZATION,
   JM_SPEECH_ANALYSIS_PROFILE,
 } from './pace-calibration.ts'
+import { measureFilePace } from './pace-file-asr.ts'
 import { paceLookupParameters } from './pace-policy.ts'
 import { reservationDenied, resolvePaceOrder } from './pace-review-orders.ts'
 import { carryPromptOverrides, refreshSegmentPrompts } from './prompt-edits.ts'
@@ -158,7 +159,9 @@ function asJmError(error: unknown): JmError {
 }
 
 type MeasuredPace = {
-  view: SpeechAnalysisView
+  effectiveMs: number | null
+  order?: JmJsonObject
+  previous?: JmPaceMeasurementRecord
   profile: JmPaceProfile
   analysis: JmPaceAnalysis
 }
@@ -169,10 +172,17 @@ async function measureReferencePace(
   task: JmTaskRecord,
   voice: JmTaskMediaRecord,
 ): Promise<MeasuredPace> {
+  const order = await resolvePaceOrder(deps, context, task, voice).catch(async (error: unknown) => {
+    const failure = asJmError(error)
+    await recordFailure(deps, context, task, { view: null, pending: undefined }, failure).catch(
+      () => undefined,
+    )
+    throw failure
+  })
+  if (order.file) return measureFilePace({ deps, context, task, voice, ...order, waitMs: waitMs() })
   let pending: JmJsonObject | undefined
   let view: SpeechAnalysisView | null = null
   try {
-    const order = await resolvePaceOrder(deps, context, task, voice)
     const { key } = order
     let request: SpeechAnalysisLookupInput
     let submitted: SpeechAnalysisView
@@ -200,7 +210,11 @@ async function measureReferencePace(
     view = submitted
     view = await waitForAnalysis(deps, context, submitted, request)
     pending = undefined
-    return { view, profile: buildPaceProfile(view), analysis: buildPaceSnapshot(view) }
+    return {
+      effectiveMs: measurementNumbers(view).effectiveMs,
+      profile: buildPaceProfile(view),
+      analysis: buildPaceSnapshot(view),
+    }
   } catch (error) {
     if (reservationDenied(error)) pending = undefined
     const jmError = asJmError(error)
@@ -240,7 +254,6 @@ function calibrationStoreInput(
   mode: 'measure' | 'apply',
   now: Date,
 ): JmCalibrateTaskStoreInput {
-  const numbers = measurementNumbers(measured.view)
   const update: JmUpdateTaskStoreInput = {
     taskId: task.id,
     expectedVersion: task.version,
@@ -262,12 +275,14 @@ function calibrationStoreInput(
     update,
     measurement: {
       id: `jmpm_${randomUUID()}`,
-      analysisId: measured.view.analysisId,
-      profileKey: measured.view.profileKey,
+      analysisId: measured.profile.analysis_id,
+      profileKey: measured.profile.profile_key,
       speed: measured.profile.speed,
-      spokenCharacters: numbers.spokenCharacters,
-      effectiveMs: numbers.effectiveMs,
-      evidence: measurementEvidence(measured.view),
+      spokenCharacters: measured.profile.spoken_characters,
+      effectiveMs: measured.effectiveMs,
+      evidence: measured.order
+        ? { ...measured.order, mode, appliedVersion: task.version + 1 }
+        : measured.analysis.evidence,
       createdByUserId: context.userId,
       now,
     },
@@ -293,6 +308,9 @@ export async function calibrateTaskPace(
   if (!voice) throw new JmError('JM_VOICE_REQUIRED', '请先上传音色参考音频')
   const planningTask = mode === 'apply' ? await forPlanning(deps, context, task) : task
   const measured = await measureReferencePace(deps, context, task, voice)
+  const previous = measured.previous
+  if (previous?.evidence?.appliedVersion === task.version && previous.evidence.mode === mode)
+    return { task, media, profile: measured.profile, analysis: measured.analysis, measurement: previous }
   let stored: { task: JmTaskRecord; measurement: JmPaceMeasurementRecord }
   try {
     stored = await deps.store.applyPaceCalibration(

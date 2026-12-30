@@ -96,6 +96,35 @@ async function existingPaceOrder(
   return (await reservedAnalysis(deps, context, order)) ? order : null
 }
 
+function recover(key: string, measurements: JmPaceMeasurementRecord[]) {
+  const evidence = measurements.find((row) => row.evidence?.pendingKey === key)?.evidence
+  const parameters = paceLookupParameters.find((candidate) =>
+    isDeepStrictEqual(candidate, evidence?.parameters),
+  )
+  return { file: false as const, key, recover: true as const, parameters }
+}
+
+function fileOrder(
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  voice: JmTaskMediaRecord,
+  measurements: JmPaceMeasurementRecord[],
+) {
+  const digest = policyFingerprintOf({
+    context,
+    taskId: task.id,
+    round: task.roundKey,
+    version: voice.platformVersionId,
+    sha256: voice.sha256,
+    byteSize: voice.byteSize,
+  })
+  const key = 'jm_pace_file_' + digest
+  const previous = measurements.find((row) => row.evidence?.fileOrder === key)
+  const pending = previous?.status !== 'succeeded' ? previous?.profileKey : undefined
+  const profileKey = pending || process.env.OPTISENSUS_FILE_ASR_PROFILE?.trim()
+  return profileKey ? { file: true as const, key, profileKey, previous } : null
+}
+
 // 计量单的身份由发起人、任务版本、原音频和上一次明确结束的测量决定。
 // 发布配置可能在进程中断期间变化，不能用它决定是否产生第二笔预留。
 export async function resolvePaceOrder(
@@ -108,13 +137,6 @@ export async function resolvePaceOrder(
     (row) => row.createdByUserId === context.userId,
   )
   const previous = previousKey(measurements, task)
-  function recover(key: string) {
-    const evidence = measurements.find((row) => row.evidence?.pendingKey === key)?.evidence
-    const parameters = paceLookupParameters.find((candidate) =>
-      isDeepStrictEqual(candidate, evidence?.parameters),
-    )
-    return { key, recover: true as const, parameters }
-  }
   const fingerprint = policyFingerprintOf({ context, voiceVersion: voice.platformVersionId })
   const order = paceIdempotencyKey(
     task.id,
@@ -124,17 +146,37 @@ export async function resolvePaceOrder(
     fingerprint,
   )
   const saved = await existingPaceOrder(deps, context, previous, order)
-  if (saved) return recover(saved)
+  if (saved) return recover(saved, measurements)
 
+  const file = fileOrder(context, task, voice, measurements)
+  if (file) return previous ? recover(previous, measurements) : file
+
+  return legacyOrder(deps, context, task, voice, { measurements, previous, order })
+}
+
+async function legacyOrder(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmTaskRecord,
+  voice: JmTaskMediaRecord,
+  history: { measurements: JmPaceMeasurementRecord[]; previous: string | undefined; order: string },
+) {
+  const { measurements, previous, order } = history
   const capability = await analysisCapability(deps, context)
   const unavailable = modelAvailabilityError(capability)
   const policyKey = paceRequestKey(context, task, voice, measurements, capability)
-  if (previous && (unavailable || previous === policyKey || previous === order)) return recover(previous)
+  if (previous && (unavailable || previous === policyKey || previous === order))
+    return recover(previous, measurements)
   // 兼容旧版已按策略指纹预留的原单。无预留模式仍按模型与授权版本区分测量。
-  if (await reservedAnalysis(deps, context, policyKey)) return recover(policyKey)
+  if (await reservedAnalysis(deps, context, policyKey)) return recover(policyKey, measurements)
   if (unavailable) throw unavailable
   const parameters = paceParameters(capability)
   validatePaceParameters(capability, parameters)
   const mode = await (await deps.budget()).quoteBudgetMode(context.scope, context.userId, null)
-  return { key: mode === 'unmetered' ? policyKey : order, recover: false as const, parameters }
+  return {
+    file: false as const,
+    key: mode === 'unmetered' ? policyKey : order,
+    recover: false as const,
+    parameters,
+  }
 }
