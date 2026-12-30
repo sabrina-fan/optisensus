@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><title>画布管理</title>
+  <main>
+    <h1>我的画布</h1>
+    <section></section>
+    <input type="file" data-testid="archive-file-input" /><button data-testid="archive-import-button">
+      导入归档
+    </button>
+    <button id="json">导出 JSON</button><button id="zip">导出 ZIP</button><output></output>
+  </main>
+  <script type="module">
+    import { canvas, canvasPackage } from '/ic.js'
+    const scope = JSON.parse(decodeURIComponent(location.hash.slice(1)))
+    const ws = scope.workspace.id
+    const selected = new Map()
+    const output = document.querySelector('output')
+    const list = document.querySelector('section')
+    async function refresh() {
+      const result = await canvas.listCanvases(ws)
+      if (!result.ok) throw Error(result.error.message)
+      selected.clear()
+      list.replaceChildren()
+      for (const item of result.value) {
+        const label = document.createElement('label')
+        const check = document.createElement('input')
+        check.type = 'checkbox'
+        check.dataset.batchId = item.id
+        check.onchange = () => (check.checked ? selected.set(item.id, item) : selected.delete(item.id))
+        label.append(check, item.name)
+        list.append(label)
+      }
+    }
+    document.querySelector('[data-testid="archive-import-button"]').onclick = async (event) => {
+      const button = event.currentTarget
+      button.disabled = true
+      list.inert = true
+      const file = document.querySelector('input[type=file]').files[0]
+      const result = await canvas.importCanvasArchive(ws, {
+        name: file.name,
+        bytes: new Uint8Array(await file.arrayBuffer()),
+      })
+      if (result.ok) await refresh()
+      else output.textContent = result.error.message
+      list.inert = false
+      button.disabled = false
+    }
+    document.querySelector('#json').onclick = async () => {
+      const result = await canvasPackage.exportCanvasPackage(ws, { projectIds: [...selected.keys()] })
+      if (result.ok) canvas.triggerBlobDownload(new Blob([JSON.stringify(result.value)]), 'projects.json')
+      else output.textContent = result.error.message
+    }
+    document.querySelector('#zip').onclick = async () => {
+      const result = await canvasPackage.exportCanvasSelectionArchive(scope, [...selected.values()])
+      if (result.ok) canvas.triggerBlobDownload(result.value.blob, result.value.fileName)
+      else output.textContent = result.error.message
+    }
+    await refresh()
+  </script>
+</html>

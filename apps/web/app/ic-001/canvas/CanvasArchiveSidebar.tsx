@@ -1,3 +1,5 @@
+import { CanvasBatch } from './CanvasBatch.tsx'
+import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import type { ChangeEvent, RefObject } from 'react'
 import type { CanvasProjectSummary } from '../../../lib/canvas-archive-types.ts'
 import type { CanvasCollection } from './use-canvas-collection.ts'
@@ -8,12 +10,14 @@ import { ReportPanel, SuccessReportPanel } from './CanvasArchiveReport.tsx'
 import styles from './CanvasArchive.module.css'
 
 function CanvasListPanel({
+  detail,
   canvases,
   selectedId,
   listLoading,
   busy,
   onSelect,
 }: {
+  detail: WorkbenchDetail | undefined
   canvases: CanvasProjectSummary[]
   selectedId: string | null
   listLoading: boolean
@@ -35,31 +39,32 @@ function CanvasListPanel({
           当前工作空间暂无画布。
         </p>
       ) : (
-        <ul className={styles.canvasList}>
-          {canvases.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className={
-                  item.id === selectedId
-                    ? `${styles.canvasItem} ${styles.canvasItemActive}`
-                    : styles.canvasItem
-                }
-                data-testid="canvas-item"
-                data-canvas-id={item.id}
-                data-version={String(item.version)}
-                aria-current={item.id === selectedId ? 'true' : undefined}
-                data-selected={String(item.id === selectedId)}
-                onClick={() => void onSelect(item.id)}
-                disabled={busy !== null}
-              >
-                <span className={styles.canvasName}>{item.name}</span>
-                <time dateTime={item.updatedAt}>{item.updatedAt.slice(0, 10)}</time>
-                <span className={styles.mono}>v{item.version}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <CanvasBatch
+          detail={detail}
+          canvases={canvases}
+          disabled={busy !== null}
+          className={styles.canvasList}
+        >
+          {(item) => (
+            <button
+              type="button"
+              className={
+                item.id === selectedId ? `${styles.canvasItem} ${styles.canvasItemActive}` : styles.canvasItem
+              }
+              data-testid="canvas-item"
+              data-canvas-id={item.id}
+              data-version={String(item.version)}
+              aria-current={item.id === selectedId ? 'true' : undefined}
+              data-selected={String(item.id === selectedId)}
+              onClick={() => void onSelect(item.id)}
+              disabled={busy !== null}
+            >
+              <span className={styles.canvasName}>{item.name}</span>
+              <time dateTime={item.updatedAt}>{item.updatedAt.slice(0, 10)}</time>
+              <span className={styles.mono}>v{item.version}</span>
+            </button>
+          )}
+        </CanvasBatch>
       )}
     </section>
   )
@@ -132,7 +137,7 @@ function ImportStatusBlock({ canWrite, importStatus }: { canWrite: boolean; impo
   )
 }
 
-function ArchiveImportPanel({
+export function ArchiveImportPanel({
   canWrite,
   busy,
   selectedFile,
@@ -169,6 +174,7 @@ function ArchiveImportPanel({
 }
 
 export function CanvasArchiveSidebar({
+  detail,
   canWrite,
   busy,
   collection,
@@ -177,6 +183,7 @@ export function CanvasArchiveSidebar({
 }: {
   canWrite: boolean
   busy: BusyState
+  detail: WorkbenchDetail | undefined
   collection: CanvasCollection
   imported: CanvasImport
   onSelect: (canvasId: string) => void | Promise<void>
@@ -184,6 +191,7 @@ export function CanvasArchiveSidebar({
   return (
     <aside className={styles.sidebar}>
       <CanvasListPanel
+        detail={detail}
         canvases={collection.canvases}
         selectedId={collection.selectedId}
         listLoading={collection.listLoading}
