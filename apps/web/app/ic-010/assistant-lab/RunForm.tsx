@@ -25,6 +25,11 @@ function ProfileField(props: {
         disabled={props.running || props.capabilities.length === 0}
       >
         {props.capabilities.length === 0 ? <option value="">暂无可用文本模型</option> : null}
+        {!props.profileKey && props.capabilities.length > 0 ? (
+          <option value="" disabled>
+            请重新选择模型
+          </option>
+        ) : null}
         {props.capabilities.map((item) => (
           <option key={item.profileKey} value={item.profileKey}>
             {item.profileKey} · {item.modelId}（{item.provider}）
@@ -193,7 +198,9 @@ export function RunForm(props: {
         </p>
       ) : (
         <p className={styles.hint} data-testid="model-empty">
-          当前工作空间还没有可用的文本模型配置，请联系管理员在模型设置中发布后再试。
+          {props.capabilities.length
+            ? '原模型不可用，请重新选择模型。'
+            : '当前工作空间还没有可用的文本模型配置，请联系管理员在模型设置中发布后再试。'}
         </p>
       )}
       {props.children}

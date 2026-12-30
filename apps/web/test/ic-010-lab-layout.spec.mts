@@ -90,7 +90,7 @@ test('IC-010 长名换行，窄屏可直接写消息，键盘查看节点后返�
   expect(state.writes).toBe(0)
 })
 
-async function mockLabTurn(page: Page, secondProfile = false) {
+async function mockLabTurn(page: Page, secondProfile = false, secondGrant = false) {
   await page.route('**/assistant/history', (r) => r.fulfill({ json: { status: 'ok', sessions: [] } }))
   await page.route('**/models/system-prompts', (r) => r.fulfill({ json: { status: 'ok', skillOptions: [] } }))
   const profile = fullCapabilities({
@@ -120,7 +120,8 @@ async function mockLabTurn(page: Page, secondProfile = false) {
     updatedAt: date,
     revokedAt: null,
   }
-  for (const [name, items] of Object.entries({ grants: [grant], audit: [], changes: [] })) {
+  const grants = secondGrant ? [grant, { ...grant, id: 'lab-other' }] : [grant]
+  for (const [name, items] of Object.entries({ grants, audit: [], changes: [] })) {
     await page.route('**/assistant/' + name, (r) => r.fulfill({ json: { status: 'ok', [name]: items } }))
   }
   const reply =
@@ -303,4 +304,67 @@ test('IC-010 画布助手首次能力加载前输入加载后保留，同空间�
   await page.getByTestId('model-profile-select').selectOption('lab-alt')
   await expect(page.getByTestId('model-profile-select')).toHaveValue('lab-alt')
   await expect(page.getByTestId('assistant-message')).toHaveValue('')
+})
+
+test('IC-010 切回已有授权恢复各自模型和重试键，不把另一授权的草稿带入本轮', async ({ page, site }) => {
+  await mockLabTurn(page, true, true)
+  const runs: unknown[] = []
+  await page.route('**/assistant/run', (r) => {
+    runs.push(r.request().postDataJSON())
+    return r.abort()
+  })
+  await open(page, site.url)
+  const grants = page.getByTestId('grant-select')
+  const models = page.getByTestId('model-profile-select')
+  const input = page.getByTestId('assistant-message')
+  await grants.selectOption('lab-read')
+  await models.selectOption('lab-alt')
+  await input.fill('第二模型的草稿')
+  await page.getByTestId('assistant-run').click()
+  await expect(page.getByTestId('run-error')).toBeVisible()
+  await grants.selectOption('lab-other')
+  await expect(input).toHaveValue('')
+  await models.selectOption('lab-chat')
+  await input.fill('第一模型下尚未发送的内容')
+  await grants.selectOption('lab-read')
+  await expect(input).toHaveValue('')
+  await expect(models).toHaveValue('lab-alt')
+  await page.reload()
+  await expect(grants).toHaveValue('lab-read')
+  await expect(models).toHaveValue('lab-alt')
+  await input.fill('第二模型的草稿')
+  await page
+    .getByTestId('assistant-run-panel')
+    .screenshot({ path: test.info().outputPath('grant-profile.png') })
+  await page.getByTestId('assistant-run').click()
+  await expect(page.getByTestId('run-error')).toBeVisible()
+  expect(runs).toHaveLength(2)
+  expect(runs[1]).toEqual(runs[0])
+  expect(runs[1]).toMatchObject({
+    grantId: 'lab-read',
+    profileKey: 'lab-alt',
+    expectedModel: { modelId: 'chat-02' },
+  })
+  await grants.selectOption('lab-other')
+  await expect(models).toHaveValue('lab-chat')
+  expect(runs).toHaveLength(2)
+})
+
+test('IC-010 已存授权的模型不可用时不得借当前档案送出，用户可重新选档', async ({ page, site }) => {
+  await mockLabTurn(page)
+  await page.addInitScript(() => sessionStorage.setItem('ica-choice:space:scene:lab-read', 'removed'))
+  let runs = 0
+  page.on('request', (r) => {
+    if (r.url().endsWith('/assistant/run')) runs++
+  })
+  await open(page, site.url)
+  const model = page.getByTestId('model-profile-select')
+  await expect(model).toHaveValue('lab-chat')
+  await page.getByTestId('grant-select').selectOption('lab-read')
+  await page.getByTestId('assistant-message').fill('待重新选档')
+  await expect(page.getByTestId('assistant-run')).toBeDisabled()
+  await expect(model).toHaveValue('')
+  await model.selectOption('lab-chat')
+  await expect(page.getByTestId('assistant-message')).toHaveValue('')
+  expect(runs).toBe(0)
 })

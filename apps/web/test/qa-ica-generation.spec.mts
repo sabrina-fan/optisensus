@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { withAssistant } from './support/qa-ica-browser.mts'
-import { modelSubmitBody } from '../../api/test/support/script-video-http-model-helpers.mts'
-import { open, prompt } from './support/ic-010-generation-browser.mts'
+import { modelSubmitBody, modelRequests } from '../../api/test/support/script-video-http-model-helpers.mts'
+import { open, prompt, singleImageEdit } from './support/ic-010-generation-browser.mts'
 
 test('IC-010 生图草稿保留来源顺序，明确审批后再回填并可撤销，全程不送生成订单', async ({ page }) => {
   await withAssistant(page, async (h, origin) => {
@@ -320,4 +320,67 @@ test('IC-010 省略音色时展示各档案已授权默认值，用户选择后�
     await field('change-confirm').click()
     await expect(field('canvas-version')).toHaveText('v2')
   })
+})
+
+test('IC-010 专用视频两类能力均可选，核价确认后刷新只查原单', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    const flow = await open(page, h, origin, false, 'scoped')
+    const { field, ask, decisions, orders } = flow
+    await ask('generate_video', { seconds: 6, size: '720x1280' })
+    const model = field('media-model')
+    await expect(model.locator('option')).toHaveCount(3)
+    await expect(model).toContainText('happywan')
+    await expect(model).toHaveValue('')
+    await expect(field('media-confirm')).toBeDisabled()
+    await field('media-project').selectOption(flow.projectId)
+    await model.selectOption('seedance')
+    await field('generation-mode').selectOption('execute')
+    await field('media-approval').screenshot({ path: test.info().outputPath('video-options.png') })
+    const before = modelRequests(h.modelSimulator).length
+    const sent = () => modelRequests(h.modelSimulator).slice(before)
+    await field('media-confirm').click()
+    const dialog = field('video-cost-confirm')
+    await expect(dialog).toContainText('可能超出预算')
+    expect(sent()).toHaveLength(0)
+    await dialog.getByRole('button', { name: '知悉风险，继续生成' }).click()
+    await expect(field('media-recover')).toBeEnabled()
+    await page.reload()
+    await expect(field('media-confirm')).toHaveCount(0)
+    await field('media-recover').click()
+    await expect(field('media-result')).toContainText('归档 1 份')
+    expect(decisions.map((d) => d.generationMode)).toEqual(['quote', 'execute', 'recover'])
+    for (const d of decisions)
+      expect(d).toMatchObject({
+        profileKey: 'seedance',
+        expectedModel: { modelId: 'seedance-async-v1', configVersion: 1 },
+      })
+    expect(decisions[2]).not.toHaveProperty('confirmation')
+    expect(sent()).toHaveLength(1)
+    expect(modelSubmitBody(sent()[0]!)).toMatchObject({ purpose: 'video.generate', profileKey: 'seedance' })
+    expect(orders()).toHaveLength(0)
+  })
+})
+
+test('IC-010 专用配音标签保留授权音色，视频标签与撤权档案不可选', async ({ page }) => {
+  await withAssistant(page, async (h, origin) => {
+    const flow = await open(page, h, origin, false, 'scoped')
+    await flow.ask('generate_audio', { voice: 'guide' })
+    const model = flow.field('media-model')
+    await expect(model.locator('option')).toHaveCount(2)
+    await expect(model).toContainText('narrator')
+    await execute(flow, 'narrator')
+    await expect(flow.field('media-result')).toContainText('归档 1 份')
+    const calls = h.modelSimulator.requests.filter(
+      (r) => r.path === '/v1/speech/syntheses' && r.method === 'POST',
+    )
+    expect(calls).toHaveLength(1)
+    expect(modelSubmitBody(calls[0]!)).toMatchObject({
+      model: { profileKey: 'narrator', purpose: 'speech.synthesize' },
+      synthesis: { voice: 'guide' },
+    })
+  })
+})
+
+test('IC-010 单图编辑只列可用引用档案，授权后按原图归档版本编辑', async ({ page }) => {
+  await withAssistant(page, (h, origin) => singleImageEdit(page, h, origin))
 })
