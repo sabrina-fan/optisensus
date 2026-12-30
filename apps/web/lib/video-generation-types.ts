@@ -68,6 +68,12 @@ export type VideoGenerationReference = {
 }
 
 export type VideoGenerationRequestBody = {
+  elements?: {
+    name: string
+    role: string
+    description?: string
+    references: { assetId: string; versionId: string }[]
+  }[]
   shots?: { prompt: string; durationSec: number }[]
   sourceDraft?: { invocationId: string; platformVersionId: string }
   expectedModel?: { modelId: string; configVersion: number }

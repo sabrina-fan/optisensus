@@ -1,3 +1,5 @@
+import { checkAssets } from './canvas-node-elements.ts'
+import { readVideoElements } from '../../video-generation-task-parse.ts'
 import { saveCanvasDocument } from '../../canvas-archive-client.ts'
 import type { CanvasProject } from '../../canvas-archive-types.ts'
 import { planNode } from './canvas-node-plan.ts'
@@ -5,6 +7,7 @@ import { nodeRequest } from './canvas-node-request.ts'
 import {
   collectVideoGeneration,
   fetchVideoCreationModels,
+  fetchVideoAssets,
   preflightVideoGeneration,
   confirmVideoGeneration,
   recoverVideoGeneration,
@@ -26,7 +29,7 @@ export async function nodeVideo(
   const path = videoPath(workspaceId, projectId)
   const send = async () => {
     const confirmation = await confirmVideoGeneration(path, body)
-    if (body.shots) await preflightVideoGeneration(workspaceId, projectId, body)
+    if (body.shots || body.elements) await preflightVideoGeneration(workspaceId, projectId, body)
     await verify()
     return submitVideoGeneration(path, body, confirmation)
   }
@@ -52,8 +55,9 @@ export type EditScope = {
   canvas: CanvasProject
   nodeId: string
   profile: ModelCapability
+  projectId: string
 }
-export async function saveVideoField(run: EditScope, key: 'shots', value: unknown[]) {
+export async function saveVideoField(run: EditScope, key: 'shots' | 'elements', value: unknown[]) {
   const { workspaceId, canvas, nodeId, profile } = run
   const models = await fetchVideoCreationModels(workspaceId)
   const current = models.find((p) => p.profileKey === profile.profileKey)
@@ -69,6 +73,11 @@ export async function saveVideoField(run: EditScope, key: 'shots', value: unknow
     } else delete metadata[key]
     return { ...n, metadata }
   })
+  if (key === 'elements' && value.length) {
+    const elements = readVideoElements(value)
+    if (!elements) throw Error('元素配置无效')
+    checkAssets(elements, await fetchVideoAssets(workspaceId, run.projectId), current)
+  }
   const saved = await saveCanvasDocument(workspaceId, canvas.id, canvas.version, {
     ...canvas.document,
     nodes,

@@ -1,3 +1,4 @@
+import { ElementPanel } from './canvas-video-elements.tsx'
 import { useState } from 'react'
 import { ShotPanel } from './canvas-video-shots.tsx'
 import { DraftPanel } from './canvas-video-draft.tsx'
@@ -55,6 +56,12 @@ export function VideoSettings({ state, ...props }: FrameEditor & { state: VideoS
       <ShotPanel
         {...editor('shots')}
         key={JSON.stringify([props.canvas.version, props.node.id, state.profile.profileKey])}
+        profile={state.profile}
+        projectId={state.projectId}
+      />
+      <ElementPanel
+        {...editor('elements')}
+        key={JSON.stringify([props.canvas.version, props.node.id, state.profile.profileKey, state.projectId])}
         profile={state.profile}
         projectId={state.projectId}
       />

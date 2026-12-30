@@ -22,7 +22,9 @@ export type VideoControls = {
   elements?: ElementLimits
 }
 export type Shot = { prompt: string; durationSec: number }
-export type VideoInput = { sourceDraft?: DraftSource; shots?: Shot[] }
+export type ElementRef = { assetId: string; versionId: string }
+export type VideoElement = { name: string; role: string; description?: string; references: ElementRef[] }
+export type VideoInput = { sourceDraft?: DraftSource; shots?: Shot[]; elements?: VideoElement[] }
 
 function draftSource(value: Record<string, unknown>): DraftSource | undefined {
   const { invocationId, platformVersionId } = value
@@ -118,6 +120,7 @@ export function parseVideoInput(body: Record<string, unknown>): VideoInput | und
   if (fields.length !== 1) return
   if (body.kind !== 'video' || !body.expectedModel || body.workflow !== undefined || (body.count ?? 1) !== 1)
     return
+  if (fields[0] === 'elements') return parseElements(body.elements)
   if (fields[0] === 'shots') return parseShots(body.shots)
   return parseSource(body)
 }
@@ -144,6 +147,7 @@ const GENERATION_ALLOWED = new Set([
   'workflow',
   'sourceDraft',
   'shots',
+  'elements',
 ])
 export function hasGenerationBodyKeys(body: Record<string, unknown>): boolean {
   return (
@@ -236,7 +240,14 @@ type ControlledVideo = VideoInput & {
   references: readonly { role: string }[]
   parameters: Record<string, unknown>
 }
-export function controlIssue(controls: VideoControls | undefined, input: ControlledVideo) {
+export function controlIssue(
+  config: { videoControls?: VideoControls; maxReferences: number } | undefined,
+  input: ControlledVideo,
+  media: readonly string[],
+) {
+  const controls = config?.videoControls
+  if (input.elements)
+    return elementIssue(controls?.elements, input, input.elements, media, config?.maxReferences ?? 0)
   if (!input.shots) return
   const limits = controls?.shots
   if (!limits || !limits.modes.includes(videoMode(input.references))) return '当前档案或参考模式未授权分镜'
@@ -251,5 +262,64 @@ function shotIssue(shots: Shot[], limits: ShotLimits, total: unknown) {
     sum += shot.durationSec
   }
   if (sum > limits.maxTotalDurationSec || sum !== total) return '镜头时长之和超限或与视频总时长不一致'
+  return undefined
+}
+
+function nonBlank(value: unknown): value is string {
+  return typeof value === 'string' && !!value.trim()
+}
+function refsOf(value: unknown) {
+  if (!Array.isArray(value) || !value.length || value.length > 8) return
+  const references: ElementRef[] = []
+  for (const ref of value) {
+    if (!isRecord(ref) || !hasExactKeys(ref, ['assetId', 'versionId'])) return
+    if (
+      !matchesPattern(ref.assetId, MP005_PATTERNS.profileKey) ||
+      !matchesPattern(ref.versionId, MP005_PATTERNS.profileKey)
+    )
+      return
+    references.push({ assetId: ref.assetId, versionId: ref.versionId })
+  }
+  return references
+}
+function readElement(value: unknown) {
+  if (!isRecord(value) || !nonBlank(value.name) || !nonBlank(value.role)) return
+  const { name, role, description } = value
+  if (description !== undefined && !nonBlank(description)) return
+  if (Object.keys(value).some((k) => !['name', 'role', 'description', 'references'].includes(k))) return
+  const references = refsOf(value.references)
+  if (references) return { name, role, ...(description !== undefined && { description }), references }
+  return undefined
+}
+function parseElements(raw: unknown) {
+  if (!Array.isArray(raw) || !raw.length || raw.length > 8) return
+  const elements: VideoElement[] = []
+  for (const item of raw) {
+    const parsed = readElement(item)
+    if (!parsed) return
+    elements.push(parsed)
+  }
+  return { elements }
+}
+function elementIssue(
+  limits: ElementLimits | undefined,
+  input: ControlledVideo,
+  items: VideoElement[],
+  media: readonly string[],
+  max: number,
+) {
+  if (!limits || !limits.modes.includes(videoMode(input.references))) return '当前档案或参考模式不支持元素'
+  if (items.length > limits.maxCount) return '元素数量超限'
+  let offset = input.references.length
+  for (const [index, item] of items.entries()) {
+    const label = '第 ' + (index + 1) + ' 个元素'
+    if (!limits.roles.includes(item.role)) return label + '角色未授权'
+    if (item.references.length > limits.maxReferencesPerElement) return label + '参考数量超限'
+    for (const _ref of item.references) {
+      if (++offset > max) return label + '超出总参考数量'
+      if (!limits.mediaKinds.some((k) => media[offset - 1]?.startsWith(k + '/')))
+        return label + '素材类别不支持'
+    }
+  }
   return undefined
 }

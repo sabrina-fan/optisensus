@@ -324,6 +324,17 @@ function pinned(value: unknown) {
 }
 
 function readControls(record: Record<string, unknown>) {
+  if (record.elements !== undefined) {
+    const elements = readVideoElements(record.elements)
+    if (
+      !elements ||
+      record.shots !== undefined ||
+      record.sourceDraft !== undefined ||
+      !pinned(record.expectedModel).expectedModel
+    )
+      return
+    return { elements }
+  }
   if (record.shots !== undefined) return restoredShots(record)
   const source = asRecord(record.sourceDraft)
   if (record.sourceDraft !== undefined && !validDraft(record, source)) return
@@ -383,4 +394,39 @@ function readShot(item: unknown) {
   )
     return
   return { prompt: row.prompt, durationSec: row.durationSec }
+}
+
+function elementRef(raw: unknown) {
+  const ref = asRecord(raw)
+  if (!ref || Object.keys(ref).length !== 2 || !isText(ref.assetId, 128) || !isText(ref.versionId, 128))
+    return
+  return { assetId: ref.assetId, versionId: ref.versionId }
+}
+function elementText(raw: unknown): raw is string {
+  return typeof raw === 'string' && !!raw.trim()
+}
+function elementFields(item: Record<string, unknown>) {
+  const { name, role, description } = item
+  if (!elementText(name) || !elementText(role)) return
+  if (description !== undefined && !elementText(description)) return
+  if (Object.keys(item).some((k) => !['name', 'role', 'references', 'description'].includes(k))) return
+  return { name, role, ...(description !== undefined && { description }) }
+}
+export function readVideoElements(raw: unknown) {
+  if (!Array.isArray(raw) || !isIntegerBetween(raw.length, 1, 8)) return
+  const elements = []
+  for (const value of raw) {
+    const item = asRecord(value)
+    if (!item || !Array.isArray(item.references) || !item.references.length) return
+    const fields = elementFields(item)
+    if (!fields) return
+    const references = []
+    for (const link of item.references) {
+      const ref = elementRef(link)
+      if (!ref) return
+      references.push(ref)
+    }
+    elements.push({ ...fields, references })
+  }
+  return elements
 }

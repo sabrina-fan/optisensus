@@ -1,3 +1,4 @@
+import { elementRequest } from './canvas-node-elements.ts'
 import { shotRequest } from './canvas-node-shots.ts'
 import { speech } from './canvas-node-audio.ts'
 export { audioFields } from './canvas-node-audio.ts'
@@ -37,7 +38,10 @@ function visual(plan: Plan, meta: Meta, profile: Profile, system: string) {
   else if (meta.quality) parameters.quality = field(meta.quality)
   const count = Number(meta.count ?? 1)
   if (!Number.isSafeInteger(count) || count < 1 || count > 10) throw new Error('生成数量无效')
-  const control = shotRequest(meta, profile, references, parameters)
+  const control = {
+    ...shotRequest(meta, profile, references, parameters),
+    ...elementRequest(meta, profile, references),
+  }
   const size = visualSize(plan, profile, meta, parameters, count)
   return { kind, count, parameters, references, ...size, ...control }
 }
@@ -83,7 +87,8 @@ export function nodeRequest(
   const purpose = kind === 'video' ? videoPurpose(profile) : nodePurpose(kind)
   const model = { purpose, profileKey: profile.profileKey }
   validateOptions(meta)
-  if (meta.shots !== undefined && kind !== 'video') throw Error('分镜只能用于视频')
+  if (['shots', 'elements'].some((key) => meta[key] !== undefined) && kind !== 'video')
+    throw Error('分镜或元素只能用于视频')
   if (kind === 'text') return { ...model, ...textRequest(plan, profile, systemPrompt.trim()) }
   if (kind === 'audio') {
     checkSpeechReferences(meta, references)

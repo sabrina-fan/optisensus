@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>视频元素</title>
+<style>body{background:#f2f4f7;color:#223446;font:16px/1.6 system-ui}main{margin:10vh auto;background:white;border-radius:16px;padding:32px;max-width:36rem}button,select,input{font:inherit;padding:7px 10px;border:1px solid #bdcbd4;border-radius:8px;margin:4px}button{background:#235b56;color:white}output{display:block;margin:18px 0}</style>
+<main><h2>港湾日出 · 视频元素</h2><form><label>名称<input name="title" required></label><label>角色<select name="role"></select></label><p><label>项目素材<select name="asset" required></select></label></p><button>保存绑定</button><button type="button">解绑</button><button type="button">按元素生成</button></form><output>读取授权…</output></main>
+<script type="module">
+import {canvas,canvasNodes,video} from '/ic.js'
+const [workspaceId,projectId,id]=location.hash.slice(1).split('/')
+const form=document.querySelector('form'),note=document.querySelector('output')
+const {title,role,asset}=form.elements
+const [,clear,send]=document.querySelectorAll('button')
+let run,assets
+async function open(){
+ const reply=await canvas.openCanvas(workspaceId,id)
+ if(!reply.ok)throw Error(reply.error.message)
+ const node=reply.value.document.nodes[0]
+ const profile=(await canvasNodes.nodeProfiles(workspaceId,'video')).find(p=>p.profileKey==='video-test')
+ const limits=profile.generation.videoControls.elements
+ assets=(await video.fetchVideoAssets(workspaceId,projectId)).filter(a=>limits.mediaKinds.includes(a.contentType.split('/')[0]))
+ run={workspaceId,projectId,profile,canvas:reply.value,nodeId:node.id,draft:node.metadata.composerContent}
+ const item=node.metadata.elements?.[0]
+ title.value=item?.name??''
+ role.replaceChildren(...limits.roles.map(r=>new Option(r,r)))
+ asset.replaceChildren(new Option('请选择',''),...assets.map(a=>new Option(a.name,a.versionId)))
+ if(item){role.value=item.role;asset.value=item.references[0].versionId}
+ note.textContent='画布版本 '+run.canvas.version
+ send.disabled=!item
+}
+async function save(rows){
+ try{await canvasNodes.saveVideoField(run,'elements',rows);await open()}catch(e){note.textContent=e.message}
+}
+form.onsubmit=e=>{e.preventDefault();const a=assets.find(a=>a.versionId===asset.value);save([{name:title.value,role:role.value,references:[{assetId:a.id,versionId:a.versionId}]}])}
+clear.onclick=()=>save([])
+send.onclick=async()=>{try{note.textContent=(await canvasNodes.runNode(run)).status}catch(e){note.textContent=e.message}}
+open().catch(e=>note.textContent=e.message)
+</script></html>

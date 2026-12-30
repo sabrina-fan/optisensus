@@ -6,7 +6,7 @@ import type { FrameEditor } from './canvas-video-frames.tsx'
 import styles from './CanvasArchive.module.css'
 
 export type VideoEditor = FrameEditor & { profile: ModelCapability; projectId: string }
-export function useVideoRows<T>(props: VideoEditor, key: 'shots', initial: T[]) {
+export function useVideoRows<T>(props: VideoEditor, key: 'shots' | 'elements', initial: T[]) {
   const [rows, setRows] = useState(initial)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -40,6 +40,7 @@ export function useVideoRows<T>(props: VideoEditor, key: 'shots', initial: T[]) 
   }
 }
 type Editor = ReturnType<typeof useVideoRows<Shot>>
+const secondsWidth = { width: '4rem' }
 function ShotRows({ rows, update, locked }: Editor) {
   const [drag, setDrag] = useState<number>()
   function move(from: number, to: number) {
@@ -79,7 +80,7 @@ function ShotRows({ rows, update, locked }: Editor) {
           秒{' '}
           <input
             type="number"
-            style={{ width: '4rem' }}
+            style={secondsWidth}
             min={1}
             value={r.durationSec || ''}
             onChange={(e) => edit(i, { durationSec: Number(e.target.value) })}
@@ -146,21 +147,46 @@ export function ShotPanel(props: VideoEditor) {
             添加镜头
           </button>
         )}
-        <button
-          type="button"
-          className={styles.button}
-          disabled={locked || !dirty || !!issue}
-          onClick={() => void save()}
-        >
-          保存分镜
-        </button>
-        {dirty && (
-          <button type="button" disabled={locked} onClick={reset}>
-            放弃编辑
-          </button>
-        )}
+        <VideoRowActions
+          label="保存分镜"
+          save={save}
+          reset={reset}
+          locked={locked}
+          dirty={dirty}
+          error={error}
+          issue={issue}
+        />
       </div>
-      <span role="status">{error || issue}</span>
     </details>
+  )
+}
+
+export function VideoRowActions({
+  save,
+  reset,
+  dirty,
+  locked,
+  error,
+  issue,
+  label,
+}: Pick<Editor, 'save' | 'reset' | 'dirty' | 'locked' | 'error'> & { issue: string; label: string }) {
+  return (
+    <>
+      <button
+        type="button"
+        className={styles.button}
+        disabled={locked || !dirty || !!issue}
+        onClick={() => void save()}
+      >
+        {label}
+      </button>
+      {dirty && (
+        <button type="button" disabled={locked} onClick={reset}>
+          放弃编辑
+        </button>
+      )}
+
+      <span role="status">{error || issue}</span>
+    </>
   )
 }

@@ -123,7 +123,7 @@ async function generate(
   const count = Number(body.count)
   if (body.kind === 'video') {
     const result = await nodeVideo(run, body, id, async () => {
-      if (!body.shots) await preflight(path, body, profile)
+      if (!body.shots && !body.elements) await preflight(path, body, profile)
       await authorizedProfile(run, 'video')
       await currentCanvas(run)
       await reserve()

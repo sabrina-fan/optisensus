@@ -41,6 +41,7 @@ import { parseDepthOutput, resolveDepthInput } from './mp-005-depth.js'
 import {
   effectiveGenerationCount,
   parseGenerationOutput,
+  generationMedia,
   resolveGenerationInput,
   type ModelGenerationOutput,
   type GenerationOutputExpectation,
@@ -251,7 +252,7 @@ export class ModelGatewayService {
     const profile = profiles.find((item) => item.profileKey === parsed.profileKey)
     if (profile === undefined)
       accessFail('MODEL_PROFILE_NOT_FOUND', '模型配置不存在', 404, 'model_profile_not_found')
-    const mediaTypes = resolved.generation.references.map((reference) => reference.sample.mediaType)
+    const mediaTypes = generationMedia(resolved)
     const outcome = preflightGeneration(profile, parsed, mediaTypes)
     if (!outcome.ok) {
       const { status, code, message } = outcome.failure
@@ -294,7 +295,7 @@ export class ModelGatewayService {
     const parsed = parseGenerationBody(body)
     if (parsed === undefined) invalidInput()
     const store = await this.assets.store()
-    if (parsed.sourceDraft || parsed.shots) invalidInput()
+    if (parsed.sourceDraft || parsed.shots || parsed.elements) invalidInput()
     const result = await submitProjectGeneration(store, this.budgeted, this.modelClient(), call, parsed)
     const { generation, registered } = await this.registerGeneration(
       result.invocation,
