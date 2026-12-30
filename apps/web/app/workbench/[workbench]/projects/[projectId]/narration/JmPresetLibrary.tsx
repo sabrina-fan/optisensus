@@ -86,6 +86,8 @@ function categoryChoices(editor: PresetEditor, group: Group, details: BundleReso
         new Set(details.map((d) => d.payload.category).filter((c): c is string => typeof c === 'string')),
       )
 }
+const emptyFilter = { category: '', query: '' } as const
+
 type FiltersProps = {
   filters: PresetFilters
   update: (next: PresetFilters) => void
@@ -93,7 +95,7 @@ type FiltersProps = {
 function Browser({ editor, group, filters, update }: { editor: PresetEditor; group: Group } & FiltersProps) {
   const { client, rows, details, loading, error, refresh } = useDirectory(editor, group)
   const view = usePreview(client, editor)
-  const { category: filter, query } = filters[group] ?? { category: '', query: '' }
+  const { category: filter, query } = filters[group] ?? emptyFilter
   const setFilter = (category: string) => update({ ...filters, [group]: { category, query } })
   const setQuery = (text: string) => update({ ...filters, [group]: { category: filter, query: text } })
 
