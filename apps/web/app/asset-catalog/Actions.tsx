@@ -1,4 +1,5 @@
 'use client'
+import { mountFileIntake } from '../../lib/file-intake/control.ts'
 import { useEffect, useRef, useState } from 'react'
 import { createIntent, save, select, remove } from '../../lib/asset-catalog-client.ts'
 import type { CatalogEntry, CatalogResult, CatalogScope } from '../../lib/asset-catalog-types.ts'
@@ -31,7 +32,7 @@ export function useActions(api: CatalogScope, projects: ProjectSummary[], refres
       current.current = null
     }
   }
-  return { api, projects, run, message, report }
+  return { api, projects, run, message, report, refresh }
 }
 export type Tools = ReturnType<typeof useActions>
 function options(projects: ProjectSummary[]) {
@@ -47,35 +48,38 @@ export function SavePanel({ tools }: { tools: Tools }) {
     useProjectAssets(tools)
   if (!projects.length) return null
   return (
-    <div className="actions">
-      <select
-        aria-label="来源项目"
-        value={projectId}
-        onChange={(e) => {
-          reset()
-          choose(e.target.value)
-        }}
-      >
-        {options(projects)}
-      </select>
-      <button onClick={() => void browse()}>查看项目素材</button>
-      <select aria-label="项目素材" value={index} onChange={(e) => pick(Number(e.target.value))}>
-        {assets.map((a, i) => (
-          <option key={a.id} value={i}>
-            {a.name}
-          </option>
-        ))}
-      </select>
-      <input
-        aria-label="素材分类"
-        value={category}
-        placeholder="分类（可选）"
-        onChange={(e) => edit(e.target.value)}
-      />
-      <button disabled={!assets.length} onClick={store}>
-        另存到个人库
-      </button>
-    </div>
+    <>
+      <div className="actions">
+        <select
+          aria-label="来源项目"
+          value={projectId}
+          onChange={(e) => {
+            reset()
+            choose(e.target.value)
+          }}
+        >
+          {options(projects)}
+        </select>
+        <button onClick={() => void browse()}>查看项目素材</button>
+        <select aria-label="项目素材" value={index} onChange={(e) => pick(Number(e.target.value))}>
+          {assets.map((a, i) => (
+            <option key={a.id} value={i}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+        <input
+          aria-label="素材分类"
+          value={category}
+          placeholder="分类（可选）"
+          onChange={(e) => edit(e.target.value)}
+        />
+        <button disabled={!assets.length} onClick={store}>
+          另存到个人库
+        </button>
+      </div>
+      <FileIntake tools={tools} projectId={projectId} />
+    </>
   )
 }
 export function Actions({ item, tools }: { item: CatalogEntry; tools: Tools }) {
@@ -145,4 +149,18 @@ function useProjectAssets(tools: Tools) {
     void run(input, (requestId, signal) => save(api, { ...input, requestId }, signal), '已保存到个人库')
   }
   return { projectId, choose, assets, index, pick, category, edit, reset, browse, store }
+}
+
+function FileIntake({ tools, projectId }: { tools: Tools; projectId: string }) {
+  const root = useRef<HTMLDivElement>(null)
+  const refresh = useRef(tools.refresh)
+  useEffect(() => {
+    refresh.current = tools.refresh
+  }, [tools.refresh])
+  const { workspaceId, workbench } = tools.api
+  useEffect(() => {
+    if (!root.current || !projectId) return
+    return mountFileIntake(root.current, { workspaceId, workbench, projectId }, () => refresh.current())
+  }, [workspaceId, workbench, projectId])
+  return <div ref={root} />
 }

@@ -1,6 +1,7 @@
 {
   "SH-001": ["workspace", "projectIntent", "accessGuard", "projectCover"],
   "SH-002": [
+    "fileIntake",
     "preview",
     "gallery",
     "library",

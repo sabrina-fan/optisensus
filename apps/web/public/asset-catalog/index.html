@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>个人库 · Optisensus</title>
     <link rel="stylesheet" href="./catalog.css" />
+    <link rel="stylesheet" href="../file-intake/intake.css" />
   </head>
   <body>
     <main class="catalog">
@@ -20,6 +21,7 @@
           <input aria-label="素材分类" placeholder="分类（可选）" />
           <button id="store" disabled>另存到个人库</button>
         </div>
+        <div id="intake"></div>
         <output></output>
       </div>
       <section>
@@ -32,7 +34,7 @@
     </script>
     <script type="module">
       import { bindBusinessHost } from './host.js'
-      import { assetCatalog, integration } from './shared.js'
+      import { assetCatalog, integration, fileIntake } from './shared.js'
       const context = document.querySelector('#context')
       const scope = JSON.parse(context.textContent)
       context.remove()
@@ -48,9 +50,11 @@
         for (const node of [list, panel, status]) node.replaceChildren()
       }
       function mount() {
+        let dispose
         const host = bindBusinessHost({
           ...scope,
           clear: () => {
+            dispose?.()
             clear()
             document.querySelector('#tools').replaceChildren()
           },
@@ -84,7 +88,20 @@
           store.disabled = true
           assets.replaceChildren()
         }
-        source.onchange = resetAssets
+        function attach() {
+          dispose?.()
+          if (source.value)
+            dispose = fileIntake.mountFileIntake(
+              tools.querySelector('#intake'),
+              { ...api, projectId: source.value },
+              load,
+            )
+        }
+        attach()
+        source.onchange = () => {
+          resetAssets()
+          attach()
+        }
         tools.querySelector('#browse').onclick = () => {
           resetAssets()
           const projectId = source.value
