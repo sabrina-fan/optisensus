@@ -139,3 +139,63 @@ Optisensus 继续负责用户、空间、工作台权限、项目内容、审批
 4. **部署后**按第八节在生产核验空间做低频冒烟检查，观察错误率、队列、资源、费用和告警。发现异常先停受影响操作，核对原单和数据状态，再按已验证的方案处置。
 
 工单记录候选版本、测试环境、样例来源、执行时间、预期与实测、脱敏证据和未覆盖风险。通过、失败、未跑和不适用分开填写。未跑或不适用须写明原因，缺少必要证据的范围不签收。
+
+## 十、一个 COS 桶供生产和本地使用
+
+生产和本地共用一个私有 COS 桶。以下是启用浏览器直传时的目标配置，是否已生效以桶规则回读、中台运行配置和实际上传结果为准。日常自动化仍用本地替身，只有获准的 COS 联验才接入真实桶。
+
+### 生产测试账号的文件放在哪里
+
+**生产测试账号在正式网站上传的文件放在生产前缀下的专用核验空间，不会自动进入 `testing/`。** 当前中台按实例配置 `PLATFORM_COS_PREFIX`，再按调用方、环境、租户和工作台的 `ownerNamespace` 计算存储范围。账号名称和角色不决定文件路径。在正式项目中使用测试账号也不能隔离数据。
+
+| 场景 | 建议的新前缀示例 | 隔离方式 |
+| --- | --- | --- |
+| 正式业务和生产核验 | `recordings/production/` | 核验账号仅加入核验空间，使用独立项目、工作台命名空间和合成素材。按空间、项目和批次登记对象及引用 |
+| 本地直传联验 | `recordings/local/` | 本地中台使用独立凭据，仅授权本地前缀，不能读写生产对象 |
+| 临时隔离实例联验 | `recordings/testing/<批次>/` | 每批独立前缀、身份和临时库。仅在第八节隔离要求满足时使用，无需为生产测试账号另建实例 |
+
+前缀示例只用于规划新写入。上线前核对实际路径和 CAM 权限，禁止把覆盖整个 `recordings/*` 的生产凭据发给本地。已有前缀参与对象定位，不直接改名或搬迁。保留历史代理留存对象的原读取配置，切换前后分别验证旧文件可读。禁止按整个生产前缀或账号名批量清理。
+
+### 一套 CORS 配置，三条浏览器直传规则
+
+生产用户和生产核验账号共用正式站来源。本地支持以下两个 HTTP 来源，端口必须匹配。其他端口不会自动获准。CORS 管理浏览器跨域访问，用户权限、对象范围和临时签名仍由服务端校验。
+
+```xml
+<CORSConfiguration>
+  <CORSRule>
+    <AllowedOrigin>https://optisensus.tazhuyipet.com</AllowedOrigin>
+    <AllowedMethod>PUT</AllowedMethod>
+    <AllowedHeader>Content-Type</AllowedHeader>
+    <AllowedHeader>x-cos-forbid-overwrite</AllowedHeader>
+  </CORSRule>
+  <CORSRule>
+    <AllowedOrigin>http://localhost:3000</AllowedOrigin>
+    <AllowedMethod>PUT</AllowedMethod>
+    <AllowedHeader>Content-Type</AllowedHeader>
+    <AllowedHeader>x-cos-forbid-overwrite</AllowedHeader>
+  </CORSRule>
+  <CORSRule>
+    <AllowedOrigin>http://127.0.0.1:3000</AllowedOrigin>
+    <AllowedMethod>PUT</AllowedMethod>
+    <AllowedHeader>Content-Type</AllowedHeader>
+    <AllowedHeader>x-cos-forbid-overwrite</AllowedHeader>
+  </CORSRule>
+</CORSConfiguration>
+```
+
+共用此桶并开启直传的中台实例均须配置完整来源列表。以下只列直传相关项，桶名、地域、实例前缀和凭据分别配置。生产和本地各自的登录、接口和签发权限仍须独立限制。
+
+```dotenv
+PLATFORM_STORAGE_DRIVER=cos
+PLATFORM_COS_DIRECT_UPLOAD=true
+PLATFORM_COS_PROXY_RETAIN=false
+PLATFORM_COS_DIRECT_ORIGINS=https://optisensus.tazhuyipet.com,http://localhost:3000,http://127.0.0.1:3000
+```
+
+### 更新、验收与回退
+
+1. 用 [GET Bucket cors](https://cloud.tencent.com/document/product/436/8274) 备份完整配置，记录中台原配置和历史读取路径。确认桶从未开启版本控制，中台能查询版本和 CORS 状态。已启用或暂停版本控制时停止直传切换。
+2. [PUT Bucket cors](https://cloud.tencent.com/document/product/436/8279) 整体替换配置。先合并现有规则、保留已有参数并审核差异，不直接用样例覆盖。中台会拒绝通配符、未登记来源及缺少必要请求头的规则。遇到同桶其他应用冲突先暂停，不能擅删规则或扩大授权。
+3. 协调桶规则与中台配置切换，回读后分别从三个来源验证 PUT 预检，另测未登记来源被拒。先在本地用合成文件验证直传、断点续传、确认和摘要。检查浏览器实际向 COS 发出 PUT，代理上传成功不能替代直传证据。
+4. 生产仅在明确授权的核验窗口，用核验账号和专用项目少量上传合成文件，复核保存重开、图片预览、视频拖动、下载、跨空间拒绝、撤权后拒绝新授权及旧链接到期。不得触发模型派单。核对批次归属、引用和删除权限后再按业务流程清理，不能删除的对象登记保留。
+5. 异常时停止签发新直传授权，保留在途上传和新旧对象记录，协调恢复原桶规则与中台配置。复验旧文件及切换期新增文件可读，再恢复上传。仅恢复 CORS 无法恢复文件或数据库记录。
