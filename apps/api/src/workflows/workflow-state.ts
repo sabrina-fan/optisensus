@@ -1,4 +1,4 @@
-import { modelMeterOnly } from '../budget-policy.js'
+import { modelMeterOnly } from '../budget-policy.ts'
 import {
   isRecord,
   type StepAttempt,
