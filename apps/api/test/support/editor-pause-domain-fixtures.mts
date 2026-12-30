@@ -54,7 +54,9 @@ export function initialSnapshot() {
   )
 }
 
-export function speechEvidence(overrides: Partial<EditorPauseTrimEvidence> = {}): EditorPauseTrimEvidence {
+export function speechEvidence(
+  overrides: Partial<Exclude<EditorPauseTrimEvidence, { engine: 'ffmpeg' }>> = {},
+): EditorPauseTrimEvidence {
   const base: EditorPauseTrimEvidence = {
     schemaVersion: '1.0',
     timeBase: 'milliseconds',

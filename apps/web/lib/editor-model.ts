@@ -331,15 +331,29 @@ function validPauseReview(value: unknown): boolean {
   return value.reasons.every((entry) => typeof entry === 'string')
 }
 
+function validPauseLanes(value: Record<string, unknown>): boolean {
+  if (value.engine === 'ffmpeg' || value.schemaVersion === 'ffmpeg.silence.v1') {
+    return (
+      value.engine === 'ffmpeg' &&
+      value.schemaVersion === 'ffmpeg.silence.v1' &&
+      value.timeBase === 'milliseconds' &&
+      !('voice' in value || 'localVoice' in value || 'voiceComparison' in value)
+    )
+  }
+  return (
+    validPauseLane(value.voice) &&
+    validPauseLane(value.localVoice) &&
+    validPauseComparison(value.voiceComparison)
+  )
+}
+
 function validPauseEvidence(value: unknown): value is EditorPauseTrimEvidence {
   if (!isObject(value)) return false
   return (
     validPauseEvidenceBase(value) &&
     validPauseAudio(value.audio) &&
     validPauseLane(value.silence) &&
-    validPauseLane(value.voice) &&
-    validPauseLane(value.localVoice) &&
-    validPauseComparison(value.voiceComparison) &&
+    validPauseLanes(value) &&
     validPauseReview(value.review)
   )
 }

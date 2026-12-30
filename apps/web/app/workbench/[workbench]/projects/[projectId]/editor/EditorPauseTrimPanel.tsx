@@ -26,7 +26,7 @@ function PauseStatus({
       ? '重新分析失败，已保留原分析'
       : '分析失败，停顿剪辑保持关闭'
     : pause.loading
-      ? '正在分析静音与人声证据…'
+      ? '正在分析原片停顿…'
       : pause.draft.enabled
         ? `已开启 · 分析 ${pause.draft.analysisId ?? '—'}`
         : '已关闭 · 保留全片与全部原音轨'
@@ -86,7 +86,6 @@ function IntervalList({
 }
 
 function PauseEvidence({ evidence }: { evidence: EditorPauseTrimEvidence }) {
-  const comparison = evidence.voiceComparison
   return (
     <div className={pauseStyles.pauseEvidence} data-testid="editor-pause-evidence">
       <IntervalList
@@ -95,6 +94,21 @@ function PauseEvidence({ evidence }: { evidence: EditorPauseTrimEvidence }) {
         totalMs={evidence.silence.totalMs}
         testId="editor-pause-silence-interval"
       />
+      {evidence.engine === 'ffmpeg' && evidence.schemaVersion === 'ffmpeg.silence.v1' ? (
+        <p className={styles.warning} data-testid="editor-pause-review">
+          FFmpeg 仅检测静音，未检测人声。请回听原片，逐处手动确认后才会剪短停顿。
+        </p>
+      ) : (
+        <VoiceEvidence evidence={evidence} />
+      )}
+    </div>
+  )
+}
+
+function VoiceEvidence({ evidence }: { evidence: Exclude<EditorPauseTrimEvidence, { engine: 'ffmpeg' }> }) {
+  const comparison = evidence.voiceComparison
+  return (
+    <>
       <IntervalList
         label="云端人声区间"
         intervals={evidence.voice.intervals}
@@ -130,7 +144,7 @@ function PauseEvidence({ evidence }: { evidence: EditorPauseTrimEvidence }) {
           分析证据无需人工复核。
         </p>
       )}
-    </div>
+    </>
   )
 }
 
@@ -198,7 +212,7 @@ function PauseCuts({
   if (pause.loading) {
     return (
       <p className={styles.note} data-testid="editor-pause-loading">
-        正在请求服务端声音区间与波形分析…
+        正在检测原片中的静音区间…
       </p>
     )
   }
@@ -257,7 +271,7 @@ export function EditorPauseTrimPanel({
         <span className={styles.fieldLabel}>按停顿剪辑口播</span>
         {canWrite && (
           <p className={styles.note}>
-            默认关闭：保留全片与全部原音轨。开启后按服务端静音区间与人声证据生成可复核剪辑点；未确认或不确定的静音不会应用，也不会吞掉字幕或替换时段。
+            默认关闭，保留全片与原音轨。开启后请逐处复核静音区间。仅剪去手动确认的停顿，保留字幕和替换时段。
           </p>
         )}
       </div>

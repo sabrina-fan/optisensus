@@ -9,7 +9,7 @@ import {
   requestEditor,
   type EditorGroup,
 } from './editor-http-flow.mts'
-import { pauseTrimMedia, type PauseTrimMedia } from './editor-pause-media.mts'
+import { pauseTrimMedia, type PauseTrimMedia, type PauseAudio } from './editor-pause-media.mts'
 
 export type PauseCutPointView = {
   id: string
@@ -100,9 +100,13 @@ async function uploadImage(
   })
 }
 
-export async function seedSource(ctx: FlowContext, label: string): Promise<PauseSeed> {
+export async function seedSource(
+  ctx: FlowContext,
+  label: string,
+  audio: PauseAudio = 'tone',
+): Promise<PauseSeed> {
   const target = await createEditorGroup(ctx, label)
-  const media = await pauseTrimMedia()
+  const media = await pauseTrimMedia(audio)
   const source = await uploadVideo(ctx, target, media)
   const image = await uploadImage(ctx, target, media)
   const initialized = await initEditor(ctx, target, {

@@ -55,9 +55,15 @@ function hasVoiceEvidence(lane: VoiceLane | undefined): boolean {
   return (lane.totalMs ?? 0) > 0
 }
 
+function silenceOnly(
+  evidence: EditorPauseTrimEvidence,
+): evidence is Extract<EditorPauseTrimEvidence, { engine: 'ffmpeg' }> {
+  return evidence.engine === 'ffmpeg' && evidence.schemaVersion === 'ffmpeg.silence.v1'
+}
+
 function needsVoiceMismatchReview(evidence: EditorPauseTrimEvidence): boolean {
   return (
-    evidence.voiceComparison?.consistent === false ||
+    (!silenceOnly(evidence) && evidence.voiceComparison?.consistent === false) ||
     evidence.review?.reasons?.includes('voice_evidence_mismatch') === true
   )
 }
@@ -80,7 +86,10 @@ function evidenceReasons(
   sourceDurationMs: number,
 ): EditorPauseTrimCutReason[] {
   const reasons = reviewReasons(evidence)
-  if (!hasVoiceEvidence(evidence.voice) || !hasVoiceEvidence(evidence.localVoice)) {
+  if (
+    !silenceOnly(evidence) &&
+    (!hasVoiceEvidence(evidence.voice) || !hasVoiceEvidence(evidence.localVoice))
+  ) {
     reasons.push('no_voice_evidence')
   }
   if (durationMismatch(evidence, sourceDurationMs)) reasons.push('duration_mismatch')
@@ -119,6 +128,7 @@ function candidateReasons(
   ) {
     reasons.push('edge_pause')
   }
+  if (silenceOnly(evidence)) return reasons
   reasons.push(...laneReasons(evidence.voice, 'voice_overlap', candidate))
   reasons.push(...laneReasons(evidence.localVoice, 'local_voice_overlap', candidate))
   return reasons

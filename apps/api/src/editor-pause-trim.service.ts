@@ -81,10 +81,12 @@ export class EditorPauseTrimService {
         }
       }
       const actor = { ...editorScope, userId: scope.userId }
-      const { id, input } = pauseOrder(actor, asset, redoOf)
+      const order = pauseOrder(actor, asset, redoOf)
+      const { id } = order
       const existing = await store.findPauseTrimAnalysis(editorScope, id)
       if (existing) return { status: 201, body: { status: 'ok', analysis: analysisViewOf(existing) } }
-      const analyzed = await this.platform.analyzeSource(actor, input)
+      const analyzed = await this.platform.analyzeSource(actor, order, asset, route.signal)
+      if (analyzed.evidence.engine === 'ffmpeg') await this.reauthorize(route, scope)
       const cutPoints = cutPointsFromEvidence(analyzed.evidence, { fps, frameCount })
       const record: EditorPauseTrimAnalysisRecord = {
         id,
@@ -114,6 +116,15 @@ export class EditorPauseTrimService {
         body: { status: 'ok', analysis: analysisViewOf(stored) },
       }
     })
+  }
+
+  private async reauthorize(route: EditorRoute, scope: ServiceScope) {
+    const current = await this.workbench.authorizeProjectScope(
+      { ...route, action: 'create_project_pause_trim_analysis' },
+      true,
+    )
+    if (current.userId !== scope.userId || current.ownerNamespace !== scope.ownerNamespace)
+      throw new EditorError('EDITOR_ASSET_UNAVAILABLE', '原片访问权限已变更。')
   }
 
   async getAnalysis(route: EditorRoute, rawAnalysisId: string): Promise<AccessResult> {
