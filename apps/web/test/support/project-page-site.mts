@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { expect, test as base } from '@playwright/test'
@@ -105,13 +106,29 @@ function loginReply(cookie: string | undefined, logins: string[]) {
   })
 }
 
-async function startSite() {
+function projectApi() {
   const requests: string[] = []
   const credentials: string[] = []
+  const identityCredentials: string[] = []
   const logins: string[] = []
   let revoked = false
   const api = createServer((req, res) => {
     res.setHeader('content-type', 'application/json')
+    if (req.url === '/v1/workbench') {
+      const cookie = req.headers.cookie ?? ''
+      identityCredentials.push(cookie)
+      if (
+        !/^(?:__Secure-)?better-auth\.session_token=[a-z-]{2,24}$/.test(cookie) ||
+        cookie.endsWith('=expired')
+      ) {
+        res.writeHead(401).end('{}')
+        return
+      }
+      const id = createHash('sha256').update(cookie).digest('hex')
+      const user = { id, name: '合成成员', email: 'example@example.test', role: 'user' }
+      res.writeHead(200).end(JSON.stringify({ status: 'ok', user, entry: { id: 'home', protected: true } }))
+      return
+    }
     if (req.url === '/api/auth/get-session') {
       res.writeHead(200).end(loginReply(req.headers.cookie, logins))
       return
@@ -129,6 +146,20 @@ async function startSite() {
     const [status, body] = reply(req.url, req.headers.cookie)
     res.writeHead(status).end(JSON.stringify(body))
   })
+  return {
+    api,
+    requests,
+    credentials,
+    identityCredentials,
+    logins,
+    revoke() {
+      revoked = true
+    },
+  }
+}
+
+async function startSite() {
+  const { api, ...observations } = projectApi()
   api.listen(0, '127.0.0.1')
   await once(api, 'listening')
   try {
@@ -148,12 +179,7 @@ async function startSite() {
     })
     return {
       url: 'http://127.0.0.1:' + web.port,
-      requests,
-      credentials,
-      logins,
-      revoke() {
-        revoked = true
-      },
+      ...observations,
       async stop() {
         await web.running.stop()
         api.close()

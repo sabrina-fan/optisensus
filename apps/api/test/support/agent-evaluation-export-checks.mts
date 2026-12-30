@@ -100,7 +100,9 @@ async function runSanitizedBatch(ctx: ExportCheckContext, sc: ModelScenario): Pr
   assert.ok(toolEvidence)
   assert.equal(toolEvidence.name, 'create_text_node')
   assert.equal(toolEvidence.kind, 'write')
-  assert.deepEqual((toolEvidence.arguments as JsonRecord).position, { x: 120, y: 80 })
+  // 模型只提议文本内容，显式布局坐标属于 MCP 客户端，不能混入模型证据。
+  assert.deepEqual(toolEvidence.arguments, { title: '合成画布笔记', content: '助手合成的正文' })
+  assert.equal(Object.hasOwn(toolEvidence.arguments as JsonRecord, 'position'), false)
   assert.ok((toolEvidence.result as JsonRecord).nodeId)
 
   const versions = record.versions as JsonRecord

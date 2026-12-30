@@ -227,6 +227,7 @@ test('JM 同址切换身份只转发当次安全会话，页面不含其他用�
     ['jm-user-b', '乙样片', '甲样片', 'false'],
   ] as const) {
     site.credentials.length = 0
+    site.identityCredentials.length = 0
     const secure = '__Secure-better-auth.session_token=' + actor
     const response = await page.request.get(
       site.url + '/workbench/jm/projects/film/narration?workspaceId=space',
@@ -234,6 +235,7 @@ test('JM 同址切换身份只转发当次安全会话，页面不含其他用�
     )
     const html = await response.text()
     expect(site.credentials).toEqual([secure, secure])
+    expect(site.identityCredentials).toEqual([secure])
     expect(html).toContain(name)
     expect(html).not.toContain(other)
     expect(html).not.toContain(actor)
