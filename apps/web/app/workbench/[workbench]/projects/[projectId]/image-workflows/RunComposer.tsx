@@ -189,7 +189,7 @@ function ComposerActions({
         </button>
       </div>
       <div className={styles.panelNote}>
-        {minimum} 至 8 项 · 生成可能消耗模型额度
+        {minimum} 至 8 项 · 生成可能消耗模型额度，费用待核
         <details>
           <summary>本次请求标识</summary>
           <code data-testid="image-workflow-idempotency-key">{wf.state.idempotencyKey}</code>

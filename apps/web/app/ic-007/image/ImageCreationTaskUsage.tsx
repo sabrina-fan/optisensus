@@ -8,7 +8,7 @@ export function ImageCreationTaskUsage({ task }: { task: ImageCreationTask }) {
     return (
       <section className={styles.detailBlock} data-testid="image-task-usage" data-state="empty">
         <h3>用量与费用</h3>
-        <p className={styles.emptyInline}>暂无用量回执</p>
+        <p className={styles.emptyInline}>暂无用量回执，费用待核</p>
       </section>
     )
   }

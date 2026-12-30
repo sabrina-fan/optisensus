@@ -320,7 +320,7 @@ function SingleActions({ state }: { state: FormState }) {
           {busy ? '请求中…' : result ? '查询原单' : '提交生成'}
           {targetLabel(plan)}
         </button>
-        <span className={styles.hint}>使用工作空间预算，相同输入复用原单</span>
+        <span className={styles.hint}>费用待核，相同输入复用原单</span>
       </div>
       {error ? (
         <p role="alert" className={styles.status} data-state="error">

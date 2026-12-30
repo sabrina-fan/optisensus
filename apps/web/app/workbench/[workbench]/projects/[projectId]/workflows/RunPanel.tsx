@@ -10,12 +10,17 @@ import { WorkflowStatusPill } from './WorkflowStatusPill.tsx'
 import { progressItems, runStatusLabel, timeText } from './workflow-format.ts'
 import sharedStyles from './workflows.module.css'
 
-function recoveryHint(steps: WorkflowStep[]) {
+function recoveryHint(steps: WorkflowStep[], meterOnly: boolean) {
   const codes = new Set(
     steps
       .filter((step) => step.status === 'failed')
       .map(({ error }) => (error && typeof error === 'object' && 'code' in error ? error.code : null)),
   )
+  if (
+    meterOnly &&
+    ['BUDGET_ACCOUNT_MISSING', 'PRICING_RULE_MISSING', 'BUDGET_EXCEEDED'].some((code) => codes.has(code))
+  )
+    return '费用待核。核对原任务后，可点击「仅恢复未完成步骤」。'
   if (codes.has('BUDGET_ACCOUNT_MISSING'))
     return '请先由工作台管理员为运行人配置预算账户并核对任务定价，再点击「仅恢复未完成步骤」。'
   if (codes.has('PRICING_RULE_MISSING')) return '请先由工作台管理员配置任务定价，再点击「仅恢复未完成步骤」。'
@@ -27,6 +32,8 @@ function recoveryHint(steps: WorkflowStep[]) {
 }
 
 function RunBanners({ run }: { run: WorkflowRun }) {
+  const meterOnly = run.meterOnly === true && (run.workbench === 'ic' || run.workbench === 'cy')
+  const fee = meterOnly ? '费用待核，按实际用量记账。' : ''
   if (run.status === 'failed') {
     return (
       <div
@@ -37,7 +44,7 @@ function RunBanners({ run }: { run: WorkflowRun }) {
         <strong>
           下一步 · 检查「{run.steps.find((step) => step.status === 'failed')?.title ?? '失败步骤'}」
         </strong>
-        <span>{recoveryHint(run.steps)}</span>
+        <span>{recoveryHint(run.steps, meterOnly)}</span>
       </div>
     )
   }
@@ -50,7 +57,7 @@ function RunBanners({ run }: { run: WorkflowRun }) {
       >
         <strong>运行已完成</strong>
         <span>
-          全部 {run.progress.total} 个步骤成功，完成于 {timeText(run.completedAt)}。
+          全部 {run.progress.total} 个步骤成功，完成于 {timeText(run.completedAt)}。{fee}
         </span>
       </div>
     )
@@ -65,7 +72,7 @@ function RunBanners({ run }: { run: WorkflowRun }) {
         <strong>
           下一步 · {run.steps.find((step) => step.status === 'waiting_confirmation')?.title ?? '等待人工确认'}
         </strong>
-        <span>批准后继续执行。退回将停止本次运行，恢复后可重新审批。</span>
+        <span>{fee}批准后继续执行。退回将停止本次运行，恢复后可重新审批。</span>
       </div>
     )
   }
@@ -76,7 +83,7 @@ function RunBanners({ run }: { run: WorkflowRun }) {
       role="status"
     >
       <strong>下一步 · 等待任务完成</strong>
-      <span>任务完成后，点击「刷新推进」查看结果并启动下一步。</span>
+      <span>任务完成后，点击「刷新推进」查看结果并启动下一步。{fee}</span>
     </div>
   )
 }
