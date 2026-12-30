@@ -2,7 +2,7 @@
 
 import { useMemo, useCallback, useState } from 'react'
 import type { HistoryPage, HistoryAction, HistoryItem, HistoryView } from './generation-history-client.ts'
-import type { GenerationHistoryState } from './use-generation-history.ts'
+import type { GenerationHistoryState, HistoryDownload } from './use-generation-history.ts'
 import styles from './generation-history.module.css'
 
 const labels = { normal: '项目记录', hidden: '我隐藏的', trash: '项目回收站' }
@@ -63,7 +63,7 @@ function Entry({
           <span>
             {file.fileName} · {file.byteSize.toLocaleString('zh-CN')} 字节
           </span>
-          {history.location.view === 'normal' && row.state === 'succeeded' && (
+          {history.location.view === 'normal' && downloadable(row) && (
             <button
               type="button"
               disabled={history.busy}
@@ -131,12 +131,132 @@ function Batch({
   )
 }
 
+function downloadable(row: HistoryItem) {
+  return row.state === 'succeeded' && row.protectedReason !== 'pending' && row.outputs.length > 0
+}
+
+function FileChoices({
+  files,
+  picked,
+  sent,
+  busy,
+  toggle,
+}: {
+  files: HistoryDownload[]
+  picked: HistoryDownload[]
+  sent: HistoryDownload[]
+  busy: boolean
+  toggle: (entry: HistoryDownload) => void
+}) {
+  return (
+    <fieldset className={styles.picker} disabled={busy} aria-label="选择要下载的文件">
+      {files.map((entry) => {
+        const { row, file } = entry
+        return (
+          <label key={JSON.stringify([row.id, file.assetId, file.versionId])} className={styles.choice}>
+            <input
+              type="checkbox"
+              aria-label={'下载 ' + file.fileName}
+              checked={picked.includes(entry)}
+              onChange={() => toggle(entry)}
+            />
+            <span>
+              <strong>{file.fileName}</strong>
+              {sent.includes(entry) && <small>已发起下载</small>}
+              <small>
+                {row.model} · {file.byteSize.toLocaleString('zh-CN')} 字节
+              </small>
+            </span>
+          </label>
+        )
+      })}
+    </fieldset>
+  )
+}
+
+function DownloadPicker({
+  history,
+  items,
+  selected,
+  close,
+}: {
+  history: GenerationHistoryState
+  items: HistoryItem[]
+  selected: HistoryItem[]
+  close: () => void
+}) {
+  const files = useMemo(
+    () => items.filter(downloadable).flatMap((row) => row.outputs.map((file) => ({ row, file }))),
+    [items],
+  )
+  const [picked, pick] = useState(() => files.filter((entry) => selected.includes(entry.row)))
+  const remove = (entry: HistoryDownload) => pick((last) => last.filter((item) => item !== entry))
+  const [sent, mark] = useState<HistoryDownload[]>([])
+  function toggle(entry: HistoryDownload) {
+    if (picked.includes(entry)) remove(entry)
+    else pick((last) => [...last, entry])
+  }
+  function onSent(entry: HistoryDownload) {
+    remove(entry)
+    mark((last) => [...last, entry])
+  }
+  const all = picked.length === files.length
+  function start() {
+    const ordered = files.filter((entry) => picked.includes(entry))
+    if (ordered.length) void history.run({ files: ordered, onSent })
+  }
+  return (
+    <>
+      <div className={styles.line}>
+        <label>
+          <input
+            type="checkbox"
+            disabled={history.busy}
+            checked={all}
+            onChange={() => pick(all ? [] : files)}
+          />{' '}
+          全选本页文件
+        </label>
+        <button type="button" disabled={history.busy || !picked.length} onClick={start}>
+          下载所选（{picked.length}）
+        </button>
+        <button type="button" disabled={history.busy} onClick={close}>
+          退出多选
+        </button>
+      </div>
+      <p>逐件核对原文件。请允许浏览器下载多个文件。</p>
+      <FileChoices files={files} busy={history.busy} sent={sent} picked={picked} toggle={toggle} />
+    </>
+  )
+}
+
+function PageLinks({ history, nextCursor }: { history: GenerationHistoryState; nextCursor: string | null }) {
+  const {
+    busy,
+    move,
+    location: { view, cursor },
+  } = history
+  return (
+    <div className={styles.line}>
+      {cursor && (
+        <button type="button" disabled={busy} onClick={() => move({ view, cursor: null })}>
+          回到首页
+        </button>
+      )}
+      {nextCursor && (
+        <button type="button" disabled={busy} onClick={() => move({ view, cursor: nextCursor })}>
+          下一页
+        </button>
+      )}
+    </div>
+  )
+}
+
 function Records({ history, canWrite, page }: Props & { page: HistoryPage }) {
   const { items, canManage, nextCursor } = page
   const {
     busy,
-    location: { view, cursor },
-    move,
+    location: { view },
   } = history
   const options = useCallback(
     (row: HistoryItem) => allowed(row, view, canManage, canWrite || canManage),
@@ -144,11 +264,26 @@ function Records({ history, canWrite, page }: Props & { page: HistoryPage }) {
   )
   const selectable = useMemo(() => items.filter((row) => options(row).length), [items, options])
   const [selected, select] = useState<HistoryItem[]>([])
+  const [downloading, chooseDownloads] = useState(false)
   function toggle(row: HistoryItem) {
     select((last) => (last.includes(row) ? last.filter((item) => item !== row) : [...last, row]))
   }
+  if (downloading)
+    return (
+      <DownloadPicker
+        history={history}
+        items={items}
+        selected={selected}
+        close={() => chooseDownloads(false)}
+      />
+    )
   return (
     <>
+      {view === 'normal' && items.some(downloadable) && (
+        <button type="button" className={styles.batch} disabled={busy} onClick={() => chooseDownloads(true)}>
+          批量下载
+        </button>
+      )}
       <Batch
         history={history}
         options={options}
@@ -166,18 +301,7 @@ function Records({ history, canWrite, page }: Props & { page: HistoryPage }) {
           toggle={options(row).length ? () => toggle(row) : undefined}
         />
       ))}
-      <div className={styles.line}>
-        {cursor && (
-          <button type="button" disabled={busy} onClick={() => move({ view, cursor: null })}>
-            回到首页
-          </button>
-        )}
-        {nextCursor && (
-          <button type="button" disabled={busy} onClick={() => move({ view, cursor: nextCursor })}>
-            下一页
-          </button>
-        )}
-      </div>
+      <PageLinks history={history} nextCursor={nextCursor} />
     </>
   )
 }

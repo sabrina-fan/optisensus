@@ -202,13 +202,15 @@ function transferUrl(data: JsonRecord, file: HistoryOutput) {
   const grant = asRecord(data.grant)
   requireValid(grant?.purpose === 'transfer' && grant.method === 'GET' && grant.versionId === file.versionId)
   requireValid(grant.assetId === undefined || grant.assetId === file.assetId)
-  requireValid(Date.parse(text(grant.expiresAt)) > Date.now())
+  const expires = Date.parse(text(grant.expiresAt))
+  requireValid(expires > Date.now())
   const url = new URL(text(grant.url), location.origin)
+  requireValid(!url.username && !url.password)
   requireValid(
     url.protocol === 'https:' ||
       (url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)),
   )
-  return url
+  return { url, expires }
 }
 
 async function verifyVisible(scope: HistoryScope, row: HistoryItem, signal: AbortSignal) {
@@ -228,7 +230,8 @@ export async function downloadHistory(
   const url =
     base + '/assets/' + segment(file.assetId) + '/versions/' + segment(file.versionId) + '/read-grants'
   const result = await request(url, signal, { purpose: 'transfer' })
-  const response = await fetch(transferUrl(result, file), {
+  const { url: source, expires } = transferUrl(result, file)
+  const response = await fetch(source, {
     credentials: 'omit',
     cache: 'no-store',
     redirect: 'error',
@@ -238,6 +241,8 @@ export async function downloadHistory(
   const blob = await response.blob()
   requireValid(blob.size === file.byteSize && blob.type.split(';')[0] === file.contentType)
   await verifyVisible(scope, row, signal)
+  signal.throwIfAborted()
+  requireValid(expires > Date.now())
   const objectUrl = URL.createObjectURL(blob)
   triggerBrowserDownload(objectUrl, file.fileName)
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
