@@ -155,7 +155,11 @@ async function verifyMultiBrowser(ctx: WebFlowContext, data: WebPermissionData):
   const cyLink = page.locator(
     `[data-testid="workbench-link"][data-workbench="cy"][data-workspace-id="${data.workspaces.multi}"]`,
   )
-  await cyLink.click()
+  const destination = cyLink.getByRole('link', { name: /CY 工作台/u })
+  const href = '/workbench/cy?workspaceId=' + encodeURIComponent(data.workspaces.multi)
+  await expect(destination).toHaveAttribute('href', href)
+  await destination.click()
+  await expect(page).toHaveURL(webBase + href)
   await expect(page.getByTestId('workbench-detail')).toBeVisible()
   await assertDetail(page, {
     workspaceId: data.workspaces.multi,

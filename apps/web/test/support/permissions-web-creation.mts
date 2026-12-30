@@ -71,7 +71,10 @@ async function checkProjects(ctx: WebFlowContext, data: WebPermissionData, bench
   const projectId = data.projects[bench].id
   const projectName = data.projects[bench].name
   await loginBrowserAccount(page, webBase, permissionEmails[bench])
-  await page.getByTestId('workbench-link').click()
+  await page
+    .getByTestId('workbench-link')
+    .getByRole('link', { name: /工作台/u })
+    .click()
   const base = `${webBase}/workbench/${bench}`
   const query = `?workspaceId=${encodeURIComponent(workspaceId)}`
   await expect(page).toHaveURL(base + query)
@@ -143,7 +146,10 @@ export async function checkMultiWorkspace(ctx: WebFlowContext, data: WebPermissi
   await loginBrowserAccount(page, webBase, permissionEmails.multi)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ colorScheme: 'dark' })
-  await page.locator('[data-testid="workbench-link"][data-workbench="cy"]').click()
+  await page
+    .locator('[data-testid="workbench-link"][data-workbench="cy"]')
+    .getByRole('link', { name: /CY 工作台/u })
+    .click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   const row = page.getByTestId('detail-project-item')
   await row.getByText('更多创作', { exact: true }).press('Enter')

@@ -11,7 +11,7 @@ test('SH-004 无限画布模型设置保存、重开、清空及成员只读', a
     const blocked: string[] = []
     await blockExternal(page, services.webBase, blocked)
     await loginAs(page, services)
-    await openModelSettingsDirect(page, services, 'ic', 'owner')
+    await openModelSettingsDirect(page, services, 'ic', 'admin')
     const panel = page.getByRole('region', { name: '无限画布系统提示词' })
     const fields = panel.getByRole('textbox')
     const save = panel.getByRole('button', { name: '保存系统提示词' })
@@ -35,7 +35,7 @@ test('SH-004 无限画布模型设置保存、重开、清空及成员只读', a
     await fields.first().fill('')
     await save.click()
     await expect(panel.getByRole('status')).toHaveText('系统提示词已保存')
-    await openModelSettingsDirect(page, services, 'cy', 'owner')
+    await openModelSettingsDirect(page, services, 'cy', 'admin')
     await expect(panel).toHaveCount(0)
     await page.context().clearCookies()
     await loginAs(page, services, services.memberEmail)
