@@ -22,6 +22,7 @@ import {
   type SegmentBase,
 } from './jm-013-segment-review-fixtures.mts'
 import { reviewedOf } from './jm-013-segment-review-core.mts'
+import { composeFinal, platformUploadCreates } from './jm-014-composition-fixtures.mts'
 
 async function assertLockedTaskCanReview(
   ctx: PermissionContext,
@@ -62,7 +63,7 @@ async function createGenerateGateBase(
       project.id,
       taskCreateBody({
         script: LINE,
-        segments: [{ text: LINE }],
+        segments: [{ text: LINE, duration: 10 }],
       }),
     ),
     201,
@@ -80,6 +81,32 @@ async function createGenerateGateBase(
     simulator,
   }
   return { gateBase, taskId: created.id }
+}
+
+async function assertPreflightBeforeFirstVideo(base: SegmentBase) {
+  const { ctx, group, project, task, simulator, platform } = base
+  const start = simulator.requests.length
+  const uploads = platformUploadCreates(platform)
+  const expectedVersion = task.version
+  const checked = await generateTask(ctx, group, project.id, task.id, { expectedVersion })
+  assert.equal(checked.status, 200, checked.text)
+  assert.equal((checked.body as { ready: boolean }).ready, true)
+  assertJmError(await gateSegment(base), group, 409, 'JM_SEGMENT_REVIEW_REQUIRED')
+  const result = await composeFinal(base, {
+    expectedVersion,
+    licenseAuthorized: false,
+    watermarkMode: 'preserve',
+    materialAuthorized: true,
+    watermarkErase: false,
+  })
+  assertJmError(result, group, 409, 'JM_SEGMENT_REVIEW_REQUIRED')
+  assert.equal(platformUploadCreates(platform), uploads)
+  const sent = simulator.requests.slice(start).filter((entry) => entry.method === 'POST')
+  assert.deepEqual(
+    sent.filter((entry) => !entry.path.endsWith('/cost/quote')),
+    [],
+  )
+  assert.deepEqual(taskOf(await getTask(ctx, group, project.id, task.id), 200), task)
 }
 
 async function assertGenerateGateBlocksUntilConfirmed(gateBase: SegmentBase, taskId: string): Promise<void> {
@@ -112,6 +139,7 @@ export async function runLockedAndGenerateGateScenario(
   resetReviewScenarios(simulator)
   await assertLockedTaskCanReview(ctx, platform, simulator)
   const { gateBase, taskId } = await createGenerateGateBase(ctx, platform, simulator)
+  await assertPreflightBeforeFirstVideo(gateBase)
   await assertGenerateGateBlocksUntilConfirmed(gateBase, taskId)
   resetReviewScenarios(simulator)
 }
