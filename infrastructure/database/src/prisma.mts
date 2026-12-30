@@ -2,30 +2,8 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { resolveRuntimeConfig, type EnvRecord, type RuntimeConfig } from './config.mts'
 import { OWNERSHIP, type RuntimeModule, type RuntimeRole } from './roles.mts'
 
-type Row = Record<string, unknown>
-
-export type RecordDelegate = {
-  findMany(args?: Record<string, unknown>): Promise<Row[]>
-  findFirst(args?: Record<string, unknown>): Promise<Row | null>
-  findUnique(args: Record<string, unknown>): Promise<Row | null>
-  create(args: { data: Row }): Promise<Row>
-  createMany(args: { data: Row[] }): Promise<{ count: number }>
-  update(args: { where: Row; data: Row }): Promise<Row>
-  updateMany(args: { where: Row; data: Row }): Promise<{ count: number }>
-  deleteMany(args: { where: Row }): Promise<{ count: number }>
-  count(args?: Record<string, unknown>): Promise<number>
-}
-
-export type AuthModels = {
-  user: RecordDelegate
-  session: RecordDelegate
-  account: RecordDelegate
-  verification: RecordDelegate
-  organization: RecordDelegate
-  member: RecordDelegate
-  invitation: RecordDelegate
-  passwordResetRequest: RecordDelegate
-}
+import type { AuthModels, ImageOrderDelegate, RecordDelegate, Row } from './prisma-delegates.mts'
+export type { AuthModels, RecordDelegate } from './prisma-delegates.mts'
 
 export type BusinessModels = {
   workspace: RecordDelegate
@@ -68,13 +46,9 @@ export type BusinessModels = {
   hypitBuildRun: RecordDelegate
   hypitMediaRun: RecordDelegate
   hypitMediaReceipt: RecordDelegate
-  generationHistory: Omit<RecordDelegate, 'deleteMany'> & {
-    createMany(args: { data: Row[]; skipDuplicates: true }): Promise<{ count: number }>
-  }
+  generationHistory: Omit<ImageOrderDelegate, 'deleteMany'>
   generationHistoryEvent: Omit<RecordDelegate, 'deleteMany' | 'updateMany' | 'update'>
-  imageOrderBinding: RecordDelegate & {
-    createMany(args: { data: Row[]; skipDuplicates: true }): Promise<{ count: number }>
-  }
+  imageOrderBinding: ImageOrderDelegate
   assetVersionLink: RecordDelegate
   assetReference: RecordDelegate
   assetHoldOutbox: RecordDelegate

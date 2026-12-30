@@ -1,3 +1,4 @@
+import { GENERATION_OWNERSHIP } from './generation-ownership.mts'
 import type { OwnedTable } from './role-types.mts'
 import { HYPIT_OWNERSHIP } from './hypit-ownership.mts'
 import { AUTH_OWNERSHIP } from './auth-ownership.mts'
@@ -107,30 +108,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     role: 'assets_app',
   },
   ...HYPIT_OWNERSHIP,
-  {
-    owner: 'platform/assets',
-    schema: 'business',
-    table: 'generation_history',
-    model: 'GenerationHistory',
-    delegate: 'generationHistory',
-    role: 'assets_app',
-  },
-  {
-    owner: 'platform/assets',
-    schema: 'business',
-    table: 'generation_history_events',
-    model: 'GenerationHistoryEvent',
-    delegate: 'generationHistoryEvent',
-    role: 'assets_app',
-  },
-  {
-    owner: 'platform/assets',
-    schema: 'business',
-    table: 'image_order_bindings',
-    model: 'ImageOrderBinding',
-    delegate: 'imageOrderBinding',
-    role: 'assets_app',
-  },
+  ...GENERATION_OWNERSHIP,
   {
     owner: 'platform/assets',
     schema: 'business',

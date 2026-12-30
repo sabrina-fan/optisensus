@@ -1,3 +1,4 @@
+import { expectHistory } from './generation-receipt.mts'
 import { submitIcVideo } from './video-order-ic-fixture.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
@@ -81,6 +82,7 @@ test('IC-008 生成成功后归档为版本化视频资产', async () => {
   assert.equal(response.invocation.status, 'succeeded')
   assert.equal(response.invocation.usage !== null, true)
   assert.equal(response.registered.length, 1)
+  await expectHistory(fx, 'video', response)
   const registration = response.registered[0]
   assert.ok(registration)
   assert.equal(registration.assetName, '生成视频 1')

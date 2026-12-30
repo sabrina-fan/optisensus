@@ -17,7 +17,7 @@ import {
   type SyntheticBatch,
   type TestSpace,
 } from '../src/index.mts'
-import { originalCounts } from './pre-ic-prompt-counts.mts'
+import { assertBatchCounts, assertFixtureCounts } from './fixture-counts.mts'
 import { startTestPostgres, type TestPostgres } from '../support/container.mts'
 import { createRolePasswords } from '../support/passwords.mts'
 import { packageDirectory, runStartScript } from '../support/process.mts'
@@ -43,57 +43,8 @@ after(async () => {
   await container.stop()
 })
 
-function total(counts: Record<string, number>) {
-  return Object.values(counts).reduce((sum, n) => sum + n, 0)
-}
-
-const extraTables = {
-  'business.generation_history': 1,
-  'business.generation_history_events': 1,
-  'business.project_create_intents': 1,
-  'business.hypit_build_runs': 1,
-  'business.hypit_media_runs': 1,
-  'business.hypit_media_receipts': 1,
-  'business.image_order_bindings': 1,
-  'business.text_usage_orders': 1,
-  'business.bundle_batches': 1,
-  'business.bundle_entries': 1,
-  'business.bundle_copies': 1,
-}
-
-function assertFixtureCounts(actualCounts: Record<string, number>) {
-  const previous = { ...actualCounts }
-  for (const [table, count] of Object.entries(extraTables)) {
-    assert.equal(previous[table], count, table)
-    delete previous[table]
-  }
-  assert.equal(total(previous), 163)
-  const { 'business.ic_system_prompts': prompts, ...existing } = previous
-  assert.deepEqual(existing, originalCounts)
-  assert.equal(total(existing), 162)
-  assert.equal(prompts, 1)
-}
-
 test('从空库迁移、重复迁移不产生重复数据并读回合成记录', async () => {
-  const counts = { ...originalCounts, ...extraTables, 'business.ic_system_prompts': 1 }
-  assert.deepEqual(expectedTableCounts(batch), counts)
-  const beforeHistory =
-    expectedTotal(batch) -
-    counts['business.generation_history'] -
-    counts['business.generation_history_events']
-  const priorTotal = beforeHistory - counts['business.project_create_intents']
-  const prior =
-    priorTotal -
-    total({
-      text: counts['business.text_usage_orders'],
-      runs: counts['business.hypit_media_runs'],
-      receipts: counts['business.hypit_media_receipts'],
-    })
-  assert.equal(prior - counts['business.hypit_build_runs'], 167)
-  assert.equal(prior, 168)
-  assert.equal(priorTotal, 171)
-  assert.equal(beforeHistory, 172)
-  assert.equal(expectedTotal(batch), 174)
+  assertBatchCounts(batch)
   assert.ok(existsSync(join(packageDirectory(), 'generated/auth/client.ts')))
   assert.ok(existsSync(join(packageDirectory(), 'generated/business/client.ts')))
   const beforeSummary = await summarizeSpace(container.adminUrl, database)

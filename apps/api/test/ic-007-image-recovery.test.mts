@@ -1,3 +1,4 @@
+import { expectHistory } from './generation-receipt.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
@@ -51,6 +52,7 @@ test('IC-007 显式无预算时丢回执，重启按原键只查原图，重复�
   const before = sim.operations.length
   const first = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, body), 202)
   assert.equal(first.registered.length, 1)
+  const recorded = await expectHistory(fx, 'image', first)
   await noBudget()
   await fx.harness.restart()
   const from = sim.requests.length
@@ -67,6 +69,7 @@ test('IC-007 显式无预算时丢回执，重启按原键只查原图，重复�
   )
   const replay = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, body), 200)
   assert.deepEqual(replay.registered, first.registered)
+  assert.deepEqual(await expectHistory(fx, 'image', replay), recorded)
   assert.equal(replay.invocation.invocationId, first.invocation.invocationId)
   assert.equal(sim.operations.length, before + 1)
   await noBudget()
@@ -132,12 +135,14 @@ test('IC-007 无预算异步图像尚无产物，重启后按键找回同一待�
   const first = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, body), 202)
   assert.equal(first.invocation.status, 'pending')
   assert.deepEqual(first.registered, [])
+  await expectHistory(fx, 'image', first)
   await fx.harness.restart()
   const mark = sim.requests.length
   const found = flow.generationResponseOf(await recover(body), 200)
   assert.equal(found.invocation.invocationId, first.invocation.invocationId)
   assert.equal(found.invocation.status, 'pending')
   assert.deepEqual(found.registered, [])
+  await expectHistory(fx, 'image', found)
   assert.equal(
     sim.requests.slice(mark).some((r) => r.method === 'POST'),
     false,

@@ -199,7 +199,17 @@ export class VideoOrderApi {
     const handle = await ctx.store.byInvocation(ctx.owner, invocation.invocationId).catch(mapBudgetError)
     if (!handle) missing()
     const fee = videoFee(handle.video)
-    if (invocation.status !== 'succeeded') return { invocation, fee, generation: null, registered: [] }
+    const receipt = {
+      owner: ctx.owner,
+      invocation,
+      kind: 'video',
+      source: 'recover',
+      videoReview: handle.video.review !== null || (invocation.status === 'succeeded' && fee.gross === null),
+    } as const
+    if (invocation.status !== 'succeeded') {
+      await ctx.assets.saveGenerationReceipt({ ...receipt, registered: [] })
+      return { invocation, fee, generation: null, registered: [] }
+    }
     const generation = parseGenerationOutput(invocation.output, {
       kind: 'video',
       ...(handle.video.count && { count: handle.video.count }),
@@ -212,6 +222,7 @@ export class VideoOrderApi {
       ctx.registration,
       generation,
     )
+    await ctx.assets.saveGenerationReceipt({ ...receipt, registered })
     return { invocation, fee, generation, registered }
   }
   async recheck(order: VideoOrder) {

@@ -1,3 +1,4 @@
+import { saveGenerationReceipt, type GenerationReceipt } from './asset-store-generation-receipt.ts'
 import type { ConnectedBusinessClient } from '@optisensus/database'
 import {
   toAssetRecord,
@@ -123,6 +124,7 @@ async function registerGeneratedArtifact(
 
 export function generatedStoreOperations(assetsClient: ConnectedBusinessClient) {
   return {
+    saveGenerationReceipt: (receipt: GenerationReceipt) => saveGenerationReceipt(assetsClient, receipt),
     registerGeneratedArtifact: (input: RegisterGeneratedArtifactInput) =>
       registerGeneratedArtifact(assetsClient, input),
   }

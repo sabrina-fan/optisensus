@@ -1089,6 +1089,7 @@
       "apps/api/src/asset-store-generation-history.ts",
       "apps/api/src/asset-store-generation-receipt.ts",
       "apps/api/test/generation-history-http.test.mts",
+      "apps/api/test/generation-receipt.mts",
       "apps/api/src/task-store.ts",
       "apps/api/src/budget-access.ts",
       "apps/api/src/text-usage-store.ts",

@@ -83,6 +83,17 @@ function qualify(entry: OwnedTable): string {
   return `"${entry.schema}"."${entry.table}"`
 }
 
+function retainsRows(entry: OwnedTable) {
+  return entry.table === 'generation_history' || entry.table === 'generation_history_events'
+}
+
+async function assertProtectedOperations(client: Client, entry: OwnedTable) {
+  const table = qualify(entry)
+  if (entry.table === 'generation_history_events')
+    await assertDenied(client, `UPDATE ${table} SET "id"="id" WHERE false`)
+  if (retainsRows(entry)) await assertDenied(client, `DELETE FROM ${table} WHERE false`)
+}
+
 async function assertOwnTableAccess(client: Client, role: RuntimeRole): Promise<void> {
   const entries = tablesForRole(role)
   const counts = new Map<string, number>()
@@ -92,10 +103,7 @@ async function assertOwnTableAccess(client: Client, role: RuntimeRole): Promise<
     const count = before.rows[0]?.count ?? 0
     assert.ok(count > 0, `${role} 应有本模块合成记录 ${table}`)
     counts.set(table, count)
-    if (entry.table === 'generation_history_events')
-      await assertDenied(client, `UPDATE ${table} SET "id"="id" WHERE false`)
-    if (entry.table === 'generation_history' || entry.table === 'generation_history_events')
-      await assertDenied(client, `DELETE FROM ${table} WHERE false`)
+    await assertProtectedOperations(client, entry)
   }
   await client.query('BEGIN')
   try {
@@ -106,7 +114,7 @@ async function assertOwnTableAccess(client: Client, role: RuntimeRole): Promise<
       assert.equal(updated.rowCount, counts.get(table), `${role} 应能更新本模块表 ${table}`)
     }
     for (const entry of [...entries].reverse()) {
-      if (entry.table === 'generation_history' || entry.table === 'generation_history_events') continue
+      if (retainsRows(entry)) continue
       const table = qualify(entry)
       const deleted = await client.query(`DELETE FROM ${table}`)
       assert.equal(deleted.rowCount, counts.get(table), `${role} 应能删除本模块表 ${table}`)

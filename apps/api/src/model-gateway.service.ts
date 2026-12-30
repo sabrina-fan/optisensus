@@ -22,12 +22,8 @@ import {
 } from './model-gateway-budget.ts'
 import { recoverImageOrder } from './model-gateway-image-recovery.js'
 import type { BudgetedOrderRecovery } from './model-gateway-order.js'
-import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.client.js'
-import {
-  registerGeneratedArtifacts,
-  type GeneratedRegistration,
-  type RegistrationScope,
-} from './model-gateway-generation.js'
+import { ModelGatewayClient } from './model-gateway.client.js'
+import { registerGeneratedArtifacts, type GeneratedRegistration } from './model-gateway-generation.js'
 import type { ModelRoute } from './model-route.js'
 import {
   isEmptyActionBody,
@@ -266,34 +262,42 @@ export class ModelGatewayService {
   private async registerGeneration(
     invocation: ModelInvocationView,
     expected: GenerationOutputExpectation,
-    caller: ModelGatewayCaller,
-    scope: RegistrationScope,
-    store?: AssetStore,
+    call: ModelCallContext,
+    source: 'submit' | 'recover' | 'collect',
+    store: AssetStore,
   ): Promise<{ generation: ModelGenerationOutput | null; registered: GeneratedRegistration[] }> {
     const generation = successfulOutput(invocation, (output) => parseGenerationOutput(output, expected))
-    if (generation === null) return { generation, registered: [] }
-    const registered = await registerGeneratedArtifacts(
-      store ?? (await this.assets.store()),
-      createPlatformAssets(this.identity),
-      caller,
-      scope,
-      generation,
-    )
+    const registered =
+      generation === null
+        ? []
+        : await registerGeneratedArtifacts(
+            store,
+            createPlatformAssets(this.identity),
+            call.caller,
+            call.scope,
+            generation,
+          )
+    await store.saveGenerationReceipt({
+      owner: call,
+      source,
+      invocation,
+      registered,
+      kind: generation?.kind ?? expected.kind,
+    })
     return { generation, registered }
   }
 
   async generateProjectArtifacts(route: ModelGatewayProjectRoute, body: unknown): Promise<AccessResult> {
-    const { scope, call } = await authorizeProjectCall(this.workbench, route, 'models.invocations.generate')
+    const { call } = await authorizeProjectCall(this.workbench, route, 'models.invocations.generate')
     const parsed = parseGenerationBody(body)
     if (parsed === undefined) invalidInput()
     const store = await this.assets.store()
-    const registrationScope: RegistrationScope = registrationScopeOf(scope)
     const result = await submitProjectGeneration(store, this.budgeted, this.modelClient(), call, parsed)
     const { generation, registered } = await this.registerGeneration(
       result.invocation,
       { kind: parsed.kind, count: effectiveGenerationCount(parsed) },
-      call.caller,
-      registrationScope,
+      call,
+      'submit',
       store,
     )
     return submissionResponse(result, { generation, registered })
@@ -326,8 +330,8 @@ export class ModelGatewayService {
     const details = await this.registerGeneration(
       invocation,
       { kind: 'image', count: 1 },
-      call.caller,
-      registration,
+      call,
+      'recover',
       store,
     )
     return submissionResponse({ replayed: true, invocation }, details)
@@ -338,11 +342,7 @@ export class ModelGatewayService {
     invocationId: string,
     query: unknown = {},
   ): Promise<AccessResult> {
-    const { scope, call } = await authorizeProjectCall(
-      this.workbench,
-      route,
-      'models.invocations.generate.collect',
-    )
+    const { call } = await authorizeProjectCall(this.workbench, route, 'models.invocations.generate.collect')
     const expected = parseGenerationCollectQuery(query)
     if (expected === undefined) invalidInput()
     const id = parseInvocationId(invocationId)
@@ -351,8 +351,9 @@ export class ModelGatewayService {
     const { generation, registered } = await this.registerGeneration(
       invocation,
       expected,
-      call.caller,
-      registrationScopeOf(scope),
+      call,
+      'collect',
+      await this.assets.store(),
     )
     return { status: 200, body: { status: 'ok', invocation, generation, registered } }
   }
