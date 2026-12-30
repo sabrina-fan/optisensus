@@ -1,3 +1,5 @@
+import { VideoFrames, type FrameEditor } from './canvas-video-frames.tsx'
+import { nodeDraft } from './canvas-node-plan.ts'
 import type { CanvasProjectOption } from './canvas-archive-model.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
 import { videoChoices, type VideoOptions } from './canvas-node-request.ts'
@@ -16,7 +18,36 @@ function display(value: string) {
   return value === '-1' ? '自动' : value
 }
 
-export function VideoSettings({ profile, options, disabled, change }: Settings) {
+type VideoState = {
+  kind: string
+  draft: string
+  profile: ModelCapability | undefined
+  busy: boolean
+  locked: boolean
+  videoOptions: VideoOptions
+  changeVideo: (options: VideoOptions) => void
+}
+
+export function VideoSettings({ state, ...props }: FrameEditor & { state: VideoState }) {
+  if (state.kind !== 'video' || !state.profile) return null
+  return (
+    <>
+      <VideoFrames
+        {...props}
+        profile={state.profile}
+        disabled={props.disabled || state.busy}
+        promptDirty={state.draft !== nodeDraft(props.node)}
+      />
+      <VideoFields
+        profile={state.profile}
+        options={state.videoOptions}
+        disabled={state.locked}
+        change={state.changeVideo}
+      />
+    </>
+  )
+}
+function VideoFields({ profile, options, disabled, change }: Settings) {
   const fields = videoChoices(profile.parameters)
   if (!fields.length) return null
   return (
