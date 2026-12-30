@@ -107,6 +107,19 @@ function assertReserveAllowed(task: JmTaskRecord, input: ReserveBudgetBodyInput)
   }
 }
 
+function assertTaskBudget(task: JmTaskRecord, estimatedAmount: number, hasQuote: boolean, metered: boolean) {
+  const used = taskBudgetUsed(task)
+  if (!metered && hasQuote && used >= task.budget)
+    throw new JmError('JM_TASK_BUDGET_EXCEEDED', '任务额度已耗尽')
+  const shortfall = reservationShortfall(task.budget, used, estimatedAmount)
+  if (!metered && shortfall > 0) {
+    throw new JmError(
+      'JM_TASK_BUDGET_EXCEEDED',
+      `任务预算不足（差额 ${displayFee(task, shortfall)}），已暂停下一次付费提交`,
+    )
+  }
+}
+
 async function prepareFreshReserve(
   tx: JmBudgetLedgerTx,
   deps: JmOperationDeps,
@@ -134,15 +147,7 @@ async function prepareFreshReserve(
   assertReserveQuote(input, signature, quote ?? preview, local, durationSec)
   const { pricing, estimatedAmount, rule } = resolveCharge(local, quote, durationSec)
   const metered = !!quote && meterVideo(task)
-  if (!metered && quote && taskBudgetUsed(task) >= task.budget)
-    throw new JmError('JM_TASK_BUDGET_EXCEEDED', '任务额度已耗尽')
-  const shortfall = reservationShortfall(task.budget, taskBudgetUsed(task), estimatedAmount)
-  if (!metered && shortfall > 0) {
-    throw new JmError(
-      'JM_TASK_BUDGET_EXCEEDED',
-      `任务预算不足（差额 ${displayFee(task, shortfall)}），已暂停下一次付费提交`,
-    )
-  }
+  assertTaskBudget(task, estimatedAmount, !!quote, metered)
   return {
     metered,
     model,

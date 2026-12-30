@@ -181,13 +181,27 @@ export function useAuthorizedBudget(budget: JmTaskBudget | null) {
   }
 }
 
-function cnyPrice(budget: JmTaskBudget, row: Row, advice: ReturnType<typeof segmentAdvice>) {
-  const block = cnyIssue(budget, row)
-  const previewOnly =
+function canPreviewRemake(budget: JmTaskBudget, row: Row) {
+  return (
     budget.meter_only === true &&
     (row.state === 'settled' ||
       (row.cost_state === 'pending' && row.review_reason === 'platform_usage_cost_pending')) &&
     row.cost_state !== 'conflict'
+  )
+}
+
+function submissionMessage(
+  block: ReturnType<typeof cnyIssue>,
+  previewOnly: boolean,
+  advice: ReturnType<typeof segmentAdvice>,
+) {
+  if (previewOnly && block) return '重做前请预览并确认费用'
+  return block ?? (advice?.blocked ? null : '本段可提交')
+}
+
+function cnyPrice(budget: JmTaskBudget, row: Row, advice: ReturnType<typeof segmentAdvice>) {
+  const block = cnyIssue(budget, row)
+  const previewOnly = canPreviewRemake(budget, row)
   return {
     ...(row.price_source && typeof row.price_version === 'string' ? { priceVersion: row.price_version } : {}),
     canCheckBill: row.state === 'review_required' || row.cost_state != null,
@@ -196,7 +210,7 @@ function cnyPrice(budget: JmTaskBudget, row: Row, advice: ReturnType<typeof segm
     message: (
       <>
         {advice?.text}
-        {previewOnly && block ? '重做前请预览并确认费用' : (block ?? (advice?.blocked ? null : '本段可提交'))}
+        {submissionMessage(block, previewOnly, advice)}
         {budget.meter_only ? ' · 仅计量，不限预算' : ' · 任务可用 ' + yuan(budget.available_amount_cny)}
         <SegmentCosts item={row} />
       </>

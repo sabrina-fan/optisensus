@@ -227,6 +227,12 @@ async function requireValidModelParameters(
   return profile
 }
 
+function generationBudgetRow(budget: Awaited<ReturnType<typeof loadBudgetDetail>>, segmentIndex?: number) {
+  const row = budget.rows.find((entry) => entry.index === segmentIndex)
+  if (segmentIndex !== undefined && !row) throw new JmError('JM_SEGMENTS_INVALID', '分段不存在')
+  return row
+}
+
 async function assertBudgetReadyForGeneration(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -238,22 +244,10 @@ async function assertBudgetReadyForGeneration(
   const budget = await loadBudgetDetail(deps, context, task, profile.modelId)
   assertVideoRows(profile, task, budget.rows, segmentIndex)
   if (segmentIndex === undefined && !hasSetup(task, budget)) return
-  const row = budget.rows.find((entry) => entry.index === segmentIndex)
-  if (segmentIndex !== undefined && !row) throw new JmError('JM_SEGMENTS_INVALID', '分段不存在')
+  const row = generationBudgetRow(budget, segmentIndex)
   const reason = row ? row.pause_reason : budget.pause_reason
-  if (
-    meterVideo(task) &&
-    [
-      'BUDGET_ACCOUNT_MISSING',
-      'PRICING_RULE_MISSING',
-      'TASK_BUDGET_EXCEEDED',
-      'ACCOUNT_BUDGET_EXCEEDED',
-    ].includes(reason ?? '')
-  )
-    return
+  if (!reason || canProceedWithoutBudget(task, reason, segmentIndex)) return
   if (row && reason === 'REVIEW_REQUIRED' && chargeOnlyRow(task, row)) return
-  if (needsVideoQuote(task, reason, segmentIndex)) return
-  if (!reason) return
   const mapping: Record<JmPauseReason, JmError['code']> = {
     MODEL_REQUIRED: 'JM_MODEL_REQUIRED',
     SEGMENT_ACTIVE: 'JM_SEGMENT_BUDGET_ACTIVE',
@@ -284,13 +278,14 @@ export async function checkGenerationReady(
   return { model: safeModelView(profile) }
 }
 
-function needsVideoQuote(task: JmTaskRecord, reason: JmPauseReason | null, segmentIndex?: number) {
+function canProceedWithoutBudget(task: JmTaskRecord, reason: JmPauseReason, segmentIndex?: number) {
+  if (reason === 'BUDGET_ACCOUNT_MISSING') return meterVideo(task)
   return (
-    task.feeCurrency === 'CNY' &&
-    segmentIndex !== undefined &&
-    ['PRICING_RULE_MISSING', 'TASK_BUDGET_EXCEEDED', 'ACCOUNT_BUDGET_EXCEEDED'].includes(reason ?? '')
+    (meterVideo(task) || (task.feeCurrency === 'CNY' && segmentIndex !== undefined)) &&
+    ['PRICING_RULE_MISSING', 'TASK_BUDGET_EXCEEDED', 'ACCOUNT_BUDGET_EXCEEDED'].includes(reason)
   )
 }
+
 function hasSetup(task: JmTaskRecord, budget: Awaited<ReturnType<typeof loadBudgetDetail>>) {
   return task.budgetRequests.length > 0 || budget.pricing_status !== 'unverified' || budget.account !== null
 }
