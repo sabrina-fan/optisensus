@@ -254,10 +254,15 @@ export async function lookupImagePart(workspaceId: string, projectId: string, bo
   return envelope
 }
 
-export async function lookupSplitTask(workspaceId: string, projectId: string, task: ImageCreationTask) {
+export async function lookupImageTask(workspaceId: string, projectId: string, task: ImageCreationTask) {
   const { snapshot, id, idempotencyKey, createdAt } = task
-  if (!snapshot.split || !snapshot.modelId || !snapshot.configVersion || snapshot.count !== 1)
-    throw new Error('无法核对分张请求，未提交生成')
+  if (
+    (!snapshot.split && !snapshot.lookupOnly) ||
+    !snapshot.modelId ||
+    !snapshot.configVersion ||
+    snapshot.count !== 1
+  )
+    throw new Error('无法核对图片请求，未提交生成')
   const envelope = await lookupImagePart(
     workspaceId,
     projectId,

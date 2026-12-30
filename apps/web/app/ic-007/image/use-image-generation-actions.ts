@@ -8,7 +8,7 @@ import {
 } from '../../../lib/image-creation-edit.ts'
 import { useRef, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import {
-  lookupSplitTask,
+  lookupImageTask,
   collectImageGeneration,
   submitImageGeneration,
 } from '../../../lib/image-creation-client.ts'
@@ -22,7 +22,7 @@ import type {
 } from '../../../lib/image-creation-types.ts'
 import type { ImageProfile } from '../../../lib/image-creation-capabilities.ts'
 import { reserveImagePart } from '../../../lib/image-creation-storage.ts'
-import { generateSplit, splitProfile, verifySplit } from './image-split.ts'
+import { generateSplit, singleImageRequest, splitProfile, verifyImageOrder } from './image-split.ts'
 import { nextLocalId, succeededMessage, upsertImageTask } from './image-creation-ui-helpers.ts'
 import type { ImageActionStatus } from './image-creation-ui-types.ts'
 
@@ -95,8 +95,13 @@ function reserveSubmission(bindings: ImageGenerationBindings, spec: SubmitSpec) 
       status: 'uncertain',
       registered: [],
     }
-    if (spec.snapshot.split || configured)
-      reserveImagePart(bindings.storageScope, bindings.projectId, reservation, spec.previousKey)
+    if (spec.snapshot.split || spec.snapshot.lookupOnly || configured)
+      reserveImagePart(
+        bindings.storageScope,
+        bindings.projectId,
+        reservation,
+        spec.snapshot.lookupOnly ? undefined : spec.previousKey,
+      )
     bindings.storeTask(reservation)
   }
 }
@@ -107,6 +112,8 @@ async function runSubmit(
 ): Promise<ImageCreationTask> {
   bindings.setAction(idleWorking(message))
   if (!spec.previousKey) await bindings.system.verify()
+  if (spec.snapshot.lookupOnly)
+    await verifyImageOrder(bindings.workspaceId, bindings.projectId, spec.snapshot)
   reserveSubmission(bindings, spec)
   const result = await submitImageGeneration({
     workspaceId: bindings.workspaceId,
@@ -165,7 +172,7 @@ function startGenerate(
   const idempotencyKey = nextLocalId('idem')
   return runSubmit(
     bound,
-    { taskId, idempotencyKey, snapshot: validation.request },
+    { taskId, idempotencyKey, snapshot: singleImageRequest(bound.capabilities, validation.request) },
     '正在经统一模型网关生成图片…',
   )
     .then(() => undefined)
@@ -198,7 +205,7 @@ async function lookup(bound: ImageGenerationBindings, task: ImageCreationTask, a
   if (!bound.canWrite || !bound.projectId || task.status !== 'uncertain') return
   bound.setAction(idleWorking('正在查询原单…'))
   try {
-    const result = await lookupSplitTask(bound.workspaceId, bound.projectId, task)
+    const result = await lookupImageTask(bound.workspaceId, bound.projectId, task)
     if (!active()) return
     bound.storeTask(result)
     bound.setAction(actionForTask(result))
@@ -211,15 +218,19 @@ async function lookup(bound: ImageGenerationBindings, task: ImageCreationTask, a
   }
 }
 
+async function verifyResume(bound: ImageGenerationBindings, snapshot: ImageCreationRequest, retry: boolean) {
+  if (snapshot.lookupOnly || snapshot.configVersion === undefined) return
+  bound.setAction(idleWorking('正在复核模型与参考图版本…'))
+  const verify = snapshot.split ? verifyImageOrder : verifyEditRetry
+  await verify(bound.workspaceId, bound.projectId, snapshot, !retry)
+}
+
 async function resume(bound: ImageGenerationBindings, task: ImageCreationTask, retry: boolean) {
   if (!bound.canWrite || !bound.projectId || task.status !== (retry ? 'failed' : 'uncertain')) return
   const { snapshot } = task
+  if (snapshot.lookupOnly && !retry) return
   try {
-    if (snapshot.configVersion !== undefined) {
-      bound.setAction(idleWorking('正在复核模型与参考图版本…'))
-      const verify = snapshot.split ? verifySplit : verifyEditRetry
-      await verify(bound.workspaceId, bound.projectId, snapshot, !retry)
-    }
+    await verifyResume(bound, snapshot, retry)
     await runSubmit(
       bound,
       resumeSpec(task, retry),
@@ -319,7 +330,11 @@ export function useImageGenerationActions(bindings: Omit<ImageGenerationBindings
         const snapshot = await prepareImageEdit(target, edit, system.value)
         await runSubmit(
           bound,
-          { taskId: nextLocalId('task'), idempotencyKey: nextLocalId('idem'), snapshot },
+          {
+            taskId: nextLocalId('task'),
+            idempotencyKey: nextLocalId('idem'),
+            snapshot: singleImageRequest(bound.capabilities, snapshot),
+          },
           '正在重绘…',
         )
       } catch (e) {

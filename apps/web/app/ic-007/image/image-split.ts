@@ -14,7 +14,16 @@ export function splitProfile(profiles: readonly ImageProfile[], key: string, cou
   return imageOrderPlan(count, profile?.imageLimit)?.split ? profile : undefined
 }
 
-export async function verifySplit(
+export function singleImageRequest(
+  profiles: readonly ImageProfile[],
+  request: ImageCreationRequest,
+): ImageCreationRequest {
+  const profile = profiles.find((p) => p.profileKey === request.profileKey)
+  if (profile?.imageLimit !== 1 || request.count !== 1) return request
+  return { modelId: profile.modelId, configVersion: profile.configVersion, ...request, lookupOnly: true }
+}
+
+export async function verifyImageOrder(
   workspaceId: string,
   projectId: string,
   snapshot: ImageCreationRequest,
@@ -30,14 +39,20 @@ export async function verifySplit(
 async function verifyProfile(workspaceId: string, snapshot: ImageCreationRequest) {
   const profiles = await fetchImageCreationProfiles(workspaceId)
   if (!profiles.ok) throw new Error(profiles.error.message)
-  const profile = profiles.value.find((p) => p.profileKey === snapshot.profileKey)
-  if (!activeImageProfile(profile)) throw new Error('模型版本或授权已变化，请刷新核对')
-  if (
-    !imageOrderPlan(snapshot.split?.total ?? 0, profile.imageLimit)?.split ||
-    (snapshot.modelId && profile.modelId !== snapshot.modelId) ||
-    profile.configVersion !== snapshot.configVersion
-  )
-    throw new Error('模型版本、授权或单笔上限已变化，请刷新核对')
+  const candidates = profiles.value.filter((p) => p.profileKey === snapshot.profileKey)
+  const profile = candidates.length === 1 ? candidates[0] : undefined
+  if (!activeImageProfile(profile) || profile.purpose !== 'media.generate' || profile.unavailableReason)
+    throw new Error('模型版本或授权已变化，请刷新核对')
+  if (profile.referenceLimit !== undefined && snapshot.references.length > profile.referenceLimit)
+    throw new Error('所选模型不支持当前参考图数量，请核对引用权限与模型上限')
+  if (!matchesOrder(profile, snapshot)) throw new Error('模型版本、授权或单笔上限已变化，请刷新核对')
+}
+
+function matchesOrder(profile: ImageProfile, snapshot: ImageCreationRequest) {
+  if (snapshot.configVersion !== profile.configVersion) return false
+  if (snapshot.modelId && snapshot.modelId !== profile.modelId) return false
+  if (snapshot.lookupOnly) return profile.imageLimit === 1 && snapshot.count === 1
+  return imageOrderPlan(snapshot.split?.total ?? 0, profile.imageLimit)?.split
 }
 
 async function verifyReferences(workspaceId: string, projectId: string, snapshot: ImageCreationRequest) {
@@ -67,7 +82,7 @@ export async function generateSplit(run: SplitRun): Promise<ImageActionStatus> {
   try {
     for (let index = 1; index <= total; index++) {
       const snapshot = { ...run.request, count: 1, configVersion: run.version, split: { id, index, total } }
-      await verifySplit(run.workspaceId, run.projectId, snapshot)
+      await verifyImageOrder(run.workspaceId, run.projectId, snapshot)
       if (!run.active()) throw new Error('已离开当前项目')
       const task = await run.submit(snapshot, `正在分张生成 · 第 ${index}/${total} 张`)
       sent++

@@ -86,6 +86,14 @@ function ImageWorkflowsPageView({ detail, project, navigation, activeKey }: Proj
           actions={
             <>
               <a
+                href={
+                  '/ic-007/image?' +
+                  new URLSearchParams({ workspaceId: detail.workspace.id, projectId: project.id })
+                }
+              >
+                AI 图片创作
+              </a>
+              <a
                 href={`/workbench/${detail.workbench}?workspaceId=${encodeURIComponent(detail.workspace.id)}`}
                 data-testid="back-to-workbench"
               >

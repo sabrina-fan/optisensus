@@ -121,6 +121,7 @@ export function parseSnapshot(value: unknown): ImageCreationRequest | undefined 
   const references = parseReferences(record.references, 64)
   if (record.modelId !== undefined && !validStoredModel(record.modelId, record.configVersion))
     return undefined
+  if (!validRecovery(record)) return undefined
   const options = parseSnapshotOptions(record)
   if (!options) return undefined
   if (!fields || !count || !RATIO.test(fields.aspectRatio) || !references) return undefined
@@ -129,7 +130,21 @@ export function parseSnapshot(value: unknown): ImageCreationRequest | undefined 
     count,
     references,
     ...options,
+    ...recoveryMode(record),
   }
+}
+
+function validRecovery(record: Record<string, unknown>) {
+  return (
+    record.lookupOnly === undefined ||
+    (record.lookupOnly === true &&
+      record.count === 1 &&
+      record.modelId !== undefined &&
+      record.split === undefined)
+  )
+}
+function recoveryMode(record: Record<string, unknown>) {
+  return record.lookupOnly === true ? { lookupOnly: true as const } : {}
 }
 
 function validStoredModel(id: unknown, version: unknown) {

@@ -27,7 +27,20 @@ export async function fetchImageCapabilities(
   }
 }
 
-export type ImageProfile = ModelCapability & { imageLimit?: number | undefined }
+export type ImageProfile = ModelCapability & {
+  imageLimit?: number | undefined
+  referenceLimit?: number | undefined
+}
+
+function referenceLimit(raw: unknown) {
+  const generation = asRecord(asRecord(raw)?.generation)
+  if (!generation) return undefined
+  const { referenceRoles, maxReferences } = generation
+  if (!Array.isArray(referenceRoles) || !referenceRoles.includes('reference')) return 0
+  return typeof maxReferences === 'number' && Number.isSafeInteger(maxReferences) && maxReferences > 0
+    ? maxReferences
+    : 0
+}
 
 export function activeImageProfile(profile: ImageProfile | undefined): profile is ImageProfile {
   if (!profile) return false
@@ -80,6 +93,7 @@ export async function fetchImageCreationProfiles(
     ok: true,
     value: profiles.map((profile, index) => ({
       ...profile,
+      referenceLimit: referenceLimit(raw[index]),
       imageLimit: profile.capabilities.includes('generation.image')
         ? imageLimit(profile, raw[index])
         : undefined,
