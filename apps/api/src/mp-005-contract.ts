@@ -54,7 +54,7 @@ export type {
 
 export const MP005_CONTRACT = {
   version: '0.9.0',
-  sha256: '0e1765a01be09482bf2f685b64f63e4195b942f7f97bb9f9ea8adae238bc8f3a',
+  sha256: '5dd2e3db48852ca7c63165b931be73011b844a0cbe8f934dafbec7bb8e6438a9',
 } as const
 export const MP005_LEGACY = {
   version: '0.8.0',
@@ -63,6 +63,8 @@ export const MP005_LEGACY = {
 
 export const MP005_CATALOG_ACCEPT = 'application/vnd.mp005.chat+json, application/json'
 
+export const MP005_ROOT = '/v1/models/'
+export const MP005_V09_ROOT = '/v1/models/v0.9/'
 export const MP005_PATHS = {
   capabilities: '/v1/models/capabilities',
   costPrices: '/v1/models/cost/prices',

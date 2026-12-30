@@ -244,8 +244,8 @@ async function prepareVideoModels(
   }
 }
 
-export async function setupVideoRuntime(): Promise<VideoRuntime> {
-  const services = await pricedServices()
+export async function setupVideoRuntime(apiEnv: Record<string, string> = {}): Promise<VideoRuntime> {
+  const services = await pricedServices(apiEnv)
   let assets: ConnectedBusinessClient | undefined
   try {
     const owner = await createSessionAccount(services.apiBase, IC008_OWNER_EMAIL, '合成 IC-008 视频验收用户')
@@ -367,9 +367,9 @@ export function readArchivedVersionLink(runtime: VideoRuntime, platformVersionId
   return readGeneratedVersionLink(runtime.assets, platformVersionId)
 }
 
-async function pricedServices() {
+async function pricedServices(apiEnv: Record<string, string>) {
   const amount = { currency: 'CNY' as const, amount: '0.000080' }
-  const services = await startWebServices({ holdsToModelSimulator: true, modelUsage: true })
+  const services = await startWebServices({ holdsToModelSimulator: true, modelUsage: true, apiEnv })
   for (const profileKey of [
     IC008_MODELS.full,
     IC008_MODELS.async,

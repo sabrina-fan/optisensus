@@ -23,14 +23,18 @@ import {
 } from './mp-005-stream.js'
 import {
   parseCapabilitiesResponse,
-  parseEnvelope,
   parseInvocationResponse,
   parseInvocationSubmitResponse,
   type ModelCapabilityView,
   type ModelInvocationSubmitResult,
   type ModelInvocationView,
 } from './mp-005-views.js'
-import { ModelGatewayTransport, responseInvalid, type ModelGatewayCaller } from './model-gateway-http.js'
+import {
+  modelRoute,
+  ModelGatewayTransport,
+  responseInvalid,
+  type ModelGatewayCaller,
+} from './model-gateway-http.js'
 import {
   UNIFIED_USAGE_PATHS,
   parseUnifiedUsage,
@@ -47,15 +51,6 @@ type GatewayContext = {
   readonly environment: string
 }
 
-function responseVersion(payload: unknown, input: ModelInvocationInput) {
-  const version = parseEnvelope(payload)?.contractVersion
-  if (
-    typeof version !== 'string' ||
-    (requiresVideoVersion(input.input) && version !== MP005_CONTRACT.version)
-  )
-    return responseInvalid()
-  return version
-}
 function invocationPayload(
   context: GatewayContext,
   caller: ModelGatewayCaller,
@@ -164,7 +159,6 @@ export class ModelGatewayClient {
       traceId: resolvedTrace,
       body: invocationPayload(context, caller, input, resolvedTrace),
     })
-    responseVersion(result.payload, input)
     const parsed = parseInvocationSubmitResponse(result.payload, result.status)
     if (parsed === undefined) responseInvalid()
     return parsed
@@ -176,7 +170,10 @@ export class ModelGatewayClient {
     idle: ReturnType<typeof modelStreamIdle>,
   ): AsyncGenerator<ModelInvocationStreamEvent> {
     try {
-      for await (const event of readPlatformModelStream(body)) {
+      for await (const event of readPlatformModelStream(
+        body,
+        this.platform.mp005Version ?? MP005_LEGACY.version,
+      )) {
         idle.signal.throwIfAborted()
         if (event.type === 'chunk') {
           yield {
@@ -236,17 +233,17 @@ export class ModelGatewayClient {
     traceId: string,
     signal?: AbortSignal,
   ): Promise<ModelInvocationStream> {
-    const { config, environment, resolvedTrace, token } = this.transport.credentialsFor(
-      caller,
-      'model.execute',
-      traceId,
-    )
+    const context = this.transport.contextOf(caller)
+    const trace = platformTraceId(traceId)
+    const bodyInput = invocationPayload(context, caller, input, trace)
+    const route = modelRoute(this.platform, MP005_PATHS.stream, bodyInput)
+    const { resolvedTrace, token } = this.transport.credentialsFor(caller, 'model.execute', trace, route)
     const idle = modelStreamIdle(platformRequestTimeoutMs(this.platform), signal)
     try {
-      const response = await fetch(`${this.platform.baseUrl}${MP005_PATHS.stream}`, {
+      const response = await fetch(`${this.platform.baseUrl}${route.path}`, {
         method: 'POST',
         headers: streamHeaders(token, resolvedTrace),
-        body: JSON.stringify(invocationPayload({ config, environment }, caller, input, resolvedTrace)),
+        body: JSON.stringify(bodyInput),
         redirect: 'error',
         signal: idle.signal,
       })
@@ -322,7 +319,7 @@ export class ModelGatewayClient {
       body: invocationPayload(context, caller, input, trace),
     })
     if (result.status !== 200) return responseInvalid()
-    return readModelQuote(result.payload, trace, responseVersion(result.payload, input))
+    return readModelQuote(result.payload, trace, this.platform.mp005Version ?? MP005_LEGACY.version)
   }
 
   async getUsageCost(caller: ModelGatewayCaller, usageId: string, traceId: string): Promise<ModelCost> {

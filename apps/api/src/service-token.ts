@@ -9,6 +9,7 @@ export type ServiceTokenClaims = {
   tenantId: string
   ownerNamespace: string
   scope: string
+  mp005Version?: '0.9.0'
   actorId?: string
   iat: number
   exp: number
@@ -25,6 +26,7 @@ export function createServiceToken(
     now?: Date
     jti?: string
     ownerNamespace?: string
+    mp005Version?: '0.9.0'
     actorId?: string
     scope?: string
   } = {},
@@ -40,6 +42,7 @@ export function createServiceToken(
     ownerNamespace: options.ownerNamespace ?? config.ownerNamespace,
     scope: options.scope ?? config.scope,
     ...(options.actorId === undefined ? {} : { actorId: options.actorId }),
+    ...(options.mp005Version && { mp005Version: options.mp005Version }),
     iat,
     exp: iat + config.ttlSeconds,
     jti: options.jti ?? randomUUID(),

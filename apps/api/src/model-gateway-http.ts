@@ -1,7 +1,16 @@
 import { accessFail } from './access-policy.js'
 import { ModelConfigRejected } from './model-config-rejected.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
-import { MP005_PATHS, platformTraceId } from './mp-005-contract.js'
+import { parseEnvelope } from './mp-005-views.js'
+import { legacyFields } from './mp-005-video-controls.ts'
+import {
+  MP005_ROOT,
+  MP005_V09_ROOT,
+  MP005_LEGACY,
+  isRecord,
+  MP005_PATHS,
+  platformTraceId,
+} from './mp-005-contract.js'
 import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
 import { failPlatformContentTypeIfDenied, platformProblemCode } from './platform-upstream-failures.js'
 import { createServiceToken } from './service-token.js'
@@ -174,6 +183,29 @@ function scopesOf(config: ServiceJwtConfig, scope: GatewayScope): string {
   return [...scopes].join(' ')
 }
 
+export function modelRoute(platform: PlatformConfig, path: string, body?: unknown) {
+  if (!path.startsWith(MP005_ROOT)) return { path, claims: {}, version: undefined }
+  const version = platform.mp005Version
+  if (version)
+    return {
+      path: MP005_V09_ROOT + path.slice(MP005_ROOT.length),
+      claims: { mp005Version: version },
+      version,
+    }
+  if (isRecord(body) && (legacyFields(body) || body.contractVersion === '0.9.0'))
+    accessFail(
+      'MODEL_GENERATION_COMBINATION_UNSUPPORTED',
+      '当前中台版本不支持该生成参数组合',
+      422,
+      'model_version_unsupported',
+    )
+  return { path, claims: {}, version: MP005_LEGACY.version }
+}
+
+export function checkModelVersion(payload: unknown, version: string | undefined) {
+  if (version && parseEnvelope(payload)?.contractVersion !== version) responseInvalid()
+}
+
 export class ModelGatewayTransport {
   constructor(
     private readonly platform: PlatformConfig,
@@ -211,6 +243,7 @@ export class ModelGatewayTransport {
     caller: ModelGatewayCaller,
     scope: GatewayScope,
     traceId: string,
+    route: ReturnType<typeof modelRoute>,
   ): {
     readonly config: ServiceJwtConfig
     readonly environment: string
@@ -223,6 +256,7 @@ export class ModelGatewayTransport {
       ownerNamespace: caller.ownerNamespace,
       actorId: caller.actorId,
       scope: scopesOf(config, scope),
+      ...route.claims,
     })
     return { config, environment, resolvedTrace, token }
   }
@@ -246,7 +280,13 @@ export class ModelGatewayTransport {
     path: string,
     options: GatewayRequestOptions,
   ): Promise<RequestResult> {
-    const { resolvedTrace, token } = this.credentialsFor(options.caller, options.scope, options.traceId)
+    const route = modelRoute(this.platform, path, options.body)
+    const { resolvedTrace, token } = this.credentialsFor(
+      options.caller,
+      options.scope,
+      options.traceId,
+      route,
+    )
     const headers: Record<string, string> = {
       Accept: 'application/json',
       Authorization: `Bearer ${token}`,
@@ -258,7 +298,7 @@ export class ModelGatewayTransport {
     if (options.headers) Object.assign(headers, options.headers)
     let response: Response
     try {
-      response = await fetch(`${this.platform.baseUrl}${path}`, {
+      response = await fetch(`${this.platform.baseUrl}${route.path}`, {
         method,
         headers,
         ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
@@ -275,6 +315,7 @@ export class ModelGatewayTransport {
       responseInvalid()
     }
     if (!response.ok) this.failUpstream(response.status, payload, { method, path })
+    checkModelVersion(payload, route.version)
     return { status: response.status, payload }
   }
 }

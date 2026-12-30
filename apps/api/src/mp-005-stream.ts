@@ -156,8 +156,9 @@ function parsePlatformStreamFrame(
 
 export async function* readPlatformModelStream(
   body: ReadableStream<Uint8Array>,
+  expectedVersion?: string,
 ): AsyncGenerator<ModelPlatformStreamEvent> {
-  let version: unknown
+  let version: unknown = expectedVersion
   for await (const frame of readSseFrames(body)) {
     const record = parseJsonData(frame.data)
     version ??= record.contractVersion

@@ -57,6 +57,13 @@ function verifyToken(signingInput: string, signature: string, publicKey: KeyObje
   }
 }
 
+function matchVersion(request: IncomingMessage, payload: Record<string, unknown>) {
+  const version = payload.mp005Version
+  if (version !== undefined && version !== '0.9.0') unauthenticated()
+  if ((request.url?.startsWith('/v1/models/v0.9/') === true) !== (version === '0.9.0'))
+    throw new SimHttpError(400, 'INVALID_REQUEST')
+}
+
 function parseTokenPayload(request: IncomingMessage, state: SimulatorState): Record<string, unknown> {
   const [headerPart, payloadPart, signature] = tokenSegments(bearerToken(request))
   const tokenHeader = decodeSegment(headerPart)
@@ -65,6 +72,7 @@ function parseTokenPayload(request: IncomingMessage, state: SimulatorState): Rec
   if (tokenHeader.alg !== 'EdDSA' || tokenHeader.kid !== state.options.keyId) unauthenticated()
   const valid = verifyToken(`${headerPart}.${payloadPart}`, signature, state.options.publicKey)
   if (!valid) unauthenticated()
+  matchVersion(request, payload)
   return payload
 }
 
@@ -111,6 +119,7 @@ function verifyAdminToken(request: IncomingMessage, state: SimulatorState): Reco
   if (tokenHeader.alg !== 'EdDSA' || tokenHeader.kid !== adminKeyId) unauthenticated()
   const valid = verifyToken(`${headerPart}.${payloadPart}`, signature, adminPublicKey)
   if (!valid) unauthenticated()
+  matchVersion(request, payload)
   return payload
 }
 

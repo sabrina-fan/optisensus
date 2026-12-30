@@ -5,7 +5,7 @@ import { setupVideoRuntime, submitInvocationsOf } from './support/ic-008-video-r
 import { createVideoScene, seedControls, openVideo, videoCanvas } from './support/ic-video-draft.mts'
 test.use({ actionTimeout: 10000, viewport: { width: 1440, height: 1000 } })
 test('IC-VIDEO-SHOTS 逐镜增删、拖动、重开与实收时长', async ({ page }) => {
-  const runtime = await setupVideoRuntime()
+  const runtime = await setupVideoRuntime({ TC_PLATFORM_MP005_VERSION: '0.9.0' })
   try {
     const sim = runtime.services.modelSimulator
     seedControls(runtime, {

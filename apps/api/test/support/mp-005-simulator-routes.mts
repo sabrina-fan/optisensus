@@ -78,7 +78,7 @@ function handleCapabilities(ctx: RouteContext): void {
   const includeGeneration = ctx.url.searchParams.get('includeGeneration') === 'true'
   const profiles = capabilityViews(ctx.state, claims.ownerNamespace, purpose, includeGeneration)
   sendJson(ctx.response, 200, {
-    contractVersion: profiles.some((p) => p.provider === 'video-test') ? '0.9.0' : SIM005_VERSION,
+    contractVersion: videoVersion(ctx),
     traceId: ctx.trace.value,
     profiles,
   })
@@ -87,6 +87,7 @@ function handleCapabilities(ctx: RouteContext): void {
 async function handleStream(ctx: RouteContext): Promise<void> {
   const body = await readJson(ctx.request)
   ctx.record.body = body
+  requireWriteVersion(ctx, body)
   const { context, input } = parseSubmit(body)
   ctx.trace.value = context.traceId
   const claims = authenticate(ctx.request, ctx.state, 'model.execute')
@@ -101,7 +102,7 @@ async function handleStream(ctx: RouteContext): Promise<void> {
     for (const chunk of chunks) {
       if (!isRecord(chunk)) continue
       writeSse(ctx.response, 'chunk', {
-        contractVersion: SIM005_VERSION,
+        contractVersion: videoVersion(ctx),
         traceId: context.traceId,
         invocationId: invocation.id,
         index: chunk.index,
@@ -110,7 +111,7 @@ async function handleStream(ctx: RouteContext): Promise<void> {
     }
   }
   writeSse(ctx.response, 'completed', {
-    contractVersion: SIM005_VERSION,
+    contractVersion: videoVersion(ctx),
     traceId: context.traceId,
     replayed: result.replayed,
     invocation: invocationView(invocation),
@@ -160,6 +161,7 @@ function costFor(ctx: RouteContext, body: unknown) {
 async function handleSubmit(ctx: RouteContext, quote = false): Promise<void> {
   const body = await readJson(ctx.request)
   ctx.record.body = body
+  requireWriteVersion(ctx, body)
   const cost = costFor(ctx, body)
   const { context, input } = parseSubmit(body, quote ? undefined : cost?.profileKey)
   ctx.trace.value = context.traceId
@@ -171,7 +173,7 @@ async function handleSubmit(ctx: RouteContext, quote = false): Promise<void> {
     validateInvocationModes(input.input, false)
     resolveSubmission(ctx.state, claims, input)
     sendJson(ctx.response, 200, {
-      contractVersion: videoVersion(input.profileKey),
+      contractVersion: videoVersion(ctx),
       traceId: context.traceId,
       quote: {
         priceSource: cost.priceSource,
@@ -196,7 +198,7 @@ async function handleSubmit(ctx: RouteContext, quote = false): Promise<void> {
   ctx.state.omitNextSubmitUsageId = false
   const view = invocationView(result.invocation)
   sendJson(ctx.response, result.status, {
-    contractVersion: videoVersion(view.provider),
+    contractVersion: videoVersion(ctx),
     traceId: context.traceId,
     replayed: result.replayed,
     invocation: omitUsageId ? { ...view, usageId: null } : view,
@@ -216,7 +218,7 @@ function handleLookup(ctx: RouteContext): void {
     throw new SimHttpError(404, 'MODEL_INVOCATION_NOT_FOUND')
   }
   sendJson(ctx.response, 200, {
-    contractVersion: videoVersion(invocation.provider),
+    contractVersion: videoVersion(ctx),
     traceId: ctx.trace.value,
     invocation: invocationView(invocation),
   })
@@ -228,7 +230,7 @@ function handleGet(ctx: RouteContext, invocationId: string): void {
   assertIdentityHeaders(ctx.request, claims)
   const invocation = lookupInvocation(ctx.state, claims.ownerNamespace, invocationId)
   sendJson(ctx.response, 200, {
-    contractVersion: videoVersion(invocation.provider),
+    contractVersion: videoVersion(ctx),
     traceId: ctx.trace.value,
     invocation: invocationView(invocation),
   })
@@ -243,7 +245,7 @@ async function handleCancel(ctx: RouteContext, invocationId: string): Promise<vo
   if (!isRecord(body) || Object.keys(body).length !== 0) invalid()
   const invocation = cancelInvocation(ctx.state, claims.ownerNamespace, invocationId)
   sendJson(ctx.response, 202, {
-    contractVersion: videoVersion(invocation.provider),
+    contractVersion: videoVersion(ctx),
     traceId: ctx.trace.value,
     invocation: invocationView(invocation),
   })
@@ -346,6 +348,7 @@ export async function handleSimulatorRequest(
   const method = request.method ?? 'GET'
   const url = new URL(request.url ?? '/', 'http://127.0.0.1')
   const record = recordOf(state, request, method, url)
+  url.pathname = url.pathname.replace(/^\/v1\/models\/v0\.9\//u, '/v1/models/')
   const trace: TraceRef = { value: traceOf(record) }
   const ctx: RouteContext = { state, request, response, url, record, trace }
   try {
@@ -382,6 +385,10 @@ function appliesTo(status: number, url: URL) {
   return status !== 202 || !url.pathname.endsWith('/capabilities')
 }
 
-function videoVersion(provider: string) {
-  return provider === 'video-test' ? '0.9.0' : SIM005_VERSION
+function videoVersion(ctx: RouteContext) {
+  return ctx.record.path.startsWith('/v1/models/v0.9/') ? '0.9.0' : SIM005_VERSION
+}
+
+function requireWriteVersion(ctx: RouteContext, body: unknown) {
+  if (isRecord(body) && body.contractVersion === '0.9.0' && videoVersion(ctx) === SIM005_VERSION) invalid()
 }

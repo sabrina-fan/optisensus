@@ -27,7 +27,7 @@ import {
   type ModelPublishResultView,
   type ModelVersionView,
 } from './mp-005-admin-views.js'
-import { failModelUpstream, responseInvalid } from './model-gateway-http.js'
+import { modelRoute, checkModelVersion, failModelUpstream, responseInvalid } from './model-gateway-http.js'
 import { platformRequestTimeoutMs, type PlatformConfig } from './platform-readiness.js'
 import { createServiceToken } from './service-token.js'
 
@@ -81,7 +81,9 @@ export class ModelConfigClient {
     const config = this.requireConfig()
     const resolvedTrace = platformTraceId(traceId)
     const namespace = caller.ownerNamespace ?? config.ownerNamespace
+    const route = modelRoute(this.platform, path, body)
     const { token } = createServiceToken(config, {
+      ...route.claims,
       ownerNamespace: namespace,
       actorId: caller.actorId,
       scope: 'model.admin',
@@ -98,7 +100,7 @@ export class ModelConfigClient {
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     let response: Response
     try {
-      response = await fetch(`${this.platform.baseUrl}${path}`, {
+      response = await fetch(`${this.platform.baseUrl}${route.path}`, {
         method,
         headers,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -116,6 +118,7 @@ export class ModelConfigClient {
     }
     rejectPriceConflict(path, response.status, payload)
     if (!response.ok) failModelUpstream(response.status, payload, 'validation')
+    checkModelVersion(payload, route.version)
     return { status: response.status, payload }
   }
 

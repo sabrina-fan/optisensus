@@ -1,3 +1,4 @@
+import { assertCurrentRoutes } from './support/mp-005-version.mts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -7,7 +8,6 @@ import { fileURLToPath } from 'node:url'
 import { patternViolations } from '../../../tools/migration/patterns.mts'
 import { policyViolations, type SourceModule } from '../../../tools/migration/policy.mts'
 import {
-  MP005_CONTRACT,
   MP005_LEGACY,
   MP005_PATHS,
   isEmptyActionBody,
@@ -178,15 +178,19 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
   const bytes = readFileSync(join(root, 'contracts/mp-005/openapi.json'))
   const digest = createHash('sha256').update(bytes).digest('hex')
   assert.equal(MP005_LEGACY.version, '0.8.0')
-  assert.equal(pin.version, '0.9.0')
+  assert.equal(pin.version, MP005_LEGACY.version)
   assert.equal(pin.sha256, digest)
-  assert.equal(MP005_CONTRACT.version, pin.version)
-  assert.equal(MP005_CONTRACT.sha256, digest)
+  assert.equal(MP005_LEGACY.sha256, digest)
   const document = JSON.parse(bytes.toString('utf8')) as {
     info: { version: string }
     paths: Record<string, unknown>
   }
   assert.equal(document.info.version, pin.version)
+  assertCurrentRoutes(root, document.paths)
+  checkTemplates(document.paths)
+  checkPaths()
+})
+function checkTemplates(paths: Record<string, unknown>) {
   for (const template of [
     '/v1/models/capabilities',
     '/v1/models/invocations',
@@ -204,8 +208,10 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
     '/v1/models/profiles/{profileKey}/versions',
     '/v1/models/credentials',
   ]) {
-    assert.ok(Object.hasOwn(document.paths, template), template)
+    assert.ok(Object.hasOwn(paths, template), template)
   }
+}
+function checkPaths() {
   assert.equal(MP005_PATHS.capabilities, '/v1/models/capabilities')
   assert.equal(MP005_PATHS.invocations, '/v1/models/invocations')
   assert.equal(MP005_PATHS.stream, '/v1/models/invocations/stream')
@@ -225,7 +231,7 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
   assert.equal(MP005_PATHS.profileVersions('chat.default'), '/v1/models/profiles/chat.default/versions')
   assert.equal(MP005_PATHS.credentials, '/v1/models/credentials')
   assert.equal(MP005_PATHS.profile('bad key'), '/v1/models/profiles/bad%20key')
-})
+}
 
 const validInvocationBody = {
   purpose: 'text.generate',

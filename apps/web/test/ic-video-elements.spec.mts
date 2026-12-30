@@ -6,7 +6,7 @@ import { createVideoScene, seedControls, openVideo, videoCanvas } from './suppor
 test.use({ actionTimeout: 10000, viewport: { width: 1440, height: 1000 } })
 const { grid } = IC008_ASSETS
 test('IC-VIDEO-ELEMENTS 元素角色与授权素材版本独立于普通参考', async ({ page }) => {
-  const runtime = await setupVideoRuntime()
+  const runtime = await setupVideoRuntime({ TC_PLATFORM_MP005_VERSION: '0.9.0' })
   try {
     const sim = runtime.services.modelSimulator
     seedControls(runtime, {

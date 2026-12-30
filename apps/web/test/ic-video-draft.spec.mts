@@ -9,7 +9,7 @@ import {
 import { openVideo, seedControls, videoCanvas } from './support/ic-video-draft.mts'
 test.use({ actionTimeout: 10000, viewport: { width: 1440, height: 1000 } })
 test('IC-VIDEO-DRAFT 原稿与正片独立归档，转正仅绑定原调用和版本', async ({ page }) => {
-  const runtime = await setupVideoRuntime()
+  const runtime = await setupVideoRuntime({ TC_PLATFORM_MP005_VERSION: '0.9.0' })
   try {
     seedControls(runtime, { draftPromotion: { resolutions: ['1080p'] } })
     const sim = runtime.services.modelSimulator

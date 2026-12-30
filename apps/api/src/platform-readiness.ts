@@ -1,4 +1,9 @@
-export type PlatformConfig = { baseUrl: string; timeoutMs: number; requestTimeoutMs?: number }
+export type PlatformConfig = {
+  baseUrl: string
+  timeoutMs: number
+  requestTimeoutMs?: number
+  readonly mp005Version?: '0.9.0'
+}
 export type ApiConfig = { host: string; port: number; platform: PlatformConfig }
 
 export function platformRequestTimeoutMs(platform: PlatformConfig): number {
@@ -78,7 +83,14 @@ export function resolveApiConfig(env: Readonly<Record<string, string | undefined
     100,
     600000,
   )
-  return { host, port, platform: { baseUrl, timeoutMs, requestTimeoutMs } }
+  const version = env.TC_PLATFORM_MP005_VERSION
+  if (version !== undefined && version !== '0.8.0' && version !== '0.9.0')
+    configError('TC_PLATFORM_MP005_VERSION', '须为 0.8.0 或 0.9.0')
+  return {
+    host,
+    port,
+    platform: { baseUrl, timeoutMs, requestTimeoutMs, ...(version === '0.9.0' && { mp005Version: version }) },
+  }
 }
 
 function diagnostic(httpStatus: number, code?: unknown): UpstreamDiagnostic {
