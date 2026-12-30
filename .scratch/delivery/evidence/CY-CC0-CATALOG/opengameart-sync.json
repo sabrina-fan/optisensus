@@ -1,0 +1,725 @@
+{
+  "dns": {
+    "query": "https://cloudflare-dns.com/dns-query?name=opengameart.org&type=A",
+    "at": "2026-12-30T15:05:44.905Z",
+    "addresses": [
+      "199.180.155.30"
+    ]
+  },
+  "client": "ControlledHttpsClient.production({dnsLookup})",
+  "target": "temporary bundle root + in-memory batch store",
+  "requests": [
+    {
+      "url": "https://opengameart.org/art-search-advanced?keys=mouse&field_art_type_tid%5B%5D=13&field_art_licenses_tid%5B%5D=4",
+      "at": "2026-12-30T15:05:44.917Z",
+      "http": 200,
+      "bytes": 34922,
+      "sha256": "88e354cb4c4e66d011b926cdc03c9169663151a22c368d35d259dad48df2c7c3",
+      "parsed": 6,
+      "reason": null,
+      "type": "text/html; charset=utf-8"
+    },
+    {
+      "url": "https://opengameart.org/art-search-advanced?keys=swish&field_art_type_tid%5B%5D=13&field_art_licenses_tid%5B%5D=4",
+      "at": "2026-12-30T15:05:46.235Z",
+      "http": 200,
+      "bytes": 31727,
+      "sha256": "47151ee555add0c93b84978f1e3c799ab5fef362558183dc7d453eac901bcaf7",
+      "parsed": 3,
+      "reason": null,
+      "type": "text/html; charset=utf-8"
+    },
+    {
+      "url": "https://opengameart.org/art-search-advanced?keys=interface&field_art_type_tid%5B%5D=13&field_art_licenses_tid%5B%5D=4",
+      "at": "2026-12-30T15:05:47.657Z",
+      "http": 200,
+      "bytes": 55748,
+      "sha256": "829d9b13d193705ba1b212c4d68f98f6a405c0776371d9909d3ce43127ec876c",
+      "parsed": 12,
+      "reason": null,
+      "type": "text/html; charset=utf-8"
+    },
+    {
+      "url": "https://opengameart.org/content/mouse-click",
+      "at": "2026-12-30T15:05:49.238Z",
+      "http": 200,
+      "bytes": 28882,
+      "sha256": "b8836ed98e6a7ffc2fa89d7f8e680458e85a8fc0464a44c7c98714dfbfae8ec6",
+      "parsed": 1,
+      "reason": null,
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "mouse"
+      ],
+      "author": "LFA",
+      "license": "CC0-1.0"
+    },
+    {
+      "url": "https://opengameart.org/sites/default/files/mouseclick.wav",
+      "at": "2026-12-30T15:05:50.615Z",
+      "http": 200,
+      "bytes": 9726,
+      "sha256": "ad816e154ad6ed22f628d53d481b5e8cb25aa3ef94e4d9a832b15a2302f01a88",
+      "parsed": 1,
+      "reason": null,
+      "type": "application/octet-stream",
+      "declaredBytes": 9726,
+      "format": "wav",
+      "signature": "RIFF/WAVE"
+    },
+    {
+      "url": "https://opengameart.org/content/mouse-imitation",
+      "at": "2026-12-30T15:05:52.004Z",
+      "http": 200,
+      "bytes": 22561,
+      "sha256": "00aaa75b6c67ad08dc25d9526058c27680caf05cf283af351a8a2a5c544448bc",
+      "parsed": 1,
+      "reason": null,
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "mouse"
+      ],
+      "author": "AntumDeluge",
+      "license": "CC0-1.0"
+    },
+    {
+      "url": "https://opengameart.org/sites/default/files/mouse-2.wav",
+      "at": "2026-12-30T15:05:53.164Z",
+      "http": 200,
+      "bytes": 82036,
+      "sha256": "c682823bb2a38563b4285d944f5990031c139a2beb7e1e1972dce0da01121cfb",
+      "parsed": 1,
+      "reason": null,
+      "type": "application/octet-stream",
+      "declaredBytes": 82036,
+      "format": "wav",
+      "signature": "RIFF/WAVE"
+    },
+    {
+      "url": "https://opengameart.org/content/middle-mouse-click",
+      "at": "2026-12-30T15:05:55.425Z",
+      "http": 200,
+      "bytes": 21895,
+      "sha256": "9449f9cfcbdacfd351d559919b83113411de9c3641f94e382fb3de0197b30dbf",
+      "parsed": 2,
+      "reason": null,
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "mouse"
+      ],
+      "author": "1j01",
+      "license": "CC0-1.0"
+    },
+    {
+      "url": "https://opengameart.org/sites/default/files/middle-click-press.wav",
+      "at": "2026-12-30T15:05:56.558Z",
+      "http": 200,
+      "bytes": 13228,
+      "sha256": "8a0ec2e7341f70b33f0802aadeb6a0689aed893048a600bfd46b1a6716fbe8fe",
+      "parsed": 1,
+      "reason": null,
+      "type": "application/octet-stream",
+      "declaredBytes": 13228,
+      "format": "wav",
+      "signature": "RIFF/WAVE"
+    },
+    {
+      "url": "https://opengameart.org/sites/default/files/middle-click-release.wav",
+      "at": "2026-12-30T15:05:57.950Z",
+      "http": 200,
+      "bytes": 12828,
+      "sha256": "189005834fc3fef2fd4f024d503fbf98d313111b86bbf9904808aa276383a0f3",
+      "parsed": 1,
+      "reason": null,
+      "type": "application/octet-stream",
+      "declaredBytes": 12828,
+      "format": "wav",
+      "signature": "RIFF/WAVE"
+    },
+    {
+      "url": "https://opengameart.org/content/multiple-click-sounds-effects",
+      "at": "2026-12-30T15:05:59.448Z",
+      "http": 200,
+      "bytes": 23857,
+      "sha256": "1b501b659f9733dbeec800c09a9b38acf27338e46646720778bde408ad3dbb44",
+      "parsed": 0,
+      "reason": "not exclusively CC0",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "mouse"
+      ],
+      "licenses": [
+        "CC-BY 3.0",
+        "CC0"
+      ],
+      "formats": [
+        "application/zip"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/click",
+      "at": "2026-12-30T15:06:00.701Z",
+      "http": 200,
+      "bytes": 34677,
+      "sha256": "3cab1a5afdaa60ddc280601d6c169b67ed0c12e78417d8aa693d161e5650a5b4",
+      "parsed": 1,
+      "reason": null,
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "mouse"
+      ],
+      "author": "qubodup",
+      "license": "CC0-1.0"
+    },
+    {
+      "url": "https://opengameart.org/sites/default/files/click.wav",
+      "at": "2026-12-30T15:06:02.440Z",
+      "http": 200,
+      "bytes": 5144,
+      "sha256": "9e8dbbd40836eaa3f8305403e869fbee0752e85fcb86b3a536fb03844f40912e",
+      "parsed": 1,
+      "reason": null,
+      "type": "application/octet-stream",
+      "declaredBytes": 5144,
+      "format": "wav",
+      "signature": "RIFF/WAVE"
+    },
+    {
+      "url": "https://opengameart.org/content/impact",
+      "at": "2026-12-30T15:06:04.027Z",
+      "http": 200,
+      "bytes": 38696,
+      "sha256": "9c601a6ab1d99e87d5ccc4a007c544a5438ded0e1dcd3826cfa88e4292a2c1c7",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "mouse"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/x-7z-compressed"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes",
+      "at": "2026-12-30T15:06:06.390Z",
+      "http": 200,
+      "bytes": 49207,
+      "sha256": "679e8a0cfe6cfc0036ccbbf8df268a637e0eb2294215950dd579ce1352fba49d",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "swish"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/x-7z-compressed"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/swishes-sound-pack",
+      "at": "2026-12-30T15:06:08.679Z",
+      "http": 200,
+      "bytes": 38751,
+      "sha256": "88dfe963dd5c1bae087634f5f25f9f8c75a352bc96c9d457cc441154a6df343a",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "swish"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/zip"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/3-melee-sounds",
+      "at": "2026-12-30T15:06:10.875Z",
+      "http": 200,
+      "bytes": 33511,
+      "sha256": "13c56f8a727f2cb755c0e48d8c0a75d34f7f83864129f3a188e26266e553e6a0",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "swish"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/zip"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/interface-beeps",
+      "at": "2026-12-30T15:06:12.759Z",
+      "http": 200,
+      "bytes": 26300,
+      "sha256": "776734b88ca7a1f869b8699824e1eda7547886fc92de51331fad4290b611caa2",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/zip"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/interface-sounds",
+      "at": "2026-12-30T15:06:14.188Z",
+      "http": 200,
+      "bytes": 30162,
+      "sha256": "ee86d411229c8d1f8cec8c5f29cb2e55adf093315a449fb621525bc86d6bc7e2",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/zip"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/6-user-interface-ding-clicks",
+      "at": "2026-12-30T15:06:16.387Z",
+      "http": 200,
+      "bytes": 21568,
+      "sha256": "8a0e4f6a0dbc82ab65fd63487c272025858fd69bb444728afc34dec9643bcee4",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/x-7z-compressed"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/chip-tune-game-menu-interface-sounds",
+      "at": "2026-12-30T15:06:17.706Z",
+      "http": 200,
+      "bytes": 23141,
+      "sha256": "a5b110127e77c72a940a159bca3eb17cd4027dcd04130799afcdf1424c5f622e",
+      "parsed": 0,
+      "reason": "not exclusively CC0",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC-BY 3.0",
+        "OGA-BY 3.0",
+        "OGA-BY 4.0",
+        "CC-BY 4.0",
+        "GPL 3.0",
+        "GPL 2.0",
+        "CC0",
+        "CC-BY-SA 4.0",
+        "CC-BY-SA 3.0"
+      ],
+      "formats": [
+        "audio/mpeg"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/rpg-sound-pack",
+      "at": "2026-12-30T15:06:18.928Z",
+      "http": 200,
+      "bytes": 139367,
+      "sha256": "7afebdb791513db381f7af6f335ca5a652ca0891e6b1b00519de3e92e2eaa059",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/zip"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/accept-decline-ui-menu",
+      "at": "2026-12-30T15:06:23.977Z",
+      "http": 200,
+      "bytes": 26613,
+      "sha256": "4ea951d5f01f960b329549b72f8715f980c398acab30e8f055ca7f7abad316e6",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/x-flac"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/hi-tech-button-sound-pack-i-non-themed",
+      "at": "2026-12-30T15:06:25.303Z",
+      "http": 200,
+      "bytes": 44605,
+      "sha256": "ffc07c7daaf79044a1f81cbb51dbdd5233707ec302643325a5ec261dd635dc41",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/zip"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/card-game-sounds",
+      "at": "2026-12-30T15:06:27.163Z",
+      "http": 200,
+      "bytes": 23972,
+      "sha256": "22617996bddbf43a4e2c96ee91389a7e6df86ae0c4b2599b923a86aeed93146f",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/zip"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/7-assorted-sound-effects-menu-level-up",
+      "at": "2026-12-30T15:06:28.493Z",
+      "http": 200,
+      "bytes": 28466,
+      "sha256": "f271b97b5ad169341146c8be56694ece9aab80fc89b3f4921d31f72c4aa59861",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/zip"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/chimey-ui-sounds",
+      "at": "2026-12-30T15:06:30.042Z",
+      "http": 200,
+      "bytes": 20807,
+      "sha256": "bb76c732659a3ba9b56c87be17a14d3ea902b05ebdf4f30dd6a72068fd921178",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/x-7z-compressed"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/button-click-sound-effect-cc0public-domain",
+      "at": "2026-12-30T15:06:31.290Z",
+      "http": 200,
+      "bytes": 21519,
+      "sha256": "75f2aa25a62cff77147d5ceba485eace540085a62cb5224b5d63c0f2550e4dc8",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/zip"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/item-shortcut-sound-pack",
+      "at": "2026-12-30T15:06:32.530Z",
+      "http": 200,
+      "bytes": 23236,
+      "sha256": "6fd2ad2c148adaf8968d7df25067e31b41c2ce481128bac80dc392d8565f7f90",
+      "parsed": 0,
+      "reason": "no direct WAV or MP3",
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "licenses": [
+        "CC0"
+      ],
+      "formats": [
+        "application/x-7z-compressed"
+      ]
+    },
+    {
+      "url": "https://opengameart.org/content/beep-tone-sound-sfx",
+      "at": "2026-12-30T15:06:34.000Z",
+      "http": 200,
+      "bytes": 27898,
+      "sha256": "6f886819048e2e7e7af449ef7d484804f829b556f1022e9da6038eb39d9ea7c2",
+      "parsed": 1,
+      "reason": null,
+      "type": "text/html; charset=utf-8",
+      "terms": [
+        "interface"
+      ],
+      "author": "qubodup",
+      "license": "CC0-1.0"
+    },
+    {
+      "url": "https://opengameart.org/sites/default/files/beep.wav",
+      "at": "2026-12-30T15:06:35.605Z",
+      "http": 200,
+      "bytes": 9214,
+      "sha256": "190e3ad60a9c8dc0239adae69ed64a2a8d4dcc7a240d3e42f5c4a317dd5b3f44",
+      "parsed": 1,
+      "reason": null,
+      "type": "application/octet-stream",
+      "declaredBytes": 9214,
+      "format": "wav",
+      "signature": "RIFF/WAVE"
+    }
+  ],
+  "decoded": [
+    {
+      "sha256": "ad816e154ad6ed22f628d53d481b5e8cb25aa3ef94e4d9a832b15a2302f01a88",
+      "bytes": 9726,
+      "durationSeconds": 0.10979166666666666
+    },
+    {
+      "sha256": "c682823bb2a38563b4285d944f5990031c139a2beb7e1e1972dce0da01121cfb",
+      "bytes": 82036,
+      "durationSeconds": 0.929625
+    },
+    {
+      "sha256": "8a0ec2e7341f70b33f0802aadeb6a0689aed893048a600bfd46b1a6716fbe8fe",
+      "bytes": 13228,
+      "durationSeconds": 0.07475
+    },
+    {
+      "sha256": "189005834fc3fef2fd4f024d503fbf98d313111b86bbf9904808aa276383a0f3",
+      "bytes": 12828,
+      "durationSeconds": 0.07247916666666666
+    },
+    {
+      "sha256": "9e8dbbd40836eaa3f8305403e869fbee0752e85fcb86b3a536fb03844f40912e",
+      "bytes": 5144,
+      "durationSeconds": 0.03829166666666667
+    },
+    {
+      "sha256": "190e3ad60a9c8dc0239adae69ed64a2a8d4dcc7a240d3e42f5c4a317dd5b3f44",
+      "bytes": 9214,
+      "durationSeconds": 0.09552083333333333
+    }
+  ],
+  "status": {
+    "configured": true,
+    "onlineEnabled": true,
+    "mode": "live",
+    "fixture": false,
+    "state": "ready",
+    "itemCount": 5,
+    "updatedAt": "2026-12-30T15:05:44.906Z",
+    "nextRefreshAt": "2027-01-06T15:05:44.906Z",
+    "rejectedCount": 17,
+    "message": "目录已就绪，共 5 个 CC0 音效"
+  },
+  "entries": [
+    {
+      "assetId": "cycc0_151c02698801f73d792a764c",
+      "versionId": "cycc0_ba409a198293424f7776db88",
+      "pageUrl": "https://opengameart.org/content/middle-mouse-click",
+      "downloadUrl": "https://opengameart.org/sites/default/files/middle-click-press.wav",
+      "title": "Middle Mouse Click",
+      "author": "1j01",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "reviewStatus": "approved",
+      "format": "wav",
+      "contentType": "audio/wav",
+      "bytes": 13228,
+      "sha256": "8a0ec2e7341f70b33f0802aadeb6a0689aed893048a600bfd46b1a6716fbe8fe",
+      "durationSeconds": 0.075,
+      "terms": [
+        "mouse"
+      ],
+      "kinds": [
+        "tap"
+      ],
+      "usageScope": "cy-action-effect",
+      "verifiedAt": "2026-12-30T15:05:57.950Z"
+    },
+    {
+      "assetId": "cycc0_271544947ae94dd756c1fe77",
+      "versionId": "cycc0_e91a921323cf85da660fe4e2",
+      "pageUrl": "https://opengameart.org/content/middle-mouse-click",
+      "downloadUrl": "https://opengameart.org/sites/default/files/middle-click-release.wav",
+      "title": "Middle Mouse Click",
+      "author": "1j01",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "reviewStatus": "approved",
+      "format": "wav",
+      "contentType": "audio/wav",
+      "bytes": 12828,
+      "sha256": "189005834fc3fef2fd4f024d503fbf98d313111b86bbf9904808aa276383a0f3",
+      "durationSeconds": 0.072,
+      "terms": [
+        "mouse"
+      ],
+      "kinds": [
+        "tap"
+      ],
+      "usageScope": "cy-action-effect",
+      "verifiedAt": "2026-12-30T15:05:59.448Z"
+    },
+    {
+      "assetId": "cycc0_9eaae4ebdeac696922c7eabd",
+      "versionId": "cycc0_bbed413e1a737d4e2a3b00b6",
+      "pageUrl": "https://opengameart.org/content/click",
+      "downloadUrl": "https://opengameart.org/sites/default/files/click.wav",
+      "title": "Click",
+      "author": "qubodup",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "reviewStatus": "approved",
+      "format": "wav",
+      "contentType": "audio/wav",
+      "bytes": 5144,
+      "sha256": "9e8dbbd40836eaa3f8305403e869fbee0752e85fcb86b3a536fb03844f40912e",
+      "durationSeconds": 0.038,
+      "terms": [
+        "mouse"
+      ],
+      "kinds": [
+        "tap"
+      ],
+      "usageScope": "cy-action-effect",
+      "verifiedAt": "2026-12-30T15:06:04.027Z"
+    },
+    {
+      "assetId": "cycc0_ba33287d7e910e7ef1fc9189",
+      "versionId": "cycc0_2bcc84c2278536bc9079d2ea",
+      "pageUrl": "https://opengameart.org/content/mouse-click",
+      "downloadUrl": "https://opengameart.org/sites/default/files/mouseclick.wav",
+      "title": "mouse click",
+      "author": "LFA",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "reviewStatus": "approved",
+      "format": "wav",
+      "contentType": "audio/wav",
+      "bytes": 9726,
+      "sha256": "ad816e154ad6ed22f628d53d481b5e8cb25aa3ef94e4d9a832b15a2302f01a88",
+      "durationSeconds": 0.11,
+      "terms": [
+        "mouse"
+      ],
+      "kinds": [
+        "tap"
+      ],
+      "usageScope": "cy-action-effect",
+      "verifiedAt": "2026-12-30T15:05:52.003Z"
+    },
+    {
+      "assetId": "cycc0_db027fa0e449b0dd220d1c54",
+      "versionId": "cycc0_ae229ed170c770b965151086",
+      "pageUrl": "https://opengameart.org/content/mouse-imitation",
+      "downloadUrl": "https://opengameart.org/sites/default/files/mouse-2.wav",
+      "title": "Mouse Imitation",
+      "author": "AntumDeluge",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "reviewStatus": "approved",
+      "format": "wav",
+      "contentType": "audio/wav",
+      "bytes": 82036,
+      "sha256": "c682823bb2a38563b4285d944f5990031c139a2beb7e1e1972dce0da01121cfb",
+      "durationSeconds": 0.93,
+      "terms": [
+        "mouse"
+      ],
+      "kinds": [
+        "tap"
+      ],
+      "usageScope": "cy-action-effect",
+      "verifiedAt": "2026-12-30T15:05:55.425Z"
+    }
+  ],
+  "fingerprint": "930d76cd85b5906d5532f205473f95005edc1b705d4f8160e341130efa69b455",
+  "cache": {
+    "itemCount": 5,
+    "additionalRequests": 0
+  },
+  "syncRequests": 29,
+  "separatePageCheck": {
+    "assetId": "cycc0_48a8b50a205d9d31e3bb4c1d",
+    "versionId": "cycc0_48e24edf36c08b5b69233ed5",
+    "pageUrl": "https://opengameart.org/content/beep-tone-sound-sfx",
+    "downloadUrl": "https://opengameart.org/sites/default/files/beep.wav",
+    "title": "Beep Tone Sound SFX",
+    "author": "qubodup",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "reviewStatus": "approved",
+    "format": "wav",
+    "contentType": "audio/wav",
+    "bytes": 9214,
+    "sha256": "190e3ad60a9c8dc0239adae69ed64a2a8d4dcc7a240d3e42f5c4a317dd5b3f44",
+    "durationSeconds": 0.096,
+    "terms": [
+      "interface"
+    ],
+    "kinds": [
+      "pop",
+      "chime"
+    ],
+    "usageScope": "cy-action-effect",
+    "verifiedAt": "2026-12-30T15:06:36.975Z"
+  }
+}

@@ -240,3 +240,25 @@ export function removalSource(page: () => string, file: () => string) {
   })
   return { fetcher, swishPage }
 }
+
+export const pageUrl = 'https://opengameart.org/content/qa-tap'
+export const audioUrl = 'https://opengameart.org/sites/default/files/qa-tap.wav'
+export const licenseLink =
+  "<a href='http://creativecommons.org/publicdomain/zero/1.0/'><img alt=''><div class='license-name'>CC0</div></a>"
+export function soundMarkup(declaration: string) {
+  return [
+    '<div class="field-name-title"><h2>QA Tap</h2></div>',
+    '<div class="field-name-author-submitter"><div class="field-label">Author:&nbsp;</div><span class="username"><a href="/users/qa">QA</a></span></div>',
+    '<div class="field-name-field-art-type"><div class="field-label">Art Type:&nbsp;</div><div class="field-items"><a>Sound Effect</a></div></div>',
+    '<div class="field-name-field-art-tags"><a>mouse</a></div>',
+    '<div class="field-name-field-art-licenses"><div class="field-label">License(s):&nbsp;</div>' +
+      licenseLink +
+      '</div>',
+    '<div class="field-name-field-art-files"><a href="' +
+      audioUrl +
+      '" ' +
+      declaration +
+      '>qa-tap.wav</a></div>',
+  ].join('')
+}
+export const wavType = 'type="audio/x-wav; length=' + audio.length + '"'

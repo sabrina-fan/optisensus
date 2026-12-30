@@ -1,0 +1,144 @@
+57f35f23 公开页面缓存去重后首测
+{ unique: 21, files: 0 }
+合成协议首败及 MP3 补测首败
+mp3-red.log:ℹ fail 1
+mp3-red.log:✖ MP3 二进制声明必须匹配 MPEG Layer III 签名，损坏帧及伪造长度在解码前拒绝 (1.138917ms)
+test-red.log:ℹ fail 2
+test-red.log:✖ 二进制附件须同时匹配页面声明类型、长度及签名，归档跳过且保持在线 (31.767958ms)
+test-red.log:✖ 作品页提取提交者、标题、唯一 CC0 和附件长度，排除混合授权与归档 (1.041375ms)
+首轮实网下载后，5 个文件均被未配置的解码沙箱拒绝
+    error: '音效工作区初始化失败（RENDER_SANDBOX_UNAVAILABLE）：未显式配置渲染沙箱驱动，拒绝回退宿主机'
+修复后缓存复跑
+oga-3-melee-sounds.html 0 - -
+oga-6-user-interface-ding-clicks.html 0 - -
+oga-accept-decline-ui-menu.html 0 - -
+oga-beep-tone-sound-sfx.html 1 interface beep.wav:9214
+oga-button-click-sound-effect-cc0public-domain.html 0 - -
+oga-card-game-sounds.html 0 - -
+oga-chip-tune-game-menu-interface-sounds.html 0 - -
+oga-click.html 1 mouse,interface click.wav:5144
+oga-hi-tech-button-sound-pack-i-non-themed.html 0 - -
+oga-impact.html 0 - -
+oga-interface-beeps.html 0 - -
+oga-interface-sounds.html 0 - -
+oga-item-shortcut-sound-pack.html 0 - -
+oga-middle-mouse-click.html 2 mouse,interface middle-click-press.wav:13228,middle-click-release.wav:12828
+oga-mouse-click.html 1 mouse mouseclick.wav:9726
+oga-mouse-imitation.html 1 mouse mouse-2.wav:82036
+oga-multiple-click-sounds-effects.html 0 - -
+oga-rpg-sound-pack.html 0 - -
+oga-sfx-5-menu-screen-slides.html 0 - -
+oga-swish-bamboo-stick-weapon-swhoshes.html 0 - -
+oga-swishes-sound-pack.html 0 - -
+{ unique: 21, files: 6 }
+node --test --test-timeout=60000 apps/api/test/cy-cc0-{catalog,control,repository}.test.mts
+✔ OpenGameArt 协议只接受固定词、Sound Effect、CC0、作者与安全音频附件 (1.687333ms)
+✔ 来源页验证授权、作者、类型和关键词 (1.627292ms)
+✔ 同步校验来源与文件，七天内命中缓存，重复刷新不创建新目录版本 (25.624125ms)
+✔ 非 CC0、缺作者、伪造摘要、损坏音频和超限文件零入库，旧目录保持可回退 (12.678792ms)
+✔ 撤权或证据丢失时同一来源停止可见，已有目录项才允许回退保留 (6.097833ms)
+✔ 页面与附件 404 撤除，429 保留当前目录并标明离线 (14.940667ms)
+✔ 查询 404、429 或 HTML 改版时保留已核验目录并离线回退 (10.325208ms)
+✔ 拒绝伪造域名、注释授权、混合授权和畸形摘要 (0.218042ms)
+✔ 搜索筛选必须可见，拒绝注释和 data 属性伪装 (0.061917ms)
+✔ 后台同步与显式刷新合并，进行中状态可读且限速不恢复同轮撤权项 (4.958084ms)
+✔ 受控客户端只发 HTTPS GET 到登记来源，并固定经过校验的公网地址 (1.626459ms)
+✔ SSRF 地址检查拒绝私网、回环、链路本地和 IPv4 映射地址 (3.197709ms)
+✔ DNS 失败、空结果与响应长度不符均拒绝，不进入后续传输 (0.494083ms)
+✔ 不跟随重定向，并拒绝 403、429、压缩编码、超限和超时响应 (22.699291ms)
+✔ 生产来源适配器把受控客户端的 HTTP 状态交给同步器区分 404 与 429 (0.383417ms)
+✔ 并发上限约束所有网络请求，排队请求不会提前进入传输层 (1.900791ms)
+✔ 多轮排队后释放名额，DNS 挂起也受总超时约束 (31.64525ms)
+✔ OpenGameArt 解析到 198.18.0.0/15 时，在建立 HTTPS 连接前拒绝 (0.308375ms)
+✔ 作品页提取提交者、标题、唯一 CC0 和附件长度，排除混合授权与归档 (2.201541ms)
+✔ 二进制附件须同时匹配页面声明类型、长度及签名，归档跳过且保持在线 (51.5275ms)
+✔ MP3 二进制声明必须匹配 MPEG Layer III 签名，损坏帧及伪造长度在解码前拒绝 (0.429ms)
+✔ 目录仓库原子写入内容寻址对象与不可覆盖清单，同指纹不重复发布 (21.424792ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 203.528
+受控实网复验，启用 optisensus-render-sandbox:1
+{
+  configured: true,
+  onlineEnabled: true,
+  mode: 'live',
+  fixture: false,
+  state: 'ready',
+  itemCount: 5,
+  updatedAt: '2026-12-30T15:05:44.906Z',
+  nextRefreshAt: '2027-01-06T15:05:44.906Z',
+  rejectedCount: 17,
+  message: '目录已就绪，共 5 个 CC0 音效'
+} { itemCount: 5, additionalRequests: 0 } 930d76cd85b5906d5532f205473f95005edc1b705d4f8160e341130efa69b455 [
+  {
+    sha256: 'ad816e154ad6ed22f628d53d481b5e8cb25aa3ef94e4d9a832b15a2302f01a88',
+    bytes: 9726,
+    durationSeconds: 0.10979166666666666
+  },
+  {
+    sha256: 'c682823bb2a38563b4285d944f5990031c139a2beb7e1e1972dce0da01121cfb',
+    bytes: 82036,
+    durationSeconds: 0.929625
+  },
+  {
+    sha256: '8a0ec2e7341f70b33f0802aadeb6a0689aed893048a600bfd46b1a6716fbe8fe',
+    bytes: 13228,
+    durationSeconds: 0.07475
+  },
+  {
+    sha256: '189005834fc3fef2fd4f024d503fbf98d313111b86bbf9904808aa276383a0f3',
+    bytes: 12828,
+    durationSeconds: 0.07247916666666666
+  },
+  {
+    sha256: '9e8dbbd40836eaa3f8305403e869fbee0752e85fcb86b3a536fb03844f40912e',
+    bytes: 5144,
+    durationSeconds: 0.03829166666666667
+  },
+  {
+    sha256: '190e3ad60a9c8dc0239adae69ed64a2a8d4dcc7a240d3e42f5c4a317dd5b3f44',
+    bytes: 9214,
+    durationSeconds: 0.09552083333333333
+  }
+]
+$ node tools/dev/quality.mts check
+Python · Ruff + ty + Import Linter | JS/TS · Oxlint --type-aware + Oxfmt + TS 7
+工作区检查通过，JS/TS 5997 个，Python 40 个，TS 7.0.2。
+$ tsc -p tsconfig.json && node ../../tools/dev/api-python-workers.mts
+✔ CY-CC0-CATALOG 受控目录同步、幂等、失败回退与撤权后成片保护 (42161.222292ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 43085.274708
+$ node tools/dev/architecture.mts --fitness
+架构测试 37 项通过
+{
+  "suites": [
+    "tools/dev/architecture.test.mts",
+    "tools/dev/cycles.test.mts",
+    "tools/dev/governance.test.mts",
+    "tools/dev/ownership.test.mts",
+    "tools/dev/patterns.test.mts",
+    "tools/dev/review.test.mts"
+  ],
+  "staticChecks": [
+    "JS/TS 导入边界",
+    "Python 分层",
+    "表访问归属",
+    "可维护性基线"
+  ],
+  "newDebt": 0
+}
+架构边界通过 · 重复片段对 2486 · 可维护性提醒 0 · 新增重复率 0.00%  .cache/architecture/index.html
+$ node tools/dev/verify.mts
+passed 49536 ms .cache/verify/2b72751054b74cee84666edfd5145c55/summary.json
+完整日志 .cache/verify/2b72751054b74cee84666edfd5145c55/run.log

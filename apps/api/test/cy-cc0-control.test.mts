@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import {
   ControlledHttpsClient,
@@ -9,6 +12,22 @@ import {
   type ControlledTransport,
 } from '../src/cy-cc0/network.ts'
 import { ControlledCyCc0Source } from '../src/cy-cc0/source.ts'
+import { importFile } from '../src/cy-cc0/audio-import.ts'
+import { openGameArtSearchUrl, parseSoundPage } from '../src/cy-cc0/protocol.ts'
+import { CyCc0CacheStore } from '../src/cy-cc0/store.ts'
+import { CyCc0CatalogSynchronizer } from '../src/cy-cc0/synchronizer.ts'
+import {
+  audioUrl,
+  pageUrl,
+  licenseLink,
+  soundMarkup,
+  wavType,
+  audio,
+  memoryRepository,
+  searchHtml,
+  strictFetch,
+  sha,
+} from './support/cy-cc0-sources.mts'
 
 const publicAddress = [{ address: '93.184.216.34', family: 4 as const }]
 
@@ -282,4 +301,115 @@ test('OpenGameArt 解析到 198.18.0.0/15 时，在建立 HTTPS 连接前拒绝'
     })
   }
   assert.deepEqual(sent, [])
+})
+
+test('作品页提取提交者、标题、唯一 CC0 和附件长度，排除混合授权与归档', () => {
+  const html = soundMarkup(wavType)
+  const parse = (body: string) => parseSoundPage(pageUrl, body, ['mouse'])
+  const page = parse(html)
+  assert.equal(page?.title, 'QA Tap')
+  assert.equal(page?.author, 'QA')
+  assert.equal(page?.licenseUrl, 'https://creativecommons.org/publicdomain/zero/1.0/')
+  assert.equal(page?.files[0]?.bytes, audio.length)
+  for (const bad of [
+    html.replace(licenseLink, licenseLink + licenseLink.replace('CC0', 'CC-BY 3.0')),
+    html.replace('license-name', 'not-license-name'),
+    html.replace('creativecommons.org', 'creativecommons.org.example'),
+    html.replace('>QA<', '><'),
+    html.replace('Sound Effect', 'Music'),
+    html.replaceAll('.wav', '.zip'),
+    html.replaceAll('.wav', '.7z'),
+    html.replace('audio/x-wav', 'audio/mpeg'),
+    html.replace('length=', 'length=-'),
+    html.replace(wavType, wavType + ' data-size="2"'),
+  ])
+    assert.equal(parse(bad), null)
+})
+
+test('二进制附件须同时匹配页面声明类型、长度及签名，归档跳过且保持在线', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'cy-cc0-mime-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  let html = soundMarkup(wavType)
+  let bytes = audio
+  let mime = 'application/octet-stream'
+  const document = (s: string) => ({ status: 200, headers: {}, bytes: Buffer.from(s) })
+  const { fetcher, requested } = strictFetch({
+    [openGameArtSearchUrl('mouse')]: () => document(searchHtml('mouse', ['qa-tap'])),
+    [openGameArtSearchUrl('swish')]: () => document(searchHtml('swish', ['swish-pack'])),
+    [openGameArtSearchUrl('interface')]: () => document(searchHtml('interface', [])),
+    'https://opengameart.org/content/swish-pack': () =>
+      document(soundMarkup(wavType).replace('mouse', 'swish').replaceAll('.wav', '.7z')),
+    [pageUrl]: () => document(html),
+    [audioUrl]: () => ({ status: 200, headers: { 'content-type': mime }, bytes }),
+  })
+  const repository = memoryRepository()
+  const sync = new CyCc0CatalogSynchronizer({
+    mode: 'live',
+    cache: new CyCc0CacheStore(root),
+    source: fetcher,
+    repository,
+    probeAudio: async () => ({ durationSeconds: 0.01 }),
+  })
+  const refresh = () => sync.sync({ force: true })
+  for (const claim of [
+    '',
+    'data-size="' + audio.length + '"',
+    'type="audio/x-wav; length=1"',
+    'type="audio/mpeg; length=' + audio.length + '"',
+  ]) {
+    html = soundMarkup(claim)
+    assert.equal((await refresh()).itemCount, 0)
+  }
+  html = soundMarkup(wavType)
+  bytes = Buffer.alloc(audio.length)
+  assert.equal((await refresh()).itemCount, 0)
+  bytes = audio
+  mime = 'audio/mpeg'
+  assert.equal((await refresh()).itemCount, 0)
+  assert.equal(repository.replacements, 0)
+  mime = 'application/octet-stream'
+  const ready = await refresh()
+  assert.equal(ready.state, 'ready')
+  assert.equal(ready.itemCount, 1)
+  assert.equal(repository.entries[0]?.sha256, sha(audio))
+  assert.equal(repository.entries[0]?.contentType, 'audio/wav')
+  assert.equal(
+    requested.some((url) => url.endsWith('.7z')),
+    false,
+  )
+})
+
+test('MP3 二进制声明必须匹配 MPEG Layer III 签名，损坏帧及伪造长度在解码前拒绝', async () => {
+  const html = soundMarkup('type="audio/mpeg; length=4"').replaceAll('.wav', '.mp3')
+  const page = parseSoundPage(pageUrl, html, ['mouse'])
+  assert.ok(page)
+  const input = { ...page, pageUrl, file: page.files[0]!, previous: [] }
+  let decoded = 0
+  const check = (bytes: Buffer, length = '4') =>
+    importFile(
+      {
+        source: {
+          async get() {
+            return {
+              status: 200,
+              headers: { 'content-type': 'application/octet-stream', 'content-length': length },
+              bytes,
+            }
+          },
+        },
+        probeAudio: async () => {
+          decoded++
+          return { durationSeconds: 0.01 }
+        },
+      },
+      1024,
+      input,
+    )
+  const frame = Buffer.from([255, 251, 144, 100])
+  assert.equal((await check(frame, '5')).ok, false)
+  assert.equal((await check(Buffer.from([255, 255, 255, 255]))).ok, false)
+  assert.equal((await check(Buffer.from('RIFF'))).ok, false)
+  assert.equal(decoded, 0)
+  assert.equal((await check(frame)).ok, true)
+  assert.equal(decoded, 1)
 })

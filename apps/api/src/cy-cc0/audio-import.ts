@@ -1,8 +1,8 @@
 import { sha256 } from './fingerprint.ts'
 import { kindsForWords, type CyCc0SearchWord, type parseSoundPage } from './protocol.ts'
 import type { CyCc0CatalogEntry } from './types.ts'
-import type { CyCc0FetchResult } from './source.ts'
-import type { CyCc0Fetch } from './source.ts'
+import type { CyCc0Fetch, CyCc0FetchResult } from './source.ts'
+
 export type AudioSource = {
   source: CyCc0Fetch
   probeAudio: (bytes: Buffer) => Promise<{ durationSeconds: number }>
@@ -36,9 +36,15 @@ type FileInput = {
   file: NonNullable<ReturnType<typeof parseSoundPage>>['files'][number]
   previous: readonly CyCc0CatalogEntry[]
 }
-function validFile(response: CyCc0FetchResult, input: FileInput, maxAudioBytes: number, digest: string) {
+function validMediaType(response: CyCc0FetchResult, file: FileInput['file']) {
   const contentType = normalizedContentType(response.headers['content-type'])
-  if (contentType !== input.file.contentType || !hasSignature(contentType, response.bytes)) return false
+  if (!hasSignature(file.contentType, response.bytes)) return false
+  if (contentType === 'application/octet-stream')
+    return file.declaredAudio === true && file.bytes === response.bytes.length
+  return contentType === file.contentType
+}
+function validFile(response: CyCc0FetchResult, input: FileInput, maxAudioBytes: number, digest: string) {
+  if (!validMediaType(response, input.file)) return false
   if (response.bytes.length < 1 || response.bytes.length > maxAudioBytes) return false
   const declaredLength = normalizedContentLength(response.headers['content-length'])
   if (declaredLength !== null && declaredLength !== response.bytes.length) return false
@@ -103,5 +109,14 @@ function validDuration(v: number) {
 function hasSignature(type: string, bytes: Buffer) {
   if (type === 'audio/wav')
     return bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WAVE'
-  return bytes.toString('latin1', 0, 3) === 'ID3' || (bytes[0] === 255 && (bytes[1]! & 224) === 224)
+  if (bytes.toString('latin1', 0, 3) === 'ID3') return bytes.length >= 10
+  if (bytes.length < 4 || bytes[0] !== 255) return false
+  // 11 位同步字、有效 MPEG 版本和 Layer III，排除保留的码率与采样率。
+  const header = bytes[1]!
+  return (
+    (header & 0xe6) === 0xe2 &&
+    (header & 0x18) !== 0x08 &&
+    (bytes[2]! & 0xf0) !== 0xf0 &&
+    (bytes[2]! & 0x0c) !== 0x0c
+  )
 }

@@ -91,6 +91,7 @@ type CyCc0PageFile = {
   fileName: string
   format: CyCc0AudioFormat
   contentType: 'audio/wav' | 'audio/mpeg'
+  declaredAudio?: true
   bytes?: number
   sha256?: string
 }
@@ -125,32 +126,62 @@ function nestedField(html: string, name: string): string | undefined {
 }
 
 function titleOf(html: string): string {
-  const match = /<h1\b[^>]*class="[^"]*\bpage-title\b[^"]*"[^>]*>([\s\S]*?)<\/h1>/iu.exec(html)
+  const body = nestedField(html, 'title')
+  const match =
+    body === undefined
+      ? /<h1\b[^>]*class="[^"]*\bpage-title\b[^"]*"[^>]*>([\s\S]*?)<\/h1>/iu.exec(html)
+      : /<h2\b[^>]*>([\s\S]*?)<\/h2>/iu.exec(body)
   return decodeText(match?.[1] ?? '')
 }
 
 function authorOf(html: string): string {
-  const body = nestedField(html, 'field-art-author')
-  if (!body || /<script\b|<style\b/iu.test(body)) return ''
+  const submitter = nestedField(html, 'author-submitter')
+  const body = submitter ?? nestedField(html, 'field-art-author')
+  if (!body) return ''
   const anchor = /<a\b[^>]*>([\s\S]*?)<\/a>/iu.exec(body)
-  return decodeText(anchor?.[1] ?? body)
+  return decodeText(anchor?.[1] ?? (submitter === undefined ? body : ''))
+}
+
+function withoutLabel(body: string) {
+  return body.replace(/<div\s+class=["']field-label["']\s*>[^<]*<\/div>/iu, '')
 }
 
 function licenseOf(html: string): boolean {
-  const body = nestedField(html, 'field-art-license')
-  if (!body || !/^CC0(?: 1\.0)?$/u.test(decodeText(body))) return false
+  const fields = html.match(/<div\b[^>]*\sclass=["'][^"']*\bfield-name-field-art-licenses?\b[^"']*["']/giu)
+  if (fields === null || fields.length !== 1) return false
+  const plural = nestedField(html, 'field-art-licenses')
+  const body = plural ?? nestedField(html, 'field-art-license')
+  if (!body) return false
   const anchors = [...body.matchAll(/<a\s+([^>]*)>([\s\S]*?)<\/a>/giu)]
   if (anchors.length !== 1) return false
-  const attrs = anchors[0]![1] ?? ''
-  return (
-    /^(?:CC0|CC0 1\.0)$/u.test(decodeText(anchors[0]![2] ?? '')) &&
-    /(?:^|\s)href\s*=\s*["']([^"']+)["']/iu.exec(attrs)?.[1] === CC0_URL
-  )
+  const anchor = anchors[0]!
+  const attrs = anchor[1]!
+  const inner = anchor[2]!
+  const href = attribute(attrs, 'href')
+  if (plural === undefined)
+    return (
+      href === CC0_URL && /^CC0(?: 1\.0)?$/u.test(decodeText(inner)) && decodeText(body) === decodeText(inner)
+    )
+  return validLicenseBadge(body, inner, href)
+}
+
+function validLicenseBadge(body: string, inner: string, href: string | undefined) {
+  if (href !== CC0_URL && href !== 'http://creativecommons.org/publicdomain/zero/1.0/') return false
+  const badges = [...inner.matchAll(/<div\s+class=["']license-name["']\s*>([^<]*)<\/div>/giu)]
+  return badges.length === 1 && badges[0]?.[1]?.trim() === 'CC0' && decodeText(withoutLabel(body)) === 'CC0'
 }
 
 function soundTypeOf(html: string): boolean {
   const body = nestedField(html, 'field-art-type')
-  return body !== undefined && decodeText(body) === 'Sound Effect'
+  return body !== undefined && decodeText(withoutLabel(body)) === 'Sound Effect'
+}
+
+function attribute(attrs: string, key: string) {
+  const matches = [...attrs.matchAll(/(?:^|\s)([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gu)].filter(
+    (match) => match[1]?.toLowerCase() === key,
+  )
+  if (matches.length !== 1) return undefined
+  return matches[0]![2] ?? matches[0]![3]
 }
 
 function safeInteger(value: string | undefined): number | undefined {
@@ -230,7 +261,7 @@ function parseFile(attrs: string, fileName: string): CyCc0PageFile | null {
   const canonical = url.href
   const extension = /\.(wav|mp3)$/iu.exec(url.pathname)?.[1]?.toLowerCase()
   if (!extension || judgeFileName(fileName, extension)) return null
-  const claims = fileClaims(attrs)
+  const claims = fileClaims(attrs, extension)
   if (!claims) return null
   return {
     url: canonical,
@@ -240,18 +271,25 @@ function parseFile(attrs: string, fileName: string): CyCc0PageFile | null {
     ...claims,
   }
 }
-function fileClaims(attrs: string) {
-  const declaredBytes = safeInteger(/\bdata-size\s*=\s*["']([^"']+)["']/iu.exec(attrs)?.[1])
-  const declaredSha = /\bdata-sha256\s*=\s*["']([a-f0-9]{64})["']/iu.exec(attrs)?.[1]?.toLowerCase()
-  if (
-    (/\bdata-size\b/iu.test(attrs) && declaredBytes === undefined) ||
-    (/\bdata-sha256\b/iu.test(attrs) && declaredSha === undefined)
-  )
-    return null
-  return {
-    ...(declaredBytes === undefined ? {} : { bytes: declaredBytes }),
-    ...(declaredSha === undefined ? {} : { sha256: declaredSha }),
-  }
+function fileClaims(attrs: string, extension: string) {
+  const size = safeInteger(attribute(attrs, 'data-size'))
+  const digest = attribute(attrs, 'data-sha256')?.toLowerCase()
+  if (/(?:^|\s)data-size\b/iu.test(attrs) && !size) return null
+  if (/(?:^|\s)data-sha256\b/iu.test(attrs) && !/^[a-f0-9]{64}$/u.test(digest ?? '')) return null
+  const declaration = audioDeclaration(attrs, extension, size)
+  if (!declaration) return null
+  return { ...declaration, ...(digest === undefined ? {} : { sha256: digest }) }
+}
+
+function audioDeclaration(attrs: string, extension: string, size: number | undefined) {
+  if (!/(?:^|\s)type\b/iu.test(attrs)) return size === undefined ? {} : { bytes: size }
+  const mime = (attribute(attrs, 'type') ?? '').trim().toLowerCase()
+  const match = /^audio\/(wav|x-wav|mpeg|mp3)\s*;\s*length\s*=\s*(\d+)$/u.exec(mime)
+  if (!match) return null
+  const format = match[1]!.endsWith('wav') ? 'wav' : 'mp3'
+  const bytes = safeInteger(match[2])
+  if (extension !== format || !bytes || (size !== undefined && size !== bytes)) return null
+  return { declaredAudio: true as const, bytes }
 }
 
 function validCredit(title: string, author: string) {
@@ -259,7 +297,7 @@ function validCredit(title: string, author: string) {
 }
 
 function fileUrl(attrs: string) {
-  const href = /(?:^|\s)href\s*=\s*["']([^"']+)["']/iu.exec(attrs)?.[1]
+  const href = attribute(attrs, 'href')
   if (
     !href ||
     !/^(?:https:\/\/opengameart\.org)?\/sites\/default\/files\/[\w./-]{1,190}$/u.test(href) ||
