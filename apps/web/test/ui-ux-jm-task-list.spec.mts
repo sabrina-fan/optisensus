@@ -60,9 +60,14 @@ async function enter(page: Page, home: boolean) {
   return blocked
 }
 
-async function checkReturn(page: Page, width: number, theme: string) {
+async function checkReturn(page: Page, width: number, theme: string, home: boolean) {
   const task = item(page, first)
   const button = toggle(page)
+  if (home && width === 390 && theme === 'light') {
+    await expect(task).toBeHidden()
+    await page.getByRole('button', { name: '切换任务与更多' }).press('Enter')
+    await expect(task).toBeVisible()
+  }
   await task.focus()
   await expect(task).toBeFocused()
   await expect(task).toBeInViewport()
@@ -120,12 +125,7 @@ for (const home of [true, false]) {
           reducedMotion: colorScheme === 'light' ? 'reduce' : 'no-preference',
         })
         await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
-        if (home && width === 390 && colorScheme === 'light') {
-          await expect(task).toBeHidden()
-          await page.getByRole('button', { name: '切换任务与更多' }).press('Enter')
-          await expect(task).toBeVisible()
-        }
-        await checkReturn(page, width, colorScheme)
+        await checkReturn(page, width, colorScheme, home)
         await field.focus()
         await expect(field).toBeFocused()
         await expect(field).toBeInViewport()

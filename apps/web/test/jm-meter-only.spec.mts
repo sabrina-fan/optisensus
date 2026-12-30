@@ -80,22 +80,7 @@ async function generate(page: Page, button: string, action: string, id?: string)
   return data.attempt!
 }
 
-test('JM-009/010/012 无账户缺价，超出任务上限后续段和确认重做', async ({ page }) => {
-  const id = await createGenerationTaskViaApi(services, {
-    name: '合成计量',
-    profileKey: WEB_GEN_PROFILE,
-    budgetCny: '0.01',
-    segments: [
-      { text: WEB_GEN_SEGMENT_1, duration: 5 },
-      { text: WEB_GEN_SEGMENT_2, duration: 6 },
-    ],
-  })
-  const read = () => getBudgetViaApi(services, id)
-  expect(await read()).toMatchObject({
-    account: null,
-    paused: false,
-    rows: [expect.objectContaining({ can_reserve: true, price_source: 'unknown' }), expect.anything()],
-  })
+async function checkRejectedSubmissions(id: string) {
   const denied = await ownerApi(services, 'POST', generationPath(services, id, '/submit'), {
     expectedVersion: (await getTaskViaApi(services, id)).version,
     segmentIndex: 1,
@@ -114,6 +99,25 @@ test('JM-009/010/012 无账户缺价，超出任务上限后续段和确认重�
   expect(revoked.status).toBe(403)
   expect(revoked.body.code).toBe('JM_AUTHORIZATION_REVOKED')
   services.simulator.setAuthorization(services.namespace, WEB_GEN_PROFILE, 'active', null)
+}
+
+test('JM-009/010/012 无账户缺价，超出任务上限后续段和确认重做', async ({ page }) => {
+  const id = await createGenerationTaskViaApi(services, {
+    name: '合成计量',
+    profileKey: WEB_GEN_PROFILE,
+    budgetCny: '0.01',
+    segments: [
+      { text: WEB_GEN_SEGMENT_1, duration: 5 },
+      { text: WEB_GEN_SEGMENT_2, duration: 6 },
+    ],
+  })
+  const read = () => getBudgetViaApi(services, id)
+  expect(await read()).toMatchObject({
+    account: null,
+    paused: false,
+    rows: [expect.objectContaining({ can_reserve: true, price_source: 'unknown' }), expect.anything()],
+  })
+  await checkRejectedSubmissions(id)
   expect(bill.submitted).toEqual([])
   expect((await read()).account).toBeNull()
   expect((await read()).requests).toEqual([])
@@ -146,11 +150,7 @@ test('JM-009/010/012 无账户缺价，超出任务上限后续段和确认重�
   expect(blocked).toEqual([])
 })
 
-test('JM-010/012 带看已有低限，首段报价、续段缺价待核与重做真零', async ({ page }) => {
-  seedTourProgressProfile(services)
-  const before = bill.submitted.length
-  await seedGenerationWebUsage(services, { limit: 9750000, ratePerSecond: 500000 })
-  bill.prices = { '480p': { source: 'provider', estimate: '12.000000', charge: '3.250000' } }
+async function createMeteredTour() {
   const tourLibrary = await createLibrary(services.apiBase, services.ownerCookie, services.workspaceId, {
     name: '计量带看',
     validUntil: null,
@@ -167,19 +167,15 @@ test('JM-010/012 带看已有低限，首段报价、续段缺价待核与重做
       { text: '接下来参观包装区的自动化设备。', duration: 6 },
     ],
   })
-  const read = () => getBudgetViaApi(services, id)
-  const blocked: string[] = []
-  await blockExternal(page, services.webBase, blocked, [services.assetsBase])
-  await loginNarration(page, services)
-  await openNarrationPage(page, services, true)
-  await openGenerationTask(page, services, id)
-  const button = (key: string) => page.getByTestId('narration-' + key)
-  await expect(button('generation-submit-1')).toBeEnabled()
-  await page.getByTestId('jm-price-1').screenshot({ path: test.info().outputPath('tour.png') })
-  const first = await submitTourFirst(page, id)
-  expect((await read()).requests).toMatchObject([
-    { estimated_amount: 12000000, settled_amount: 3250000, reservation_id: null },
-  ])
+  return { id, text }
+}
+
+async function reviewAndExtractWardrobe(
+  page: Page,
+  id: string,
+  text: string,
+  first: NonNullable<GenerationEnvelope['attempt']>,
+) {
   seedGeneratedArtifact(services, first)
   delete bill.prices
   bill.confirmed = false
@@ -204,6 +200,28 @@ test('JM-010/012 带看已有低限，首段报价、续段缺价待核与重做
   )
   expect(wardrobe.status, wardrobe.text).toBe(200)
   await reloadAndOpenGenerationTask(page, services, id)
+}
+
+test('JM-010/012 带看已有低限，首段报价、续段缺价待核与重做真零', async ({ page }) => {
+  seedTourProgressProfile(services)
+  const before = bill.submitted.length
+  await seedGenerationWebUsage(services, { limit: 9750000, ratePerSecond: 500000 })
+  bill.prices = { '480p': { source: 'provider', estimate: '12.000000', charge: '3.250000' } }
+  const { id, text } = await createMeteredTour()
+  const read = () => getBudgetViaApi(services, id)
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+  await loginNarration(page, services)
+  await openNarrationPage(page, services, true)
+  await openGenerationTask(page, services, id)
+  const button = (key: string) => page.getByTestId('narration-' + key)
+  await expect(button('generation-submit-1')).toBeEnabled()
+  await page.getByTestId('jm-price-1').screenshot({ path: test.info().outputPath('tour.png') })
+  const first = await submitTourFirst(page, id)
+  expect((await read()).requests).toMatchObject([
+    { estimated_amount: 12000000, settled_amount: 3250000, reservation_id: null },
+  ])
+  await reviewAndExtractWardrobe(page, id, text, first)
   await expect(button('generation-submit-2')).toBeEnabled()
   const second = await generate(page, 'generation-submit-2', 'submit', id)
   expect((await read()).requests).toContainEqual(
