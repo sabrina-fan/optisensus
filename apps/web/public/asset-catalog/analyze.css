@@ -1,0 +1,134 @@
+.analysis {
+  max-width: 1000px;
+  margin: 4vh auto;
+  padding: 24px;
+  color: var(--os-color-text, #242d40);
+  font:
+    15px/1.6 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.analysis * {
+  box-sizing: border-box;
+}
+.analysis header,
+.analysis small,
+.analysis [role='status'] {
+  display: block;
+  color: var(--os-color-text-muted, #536178);
+  font-size: 14px;
+}
+.analysis h1 {
+  font-size: 30px;
+  margin: 18px 0;
+}
+.analysis h2 {
+  font-size: 21px;
+  line-height: 1.45;
+  margin: 14px 0;
+}
+.analysis section {
+  border: 1px solid #858ea456;
+  border-radius: 16px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(230px, 32%) 1fr;
+}
+.analysis aside {
+  background: #7689c10e;
+  padding: 26px;
+  border-right: 1px solid #858ea44d;
+}
+.analysis aside small {
+  margin: 12px 0;
+}
+.analysis strong {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 4px 10px;
+  background: #c9821c1a;
+  color: #97590b;
+  border-radius: 6px;
+}
+.analysis article {
+  padding: 26px;
+  min-width: 0;
+}
+.analysis fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.analysis .pair {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.analysis label {
+  display: block;
+  flex: 1;
+  min-width: 135px;
+  margin-bottom: 16px;
+}
+.analysis select,
+.analysis textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  border: 1px solid #8491a782;
+  border-radius: 8px;
+  margin-top: 6px;
+  padding: 9px;
+  background: transparent;
+}
+.analysis textarea {
+  resize: vertical;
+}
+.analysis button,
+.analysis a {
+  display: inline-block;
+  font: inherit;
+  border: none;
+  border-radius: 8px;
+  color: var(--os-color-primary, #3242a4);
+  background: #6672d810;
+  padding: 10px 16px;
+  cursor: pointer;
+  margin: 6px 10px 4px 0;
+}
+.analysis button.primary {
+  background: #3949aa;
+  color: white;
+}
+.analysis button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.analysis [hidden] {
+  display: none;
+}
+.analysis [role='status'] {
+  margin: 8px 0;
+}
+.analysis input {
+  accent-color: #3949aa;
+}
+@media (max-width: 680px) {
+  .analysis {
+    margin: 0 auto;
+    padding: 14px;
+  }
+  .analysis section {
+    display: block;
+  }
+  .analysis aside,
+  .analysis article {
+    padding: 18px;
+  }
+  .analysis aside {
+    border: none;
+    border-bottom: 1px solid #858ea44d;
+  }
+}

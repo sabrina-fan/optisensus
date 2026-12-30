@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>对标分析 · Optisensus</title>
+    <link rel="stylesheet" href="./analyze.css" />
+  </head>
+  <body>
+    <main class="analysis">
+      <header>素材中心　/　对标资料</header>
+      <h1>对标分析</h1>
+      <div role="status">请从已登录的工作台打开此页。</div>
+      <button id="retry" hidden>重试</button>
+      <section hidden>
+        <aside>
+          <strong>待核实</strong>
+          <h2></h2>
+          <small id="origin"></small><small id="version"></small>
+          <p>仅分析授权正文或媒体。链接仅作记录，不读取网页。</p>
+        </aside>
+        <article>
+          <form>
+            <fieldset>
+              <div class="pair">
+                <label>目标项目<select name="project" required></select></label
+                ><label
+                  >建议类型<select name="goal">
+                    <option value="topic">选题</option>
+                    <option value="copy">文案</option>
+                    <option value="storyboard">分镜</option>
+                  </select></label
+                >
+              </div>
+              <label
+                >我的内容<textarea
+                  name="content"
+                  required
+                  rows="4"
+                  maxlength="4000"
+                  placeholder="描述作品、受众和想突出的细节"
+                ></textarea>
+              </label>
+              <label>分析模型<select name="profile" required></select></label>
+              <label
+                ><input type="checkbox" name="confirmFee" required />
+                确认发送所选资料和我的内容，按模型实际用量计费</label
+              >
+              <button class="primary">开始分析</button>
+            </fieldset>
+          </form>
+          <div id="receipt" hidden>
+            <p id="target"></p>
+            <button id="lookup">查原单</button><button id="reset">新建分析</button>
+          </div>
+          <div id="result" hidden>
+            <label>创作建议稿<textarea rows="10"></textarea></label
+            ><button class="primary" id="save">保存到项目草稿</button><a hidden>继续编辑</a>
+          </div>
+        </article>
+      </section>
+    </main>
+    <script id="context" type="application/json">
+      null
+    </script>
+    <script type="module">
+      import { bindBusinessHost } from './host.js'
+      import { referenceAnalysis as api, referenceEntry, models, draft as drafts } from './shared.js'
+      const el = (s) => document.querySelector(s)
+      const scope = JSON.parse(el('#context').textContent)
+      const id = new URL(location.href).searchParams.get('id')
+      if (scope && id) mount()
+      function mount() {
+        const status = el('[role=status]')
+        const host = bindBusinessHost({
+          ...scope,
+          clear: () => {
+            el('section').remove()
+            el('#retry').remove()
+            status.textContent = ''
+          },
+          onLoss: () => (status.textContent = '访问已变化，请重新打开工作台。'),
+        })
+        const { workspace, workbench, projects } = scope.detail
+        const writable = projects.filter((p) => p.canWrite)
+        const ctx = { workspaceId: workspace.id, workbench }
+        const form = el('form')
+        const draft = el('#result textarea')
+        let selection, receipt
+        function load() {
+          status.textContent = '正在核对资料与模型…'
+          el('#retry').hidden = true
+          host.run(
+            async (signal) => {
+              const record = await referenceEntry.readReference(ctx, id, signal)
+              if (!record.ok || signal.aborted) return record
+              const base = models.modelSettingsBase(ctx.workspaceId, ctx.workbench)
+              const profiles = await models.fetchModelCapabilities(base, 'text.generate').catch(() => [])
+              return api.prepareSelection(record, profiles)
+            },
+            (result) => {
+              if (!result.ok || !writable.length) {
+                status.textContent = result.ok ? '没有可写项目' : result.message
+                el('#retry').hidden = false
+                return
+              }
+              selection = result.data
+              const { reference, profiles } = selection
+              el('h2').textContent = reference.title
+              el('#origin').textContent = reference.sourceLabel + ' · ' + reference.collectedAt.slice(0, 10)
+              el('#version').textContent = reference.version
+              form.elements.project.replaceChildren(
+                ...writable.map((p) => new Option(p.name, p.id, false, p.id === scope.projectId)),
+              )
+              form.elements.profile.replaceChildren(
+                ...profiles.map((p) => new Option(p.displayName, p.profileKey)),
+              )
+              el('section').hidden = false
+              receipt = selection.receipt
+              showOrder()
+            },
+          )
+        }
+        function showOrder() {
+          form.hidden = !!receipt
+          el('#receipt').hidden = !receipt
+          el('#result').hidden = true
+          el('a').hidden = true
+          el('#save').hidden = false
+          draft.readOnly = false
+          el('#lookup').hidden = false
+          status.textContent = receipt ? '已保留原单，可查询结果。' : ''
+          if (receipt)
+            el('#target').textContent =
+              (writable.find((p) => p.id === receipt.projectId)?.name ?? '项目不可用') +
+              ' · ' +
+              api.goals[receipt.goal]
+        }
+        function run(order) {
+          el('#lookup').disabled = el('#reset').disabled = true
+          status.textContent = '正在核对订单…'
+          host.run(
+            (signal) => api.analyzeReference(ctx, id, order, signal),
+            (result) => {
+              el('#lookup').disabled = el('#reset').disabled = false
+              status.textContent = api.notice(result)
+              if (result.ok && result.data.suggestion) {
+                el('#lookup').hidden = true
+                draft.value = api.advice(result.data)
+                el('#result').hidden = false
+              }
+            },
+          )
+        }
+        form.onsubmit = (e) => {
+          e.preventDefault()
+          if (receipt || !form.elements.content.value.trim()) return
+          const order = api.makeOrder(selection, new FormData(form))
+          receipt = api.remember(id, order)
+          showOrder()
+          run(order)
+        }
+        el('#lookup').onclick = () => run(receipt)
+        el('#reset').onclick = () => {
+          api.forget(id)
+          receipt = null
+          form.reset()
+          showOrder()
+          if (!selection.profiles.length) load()
+        }
+        el('#retry').onclick = load
+        el('#save').onclick = () => {
+          el('#save').disabled = el('#reset').disabled = true
+          draft.readOnly = true
+          host.run(
+            () =>
+              drafts.createDraft(
+                ...api.draftArgs(ctx, receipt.projectId, selection.reference.title, draft.value),
+              ),
+            (result) => {
+              el('#save').disabled = el('#reset').disabled = false
+              draft.readOnly = result.ok
+              status.textContent = result.ok ? '已保存到项目草稿' : result.message
+              if (result.ok) {
+                el('#save').hidden = true
+                el('a').href = api.historyLink(ctx, receipt.projectId)
+                el('a').hidden = false
+              }
+            },
+          )
+        }
+        load()
+      }
+    </script>
+  </body>
+</html>

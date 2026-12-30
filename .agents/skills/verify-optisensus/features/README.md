@@ -33,6 +33,7 @@
 | SH-LIB-PICK 跨工作台选用 | 在画布、剪辑与口播分别选用同一版本，撤回后重开并核对用途 | Web `asset-picker.spec.mts` |
 | SH-REF-ENTRY 对标资料 | 录入链接、文字和本人图像，仅公开获准摘要并验证撤回 | Web `reference-entry.spec.mts` |
 | SH-REF-BATCH 批量登记 | 预览三种文件，重试失败行并核对回执和私有范围 | Web `reference-batch-linked.spec.mts` |
+| SH-REF-ANALYZE 对标分析 | 以本人资料发起分析，断线后查回原单，跨工作台保存建议稿并重开 | Web `sh-ref-analyze.spec.mts` |
 | [统一验证与复验](cli.md) | pnpm verify | .cache/verify/ 下的运行记录 |
 | [筛选与检查行为对照](report.md) | pnpm migration:verify | .cache/migration/report.png |
 | [本地媒体代理与下载截图](player.md) | pnpm test:media 和 pnpm migration:verify | .cache/migration/player.png |

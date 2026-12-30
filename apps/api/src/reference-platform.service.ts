@@ -106,7 +106,9 @@ export class ReferencePlatformService {
     return new PlatformAssetsClient(resolveApiConfig(process.env).platform, this.identity.serviceJwtConfig())
   }
 
-  private runtime(scope: ReferenceScope & { userId: string }): FrameMediaRuntime {
+  private runtime(
+    scope: Pick<ReferenceScope, 'workspaceId' | 'ownerNamespace'> & { userId: string },
+  ): FrameMediaRuntime {
     return frameMediaRuntime({
       identity: this.identity,
       platform: this.assetsClient(),
@@ -145,7 +147,10 @@ export class ReferencePlatformService {
     throw new ReferenceError('CY_REFERENCE_PROBE_FAILED', '中台读取授权无效')
   }
 
-  async probe(scope: ReferenceScope & { userId: string }, link: FrameSource): Promise<ProbeResultV3> {
+  async probe(
+    scope: Pick<ReferenceScope, 'workspaceId' | 'ownerNamespace'> & { userId: string },
+    link: FrameSource,
+  ): Promise<ProbeResultV3> {
     const runtime = this.runtime(scope)
     const result = await probeMediaSource({
       platform: runtime.platform,
@@ -263,7 +268,7 @@ export class ReferencePlatformService {
   }
 
   async extractFrame(
-    scope: ReferenceScope & { userId: string },
+    scope: Pick<ReferenceScope, 'workspaceId' | 'ownerNamespace'> & { userId: string },
     link: FrameSource,
     probe: ProbeResultV3,
     plan: ReferenceFramePlan,
