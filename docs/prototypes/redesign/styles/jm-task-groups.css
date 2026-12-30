@@ -1,0 +1,44 @@
+.jm-day > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  color: var(--os-color-text-muted);
+  background: transparent;
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.jm-day > button::before {
+  content: '▸';
+}
+.jm-day > button[aria-expanded='true']::before {
+  content: '▾';
+}
+.jm-day > button span:last-child {
+  margin-left: auto;
+}
+.jm-day > button:hover {
+  background: var(--os-color-surface-muted);
+}
+.jm-day > button[data-current='true'] {
+  color: var(--os-color-accent-soft-text);
+  font-weight: 600;
+}
+.jm-day > button[aria-expanded='false'] + .jm-day-items {
+  display: none;
+}
+@media (max-width: 860px) {
+  .jm-day, .jm-day-items {
+    display: flex;
+    flex: none;
+  }
+  .jm-day > button {
+    width: auto;
+    min-height: 44px;
+  }
+}

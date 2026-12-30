@@ -260,7 +260,7 @@
         $('#confirmRemove', dlg).addEventListener('click', () => {
           recycle.unshift(tasks.splice(state.current, 1)[0])
           state.current = 0
-          if (!tasks.length) tasks.push({ name: '新建口播', text: '', tour: false })
+          if (!tasks.length) tasks.push({ createdAt: new Date().toISOString(), name: '新建口播', text: '', tour: false })
           markDraft()
           closeSheet()
           jmStudio.render()
