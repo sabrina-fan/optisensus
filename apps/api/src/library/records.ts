@@ -75,6 +75,7 @@ function shotField(value: unknown): LibraryShotRecord {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw fail('shots')
   const shot = value as Row
   return {
+    ...(typeof shot.versionId === 'string' ? { versionId: shot.versionId } : {}),
     scene: numberField(shot, 'scene'),
     itemId: text(shot, 'itemId'),
     takeKey: text(shot, 'takeKey'),

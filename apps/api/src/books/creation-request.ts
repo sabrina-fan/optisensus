@@ -5,6 +5,7 @@ import type { CreationMode, CreationRequest } from './creation-types.ts'
 
 const ALLOWED_KEYS = [
   'mode',
+  'footageProjectId',
   'soundProfile',
   'soundOnline',
   'brief',
@@ -91,6 +92,7 @@ function originalOf(record: Record<string, unknown>, mode: CreationMode): Record
     'profileKey',
     'batchId',
     'batchIndex',
+    'footageProjectId',
     'soundProfile',
     'soundOnline',
   ] as const) {
@@ -106,6 +108,10 @@ export function normalizeCreationRequest(raw: unknown): CreationRequest {
   }
   const mode = parseMode(raw)
   assertModeFields(mode, raw)
+  if (raw.footageProjectId !== undefined) {
+    if (mode === 'free') throw invalidInput()
+    parseKey(raw.footageProjectId, 'INVALID_BOOK_INPUT')
+  }
   assertSound(raw)
   const batch = parseBatch(raw)
   const request: CreationRequest = { mode, original: originalOf(raw, mode), ...batch }

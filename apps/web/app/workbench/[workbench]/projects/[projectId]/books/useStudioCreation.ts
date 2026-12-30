@@ -186,6 +186,7 @@ export function useCreationSelection(
   catalog: CreationCatalog | null,
   book: StudioBookDetail,
   draft: StudioDraft | null,
+  projectId: string,
 ) {
   const [state, dispatch] = useReducer(selectionReducer, undefined, () => initialSelection(book, draft))
   const maxStyles = catalog?.maxStyles ?? 30
@@ -206,9 +207,10 @@ export function useCreationSelection(
     }),
     [state.audio, state.mode, state.styleIds, state.sourceExportId, state.brief, state.profileKey],
   )
+  const category = book.drafts.find((d) => d.id === state.draftId)?.category
   const requestBuild = useMemo<RequestBuild>(
-    () => buildCreationRequest(values, maxStyles),
-    [values, maxStyles],
+    () => buildCreationRequest(values, maxStyles, { projectId, category }),
+    [values, maxStyles, projectId, category],
   )
   const handlers = useMemo(() => selectionHandlers(dispatch, catalog, maxStyles), [catalog, maxStyles])
   return {

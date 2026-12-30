@@ -49,6 +49,7 @@ export type LibrarySelectionScene = {
 }
 
 export type LibraryShotRecord = {
+  versionId?: string
   scene: number
   itemId: string
   takeKey: string

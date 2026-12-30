@@ -1,3 +1,4 @@
+import { planFootage } from './book-creation-footage.js'
 import { creationCatalogStyles } from './book-creation-catalog.ts'
 import { createHash } from 'node:crypto'
 import type { BookStore } from './book-store.js'
@@ -66,6 +67,7 @@ function seedSourceOf(bookId: string, draftId: string, request: CreationRequest)
   const visual = { ...request.original }
   delete visual.soundProfile
   delete visual.soundOnline
+  delete visual.footageProjectId
   return canonicalJson({ bookId, draftId, request: visual })
 }
 
@@ -105,6 +107,7 @@ export async function planForRequest(
     contextText: contextTextOf(request.mode, draft),
     ...(source === undefined ? {} : { source }),
   })
+  await planFootage(ctx, draft, plan)
   return { plan, draftId: draft.id, runs }
 }
 

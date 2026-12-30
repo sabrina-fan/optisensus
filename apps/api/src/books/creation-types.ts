@@ -68,6 +68,7 @@ type CreationRankingEntry = {
 }
 
 export type CreationPlan = {
+  footageDigest?: string
   mode: CreationMode
   styleId: string
   styleName: string

@@ -29,8 +29,17 @@ function validBrief(brief: string) {
   return brief === '' || (brief.trim().length > 0 && Array.from(brief).length <= 500)
 }
 
-export function buildCreationRequest(values: CreationFormValues, maxStyles: number): RequestBuild {
+function allowsFootage(category?: string) {
+  return category === 'live' || category === 'mixed'
+}
+export function buildCreationRequest(
+  values: CreationFormValues,
+  maxStyles: number,
+  scope?: { projectId: string; category: string | undefined },
+): RequestBuild {
   const result = buildModeRequest(values, maxStyles)
+  if (result.ok && values.mode !== 'free' && scope && allowsFootage(scope.category))
+    result.request.footageProjectId = scope.projectId
   if (!result.ok || !values.audio?.profile) return result
   const { profile, online } = values.audio
   return {

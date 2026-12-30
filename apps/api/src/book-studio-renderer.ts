@@ -1,3 +1,4 @@
+import { captureBookFrames } from './book-studio-footage-render.js'
 import { installPages } from './book-studio-page-render.js'
 import type { StudioPages } from './book-studio-pages.js'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -6,7 +7,7 @@ import { buildBookHtml } from './book-studio-html.js'
 import { assertFilmProbe, filmDecodeArgs, filmEncodeArgs } from './book-studio-film-check.js'
 import { BookError } from './books/errors.js'
 import { PALETTES, type StudioCaption, type StudioPalette, type StudioScene } from './books/studio.js'
-import { captureSandboxFrames, openSandboxPage, type SandboxChromium } from './render/chromium.js'
+import { openSandboxPage, type SandboxChromium } from './render/chromium.js'
 import { RenderError, isRenderError } from './render/errors.js'
 import { resolveTools } from './render/engine-support.js'
 import {
@@ -23,8 +24,8 @@ import { createSandboxJob } from './render/sandbox-runtime.js'
 import type { SandboxJob } from './render/sandbox-types.js'
 
 type StudioLayoutColors = Omit<StudioPalette, 'option' | 'label'>
-export type LayoutPreviewInput = {
-  title?: string
+type BookFrames = {
+  footage?: ReadonlyMap<string, Buffer>
   pages?: StudioPages
   scenes: readonly StudioScene[]
   captions: readonly StudioCaption[]
@@ -32,6 +33,9 @@ export type LayoutPreviewInput = {
   fps: number
   width: number
   height: number
+}
+export type LayoutPreviewInput = BookFrames & {
+  title?: string
   previewFrame: number
   previewFrames?: number[]
   colors?: StudioLayoutColors
@@ -42,16 +46,9 @@ export type LayoutPreviewOutput = {
   bytes: Buffer
 }
 
-export type FilmRenderInput = {
-  pages?: StudioPages
+export type FilmRenderInput = BookFrames & {
   variant?: 0 | 1 | 2
   title: string
-  scenes: readonly StudioScene[]
-  captions: readonly StudioCaption[]
-  frames: number
-  fps: number
-  width: number
-  height: number
   palette: StudioPalette
   audio: Buffer
   audioContentType: string
@@ -140,6 +137,7 @@ async function captureFilmFrames(
   input: FilmRenderInput,
   scratch: SandboxScratch,
   deadline: number,
+  job: SandboxJob,
 ): Promise<void> {
   const html = buildBookHtml({
     title: input.title,
@@ -160,11 +158,15 @@ async function captureFilmFrames(
     deadline,
   })
   await installPages(chromium, page.sessionId, input.pages, deadline)
-  await captureSandboxFrames(chromium, page.sessionId, {
-    framesDir: scratch.framesDir,
-    count: input.frames,
-    renderFunction: 'renderBookFrame',
+  await captureBookFrames({
+    input,
+    chromium,
+    sessionId: page.sessionId,
+    scratch,
     deadline,
+    job,
+    env: sandboxEnv(scratch),
+    framesDir: scratch.framesDir,
   })
   checkBlocked(chromium)
 }
@@ -330,6 +332,7 @@ export class BookStudioRenderer {
         timeoutMs: 30_000,
       })
       const output: LayoutPreviewOutput[] = []
+      const context = { input, chromium, scratch, deadline, job, env }
       for (const entry of PALETTES) {
         if (Date.now() >= deadline) {
           throw new BookError('BOOK_RENDER_FAILED', '排版预览生成超时，请稍后重试。')
@@ -345,12 +348,7 @@ export class BookStudioRenderer {
         const frame = input.previewFrames?.[entry.option] ?? input.previewFrame
         const index = input.scenes.findIndex((scene) => scene.from <= frame && frame < scene.to)
         await installPages(chromium, page.sessionId, input.pages, deadline, input.pages?.slots[index])
-        await captureSandboxFrames(chromium, page.sessionId, {
-          framesDir,
-          count: 1,
-          renderFunction: `((__unused) => renderBookFrame(${frame}))`,
-          deadline,
-        })
+        await captureBookFrames({ ...context, sessionId: page.sessionId, framesDir, preview: frame })
         checkBlocked(chromium)
         const bytes = await readFile(join(framesDir, 'frame-00000.jpg'))
         output.push({ option: entry.option, bytes })
@@ -388,7 +386,7 @@ export class BookStudioRenderer {
         height: input.height,
         timeoutMs: Math.min(30_000, Math.max(1_000, deadline - Date.now())),
       })
-      await captureFilmFrames(chromium, input, scratch, deadline)
+      await captureFilmFrames(chromium, input, scratch, deadline, job)
       await chromium.close()
       chromium = undefined
       const encoded = await encodeFilm({ input, scratch, job, env, tools, deadline })

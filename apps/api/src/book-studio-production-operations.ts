@@ -1,3 +1,4 @@
+import { studioFootage } from './book-creation-footage.js'
 import { cueUsage } from './books/creation-cues.js'
 import { planBookCues, verifyBookCues } from './book-studio-cues.js'
 import { studioPages } from './book-studio-pages.js'
@@ -122,14 +123,16 @@ export async function layoutsCore(
   loaded: LoadedStudio,
   input: LayoutsCoreInput,
 ): Promise<LoadedStudio> {
-  const draftId = input.draftId
+  const { draftId } = input
   const index = runtime.draftIndex(loaded.state, draftId)
   const draft = loaded.state.drafts[index]!
   const { scenes, design, loaded: base, locked } = await layoutPlan(runtime, scope, loaded, input, draft)
   const nodes = design?.referenceAnalysis ? [0, 1, 2].map((i) => scenes[Math.min(i, scenes.length - 1)]!) : []
   const previewFrame = layoutPreviewFrame(scenes)
   const pages = await studioPages(runtime.bookAssets, scope, base.detail, draft, scenes)
+  const footage = await studioFootage({ runtime, scope, bookId: loaded.detail.book.id }, scenes, true)
   const previews = await runtime.renderer.renderLayoutPreviews({
+    footage,
     title: draft.title,
     ...(pages ? { pages } : {}),
     scenes,
@@ -246,11 +249,10 @@ type CreationFinalizeContext = {
   now: Date
 }
 
-type CreationExportBuilder = (context: CreationFinalizeContext) => StudioCreationExport
-
 export type FinalizeCoreInput = {
   draftId: string
-  creation?: CreationExportBuilder
+  commitFootage?: () => Promise<void>
+  creation?: (context: CreationFinalizeContext) => StudioCreationExport
 }
 
 type FinalBundleInput = {
@@ -312,7 +314,7 @@ export async function finalizeCore(
   loaded: LoadedStudio,
   input: FinalizeCoreInput,
 ): Promise<LoadedStudio> {
-  const draftId = input.draftId
+  const { draftId } = input
   const index = runtime.draftIndex(loaded.state, draftId)
   const draft = loaded.state.drafts[index]!
   const bundle = await prepareFinalBundle({
@@ -347,6 +349,8 @@ export async function finalizeCore(
   })
   const updated = { ...draft, stage: 'done' as const, exports: [...draft.exports, entry] }
   const state = replaceDraftState(loaded.state, index, updated)
+  await studioFootage({ runtime, scope, bookId: loaded.detail.book.id }, draft.scenes)
+  await input.commitFootage?.()
   const saved = await runtime.save(store, scope, loaded, state, bundle.now)
   runtime.audit(scope, 'book_studio_final', loaded.detail.book.id, {
     draftId,
@@ -404,16 +408,11 @@ function layoutScenes(
   locked: ReturnType<typeof currentLayoutLock>,
   draft: LoadedStudio['state']['drafts'][number],
 ) {
-  let scenes: StudioScene[]
-  if (input.scenes === undefined) {
-    const built = buildScenes(locked, draft.pageRefs)
-    if (!built.ok) throw new BookError(built.code, built.message)
-    scenes = built.value
-  } else {
-    if (input.scenes.length === 0) {
-      throw new BookError('BOOK_RENDER_FAILED', '延续分镜为空，无法生成排版。')
-    }
-    scenes = input.scenes.map((scene) => ({ ...scene, tokens: [...scene.tokens] }))
+  if (input.scenes) {
+    if (!input.scenes.length) throw new BookError('BOOK_RENDER_FAILED', '延续分镜为空，无法生成排版。')
+    return input.scenes.map((scene) => ({ ...scene, tokens: [...scene.tokens] }))
   }
-  return scenes
+  const built = buildScenes(locked, draft.pageRefs)
+  if (!built.ok) throw new BookError(built.code, built.message)
+  return built.value
 }

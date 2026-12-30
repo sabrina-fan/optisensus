@@ -74,7 +74,11 @@ function renderBookFrame(frame) {
   document.getElementById('scene-index').textContent = String(index + 1).padStart(2, '0') + ' / ' + String(Math.max(1, scenes.length)).padStart(2, '0');
   document.getElementById('scene-title').textContent = scene.title || data.title;
   document.getElementById('scene-body').textContent = scene.text || '';
-  showPaper(root, data.slots[index]);
+  if (scene.footage && window.liveFrame) {
+    root.dataset.paper = 'live';
+    document.getElementById('scene-page').hidden = true;
+    document.getElementById('paper').replaceChildren(window.liveFrame);
+  } else showPaper(root, data.slots[index]);
   document.getElementById('motion-badge').textContent = scene.motion || 'type-reveal';
   var tokenHost = document.getElementById('scene-tokens');
   tokenHost.innerHTML = '';
@@ -128,6 +132,7 @@ function bookStyles(input: BookHtmlInput): string {
   [data-paper]:not([data-paper="none"]) #paper { display:block; position:relative; flex:1; min-height:0; }
   [data-paper="inset"]:is([data-motion="type-reveal"],[data-motion="orbit-detail"],[data-motion="mask-uncover"]) #scene-tokens { display:flex; max-height:220px; overflow:hidden; }
   #paper img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 9px 12px #0002); }
+  [data-paper="live"] #paper img { object-fit:contain; }
   [data-paper="inset"][data-motion="page-turn"] img:last-child { transform-origin:left; transform:perspective(1400px) rotateY(calc(-80deg * max(0, 1 - var(--progress)*3))); }
   [data-paper="inset"][data-motion="mask-uncover"] img { clip-path:circle(calc(var(--progress)*200%)); }
   [data-paper="inset"][data-motion="page-focus"] img { scale:calc(.95 + var(--progress)*.05); }

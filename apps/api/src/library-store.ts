@@ -65,6 +65,8 @@ export type LibraryStore = {
     now: Date,
   ): Promise<LibraryItemRecord | null>
   removeItem(scope: LibraryScope, itemId: string): Promise<LibraryItemRecord | null>
+  bookSelections(scope: LibraryScope, bookId: string, userId: string): Promise<LibraryJobRecord[]>
+  selection(scope: LibraryScope, id: string): Promise<LibraryJobRecord | null>
   reserveJob(input: ReserveJobInput): Promise<LibraryJobRecord | null>
   commitJob(scope: LibraryScope, jobId: string, now: Date): Promise<JobTransition>
   cancelJob(scope: LibraryScope, jobId: string, now: Date): Promise<JobTransition>
@@ -270,7 +272,13 @@ async function reserveJob(
         data: { status: 'expired', updatedAt: input.now },
       })
       const snapshot = await planSnapshot(tx, scope, input.bookId, input.purpose)
-      const shots = input.plan(snapshot)
+      const versions = new Map(snapshot.items.map((i) => [i.id, i.asset.versionId]))
+      // 提交记录必须能证明准备时的版本。其他用途的选镜不构成实拍授权。
+      const shots = input
+        .plan(snapshot)
+        .map((shot) =>
+          input.purpose === 'footage' ? { ...shot, versionId: versions.get(shot.itemId)! } : shot,
+        )
       if (shots.length === 0) return null
       const row = await tx.libraryJob.create({
         data: jobCreateRow({
@@ -374,6 +382,24 @@ export async function connectLibraryStore(libraryUrl: string): Promise<LibrarySt
     replaceItem: (scope, draft, now) => replaceItem(client, scope, draft, now),
     updateItemMetadata: (scope, itemId, patch, now) => updateItemMetadata(client, scope, itemId, patch, now),
     removeItem: (scope, itemId) => removeItem(client, scope, itemId),
+    bookSelections: async (scope, bookId, userId) =>
+      (
+        await client.libraryJob.findMany({
+          where: {
+            ...scopeWhere(checkedScope(scope)),
+            bookId,
+            createdByUserId: userId,
+            status: 'committed',
+            NOT: { ownerInstanceId: { startsWith: 'film:' } },
+          },
+          orderBy: jobOrder('desc'),
+          take: 64,
+        })
+      ).map(libraryJobRecord),
+    selection: async (scope, id) => {
+      const row = await findJob(client, checkedScope(scope), id)
+      return row ? libraryJobRecord(row) : null
+    },
     reserveJob: (input) => reserveJob(client, input),
     commitJob: (scope, jobId, now) => commitJob(client, scope, jobId, now),
     cancelJob: (scope, jobId, now) => cancelJob(client, scope, jobId, now),

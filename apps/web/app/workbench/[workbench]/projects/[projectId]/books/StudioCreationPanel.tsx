@@ -131,6 +131,7 @@ function CreationOverview({ catalog, draft, selection, batch }: CreationOverview
 }
 
 type PanelProps = {
+  projectId: string
   workspaceId: string
   base: string
   book: StudioBookDetail
@@ -196,7 +197,7 @@ function CreationContent(props: CreationContentProps) {
 function useCreationPanelController(props: PanelProps) {
   const { base, book, draft, canWrite, onApplyBook } = props
   const catalogState = useCreationCatalog(base, book)
-  const selection = useCreationSelection(catalogState.catalog, book, draft)
+  const selection = useCreationSelection(catalogState.catalog, book, draft, props.projectId)
   const feedback = useCreationFeedback()
   const batch = useCreationBatch()
   const batchState = useCreationBatchState(base, book.id, catalogState.catalog)
