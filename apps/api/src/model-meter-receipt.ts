@@ -22,18 +22,25 @@ export function meterEvidence(
   const row = rows.find((r) => r.id === original.id)
   if (!row?.metadata?.meterOnly || row.usageId !== detail.usageId || row.userId !== original.userId)
     throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '用量与计量原单不一致')
-  if (staleCost(row, cost)) return
-  const metadata = {
-    ...row.metadata,
-    usage: detail.totals,
-    ...(cost && { cost: { ...cost, netCny: net(cost) } }),
-  }
-  if (isDeepStrictEqual(row.metadata, metadata)) return
+  const metadata = mergeReceipt(row.metadata, detail, cost)
+  if (!metadata || isDeepStrictEqual(row.metadata, metadata)) return
   return { id: row.id, metadata }
 }
 
-function staleCost(row: BudgetReservationRecord, cost?: ModelCost) {
-  const previous = row.metadata?.cost as ModelCost | undefined
+function mergeReceipt(metadata: Record<string, unknown>, detail: UnifiedUsageDetail, cost?: ModelCost) {
+  const previous = metadata.cost as ModelCost | undefined
+  // 账单没有可排序的修订号。已确认后出现冲突，普通查回不能解除争议。
+  if (metadata.lastConfirmedCost) return
+  const disputed = previous?.state === 'confirmed' && cost?.state === 'conflict'
+  if (!disputed && staleCost(previous, cost)) return
+  return {
+    ...metadata,
+    ...(disputed ? { lastConfirmedCost: previous } : { usage: detail.totals }),
+    ...(cost && { cost: { ...cost, netCny: net(cost) } }),
+  }
+}
+
+function staleCost(previous: ModelCost | undefined, cost?: ModelCost) {
   if (
     previous?.chargedCny &&
     (!cost?.chargedCny ||
@@ -45,7 +52,10 @@ function staleCost(row: BudgetReservationRecord, cost?: ModelCost) {
   return false
 }
 export function refreshable(rows: readonly BudgetReservationRecord[]) {
-  return rows.some((r) => r.status === 'settled' && r.metadata?.meterOnly)
+  return rows.some(settledMeter)
+}
+export function settledMeter(row: BudgetReservationRecord) {
+  return row.status === 'settled' && row.metadata?.meterOnly
 }
 export function meterReplay(handle: import('./budgeted-call-types.js').BudgetedCallHandle) {
   return (

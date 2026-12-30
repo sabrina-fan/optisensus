@@ -1,3 +1,4 @@
+import { settledMeter } from './model-meter-receipt.js'
 import type { TaskCallBudgetStore } from './task-budget-call-ops.js'
 import { errorCode } from './budgeted-call-errors.js'
 import { FEE_UNIT, legacyMicros } from './budget-cny.js'
@@ -21,7 +22,8 @@ async function modelSettlementBasis(
   if (!matchesSubject(detail, id)) return 'usage_reference_mismatch'
   await saveEvidence(observe, fee, { detail })
   if (detail.subjectKind !== 'model_invocation') return detail
-  if (detail.state !== 'settled') return detail
+  // 已结算的计量单仍需查账，供应商账单冲突时用量可能变回 unknown。
+  if (detail.state !== 'settled' && !settledMeter(fee)) return detail
   if (!read.readCost) return 'model_cost_unavailable'
   return confirmedBasis(detail, fee, read.readCost, observe)
 }
@@ -41,6 +43,7 @@ async function confirmedBasis(
     return 'usage_reference_mismatch'
   if (priceChanged(fee, cost.priceVersion)) return 'model_price_mismatch'
   await saveEvidence(observe, fee, { detail, cost })
+  if (detail.state !== 'settled') return detail
   if (cost.state !== 'confirmed' || !cost.chargedCny) return 'model_cost_unconfirmed'
   if (fee.multiplierNumerator !== fee.multiplierDenominator) return 'model_cost_multiplier_conflict'
   const measured = legacyMicros(cost.chargedCny, undefined)

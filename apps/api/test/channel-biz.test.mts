@@ -1,3 +1,4 @@
+import { checkImageReceipt } from './support/image-meter-receipt.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import { VIDEO_GENERATION } from './ic-008-video-fixture.mts'
 import { seedLProfile } from './support/mp-005-l-fixtures.mts'
@@ -178,7 +179,14 @@ async function charge(ctx: Fixture) {
       { model: 'vendor-l-image-v1', limitAmount: 1, reservedAmount: 0, settledAmount: 0 },
     ])
     assert.partialDeepStrictEqual(view.reservations, [
-      { usageId: invocation.usageId, status: 'settled', cost: { netCny: cny, state: 'confirmed' } },
+      {
+        usageId: invocation.usageId,
+        status: 'settled',
+        meterOnly: true,
+        settledAmount: 0,
+        settledAmountCny: { currency: 'CNY', amount: '0.000000' },
+        cost: { chargedCny: cny, netCny: cny, state: 'confirmed' },
+      },
     ])
   }
 }
@@ -222,3 +230,12 @@ async function lowLimit({ harness, sc, cookie, f }: Fixture, model: string) {
   })
   assert.equal(r.status, 200, r.text)
 }
+
+for (const state of ['settled', 'unknown'] as const)
+  test('QA-CHANNEL 图片原单计量补算、退款及冲突 ' + state, async (t) => {
+    const f = await startGenerationFixture()
+    t.after(() => f.close())
+    const ctx = await setup(f)
+    await lowLimit(ctx, 'vendor-l-image-v1')
+    await checkImageReceipt(t, f, ctx.summary, state)
+  })
