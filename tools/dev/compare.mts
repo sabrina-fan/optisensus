@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -21,7 +22,11 @@ function versionField(definition: Record<string, unknown>, message: string) {
   return contractObject(definition.properties, message).contractVersion
 }
 
-const [directory = '../tc-agent-runtime/platform', ...extra] = process.argv.slice(2)
+const pair = process.argv[2] === '--pair'
+const [explicit, ...extra] = process.argv.slice(pair ? 3 : 2)
+const runtime = process.env.OPTISENSUS_RUNTIME_ROOT ?? '../tc-agent-runtime'
+if (explicit === undefined) assert(runtime.trim(), 'OPTISENSUS_RUNTIME_ROOT 不能为空')
+const directory = explicit ?? resolve(runtime, 'platform')
 assert.equal(extra.length, 0, '请只传一个中台 platform 目录')
 for (const name of contractNames) {
   const { path, provider, pin, requestVersionSchemas, responseVersionSchemas, previousVersions } =
@@ -62,4 +67,10 @@ for (const name of contractNames) {
     assert.equal(createHash('sha256').update(bytes).digest('hex'), pin.sha256, `契约内容变化 ${file}`)
   }
   console.log(`${name.toUpperCase()} 两仓契约一致，版本 ${pin.version}，SHA-256 ${pin.sha256}`)
+}
+
+if (pair) {
+  const { checkIndex } = await import('./defect-index.mts')
+  checkIndex(directory)
+  console.log('两仓缺陷索引通过', directory)
 }

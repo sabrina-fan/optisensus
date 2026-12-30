@@ -1,3 +1,4 @@
+import { stagedSuites } from './impact.mts'
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -172,6 +173,9 @@ async function stagedCheck() {
       if (existsSync(modules)) symlinkSync(modules, resolve(dir, dirname(file), 'node_modules'), 'junction')
     }
     process.chdir(dir)
+    const suites = stagedSuites(changed)
+    if (suites.length)
+      await execute(process.execPath, [resolve(root, 'node_modules/vitest/vitest.mjs'), 'run', ...suites])
     console.log(run('python3', ['-B', 'docs/check.py']).trim())
     if (!docsOnly) await check()
   } finally {
