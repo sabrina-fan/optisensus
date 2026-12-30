@@ -64,7 +64,15 @@ async function openDraft(page: Page, workbench: Bench) {
   })
   await page.route('**/models/generate', (route) => route.abort())
   await page.goto(webBase + '/workbench/' + workbench + '?workspaceId=' + workspaceId)
-  await page.getByTestId('detail-' + workbench + '-video-link').click()
+  if (workbench === 'cy') {
+    const project = page.getByTestId('detail-project-item').filter({ hasText: '合成 CY 视频项目' })
+    await expect(project.getByRole('link', { name: '图书工作室' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'AI 视频创作', includeHidden: true })).toHaveCount(0)
+    await expect(page.locator('a[href*="/' + projectId + '/video?"]')).toHaveCount(0)
+    await page.goto(webBase + '/workbench/cy/projects/' + projectId + '/video?workspaceId=' + workspaceId)
+  } else {
+    await page.getByTestId('detail-ic-video-link').click()
+  }
   await expect(page.getByTestId('video-page')).toHaveAttribute('data-workbench', workbench)
   await selectModel(page, IC008_MODELS.full)
   await fillPrompt(page, prompt)

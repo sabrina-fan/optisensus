@@ -7,14 +7,7 @@ import { PreviewPanel } from './VideoTaskResultParts.tsx'
 import type { VideoWorkspaceController } from './video-workspace-types.ts'
 import { useVideoWorkspace, type WorkspaceProps } from './use-video-workspace.ts'
 import { VideoTaskPanel } from './VideoTaskPanel.tsx'
-import { videoPanelSlots } from './VideoModelPanel.tsx'
-import {
-  LayoutPicker,
-  NoticeBar,
-  VideoEditor,
-  useVideoLayout,
-  type VideoLayout,
-} from './VideoWorkspaceChrome.tsx'
+import { videoPanelSlots, NoticeBar, VideoEditor, useVideoLayout } from './VideoWorkspaceChrome.tsx'
 import styles from './video.module.css'
 
 function useVideoFocus(state: VideoWorkspaceController) {
@@ -38,7 +31,7 @@ function useVideoFocus(state: VideoWorkspaceController) {
 }
 
 type ContentProps = WorkspaceProps & {
-  picker: { layout: VideoLayout; change: (layout: VideoLayout) => void }
+  picker: ReturnType<typeof useVideoLayout>
 }
 
 function VideoWorkspaceContent(props: ContentProps) {
@@ -48,26 +41,17 @@ function VideoWorkspaceContent(props: ContentProps) {
   return (
     <div
       className={styles.page}
-      data-layout={picker.layout}
+      data-layout={canWrite ? picker.layout : 'side'}
       data-testid="video-workspace"
       onClickCapture={(event) => {
         const button = event.target instanceof Element ? event.target.closest('button') : null
         trigger.current = button
       }}
     >
-      <WorkspaceLayout
-        variant="editor"
-        label="视频创作与结果"
-        toolbar={<LayoutPicker {...picker} />}
-        tools={{
-          label: '视频创作参数',
-          placement: picker.layout === 'bottom' ? 'bottom' : canWrite ? 'before' : 'after',
-          children: <VideoEditor state={state} canWrite={canWrite} />,
-        }}
-        {...videoPanelSlots(state, canWrite)}
-        player={player}
-      >
+      <WorkspaceLayout variant="editor" label="视频创作与结果" {...videoPanelSlots(state, canWrite, picker)}>
         <div className={styles.results} id="video-results" tabIndex={-1}>
+          {!canWrite && <VideoEditor state={state} canWrite={false} />}
+          {player}
           <NoticeBar notice={state.formErrors.includes(state.notice?.text ?? '') ? null : state.notice} />
           <VideoTaskPanel
             tasks={state.tasks}

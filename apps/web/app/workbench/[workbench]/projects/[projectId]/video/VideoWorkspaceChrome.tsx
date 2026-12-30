@@ -65,7 +65,7 @@ export function VideoEditor({ state, canWrite }: { state: VideoWorkspaceControll
     return state.reload()
   }
   return (
-    <div ref={editor} tabIndex={-1}>
+    <div id={canWrite ? 'video-editor' : undefined} ref={editor} tabIndex={-1}>
       {state.loading || state.loadError ? (
         <LoadStatus loading={state.loading} error={state.loadError} onRetry={retry} />
       ) : canWrite || !state.policies.length ? (
@@ -77,17 +77,43 @@ export function VideoEditor({ state, canWrite }: { state: VideoWorkspaceControll
   )
 }
 
-export type VideoLayout = 'side' | 'bottom'
+export function videoPanelSlots(
+  state: VideoWorkspaceController,
+  canWrite: boolean,
+  picker: ReturnType<typeof useVideoLayout>,
+) {
+  if (canWrite) {
+    const current = state.tasks.findIndex((task) => task.registered.length > 0)
+    const result = state.tasks[current]?.registered[0]
+    return {
+      toolbar: (
+        <div className={styles.toolbar}>
+          {result && (
+            <a className={styles.current} href={`#video-take-${current}`}>
+              查看成片 · {result.assetName} v{result.version.versionNumber}
+            </a>
+          )}
+          <LayoutPicker {...picker} />
+        </div>
+      ),
+      tools: {
+        label: '视频创作参数',
+        placement: picker.layout === 'bottom' ? 'bottom' : 'before',
+        children: <VideoEditor state={state} canWrite />,
+      } as const,
+    }
+  }
+  if (state.loading || state.loadError || !state.policies.length) return {}
+  return {
+    inspector: { label: '查看模型与参数', children: <VideoModelPanel state={state} canWrite={false} /> },
+  }
+}
+
+type VideoLayout = 'side' | 'bottom'
 
 const layoutKey = 'optisensus:project-video:layout'
 
-export function LayoutPicker({
-  layout,
-  change,
-}: {
-  layout: VideoLayout
-  change: (layout: VideoLayout) => void
-}) {
+function LayoutPicker({ layout, change }: ReturnType<typeof useVideoLayout>) {
   return (
     <div className={styles.layout} role="group" aria-label="生成参数位置">
       {(['side', 'bottom'] as const).map((value) => (
