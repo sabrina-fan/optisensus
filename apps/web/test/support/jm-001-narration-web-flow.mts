@@ -320,15 +320,16 @@ export async function verifyViewerReadonly(
   await waitNarrationPage(page, services, false)
   await expect(page.getByTestId('narration-readonly-note')).toBeVisible()
   await expect(page.getByTestId('narration-task-new')).toBeDisabled()
-  await expect(page.getByTestId('narration-task-save')).toBeDisabled()
-  await expect(page.getByTestId('narration-task-generate')).toBeDisabled()
-  await expect(page.getByTestId('narration-apply-library')).toBeDisabled()
+  await expect(page.getByRole('heading', { name: '选择任务查看作品' })).toBeVisible()
+  const actions = ['narration-task-save', 'narration-task-generate', 'narration-apply-library']
+  for (const action of actions) await expect(page.getByTestId(action)).toHaveCount(0)
   const item = page.getByTestId('narration-task-item').first()
   const taskId = await item.getAttribute('data-task-id')
   expect(taskId).toBeTruthy()
   await clickAndAwait(page, item, 'GET', `/jm/tasks/${taskId}`, 200)
   await expect(page.getByTestId('narration-task-name')).toBeDisabled()
   await expect(page.getByTestId('narration-task-name')).toHaveValue(REVISED.name)
+  for (const action of actions) await expect(page.getByTestId(action)).toBeDisabled()
   const writes = traffic.requests.filter(
     (request) => request.url.includes('/api/workbench/') && request.method !== 'GET',
   )

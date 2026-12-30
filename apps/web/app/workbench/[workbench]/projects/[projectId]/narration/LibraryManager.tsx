@@ -126,6 +126,9 @@ function LibraryDialog(props: Props & { close: () => void }) {
       className={css.dialog}
       ref={dialog}
       aria-label="人物与音色素材库"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') event.stopPropagation()
+      }}
       onClose={props.close}
       onCancel={(event) => {
         if (busy) event.preventDefault()
