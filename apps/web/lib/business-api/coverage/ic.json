@@ -661,6 +661,96 @@
   },
   {
     "features": ["IC-003"],
+    "operation": "回收草稿并核对转正凭证",
+    "entry": "apps/web/app/ic-001/canvas/canvas-video-draft.tsx",
+    "client": "ic.canvasNodes.promotionRequest",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/collect",
+    "test": "apps/web/test/ic-video-draft.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "按调用编号回查旧草稿",
+    "entry": "apps/web/app/ic-001/canvas/canvas-video-draft.tsx",
+    "client": "ic.canvasNodes.promotionRequest",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/{invocationId}",
+    "test": "apps/web/test/ic-video-draft.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "按原键恢复转正订单",
+    "entry": "apps/web/app/ic-001/canvas/canvas-video-draft.tsx",
+    "client": "ic.canvasNodes.promoteDraft",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/recover",
+    "test": "apps/web/test/ic-video-draft.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "核对草稿转正报价",
+    "entry": "apps/web/app/ic-001/canvas/canvas-video-draft.tsx",
+    "client": "ic.canvasNodes.promoteDraft",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/quote",
+    "test": "apps/web/test/ic-video-draft.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "预检草稿转正参数",
+    "entry": "apps/web/app/ic-001/canvas/canvas-video-draft.tsx",
+    "client": "ic.canvasNodes.promoteDraft",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/preflight",
+    "test": "apps/web/test/ic-video-draft.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "确认提交草稿转正",
+    "entry": "apps/web/app/ic-001/canvas/canvas-video-draft.tsx",
+    "client": "ic.canvasNodes.promoteDraft",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate",
+    "test": "apps/web/test/ic-video-draft.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "保存视频配置前核对模型版本",
+    "entry": "apps/web/app/ic-001/canvas/canvas-video-shots.tsx",
+    "client": "ic.canvasNodes.saveVideoField",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?generation=video",
+    "test": "apps/web/test/ic-video-shots.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "核对元素所属项目素材",
+    "entry": "apps/web/app/ic-001/canvas/canvas-video-shots.tsx",
+    "client": "ic.canvasNodes.saveVideoField",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets",
+    "test": "apps/web/test/ic-video-elements.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "保存视频节点分镜与元素配置",
+    "entry": "apps/web/app/ic-001/canvas/canvas-video-shots.tsx",
+    "client": "ic.canvasNodes.saveVideoField",
+    "method": "PUT",
+    "path": "/api/ic/canvas/{workspaceId}/canvases/{canvasId}/document",
+    "test": "apps/web/test/ic-video-shots.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
     "operation": "批量节点逐笔送单",
     "entry": "apps/web/app/ic-001/canvas/canvas-node-generation.tsx",
     "client": "ic.canvasNodes.runNodes",
