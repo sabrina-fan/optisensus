@@ -1,3 +1,4 @@
+import { meterVideo, chargeOnlyRow } from './video-meter.ts'
 import { legacyMicros } from '../budget-cny.ts'
 import type { ModelQuote } from '../model-cost.ts'
 import { JmError } from './errors.ts'
@@ -53,6 +54,7 @@ async function plannedInput(
 }
 
 function decision(task: JmTaskRecord, available: number | null, amount: number | null) {
+  if (meterVideo(task)) return null
   if (available === null) return 'BUDGET_ACCOUNT_MISSING'
   if (available <= 0 || available < (amount ?? 0)) return 'ACCOUNT_BUDGET_EXCEEDED'
   const remaining = task.budget - taskBudgetUsed(task)
@@ -101,7 +103,7 @@ export async function verifyVideoQuote(
     throw new JmError('JM_BUDGET_REQUEST_CONFLICT', '价格已变化，请刷新后确认')
   if (row.pause_reason === 'TASK_BUDGET_EXCEEDED')
     throw new JmError('JM_TASK_BUDGET_EXCEEDED', '任务预算不足')
-  if (!budget.account) throw new JmError('JM_BUDGET_ACCOUNT_MISSING', '预算账户未配置')
+  if (!meterVideo(task) && !budget.account) throw new JmError('JM_BUDGET_ACCOUNT_MISSING', '预算账户未配置')
   if (!row.can_reserve) throw new JmError('JM_BUDGET_EXCEEDED', '可用余额不足')
   return row.video_signature
 }
@@ -112,8 +114,10 @@ export async function videoBudget(
   index?: number,
 ) {
   const view = await loadBudgetDetail(deps, context, task)
-  const row = quoteRow(view.rows, index)
-  if (!row || ['reserved', 'review_required'].includes(row.state)) return view
+  if (meterVideo(task)) view.meter_only = true
+  const row = quoteRow(view.rows, index, task)
+  if (!row || row.state === 'reserved') return view
+  if (row.state === 'review_required' && (index === undefined || !chargeOnlyRow(task, row))) return view
   const quote = await plannedQuote(deps, context, task, row)
   if (!quote) return view
   const conflict = conflictsWithLocalPrice(quote, row.rate_per_second, row.duration)
@@ -147,9 +151,9 @@ function summarize(
   })
   return view
 }
-function quoteRow(rows: JmBudgetRowView[], index?: number) {
+function quoteRow(rows: JmBudgetRowView[], index: number | undefined, task: JmTaskRecord) {
   return index === undefined
-    ? (rows.find((r) => !['settled', 'imported'].includes(r.state)) ?? rows.at(-1))
+    ? (rows.find((r) => !['settled', 'imported'].includes(r.state) && !chargeOnlyRow(task, r)) ?? rows.at(-1))
     : rows.find((r) => r.index === index)
 }
 

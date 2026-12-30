@@ -227,7 +227,7 @@ async function reserveVerifiedBudget(
     throw new JmError('JM_REMAKE_PREVIEW_STALE', '预留与重做预览不一致，请重新预览')
   }
   if (!outcome.request) throw new JmError('JM_BUDGET_STATE_INVALID', '未取得生成预留')
-  return outcome.request.estimated_amount
+  return outcome.request.reservation_id === null ? 0 : outcome.request.estimated_amount
 }
 
 async function reserveAttemptBudget(

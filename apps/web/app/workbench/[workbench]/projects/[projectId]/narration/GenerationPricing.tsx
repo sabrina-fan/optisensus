@@ -142,7 +142,11 @@ export function CostSummary({ task }: { task: JmTask | null }) {
         <>
           <CostItem label="预计" value={yuan(current.estimated_total_cny)} />
           <CostItem label=" · 预留" value={yuan(current.reserved_total_cny)} />
-          <CostItem label=" · 任务可用" value={yuan(current.available_amount_cny)} />
+          {current.meter_only ? (
+            ' · 仅计量，不限预算'
+          ) : (
+            <CostItem label=" · 任务可用" value={yuan(current.available_amount_cny)} />
+          )}
         </>
       ) : (
         <span className={styles.costLabel}>待核价</span>
@@ -160,6 +164,10 @@ export function CostSummary({ task }: { task: JmTask | null }) {
   )
 }
 
+export function useMeterOnly() {
+  return useContext(PricingContext).budget?.meter_only === true
+}
+
 export function useAuthorizedBudget(budget: JmTaskBudget | null) {
   const { reason } = useContext(PricingContext)
   // 保留历史预留与对账事实，当前授权失效后不能继续展示或使用本次报价。
@@ -175,15 +183,21 @@ export function useAuthorizedBudget(budget: JmTaskBudget | null) {
 
 function cnyPrice(budget: JmTaskBudget, row: Row, advice: ReturnType<typeof segmentAdvice>) {
   const block = cnyIssue(budget, row)
+  const previewOnly =
+    budget.meter_only === true &&
+    (row.state === 'settled' ||
+      (row.cost_state === 'pending' && row.review_reason === 'platform_usage_cost_pending')) &&
+    row.cost_state !== 'conflict'
   return {
     ...(row.price_source && typeof row.price_version === 'string' ? { priceVersion: row.price_version } : {}),
     canCheckBill: row.state === 'review_required' || row.cost_state != null,
     ready: !block && !advice?.blocked,
-    authorized: !block,
+    authorized: !block || previewOnly,
     message: (
       <>
         {advice?.text}
-        {block ?? (advice?.blocked ? null : '本段可提交')} · 任务可用 {yuan(budget.available_amount_cny)}
+        {previewOnly && block ? '重做前请预览并确认费用' : (block ?? (advice?.blocked ? null : '本段可提交'))}
+        {budget.meter_only ? ' · 仅计量，不限预算' : ' · 任务可用 ' + yuan(budget.available_amount_cny)}
         <SegmentCosts item={row} />
       </>
     ),
