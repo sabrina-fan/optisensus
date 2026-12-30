@@ -1,6 +1,9 @@
 {
   "workspaces": {
     ".": {
+      "paths": {
+        "../../apps/api/dist/original-migration/index.js": ["apps/api/src/original-migration/index.ts"]
+      },
       "entry": [
         ".agents/skills/verify-optisensus/scripts/verify-route.mjs",
         "devices/media/{preview,preview.test}.mts",
@@ -30,6 +33,10 @@
       "project": ["**/*.{ts,mts,cts,tsx,js,cjs,mjs,jsx}"]
     },
     "apps/api": {
+      "paths": {
+        "../dist/original-migration/*": ["src/original-migration/*"],
+        "../../dist/original-migration/*": ["src/original-migration/*"]
+      },
       "entry": ["src/render/run.ts", "test/support/depth-precision.mts"]
     },
     "apps/web": {
