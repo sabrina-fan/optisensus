@@ -4,7 +4,11 @@ import { toJmPaceMeasurementRecord, toJmTaskRecord } from './jm-store-records.js
 import { insertReleaseOutbox } from './jm-store-outbox.js'
 import { taskCreateOperations, taskEditOperations } from './jm-store-task-crud.js'
 import { jsonOrNull, requiredRow, taskUpdateData } from './jm-store-task-values.js'
-import type { JmCalibrateTaskStoreInput, JmUpdateTailFrameStoreInput } from './jm-store-types.js'
+import type {
+  JmCalibrateTaskStoreInput,
+  JmProjectScope,
+  JmUpdateTailFrameStoreInput,
+} from './jm-store-types.js'
 import type { JmPaceMeasurementRecord, JmTaskRecord } from './jm/types.js'
 
 function calibratedMeasurementData(input: JmCalibrateTaskStoreInput['measurement'], dbNull: object) {
@@ -108,5 +112,11 @@ export function taskStoreOperations(client: ConnectedBusinessClient, dbNull: obj
     ...taskCreateOperations(client, dbNull),
     ...taskEditOperations(client, dbNull),
     ...paceEditOperations(client, dbNull),
+    async clearCreateDefault(taskId: string, scope: JmProjectScope, libraryId: string) {
+      await client.jmTask.updateMany({
+        where: { id: taskId, ...scope, createDefaultLibraryId: libraryId },
+        data: { createDefaultLibraryId: null },
+      })
+    },
   }
 }

@@ -1,10 +1,16 @@
 import { createHash } from 'node:crypto'
+import { JmError, JmStoreConflictError } from './errors.js'
 import type { JmCreatedTask } from '../jm-store-types.js'
 import { resolveTaskModel } from './model.ops.js'
 import { createTiming } from './narration-plan-fields.js'
-import type { JmOperationDeps, JmProjectContext } from './ops-shared.js'
+import { activeLibrary, type JmOperationDeps, type JmProjectContext } from './ops-shared.js'
 import type { CreateTaskInput } from './task-policy.js'
-import { applyDefaultLibrary, createTaskRecord, type DefaultApplyOutcome } from './task.ops.js'
+import {
+  applyDefaultLibrary,
+  applyLibraryCore,
+  createTaskRecord,
+  type DefaultApplyOutcome,
+} from './task.ops.js'
 import { stableStringify } from './tour/json.js'
 
 function creationId({ userId, scope }: JmProjectContext, key: string) {
@@ -49,8 +55,7 @@ export async function createProjectTask(
       createRequestDigest: intent.createRequestDigest,
     }))
   const task: JmCreatedTask = original ?? (await createNewTask(deps, context, input, intent))
-  if (original || task.replayed)
-    return { task, media: await deps.store.taskMediaFor(task.id, context.scope), applied: false }
+  if (intent) return applyCreationDefault(deps, context, task)
   return applyDefaultLibrary(deps, context, task)
 }
 
@@ -62,4 +67,72 @@ async function createNewTask(
 ) {
   const selection = await resolveTaskModel(deps, context, input)
   return createTaskRecord(deps, context, { ...input, ...createTiming(input), ...selection }, intent)
+}
+
+function terminalDefaultConflict(error: JmStoreConflictError) {
+  return ['library_not_found', 'library_deleted', 'library_not_active', 'library_restore_conflict'].includes(
+    error.reason,
+  )
+}
+
+async function settledDefault(deps: JmOperationDeps, context: JmProjectContext, task: JmCreatedTask) {
+  const latest = await deps.store.taskById(task.id, context.scope)
+  const media = await deps.store.taskMediaFor(task.id, context.scope)
+  return { task: latest ?? task, media, applied: false }
+}
+
+async function settleCreationDefault(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmCreatedTask,
+  libraryId: string,
+) {
+  await deps.store.clearCreateDefault(task.id, context.scope, libraryId)
+  return settledDefault(deps, context, task)
+}
+
+async function waitForCreationDefault(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmCreatedTask,
+  libraryId: string,
+) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const latest = await deps.store.taskById(task.id, context.scope)
+    if (!latest) return settledDefault(deps, context, task)
+    if (latest.libraryId === null && latest.createDefaultLibraryId === libraryId) continue
+    const media = await deps.store.taskMediaFor(latest.id, context.scope)
+    return { task: latest, media, applied: latest.libraryId === libraryId }
+  }
+  return null
+}
+
+// 创建事务已持久化默认库选择；重放只恢复原意图，不读取之后新设的默认库。
+async function applyCreationDefault(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  task: JmCreatedTask,
+): Promise<DefaultApplyOutcome> {
+  const libraryId = task.libraryId === null ? (task.createDefaultLibraryId ?? null) : null
+  if (libraryId === null) {
+    const media = await deps.store.taskMediaFor(task.id, context.scope)
+    return { task, media, applied: false }
+  }
+  try {
+    const library = await activeLibrary(deps.store, libraryId, context.scope)
+    return { ...(await applyLibraryCore(deps, context, task, library)), applied: true }
+  } catch (error) {
+    if (
+      error instanceof JmError ||
+      (error instanceof JmStoreConflictError && terminalDefaultConflict(error))
+    ) {
+      return settleCreationDefault(deps, context, task, libraryId)
+    }
+    if (error instanceof JmStoreConflictError) {
+      const settled = await waitForCreationDefault(deps, context, task, libraryId)
+      if (settled) return settled
+    }
+    throw error
+  }
 }

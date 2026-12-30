@@ -17,6 +17,7 @@ import {
   tasksOf,
   taskOf,
   setDefaultLibrary,
+  defaultAuthorization,
 } from './support/jm-http-flow.mts'
 import { createReadyLibrary } from './support/jm-http-fixtures.mts'
 import {
@@ -61,6 +62,12 @@ test('JM-001/007 创建回执丢失、并发与删除重放', async (t) => {
   )
   await t.test('回收和清空不可重建，恢复后返回原任务', async () => removed(await base('removed')))
   await t.test('带看首次路线与操作各一条，设置异文拒绝', async () => tour(h, await base('tours')))
+  await t.test('默认库瞬时失败并重启后按原键恢复，后续重放不重复持有', async () =>
+    recoverDefault(h, await base('default-recovery')),
+  )
+  await t.test('创建时无默认库或授权无效，重放不追套后来新设的默认库', async () =>
+    laterDefault(h, await base('default-later')),
+  )
   await t.test('双 API 进程同键并发只套一次默认库，异文竞争只有一方创建', async () =>
     race(h, await base('race')),
   )
@@ -259,4 +266,76 @@ async function modelReplay(b: Base) {
     /idempotencyKey|createRequestDigest|create_request_digest|Abc_123-45678901/u,
   )
   assert.deepEqual(taskOf(await getTaskOf(b, legacy.id), 200), legacy)
+}
+
+async function recoverDefault(h: JmConcurrencyHarness, b: Base) {
+  const { ctx, group } = b
+  const first = await createReadyLibrary(ctx, group, { name: '首次默认库', seed: 82 })
+  const second = await createReadyLibrary(ctx, group, { name: '后来默认库', seed: 83 })
+  assert.equal((await setDefaultLibrary(ctx, group, { libraryId: first.id })).status, 200)
+  const body = { ...draft, idempotencyKey: 'jm-recovery-probe-0001' }
+  h.env.platform.failNext('hold')
+  assertJmError(await createSegTask(b, body), group, 503, 'PLATFORM_UNAVAILABLE')
+  const pending = taskOf(await getTaskOf(b, (await rows(b))[0]!.id), 200)
+  assert.deepEqual(
+    [pending.libraryId, pending.materialRevision, pending.media.person, pending.media.voice],
+    [null, null, null, null],
+  )
+  await h.env.restart()
+  const fresh = { ...b, ctx: h.context() }
+  assert.equal((await setDefaultLibrary(fresh.ctx, fresh.group, { libraryId: second.id })).status, 200)
+  const recovered = taskOf(await createSegTask(fresh, body), 201)
+  assert.equal(recovered.id, pending.id)
+  assert.equal(recovered.libraryId, first.id)
+  assert.equal(recovered.libraryName, first.name)
+  assert.equal(recovered.version, 2)
+  assert.match(recovered.materialRevision ?? '', /^[0-9a-f]{16}$/u)
+  assert.ok(recovered.media.person && recovered.media.voice)
+  const prefix = 'jm-task:' + pending.id + ':'
+  const events = h.env.platform.holdEvents.filter((event) => event.holderId.startsWith(prefix))
+  assert.deepEqual(
+    {
+      active: events.filter((event) => event.action === 'acquire' && event.outcome === 'active').length,
+      duplicate: events.filter((event) => event.outcome === 'already_active').length,
+      faults: events.filter((event) => event.outcome === 'fault').length,
+    },
+    { active: 2, duplicate: 0, faults: 1 },
+  )
+  for (const role of ['person', 'voice'] as const) {
+    const holder = prefix + role
+    const versionId = events.find(
+      (event) => event.action === 'acquire' && event.outcome === 'active' && event.holderId === holder,
+    )?.versionId
+    assert.ok(versionId)
+    assert.equal(h.env.platform.isHeld(versionId, holder), true)
+    assert.equal(h.env.platform.activeHolds(versionId).filter((value) => value === holder).length, 1)
+  }
+  const settle = h.env.platform.holdEvents.length
+  assert.deepEqual(taskOf(await createSegTask(fresh, body), 201), recovered)
+  assert.equal(h.env.platform.holdEvents.length, settle)
+  await conflict(fresh, { ...body, script: '后来的另一稿。' })
+  assert.equal((await rows(fresh)).length, 1)
+}
+
+async function laterDefault(h: JmConcurrencyHarness, b: Base) {
+  const { ctx, group } = b
+  const plain = { ...intent, idempotencyKey: 'jm-later-default-0001' }
+  const created = await post(b, plain)
+  assert.deepEqual([created.libraryId, created.materialRevision, created.media.person], [null, null, null])
+  const library = await createReadyLibrary(ctx, group, { name: '后来才设的默认库', seed: 84 })
+  assert.equal((await setDefaultLibrary(ctx, group, { libraryId: library.id })).status, 200)
+  assert.deepEqual(await post(b, plain), created)
+  const expired = await createReadyLibrary(ctx, group, {
+    name: '授权过期默认库',
+    seed: 85,
+    authorization: defaultAuthorization({ validUntil: '2020-01-01T00:00:00.000Z' }),
+  })
+  assert.equal((await setDefaultLibrary(ctx, group, { libraryId: expired.id })).status, 200)
+  const skippedBody = { ...intent, idempotencyKey: 'jm-expired-default-0001' }
+  const skipped = await post(b, skippedBody)
+  assert.deepEqual([skipped.libraryId, skipped.materialRevision, skipped.media.person], [null, null, null])
+  assert.equal((await setDefaultLibrary(ctx, group, { libraryId: library.id })).status, 200)
+  assert.deepEqual(await post(b, skippedBody), skipped)
+  const prefix = 'jm-task:' + created.id + ':'
+  assert.equal(h.env.platform.holdEvents.filter((event) => event.holderId.startsWith(prefix)).length, 0)
 }

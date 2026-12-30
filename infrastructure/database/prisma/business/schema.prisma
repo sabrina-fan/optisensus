@@ -1204,6 +1204,7 @@ model JmLibrarySetting {
 model JmTask {
   id               String   @id
   createRequestDigest String? @map("create_request_digest")
+  createDefaultLibraryId String? @map("create_default_library_id")
   workspaceId      String   @map("workspace_id")
   ownerNamespace   String   @map("owner_namespace")
   workbench        String

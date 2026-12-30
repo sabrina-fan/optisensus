@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
+import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { JmStoreConflictError } from './jm/errors.js'
 import type {
   JmCompleteLibraryAssetInput,
@@ -27,6 +27,17 @@ type Row = Record<string, unknown>
 
 function scopeFields(scope: JmScope): JmScope {
   return { workspaceId: scope.workspaceId, ownerNamespace: scope.ownerNamespace, workbench: scope.workbench }
+}
+
+export async function creationDefaultLibrary(
+  transaction: BusinessTransaction,
+  scope: JmScope,
+): Promise<string | null> {
+  const row = await transaction.jmLibrarySetting.findFirst({
+    where: scopeFields(scope),
+    select: { defaultLibraryId: true },
+  })
+  return typeof row?.defaultLibraryId === 'string' ? row.defaultLibraryId : null
 }
 
 function isUniqueViolation(error: unknown): boolean {

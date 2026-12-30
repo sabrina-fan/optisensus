@@ -4,7 +4,8 @@ import { keepMediaLease, lateCompensationId, mediaLease, mediaLeaseExpiry } from
 import { JmStoreConflictError } from './jm/errors.js'
 import { toJmPaceMeasurementRecord, toJmTaskMediaRecord, toJmTaskRecord } from './jm-store-records.js'
 import { lockRecycleTask } from './jm-store-recycle-shared.js'
-import { createTaskData, replayTask } from './jm-store-task-create.js'
+import { creationDefaultLibrary } from './jm-store-library.js'
+import { createTaskData, replayTask, toJmCreatedTask } from './jm-store-task-create.js'
 import { createTourInitialRows, createTourUpdateRows } from './jm-store-tour.js'
 import { insertReleaseOutbox, lockTaskMedia } from './jm-store-outbox.js'
 import { jsonOrNull, requiredRow, taskUpdateData, type Row } from './jm-store-task-values.js'
@@ -214,6 +215,7 @@ async function applyLibraryTransaction(
       libraryId: input.libraryId,
       libraryName: input.libraryName,
       materialRevision: input.materialRevision,
+      createDefaultLibraryId: null,
       ...(holds.changes.some((media) => media.role === 'voice')
         ? { paceProfile: dbNull, paceAnalysis: dbNull }
         : {}),
@@ -251,7 +253,7 @@ async function readCreation(
   taskId: string,
   scope: JmProjectScope,
   proof: JmCreationProof,
-) {
+): Promise<JmCreatedTask | null> {
   await lockRecycleTask(tx, taskId)
   const deletion = await tx.jmTaskDeletion.findFirst({ where: { taskId, ...scope }, select: { state: true } })
   const task = await tx.jmTask.findFirst({ where: { id: taskId, ...scope } })
@@ -270,7 +272,9 @@ async function createTaskTransaction(
     })
     if (existing) return { ...existing, replayed: true }
   }
-  const created = await transaction.jmTask.create({ data: createTaskData(input, dbNull) })
+  const defaultLibraryId =
+    input.createRequestDigest === undefined ? null : await creationDefaultLibrary(transaction, input.scope)
+  const created = await transaction.jmTask.create({ data: createTaskData(input, dbNull, defaultLibraryId) })
   if (input.tour) {
     await createTourInitialRows({
       transaction,
@@ -281,7 +285,7 @@ async function createTaskTransaction(
       dbNull,
     })
   }
-  return toJmTaskRecord(created)
+  return toJmCreatedTask(created)
 }
 
 async function updateTaskTransaction(
@@ -325,12 +329,12 @@ export function taskCreateOperations(client: ConnectedBusinessClient, dbNull: ob
       taskId: string,
       scope: JmProjectScope,
       proof?: JmCreationProof,
-    ): Promise<JmTaskRecord | null> {
+    ): Promise<JmCreatedTask | null> {
       if (proof) return client.$transaction((tx) => readCreation(tx, taskId, scope, proof))
       const row = await client.jmTask.findFirst({
         where: { id: taskId, ...scope, deletedAt: null },
       })
-      return row ? toJmTaskRecord(row) : null
+      return row ? toJmCreatedTask(row) : null
     },
     async tasksFor(scope: JmProjectScope): Promise<JmTaskRecord[]> {
       const rows = await client.jmTask.findMany({

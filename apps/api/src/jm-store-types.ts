@@ -101,7 +101,7 @@ export type {
 
 type TaskBudgetFields = { feeCurrency?: 'CNY' | null; budget: number; creditBudget?: number }
 export type JmCreationProof = { createdByUserId: string; createRequestDigest: string }
-export type JmCreatedTask = JmTaskRecord & { replayed?: true }
+export type JmCreatedTask = JmTaskRecord & { replayed?: true; createDefaultLibraryId?: string | null }
 export type JmCreateTaskStoreInput = TaskBudgetFields & {
   createRequestDigest?: string
   id: string
@@ -292,7 +292,8 @@ export type JmStore = JmRecycleStore &
     ): Promise<boolean>
     requeueOutbox(id: string, now?: Date): Promise<boolean>
     createTask(input: JmCreateTaskStoreInput): Promise<JmCreatedTask>
-    taskById(taskId: string, scope: JmProjectScope, proof?: JmCreationProof): Promise<JmTaskRecord | null>
+    taskById(taskId: string, scope: JmProjectScope, proof?: JmCreationProof): Promise<JmCreatedTask | null>
+    clearCreateDefault(taskId: string, scope: JmProjectScope, libraryId: string): Promise<void>
     tasksFor(scope: JmProjectScope): Promise<JmTaskRecord[]>
     tasksWithGenerationState(): Promise<JmTaskRecord[]>
     taskMediaFor(taskId: string, scope: JmProjectScope): Promise<JmTaskMediaRecord[]>
