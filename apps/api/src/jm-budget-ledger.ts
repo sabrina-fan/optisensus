@@ -75,31 +75,22 @@ export async function findJmReservationForTaskKey(
   return row ? toReservation(row) : null
 }
 
+function jmAccountKey(input: ReserveJmBudgetInput) {
+  const { workspaceId, ownerNamespace, workbench, userId, model, unit } = input
+  return { workspaceId, ownerNamespace, workbench, userId, model, unit }
+}
+
 function reservationRowsBase(input: ReserveJmBudgetInput) {
   return {
-    workspaceId: input.workspaceId,
-    ownerNamespace: input.ownerNamespace,
+    ...jmAccountKey(input),
     projectId: input.projectId,
-    workbench: input.workbench,
-    userId: input.userId,
-    model: input.model,
-    unit: input.unit,
     feeCurrency: input.feeCurrency ?? null,
     taskId: input.ledgerTaskKey,
   }
 }
 
 async function claimJmAccount(client: BusinessModels, input: ReserveJmBudgetInput): Promise<string> {
-  const accountRow = await client.budgetAccount.findFirst({
-    where: {
-      workspaceId: input.workspaceId,
-      ownerNamespace: input.ownerNamespace,
-      workbench: input.workbench,
-      userId: input.userId,
-      model: input.model,
-      unit: input.unit,
-    },
-  })
+  const accountRow = await client.budgetAccount.findFirst({ where: jmAccountKey(input) })
   if (accountRow === null) throw new TaskError('BUDGET_ACCOUNT_MISSING', '用户预算账户未配置')
   const accountId = String(accountRow.id)
   await casAccount(client, accountId, input.now, (account) => {

@@ -19,13 +19,20 @@ function pendingIssue(row: Row) {
     return '费用待对账，暂停提交'
   return null
 }
-function unknownIssue(budget: Budget, row: Row) {
-  if (budget.meter_only && row.can_reserve && !row.pause_reason) return null
+
+function balanceIssue(budget: Budget) {
   if (!budget.account || budget.account.available_amount <= 0) return '账户未配置或余额不足'
   const amount = budget.available_amount_cny?.amount
   if (!amount || amount.startsWith('-') || amount === '0.000000') return '任务余额不足'
-  return row.can_reserve && !row.pause_reason ? null : '本段暂不可提交'
+  return null
 }
+
+function unknownIssue(budget: Budget, row: Row) {
+  const allowed = row.can_reserve && !row.pause_reason
+  if (budget.meter_only && allowed) return null
+  return balanceIssue(budget) ?? (allowed ? null : '本段暂不可提交')
+}
+
 export function cnyIssue(budget: Budget, row: Row) {
   const issue = pendingIssue(row)
   if (issue) return issue

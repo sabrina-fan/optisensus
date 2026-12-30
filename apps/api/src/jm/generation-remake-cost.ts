@@ -124,20 +124,18 @@ function checkCost(
   task: JmTaskRecord,
   input: { blockers: RemakeBlockerView[] },
 ) {
-  if (row?.price_source === 'unknown' && row.video_signature) checkUnpriced(row, cost, input.blockers)
+  const reason = row?.pause_reason
+  const active = reason === 'SEGMENT_ACTIVE' || reason === 'REVIEW_REQUIRED'
+  const signature = row?.video_signature
+  if (signature && row.price_source === 'unknown') checkUnpriced(row, cost, input.blockers)
   else if (!budget.meter_only) pushBudgetBlockers(input.blockers, cost, budget.account !== null, task)
-  else if (
-    !row?.video_signature &&
-    row?.pause_reason !== 'REVIEW_REQUIRED' &&
-    row?.pause_reason !== 'SEGMENT_ACTIVE'
-  )
+  else if (!signature && !active)
     pushBlocker(
       input.blockers,
       'JM_BUDGET_REQUEST_CONFLICT',
       '无法确认本次报价，请核对分段和模型配置后重新预览',
     )
-  const reason = row?.pause_reason
-  if (reason === 'SEGMENT_ACTIVE' || reason === 'REVIEW_REQUIRED') {
+  if (active) {
     pushBlocker(input.blockers, 'JM_SEGMENT_BUDGET_ACTIVE', PAUSE_MESSAGES[reason])
   }
 }
