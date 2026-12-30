@@ -1,3 +1,4 @@
+import { preparedFootage, reserveFootage } from './book-creation-footage.js'
 import { freezeCreationSound } from './book-creation-foley.ts'
 import { sha256Hex } from './book-http-support.js'
 import { bookScopeOf } from './book-http-support.js'
@@ -149,57 +150,57 @@ async function produceCreation(
   input: ProductionInput,
   progress: ProductionProgress,
 ): Promise<{ loaded: CreationContext['loaded']; exportId: string }> {
-  let current = ctx.loaded
+  const prepared = await preparedFootage(ctx, input)
   progress.stage = 'lock'
-  current = await lockCore({
-    runtime: ctx.runtime,
-    store: ctx.store,
-    scope: ctx.scope,
-    loaded: current,
-    draftId: input.draftId,
-    mode: 'auto',
-  })
+  let current = await lockCore({ ...ctx, draftId: input.draftId, mode: 'auto' })
   const index = ctx.runtime.draftIndex(current.state, input.draftId)
   const lockedDraft = current.state.drafts[index]!
   const scenes = creationScenes(lockedDraft, input)
-  progress.stage = 'layouts'
-  current = await layoutsCore(ctx.runtime, ctx.store, ctx.scope, current, {
-    draftId: input.draftId,
-    // 预览、成片和缓存摘要共同使用同一组分镜。
-    scenes: await freezeCreationSound(
-      ctx,
-      lockedDraft,
-      scenes.map((scene) => ({
-        ...scene,
-        creationLayout: input.plan.layoutName,
-        creationStyle: input.plan.styleId,
-      })),
-      input.request.original,
-    ),
-  })
-  progress.stage = 'approve'
-  const layoutDraft = current.state.drafts[index]!
-  current = await approveCore(ctx.runtime, ctx.store, ctx.scope, current, {
-    draftId: input.draftId,
-    revision: layoutDraft.revision,
-    option: input.plan.layout,
-  })
-  progress.stage = 'finalize'
-  let exportId = ''
-  current = await finalizeCore(ctx.runtime, ctx.store, ctx.scope, current, {
-    draftId: input.draftId,
-    creation: (final) => {
-      exportId = final.exportId
-      return buildCreationExport({
-        runId: input.runId,
-        plan: input.plan,
-        request: input.request,
-        draft: final.draft,
-        rendered: final.rendered,
-      })
-    },
-  })
-  return { loaded: current, exportId }
+  const reservation = await reserveFootage(ctx, lockedDraft, input.plan, scenes, prepared)
+  try {
+    progress.stage = 'layouts'
+    current = await layoutsCore(ctx.runtime, ctx.store, ctx.scope, current, {
+      draftId: input.draftId,
+      // 预览、成片和缓存摘要共同使用同一组分镜。
+      scenes: await freezeCreationSound(
+        ctx,
+        lockedDraft,
+        scenes.map((scene) => ({
+          ...scene,
+          creationLayout: input.plan.layoutName,
+          creationStyle: input.plan.styleId,
+        })),
+        input.request.original,
+      ),
+    })
+    progress.stage = 'approve'
+    const layoutDraft = current.state.drafts[index]!
+    current = await approveCore(ctx.runtime, ctx.store, ctx.scope, current, {
+      draftId: input.draftId,
+      revision: layoutDraft.revision,
+      option: input.plan.layout,
+    })
+    progress.stage = 'finalize'
+    let exportId = ''
+    current = await finalizeCore(ctx.runtime, ctx.store, ctx.scope, current, {
+      draftId: input.draftId,
+      ...(reservation ? { commitFootage: () => reservation.commit() } : {}),
+      creation: (final) => {
+        exportId = final.exportId
+        return buildCreationExport({
+          runId: input.runId,
+          plan: input.plan,
+          request: input.request,
+          draft: final.draft,
+          rendered: final.rendered,
+        })
+      },
+    })
+    return { loaded: current, exportId }
+  } catch (error) {
+    await reservation?.cancel().catch(() => undefined)
+    throw error
+  }
 }
 
 async function runProduction(
@@ -247,6 +248,11 @@ function creationExportOf(
   return { exported, creation: exported.creation }
 }
 
+function footageUsage(scenes: StudioScene[]) {
+  if (!scenes[0]?.footageProjectId) return {}
+  return { footage: scenes.flatMap((s) => (s.footage ? [{ ...s.footage, from: s.from, to: s.to }] : [])) }
+}
+
 async function createCompletedRun(
   input: CompletedRunInput,
   finalDraft: StudioDraft,
@@ -273,6 +279,7 @@ async function createCompletedRun(
     confirmation: null,
     render: {
       stage: 'completed',
+      ...footageUsage(finalDraft.scenes),
       exportId: executed.exportId,
       styleId: plan.styleId,
       layout: plan.layout,

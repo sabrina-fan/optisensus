@@ -70,6 +70,7 @@ function StudioProjectPanels({ base, canWrite, scope, state }: StudioPanelsProps
         run={run}
       />
       <StudioCreationPanel
+        projectId={scope.projectId}
         key={shelf.book.id}
         workspaceId={scope.workspaceId}
         base={base}

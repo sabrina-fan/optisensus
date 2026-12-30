@@ -119,6 +119,7 @@ export function planFromRecord(record: Record<string, unknown>): CreationPlan {
     seed: requiredPlanString(record, 'seed'),
     request: isPlanRecord(record.request) ? { ...record.request } : {},
   }
+  if (typeof record.footageDigest === 'string') plan.footageDigest = record.footageDigest
   applyOptionalPlanFields(plan, record)
   return plan
 }
@@ -134,6 +135,7 @@ export function planRecordOf(plan: CreationPlan): Record<string, unknown> {
     seed: plan.seed,
     request: { ...plan.request },
   }
+  if (plan.footageDigest) record.footageDigest = plan.footageDigest
   if (plan.brief !== undefined) record.brief = plan.brief
   if (plan.styleIds !== undefined) record.styleIds = [...plan.styleIds]
   if (plan.batchId !== undefined) record.batchId = plan.batchId

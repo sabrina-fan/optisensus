@@ -1,3 +1,4 @@
+import { studioFootage } from './book-creation-footage.js'
 import { authorizedEffects, recheckCreationSound } from './book-creation-foley.ts'
 import type { StudioPages } from './book-studio-pages.js'
 import type { LoadedStudio, BookStudioRuntime, ServiceScope } from './book-studio-runtime.js'
@@ -100,6 +101,7 @@ type FilmCacheInput = {
 }
 export async function cachedFilm(input: FilmCacheInput): Promise<CreationFilmlike> {
   const draft = input.draft
+  await studioFootage(input, draft.scenes)
   const plan = creationSoundPlan(draft)
   // 授权后的本次绑定随成片保存，不能从缓存头或媒体标签恢复原配音。
   const binding = plan ? { initialSound: voiceSource(draft.audio!) } : {}
@@ -113,7 +115,9 @@ export async function cachedFilm(input: FilmCacheInput): Promise<CreationFilmlik
       return { ...decoded, ...binding }
     }
   }
+  const footage = await studioFootage(input, draft.scenes, true)
   const request = {
+    ...(footage.size ? { footage } : {}),
     ...filmRenderRequest(draft, input.palette, input.audioBytes),
     ...(input.pages ? { pages: input.pages } : {}),
   }
@@ -121,6 +125,7 @@ export async function cachedFilm(input: FilmCacheInput): Promise<CreationFilmlik
     plan ? await creationFilmAudio(request, plan, effects, !!draft.scenes[0]?.creationSound) : request,
   )
   await recheckCreationSound(input, draft)
+  await studioFootage(input, draft.scenes)
   await casPut(key, encodeFilm(rendered)).catch(() => false)
   return { ...rendered, ...binding }
 }

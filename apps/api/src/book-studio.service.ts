@@ -1,3 +1,4 @@
+import { LibraryDatabaseService } from './library-database.service.js'
 import { BundleService } from './bundle.service.js'
 import { BookAssetGateway } from './book-asset-gateway.js'
 import { ModelSelectionService } from './model-selection.service.js'
@@ -55,6 +56,7 @@ export class BookStudioService {
   @Inject(AssetDatabaseService) private readonly assets!: AssetDatabaseService
   @Inject(TemplateDatabaseService) private readonly templates!: TemplateDatabaseService
   @Inject(BundleService) private readonly bundles!: BundleService
+  @Inject(LibraryDatabaseService) private readonly library!: LibraryDatabaseService
   @Inject(GalleryDatabaseService) private readonly gallery!: GalleryDatabaseService
   @Inject(BookStudioViewService) private readonly studioView!: BookStudioViewService
   @Inject(ModelSelectionService) private readonly selections!: ModelSelectionService
@@ -70,6 +72,7 @@ export class BookStudioService {
       referenceMedia: this.media,
       gateway: this.gateway,
       assets: this.assets,
+      library: this.library,
       gallery: this.gallery,
       bundles: this.bundles,
       templates: this.templates,

@@ -16,6 +16,7 @@ const ITEM_KEYS = [
   'styleIds',
   'sourceExportId',
   'profileKey',
+  'footageProjectId',
   'soundProfile',
   'soundOnline',
 ] as const

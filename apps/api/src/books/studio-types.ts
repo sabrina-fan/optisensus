@@ -64,6 +64,16 @@ export type CreationSound = {
   externalSounds: BookEffect[]
 }
 export type StudioScene = {
+  footageProjectId?: string
+  footage?: {
+    approvalId: string
+    itemId: string
+    versionId: string
+    sha256: string
+    startSeconds: number
+    byteSize: number
+    category: string
+  }
   creationSound?: CreationSound
   id: string
   from: number
