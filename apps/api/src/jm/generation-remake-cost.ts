@@ -98,10 +98,13 @@ export async function resolveRemakeCost(
   const row = budget.rows.find((entry) => entry.index === input.segmentIndex) ?? null
   const cost = costOf(task, row, budget)
   checkCost(row, cost, budget, task, input)
-  if (task.feeCurrency === 'CNY')
+  if (task.feeCurrency === 'CNY') {
+    // 旧微元差额为必填数字。未知估价时，人民币差额与剩余额度一起保留待核。
+    const amounts =
+      cost.additionalEstimatedAmount === null ? { ...cost, shortfall: null, accountShortfall: null } : cost
     Object.assign(
       cost,
-      snakeMoney(cost, [
+      snakeMoney(amounts, [
         'additionalEstimatedAmount',
         'ratePerSecond',
         'taskBudget',
@@ -114,6 +117,7 @@ export async function resolveRemakeCost(
         'accountShortfall',
       ]),
     )
+  }
   return { cost, quoteSignature: row?.video_signature ?? row?.quote_signature ?? null }
 }
 

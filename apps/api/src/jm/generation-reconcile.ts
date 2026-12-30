@@ -165,9 +165,13 @@ function ownsSubmission(record: JmGenerationRecord, deadline: number, now: Date)
   return record.status === 'submitting' && record.submitLeaseUntil === deadline && deadline > now.getTime()
 }
 
-// 派发前会持久化预留金额（含零额）。此后即梦查无原单也无法证明未受理。
-function canFinishStopped(record: JmGenerationRecord) {
-  return record.provider !== 'jimeng' || record.reservedAmount === null
+function missingSubmission({ task, state, record }: ReconcileOutcome) {
+  // 人民币原单可能从未冻结。查无不能证明未受理，也不能据此重投。
+  if (task.feeCurrency === 'CNY') return 'review'
+  // 旧版即梦任务在派发前必写预留金额（含零额）。
+  const stopped = state.stoppedAt !== null || record.stopRequested
+  if (stopped && (record.provider !== 'jimeng' || record.reservedAmount === null)) return 'stop'
+  return record.provider === 'jimeng' ? 'review' : 'resume'
 }
 
 async function reconcileSubmitting(input: ReconcileInput): Promise<ReconcileOutcome> {
@@ -179,10 +183,10 @@ async function reconcileSubmitting(input: ReconcileInput): Promise<ReconcileOutc
   if (outcome === 'not_found') {
     const fresh = await loadOutcome(deps, context, task.id, attemptId)
     if (!ownsSubmission(fresh.record, claimed, deps.now())) return fresh
-    const stopped = fresh.state.stoppedAt !== null || fresh.record.stopRequested
-    if (stopped && canFinishStopped(fresh.record)) {
+    const action = missingSubmission(fresh)
+    if (action === 'stop') {
       await stopUnacceptedSubmission({ deps, task, record, context: original })
-    } else if (fresh.record.provider === 'jimeng') {
+    } else if (action === 'review') {
       await markUncertainAndReview({
         deps,
         task: fresh.task,
