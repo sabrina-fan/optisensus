@@ -90,37 +90,44 @@ test('IC-003 文本修改和排除上游的完整单轮请求到达模型边界'
   }
 })
 
+async function mediaNodeRequest(fx: flow.GenerationFixture, kind: 'image' | 'video') {
+  const sim = fx.harness.simulator
+  const image = kind === 'image'
+  const profileKey = kind + '-default'
+  const configVersion = sim.publish(fx.ns, profileKey, {
+    ...(!image && {
+      capabilities: ['generation.video', 'generation.role.first_frame', 'generation.role.last_frame'],
+    }),
+    parameters: {
+      prompt: { type: 'string', required: true },
+      ...(image
+        ? {}
+        : {
+            duration: { type: 'integer' },
+            generateAudio: { type: 'boolean' },
+            aspectRatio: { type: 'enum', enum: ['16:9'] },
+          }),
+    },
+  })
+  const target = node(kind, 'config', {
+    generationMode: kind,
+    aspectRatio: '16:9',
+    composerContent: '  @[node:y] → @[node:x]，@[node:b]与@[node:b]  ',
+    ...(image ? {} : { firstFrameNodeId: 'x', lastFrameNodeId: 'y', seconds: '6', generateAudio: false }),
+  })
+  const modelId = image ? 'vendor-l-image-v1' : 'vendor-l-video-v1'
+  const draft = request(target, [x, y, b], profileKey, modelId, configVersion)
+  const body = image ? draft : await confirmFlowVideo(fx, draft, { profileKey, modelId, configVersion })
+  return { body, profileKey, modelId, configVersion }
+}
+
 test('IC-003 两图逆序引用、重复文本块及视频首尾帧逐字到达出口并单次归档', async (t) => {
   const fx = await flow.startGenerationFixture()
   t.after(() => fx.close())
   const sim = fx.harness.simulator
-  for (const kind of ['image', 'video']) {
+  for (const kind of ['image', 'video'] as const) {
     const image = kind === 'image'
-    const profileKey = kind + '-default'
-    const configVersion = sim.publish(fx.ns, profileKey, {
-      ...(!image && {
-        capabilities: ['generation.video', 'generation.role.first_frame', 'generation.role.last_frame'],
-      }),
-      parameters: {
-        prompt: { type: 'string', required: true },
-        ...(image
-          ? {}
-          : {
-              duration: { type: 'integer' },
-              generateAudio: { type: 'boolean' },
-              aspectRatio: { type: 'enum', enum: ['16:9'] },
-            }),
-      },
-    })
-    const target = node(kind, 'config', {
-      generationMode: kind,
-      aspectRatio: '16:9',
-      composerContent: '  @[node:y] → @[node:x]，@[node:b]与@[node:b]  ',
-      ...(image ? {} : { firstFrameNodeId: 'x', lastFrameNodeId: 'y', seconds: '6', generateAudio: false }),
-    })
-    const modelId = image ? 'vendor-l-image-v1' : 'vendor-l-video-v1'
-    const draft = request(target, [x, y, b], profileKey, modelId, configVersion)
-    const body = image ? draft : await confirmFlowVideo(fx, draft, { profileKey, modelId, configVersion })
+    const { body, profileKey, modelId, configVersion } = await mediaNodeRequest(fx, kind)
     const send = () => flow.postGeneration(fx, fx.projectA.id, body)
     const start = modelRequests(sim).length
     const result = flow.generationResponseOf(await send(), 202)
