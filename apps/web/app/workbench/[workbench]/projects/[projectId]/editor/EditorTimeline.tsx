@@ -68,10 +68,10 @@ function ShotList({ detail, preview }: Pick<TimelineProps, 'detail' | 'preview'>
   )
   return (
     <nav className={styles.shots} aria-label="镜头列表">
-      {shots.map(({ asset, fromFrame, toFrame, caption }, index) => {
+      {shots.map(({ asset, fromFrame, toFrame, caption, nodeId, instance }, index) => {
         return (
           <button
-            key={fromFrame}
+            key={index}
             type="button"
             aria-label={'定位镜头 ' + (index + 1) + ' · ' + asset.name}
             aria-current={
@@ -83,7 +83,11 @@ function ShotList({ detail, preview }: Pick<TimelineProps, 'detail' | 'preview'>
             <span>
               {String(index + 1).padStart(2, '0')}　{(fromFrame / fps).toFixed(3)} s
             </span>
-            <strong>{caption || asset.name}</strong>
+            <strong>
+              {nodeId && shots.filter((shot) => shot.fromFrame === fromFrame).length > 1
+                ? nodeId + '/' + instance
+                : caption || asset.name}
+            </strong>
           </button>
         )
       })}
@@ -102,7 +106,7 @@ export function TimelineAssets({ tools, detail, preview, base }: TimelineProps &
           <button
             key={asset.versionId}
             type="button"
-            title="拖到画面轨或点按插入，保存后更新预览"
+            title="拖到画面轨或点按插入目标图层"
             draggable
             aria-label={'插入 ' + asset.name}
             onDragStart={(event) => {
@@ -125,6 +129,18 @@ export function TimelineAssets({ tools, detail, preview, base }: TimelineProps &
       </div>
     </ResizablePanel>
   )
+}
+
+function pictureRows({ detail, tools }: Pick<TimelineProps, 'detail' | 'tools'>) {
+  const entries = tools?.draft.replacements ?? detail.snapshot.replacements
+  const rows = (detail.layers ?? []).map((layer) => ({
+    layer,
+    clips: entries.filter(
+      (entry) =>
+        (entry.nodeId ?? 'video-main') === layer.nodeId && (entry.instance ?? 'main') === layer.instance,
+    ),
+  }))
+  return rows.filter((row) => row.clips.length > 0 || row.layer.zIndex === 0)
 }
 
 function TimelineTracks({ detail, preview, tools }: TimelineProps) {
@@ -153,7 +169,11 @@ function TimelineTracks({ detail, preview, tools }: TimelineProps) {
         onDragLeave={() => setHover(null)}
         onDrop={drop}
       >
-        <Clips ranges={replacements} count={frameCount} />
+        {pictureRows({ detail, tools }).map(({ layer, clips }) => (
+          <div key={layer.zIndex} className={styles.pictureRow} title={layer.label}>
+            <Clips ranges={clips} count={frameCount} />
+          </div>
+        ))}
       </div>
       <div className={styles.track}>
         <Clips ranges={subtitles} count={frameCount} />
@@ -248,12 +268,7 @@ export function EditorTimeline({ detail, preview, tools }: TimelineProps) {
         <TimelineZoom zoom={zoom} setZoom={setZoom} />
       </div>
       <div className={styles.tracks}>
-        <div className={styles.labels}>
-          <span>画面</span>
-          <span>字幕</span>
-          <span>原音轨</span>
-          <span>音效</span>
-        </div>
+        <TrackLabels detail={detail} tools={tools} />
         <div ref={scroll} className={styles.scroll}>
           <div className={styles.lanes} style={laneWidth}>
             <input
@@ -284,6 +299,23 @@ function TimelineZoom({ zoom, setZoom }: { zoom: number; setZoom: (zoom: number)
       <button type="button" aria-label="放大时间轴" disabled={zoom === 8} onClick={() => setZoom(zoom * 2)}>
         ＋
       </button>
+    </div>
+  )
+}
+
+function TrackLabels({ detail, tools }: Pick<TimelineProps, 'detail' | 'tools'>) {
+  return (
+    <div className={styles.labels}>
+      <div>
+        {pictureRows({ detail, tools }).map(({ layer }) => (
+          <div key={layer.zIndex} className={styles.pictureRow}>
+            {layer.zIndex === 0 ? '画面' : layer.label}
+          </div>
+        ))}
+      </div>
+      <span>字幕</span>
+      <span>原音轨</span>
+      <span>音效</span>
     </div>
   )
 }

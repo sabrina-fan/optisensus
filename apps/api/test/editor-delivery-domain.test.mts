@@ -1,3 +1,4 @@
+import { verifyLayerVideo, verifyLayerPackage } from './support/editor-layer-video.mts'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -381,4 +382,15 @@ test('30fps 定时插图编码后逐帧符合半开区间，含 1 秒和 1.25 �
       Array.from({ length: 60 }, (_, i) => fromFrame + i),
     )
   }
+})
+
+test('CY-LAYER-REPLACE 解码验证同帧三层、焦点、非零入点循环和停留、还原、原声', (t) => {
+  verifyLayerVideo(t, snapshotOf(videoAsset(Buffer.from('video')), imageAsset(Buffer.from('image'))))
+})
+
+test('CY-LAYER-REPLACE 工程包保留图层目录、同帧身份和焦点', () => {
+  const sourceBytes = Buffer.from('video')
+  const imageBytes = Buffer.from('image')
+  const base = snapshotOf(videoAsset(sourceBytes), imageAsset(imageBytes))
+  verifyLayerPackage(base, sourceBytes, imageBytes)
 })

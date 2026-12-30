@@ -1,10 +1,18 @@
+import type { EditorSnapshot } from '../../src/editor/types.ts'
+import { readProjectZip } from '../../src/editor-delivery/zip.ts'
 import { execFileSync } from 'node:child_process'
 import { resolveTools } from '../../src/render/engine-support.ts'
 import assert from 'node:assert/strict'
 import type { FlowContext } from './identity-http-fixtures.mts'
 import type { ApiHttpTestEnvironment } from './api-http-test-env.mts'
 import { uploadNewAsset } from './assets-http-flow.mts'
-import { initEditor, requestEditor, saveEditorRevision, type EditorGroup } from './editor-http-flow.mts'
+import {
+  editorStateOf,
+  initEditor,
+  requestEditor,
+  saveEditorRevision,
+  type EditorGroup,
+} from './editor-http-flow.mts'
 import {
   createDeliveryGroup,
   deliveryMedia,
@@ -209,4 +217,94 @@ function checkTone(movie: Buffer) {
   let peaks = 0
   for (let i = 1; i < samples.length; i++) if (samples[i - 1]! < 0 && samples[i]! >= 0) peaks++
   assert.ok(peaks > 850 && peaks < 920, '两秒原音应保留约 880 个周期')
+}
+
+async function colorLayer(
+  ctx: FlowContext,
+  target: EditorGroup,
+  color: string,
+  nodeId: string,
+  instance: string,
+) {
+  const bytes = ffmpeg([
+    '-f',
+    'lavfi',
+    '-i',
+    'color=' + color + ':s=64x64',
+    '-frames:v',
+    '1',
+    '-c:v',
+    'png',
+    '-f',
+    'image2pipe',
+  ])
+  const { asset, version } = await uploadNewAsset(ctx, target.group, target.project, {
+    fileName: color + '.png',
+    contentType: 'image/png',
+    bytes,
+    name: color,
+    category: 'image',
+    purpose: 'source',
+  })
+  return {
+    nodeId,
+    instance,
+    fromFrame: 12,
+    toFrame: 36,
+    assetId: asset.id,
+    versionId: version.versionId,
+    x: 50,
+    y: 50,
+  }
+}
+
+export async function verifyLayerDelivery(ctx: FlowContext) {
+  const target = await seed(ctx, { width: 320, height: 568 })
+  const main = await colorLayer(ctx, target, 'blue', 'video-main', 'main')
+  const art = await colorLayer(ctx, target, 'red', 'scene-art', 'main')
+  const copy = await colorLayer(ctx, target, 'lime', 'video-main', 'copy-1')
+  for (const [index, replacements] of [
+    [main, art, copy],
+    [main, copy],
+  ].entries()) {
+    const saved = await saveEditorRevision(ctx, target, {
+      expectedRevision: index,
+      replacements,
+      subtitles: [],
+    })
+    const active = editorStateOf(saved, 201).active
+    assert.ok(active)
+    const created = exportOf(
+      await requestEditor(ctx, target.group, target.project.id, '/exports', {
+        method: 'POST',
+        body: { revision: index + 1 },
+      }),
+      201,
+    )
+    assert.deepEqual(created.summary, active.summary)
+    assert.deepEqual(created.snapshot, active.snapshot)
+    const movie = await checkVideo(ctx, target, created, 320, 568)
+    const pixels = ffmpeg(
+      ['-i', 'pipe:0', '-vf', 'scale=40:80', '-pix_fmt', 'rgb24', '-f', 'rawvideo'],
+      movie,
+    )
+    const sample = (x: number, y: number, channel: number) => pixels[((20 * 80 + y) * 40 + x) * 3 + channel]!
+    assert.ok(sample(10, 20, index === 0 ? 0 : 2) > 180, '左上插画还原后应露出蓝色主层')
+    assert.ok(sample(30, 20, 1) > 180, '右上绿色副本')
+    assert.ok(sample(20, 60, 2) > 180, '下方蓝色主层')
+    const item = itemOf(created, 'project')
+    const zip = await downloadExportItem(ctx, target.group, {
+      projectId: target.project.id,
+      exportId: created.id,
+      itemId: item.id,
+    })
+    const manifest = JSON.parse(readProjectZip(zip.bytes).get('project/project.json')!.toString()) as {
+      snapshot: EditorSnapshot
+    }
+    assert.deepEqual(
+      manifest.snapshot.replacements.map((entry) => entry.instance),
+      replacements.map((entry) => entry.instance),
+    )
+    assert.equal(manifest.snapshot.layers?.length, 3)
+  }
 }

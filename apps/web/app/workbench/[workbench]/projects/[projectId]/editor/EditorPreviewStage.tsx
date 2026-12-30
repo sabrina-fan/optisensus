@@ -1,13 +1,13 @@
 'use client'
 
-import { activeReplacementAt, activeSubtitleAt } from '../../../../../../lib/editor-model.ts'
+import { useLayerVideo, layerAttributes, type LayerItem } from './use-layer-video.ts'
+import { activeReplacementsAt, activeSubtitleAt } from '../../../../../../lib/editor-model.ts'
 import type { EditorRevisionDetail } from '../../../../../../lib/editor-types.ts'
 import type { useEditorGrants } from './use-editor-grants.ts'
 import type { useEditorPreview } from './use-editor-preview.ts'
 import room from './room.module.css'
 import styles from './editor-preview.module.css'
 
-type PreviewState = ReturnType<typeof useEditorPreview>
 type GrantState = ReturnType<typeof useEditorGrants>
 
 function stageStyle(width: number, height: number): { aspectRatio: string; maxWidth: string } {
@@ -18,22 +18,22 @@ function stageStyle(width: number, height: number): { aspectRatio: string; maxWi
 }
 
 function ReplacementOverlay({
-  detail,
+  item,
   frame,
   urlOf,
 }: {
-  detail: EditorRevisionDetail
+  item: LayerItem
   frame: number
   urlOf: GrantState['urlOf']
 }) {
-  const replacement = activeReplacementAt(detail.snapshot, frame)
-  if (!replacement) return null
+  const { replacement } = item
+  const video = useLayerVideo(replacement, frame, item.fps)
   const url = urlOf(replacement.asset.assetId, replacement.asset.versionId)
   return (
     <div
       className={styles.overlay}
+      {...layerAttributes(item.layer, replacement)}
       data-testid="editor-preview-overlay"
-      data-asset-id={replacement.asset.assetId}
       data-from-frame={replacement.fromFrame}
       data-to-frame={replacement.toFrame}
     >
@@ -49,9 +49,11 @@ function ReplacementOverlay({
           <video
             className={styles.overlayMedia}
             src={url}
+            data-source-in={replacement.sourceIn ?? ''}
+            data-source-frames={replacement.sourceFrames ?? ''}
+            data-end-mode={replacement.endMode ?? ''}
             muted
-            autoPlay
-            loop
+            {...video}
             playsInline
             data-testid="editor-preview-replacement-video"
           />
@@ -61,9 +63,7 @@ function ReplacementOverlay({
           正在加载替换素材…
         </span>
       )}
-      <span className={styles.overlayBadge}>
-        替换 {replacement.fromFrame}-{replacement.toFrame} 帧 · {replacement.asset.name}
-      </span>
+      {item.badge && <ReplacementBadge replacement={replacement} />}
     </div>
   )
 }
@@ -89,7 +89,7 @@ export function EditorPreviewStage({
   grants,
 }: {
   detail: EditorRevisionDetail
-  preview: PreviewState
+  preview: ReturnType<typeof useEditorPreview>
   grants: GrantState
 }) {
   const { width, height } = detail.preview
@@ -118,7 +118,14 @@ export function EditorPreviewStage({
               onLoadedMetadata={preview.onLoadedMetadata}
               onTimeUpdate={(event) => preview.onTimeUpdate(event.currentTarget.currentTime)}
             />
-            <ReplacementOverlay detail={detail} frame={preview.currentFrame} urlOf={grants.urlOf} />
+            {orderedLayers(detail, preview.currentFrame).map((item) => (
+              <ReplacementOverlay
+                key={item.key}
+                item={item}
+                frame={preview.currentFrame}
+                urlOf={grants.urlOf}
+              />
+            ))}
             <SubtitleOverlay detail={detail} frame={preview.currentFrame} />
           </>
         ) : (
@@ -128,5 +135,35 @@ export function EditorPreviewStage({
         )}
       </div>
     </div>
+  )
+}
+
+function orderedLayers(detail: EditorRevisionDetail, frame: number) {
+  const layerByKey = new Map(
+    (detail.layers ?? []).map((layer) => [`${layer.nodeId}/${layer.instance}`, layer] as const),
+  )
+  const replacements = activeReplacementsAt(detail.snapshot, frame).sort(
+    (left, right) =>
+      (layerByKey.get(`${left.nodeId}/${left.instance}`)?.zIndex ?? 0) -
+      (layerByKey.get(`${right.nodeId}/${right.instance}`)?.zIndex ?? 0),
+  )
+  return replacements.map((replacement) => {
+    const layer = layerByKey.get(`${replacement.nodeId}/${replacement.instance}`)
+    if (!layer) throw new Error('未知图层，无法预览')
+    return {
+      layer,
+      replacement,
+      fps: detail.snapshot.source.fps,
+      badge: replacements.length === 1 && layer.zIndex === 0,
+      key: `${layer.zIndex}:${replacement.asset.versionId}:${replacement.fromFrame}`,
+    }
+  })
+}
+
+function ReplacementBadge({ replacement }: Pick<LayerItem, 'replacement'>) {
+  return (
+    <span className={styles.overlayBadge}>
+      替换 {replacement.fromFrame}-{replacement.toFrame} 帧 · {replacement.asset.name}
+    </span>
   )
 }

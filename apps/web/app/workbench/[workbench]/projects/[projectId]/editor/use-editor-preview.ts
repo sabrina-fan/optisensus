@@ -107,6 +107,7 @@ export function useEditorPreview(assetsBase: string, detail: EditorRevisionDetai
     (seconds: number) => setCurrentFrame(frameAtTime(seconds, fps, frameCount)),
     [fps, frameCount],
   )
+  useVideoClock(videoRef, metadataReady, onTimeUpdate)
   const seek = useCallback(
     (next: number) => {
       const video = videoRef.current
@@ -134,4 +135,22 @@ export function useEditorPreview(assetsBase: string, detail: EditorRevisionDetai
     onTimeUpdate,
     onLoadedMetadata,
   }
+}
+
+function useVideoClock(
+  videoRef: React.RefObject<HTMLVideoElement | null>,
+  metadataReady: boolean,
+  onTimeUpdate: (seconds: number) => void,
+) {
+  useEffect(() => {
+    const video = videoRef.current
+    if (!metadataReady || !video?.requestVideoFrameCallback) return
+    const tick: VideoFrameRequestCallback = () => {
+      // 代理帧的时间戳可能早于定位点，播放头始终按工程时钟换帧。
+      onTimeUpdate(video.currentTime)
+      handle = video.requestVideoFrameCallback(tick)
+    }
+    let handle = video.requestVideoFrameCallback(tick)
+    return () => video.cancelVideoFrameCallback(handle)
+  }, [metadataReady, onTimeUpdate, videoRef])
 }

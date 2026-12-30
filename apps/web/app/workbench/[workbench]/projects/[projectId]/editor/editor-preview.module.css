@@ -28,18 +28,15 @@
 
 .overlay {
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   pointer-events: none;
-  background: rgba(10, 20, 40, 0.35);
 }
 
 .overlayMedia {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: var(--focus, center);
 }
 
 .overlayPending {
@@ -161,4 +158,9 @@
   .previewColumns {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.overlay[data-contain='true'] .overlayMedia {
+  object-fit: contain;
+  background: #000;
 }

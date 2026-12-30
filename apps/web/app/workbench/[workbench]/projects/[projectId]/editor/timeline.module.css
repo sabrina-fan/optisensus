@@ -48,7 +48,7 @@
 .labels {
   display: grid;
   gap: 4px;
-  grid-template-rows: repeat(3, 21px) 28px;
+  grid-template-rows: auto repeat(2, 21px) 28px;
   padding-top: 34px;
   font-size: 0.78rem;
   align-items: center;
@@ -330,4 +330,19 @@
 }
 .effects button:focus-visible {
   z-index: 2;
+}
+
+.track[data-track='picture'] {
+  height: auto;
+}
+.pictureRow {
+  position: relative;
+  height: 21px;
+  line-height: 21px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pictureRow + .pictureRow {
+  border-top: 1px solid var(--os-color-border);
 }

@@ -29,7 +29,10 @@ function selectionError(cause: unknown, action: string) {
 }
 
 function isStaleError(error: unknown): error is EditorApiError {
-  return error instanceof EditorApiError && error.code === 'EDITOR_REVISION_STALE'
+  return (
+    error instanceof EditorApiError &&
+    (error.code === 'EDITOR_REVISION_STALE' || error.code === 'EDITOR_PROJECT_STALE')
+  )
 }
 
 function useEditorDocuments(base: string) {
@@ -185,13 +188,16 @@ function useEditorReload(input: {
   )
 }
 
-function useEditorInitialize(
-  base: string,
-  docs: EditorDocuments,
-  activity: EditorActivity,
-  invalidateView: () => void,
-  singleFlight: SingleFlight,
-) {
+type WriteContext = {
+  base: string
+  docs: EditorDocuments
+  activity: EditorActivity
+  invalidateView: () => void
+  singleFlight: SingleFlight
+  projectVersion: number
+}
+function useEditorInitialize(context: WriteContext) {
+  const { base, docs, activity, invalidateView, singleFlight, projectVersion } = context
   const { setEditor, setViewDetail, setEpoch } = docs
   const { setBusy, setError, setNotice, setConflict } = activity
   return useCallback(
@@ -203,7 +209,7 @@ function useEditorInitialize(
         setConflict(null)
         setNotice(null)
         try {
-          const state = await initializeEditor(base, form, source)
+          const state = await initializeEditor(base, form, source, projectVersion)
           setEditor(state)
           setViewDetail(state.active)
           setNotice('时间线已初始化，已保存初版修订 0。')
@@ -220,6 +226,7 @@ function useEditorInitialize(
       base,
       invalidateView,
       singleFlight,
+      projectVersion,
       setEditor,
       setViewDetail,
       setEpoch,
@@ -231,13 +238,8 @@ function useEditorInitialize(
   )
 }
 
-function useEditorSave(
-  base: string,
-  docs: EditorDocuments,
-  activity: EditorActivity,
-  invalidateView: () => void,
-  singleFlight: SingleFlight,
-) {
+function useEditorSave(context: WriteContext) {
+  const { base, docs, activity, invalidateView, singleFlight, projectVersion } = context
   const { setEditor, setViewDetail, setEpoch } = docs
   const { setBusy, setError, setNotice, setConflict } = activity
   return useCallback(
@@ -249,7 +251,7 @@ function useEditorSave(
         setConflict(null)
         setNotice(null)
         try {
-          const state = await saveEditorDraft(base, payload)
+          const state = await saveEditorDraft(base, payload, projectVersion)
           setEditor(state)
           setViewDetail(state.active)
           setNotice(`已另存为修订 ${state.currentRevision ?? ''}，旧修订仍保留。`)
@@ -268,6 +270,7 @@ function useEditorSave(
       base,
       invalidateView,
       singleFlight,
+      projectVersion,
       setEditor,
       setViewDetail,
       setEpoch,
@@ -294,19 +297,14 @@ function hasChanges(detail: EditorRevisionDetail, state: ReturnType<typeof useRe
   )
 }
 
-function useWorkingDraft(
-  base: string,
-  docs: EditorDocuments,
-  activity: EditorActivity,
-  invalidateView: () => void,
-  singleFlight: SingleFlight,
-) {
+function useWorkingDraft(context: WriteContext) {
+  const { base, docs, activity } = context
   const latest = docs.editor?.active ?? null
   const [copy, setCopy] = useState<EditorRevisionDetail | null>(null)
   const [held, hold] = useState<{ detail: EditorRevisionDetail; epoch: number } | null>(null)
   const original = useRevisionDraft(base, held?.detail ?? latest, held?.epoch ?? docs.epoch)
   const branch = useRevisionDraft(base, copy, 0)
-  const save = useEditorSave(base, docs, activity, invalidateView, singleFlight)
+  const save = useEditorSave(context)
   const discardCopy = () => {
     setCopy(null)
     docs.setViewDetail(latest)
@@ -339,19 +337,28 @@ function useWorkingDraft(
   }
 }
 
-export function useEditorWorkspace(base: string, assetsBase: string) {
+export function useEditorWorkspace(base: string, assetsBase: string, projectVersion: number) {
   const docs = useEditorDocuments(base)
   const assets = useEditorAssets(assetsBase)
   const activity = useEditorActivity()
   const singleFlight = useSingleFlight()
   const { selectRevision, viewLatest, invalidate: invalidateView } = useRevisionView(base, docs, activity)
   const reload = useEditorReload({ base, docs, assets, activity, invalidateView, singleFlight })
-  const initialize = useEditorInitialize(base, docs, activity, invalidateView, singleFlight)
-  const working = useWorkingDraft(base, docs, activity, invalidateView, singleFlight)
+  const context = {
+    base,
+    docs,
+    activity,
+    invalidateView,
+    singleFlight,
+    projectVersion: docs.editor?.projectVersion ?? projectVersion,
+  }
+  const initialize = useEditorInitialize(context)
+  const working = useWorkingDraft(context)
   return {
     editor: docs.editor,
     viewDetail: docs.viewDetail,
     assets: assets.assets,
+    layers: docs.editor?.layers ?? [],
     loading: docs.loading,
     busy: activity.busy,
     error: activity.error,

@@ -38,9 +38,29 @@ export type EditorReplacement = {
   fromFrame: number
   toFrame: number
   asset: EditorAssetRef
+  x?: number
+  y?: number
   sourceIn?: number
   sourceFrames?: number
   endMode?: EditorEndMode
+}
+
+type EditorLayerLayout = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type EditorLayer = {
+  nodeId: string
+  instance: string
+  kind: EditorAssetKind
+  label: string
+  fromFrame: number
+  toFrame: number
+  zIndex: number
+  layout: EditorLayerLayout
 }
 
 export type EditorSubtitle = {
@@ -60,6 +80,7 @@ type EditorOriginalAudio = {
 }
 
 export type EditorSnapshot = {
+  layers?: EditorLayer[]
   formatVersion: 1
   source: {
     nodeId: typeof EDITOR_SOURCE_NODE
@@ -89,6 +110,8 @@ export type ReplacementInput = {
   toFrame: number
   assetId: string
   versionId: string
+  x?: number
+  y?: number
   sourceIn?: number
   sourceFrames?: number
   endMode?: EditorEndMode
@@ -109,10 +132,12 @@ export type SaveTimelineInput = {
 
 export type InitEditorInput = InitTimelineInput & {
   source: { assetId: string; versionId: string }
+  projectVersion?: number
 }
 
 export type SaveEditorInput = SaveTimelineInput & {
   expectedRevision: number
+  projectVersion?: number
   pauseTrim?: EditorPauseTrimRequest
 }
 
@@ -124,6 +149,8 @@ export type EditorScope = {
 }
 
 export type EditorSummaryReplacement = {
+  nodeId?: string
+  instance?: string
   fromFrame: number
   toFrame: number
   startSeconds: number
@@ -132,6 +159,11 @@ export type EditorSummaryReplacement = {
   versionId: string
   name: string
   kind: EditorAssetKind
+  x?: number
+  y?: number
+  sourceIn?: number
+  sourceFrames?: number
+  endMode?: 'hold' | 'loop'
 }
 
 type EditorSummarySubtitle = {
@@ -180,6 +212,10 @@ export type EditorPreviewSegment = {
   startSeconds: number
   endSeconds: number
   asset: EditorAssetRef
+  nodeId?: string
+  instance?: string
+  x?: number
+  y?: number
   sourceIn?: number
   sourceFrames?: number
   endMode?: EditorEndMode
@@ -206,6 +242,7 @@ export type EditorRevisionDetail = {
   summary: EditorRevisionSummary
   snapshot: EditorSnapshot
   preview: EditorPreview
+  layers: EditorLayer[]
 }
 
 export type EditorState = {
@@ -213,6 +250,7 @@ export type EditorState = {
   currentRevision: number | null
   revisions: EditorRevisionSummary[]
   active: EditorRevisionDetail | null
+  layers?: EditorLayer[]
 }
 
 export type EditorRevisionRecord = {

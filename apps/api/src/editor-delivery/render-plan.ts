@@ -1,5 +1,6 @@
 import { outputTimelineOf, type OutputTimeline } from '../editor/pause-timeline.ts'
-import type { EditorReplacement, EditorSnapshot } from '../editor/types.ts'
+import { isMainLayer, layersOf } from '../editor/layers.ts'
+import type { EditorLayer, EditorReplacement, EditorSnapshot } from '../editor/types.ts'
 import type { VideoOutput } from './types.ts'
 
 export type RenderPlanInput = {
@@ -12,11 +13,13 @@ export type RenderPlanInput = {
   outputPath: string
 }
 
+type LayerRect = { x: number; y: number; width: number; height: number }
+
 function secondsOf(frames: number, fps: number): string {
   return (frames / fps).toFixed(6)
 }
 
-function fitFilter(snapshot: EditorSnapshot): string {
+function containFilter(snapshot: EditorSnapshot): string {
   const { width, height, fps } = snapshot.source
   return (
     `scale=${width}:${height}:force_original_aspect_ratio=decrease,` +
@@ -24,35 +27,74 @@ function fitFilter(snapshot: EditorSnapshot): string {
   )
 }
 
-function inputArgsOf(kind: 'image' | 'video', path: string, fps: number, duration: string): string[] {
-  const loop =
-    kind === 'image' ? ['-loop', '1', '-framerate', String(fps), '-t', duration] : ['-stream_loop', '-1']
-  return ['-protocol_whitelist', 'file', ...loop, '-i', path]
+function layerOf(layers: EditorLayer[], replacement: EditorReplacement): EditorLayer {
+  const layer = layers.find(
+    (entry) => entry.nodeId === replacement.nodeId && entry.instance === replacement.instance,
+  )
+  if (!layer) throw new Error('替换元素不在受控图层目录中')
+  return layer
 }
 
-function replacementVideoFilter(
-  replacement: EditorReplacement,
-  snapshot: EditorSnapshot,
-  fit: string,
-): string {
-  const fps = snapshot.source.fps
-  const start = replacement.sourceIn === undefined ? 0 : replacement.sourceIn / fps
-  const windowSeconds = secondsOf(replacement.toFrame - replacement.fromFrame, fps)
-  const pad = replacement.endMode === 'hold' ? `,tpad=stop_mode=clone:stop_duration=${windowSeconds}` : ''
+function layerRectOf(layer: EditorLayer, snapshot: EditorSnapshot): LayerRect {
+  const { width, height } = snapshot.source
+  const x = Math.round((width * layer.layout.x) / 100)
+  const y = Math.round((height * layer.layout.y) / 100)
+  return {
+    x,
+    y,
+    width: Math.max(1, Math.min(width - x, Math.round((width * layer.layout.width) / 100))),
+    height: Math.max(1, Math.min(height - y, Math.round((height * layer.layout.height) / 100))),
+  }
+}
+
+function coverFilter(rect: LayerRect, fps: number, x: number, y: number): string {
+  const focusX = (x / 100).toFixed(4)
+  const focusY = (y / 100).toFixed(4)
   return (
-    `trim=start=${start.toFixed(6)}:duration=${windowSeconds},setpts=PTS-STARTPTS,` +
-    `${fit}${pad},trim=duration=${windowSeconds},setpts=PTS-STARTPTS`
+    `scale=${rect.width}:${rect.height}:force_original_aspect_ratio=increase:flags=lanczos,` +
+    `crop=${rect.width}:${rect.height}:(iw-${rect.width})*${focusX}:(ih-${rect.height})*${focusY},` +
+    `fps=${fps},setsar=1`
   )
 }
 
-function replacementFilter(replacement: EditorReplacement, index: number, snapshot: EditorSnapshot): string {
-  const fit = fitFilter(snapshot)
-  const input = `[${index + 1}:v]`
-  if (replacement.asset.kind === 'video') {
-    return `${input}${replacementVideoFilter(replacement, snapshot, fit)}[r${index}]`
+function inputArgsOf(
+  kind: 'image' | 'video',
+  path: string,
+  fps: number,
+  duration: string,
+  loop: boolean,
+): string[] {
+  const mode =
+    kind === 'image'
+      ? ['-loop', '1', '-framerate', String(fps), '-t', duration]
+      : loop
+        ? ['-stream_loop', '-1']
+        : []
+  return ['-protocol_whitelist', 'file', ...mode, '-i', path]
+}
+
+function replacementFilter(
+  replacement: EditorReplacement,
+  index: number,
+  snapshot: EditorSnapshot,
+  rect: LayerRect,
+  timeline: OutputTimeline,
+): string {
+  const { fps } = snapshot.source
+  const { sourceIn, sourceFrames, endMode, fromFrame, toFrame } = replacement
+  const contain = isMainLayer(replacement) && replacement.x === undefined && replacement.y === undefined
+  const filters = [
+    contain ? containFilter(snapshot) : coverFilter(rect, fps, replacement.x ?? 50, replacement.y ?? 50),
+  ]
+  const length = toFrame - fromFrame
+  if (sourceIn !== undefined && sourceFrames !== undefined) {
+    filters.push(`trim=start_frame=${sourceIn}:end_frame=${sourceFrames}`, 'setpts=PTS-STARTPTS')
+    const span = sourceFrames - sourceIn
+    if (endMode === 'hold') filters.push(`tpad=stop_mode=clone:stop=${length}`)
+    else if (span < length) filters.push(`loop=loop=-1:size=${span}:start=0`)
   }
-  const windowSeconds = secondsOf(replacement.toFrame - replacement.fromFrame, snapshot.source.fps)
-  return `${input}${fit},trim=duration=${windowSeconds},setpts=PTS-STARTPTS[r${index}]`
+  filters.push(`trim=end_frame=${length}`, `setpts=N+${timeline.mapFrame(fromFrame)}`)
+  return `[${index + 1}:v]${filters.join(',')}[r${index}]`
 }
 
 function overlayFilter(
@@ -60,16 +102,17 @@ function overlayFilter(
   index: number,
   previous: string,
   timeline: OutputTimeline,
+  rect: LayerRect,
 ): string {
   // 在定帧率时间线上直接比较帧号，避免小数秒舍入推迟半开区间边界。
   const start = timeline.mapFrame(replacement.fromFrame)
   const end = timeline.mapFrame(replacement.toFrame)
   const current = `[r${index}]`
-  return `[${previous}]${current}overlay=0:0:enable='gte(n,${start})*lt(n,${end})'[v${index}]`
+  return `[${previous}]${current}overlay=${rect.x}:${rect.y}:enable='gte(n,${start})*lt(n,${end})'[v${index}]`
 }
 
 function trimmedBaseFilter(snapshot: EditorSnapshot, timeline: OutputTimeline, filters: string[]): void {
-  const fit = fitFilter(snapshot)
+  const fit = containFilter(snapshot)
   const labels = timeline.keepSegments.map((segment, index) => {
     filters.push(
       `[0:v]trim=start_frame=${segment.fromFrame}:end_frame=${segment.toFrame},` +
@@ -88,14 +131,16 @@ function trimmedBaseFilter(snapshot: EditorSnapshot, timeline: OutputTimeline, f
 function videoFilterChain(snapshot: EditorSnapshot, timeline: OutputTimeline, filters: string[]): string {
   if (timeline.removedFrames === 0) {
     const duration = secondsOf(snapshot.source.frameCount, snapshot.source.fps)
-    filters.push(`[0:v]${fitFilter(snapshot)},trim=duration=${duration},setpts=PTS-STARTPTS[base]`)
+    filters.push(`[0:v]${containFilter(snapshot)},trim=duration=${duration},setpts=PTS-STARTPTS[base]`)
   } else {
     trimmedBaseFilter(snapshot, timeline, filters)
   }
+  const layers = layersOf(snapshot)
   let current = 'base'
   for (const [index, replacement] of snapshot.replacements.entries()) {
-    filters.push(replacementFilter(replacement, index, snapshot))
-    filters.push(overlayFilter(replacement, index, current, timeline))
+    const rect = layerRectOf(layerOf(layers, replacement), snapshot)
+    filters.push(replacementFilter(replacement, index, snapshot, rect, timeline))
+    filters.push(overlayFilter(replacement, index, current, timeline, rect))
     current = `v${index}`
   }
   return current
@@ -133,11 +178,12 @@ function audioFilter(
 function replacementInputs(input: RenderPlanInput): string[] {
   const args: string[] = []
   const fps = input.snapshot.source.fps
-  const duration = secondsOf(input.snapshot.source.frameCount, fps)
   for (const [index, replacement] of input.snapshot.replacements.entries()) {
     const path = input.replacementPaths[index]
     if (!path) throw new Error('替换素材路径缺失')
-    args.push(...inputArgsOf(replacement.asset.kind, path, fps, duration))
+    const windowSeconds = secondsOf(replacement.toFrame - replacement.fromFrame, fps)
+    const loop = replacement.sourceFrames === undefined
+    args.push(...inputArgsOf(replacement.asset.kind, path, fps, windowSeconds, loop))
   }
   return args
 }
@@ -167,7 +213,7 @@ export function buildRenderArgs(input: RenderPlanInput): string[] {
     'error',
     ...(input.bookMix
       ? ['-protocol_whitelist', 'file', '-i', sourcePath]
-      : inputArgsOf('video', sourcePath, fps, sourceDuration)),
+      : inputArgsOf('video', sourcePath, fps, sourceDuration, true)),
     ...replacementInputs(input),
     '-filter_complex',
     filters.join(';'),

@@ -10,6 +10,7 @@ import type {
   DraftReplacementRow,
   DraftSubtitleRow,
   EditorDraft,
+  EditorLayer,
   EditorSnapshot,
 } from '../../../../../../lib/editor-types.ts'
 import type { EditorAssetOption } from '../../../../../../lib/editor-model.ts'
@@ -24,6 +25,7 @@ function replacementAt(row: DraftReplacementRow, fromFrame: number, frameCount: 
 
 export function useEditorDraft(snapshot: EditorSnapshot | null, epoch: number) {
   const [draft, setDraft] = useState<EditorDraft>(() => initialDraft(snapshot))
+  const [selectedLayer, selectLayer] = useState<EditorLayer>()
   const sequence = useRef(1)
   useEffect(() => {
     setDraft(initialDraft(snapshot))
@@ -36,12 +38,24 @@ export function useEditorDraft(snapshot: EditorSnapshot | null, epoch: number) {
   }, [])
 
   const addReplacement = useCallback(
-    (asset: EditorAssetOption | undefined, fps: number, frameCount: number, fromFrame = 0) => {
-      const row = createReplacementRow(nextKey('draft-replacement'), asset, fps, frameCount)
+    (
+      asset: EditorAssetOption | undefined,
+      fps: number,
+      frameCount: number,
+      fromFrame = 0,
+      layer?: Pick<EditorLayer, 'nodeId' | 'instance'>,
+    ) => {
+      const row = createReplacementRow(
+        nextKey('draft-replacement'),
+        asset,
+        fps,
+        frameCount,
+        layer ?? selectedLayer ?? snapshot?.layers?.[0],
+      )
       const placed = replacementAt(row, fromFrame, frameCount)
       setDraft((current) => ({ ...current, replacements: [...current.replacements, placed] }))
     },
-    [nextKey],
+    [nextKey, selectedLayer, snapshot],
   )
 
   const updateReplacement = useCallback((key: string, patch: Partial<DraftReplacementRow>) => {
@@ -58,35 +72,48 @@ export function useEditorDraft(snapshot: EditorSnapshot | null, epoch: number) {
     }))
   }, [])
 
+  return {
+    draft,
+    selectedLayer,
+    selectLayer,
+    addReplacement,
+    updateReplacement,
+    removeReplacement,
+    ...useSubtitleDraft(setDraft, nextKey),
+  }
+}
+
+function useSubtitleDraft(
+  setDraft: React.Dispatch<React.SetStateAction<EditorDraft>>,
+  nextKey: (prefix: string) => string,
+) {
   const addSubtitle = useCallback(
     (fps: number, frameCount: number) => {
       const row = createSubtitleRow(nextKey('draft-subtitle'), fps, frameCount)
       setDraft((current) => ({ ...current, subtitles: [...current.subtitles, row] }))
     },
-    [nextKey],
+    [nextKey, setDraft],
   )
 
-  const updateSubtitle = useCallback((key: string, patch: Partial<DraftSubtitleRow>) => {
-    setDraft((current) => ({
-      ...current,
-      subtitles: current.subtitles.map((row) => (row.key === key ? { ...row, ...patch } : row)),
-    }))
-  }, [])
+  const updateSubtitle = useCallback(
+    (key: string, patch: Partial<DraftSubtitleRow>) => {
+      setDraft((current) => ({
+        ...current,
+        subtitles: current.subtitles.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+      }))
+    },
+    [setDraft],
+  )
 
-  const removeSubtitle = useCallback((key: string) => {
-    setDraft((current) => ({
-      ...current,
-      subtitles: current.subtitles.filter((row) => row.key !== key),
-    }))
-  }, [])
+  const removeSubtitle = useCallback(
+    (key: string) => {
+      setDraft((current) => ({
+        ...current,
+        subtitles: current.subtitles.filter((row) => row.key !== key),
+      }))
+    },
+    [setDraft],
+  )
 
-  return {
-    draft,
-    addReplacement,
-    updateReplacement,
-    removeReplacement,
-    addSubtitle,
-    updateSubtitle,
-    removeSubtitle,
-  }
+  return { addSubtitle, updateSubtitle, removeSubtitle }
 }

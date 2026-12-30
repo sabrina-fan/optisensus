@@ -12,15 +12,28 @@ export type EditorAssetRef = {
   byteSize: number
 }
 
-type EditorReplacement = {
+export type EditorReplacement = {
   nodeId: string
   instance: string
   fromFrame: number
   toFrame: number
   asset: EditorAssetRef
+  x?: number
+  y?: number
   sourceIn?: number
   sourceFrames?: number
   endMode?: EditorEndMode
+}
+
+export type EditorLayer = {
+  nodeId: string
+  instance: string
+  kind: EditorAssetKind
+  label: string
+  fromFrame: number
+  toFrame: number
+  zIndex: number
+  layout: { x: number; y: number; width: number; height: number }
 }
 
 type EditorSubtitle = {
@@ -176,6 +189,7 @@ type EditorOriginalAudio = {
 }
 
 export type EditorSnapshot = {
+  layers?: EditorLayer[]
   formatVersion: number
   source: {
     nodeId: string
@@ -192,6 +206,8 @@ export type EditorSnapshot = {
 }
 
 type EditorSummaryReplacement = {
+  nodeId?: string
+  instance?: string
   fromFrame: number
   toFrame: number
   startSeconds: number
@@ -200,6 +216,11 @@ type EditorSummaryReplacement = {
   versionId: string
   name: string
   kind: EditorAssetKind
+  x?: number
+  y?: number
+  sourceIn?: number
+  sourceFrames?: number
+  endMode?: 'hold' | 'loop'
 }
 
 export type EditorSummarySubtitle = {
@@ -241,6 +262,10 @@ export type EditorPreviewSegment = {
   startSeconds: number
   endSeconds: number
   asset: EditorAssetRef
+  nodeId?: string
+  instance?: string
+  x?: number
+  y?: number
   sourceIn?: number
   sourceFrames?: number
   endMode?: EditorEndMode
@@ -265,21 +290,28 @@ export type EditorRevisionDetail = {
   summary: EditorRevisionSummary
   snapshot: EditorSnapshot
   preview: EditorPreview
+  layers?: EditorLayer[]
 }
 
 export type EditorState = {
+  projectVersion?: number
   initialized: boolean
   currentRevision: number | null
   revisions: EditorRevisionSummary[]
   active: EditorRevisionDetail | null
+  layers?: EditorLayer[]
 }
 
 export type DraftReplacementRow = {
   key: string
+  nodeId?: string
+  instance?: string
   assetId: string
   versionId: string
   fromFrame: number
   toFrame: number
+  x?: number
+  y?: number
   timing?: Pick<EditorReplacement, 'sourceIn' | 'sourceFrames' | 'endMode'> | undefined
 }
 

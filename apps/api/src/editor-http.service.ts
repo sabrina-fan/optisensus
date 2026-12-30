@@ -34,7 +34,11 @@ import type { EditorRoute } from './editor-http-support.js'
 import { editorFailureByCode, editorScopeOf, staleRevisionError } from './editor-http-support.js'
 import { WorkbenchAccessService, type AuthorizedWorkbenchScope } from './workbench-access.service.js'
 
-type ServiceScope = AuthorizedWorkbenchScope & { workbench: 'cy'; projectId: string }
+type ServiceScope = AuthorizedWorkbenchScope & {
+  workbench: 'cy'
+  projectId: string
+  projectVersion: number
+}
 
 type AssetTarget = { assetId: string; versionId: string }
 
@@ -50,6 +54,12 @@ function revisionParam(value: string): number {
     throw new EditorError('EDITOR_INVALID_INPUT', '修订编号不合法')
   }
   return revision
+}
+
+function assertProjectVersion(expected: number | undefined, scope: ServiceScope): void {
+  if (expected !== undefined && expected !== scope.projectVersion) {
+    throw new EditorError('EDITOR_PROJECT_STALE', '工程版本已变化，请重新加载后修改。')
+  }
 }
 
 function kindOf(category: string, contentType: string): EditorAssetKind | null {
@@ -132,8 +142,7 @@ async function resolveReplacementAssets(
     }
   }
   const result = new Map<string, EditorAssetRef>()
-  for (const replacement of replacements) {
-    const ref = await resolved.get(targetKey(replacement))!
+  for (const ref of await Promise.all(resolved.values())) {
     result.set(editorAssetKey(ref.assetId, ref.versionId), ref)
   }
   return result
@@ -199,7 +208,10 @@ export class EditorService {
     return this.withScope(route, 'read_project_editor', false, async (scope) => {
       const store = await this.database.store()
       const records = await store.listRevisions(editorScopeOf(scope))
-      return { status: 200, body: { status: 'ok', editor: editorStateOf(records) } }
+      return {
+        status: 200,
+        body: { status: 'ok', projectVersion: scope.projectVersion, editor: editorStateOf(records) },
+      }
     })
   }
 
@@ -218,6 +230,7 @@ export class EditorService {
   async initEditor(route: EditorRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'initialize_project_editor', true, async (scope) => {
       const input: InitEditorInput = inputOf(parseInitEditorBody(body))
+      assertProjectVersion(input.projectVersion, scope)
       const store = await this.database.store()
       const existing = await store.findCurrent(editorScopeOf(scope))
       if (existing) {
@@ -237,7 +250,11 @@ export class EditorService {
       this.audit(scope, 'initialize_project_editor', { revision: 0 })
       return {
         status: 201,
-        body: { status: 'ok', editor: editorStateOf(records, created.record) },
+        body: {
+          status: 'ok',
+          projectVersion: scope.projectVersion,
+          editor: editorStateOf(records, created.record),
+        },
       }
     })
   }
@@ -245,6 +262,7 @@ export class EditorService {
   async saveRevision(route: EditorRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'save_project_editor_revision', true, async (scope) => {
       const input: SaveEditorInput = inputOf(parseSaveEditorBody(body))
+      assertProjectVersion(input.projectVersion, scope)
       const store = await this.database.store()
       const current = await store.findCurrent(editorScopeOf(scope))
       if (!current) throw new EditorError('EDITOR_NOT_INITIALIZED', '工程时间线尚未初始化。')
@@ -280,7 +298,11 @@ export class EditorService {
       })
       return {
         status: 201,
-        body: { status: 'ok', editor: editorStateOf(records, result.record) },
+        body: {
+          status: 'ok',
+          projectVersion: scope.projectVersion,
+          editor: editorStateOf(records, result.record),
+        },
       }
     })
   }
@@ -299,6 +321,9 @@ export class EditorService {
     )
     if (current.userId !== scope.userId || current.ownerNamespace !== scope.ownerNamespace) {
       throw new EditorError('EDITOR_ASSET_UNAVAILABLE', '工程授权已经改变。')
+    }
+    if (current.project.version !== scope.projectVersion) {
+      throw new EditorError('EDITOR_PROJECT_STALE', '工程版本已变化，请重新加载后修改。')
     }
     for (const ref of checked) {
       const live = await resolveAssetRef(assets, scope, ref)
@@ -354,6 +379,7 @@ export class EditorService {
       ...authorized,
       workbench: 'cy',
       projectId: authorized.project.id,
+      projectVersion: authorized.project.version,
     }
     try {
       return await operation(scope)

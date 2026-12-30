@@ -1,5 +1,6 @@
 'use client'
 
+import { useMemo } from 'react'
 import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { FormMessage } from '@optisensus/ui'
 import {
@@ -214,6 +215,32 @@ function SubtitlePositionList({
   )
 }
 
+function previewDraft(detail: EditorRevisionDetail, tools: TimelineTools | undefined): EditorRevisionDetail {
+  if (!tools) return detail
+  const replacements = tools.draft.replacements.flatMap((row) => {
+    const option = tools.assets.find((item) => item.id === row.assetId && item.versionId === row.versionId)
+    const asset = option
+      ? { ...option.currentVersion, assetId: option.id, name: option.name, kind: option.kind }
+      : detail.snapshot.replacements.find(
+          (item) => item.asset.assetId === row.assetId && item.asset.versionId === row.versionId,
+        )?.asset
+    if (!asset) return []
+    return [
+      {
+        nodeId: row.nodeId ?? 'video-main',
+        instance: row.instance ?? 'main',
+        asset,
+        fromFrame: row.fromFrame,
+        toFrame: row.toFrame,
+        ...(row.x === undefined ? {} : { x: row.x }),
+        ...(row.y === undefined ? {} : { y: row.y }),
+        ...row.timing,
+      },
+    ]
+  })
+  return { ...detail, snapshot: { ...detail.snapshot, replacements } }
+}
+
 export function EditorPreviewPanel({
   preview,
   children,
@@ -235,7 +262,8 @@ export function EditorPreviewPanel({
   busy: boolean
   onViewLatest: () => void
 }) {
-  const grants = useEditorGrants(assetsBase, detail)
+  const staged = useMemo(() => previewDraft(detail, tools), [detail, tools])
+  const grants = useEditorGrants(assetsBase, staged)
   const showPlayer = canWrite || preview.ready
   return (
     <WorkspaceLayout
@@ -246,7 +274,7 @@ export function EditorPreviewPanel({
         placement: 'after',
         children: <TimelineAssets base={assetsBase} tools={tools} detail={detail} preview={preview} />,
       }}
-      player={showPlayer && <EditorPreviewStage detail={detail} preview={preview} grants={grants} />}
+      player={showPlayer && <EditorPreviewStage detail={staged} preview={preview} grants={grants} />}
       inspector={{ label: '修订检查器', open: true, children }}
       timeline={
         <>

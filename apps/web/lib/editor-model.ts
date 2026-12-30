@@ -1,9 +1,11 @@
+import { parseDetail, parseSummary } from './editor-layers.ts'
 import type { PreviewAssetSummary } from './preview-model.ts'
 import type {
   DraftReplacementRow,
   DraftSubtitleRow,
   EditorAssetKind,
   EditorDraft,
+  EditorLayer,
   EditorPauseTrimAnalysisView,
   EditorPauseTrimCutReason,
   EditorPauseTrimDraft,
@@ -66,10 +68,15 @@ export function draftFromSnapshot(snapshot: EditorSnapshot): EditorDraft {
   return {
     replacements: snapshot.replacements.map((entry, index) => ({
       key: `replacement-${index}-${entry.asset.assetId}`,
+      ...(snapshot.layers || entry.nodeId !== 'video-main' || entry.instance !== 'main'
+        ? { nodeId: entry.nodeId, instance: entry.instance }
+        : {}),
       assetId: entry.asset.assetId,
       versionId: entry.asset.versionId,
       fromFrame: entry.fromFrame,
       toFrame: entry.toFrame,
+      ...(entry.x === undefined ? {} : { x: entry.x }),
+      ...(entry.y === undefined ? {} : { y: entry.y }),
       ...(entry.sourceIn === undefined
         ? {}
         : {
@@ -95,10 +102,12 @@ export function createReplacementRow(
   asset: EditorAssetOption | undefined,
   fps: number,
   frameCount: number,
+  layer?: Pick<EditorLayer, 'nodeId' | 'instance'>,
 ): DraftReplacementRow {
   const end = Math.max(1, Math.min(Math.floor(fps) || 1, frameCount))
   return {
     key,
+    ...(layer ? { nodeId: layer.nodeId, instance: layer.instance, x: 50, y: 50 } : {}),
     assetId: asset?.id ?? '',
     versionId: asset?.versionId ?? '',
     fromFrame: 0,
@@ -119,10 +128,14 @@ export function savePayloadOf(
   return {
     expectedRevision,
     replacements: draft.replacements.map((row) => ({
+      ...(row.nodeId === undefined ? {} : { nodeId: row.nodeId }),
+      ...(row.instance === undefined ? {} : { instance: row.instance }),
       fromFrame: row.fromFrame,
       toFrame: row.toFrame,
       assetId: row.assetId,
       versionId: row.versionId,
+      ...(row.x === undefined ? {} : { x: row.x }),
+      ...(row.y === undefined ? {} : { y: row.y }),
       ...row.timing,
     })),
     subtitles: draft.subtitles.map((row) => ({
@@ -249,7 +262,11 @@ export function frameAtTime(seconds: number, fps: number, frameCount: number): n
 }
 
 export function activeReplacementAt(snapshot: EditorSnapshot, frame: number) {
-  return snapshot.replacements.find((entry) => frame >= entry.fromFrame && frame < entry.toFrame)
+  return activeReplacementsAt(snapshot, frame)[0]
+}
+
+export function activeReplacementsAt(snapshot: EditorSnapshot, frame: number) {
+  return snapshot.replacements.filter((entry) => frame >= entry.fromFrame && frame < entry.toFrame)
 }
 
 export function activeSubtitleAt(snapshot: EditorSnapshot, frame: number) {
@@ -406,21 +423,6 @@ export function parsePauseTrimAnalysis(payload: Record<string, unknown>): Editor
   return raw as unknown as EditorPauseTrimAnalysisView
 }
 
-function parseSummary(raw: unknown): EditorRevisionSummary {
-  if (!isObject(raw) || typeof raw.revision !== 'number' || typeof raw.description !== 'string') {
-    throw new Error('工程修订摘要响应异常')
-  }
-  return raw as unknown as EditorRevisionSummary
-}
-
-function parseDetail(raw: unknown): EditorRevisionDetail {
-  if (!isObject(raw) || typeof raw.revision !== 'number' || !isObject(raw.snapshot)) {
-    throw new Error('工程修订响应异常')
-  }
-  if (!isObject(raw.summary) || !isObject(raw.preview)) throw new Error('工程修订响应异常')
-  return raw as unknown as EditorRevisionDetail
-}
-
 export function parseEditorState(payload: Record<string, unknown>): EditorState {
   if (payload.status !== 'ok' || !isObject(payload.editor)) throw new Error('工程剪辑响应异常')
   const raw = payload.editor
@@ -431,9 +433,10 @@ export function parseEditorState(payload: Record<string, unknown>): EditorState 
     throw new Error('工程剪辑响应异常')
   }
   const revisions = raw.revisions.map(parseSummary)
-  const active = raw.active === null || raw.active === undefined ? null : parseDetail(raw.active)
-  const currentRevision = typeof raw.currentRevision === 'number' ? raw.currentRevision : null
-  return { initialized: raw.initialized, currentRevision, revisions, active }
+  const active = raw.active == null ? null : parseDetail(raw.active)
+  const currentRevision = raw.currentRevision
+  const layers = active?.layers
+  return { initialized: raw.initialized, currentRevision, revisions, active, ...(layers ? { layers } : {}) }
 }
 
 export function parseEditorDetail(payload: Record<string, unknown>): EditorRevisionDetail {

@@ -18,9 +18,15 @@ export function editorBasePath(workspaceId: string, projectId: string): string {
   return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/cy/projects/${encodeURIComponent(projectId)}/editor`
 }
 
+function stateOf(payload: Record<string, unknown>): EditorState {
+  const state = parseEditorState(payload)
+  if (typeof payload.projectVersion === 'number') state.projectVersion = payload.projectVersion
+  return state
+}
+
 export async function fetchEditorState(base: string): Promise<EditorState> {
   const payload = await requestObject(base, undefined, '工程剪辑加载失败')
-  return parseEditorState(payload)
+  return stateOf(payload)
 }
 
 export async function fetchEditorRevision(base: string, revision: number): Promise<EditorRevisionDetail> {
@@ -36,6 +42,7 @@ export async function initializeEditor(
   base: string,
   form: InitEditorForm,
   source: { id: string; versionId: string },
+  projectVersion?: number,
 ): Promise<EditorState> {
   const payload = await requestObject(
     `${base}/init`,
@@ -45,6 +52,7 @@ export async function initializeEditor(
       height: form.height,
       fps: form.fps,
       frameCount: form.frameCount,
+      ...(projectVersion === undefined ? {} : { projectVersion }),
       subtitles: form.subtitles.map((row) => ({
         fromFrame: row.fromFrame,
         toFrame: row.toFrame,
@@ -53,15 +61,20 @@ export async function initializeEditor(
     }),
     '工程时间线初始化失败',
   )
-  return parseEditorState(payload)
+  return stateOf(payload)
 }
 
 export async function saveEditorDraft(
   base: string,
   body: ReturnType<typeof savePayloadOf>,
+  projectVersion?: number,
 ): Promise<EditorState> {
-  const payload = await requestObject(`${base}/revisions`, postJson(body), '工程修订保存失败')
-  return parseEditorState(payload)
+  const payload = await requestObject(
+    `${base}/revisions`,
+    postJson({ ...body, ...(projectVersion === undefined ? {} : { projectVersion }) }),
+    '工程修订保存失败',
+  )
+  return stateOf(payload)
 }
 
 export async function createEditorPauseTrimAnalysis(

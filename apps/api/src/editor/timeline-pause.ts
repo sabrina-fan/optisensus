@@ -1,3 +1,4 @@
+import { isMainLayer } from './layers.ts'
 import { pauseTrimOf, type OutputTimeline } from './pause-timeline.ts'
 import type { EditorPreviewSubtitle, EditorSnapshot } from './types.ts'
 
@@ -8,7 +9,11 @@ export function secondsOf(frames: number, fps: number): number {
 function baseDescriptionOf(snapshot: EditorSnapshot, revision: number): string {
   if (revision === 0) return '初版时间线'
   const firstSecond = Math.max(1, Math.ceil(snapshot.source.fps))
-  if (snapshot.replacements.some((entry) => entry.fromFrame === 0 && entry.toFrame >= firstSecond)) {
+  if (
+    snapshot.replacements.some(
+      (entry) => isMainLayer(entry) && entry.fromFrame === 0 && entry.toFrame >= firstSecond,
+    )
+  ) {
     return '替换首秒'
   }
   return snapshot.replacements.length > 0 ? '素材替换修订' : '时间线修订'

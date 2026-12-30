@@ -1,0 +1,99 @@
+CY-LAYER-REPLACE · 本地合成样例
+基线 128675cb667f0c5a5ddc4a84b6a225c9694b8f8f
+依据为 references/CY-Studio/app/web/project-editor.js 第 92、127–164、476、499 行及只读审计 CY-R0033、CY-R0049。
+平面工程使用固定三层，主视频全幅，插画和副本分别占左上与右上 40% 宽高。还原透明叠层后露出下方底片。旧主层无焦点时保留原等比适配。
+首败来自初始化 HTTP 响应。用例后来移至 apps/api/test/support/editor-layer-http.mts 并接入 editor-http.test.mts。
+X
+
+Failed tests:
+
+✖ CY-LAYER-REPLACE 公开入口返回受控图层目录并接受三层同帧替换 (7278.182667ms)
+  AssertionError [ERR_ASSERTION]: 公开状态应返回受控图层目录
+      at TestContext.<anonymous> (file:///Users/tongchong/Desktop/.optisensus-worktrees/20261227-real/cy-layer-replace-1230/apps/api/test/editor-layer-http.test.mts:52:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+修后 HTTP、ZIP 与 FFmpeg 专测。合成色块在第 20 帧分别读出蓝、红、绿，删除插画再导出后左上读出蓝色，右上仍为绿色。另用 440 Hz 音轨和逐帧闪白测试入点与片尾。
+✔ CY-LAYER-REPLACE 解码验证同帧三层、焦点、非零入点循环和停留、还原、原声 (502.775042ms)
+✔ CY-LAYER-REPLACE 工程包保留图层目录、同帧身份和焦点 (3.478ms)
+✔ CY-LAYER-REPLACE 下载三层同帧成片和工程包，单层还原后重新导出 (13950.263958ms)
+✔ CY-LAYER-REPLACE 旧快照只改插画时保留整条底片，拒绝未知层回读或直接清空 (1.337541ms)
+✔ CY-001 初版与替换首秒修订、原音轨与旧版保留、重叠与过期修订拒绝 (20224.116375ms)
+✔ CY-LAYER-REPLACE 公开入口返回受控图层目录并接受三层同帧替换 (3586.81725ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 41041.619458
+✔ CY-016 权限隔离、viewer 只读、请求篡改、未初始化导出与导出项错误 (4402.09275ms)
+✔ CY-001 损坏替换与读取失败不写修订，并发有效替换只写一次，撤权保留历史 (1257.611209ms)
+✔ CY-001 读取期间删除库素材，已签发的读取不能创建工程 (563.841958ms)
+✔ CY-001 已受理丢号，重启撤权后不换签，只读恢复原单并只结算一次 (34035.446833ms)
+旧流程暂停定位回归，1.1 秒误落在第 32 帧。修复后按播放器当前时间定位第 33 帧。旧流程截图重定向至本树 .cache/cy-layer-legacy。
+✔ CY-001 工程剪辑：初版、替换首秒另存修订、历史摘要与过期冲突不覆盖旧版 (33409.521ms)
+✔ CY-LAYER-REPLACE 三层同帧、键盘、还原、双主题和只读 (31647.93575ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 67072.483291
+  ✓  1 test/business-fields-cy-source-media.spec.mts:135:1 › CY-001 素材缩略图按版本签发，源视频等待并复用代理播放授权 (32.6s)
+  ✓  2 test/business-fields-cy-source-media.spec.mts:162:1 › CY-001 首秒从图片改为视频，保存后预览读取新素材版本 (30.3s)
+  2 passed (1.1m)
+PostgreSQL 事务与 Redis 入队、出队验证通过。
+$ node tools/dev/architecture.mts --fitness
+架构测试 37 项通过
+{
+  "suites": [
+    "tools/dev/architecture.test.mts",
+    "tools/dev/cycles.test.mts",
+    "tools/dev/governance.test.mts",
+    "tools/dev/ownership.test.mts",
+    "tools/dev/patterns.test.mts",
+    "tools/dev/review.test.mts"
+  ],
+  "staticChecks": [
+    "JS/TS 导入边界",
+    "Python 分层",
+    "表访问归属",
+    "可维护性基线"
+  ],
+  "newDebt": 0
+}
+架构边界通过 · 重复片段对 2486 · 可维护性提醒 0 · 新增重复率 4.49% 超过建议值 .cache/architecture/index.html
+pnpm formal 退出 0，66 个输入摘要与报告一致。该模型针对共享协议。
+# Frame
+
+TLC reached 96 states and 230 steps. The chart draws 8 states and 13 arrows.
+The chart does not draw 124 steps that stay in one chart state.
+
+## Rules that hold
+SingleOwner, NoResubmit, Conservation, Consistent, NoLateCharge, NoNewGrant, NoDeadlock, Converges
+$ node tools/dev/affected.mts
+回归范围 全量验证
+passed 95821 ms .cache/verify/50629393da064645a23d28ef8cdac6ee/summary.json
+完整日志 .cache/verify/50629393da064645a23d28ef8cdac6ee/run.log
+工作区检查通过，JS/TS 6025 个，Python 40 个，TS 7.0.2。
+84 passed, 65 subtests passed in 8.34s
+  4 passed (1.7s)
+原版未回放，严格验收待授权：IC-006 CY-011 JM-005。
+样例一致 71/78 项，待定 4 项。
+ Test Files  57 passed (57)
+      Tests  481 passed (481)
+专项迁移尚未登记。未运行原版、任意 TSX、付费服务或线上任务。未独立注入多层导出回执乱序及导出提交时撤权。
+无此编号 CY-LAYER-REPLACE
+[ELIFECYCLE] Command failed with exit code 1.

@@ -1,3 +1,4 @@
+import { editorLayerCatalog, layersOf, isMainLayer } from './layers.ts'
 import { randomUUID } from 'node:crypto'
 import { EditorError } from './errors.ts'
 import { offPauseTrim, outputTimelineOf, pauseTrimSummaryOf, type OutputTimeline } from './pause-timeline.ts'
@@ -12,9 +13,7 @@ import {
   type EditorAssetKind,
   type EditorAssetRef,
   type EditorEndMode,
-  type EditorPreview,
-  type EditorPreviewSegment,
-  type EditorPreviewSubtitle,
+  type EditorLayer,
   type EditorReplacement,
   type EditorRevisionSummary,
   type EditorSnapshot,
@@ -30,6 +29,7 @@ type ReplacementFields = {
   input: ReplacementInput
   frameCount: number
   assets: ReadonlyMap<string, EditorAssetRef>
+  layers: readonly EditorLayer[]
 }
 
 type EditorTextMeta = {
@@ -160,19 +160,21 @@ function timingFields(
   return { sourceIn, sourceFrames, endMode: replacementEndMode(input.endMode) }
 }
 
-function identityFieldsOf(input: ReplacementInput): { nodeId: string; instance: string } {
-  if (input.nodeId !== undefined && input.nodeId !== EDITOR_SOURCE_NODE) {
-    invalid('EDITOR_REPLACEMENT_INVALID', '所选元素不属于当前工程。')
+function identityFieldsOf(
+  input: ReplacementInput,
+  layers: readonly EditorLayer[],
+): { nodeId: string; instance: string; layer: EditorLayer } {
+  const nodeId = input.nodeId ?? EDITOR_SOURCE_NODE
+  const instance = input.instance ?? EDITOR_SOURCE_INSTANCE
+  if (nodeId.length === 0 || nodeId.length > 64 || !SUBTITLE_INSTANCE.test(nodeId)) {
+    invalid('EDITOR_REPLACEMENT_INVALID', '所选元素编号不合法。')
   }
-  if (input.instance !== undefined) {
-    if (typeof input.instance !== 'string' || !SUBTITLE_INSTANCE.test(input.instance)) {
-      invalid('EDITOR_REPLACEMENT_INVALID', '替换实例不合法')
-    }
-    if (input.instance !== EDITOR_SOURCE_INSTANCE) {
-      invalid('EDITOR_REPLACEMENT_INVALID', '单轨时间线仅支持默认替换实例')
-    }
+  if (instance.length === 0 || instance.length > 64 || !SUBTITLE_INSTANCE.test(instance)) {
+    invalid('EDITOR_REPLACEMENT_INVALID', '替换实例不合法')
   }
-  return { nodeId: EDITOR_SOURCE_NODE, instance: EDITOR_SOURCE_INSTANCE }
+  const layer = layers.find((entry) => entry.nodeId === nodeId && entry.instance === instance)
+  if (!layer) invalid('EDITOR_REPLACEMENT_INVALID', '所选元素不属于当前工程。')
+  return { nodeId, instance, layer }
 }
 
 function rangeOf(input: ReplacementInput, frameCount: number): { fromFrame: number; toFrame: number } {
@@ -188,27 +190,46 @@ function rangeOf(input: ReplacementInput, frameCount: number): { fromFrame: numb
   return { fromFrame: input.fromFrame, toFrame: input.toFrame }
 }
 
+function focusOf(input: ReplacementInput): Pick<EditorReplacement, 'x' | 'y'> {
+  const result: Pick<EditorReplacement, 'x' | 'y'> = {}
+  for (const key of ['x', 'y'] as const) {
+    const value = input[key]
+    if (value === undefined) continue
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
+      invalid('EDITOR_REPLACEMENT_INVALID', '替换焦点必须位于 0 到 100 之间。')
+    }
+    result[key] = value
+  }
+  return result
+}
+
 function replacementOf(fields: ReplacementFields): EditorReplacement {
-  const { input, frameCount, assets } = fields
-  const identity = identityFieldsOf(input)
+  const { input, frameCount, assets, layers } = fields
+  const { layer, ...identity } = identityFieldsOf(input, layers)
   const range = rangeOf(input, frameCount)
+  if (range.fromFrame < layer.fromFrame || range.toFrame > layer.toFrame) {
+    invalid('EDITOR_REPLACEMENT_INVALID', '替换帧范围超出所选元素的出场时段。')
+  }
   const asset = assets.get(editorAssetKey(input.assetId, input.versionId))
   if (!asset) invalid('EDITOR_ASSET_UNAVAILABLE', '替换素材不存在或无权访问')
   const timing = timingFields(input, asset)
-  return { ...identity, ...range, asset, ...timing }
+  const focus = focusOf(input)
+  return { ...identity, ...range, asset, ...focus, ...timing }
 }
 
 function assertNoOverlap(replacements: readonly EditorReplacement[]): void {
-  let previousEnd = -1
+  const previousEnd = new Map<string, number>()
   for (const replacement of replacements) {
-    if (replacement.fromFrame < previousEnd) {
+    const key = `${replacement.nodeId}\u0000${replacement.instance}`
+    if (replacement.fromFrame < (previousEnd.get(key) ?? -1)) {
       invalid('EDITOR_REPLACEMENT_OVERLAP', '同一元素的修改时段不能重叠。')
     }
-    previousEnd = Math.max(previousEnd, replacement.toFrame)
+    previousEnd.set(key, Math.max(previousEnd.get(key) ?? -1, replacement.toFrame))
   }
 }
 
 function normalizeReplacements(
+  layers: readonly EditorLayer[],
   inputs: readonly ReplacementInput[],
   frameCount: number,
   assets: ReadonlyMap<string, EditorAssetRef>,
@@ -216,9 +237,16 @@ function normalizeReplacements(
   if (inputs.length > EDITOR_MAX_REPLACEMENTS) {
     invalid('EDITOR_REPLACEMENT_INVALID', '最多保留 200 处素材编辑。')
   }
+  const layerOrder = new Map(layers.map((layer) => [`${layer.nodeId}\u0000${layer.instance}`, layer.zIndex]))
   const replacements = inputs
-    .map((input) => replacementOf({ input, frameCount, assets }))
-    .sort((left, right) => left.fromFrame - right.fromFrame || left.toFrame - right.toFrame)
+    .map((input) => replacementOf({ input, frameCount, assets, layers }))
+    .sort(
+      (left, right) =>
+        (layerOrder.get(`${left.nodeId}\u0000${left.instance}`) ?? 0) -
+          (layerOrder.get(`${right.nodeId}\u0000${right.instance}`) ?? 0) ||
+        left.fromFrame - right.fromFrame ||
+        left.toFrame - right.toFrame,
+    )
   assertNoOverlap(replacements)
   return replacements
 }
@@ -253,6 +281,7 @@ export function buildInitialSnapshot(input: InitTimelineInput, source: EditorAss
       fps: input.fps,
       frameCount: input.frameCount,
     },
+    layers: editorLayerCatalog(input),
     audio: audioOf(source),
     replacements: [],
     subtitles: normalizeSubtitles(input.subtitles, input.frameCount),
@@ -265,7 +294,8 @@ export function buildRevisionSnapshot(
   input: SaveTimelineInput,
   assets: ReadonlyMap<string, EditorAssetRef>,
 ): EditorSnapshot {
-  const replacements = normalizeReplacements(input.replacements, previous.source.frameCount, assets)
+  const layers = layersOf(previous)
+  const replacements = normalizeReplacements(layers, input.replacements, previous.source.frameCount, assets)
   const subtitles = normalizeSubtitles(input.subtitles, previous.source.frameCount)
   for (const replacement of replacements) {
     if (!validAssetKind(replacement.asset.kind)) {
@@ -275,6 +305,7 @@ export function buildRevisionSnapshot(
   return {
     formatVersion: 1,
     source: { ...previous.source, asset: { ...previous.source.asset } },
+    layers,
     audio: { ...previous.audio },
     replacements,
     subtitles,
@@ -284,15 +315,20 @@ export function buildRevisionSnapshot(
 
 function summaryReplacements(snapshot: EditorSnapshot): EditorSummaryReplacement[] {
   const { fps } = snapshot.source
-  return snapshot.replacements.map((entry) => ({
-    fromFrame: entry.fromFrame,
-    toFrame: entry.toFrame,
-    startSeconds: secondsOf(entry.fromFrame, fps),
-    endSeconds: secondsOf(entry.toFrame, fps),
-    assetId: entry.asset.assetId,
-    versionId: entry.asset.versionId,
-    name: entry.asset.name,
-    kind: entry.asset.kind,
+  const layered = snapshot.replacements.some(
+    (entry) =>
+      !isMainLayer(entry) || entry.x !== undefined || entry.y !== undefined || entry.sourceIn !== undefined,
+  )
+  return snapshot.replacements.map(({ asset, fromFrame, toFrame, ...fields }) => ({
+    ...(layered ? fields : {}),
+    fromFrame,
+    toFrame,
+    startSeconds: secondsOf(fromFrame, fps),
+    endSeconds: secondsOf(toFrame, fps),
+    assetId: asset.assetId,
+    versionId: asset.versionId,
+    name: asset.name,
+    kind: asset.kind,
   }))
 }
 
@@ -341,81 +377,4 @@ export function revisionSummary(snapshot: EditorSnapshot, meta: EditorTextMeta):
   }
 }
 
-type SegmentInput = {
-  kind: EditorPreviewSegment['kind']
-  fromFrame: number
-  toFrame: number
-  fps: number
-  asset: EditorAssetRef
-  replacement?: EditorReplacement
-}
-
-function segmentOf(input: SegmentInput): EditorPreviewSegment {
-  const { kind, fromFrame, toFrame, fps, asset, replacement } = input
-  return {
-    kind,
-    fromFrame,
-    toFrame,
-    startSeconds: secondsOf(fromFrame, fps),
-    endSeconds: secondsOf(toFrame, fps),
-    asset,
-    ...(replacement?.sourceIn === undefined ? {} : { sourceIn: replacement.sourceIn }),
-    ...(replacement?.sourceFrames === undefined ? {} : { sourceFrames: replacement.sourceFrames }),
-    ...(replacement?.endMode === undefined ? {} : { endMode: replacement.endMode }),
-  }
-}
-
-function previewSegments(snapshot: EditorSnapshot): EditorPreviewSegment[] {
-  const { fps, frameCount, asset } = snapshot.source
-  const segments: EditorPreviewSegment[] = []
-  let cursor = 0
-  for (const replacement of snapshot.replacements) {
-    if (replacement.fromFrame > cursor) {
-      segments.push(
-        segmentOf({ kind: 'source', fromFrame: cursor, toFrame: replacement.fromFrame, fps, asset }),
-      )
-    }
-    segments.push(
-      segmentOf({
-        kind: 'replacement',
-        fromFrame: replacement.fromFrame,
-        toFrame: replacement.toFrame,
-        fps,
-        asset: replacement.asset,
-        replacement,
-      }),
-    )
-    cursor = replacement.toFrame
-  }
-  if (cursor < frameCount) {
-    segments.push(segmentOf({ kind: 'source', fromFrame: cursor, toFrame: frameCount, fps, asset }))
-  }
-  return segments
-}
-
-function previewSubtitles(snapshot: EditorSnapshot, timeline: OutputTimeline): EditorPreviewSubtitle[] {
-  const { fps } = snapshot.source
-  return snapshot.subtitles.map((entry) => ({
-    ...entry,
-    startSeconds: secondsOf(entry.fromFrame, fps),
-    endSeconds: secondsOf(entry.toFrame, fps),
-    ...mappedSubtitleFields(entry, timeline, fps),
-  }))
-}
-
-export function editorPreview(snapshot: EditorSnapshot, revision: number): EditorPreview {
-  const timeline = outputTimelineOf(snapshot)
-  return {
-    revision,
-    width: snapshot.source.width,
-    height: snapshot.source.height,
-    fps: snapshot.source.fps,
-    frameCount: timeline.outputFrameCount,
-    durationSeconds: timeline.outputDurationSeconds,
-    source: { ...snapshot.source.asset },
-    audio: { ...snapshot.audio },
-    subtitles: previewSubtitles(snapshot, timeline),
-    segments: previewSegments(snapshot),
-    pauseTrim: pauseTrimSummaryOf(snapshot),
-  }
-}
+export { editorPreview } from './preview.ts'

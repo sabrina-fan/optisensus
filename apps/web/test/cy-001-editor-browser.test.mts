@@ -1,3 +1,4 @@
+import { checkLayers } from './support/editor-layer-flow.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium, expect, type Browser, type Page } from '@playwright/test'
@@ -62,10 +63,11 @@ async function runEditorFlow(page: Page, services: EditorWebServices, blocked: s
   await expect(page.getByTestId('editor-preview-grant-error')).toHaveCount(0)
 }
 
-test(
-  'CY-001 工程剪辑：初版、替换首秒另存修订、历史摘要与过期冲突不覆盖旧版',
-  { timeout: 240000 },
-  async () => {
+for (const [name, flow] of [
+  ['CY-001 工程剪辑：初版、替换首秒另存修订、历史摘要与过期冲突不覆盖旧版', runEditorFlow],
+  ['CY-LAYER-REPLACE 三层同帧、键盘、还原、双主题和只读', checkLayers],
+] as const) {
+  test(name, { timeout: 240000 }, async () => {
     const services = await startEditorWebServices()
     let browser: Browser | undefined
     try {
@@ -79,7 +81,8 @@ test(
       const localOrigins = [new URL(services.platform.url).origin, new URL(services.simulator.url).origin]
       await blockExternal(page, new URL(services.webBase).origin, blocked, localOrigins)
       try {
-        await runEditorFlow(page, services, blocked)
+        await flow(page, services, blocked)
+        assert.deepEqual(blocked, [])
       } finally {
         await context.close()
       }
@@ -87,5 +90,5 @@ test(
       await browser?.close().catch(() => undefined)
       await services.close()
     }
-  },
-)
+  })
+}

@@ -268,6 +268,7 @@ type WorkspaceProps = {
   workspaceId: string
   projectId: string
   projectName: string
+  projectVersion: number
   canWrite: boolean
 }
 
@@ -275,10 +276,10 @@ export function EditorWorkspace(props: WorkspaceProps) {
   return <ProjectEditor key={editorBasePath(props.workspaceId, props.projectId)} {...props} />
 }
 
-function ProjectEditor({ workspaceId, projectId, projectName, canWrite }: WorkspaceProps) {
+function ProjectEditor({ workspaceId, projectId, projectName, projectVersion, canWrite }: WorkspaceProps) {
   const base = editorBasePath(workspaceId, projectId)
   const assetsBase = previewBasePath(workspaceId, 'cy', projectId)
-  const state = useEditorWorkspace(base, assetsBase)
+  const state = useEditorWorkspace(base, assetsBase, projectVersion)
   const delivery = useEditorDelivery(base)
   const assetOptions = useMemo(() => editorAssetOptions(state.assets), [state.assets])
   return (

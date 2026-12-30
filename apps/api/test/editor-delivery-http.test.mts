@@ -1,4 +1,8 @@
-import { runResolutionScenario, verifyAspect } from './support/editor-delivery-resolution.mts'
+import {
+  verifyLayerDelivery,
+  runResolutionScenario,
+  verifyAspect,
+} from './support/editor-delivery-resolution.mts'
 import { after, before, test } from 'node:test'
 import type { FlowContext } from './support/identity-http-fixtures.mts'
 import { editorContext } from './support/editor-http-flow.mts'
@@ -47,3 +51,5 @@ test('CY-016 导出规格保留时间线、音轨与字幕，重试和请求重�
 test('CY-016 导出规格横片等比居中、方形画面与无声源补轨', async () => {
   await verifyAspect(ctx)
 })
+
+test('CY-LAYER-REPLACE 下载三层同帧成片和工程包，单层还原后重新导出', () => verifyLayerDelivery(ctx))

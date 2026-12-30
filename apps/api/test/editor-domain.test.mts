@@ -308,3 +308,39 @@ test('视频替换素材允许全量选段字段，源素材不能作为图片�
     buildInitialSnapshot({ width: 1080, height: 1920, fps: 30, frameCount: 30, subtitles: [] }, imageAsset()),
   )
 })
+
+test('CY-LAYER-REPLACE 旧快照只改插画时保留整条底片，拒绝未知层回读或直接清空', () => {
+  const legacy = initialSnapshot()
+  delete legacy.layers
+  const asset = imageAsset()
+  const assets = new Map([[editorAssetKey(asset.assetId, asset.versionId), asset]])
+  const snapshot = buildRevisionSnapshot(
+    legacy,
+    {
+      replacements: [
+        {
+          nodeId: 'scene-art',
+          instance: 'main',
+          fromFrame: 12,
+          toFrame: 36,
+          assetId: asset.assetId,
+          versionId: asset.versionId,
+        },
+      ],
+      subtitles: [],
+    },
+    assets,
+  )
+  assert.deepEqual(
+    editorPreview(snapshot, 1).segments.map((row) => [row.kind, row.fromFrame, row.toFrame]),
+    [
+      ['source', 0, 60],
+      ['replacement', 12, 36],
+    ],
+  )
+  snapshot.replacements[0]!.instance = 'forged'
+  expectEditorError('EDITOR_REPLACEMENT_INVALID', () => editorPreview(snapshot, 1))
+  expectEditorError('EDITOR_REPLACEMENT_INVALID', () =>
+    buildRevisionSnapshot(snapshot, { replacements: [], subtitles: [] }, assets),
+  )
+})

@@ -41,8 +41,8 @@ const IDENTITY_FIELDS = new Set([
   'created_by_user_id',
 ])
 
-const INIT_KEYS = ['source', 'width', 'height', 'fps', 'frameCount', 'subtitles']
-const SAVE_KEYS = ['expectedRevision', 'replacements', 'subtitles', 'pauseTrim']
+const INIT_KEYS = ['source', 'width', 'height', 'fps', 'frameCount', 'subtitles', 'projectVersion']
+const SAVE_KEYS = ['expectedRevision', 'replacements', 'subtitles', 'pauseTrim', 'projectVersion']
 const PAUSE_TRIM_KEYS = ['enabled', 'analysisId', 'confirmedCutPointIds']
 const SOURCE_KEYS = ['assetId', 'versionId']
 const REPLACEMENT_KEYS = [
@@ -52,6 +52,8 @@ const REPLACEMENT_KEYS = [
   'toFrame',
   'assetId',
   'versionId',
+  'x',
+  'y',
   'sourceIn',
   'sourceFrames',
   'endMode',
@@ -76,6 +78,10 @@ function allowedRecord(
   if (extra.length > 0) return { ok: false, tampered: extra.some((key) => IDENTITY_FIELDS.has(key)) }
   if (!required.every((key) => names.includes(key))) return { ok: false, tampered: false }
   return { ok: true, value: record }
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
 }
 
 function isSafeInt(value: unknown): value is number {
@@ -114,6 +120,24 @@ function optionalInt(source: RecordValue, key: string): EditorParseResult<number
   return isSafeInt(value) ? { ok: true, value } : { ok: false, tampered: false }
 }
 
+function optionalFocus(source: RecordValue, key: 'x' | 'y'): EditorParseResult<number | undefined> {
+  if (!Object.hasOwn(source, key) || source[key] === undefined) return { ok: true, value: undefined }
+  const value = source[key]
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
+    return { ok: false, tampered: false }
+  }
+  return { ok: true, value }
+}
+
+function optionalProjectVersion(source: RecordValue): EditorParseResult<number | undefined> {
+  if (!Object.hasOwn(source, 'projectVersion') || source.projectVersion === undefined) {
+    return { ok: true, value: undefined }
+  }
+  return isSafeInt(source.projectVersion) && source.projectVersion >= 1
+    ? { ok: true, value: source.projectVersion }
+    : { ok: false, tampered: false }
+}
+
 function parseOptionalText(
   source: RecordValue,
   key: string,
@@ -147,18 +171,33 @@ function parseReplacementTarget(
   }
 }
 
-type ReplacementFields = Pick<ReplacementInput, 'nodeId' | 'instance' | 'sourceIn' | 'sourceFrames'>
+type ReplacementFields = Pick<
+  ReplacementInput,
+  'nodeId' | 'instance' | 'x' | 'y' | 'sourceIn' | 'sourceFrames'
+>
+
+function parseFocus(source: RecordValue): EditorParseResult<ReplacementFields> {
+  const value: ReplacementFields = {}
+  for (const key of ['x', 'y'] as const) {
+    const field = optionalFocus(source, key)
+    if (!field.ok) return field
+    if (field.value !== undefined) value[key] = field.value
+  }
+  return { ok: true, value }
+}
 
 function parseReplacementFields(source: RecordValue): EditorParseResult<ReplacementFields> {
   const nodeId = parseOptionalText(source, 'nodeId', 64)
   if (!nodeId.ok) return nodeId
   const instance = parseOptionalText(source, 'instance', 64)
   if (!instance.ok) return instance
+  const focus = parseFocus(source)
+  if (!focus.ok) return focus
   const sourceIn = optionalInt(source, 'sourceIn')
   if (!sourceIn.ok) return sourceIn
   const sourceFrames = optionalInt(source, 'sourceFrames')
   if (!sourceFrames.ok) return sourceFrames
-  const value: ReplacementFields = {}
+  const value: ReplacementFields = focus.value
   if (nodeId.value !== undefined) value.nodeId = nodeId.value
   if (instance.value !== undefined) value.instance = instance.value
   if (sourceIn.value !== undefined) value.sourceIn = sourceIn.value
@@ -233,11 +272,20 @@ export function parseInitEditorBody(body: unknown): EditorParseResult<InitEditor
   if (!isSafeInt(width) || !isSafeInt(height) || !isSafeInt(frameCount)) {
     return { ok: false, tampered: false }
   }
-  if (typeof fps !== 'number' || !Number.isFinite(fps)) return { ok: false, tampered: false }
+  if (!isFiniteNumber(fps)) return { ok: false, tampered: false }
   const subtitles = parseList(source.subtitles, EDITOR_MAX_SUBTITLES, parseSubtitle)
   if (!subtitles.ok) return subtitles
+  const projectVersion = optionalProjectVersion(source)
+  if (!projectVersion.ok) return projectVersion
   const timeline: InitTimelineInput = { width, height, fps, frameCount, subtitles: subtitles.value }
-  return { ok: true, value: { ...timeline, source: target.value } }
+  return {
+    ok: true,
+    value: {
+      ...timeline,
+      source: target.value,
+      ...(projectVersion.value === undefined ? {} : { projectVersion: projectVersion.value }),
+    },
+  }
 }
 
 function parsePauseAnalysisId(value: unknown): EditorParseResult<string | undefined> {
@@ -293,9 +341,12 @@ export function parseSaveEditorBody(body: unknown): EditorParseResult<SaveEditor
   if (!subtitles.ok) return subtitles
   const pauseTrim = parsePauseTrim(source.pauseTrim)
   if (!pauseTrim.ok) return pauseTrim
+  const projectVersion = optionalProjectVersion(source)
+  if (!projectVersion.ok) return projectVersion
   const timeline: SaveTimelineInput = { replacements: replacements.value, subtitles: subtitles.value }
   const result: SaveEditorInput = { ...timeline, expectedRevision: source.expectedRevision }
   if (pauseTrim.value !== undefined) result.pauseTrim = pauseTrim.value
+  if (projectVersion.value !== undefined) result.projectVersion = projectVersion.value
   return { ok: true, value: result }
 }
 

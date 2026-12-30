@@ -338,3 +338,22 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.layerCatalog {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.layerCatalog label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding-block: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.layerCatalog input {
+  accent-color: var(--os-color-accent);
+}

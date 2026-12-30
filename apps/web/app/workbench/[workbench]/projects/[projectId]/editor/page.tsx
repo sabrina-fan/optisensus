@@ -70,6 +70,7 @@ function EditorPageView({ detail, project, navigation, activeKey }: ProjectPageC
           workspaceId={detail.workspace.id}
           projectId={project.id}
           projectName={project.name}
+          projectVersion={project.version}
           canWrite={project.canWrite}
         />
         <details className={room.inspection} data-testid="editor-delivery-section">

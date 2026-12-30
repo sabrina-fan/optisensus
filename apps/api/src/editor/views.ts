@@ -4,6 +4,7 @@ import type {
   EditorRevisionSummary,
   EditorState,
 } from './types.js'
+import { layersOf } from './layers.js'
 import { editorPreview } from './timeline.js'
 
 export function editorDetailOf(record: EditorRevisionRecord): EditorRevisionDetail {
@@ -12,6 +13,7 @@ export function editorDetailOf(record: EditorRevisionRecord): EditorRevisionDeta
     summary: record.summary,
     snapshot: record.snapshot,
     preview: editorPreview(record.snapshot, record.revision),
+    layers: layersOf(record.snapshot),
   }
 }
 
@@ -26,5 +28,6 @@ export function editorStateOf(
     currentRevision: current?.revision ?? null,
     revisions: summaries,
     active: active === null ? null : editorDetailOf(active),
+    ...(current ? { layers: layersOf(current.snapshot) } : {}),
   }
 }

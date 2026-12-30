@@ -6,6 +6,7 @@ import {
   type EditorAssetOption,
 } from '../../../../../../lib/editor-model.ts'
 import type { EditorWorkspaceState } from './use-editor-workspace.ts'
+import type { EditorLayer } from '../../../../../../lib/editor-types.ts'
 import { EditorPauseTrimPanel } from './EditorPauseTrimPanel.tsx'
 import { EditorSubtitleList } from './EditorSubtitleList.tsx'
 import { ReplacementEditor } from './EditorDraftRows.tsx'
@@ -28,7 +29,7 @@ function DraftHeading({ state, canWrite }: { state: EditorWorkspaceState; canWri
     return (
       <div className={styles.actions} ref={revealDraft} key="copy" role="status">
         <strong>正在编辑修订 {state.copyRevision} 的副本</strong>
-        <span className={styles.hint}>预览和导出使用已保存版本。另存后生成新修订。</span>
+        <span className={styles.hint}>画面预览显示草稿替换。导出使用已保存版本。</span>
         <button type="button" className="os-button" disabled={state.busy} onClick={state.discardCopy}>
           放弃副本，返回原草稿
         </button>
@@ -73,11 +74,13 @@ function DraftHeading({ state, canWrite }: { state: EditorWorkspaceState; canWri
 function DraftEditors({
   state,
   assets,
+  layers,
   fps,
   frameCount,
 }: {
   state: EditorWorkspaceState
   assets: readonly EditorAssetOption[]
+  layers: readonly EditorLayer[]
   fps: number
   frameCount: number
 }) {
@@ -96,12 +99,47 @@ function DraftEditors({
       <ReplacementEditor
         rows={draft.replacements}
         assets={assets}
+        layers={layers}
         busy={state.busy}
-        onAdd={() => state.addReplacement(defaultReplacementAsset(assets), fps, frameCount)}
+        onAdd={() =>
+          state.addReplacement(
+            defaultReplacementAsset(assets),
+            fps,
+            frameCount,
+            0,
+            state.selectedLayer ?? layers[0],
+          )
+        }
         onChange={state.updateReplacement}
         onRemove={state.removeReplacement}
       />
     </>
+  )
+}
+
+function LayerCatalog({ state, canWrite }: { state: EditorWorkspaceState; canWrite: boolean }) {
+  const { layers, selectedLayer } = state
+  return (
+    <fieldset
+      className={styles.layerCatalog}
+      data-testid="editor-layer-catalog"
+      disabled={!canWrite || state.busy}
+    >
+      <legend className={styles.fieldLabel}>插入素材的目标图层</legend>
+      {layers.map((layer) => (
+        <label key={layer.zIndex} data-testid="editor-layer-catalog-row">
+          <input
+            type="radio"
+            name="editor-layer"
+            checked={(selectedLayer ?? layers[0])?.zIndex === layer.zIndex}
+            onChange={() => state.selectLayer(layer)}
+          />
+          <span className={styles.grow}>
+            {layer.label} · {layer.nodeId}/{layer.instance} · {layer.fromFrame}–{layer.toFrame} 帧
+          </span>
+        </label>
+      ))}
+    </fieldset>
   )
 }
 
@@ -151,11 +189,18 @@ export function EditorDraftPanel({
   return (
     <section className={styles.panel} data-testid="editor-draft-panel">
       <DraftHeading state={state} canWrite={canWrite} />
+      <LayerCatalog state={state} canWrite={canWrite} />
 
       {canWrite ? (
         <>
           <DraftActions state={state} latestRevision={latestRevision} />
-          <DraftEditors state={state} assets={assets} fps={fps} frameCount={frameCount} />
+          <DraftEditors
+            state={state}
+            assets={assets}
+            layers={state.layers}
+            fps={fps}
+            frameCount={frameCount}
+          />
         </>
       ) : null}
       <EditorPauseTrimPanel pause={state.pauseTrim} canWrite={canWrite} busy={state.busy} />

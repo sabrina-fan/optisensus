@@ -81,6 +81,11 @@ export const editorFailureByCode: Readonly<Record<EditorErrorCode, EditorFailure
     message: '工程已更新，请重新打开后修改。',
     reason: 'editor_revision_stale',
   },
+  EDITOR_PROJECT_STALE: {
+    status: 409,
+    message: '工程版本已变化，请重新加载后修改。',
+    reason: 'editor_project_stale',
+  },
   EDITOR_REVISION_CONFLICT: {
     status: 409,
     message: '工程修订已变化，请刷新后重试。',
