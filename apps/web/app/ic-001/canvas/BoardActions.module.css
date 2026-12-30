@@ -18,8 +18,91 @@
   justify-content: flex-end;
   gap: 10px;
 }
+.workspace .confirm footer button {
+  font-size: 14px;
+  width: auto;
+  padding-inline: 12px;
+}
 .confirm button.danger {
   color: var(--os-color-danger);
   background: var(--os-color-danger-bg);
   border: 1px solid var(--os-color-danger-border);
+}
+.sidebar {
+  position: relative;
+}
+.grip {
+  position: absolute;
+  inset: 0 -4px 0 auto;
+  z-index: 4;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.grip:hover,
+.grip:focus-visible,
+.grip:active {
+  background: linear-gradient(to right, transparent 3px, var(--os-color-accent) 3px 5px, transparent 5px);
+}
+@media (min-width: 1200px) {
+  .workspace[data-compact='false'] {
+    grid-template-columns: var(--side-width) minmax(0, 1fr);
+  }
+}
+@media (max-width: 1199px) {
+  .grip {
+    display: none;
+  }
+}
+.info {
+  position: absolute;
+  z-index: 5;
+  right: 14px;
+  top: 126px;
+  max-height: calc(100% - 204px);
+  overflow: auto;
+  width: min(248px, calc(100% - 28px));
+  padding: 10px 14px;
+  border: var(--board-line);
+  border-radius: 12px;
+  box-shadow: var(--board-lift);
+  background: var(--os-color-surface);
+  user-select: text;
+}
+.info h3 {
+  font-size: 15px;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.info header,
+.info dl div,
+.help dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.info dl,
+.help dl {
+  margin: 6px 0;
+  font-size: 13px;
+}
+.help dl div {
+  padding: 8px 12px;
+}
+.info dl div {
+  padding: 4px 0;
+}
+.info dt,
+.help dt {
+  color: var(--os-color-text-muted);
+}
+.info dd,
+.help dd {
+  margin: 0;
+  text-align: right;
+}
+.help[open] {
+  display: block;
+  white-space: normal;
 }

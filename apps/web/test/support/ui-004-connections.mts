@@ -48,48 +48,71 @@ export async function assistant(page: Page, evidence: string) {
 
 export async function portClearance(page: Page, evidence: string) {
   const results = []
-  for (const width of [1440, 768, 390]) {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const board = page.getByTestId('board')
+  await expect.poll(() => board.evaluate((el) => el.clientWidth)).toBe(1160)
+  results.push(await verifyPorts(page, 1440, true))
+  await page.screenshot({ path: resolve(evidence, 'ports-expanded.png') })
+  await page.getByRole('button', { name: '返回画布编辑区' }).click()
+  for (const width of [1440, 801, 768, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
     await expect.poll(() => page.getByTestId('board').evaluate((el) => el.clientWidth)).toBe(width)
-    await page.getByRole('button', { name: '适应', exact: true }).click()
-    await expect
-      .poll(() =>
-        page
-          .getByTestId('board-node')
-          .last()
-          .evaluate((el) => el.getBoundingClientRect().right),
-      )
-      .toBeGreaterThan(width * 0.8)
-    const first = page.getByTestId('board-node').first()
-    const input = first.getByLabel('输入端口')
-    const output = page.getByTestId('board-node').last().getByLabel('输出端口')
-    const edges = page.getByTestId('board-edge')
-    await expect
-      .poll(() => output.evaluate((el) => el.getBoundingClientRect().right))
-      .toBeLessThanOrEqual(width)
-    const { rail, rect, horizontal, clearance } = await measurePort(page, input)
-    results.push({ viewport: width, rail, ...rect, horizontal, clearance })
-    console.log('port', JSON.stringify(results.at(-1)))
-    expect(horizontal).toBe(width <= 640)
-    expect(clearance).toBeGreaterThanOrEqual(8)
-    expect(rect.hit).toBe(true)
-    expect(rect.width).toBeGreaterThanOrEqual(23.9)
-    await output.dragTo(input)
-    await expect(edges).toHaveCount(2)
-    await input.click()
-    await expect(edges).toHaveCount(1)
-    await output.press('Enter')
-    await input.press('Enter')
-    await expect(edges).toHaveCount(2)
-    await expect(input).toBeEnabled()
-    await input.press('Enter')
-    await expect(edges).toHaveCount(1)
+    results.push(await verifyPorts(page, width, false))
     await page.screenshot({ path: resolve(evidence, 'ports-' + width + '.png') })
   }
+  await page.setViewportSize({ width: 801, height: 600 })
+  results.push(await verifyPorts(page, 801, false, true))
+  await page.screenshot({ path: resolve(evidence, 'ports-short.png') })
   await writeFile(resolve(evidence, 'ports.json'), JSON.stringify(results))
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.reload()
   await expect(page.getByTestId('board-edge')).toHaveCount(1)
+  await page.getByRole('button', { name: '展开图层' }).click()
+  await expect.poll(() => board.evaluate((el) => el.clientWidth)).toBe(1160)
+}
+
+async function verifyPorts(page: Page, width: number, expanded: boolean, short = false) {
+  await page.getByRole('button', { name: '适应', exact: true }).click()
+  await expect
+    .poll(() =>
+      page
+        .getByTestId('board-node')
+        .last()
+        .evaluate((el) => el.getBoundingClientRect().right),
+    )
+    .toBeGreaterThan(width * 0.8)
+  const first = page.getByTestId('board-node').first()
+  const input = first.getByLabel('输入端口')
+  const output = page.getByTestId('board-node').last().getByLabel('输出端口')
+  const edges = page.getByTestId('board-edge')
+  await expect
+    .poll(() => output.evaluate((el) => el.getBoundingClientRect().right))
+    .toBeLessThanOrEqual(width)
+  const { rail, rect, horizontal, clearance } = await measurePort(page, input)
+  const save = await page.getByTestId('board-save').boundingBox()
+  expect(save!.x + save!.width).toBeLessThanOrEqual(width)
+  const result = { viewport: width, expanded, short, rail, ...rect, horizontal, clearance }
+  console.log('port', JSON.stringify(result))
+  if (expanded || short) expect(horizontal).toBe(true)
+  else expect(horizontal).toBe(width <= 640)
+  expect(clearance).toBeGreaterThanOrEqual(8)
+  expect(rect.hit).toBe(true)
+  expect(rect.width).toBeGreaterThanOrEqual(23.9)
+  for (const name of ['适应', '快捷键帮助', '平移', '图片信息', '清空画布']) {
+    await page.getByRole('button', { name, exact: true }).click({ trial: true, timeout: 3500 })
+  }
+  await output.dragTo(input)
+  await expect(edges).toHaveCount(2)
+  await input.click()
+  await expect(edges).toHaveCount(1)
+  await output.press('Enter')
+  await input.press('Enter')
+  await expect(edges).toHaveCount(2)
+  await expect(input).toBeEnabled()
+  await input.press('Enter')
+  await expect(edges).toHaveCount(1)
+
+  return result
 }
 
 async function measurePort(page: Page, input: Locator) {
@@ -116,4 +139,13 @@ async function measurePort(page: Page, input: Locator) {
   const gapY = Math.max(rail.y - rect.top - rect.height, rect.top - rail.bottom, 0)
   const clearance = gapX && gapY ? Math.hypot(gapX, gapY) : Math.max(gapX, gapY)
   return { rail, rect, horizontal: rail.width > rail.height, clearance }
+}
+
+export async function openImportedSidebar(page: Page) {
+  const board = page.getByTestId('board')
+  await expect.poll(() => board.evaluate((el) => el.clientWidth)).toBe(1440)
+  await page.getByRole('button', { name: '展开图层' }).click()
+  await expect(page.getByRole('separator', { name: '调整侧栏宽度' })).toHaveAttribute('aria-valuenow', '312')
+  await expect.poll(() => board.evaluate((el) => el.clientWidth)).toBe(1128)
+  await page.getByRole('button', { name: '画布库', exact: true }).click()
 }

@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { boardPair, asViewer } from './ic-board-support.mts'
-import { button, fixtures, read, save } from './support/ic-002-board-tools.mts'
+import { buildWebPersonalInsertPackage } from './support/personal-assets-web-fixtures.mts'
+import { permissionApiRequest } from './support/permissions-web-api.mts'
+import { button, fixtures, read, save, services } from './support/ic-002-board-tools.mts'
 fixtures()
 test.use({ viewport: { width: 1500, height: 960 }, actionTimeout: 4000 })
 test('IC-BOARD-QUICKADD 缩放平移后空白双击添加一次，取消、节点和素材撤销', async ({ page }) => {
@@ -16,7 +18,7 @@ test('IC-BOARD-QUICKADD 缩放平移后空白双击添加一次，取消、节�
   const add = board.locator('[data-panel]').getByRole('button', { name: '添加文本' })
   await board.dblclick({ position: { x: 670, y: 210 } })
   await expect(add).toBeVisible()
-  await board.locator('[data-panel]').getByText('取消').click()
+  await board.locator('[data-panel]').getByRole('button', { name: '取消', exact: true }).click()
   await expect(page.getByTestId('board-save')).toBeDisabled()
   await button(page, '放大画布').click()
   const rect = (await board.boundingBox())!
@@ -53,5 +55,37 @@ test('IC-BOARD-QUICKADD 缩放平移后空白双击添加一次，取消、节�
   await asViewer(page, user.workspace, 'quickreader')
   await board.dblclick({ position: { x: 135, y: 100 } })
   await expect(add).toHaveCount(0)
+  expect(blocked).toEqual([])
+})
+
+test('IC-BOARD-QUICKADD 素材库插入可撤销，保存不提交已撤销的引用', async ({ page }) => {
+  const { user, doc, react, blocked } = await boardPair(page, 'boardlibrary')
+  const fixture = await buildWebPersonalInsertPackage()
+  const imported = await permissionApiRequest(
+    services.apiBase,
+    '/v1/workbench/workspaces/' + user.workspace + '/workbenches/ic/personal-assets/import',
+    {
+      method: 'POST',
+      cookie: user.headers.Cookie,
+      body: { fileName: '合成素材.zip', contentBase64: fixture.archive.toString('base64') },
+    },
+  )
+  expect(imported.status, imported.text).toBe(201)
+  await react()
+  await button(page, '创作工具').click()
+  await button(page, '我的素材').click()
+  await page
+    .getByTestId('personal-asset-item')
+    .filter({ hasText: '插入文字素材' })
+    .getByTestId('personal-asset-insert')
+    .click()
+  await expect(page.getByTestId('board-node')).toHaveCount(1)
+  await button(page, '撤销').click()
+  await expect(page.getByTestId('board-node')).toHaveCount(0)
+  await page.getByTestId('board-background').selectOption('dots')
+  const request = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/document'))
+  await save(page)
+  expect((await request).postDataJSON()).not.toHaveProperty('imports')
+  expect(await read(user, doc.id)).toEqual({ ...doc.document, backgroundMode: 'dots' })
   expect(blocked).toEqual([])
 })

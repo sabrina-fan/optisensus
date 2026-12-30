@@ -5,7 +5,8 @@ import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
 import { LayerBrowser, ShowLayers } from './CanvasStudio.tsx'
 import { useBoardClipboard } from './board-clipboard.ts'
 import { ConnectionMenu } from './ConnectionMenu.tsx'
-import { ClearBoard } from './BoardActions.tsx'
+import { BoardHelp, NodeInfo } from './BoardPanels.tsx'
+import { ClearBoard, Background, ImageInfoToggle } from './BoardActions.tsx'
 import { BoardIcon } from './BoardIcon.tsx'
 import { BoardAssistant } from './BoardAssistant.tsx'
 import { screenToWorld, zoomViewportAt } from '../../ic-002/canvas-lab/viewport.ts'
@@ -46,6 +47,7 @@ function Zoom({ b, fit, g }: { b: Board; fit: () => void; g: Gestures }) {
         +
       </button>
       <button onClick={fit}>适应</button>
+      <BoardHelp />
       <BoardDeriveAction
         node={
           b.current.selection.length === 1
@@ -148,6 +150,7 @@ function Surface({ b, edit, workspace }: SurfaceProps) {
       }}
     >
       <GraphLayer b={b} g={g} edit={edit} />
+      <NodeInfo b={b} />
       {!b.current.nodes.length && (
         <div className={styles.empty}>
           <strong>从一个节点开始</strong>
@@ -206,6 +209,7 @@ function Bar({ b, state, canvas, cyHref }: { b: Board } & Props) {
         </button>
         <Jump name="节点工具" dirty={state.canWrite && b.dirty} />
         <Background b={b} />
+        <ImageInfoToggle b={b} />
         <ClearBoard b={b} />
         <button
           className={styles.primary}
@@ -336,24 +340,6 @@ function usePanels() {
   })
 
   return { links, assistant, tools, trigger, show, open, dismiss }
-}
-
-function Background({ b }: { b: Board }) {
-  return (
-    <select
-      aria-label="画布背景"
-      data-testid="board-background"
-      disabled={b.locked}
-      value={b.background}
-      onChange={(e) =>
-        b.setBackground(e.target.value === 'blank' ? 'blank' : e.target.value === 'dots' ? 'dots' : 'lines')
-      }
-    >
-      <option value="dots">点阵</option>
-      <option value="lines">网格</option>
-      <option value="blank">纯色</option>
-    </select>
-  )
 }
 
 function surfaceKey(b: Board, g: Gestures) {

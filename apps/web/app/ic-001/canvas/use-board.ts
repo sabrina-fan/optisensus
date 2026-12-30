@@ -12,9 +12,10 @@ import {
   removeNodes,
   type Kind,
   type Point,
-  type Snapshot,
+  type Snapshot as GraphSnapshot,
 } from './board-model.ts'
 
+type Snapshot = GraphSnapshot & { showImageInfo?: boolean }
 type Link = { node: string; port: string; point: Point }
 type Edit = { past: Snapshot[]; current: Snapshot; future: Snapshot[] }
 function sameViewport(a: CanvasDocument['viewport'], b: CanvasDocument['viewport']) {
@@ -123,13 +124,20 @@ function inheritHistory({ past, current }: Edit, mediaKeys: Set<string> | undefi
     })
   }
 }
+function initialSnapshot(doc: CanvasDocument, selection: string[] = []): Snapshot {
+  return {
+    showImageInfo: doc.showImageInfo,
+    nodes: doc.nodes,
+    edges: doc.edges,
+    selection: selection,
+  }
+}
 function useHistory(doc: CanvasDocument, locked: boolean) {
   const [transfer] = useState(() => (locked ? undefined : appended.get(doc)))
   useEffect(() => {
     appended.delete(doc)
   }, [doc])
-  const initial = { nodes: doc.nodes, edges: doc.edges, selection: transfer?.selection ?? [] }
-
+  const initial = initialSnapshot(doc, transfer?.selection)
   const [message, report] = useState('')
   const [edit, set] = useState<Edit>({ past: transfer?.past ?? [], current: initial, future: [] })
   const { past, current, future } = edit
@@ -157,7 +165,11 @@ function useHistory(doc: CanvasDocument, locked: boolean) {
     const prev = latest.current
     if (locked || next === prev.current) return
     focus.current = next.selection[0] ?? 'surface'
-    update({ past: [...prev.past.slice(-59), prev.current], current: next, future: [] })
+    update({
+      past: [...prev.past.slice(-59), prev.current],
+      current: { ...prev.current, ...next },
+      future: [],
+    })
   }
   const travel = useTravel({ locked, latest, focus, surface, report, update, authorize: transfer?.authorize })
   function select(selection: string[]) {
@@ -202,7 +214,9 @@ function useBoardView(history: ReturnType<typeof useHistory>, doc: CanvasDocumen
   const { view, viewport, setView, reveal } = useBoardFocus(doc.viewport)
   const [background, setBackground] = useState(doc.backgroundMode)
   const size = () => ({ x: surface.current?.clientWidth ?? 800, y: surface.current?.clientHeight ?? 600 })
+  const showImageInfo = current.showImageInfo ?? doc.showImageInfo
   const dirty =
+    showImageInfo !== doc.showImageInfo ||
     current.nodes !== doc.nodes ||
     current.edges !== doc.edges ||
     !sameViewport(viewport, doc.viewport) ||
@@ -217,6 +231,7 @@ function useBoardView(history: ReturnType<typeof useHistory>, doc: CanvasDocumen
     dirty,
     snapshot: {
       ...doc,
+      showImageInfo,
       media: mediaFor(doc.media, history.mediaKeys, current.nodes),
       nodes: current.nodes,
       edges: current.edges,
@@ -298,12 +313,15 @@ export function useBoard(source: CanvasDocument, locked: boolean) {
   const viewState = useBoardView(history, doc)
   const links = useLinks(history, locked)
   const mutations = useBoardMutations(history, viewState, locked)
+  const [info, showInfo] = useState(false)
   const [highlight, mark] = useState<string>()
   return {
     ...history,
     ...viewState,
     ...links,
     ...mutations,
+    info,
+    showInfo,
     highlight,
     mark,
     locked,

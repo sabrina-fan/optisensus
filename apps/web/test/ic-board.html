@@ -31,10 +31,36 @@
   <button id="undo" disabled>撤销</button>
   <button id="save">保存画布</button
   ><output>打开中</output>
-  <main>
+  <button id="toggle">图片信息</button>
+  <button id="help">快捷键帮助</button>
+  <dialog id="keys" aria-label="画布快捷键"></dialog>
+  <button id="collapse">返回画布编辑区</button>
+  <aside style="float: left; height: 600px; position: relative">
+    图层
+    <div
+      role="separator"
+      tabindex="0"
+      aria-label="调整侧栏宽度"
+      aria-orientation="vertical"
+      style="
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: 8px;
+        height: 100%;
+        cursor: col-resize;
+        background: #c9ced6;
+      "
+    ></div>
+  </aside>
+  <section aria-label="节点信息" hidden><span></span><button>关闭节点信息</button></section>
+  <main tabindex="0" style="overflow: hidden">
     <menu hidden><button>添加文本</button></menu>
   </main>
   <script type="module">
+    import { readSession } from '/workspace.js'
+    import { sessionAccountKey } from '/session.js'
+    import { loadPanel, savePanel, panelKey, panelWidth, minimum, shortcuts } from '/panels.js'
     import { createNode } from '/model.js'
     import { screenToWorld } from '/viewport.js'
     import { canvas } from '/ic.js'
@@ -47,17 +73,43 @@
       status = document.querySelector('output')
     let { document: doc, version } = result.value
     const { x, y, k } = doc.viewport
+    const info = document.querySelector('section')
+    info.querySelector('button').onclick = () => {
+      info.hidden = true
+      board.focus()
+    }
     function render() {
+      info.hidden = true
       board.querySelectorAll('article').forEach((node) => node.remove())
       for (const node of doc.nodes) {
         const item = document.createElement('article')
         item.textContent = node.title
+        const details = document.createElement('button')
+        details.textContent = '节点信息'
+        details.onclick = () => {
+          info.hidden = false
+          info.querySelector('span').textContent = node.title + ' · ' + node.width + ' × ' + node.height
+        }
+        item.append(details)
+        if (node.type === 'image' && node.metadata.dataUrl?.startsWith('data:image/')) {
+          const img = document.createElement('img')
+          img.width = 150
+          img.alt = node.title
+          img.onload = () => {
+            if (doc.showImageInfo) item.append(img.naturalWidth + ' × ' + img.naturalHeight)
+          }
+          img.src = node.metadata.dataUrl
+          item.append(img)
+        }
         item.style.left = node.position.x * k + x + 'px'
         item.style.top = node.position.y * k + y + 'px'
         board.append(item)
       }
     }
     render()
+    board.onkeydown = (event) => {
+      if (event.key === 'Escape') menu.hidden = true
+    }
     board.ondblclick = (event) => {
       if (event.target !== board) return
       const point = { x: event.offsetX, y: event.offsetY }
@@ -83,10 +135,65 @@
         render()
       }
     }
+    const actor = (await (await readSession()).json()).user
+    const key = panelKey(sessionAccountKey(actor.id), id)
+    const prefs = loadPanel(key, doc.sidePanel)
+    const side = document.querySelector('aside'),
+      grip = side.firstElementChild,
+      collapse = document.querySelector('#collapse')
+    function layout() {
+      collapse.textContent = prefs.open ? '返回画布编辑区' : '展开图层'
+      side.hidden = !prefs.open
+      side.style.width = prefs.width + 'px'
+      grip.setAttribute('aria-valuenow', prefs.width)
+    }
+    layout()
+    collapse.onclick = () => {
+      prefs.open = !prefs.open
+      layout()
+      savePanel(key, prefs)
+    }
+    grip.onpointerdown = (e) => {
+      const start = e.clientX,
+        width = prefs.width
+      grip.setPointerCapture(e.pointerId)
+      grip.onpointermove = (event) => {
+        prefs.width = panelWidth(width + event.clientX - start)
+        layout()
+      }
+      grip.onlostpointercapture = () => {
+        grip.onpointermove = null
+        savePanel(key, prefs)
+      }
+    }
+    grip.onkeydown = (e) => {
+      if (e.key === 'Home') {
+        prefs.width = minimum
+        layout()
+        savePanel(key, prefs)
+      }
+    }
+    const help = document.querySelector('#keys')
+    for (const [keys, action] of shortcuts) {
+      const line = document.createElement('p')
+      line.textContent = keys + ' · ' + action
+      help.append(line)
+    }
+    document.querySelector('#help').onclick = () => help.showModal()
+    const toggle = document.querySelector('#toggle')
+    toggle.setAttribute('aria-pressed', doc.showImageInfo)
+    toggle.onclick = () => {
+      doc.showImageInfo = !doc.showImageInfo
+      toggle.setAttribute('aria-pressed', doc.showImageInfo)
+      render()
+    }
     status.textContent = '已打开'
     document.querySelector('#save').onclick = async () => {
       const saved = await canvas.saveCanvasDocument(workspace, id, version, doc)
-      if (saved.ok) version = saved.value.version
+      if (saved.ok) {
+        version = saved.value.version
+        undo.disabled = true
+      }
       status.textContent = saved.ok ? '已保存' : saved.error.code
     }
   </script>

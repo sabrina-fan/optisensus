@@ -67,7 +67,17 @@ function Wave({ src }: { src: string }) {
   ) : null
 }
 
-function Picture({ node, src, fail }: { node: CanvasNode; src: string; fail: () => void }) {
+function Picture({
+  node,
+  src,
+  fail,
+  showInfo,
+}: {
+  showInfo: boolean
+  node: CanvasNode
+  src: string
+  fail: () => void
+}) {
   const [size, set] = useState('')
   const camera = parseCameraControl(node.metadata.cameraControl)
   return (
@@ -80,7 +90,12 @@ function Picture({ node, src, fail }: { node: CanvasNode; src: string; fail: () 
         onLoad={({ currentTarget: i }) => set(i.naturalWidth + ' × ' + i.naturalHeight)}
       />
       <div className={styles.caption}>
-        <span>{size}</span>
+        {showInfo && (
+          <span>
+            {size}
+            {typeof node.metadata.bytes === 'number' && ' · ' + node.metadata.bytes.toLocaleString() + ' B'}
+          </span>
+        )}
         {camera.ok && camera.value.enabled && (
           <span>
             {camera.value.focalLength} mm · f/{camera.value.aperture}
@@ -91,7 +106,7 @@ function Picture({ node, src, fail }: { node: CanvasNode; src: string; fail: () 
   )
 }
 
-function Player({ node, src }: { node: CanvasNode; src: string }) {
+function Player({ node, src, showInfo = true }: { showInfo?: boolean; node: CanvasNode; src: string }) {
   const [failed, set] = useState(false)
   const fail = () => set(true)
   const archived = src.startsWith('/')
@@ -104,7 +119,8 @@ function Player({ node, src }: { node: CanvasNode; src: string }) {
     )
   if (archived && (node.type === 'video' || node.type === 'audio'))
     return <Stream node={node} src={src} fail={fail} />
-  if (archived || src.startsWith('data:image/')) return <Picture node={node} src={src} fail={fail} />
+  if (archived || src.startsWith('data:image/'))
+    return <Picture showInfo={showInfo} node={node} src={src} fail={fail} />
   if (src.startsWith('data:video/')) return <Film title={node.title} src={src} fail={fail} />
   return (
     <>
@@ -123,13 +139,15 @@ function Player({ node, src }: { node: CanvasNode; src: string }) {
 export const Preview = memo(function Preview({
   node,
   expanded = false,
+  showInfo = true,
 }: {
   node: CanvasNode
   expanded?: boolean
+  showInfo?: boolean
 }) {
   const archive = useArchiveSource(node)
   const src = mediaSource(node)
-  if (src) return <Player key={src} node={node} src={src} />
+  if (src) return <Player showInfo={showInfo} key={src} node={node} src={src} />
   if (archive && expanded)
     return (
       <div className={styles.archive}>
@@ -139,7 +157,7 @@ export const Preview = memo(function Preview({
   if (archive)
     return (
       <VisibleMedia key={archive}>
-        <Player node={node} src={archive} />
+        <Player showInfo={showInfo} node={node} src={archive} />
       </VisibleMedia>
     )
   return <Placeholder node={node} />

@@ -1,3 +1,4 @@
+import { BoardIcon } from './BoardIcon.tsx'
 import { useRef } from 'react'
 import type { Board } from './use-board.ts'
 import styles from './Board.module.css'
@@ -17,7 +18,8 @@ export function ClearBoard({ b }: { b: Board }) {
   }
   return (
     <>
-      <button type="button" disabled={disabled} onClick={() => modal.current?.showModal()}>
+      <button type="button" title="清空画布" disabled={disabled} onClick={() => modal.current?.showModal()}>
+        <BoardIcon name="删除" />
         清空画布
       </button>
       <dialog
@@ -40,5 +42,48 @@ export function ClearBoard({ b }: { b: Board }) {
         </footer>
       </dialog>
     </>
+  )
+}
+
+export function Background({ b }: { b: Board }) {
+  return (
+    <select
+      aria-label="画布背景"
+      data-testid="board-background"
+      disabled={b.locked}
+      value={b.background}
+      onChange={(e) =>
+        b.setBackground(e.target.value === 'blank' ? 'blank' : e.target.value === 'dots' ? 'dots' : 'lines')
+      }
+    >
+      <option value="dots">点阵</option>
+      <option value="lines">网格</option>
+      <option value="blank">纯色</option>
+    </select>
+  )
+}
+export function ImageInfoToggle({ b }: { b: Board }) {
+  return (
+    <button
+      type="button"
+      disabled={b.locked}
+      title="图片信息"
+      aria-pressed={b.snapshot.showImageInfo}
+      onClick={() => b.commit({ ...b.current, showImageInfo: !b.snapshot.showImageInfo })}
+    >
+      <svg
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        aria-hidden="true"
+      >
+        <rect x="3" y="4" width="18" height="16" rx="3" />
+        <path d="m3 16 5-5 4 4 2-2 7 6M16 8v3" />
+      </svg>
+      图片信息
+    </button>
   )
 }

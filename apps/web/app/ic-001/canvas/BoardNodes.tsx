@@ -137,7 +137,7 @@ export function Nodes({ b, nodes, edit }: Props) {
         </header>
         {node.type !== 'group' && (
           <>
-            <Preview node={node} />
+            <Preview node={node} showInfo={b.snapshot.showImageInfo} />
             <Ports node={node} b={b} />
           </>
         )}
@@ -154,6 +154,16 @@ function Actions({ node, b, edit }: Omit<Props, 'nodes'> & { node: CanvasNode })
   return (
     <div className={styles.hover + ' ' + zoom.tools}>
       {node.type === 'text' && <FontTools b={b} node={node} />}
+      <button
+        aria-label="节点信息"
+        title="节点信息"
+        onClick={() => {
+          b.select([node.id])
+          b.showInfo(true)
+        }}
+      >
+        ⓘ
+      </button>
       <button aria-label="属性" title="属性" onClick={() => edit(node.id)}>
         <BoardIcon name="属性" />
       </button>
