@@ -117,6 +117,7 @@ export type WorkflowHarness = {
     workbench: 'ic' | 'cy' | 'jm',
     name: string,
   ): Promise<ProjectIdentity>
+  addMember(sc: WorkflowScenario): Promise<ActiveAccount>
   addViewer(sc: WorkflowScenario): Promise<ActiveAccount>
   request(path: string, options?: RequestOptions): Promise<ApiResponse>
   api(sc: WorkflowScenario, suffix: string, options?: RequestOptions): Promise<ApiResponse>

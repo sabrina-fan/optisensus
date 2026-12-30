@@ -211,17 +211,11 @@ async function createWorkbenchProject(
   return createNamedProject(context, { ...sc.group, workbench }, name)
 }
 
-async function addViewer(sc: WorkflowScenario): Promise<ActiveAccount> {
+async function addParticipant(sc: WorkflowScenario, role: 'member' | 'viewer'): Promise<ActiveAccount> {
   const context = harnessContext()
-  const email = `wf-viewer-${randomUUID().slice(0, 8)}@example.test`
-  const account = await createActiveAccount(context, email, 'SH005 只读成员')
-  const invitationId = await inviteMember(
-    context,
-    sc.group.account.cookie,
-    sc.group.workspaceId,
-    email,
-    'viewer',
-  )
+  const email = `wf-${role}-${randomUUID().slice(0, 8)}@example.test`
+  const account = await createActiveAccount(context, email, 'SH005 项目成员')
+  const invitationId = await inviteMember(context, sc.group.account.cookie, sc.group.workspaceId, email, role)
   await acceptInvitation(context, account.cookie, invitationId)
   return account
 }
@@ -271,7 +265,8 @@ function workflowHarnessView(
     newScenario,
     createProject: (sc, name) => createGroupProject(harnessContext(), sc.group, name),
     createWorkbenchProject,
-    addViewer,
+    addViewer: (sc) => addParticipant(sc, 'viewer'),
+    addMember: (sc) => addParticipant(sc, 'member'),
     request,
     api,
     samples: (sc) => api(sc, '/samples'),

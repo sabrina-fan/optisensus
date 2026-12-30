@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
-import type { AccessResult } from '../access-policy.ts'
+import { canManageWorkbench, type AccessResult } from '../access-policy.ts'
 import { AccessGuard } from '../access-guard.ts'
 import { WorkflowDatabaseService } from '../workflow-database.service.ts'
 import type { WorkflowStore } from '../workflow-store.ts'
@@ -11,7 +11,8 @@ import { WORKFLOW_FAILURES } from './errors.ts'
 import { parseRunInputs, parseWorkflowDefinition, parseWorkflowName } from './workflow-definition.ts'
 import { requireAcyclic } from './workflow-graph.ts'
 import { WorkflowAdvancer, type WorkflowRunResult } from './workflow-advance.ts'
-import { runView, summaryOf, workflowView } from './workflow-state.ts'
+import { workflowCatalog } from './workflow-catalog.ts'
+import { runView, workflowView } from './workflow-state.ts'
 import {
   WorkflowError,
   isRecord,
@@ -22,6 +23,7 @@ import {
 } from './types.ts'
 
 type Context = {
+  readonly canManage: boolean
   readonly scope: WorkflowScope
   readonly userId: string
   readonly workbench: string
@@ -119,6 +121,7 @@ export class WorkflowService {
       writable,
     )
     const context: Context = {
+      canManage: canManageWorkbench(authorized.role),
       scope: {
         workspaceId: authorized.workspaceId,
         ownerNamespace: authorized.ownerNamespace,
@@ -199,10 +202,15 @@ export class WorkflowService {
     })
   }
 
-  listWorkflows(route: WorkflowRoute): Promise<AccessResult> {
+  listWorkflows(route: WorkflowRoute, query: unknown): Promise<AccessResult> {
     return this.withScope(route, 'list_workflows', false, async (context, store) => {
-      const workflows = await store.listWorkflows(context.scope)
-      return { status: 200, body: { status: 'ok', workflows: workflows.map(summaryOf) } }
+      const workflows = await workflowCatalog(
+        store.listWorkflows(context.scope),
+        adapterOf(context),
+        context.canManage,
+        query,
+      )
+      return { status: 200, body: { status: 'ok', workflows } }
     })
   }
 
@@ -214,6 +222,7 @@ export class WorkflowService {
       const version = await store.findVersion(context.scope, workflowId, workflow.latestVersion)
       if (version === null) throw new WorkflowError('WORKFLOW_NOT_FOUND', '工作流不存在')
       const definition = parseWorkflowDefinition(version.definitionJson, adapter)
+      if (!context.canManage) requireAcyclic(definition)
       return {
         status: 200,
         body: { status: 'ok', workflow: workflowView(workflow, version, definition) },

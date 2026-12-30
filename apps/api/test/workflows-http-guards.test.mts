@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { connectWorkflowStore } from '../src/workflow-store.ts'
 import { workflowTaskIntentKey } from '../src/workflows/task-request.ts'
 import { assertViewerIsolation, mutableDefinition } from './support/workflows-http-flow.mts'
 import {
@@ -12,6 +13,7 @@ import {
   workflowOf,
   workflowPath,
   type WorkflowHarness,
+  type WorkflowScenario,
 } from './support/workflows-http-harness.mts'
 
 let h: WorkflowHarness
@@ -178,4 +180,102 @@ test('项目、工作台、空间与只读角色隔离，不泄露跨范围数�
   const ownGet = await h.getWorkflow(owner, workflow.workflowId)
   assert.equal(ownGet.status, 200)
   assert.equal(bodyAt<{ workflow: { name: string } }>(ownGet, 200).workflow.name, '隔离工作流')
+})
+
+async function assertRejectedWithoutEffects(
+  sc: WorkflowScenario,
+  run: () => ReturnType<WorkflowHarness['createRun']>,
+) {
+  const before = h.simulator.requests.length
+  for (let i = 0; i < 2; i++) {
+    assert.equal(bodyAt<{ code: string }>(await run(), 400).code, 'WORKFLOW_CYCLE')
+  }
+  assert.equal(h.simulator.requests.length, before)
+  assert.deepEqual(runListOf(await h.listRuns(sc)), [])
+  assert.deepEqual(await h.listTasks(sc), [])
+  const usage = '/v1/workbench/workspaces/' + sc.group.workspaceId + '/workbenches/ic/usage/summary'
+  const summary = await h.request(usage + '?projectId=' + sc.project.id, { cookie: sc.group.account.cookie })
+  assert.partialDeepStrictEqual(bodyAt<object>(summary, 200), {
+    counts: { reservations: 0, ledgerEntries: 0 },
+    reservations: [],
+    ledgerEntries: [],
+  })
+}
+
+async function assertVersionHistory(sc: WorkflowScenario, workflowId: string, expected: unknown[]) {
+  const store = await connectWorkflowStore(h.space.runtimeEnv.OPTISENSUS_WORKFLOWS_DATABASE_URL!)
+  const scope = {
+    workspaceId: sc.group.workspaceId,
+    ownerNamespace: sc.group.namespace,
+    workbench: sc.group.workbench,
+    projectId: sc.project.id,
+  }
+  try {
+    for (const [index, definition] of expected.entries()) {
+      const version = await store.findVersion(scope, workflowId, index + 1)
+      assert.deepEqual(version?.definitionJson, definition)
+    }
+  } finally {
+    await store.disconnect()
+  }
+}
+
+test('循环定义仅供管理编辑，员工分页只列当前可运行版本', async () => {
+  const sc = await h.newScenario('ic')
+  const member = await h.addMember(sc)
+  const viewer = await h.addViewer(sc)
+  const sample = sampleOf(await h.samples(sc))
+  const cyclic = mutableDefinition(sample)
+  cyclic.steps[0]!.dependsOn = ['node-merge']
+  const name = '样例-cycle'
+  const create = async (definition: unknown) =>
+    workflowOf(await h.createWorkflow(sc, { name, definition }), 201)
+  const older = await create(sample.definition)
+  const draft = await create(cyclic)
+  const newer = await create(sample.definition)
+  const list = async (query = '', cookie = member.cookie) =>
+    workflowListOf(await h.api(sc, query, { cookie })).map((row) => [row.workflowId, row.latestVersion])
+  assert.deepEqual(await list(), [
+    [newer.workflowId, 1],
+    [older.workflowId, 1],
+  ])
+  assert.deepEqual(await list('', viewer.cookie), await list())
+  assert.deepEqual(await list('?offset=0&limit=1'), [[newer.workflowId, 1]])
+  assert.deepEqual(await list('?offset=1&limit=1'), [[older.workflowId, 1]])
+  assert.deepEqual(await list('?offset=2&limit=1'), [])
+  const stale = await h.api(sc, '/' + draft.workflowId, { cookie: member.cookie })
+  assert.equal(bodyAt<{ code: string }>(stale, 400).code, 'WORKFLOW_CYCLE')
+  assert.equal((await h.api(sc, '?offset=-1')).status, 400)
+  assert.equal((await h.api(sc, '?limit=0')).status, 400)
+  assert.partialDeepStrictEqual(draft, { runnable: false })
+  assert.partialDeepStrictEqual(workflowListOf(await h.listWorkflows(sc)), [
+    { workflowId: newer.workflowId, runnable: true },
+    { workflowId: draft.workflowId, runnable: false },
+    { workflowId: older.workflowId, runnable: true },
+  ])
+  assert.deepEqual(workflowOf(await h.getWorkflow(sc, draft.workflowId)).definition, cyclic)
+  const run = () =>
+    h.api(sc, '/' + draft.workflowId + '/runs', {
+      cookie: member.cookie,
+      method: 'POST',
+      body: { inputs: sample.inputs },
+    })
+  await assertRejectedWithoutEffects(sc, run)
+  const before = h.simulator.requests.length
+  const revise = async (expectedVersion: number, definition: unknown) =>
+    workflowOf(await h.updateWorkflow(sc, draft.workflowId, { expectedVersion, definition }))
+  assert.partialDeepStrictEqual(await revise(1, sample.definition), { latestVersion: 2, runnable: true })
+  assert.deepEqual(await list('?limit=1'), [[draft.workflowId, 2]])
+  const started = runOf(await run(), 201)
+  assert.equal(started.workflowVersion, 2)
+  assert.ok(h.simulator.requests.length > before)
+  assert.partialDeepStrictEqual(await revise(2, cyclic), { latestVersion: 3, runnable: false })
+  assert.deepEqual(await list('?limit=2'), [
+    [newer.workflowId, 1],
+    [older.workflowId, 1],
+  ])
+  assert.equal(bodyAt<{ code: string }>(await run(), 400).code, 'WORKFLOW_CYCLE')
+  assert.equal(runOf(await h.getRun(sc, started.runId)).workflowVersion, 2)
+  assert.equal(runListOf(await h.listRuns(sc)).length, 1)
+  await assertVersionHistory(sc, draft.workflowId, [cyclic, sample.definition, cyclic])
 })
