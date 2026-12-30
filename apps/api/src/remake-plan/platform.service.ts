@@ -22,6 +22,13 @@ import { RemakePlanError } from './errors.ts'
 import type { RemakeReferenceRecord } from '../remake-store.js'
 import type { RemakePlanScope, RemakeShotReplacement, RemakeSpeechAnalysisSnapshot } from './types.ts'
 
+function matchesSpeechPurpose(purpose: string, frozenPurpose?: string) {
+  return (
+    (purpose === 'speech.analyze' || purpose === 'speech.analysis') &&
+    (frozenPurpose === undefined || purpose === frozenPurpose)
+  )
+}
+
 function toSpeechSnapshot(view: SpeechAnalysisView): RemakeSpeechAnalysisSnapshot {
   const analysis = view.analysis
   if (!analysis) {
@@ -186,18 +193,20 @@ export class RemakePlanPlatformService {
 
   async submitSpeechAnalysis(
     actor: RemakePlanScope & { userId: string },
-    request: SpeechAnalysisLookupInput,
-    checkpoint: () => Promise<void>,
+    draft: Omit<SpeechAnalysisLookupInput, 'model'> & { profileKey: string },
+    checkpoint: (request: SpeechAnalysisLookupInput) => Promise<void>,
   ): Promise<RemakeSpeechAnalysisSnapshot> {
     const caller = this.assets.callerOf(actor)
-    const profile = await this.requireSpeechAccess(actor, request)
+    const { profileKey, ...input } = draft
+    const profile = await this.requireSpeechAccess(actor, profileKey)
     if (!profile.available)
       accessFail('SPEECH_ACCESS_DENIED', '语音分析模型不可用', 403, 'speech_access_denied')
+    const request = { ...input, model: { profileKey, purpose: profile.purpose, parameters: {} } }
     const source = request.source.readGrant
     const { url, expiresAt } = await this.assets.transferGrant(caller, source.objectVersion)
     if (!(Date.parse(expiresAt) > Date.now()))
       throw new RemakePlanError('REMAKE_PLAN_PLATFORM_FAILED', '参考片读取授权已过期')
-    await checkpoint()
+    await checkpoint(request)
     const view = await this.speechApi(actor).submitAnalysis(
       caller,
       { ...request, source: { readGrant: { ...source, url, expiresAt } } },
@@ -208,17 +217,21 @@ export class RemakePlanPlatformService {
 
   private async requireSpeechAccess(
     actor: RemakePlanScope & { userId: string },
-    request: SpeechAnalysisLookupInput,
+    profileKey: string,
+    frozenPurpose?: string,
   ) {
-    const { purpose, profileKey } = request.model
-    const profiles = await this.gateway.listCapabilities(actor, actor.userId, { purpose }, this.trace())
-    const profile = profiles.find((p) => p.purpose === purpose && p.profileKey === profileKey)
-    const auth = profile?.authorization
+    const profiles = await this.gateway.listCapabilities(actor, actor.userId, {}, this.trace())
+    const matches = profiles.filter((p) => p.profileKey === profileKey)
+    const [profile] = matches
     if (
+      matches.length !== 1 ||
       !profile ||
-      !auth?.authorized ||
-      auth.state !== 'active' ||
-      (auth.expiresAt !== null && Date.parse(auth.expiresAt) <= Date.now())
+      !matchesSpeechPurpose(profile.purpose, frozenPurpose) ||
+      !profile.capabilities.includes('speech.analysis') ||
+      !profile.authorization.authorized ||
+      profile.authorization.state !== 'active' ||
+      (profile.authorization.expiresAt !== null &&
+        !(Date.parse(profile.authorization.expiresAt) > Date.now()))
     )
       accessFail('SPEECH_ACCESS_DENIED', '无权访问语音任务', 403, 'speech_access_denied')
     return profile
@@ -229,7 +242,7 @@ export class RemakePlanPlatformService {
     request: SpeechAnalysisLookupInput,
     analysisId?: string,
   ): Promise<RemakeSpeechAnalysisSnapshot | null> {
-    await this.requireSpeechAccess(actor, request)
+    const profile = await this.requireSpeechAccess(actor, request.model.profileKey, request.model.purpose)
     if (analysisId) return this.getSpeechAnalysis(actor, analysisId)
     const caller = this.assets.callerOf(actor)
     try {
@@ -246,6 +259,8 @@ export class RemakePlanPlatformService {
         input: request,
       })
       if (replay.rows.length) throw error
+      if (!profile.available)
+        accessFail('SPEECH_ACCESS_DENIED', '语音分析模型不可用', 403, 'speech_access_denied')
       return null
     }
   }

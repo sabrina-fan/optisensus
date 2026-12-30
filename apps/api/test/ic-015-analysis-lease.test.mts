@@ -206,7 +206,7 @@ for (const accepted of [false, true])
   test(
     accepted
       ? 'IC-015 重新分析语音已受理但丢回执，取消 pending 不丢原单、不重复计量'
-      : 'IC-015 重新分析失联，取消 pending 保留原键，明确查无且重新授权后补交一次',
+      : 'IC-015 重新分析失联，取消 pending 保留原键，明确查无只读待核',
     { timeout: 45000 },
     async (t) => {
       const f = await fixture(t, 'cancel')
@@ -223,11 +223,7 @@ for (const accepted of [false, true])
       const analyze = () =>
         h.planReq(f.sc, path + '/analyze', {
           method: 'POST',
-          body: {
-            cuts: f.input.cuts,
-            ocrProfileKey: f.input.ocrProfileKey,
-            speechProfileKey,
-          },
+          body: { cuts: f.input.cuts, ocrProfileKey: f.input.ocrProfileKey, speechProfileKey },
         })
       const sim = h.modelSimulator
       const at = sim.requests.length
@@ -240,23 +236,29 @@ for (const accepted of [false, true])
       const pending = await h.planReq(f.sc, path)
       assert.equal((pending.body as Detail).plan.analysisStatus, 'pending')
       const cancel = await h.planReq(f.sc, path + '/analysis/cancel', { method: 'POST', body: {} })
-      const opened = await h.planReq(f.sc, path)
-      assert.deepEqual((opened.body as Detail).version, original.version)
+      const opened = (await h.planReq(f.sc, path)).body as Detail
+      assert.deepEqual(opened.version, original.version)
       const recovered = await analyze()
-      assert.equal(recovered.status, 200, recovered.text.slice(0, 100))
+      assert.equal(recovered.status, accepted ? 200 : 503, recovered.text.slice(0, 100))
       assertUsage(f, start, 3)
       const requests = sim.requests.slice(at)
       const speech = requests.filter((r) => r.method === 'POST' && r.path === '/v1/speech/analyses')
-      checkAnalysisRecovery(h, at, grants, accepted)
-      if (accepted) assert.equal(speech.length, 1)
-      else assert.equal(speech.length, 2)
+      checkAnalysisRecovery(h, at, grants, true)
+      assert.equal(speech.length, 1)
       assert.equal(new Set(speech.map((r) => (r.body as { idempotencyKey: string }).idempotencyKey)).size, 1)
       assert.ok(!requests.some((r) => r.path.endsWith('/cancel')))
       assert.equal(cancel.status, 409)
       assert.equal((cancel.body as { code: string }).code, 'REMAKE_PLAN_ANALYSIS_CONFLICT')
-      assert.equal((opened.body as Detail).plan.analysisStatus, 'pending')
-      assert.equal((opened.body as Detail).plan.activeAnalysisId, original.plan.activeAnalysisId)
-      assert.equal((recovered.body as Detail).plan.latestVersion, 2)
+      assert.equal(opened.plan.analysisStatus, 'pending')
+      assert.equal(opened.plan.activeAnalysisId, original.plan.activeAnalysisId)
+      if (accepted) assert.equal((recovered.body as Detail).plan.latestVersion, 2)
+      else {
+        assert.equal((recovered.body as { code: string }).code, 'REMAKE_PLAN_ANALYSIS_PENDING')
+        const after = (await h.planReq(f.sc, path)).body as Detail
+        assert.equal(after.plan.analysisStatus, 'pending')
+        assert.deepEqual(after.version, original.version)
+        assert.equal(after.plan.activeAnalysisId, original.plan.activeAnalysisId)
+      }
     },
   )
 

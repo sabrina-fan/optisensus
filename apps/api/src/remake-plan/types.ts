@@ -237,7 +237,6 @@ export type Acceptance = {
   token: string
   ocr: OcrDispatch[]
   speechKey?: string
-  speechResubmitted?: boolean
   speechRequest?: import('../speech-gateway.client.js').SpeechAnalysisLookupInput
   prepared?: PreparedAnalysis
   analysisId?: string

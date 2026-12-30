@@ -1,3 +1,5 @@
+import { startRemakePeer } from './support/ic-015-peer.mts'
+import { usagePath, type SummaryView } from './support/budgeted-call-http-fixtures.mts'
 import { referenceOf } from './support/remake-http-harness-assertions.mts'
 import assert from 'node:assert/strict'
 import { speechEndpoint } from './support/ic-speech-lookup.mts'
@@ -43,7 +45,7 @@ async function loseAnalysis(t: TestContext, accepted = true) {
   }
   const { sha256, objectVersion, byteSize } = sent.source.readGrant
   const source = { sha256, objectVersion, byteSize }
-  return { h, ns, submit, sim, sent, source, speechProfileKey }
+  return { h, ns, submit, sim, sent, source, speechProfileKey, sc, body }
 }
 
 async function restart(t: TestContext, fixture: Awaited<ReturnType<typeof loseAnalysis>>) {
@@ -108,8 +110,19 @@ test('IC-015 丢回执后重启换模，原单只读恢复，不再下载或签�
   assert.equal(sim.requests.filter((r) => r.path === '/v1/speech/analyses').length, 1)
 })
 
-test('IC-015 明确查无后模型停用不得重发，重新授权仅允许原键补交一次', { timeout: 45000 }, async (t) => {
-  const { h, sim, submit, ns, speechProfileKey } = await loseAnalysis(t, false)
+async function usage(f: Awaited<ReturnType<typeof loseAnalysis>>) {
+  const response = await f.h.context().client.request(usagePath(f.sc, '/summary'), {
+    cookie: f.sc.group.account.cookie,
+  })
+  assert.equal(response.status, 200, response.text)
+  const { reservations, ledgerEntries, totals } = response.body as SummaryView
+  return { reservations, ledgerEntries, totals }
+}
+
+test('IC-015 明确查无后停用、重新授权和重启只查原键，迟到回执可恢复', { timeout: 45000 }, async (t) => {
+  const fixture = await loseAnalysis(t, false)
+  const { h, sim, submit, ns, speechProfileKey, sc, body } = fixture
+  const before = await usage(fixture)
   const speechPosts = () => sim.requests.filter((r) => r.path === '/v1/speech/analyses')
   const grants = h.platform.readGrants.length
   sim.setProfileEnabled(ns, speechProfileKey, false)
@@ -123,14 +136,42 @@ test('IC-015 明确查无后模型停用不得重发，重新授权仅允许原�
   }
   sim.loseNextAnalysisBeforeCommit()
   assert.equal((await submit()).status, 503)
-  assert.equal(speechPosts().length, 2)
+  assert.equal(speechPosts().length, 1)
   await h.restart()
   const pending = await submit()
   assert.equal(pending.status, 503, pending.text)
   assert.equal((pending.body as { code: string }).code, 'REMAKE_PLAN_ANALYSIS_PENDING')
-  assert.equal(speechPosts().length, 2)
-  assert.equal(h.platform.readGrants.length, grants + 1)
+  assert.equal(speechPosts().length, 1)
+  assert.equal(h.platform.readGrants.length, grants)
+  const lookups = () => sim.requests.filter((r) => r.path === '/v1/speech/analyses/lookup')
+  assert.equal(lookups().length, 3)
+  const peer = await startRemakePeer(t, h)
+  const path = `/v1/workbench/workspaces/${sc.group.workspaceId}/workbenches/ic/projects/${sc.project.id}/remake-plans`
+  const retry = await peer.request(path, { method: 'POST', body, cookie: sc.group.account.cookie })
+  assert.equal(retry.status, 503, retry.text)
+  assert.equal((retry.body as { code: string }).code, 'REMAKE_PLAN_ANALYSIS_PENDING')
+  assert.deepEqual(await usage(fixture), before)
+  assert.equal(h.platform.readGrants.length, grants)
+  assert.equal(speechPosts().length, 1)
   const orders = sim.requests.filter((r) => r.path.startsWith('/v1/speech/analyses'))
   assert.equal(new Set(orders.map((r) => (r.body as { idempotencyKey: string }).idempotencyKey)).size, 1)
-  assert.equal(orders.filter((r) => r.path.endsWith('/lookup')).length, 3)
+  assert.equal(orders.filter((r) => r.path.endsWith('/lookup')).length, 4)
+  const reads = await restart(t, fixture)
+  assert.equal((await submit()).status, 503)
+  const restored = await submit()
+  assert.equal(restored.status, 201, restored.text)
+  assert.equal(
+    (restored.body as { plan: { activeAnalysisId: string } }).plan.activeAnalysisId,
+    'spa_test_001',
+  )
+  for (const read of reads as (typeof fixture.sent)[]) {
+    assert.deepEqual(read, {
+      ...fixture.sent,
+      context: { ...fixture.sent.context, traceId: read.context.traceId },
+      source: { readGrant: fixture.source },
+    })
+  }
+  assert.equal(reads.length, 2)
+  assert.equal(speechPosts().length, 1)
+  assert.equal(h.platform.readGrants.length, grants)
 })
