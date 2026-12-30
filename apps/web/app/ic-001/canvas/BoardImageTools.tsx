@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { checkWriter, directorUser } from '../../ic-005/director-lab/director-draft.ts'
+import { checkWriter, directorUser } from '../../ic-005/director-lab/director-access.ts'
 import { useArchiveSource } from './BoardArchiveMedia.tsx'
 import { mediaSource } from './BoardMedia.tsx'
 import { frame } from './board-model.ts'
