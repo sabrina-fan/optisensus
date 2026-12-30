@@ -1,3 +1,4 @@
+import './canvas-png-http.mts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { isRecord } from '../src/mp-005-contract-base.ts'

@@ -85,6 +85,17 @@ export class CanvasController {
     )
   }
 
+  @Post(`${base}/:canvasId/media/png`)
+  savePng(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.canvases.savePng(routeOf(request), routeParam(request, 'canvasId'), {
+        query: queryOf(request),
+        mime: requestHeader(request, 'content-type'),
+        body: request.body,
+      }),
+    )
+  }
+
   @Post(`${base}/:canvasId/media/derive`)
   deriveCanvasMedia(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'canvases.request_failed', () =>

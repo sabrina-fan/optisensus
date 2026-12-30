@@ -1,3 +1,4 @@
+import { saveCanvasPng, type PngUpload } from './canvas-png.ts'
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessError, type AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
@@ -32,7 +33,6 @@ import {
   type CanvasParseResult,
 } from './canvas-http-policy.js'
 import { type CanvasHttpScope, type CanvasRoute, withCanvasScope } from './canvas-http-scope.js'
-import { type CanvasScope } from './canvas/index.js'
 import { parseExpectedVersion } from './canvas/scope.js'
 import { IdentityService } from './identity.service.js'
 import { parseImportArchive } from './imports/index.ts'
@@ -43,12 +43,9 @@ import { WorkbenchAccessService } from './workbench-access.service.js'
 
 export type { CanvasHttpScope, CanvasRoute } from './canvas-http-scope.js'
 
-function canvasScopeOf(scope: CanvasHttpScope): CanvasScope {
-  return {
-    workspaceId: scope.workspaceId,
-    workbench: scope.workbench,
-    ownerNamespace: scope.ownerNamespace,
-  }
+function canvasScopeOf(scope: CanvasHttpScope) {
+  const { workspaceId, workbench, ownerNamespace } = scope
+  return { workspaceId, workbench, ownerNamespace }
 }
 
 @Injectable()
@@ -120,12 +117,7 @@ export class CanvasService {
       const input = this.parse(parseSaveCanvasDocumentBody(body), scope, 'save_canvas_document')
       const store = await this.database.store()
       const canvas = await saveCanvasDocumentWithPersonalAssets({
-        scope: {
-          workspaceId: scope.workspaceId,
-          ownerNamespace: scope.ownerNamespace,
-          workbench: 'ic',
-          userId: scope.userId,
-        },
+        scope: { ...canvasScopeOf(scope), userId: scope.userId },
         canvasId,
         expectedVersion: parseExpectedVersion(input.expectedVersion),
         document: input.document,
@@ -152,6 +144,13 @@ export class CanvasService {
       })
       return { status: result.status === 'ok' ? 200 : 202, body: result }
     })
+  }
+
+  savePng(route: CanvasRoute, canvasId: string, upload: PngUpload) {
+    const action = 'save_canvas_png'
+    return this.mediaWrite(route, action, async (scope) =>
+      saveCanvasPng(await this.mediaContext(scope, canvasId, route, action), upload),
+    )
   }
 
   async captureCanvasFrame(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
