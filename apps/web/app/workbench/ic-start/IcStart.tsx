@@ -1,5 +1,9 @@
 'use client'
 
+import { CanvasBatch } from '../../ic-001/canvas/CanvasBatch.tsx'
+import { ArchiveImportPanel } from '../../ic-001/canvas/CanvasArchiveSidebar.tsx'
+import { useCanvasImport } from '../../ic-001/canvas/use-canvas-import.ts'
+import type { BusyState } from '../../ic-001/canvas/canvas-archive-model.ts'
 import { useState } from 'react'
 import { manageCanvas } from '../../../lib/canvas-archive-client.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
@@ -62,7 +66,7 @@ export function IcStart({ detail }: { detail: WorkbenchDetail }) {
       </nav>
       <section aria-label="最近画布">
         <h2>我的画布</h2>
-        <CanvasList {...catalog} workspaceId={workspaceId} />
+        <CanvasList key={workspaceId} {...catalog} detail={detail} />
       </section>
     </section>
   )
@@ -71,8 +75,19 @@ export function IcStart({ detail }: { detail: WorkbenchDetail }) {
 function CanvasList({
   recent,
   reload,
-  workspaceId,
-}: ReturnType<typeof useRecentCanvases> & { workspaceId: string }) {
+  detail,
+}: ReturnType<typeof useRecentCanvases> & { detail: WorkbenchDetail }) {
+  const workspaceId = detail.workspace.id
+  const [busy, setBusy] = useState<BusyState>(null)
+  const imported = useCanvasImport({
+    workspaceId,
+    canWrite: detail.canWrite,
+    busy,
+    setBusy,
+    onImported: reload,
+    onListed: () => {},
+    setActionState: () => {},
+  })
   if (recent === 'loading') return <p role="status">正在读取画布…</p>
   if (recent === 'denied') return <p role="status">无权查看画布</p>
   if (recent === 'error')
@@ -84,11 +99,24 @@ function CanvasList({
         </button>
       </p>
     )
-  if (!recent.length) return <p>暂无画布</p>
+
   return (
-    <ul>
-      {recent.map((canvas) => (
-        <li key={canvas.id}>
+    <>
+      {detail.canWrite && (
+        <details>
+          <summary>导入 ZIP 归档</summary>
+          <ArchiveImportPanel
+            canWrite
+            busy={busy}
+            {...imported}
+            onFileChange={imported.handleFileChange}
+            onImport={imported.handleImport}
+          />
+        </details>
+      )}
+      {!recent.length && <p>暂无画布</p>}
+      <CanvasBatch detail={detail} canvases={recent} disabled={busy !== null}>
+        {(canvas) => (
           <a href={'/ic-001/canvas?' + new URLSearchParams({ workspaceId, canvasId: canvas.id })}>
             <CanvasLayoutPreview canvas={canvas} />
             <div className={styles.caption}>
@@ -98,8 +126,8 @@ function CanvasList({
             </div>
             <span>打开</span>
           </a>
-        </li>
-      ))}
-    </ul>
+        )}
+      </CanvasBatch>
+    </>
   )
 }

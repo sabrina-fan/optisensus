@@ -1,0 +1,60 @@
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  margin-block: 8px;
+}
+.actions [role='status'] {
+  margin-inline-end: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--os-color-text-muted);
+}
+.actions [role='alert'] {
+  color: var(--os-color-danger);
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.actions button {
+  padding: 6px 9px;
+  min-height: 32px;
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border-strong);
+  border-radius: var(--os-radius-sm);
+  color: var(--os-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.actions button:enabled:hover,
+.row:has(input:checked) {
+  background: var(--os-color-accent-soft);
+}
+.row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.row > :is(a, button) {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.row label {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  min-width: 32px;
+  cursor: pointer;
+}
+.row label input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--os-color-accent);
+  cursor: pointer;
+}

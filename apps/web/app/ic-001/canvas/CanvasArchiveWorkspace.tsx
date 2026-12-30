@@ -334,6 +334,7 @@ function CanvasLibrary(
         </p>
       ) : null}
       <CanvasArchiveSidebar
+        detail={controller.activeWorkspace?.detail}
         canWrite={controller.canWrite}
         busy={controller.busy}
         collection={collection}
