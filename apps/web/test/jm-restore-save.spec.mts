@@ -1,3 +1,5 @@
+import { assertFieldReplay } from './support/field-replay.mts'
+import type { NarrationUpdatePayload } from '../lib/narration-types.ts'
 import { expect, test, type Page } from '@playwright/test'
 import {
   startNarrationWebServices,
@@ -37,6 +39,16 @@ async function backup(page: Page, s: NarrationWebServices) {
   return { task, blocked }
 }
 
+async function saveAndReadRequest(page: Page, taskId: string) {
+  const [request] = await Promise.all([
+    page.waitForRequest(
+      (r) => r.method() === 'PUT' && new URL(r.url()).pathname.endsWith('/jm/tasks/' + taskId),
+    ),
+    saveJm015Task(page, taskId),
+  ])
+  return request.postDataJSON() as NarrationUpdatePayload
+}
+
 test('JM-015 恢复第七段与手改提示词，核对完成才可显式保存一次', async ({ page }) => {
   const s = await startNarrationWebServices({ screenshotDir: test.info().outputPath('screens') })
   let release!: () => void
@@ -72,11 +84,18 @@ test('JM-015 恢复第七段与手改提示词，核对完成才可显式保存�
     await expect(save).toBeEnabled()
     await expect(page.getByTestId('narration-prompt-text-2')).toHaveValue(prompt)
     expect(writes).toEqual([])
-    await saveJm015Task(page, task.id)
+    const edited = await page.getByLabel('分镜 07 台词').inputValue()
+    const request = await saveAndReadRequest(page, task.id)
+    expect(request.expectedVersion).toBe(task.version)
+    expect(request.prompt_edits).toContainEqual({ index: 2, text: prompt })
     await expect(jm015DraftStatus(page)).toHaveAttribute('data-state', 'saved')
     const stored = await getJm015Task(s, task.id)
     expect(stored.version).toBe(task.version + 1)
-    expect(stored.segments[6]?.text).toBe(line)
+    assertFieldReplay(task.segments[6]?.text, line, {
+      edited,
+      request: request.segments?.[6]?.text,
+      stored: stored.segments[6]?.text,
+    })
     const data = (await getJm015Prompts(s, task.id)) as { segments: { prompt_override: string | null }[] }
     expect(data.segments[1]?.prompt_override).toBe(prompt)
     expect(writes).toEqual(['PUT ' + task.id])

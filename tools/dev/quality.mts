@@ -172,6 +172,17 @@ async function stagedCheck() {
       if (existsSync(modules)) symlinkSync(modules, resolve(dir, dirname(file), 'node_modules'), 'junction')
     }
     process.chdir(dir)
+    if (
+      !docsOnly ||
+      changed.some((path) => path.endsWith('/QA-PARITY.md') || path.endsWith('/three-way-parity.md'))
+    ) {
+      await execute(process.execPath, [
+        resolve(root, 'node_modules/vitest/vitest.mjs'),
+        'run',
+        'tools/dev/defect-index.test.mts',
+        'tools/dev/release-evidence.test.mts',
+      ])
+    }
     console.log(run('python3', ['-B', 'docs/check.py']).trim())
     if (!docsOnly) await check()
   } finally {
