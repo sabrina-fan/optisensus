@@ -94,6 +94,7 @@ function seedTask(seed: JmSeed, ownerNamespace: string): Row {
   return {
     id: `jm-task-${seed.label}`,
     createRequestDigest: null,
+    createDefaultLibraryId: null,
     workspaceId: seed.workspaceId,
     ownerNamespace,
     workbench: 'jm',

@@ -231,5 +231,18 @@
     "anchor": "IC-007 模型出图但旧账缺计算用量时",
     "red": "qa06-fix-gh10-real-web5 真 PG+Web 按钮 0 应 2；原始测试 34/34 已通过且限制旧实现",
     "green": "qa06-fix-gh10-real-web6 34/34；qa06-fix-join10-reg-final2 API 45/45 且提交钩子通过"
+  },
+  {
+    "id": "REG-018",
+    "module": "JM-001/007",
+    "fix": "192e859e",
+    "trigger": "默认素材库套用遇瞬时故障后同键重试仍返回 libraryId=null",
+    "cause": "创建意图未持久化当时的默认库快照，重放只返回原任务而未恢复套库",
+    "impact": "新建口播的默认人物与音色套用和后续生成素材就绪",
+    "related": "新子测：默认库瞬时失败并重启后按原键恢复，后续重放不重复持有；后来新设默认库不追套；并发、授权失效与异文冲突",
+    "test": "apps/api/test/jm-create-replay-http.mts",
+    "anchor": "JM-001/007 创建回执丢失、并发与删除重放",
+    "red": "t1d3 原树 .cache/jmcreate10-recovery/reproduce.log 默认库 hold 失败后同键重放 201 且 libraryId=null、applied=false",
+    "green": "192e859e 定向串行 45/45、数据库状态核验、单域 newDebt=[] 与正式钩子通过；证据 .cache/jmcreate10-recovery/QA-FLOW.md"
   }
 ]
