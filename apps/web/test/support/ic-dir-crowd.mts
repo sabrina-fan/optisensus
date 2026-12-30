@@ -1,5 +1,13 @@
 import { expect, type Page, type TestInfo } from '@playwright/test'
 
+export async function expectSelection(page: Page, text: string) {
+  const stage = page.getByTestId('director-stage')
+  await expect(stage.locator('header').getByText(text, { exact: true })).toBeVisible()
+  await expect(
+    stage.getByRole('complementary', { name: '场景与素材' }).getByText(text, { exact: true }),
+  ).toBeVisible()
+}
+
 async function members(page: Page) {
   return page
     .getByTestId('director-edit-object')
@@ -40,7 +48,7 @@ async function adjust(page: Page, reopen: () => Promise<void>) {
   await by('object-' + first)
     .getByRole('button')
     .click()
-  await expect(page.getByText('已选 9 项', { exact: true })).toBeVisible()
+  await expectSelection(page, '已选 9 项')
 }
 
 async function sample(page: Page) {
@@ -118,7 +126,7 @@ export async function checkCrowd(page: Page, scenario: string, reopen: () => Pro
     await by('object-' + ids[0])
       .getByRole('button')
       .click()
-    await expect(page.getByText('已选 120 项', { exact: true })).toBeVisible()
+    await expectSelection(page, '已选 120 项')
   }
   await by('add-camera').click()
   await by('camera-cam_1').click()

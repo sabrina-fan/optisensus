@@ -124,6 +124,12 @@ function verifyReferenceOrder() {
   })
 }
 
+async function selectCanvasTools(page: Page, id: string) {
+  await page.locator('[data-testid="canvas-item"][data-canvas-id="' + id + '"]').click()
+  await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', id)
+  await page.getByRole('button', { name: '工具', exact: true }).press('Enter')
+}
+
 async function canvasPage(page: Page) {
   const blocked = await blockLocal(page, runtime)
   await loginImageUser(page, runtime)
@@ -167,8 +173,7 @@ async function canvasPage(page: Page) {
     canvas: { id },
   } = JSON.parse(data) as { canvas: { id: string } }
   await page.goto(runtime.services.webBase + '/ic-001/canvas', { waitUntil: 'networkidle' })
-  await page.locator('[data-testid="canvas-item"][data-canvas-id="' + id + '"]').click()
-  await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', id)
+  await selectCanvasTools(page, id)
   await expect(page.getByTestId('canvas-node-count')).toHaveText('1')
   await expect(page.getByTestId('canvas-detail-name')).toHaveText('合成编辑画布')
   const panel = page.getByTestId('canvas-image-edit')
@@ -205,8 +210,7 @@ test('画布改视角只传原图版本并回写相连成图', async ({ page }) 
     { role: 'reference', assetId: IC007_REFS.a.assetId, versionId: IC007_REFS.a.versionId },
   ])
   await page.reload({ waitUntil: 'networkidle' })
-  await page.locator('[data-testid="canvas-item"][data-canvas-id="' + id + '"]').click()
-  await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', id)
+  await selectCanvasTools(page, id)
   await expect(panel).toContainText('已回写')
   await panel.getByRole('button', { name: '查看成图' }).click()
   await expect(panel.getByLabel('已归档成图')).toBeVisible()
@@ -232,8 +236,7 @@ test('画布重绘拦截跨项目，丢回执后重开按同一标记版本恢�
   expect(dropped.dropped()).toBe(true)
   const before = runtime.services.modelSimulator.operations.length
   await page.reload({ waitUntil: 'networkidle' })
-  await page.locator('[data-testid="canvas-item"][data-canvas-id="' + id + '"]').click()
-  await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', id)
+  await selectCanvasTools(page, id)
   await recover.click()
   await expect(panel).toContainText('已回写', { timeout: 10000 })
   expect(runtime.services.modelSimulator.operations).toHaveLength(before)
@@ -285,8 +288,7 @@ test('异步改视角刷新后仅查询原单', async ({ page }) => {
   const collect = panel.getByRole('button', { name: '查询原单并回写' })
   await expect(collect).toBeVisible({ timeout: 10000 })
   await page.reload({ waitUntil: 'networkidle' })
-  await page.locator('[data-testid="canvas-item"][data-canvas-id="' + id + '"]').click()
-  await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', id)
+  await selectCanvasTools(page, id)
   await collect.click()
   await expect(panel).toContainText('已回写', { timeout: 10000 })
   expect(traffic.collects).toHaveLength(1)

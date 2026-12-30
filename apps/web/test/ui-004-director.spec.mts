@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { checkCrowd, checkCrowdAutosave, expectSelection } from './support/ic-dir-crowd.mts'
 import { deferred } from '../../api/test/support/worker-platform-proxy.mts'
 import { login, withAssistant } from './support/qa-ica-browser.mts'
 
@@ -97,14 +98,6 @@ test('IC-005 导演台隔离背景导出，循环焦点，返回原入口', asyn
     expect(exports).toEqual([])
   })
 })
-
-async function expectSelection(page: Page, text: string) {
-  const stage = page.getByTestId('director-stage')
-  await expect(stage.locator('header').getByText(text, { exact: true })).toBeVisible()
-  await expect(
-    stage.getByRole('complementary', { name: '场景与素材' }).getByText(text, { exact: true }),
-  ).toBeVisible()
-}
 
 async function openObjects(page: Page, run: () => Promise<void>) {
   await withAssistant(page, async (h, origin) => {
@@ -339,7 +332,6 @@ test('IC-DIR/05 四种群众阵列实时布局，取消、过界不写，确认�
 
 for (const scenario of ['整组与单人', '随机结果', '近上限'] as const) {
   test('IC-DIR/05 群众' + scenario + '保存重开与取景', async ({ page }, info) => {
-    const { checkCrowd } = await import('./support/ic-dir-crowd.mts')
     const { observeActor } = await import('./support/ic-dir-actor.mts')
     const verifyLoad = observeActor(page)
     await openObjects(page, async () => {
@@ -359,7 +351,6 @@ for (const scenario of ['整组与单人', '随机结果', '近上限'] as const
 
 for (const count of [6, 120]) {
   test('IC-DIR/05 缺模时 ' + count + ' 人阵列自动保存并隔离单人修改', async ({ page }) => {
-    const { checkCrowdAutosave } = await import('./support/ic-dir-crowd.mts')
     let attempts = 0
     await page.route(
       (url) => url.pathname === '/api/ic/director/actor',
