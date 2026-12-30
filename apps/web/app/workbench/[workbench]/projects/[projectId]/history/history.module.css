@@ -428,3 +428,17 @@
     flex: auto;
   }
 }
+
+.fullText {
+  margin: 0;
+  padding: 12px;
+  min-width: 0;
+  max-height: min(42dvh, 32rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.75;
+  border: 1px solid var(--os-color-border);
+  border-radius: 8px;
+}

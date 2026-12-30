@@ -1,4 +1,6 @@
 export type ProjectHistoryErrorCode =
+  | 'HISTORY_TEXT_MISSING'
+  | 'HISTORY_TEXT_TOO_LONG'
   | 'HISTORY_TASK_CONFLICT'
   | 'HISTORY_INVALID_INPUT'
   | 'HISTORY_WORKBENCH_FORBIDDEN'
@@ -31,6 +33,8 @@ export class ProjectHistoryError extends Error {
 }
 
 export const PROJECT_HISTORY_FAILURES: Readonly<Record<ProjectHistoryErrorCode, ProjectHistoryFailure>> = {
+  HISTORY_TEXT_MISSING: { status: 410, message: '此版本未保存正文，不可恢复。' },
+  HISTORY_TEXT_TOO_LONG: { status: 413, message: '正文超过 120000 字上限，无法展开。' },
   HISTORY_TASK_CONFLICT: { status: 409, message: '任务状态冲突' },
   HISTORY_INVALID_INPUT: { status: 400, message: '请求参数不合法' },
   HISTORY_WORKBENCH_FORBIDDEN: { status: 403, message: '版本历史与回收仅属于 CY 工作台' },

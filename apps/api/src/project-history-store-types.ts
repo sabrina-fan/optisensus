@@ -7,6 +7,7 @@ import type {
 
 export type ProjectHistoryArchiveStoreInput = {
   scope: ProjectHistoryScope
+  subtitleSrt?: string
   title: string
   styleName: string
   category: string
@@ -27,7 +28,15 @@ export type ProjectHistoryArchiveStoreInput = {
   createdAt: string
 }
 
+type TextMetadata = { id: string; length: number; sha256: string }
 export type ProjectHistoryStore = {
+  textMetadata(scope: ProjectHistoryScope, user: string, ids: string[]): Promise<TextMetadata[]>
+  readText(
+    scope: ProjectHistoryScope,
+    user: string,
+    id: string,
+    version: number,
+  ): Promise<(TextMetadata & { text: string | null })[]>
   findHistory(scope: ProjectHistoryScope, id: string): Promise<ProjectHistoryRecord | null>
   findHistoryBySource(
     scope: ProjectHistoryScope,

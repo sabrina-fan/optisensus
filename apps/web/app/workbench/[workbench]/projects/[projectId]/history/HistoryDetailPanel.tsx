@@ -13,6 +13,7 @@ import type {
   ProjectHistoryDetail,
   ProjectHistoryReference,
 } from '../../../../../../lib/project-history-types.ts'
+import { HistoryText } from './HistoryText.tsx'
 import styles from './history.module.css'
 
 function ReferenceRow({
@@ -109,7 +110,23 @@ function DetailFacts({ detail, now }: { detail: ProjectHistoryDetail; now: Date 
   )
 }
 
+function ArchivedText({ textBase, detail }: { textBase: string | null; detail: ProjectHistoryDetail }) {
+  return (
+    <>
+      {' '}
+      {textBase && !detail.deleted && !detail.purged && (
+        <HistoryText
+          key={textBase + detail.historyId + detail.versionNo}
+          base={textBase}
+          historyId={detail.historyId}
+          versionNo={detail.versionNo}
+        />
+      )}
+    </>
+  )
+}
 export function HistoryDetailPanel({
+  textBase,
   detail,
   loading,
   open,
@@ -118,6 +135,7 @@ export function HistoryDetailPanel({
   canWrite,
   onRelease,
 }: {
+  textBase: string | null
   detail: ProjectHistoryDetail | null
   open: boolean
   loading: boolean
@@ -131,7 +149,7 @@ export function HistoryDetailPanel({
   useLayoutEffect(() => {
     const region = panel.current
     if (!open || loading || !region || document.activeElement !== region) return
-    region.querySelector<HTMLButtonElement>('button:enabled')?.focus()
+    region.querySelector<HTMLButtonElement>('button[data-testid=history-release-reference]:enabled')?.focus()
   }, [open, loading])
 
   return (
@@ -157,6 +175,7 @@ export function HistoryDetailPanel({
         <>
           <DetailFacts detail={detail} now={now} />
           <ReferenceList detail={detail} busy={busy} canWrite={canWrite} onRelease={onRelease} />
+          <ArchivedText textBase={textBase} detail={detail} />
         </>
       ) : (
         <p className={styles.note} data-testid="history-detail-empty">

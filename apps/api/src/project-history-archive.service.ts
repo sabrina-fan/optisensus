@@ -23,6 +23,7 @@ export class ProjectHistoryArchiveService {
     const styleName = state.binding.proposalTitle.trim() || state.title
     return store.archiveHistory({
       scope,
+      ...(artifact.subtitleSrt ? { subtitleSrt: artifact.subtitleSrt } : {}),
       title: state.title,
       styleName,
       category,

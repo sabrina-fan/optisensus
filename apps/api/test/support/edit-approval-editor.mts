@@ -197,6 +197,25 @@ function captions(item: EditArtifactView) {
   return (item as EditArtifactView & { subtitleSrt: string }).subtitleSrt
 }
 
+async function verifyArchivedCut(ctx: PermissionContext, target: EditApprovalTarget, fullText: string) {
+  const history =
+    '/v1/workbench/workspaces/' +
+    target.group.workspaceId +
+    '/workbenches/cy/projects/' +
+    target.project.id +
+    '/history'
+  const cookie = target.group.account.cookie
+  const list = await ctx.client.request(history, { cookie })
+  assert.ok(!list.text.includes('后段口播'))
+  const [entry] = (list.body as { history: { entries: { historyId: string; versionNo: number }[] } }).history
+    .entries
+  const archived = await ctx.client.request(
+    history + '/' + entry!.historyId + '/fulltext/' + entry!.versionNo,
+    { cookie },
+  )
+  assert.equal(archived.status, 200, archived.text)
+  assert.equal((archived.body as { text: string }).text, fullText)
+}
 export async function approvedCut(ctx: PermissionContext, env: ApiHttpTestEnvironment, seconds: number) {
   const { create, target, original, point, save } = await setup(ctx, env, seconds)
   const long = seconds > 14.1
@@ -225,6 +244,7 @@ export async function approvedCut(ctx: PermissionContext, env: ApiHttpTestEnviro
   const offset = edit.sampleRange.startFrame * 160 * 90
   assert.ok(clip.equals(movie.subarray(offset, offset + clip.length)))
   assert.equal(captions(final.final), fullText)
+  await verifyArchivedCut(ctx, target, fullText)
   assert.equal(final.final.screenshotSnapshotDigest, sample.sample.screenshotSnapshotDigest)
   const next = editOf(
     await editRequest(ctx, target, '/' + edit.editId + '/revise', {

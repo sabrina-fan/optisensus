@@ -16,6 +16,7 @@ import {
   historyNotFound,
   historyOrThrow,
   historyScopeOf,
+  sha256Hex,
   invalidHistoryInput,
   type HistoryHttpDeps,
 } from './project-history-http-support.js'
@@ -47,6 +48,18 @@ export function listHistory(
     const entries = filtered
       .slice(parsed.offset, parsed.offset + parsed.limit)
       .map((entry) => historyEntryView(entry, now))
+    if (entries.length && !parsed.deleted) {
+      const metadata = await store.textMetadata(
+        historyScope,
+        scope.userId,
+        entries.map((entry) => String(entry.historyId)),
+      )
+      const index = new Map(metadata.map((item) => [item.id, item]))
+      for (const entry of entries) {
+        const meta = index.get(String(entry.historyId))
+        if (meta) entry.fullText = { type: 'subtitle-srt', length: meta.length, sha256: meta.sha256 }
+      }
+    }
     const nextOffset =
       parsed.offset + entries.length < filtered.length ? parsed.offset + entries.length : null
     return {
@@ -215,6 +228,64 @@ export function readHistoryAccess(
         'X-Content-SHA256': actual.sha256,
         'X-History-Access-Expires-At': grant.expiresAt,
         'Cache-Control': 'no-store',
+      },
+    }
+  })
+}
+
+function textPart(value: string, part: unknown) {
+  // 每段最多 32000 个码点，即使 JSON 全部转义也低于 Web 代理的 256 KiB。
+  const points = Array.from(value)
+  const size = 32000
+  const parts = part === undefined ? 1 : Math.ceil(points.length / size)
+  if (part !== undefined && (typeof part !== 'string' || !/^[0-3]$/u.test(part) || Number(part) >= parts))
+    throw invalidHistoryInput()
+  const index = Number(part ?? 0)
+  const text = part === undefined ? value : points.slice(index * size, (index + 1) * size).join('')
+  return { text, part: index, parts }
+}
+function validVersion(version: string) {
+  return /^[1-9]\d{0,9}$/u.test(version) && Number(version) <= 2147483647
+}
+export function readHistoryText(
+  deps: HistoryHttpDeps,
+  route: ProjectHistoryRoute,
+  id: string,
+  version: string,
+  part: unknown,
+): Promise<AccessResult> {
+  return deps.context.run(route, 'read_history_text', false, async (scope) => {
+    const started = Date.now()
+    if (!parseHistoryTextId(id) || !validVersion(version)) throw historyNotFound()
+    const store = await deps.context.store()
+    const [snapshot] = await store.readText(historyScopeOf(scope), scope.userId, id, Number(version))
+    if (!snapshot) throw historyNotFound()
+    if (snapshot.length > 120000)
+      throw new ProjectHistoryError('HISTORY_TEXT_TOO_LONG', '正文超过 120000 字上限，无法展开。')
+    if (!snapshot.text) throw new ProjectHistoryError('HISTORY_TEXT_MISSING', '此版本未保存正文，不可恢复。')
+    if (
+      Array.from(snapshot.text).length !== snapshot.length ||
+      sha256Hex(Buffer.from(snapshot.text)) !== snapshot.sha256
+    )
+      throw new ProjectHistoryError('HISTORY_DIGEST_MISMATCH', '正文完整性校验失败。')
+    const versionNo = Number(version)
+    const segment = textPart(snapshot.text, part)
+    await auditHistory(deps, scope, {
+      action: 'read_history_text',
+      resourceId: id,
+      started,
+      summary: { versionNo },
+    })
+    return {
+      status: 200,
+      body: {
+        status: 'ok',
+        historyId: id,
+        versionNo,
+        type: 'subtitle-srt',
+        length: snapshot.length,
+        sha256: snapshot.sha256,
+        ...segment,
       },
     }
   })

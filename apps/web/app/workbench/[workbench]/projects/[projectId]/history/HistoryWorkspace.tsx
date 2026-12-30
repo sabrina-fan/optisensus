@@ -272,6 +272,7 @@ export function HistoryWorkspace(project: HistoryProject) {
     triggerRef,
     children: (
       <HistoryDetailPanel
+        textBase={state.error ? null : projectHistoryBasePath(workspaceId, projectId)}
         detail={state.detail}
         open={open}
         loading={state.loadingDetail}

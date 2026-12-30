@@ -1,3 +1,5 @@
+import { revokeEntitlement } from './support/permissions-http-flow.mts'
+import { seedHistoryText } from './support/project-history-text.mts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import {
@@ -232,4 +234,69 @@ test('最近任务按账号项目隔离，只显示最近二十条，删除保�
     (await recent()).map((task) => task.id),
     ids.slice(0, 20),
   )
+})
+
+test('指定版本全文缺失时明确不可恢复，不读取当前工程', async () => {
+  const { entry, fixture } = first
+  const path = '/' + entry.historyId + '/fulltext/'
+  const result = await h.request(fixture.target, path + entry.versionNo)
+  assert.equal(result.status, 410, result.text)
+  assert.match(result.text, /不可恢复/u)
+  assert.equal((await h.request(fixture.target, path + '2')).status, 404)
+})
+
+test('指定版本全文按账号隔离，十二万字不截断，超出明确报错', async () => {
+  const { target } = first.fixture
+  const project = await createNamedProject(h.ctx(), target.group, '字幕多版本')
+  const group = target.group
+  const dest = { group, project }
+  const samples = await seedHistoryText(
+    h.env().space.runtimeEnv.OPTISENSUS_PROJECT_DATABASE_URL!,
+    {
+      projectId: project.id,
+      ownerNamespace: group.namespace,
+      workbench: 'cy',
+      workspaceId: group.workspaceId,
+    },
+    group.account.userId,
+    [32001, 120000, 120001],
+  )
+  const before = h.env().platform.holdEvents.length
+  const list = await h.request(dest)
+  assert.equal(list.text.includes('window.leaked'), false)
+  assert.ok(list.bytes.length < 8192)
+  const entries = (list.body as { history: { entries: { fullText: { length: number } }[] } }).history.entries
+  assert.deepEqual(
+    entries.map((entry) => entry.fullText.length),
+    [120001, 120000, 32001],
+  )
+  const cookie = await addWorkspaceAccount(h.ctx(), group, 'history-text-other@example.test', 'viewer')
+  for (const { record, subtitleSrt } of samples) {
+    const path = '/' + record.id + '/fulltext/' + record.versionNo
+    const response = await h.request(dest, path)
+    assert.equal((await h.request(dest, path, { cookie })).status, 404)
+    assert.equal((await h.request(target, path)).status, 404)
+    if (record.versionNo === 3) {
+      assert.equal(response.status, 413, response.text)
+      assert.ok(!response.text.includes('window.leaked'))
+      continue
+    }
+    const payload = h.bodyOf(response)
+    assert.equal(payload.sha256, record.outputSha256)
+    assert.equal(payload.length, record.versionNo === 1 ? 32001 : 120000)
+    assert.ok(payload.text === subtitleSrt)
+    assert.equal((await h.request(dest, path + '0')).status, 404)
+  }
+  assert.equal(h.env().platform.holdEvents.length, before)
+  const id = samples[0]!.record.id
+  h.bodyOf(await h.request(dest, '/' + id + '/recycle', { method: 'POST', body: { confirmed: true } }))
+  assert.equal((await h.request(dest, '/' + id + '/fulltext/1')).status, 404)
+  const path = '/' + samples[1]!.record.id + '/fulltext/2?part='
+  const part = await h.request(dest, path + '0')
+  assert.ok(part.bytes.length < 256 * 1024)
+  assert.equal(h.bodyOf(part).parts, 4)
+  await revokeEntitlement(h.ctx(), group.account.cookie, group.workspaceId, 'cy')
+  const denied = await h.request(dest, path + '1')
+  assert.equal(denied.status, 403)
+  assert.ok(!denied.text.includes('晨光'))
 })

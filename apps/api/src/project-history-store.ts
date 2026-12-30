@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
+  adminSqlSelect,
   connectGeneratedClient,
   type BusinessTransaction,
   type ConnectedBusinessClient,
@@ -47,28 +48,19 @@ async function archiveHistory(
     const versionNo = (latest ? (latest as { versionNo: number }).versionNo : 0) + 1
     const data = historyCreateData({
       id: `phv_${randomUUID()}`,
+      ...input,
       scope,
       versionNo,
-      title: input.title,
-      styleName: input.styleName,
-      category: input.category,
-      fileName: input.fileName,
-      sourceEditId: input.sourceEditId,
-      sourceFlowVersion: input.sourceFlowVersion,
-      sourceApprovalId: input.sourceApprovalId,
-      renderId: input.renderId,
-      outputVersionId: input.outputVersionId,
-      outputSha256: input.outputSha256,
-      outputBytes: input.outputBytes,
-      width: input.width,
-      height: input.height,
-      fps: input.fps,
-      frames: input.frames,
-      durationSeconds: input.durationSeconds,
-      createdByUserId: input.createdByUserId,
       createdAt: dateOfInput(input.createdAt),
     })
-    return tx.projectHistoryVersion.create({ data })
+    const created = await tx.projectHistoryVersion.create({ data })
+    if (input.subtitleSrt) {
+      const [saved] = await tx.$queryRaw<
+        { column1: boolean }[]
+      >`VALUES (business.archive_history_subtitle(${created.id},${input.subtitleSrt}))`
+      if (!saved?.column1) throw new Error('历史字幕归档失败')
+    }
+    return created
   })
   return { record: historyRecordOf(createdRow), created: true }
 }
@@ -375,6 +367,22 @@ async function dueForPurgeRows(
 export async function connectProjectHistoryStore(projectUrl: string): Promise<ProjectHistoryStore> {
   const client = await connectGeneratedClient('business', projectUrl)
   return {
+    textMetadata: (s, user, ids) =>
+      adminSqlSelect(
+        projectUrl,
+        `SELECT id,subtitle_length AS length,subtitle_sha256 AS sha256
+ FROM business.project_history_versions WHERE workspace_id=$1 AND owner_namespace=$2 AND workbench='cy' AND project_id=$3
+ AND created_by_user_id=$4 AND id=ANY($5::text[]) AND subtitle_length IS NOT NULL AND purged_at IS NULL AND deleted_at IS NULL`,
+        [s.workspaceId, s.ownerNamespace, s.projectId, user, ids],
+      ),
+    readText: (s, user, id, version) =>
+      adminSqlSelect(
+        projectUrl,
+        `SELECT id,subtitle_length AS length,subtitle_sha256 AS sha256,subtitle_srt AS text
+ FROM business.project_history_versions WHERE workspace_id=$1 AND owner_namespace=$2 AND workbench='cy' AND project_id=$3
+ AND created_by_user_id=$4 AND id=$5 AND version_no=$6 AND purged_at IS NULL AND deleted_at IS NULL`,
+        [s.workspaceId, s.ownerNamespace, s.projectId, user, id, version],
+      ),
     findHistory: (scope, id) => findHistoryRow(client, scope, id),
     findHistoryBySource: (scope, sourceEditId, renderId) =>
       findHistoryBySourceRow(client, scope, sourceEditId, renderId),

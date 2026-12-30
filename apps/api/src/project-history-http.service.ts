@@ -3,6 +3,7 @@ import type { AccessResult } from './access-policy.js'
 import { AnimationPlatformService } from './animation-platform.service.js'
 import { ProjectHistoryContextService, type ProjectHistoryRoute } from './project-history-context.service.js'
 import {
+  readHistoryText,
   readHistoryAccess,
   createHistoryAccess,
   detailHistory,
@@ -31,6 +32,9 @@ export class ProjectHistoryHttpService {
     return listHistory(this.deps, route, rawQuery)
   }
 
+  text(route: ProjectHistoryRoute, id: string, version: string, part: unknown) {
+    return readHistoryText(this.deps, route, id, version, part)
+  }
   detail(route: ProjectHistoryRoute, historyId: string): Promise<AccessResult> {
     return detailHistory(this.deps, route, historyId)
   }

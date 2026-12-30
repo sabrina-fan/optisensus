@@ -67,6 +67,18 @@ export class ProjectHistoryController {
     )
   }
 
+  @Get(`${base}/:historyId/fulltext/:version`)
+  fullText(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    reply.header('Cache-Control', 'private, no-store')
+    return executeHttpResult(reply, 'project_history.request_failed', () =>
+      this.history.text(
+        routeOf(request),
+        routeParam(request, 'historyId'),
+        routeParam(request, 'version'),
+        queryOf(request).part,
+      ),
+    )
+  }
   @Get(`${base}/:historyId`)
   detail(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'project_history.request_failed', () =>
