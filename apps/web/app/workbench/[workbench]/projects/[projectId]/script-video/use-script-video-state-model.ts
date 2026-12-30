@@ -9,7 +9,7 @@ import {
   fetchScriptProfiles,
   scriptVideoErrorText,
 } from '../../../../../../lib/script-video-client.ts'
-import { draftOfDetail } from '../../../../../../lib/script-video-model.ts'
+import { draftOfDetail, uniqueVideoProfiles } from '../../../../../../lib/script-video-model.ts'
 import type { ScriptVideoDraft } from '../../../../../../lib/script-video-model.ts'
 import type {
   ScriptArchive,
@@ -168,13 +168,14 @@ export async function loadArchivesFor(
 }
 
 export async function fetchInitialResources(base: string) {
-  const [examples, copies, storyboardProfiles, videoProfiles] = await Promise.all([
+  const [examples, copies, storyboardProfiles, media, videos] = await Promise.all([
     fetchScriptExamples(base),
     fetchScriptCopies(base),
     fetchScriptProfiles(base, 'script.storyboard').catch(() => []),
     fetchScriptProfiles(base, 'media.generate').catch(() => []),
+    fetchScriptProfiles(base, 'video.generate').catch(() => []),
   ])
-  return { examples, copies, storyboardProfiles, videoProfiles }
+  return { examples, copies, storyboardProfiles, videoProfiles: uniqueVideoProfiles([...media, ...videos]) }
 }
 
 export async function fetchCopyBundle(base: string, copyId: string) {
