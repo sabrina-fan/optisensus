@@ -1,5 +1,5 @@
 import { isRecord } from '../mp-005-contract.js'
-import { workflowOptions } from './workflow.ts'
+import { authorized, workflowOptions } from './workflow.ts'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { isUniqueViolation } from '../delivery-failures.js'
@@ -50,12 +50,19 @@ export class ScriptVideoCopiesService {
 
   async modelProfiles(route: ScriptVideoRoute, purpose: string | undefined) {
     const query = parseModelProfilesQuery(purpose)
-    const profiles = await this.models.listProfiles(route, query.purpose)
+    // 中台仅在指定生成用途时返回 generation。无筛选时也要逐用途读取。
+    const purposes = query.purpose
+      ? [query.purpose]
+      : ['script.storyboard', 'media.generate', 'video.generate']
+    const profiles = []
+    for (const selected of purposes) profiles.push(...(await this.models.listProfiles(route, selected)))
     return {
       status: 200,
       body: {
         status: 'ok',
-        profiles: profiles.map((profile) => ({ ...profile, workflowOptions: workflowOptions(profile) })),
+        profiles: profiles
+          .filter((profile) => profile.purpose === 'script.storyboard' || authorized(profile))
+          .map((profile) => ({ ...profile, workflowOptions: workflowOptions(profile) })),
       },
     }
   }

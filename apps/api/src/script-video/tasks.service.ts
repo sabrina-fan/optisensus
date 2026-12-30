@@ -68,6 +68,8 @@ function modelInput(context: TaskContext, task: ScriptVideoTaskRecord, row: Scri
   return {
     route: context.route,
     scope: context.scope,
+    // 旧任务只可能由 media.generate 受理，查单不能随当前目录切换用途。
+    videoPurpose: task.result.videoPurpose ?? 'media.generate',
     invocationId: task.invocationId,
     shouldStop: () => stopRequested(context.store, task),
     recovering: task.errorCode === RECEIPT_UNKNOWN,
@@ -108,11 +110,11 @@ function successPatch(outcome: Extract<RunOutcome, { ok: true }>): TaskPatch {
   }
 }
 
-function failurePatch(outcome: Extract<RunOutcome, { ok: false }>): TaskPatch {
+function failurePatch(outcome: Extract<RunOutcome, { ok: false }>, task: ScriptVideoTaskRecord): TaskPatch {
   if (outcome.error.code === CANCELLED) return confirmedCancellation(outcome.error.invocationId)
   return {
     status: 'failed',
-    result: {},
+    result: task.result.videoPurpose ? { videoPurpose: task.result.videoPurpose } : {},
     invocationId: outcome.error.invocationId ?? null,
     errorCode: outcome.error.code,
     errorMessage: outcome.error.message,
@@ -128,7 +130,7 @@ async function executeStoryboard(
   const active = await startBoard(context.store, task)
   if (!active) return null
   const outcome = await runModel(context, active, row)
-  return finishBoard(context.store, active, outcome.ok ? successPatch(outcome) : failurePatch(outcome))
+  return finishBoard(context.store, active, outcome.ok ? successPatch(outcome) : failurePatch(outcome, task))
 }
 
 async function storyboardOf(context: TaskContext, task: ScriptVideoTaskRecord): Promise<string | undefined> {
@@ -170,14 +172,25 @@ async function executeVideo(
     task.errorCode !== RECEIPT_UNKNOWN
   ) {
     try {
-      await context.models.ordinaryVideo({ ...modelInput(context, task, row), storyboard })
-      return task
+      const { purpose } = await context.models.ordinaryVideo({
+        ...modelInput(context, task, row),
+        storyboard,
+      })
+      return context.store.updateTask(
+        ownerOf(context),
+        task.id,
+        {
+          status: 'pending',
+          result: { ...task.result, videoPurpose: purpose },
+        },
+        task,
+      )
     } catch (error) {
       const failure = asModelError(error)
       return context.store.updateTask(
         ownerOf(context),
         task.id,
-        failurePatch({ ok: false, error: failure }),
+        failurePatch({ ok: false, error: failure }, task),
         task,
       )
     }
@@ -186,7 +199,7 @@ async function executeVideo(
   return context.store.updateTask(
     ownerOf(context),
     task.id,
-    outcome.ok ? successPatch(outcome) : failurePatch(outcome),
+    outcome.ok ? successPatch(outcome) : failurePatch(outcome, task),
     task,
   )
 }
@@ -217,7 +230,7 @@ async function prepareRetryTask(
     return context.store.updateTask(
       ownerOf(context),
       task.id,
-      { status: 'pending', result: { batchKey: context.batchKey } },
+      { status: 'pending', result: { ...task.result, batchKey: context.batchKey } },
       task,
     )
   }
@@ -348,7 +361,7 @@ export class ScriptVideoTasksService {
     await store.updateTask(
       ownerOf(context),
       task.id,
-      outcome.ok ? successPatch(outcome) : failurePatch(outcome),
+      outcome.ok ? successPatch(outcome) : failurePatch(outcome, task),
       task,
     )
     return undefined

@@ -132,7 +132,10 @@ export type ScriptVideoVersionRecord = {
   createdAt: string
 }
 
+export type VideoPurpose = 'media.generate' | 'video.generate'
+
 export type TaskResult = {
+  videoPurpose?: VideoPurpose
   batchKey?: string
   dispatching?: boolean
   stopRequested?: boolean

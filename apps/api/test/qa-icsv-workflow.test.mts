@@ -18,7 +18,7 @@ import {
   seedScriptVideoModels,
   type ScriptDetail,
 } from './support/script-video-http-flow.mts'
-import { model, seedWorkflow, workflow } from './support/qa-icsv-workflow.mts'
+import { model, seedDirectVideo, seedWorkflow, workflow } from './support/qa-icsv-workflow.mts'
 
 const ordinaryModel = 'vendor-l-video-v1'
 const settings = { autoGenerate: true, videoProfileKey: 'scene-flow', videoWorkflowRef: workflow }
@@ -31,8 +31,10 @@ async function fixture(t: TestContext, modelId = model, operation = 'media.gener
   const sim = h.simulator
   seedScriptVideoModels(sim, target)
   seedWorkflow(sim, target.group.namespace, modelId)
-  const ordinary = modelId === ordinaryModel
-  if (ordinary) videoPrice(sim, 'video-default', true)
+  const direct = operation === 'video.generate'
+  if (direct) seedDirectVideo(sim, target.group.namespace, 'happywan')
+  const ordinary = modelId === ordinaryModel || direct
+  if (ordinary) videoPrice(sim, direct ? 'happywan' : 'video-default', true)
   await configureTestModelBudget(h.base, target.group.account, {
     entitlementId: openingIdFor(target.group.namespace),
     workspaceId: target.group.workspaceId,
@@ -222,6 +224,12 @@ for (const variant of [
     operation: 'media.generate',
   },
   {
+    label: 'HappyWan 视频',
+    settings: { autoGenerate: true, videoProfileKey: 'happywan' },
+    modelId: 'synthetic-happywan',
+    operation: 'video.generate',
+  },
+  {
     label: '文本分镜',
     settings: { aiStoryboard: true, storyboardProfileKey: 'storyboard-default' },
     modelId: 'vendor-l-storyboard-v1',
@@ -230,8 +238,13 @@ for (const variant of [
 ]) {
   const storyboard = variant.operation === 'script.storyboard'
   const key = variant.settings.videoProfileKey ?? variant.settings.storyboardProfileKey!
-  const ordinary = variant.modelId === ordinaryModel
-  const order = { ...input, settings: variant.settings }
+  const direct = variant.operation === 'video.generate'
+  const ordinary = variant.modelId === ordinaryModel || direct
+  const order = {
+    ...input,
+    settings: variant.settings,
+    ...(direct && { scriptsText: '竖屏 8 秒\n旁白：早安' }),
+  }
   const units = ordinary ? ['provider_fee_micros', 'total_tokens'] : ['total_tokens']
   function verifyReceipt(
     bill: SummaryView,
@@ -320,6 +333,7 @@ for (const variant of [
     else assert.equal(retry.tasks[0]?.result.mediaType, 'video/mp4')
     assert.equal(retry.tasks[0]?.attempt, 1)
     assert.equal(modelRequests(sim).length, 1)
+    assert.equal(modelSubmitBody(modelRequests(sim)[0]!).purpose, variant.operation)
     verifyReceipt(await summary(), sim.invocation(target.group.namespace, retry.tasks[0]!.invocationId!))
   })
 
