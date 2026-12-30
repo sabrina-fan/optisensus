@@ -88,14 +88,16 @@ const triggerEvents = new RegExp(
     `(?:before|after|instead\\s+of)\\s+${triggerEvent}(?:\\s+or\\s+${triggerEvent})*\\s+on\\s+`,
   'giu',
 )
-const rowComparison = /\bis\s+(?:not\s+)?distinct\s+from(?=\s+(?:old|new)\s*\.)/giu
+const nullSafeComparison = /\bis\s+(?:not\s+)?distinct\s+from\b/giu
+const jsonArraySource = /\bfrom\s+jsonb_array_elements(?=\s*\()/giu
 
 export function sqlTableNames(source: string): Set<string> {
   const names = new Set<string>()
   const statements = source
     .replace(revokeFunctionRoles, '$1')
     .replace(triggerEvents, 'UPDATE ')
-    .replace(rowComparison, '<>')
+    .replace(nullSafeComparison, '<>')
+    .replace(jsonArraySource, 'FROM ')
   for (const match of statements.matchAll(sql)) {
     const schema = match[2] ? sqlName(match[1]!) : 'public'
     names.add(schema + '.' + sqlName(match[2] ?? match[1]!))

@@ -308,6 +308,27 @@ test('函数撤权角色列表不是表名，同名表和函数体仍按归属�
   }
 })
 
+test('IC-CLIPBOARD-CROSS 的空值比较和 JSON 数组展开不访问表，仍核验子查询和同名表', () => {
+  const migration = book.owner + '/migration.sql'
+  const comparison =
+    'IF snapshot.id IS DISTINCT FROM v_target_id OR version IS NOT DISTINCT FROM v_version + 1 THEN'
+  const expansion = "SELECT value FROM jsonb_array_elements(COALESCE(body->'assets', '[]'::jsonb))"
+  const check = (source: string) => checkAccess(migration, source, tables)
+  expect(() => check(comparison)).not.toThrow()
+  expect(() => check(expansion)).not.toThrow()
+  expect(() => check(comparison + ' SELECT * FROM book_jobs; END IF;')).not.toThrow()
+  for (const [source, denied] of [
+    [comparison + ' SELECT * FROM v_target_id; END IF;', 'public.v_target_id'],
+    ['IF id IS DISTINCT FROM (SELECT id FROM video_jobs) THEN', 'public.video_jobs'],
+    ['SELECT * FROM jsonb_array_elements((SELECT items FROM video_jobs))', 'public.video_jobs'],
+    [expansion + ' JOIN video_jobs ON TRUE', 'public.video_jobs'],
+    ['SELECT * FROM jsonb_array_elements', 'public.jsonb_array_elements'],
+    ['SELECT * FROM public.jsonb_array_elements', 'public.jsonb_array_elements'],
+    ['INSERT INTO jsonb_array_elements(id) VALUES (1)', 'public.jsonb_array_elements'],
+  ] as const)
+    expect(() => check(source)).toThrow(denied)
+})
+
 test('触发器事件检查 ON 后的目标表，行字段比较保留子查询的表访问', () => {
   const migration = 'infrastructure/database/prisma/business/migrations/test/migration.sql'
   const rows = [
