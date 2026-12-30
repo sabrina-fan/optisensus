@@ -302,21 +302,10 @@ export function useRunExecution(input: RunInput) {
   const [reasoning, setReasoning] = useState<Reasoning>('profile')
   const draft = useTurnDraft(input)
   const { scope, summary, message, error, setError, changeMessage, reset, approval, setApproval } = draft
-  const {
-    result,
-    setResult,
-    toolMode,
-    setToolMode,
-    dialog,
-    clear,
-    cancel,
-    skill,
-    submitting,
-    busy,
-    disabled,
-    execute,
-  } = useTurnRequest(input, draft, reasoning)
-  const { canSelectSkill, systemSkill, setSkill } = skill
+  const request = useTurnRequest(input, draft, reasoning)
+  const { dialog, submitting, busy, disabled, execute, cancel, clear } = request
+  const { result, setResult, toolMode, setToolMode } = request
+  const { canSelectSkill, systemSkill, setSkill } = request.skill
   return {
     summary,
     scope,

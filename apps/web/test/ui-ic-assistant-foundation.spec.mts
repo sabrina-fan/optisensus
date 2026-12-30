@@ -98,21 +98,15 @@ async function openLab(page: Page, origin: string) {
   await expect(page.getByTestId('canvas-name')).toHaveText(canvas.name)
 }
 
-async function holdCapabilities(page: Page) {
-  let release!: () => void
-  let started!: () => void
-  const held = new Promise<void>((resolveHeld) => {
-    release = resolveHeld
-  })
-  const waiting = new Promise<void>((resolveWaiting) => {
-    started = resolveWaiting
-  })
-  await page.route('**/models/capabilities?*', async (route) => {
-    started()
-    await held
+async function holdResponse(page: Page, pattern: string) {
+  const started = deferred()
+  const held = deferred()
+  await page.route(pattern, async (route) => {
+    started.resolve()
+    await held.promise
     await route.fallback()
   })
-  return { release, started: waiting }
+  return { release: held.resolve, started: started.promise }
 }
 
 function successRun(profile = chatProfile) {
@@ -193,7 +187,7 @@ test('IC-010 首次能力返回前明确新建对话，迟到的能力与历史�
       },
     })
   })
-  const held = await holdCapabilities(page)
+  const held = await holdResponse(page, '**/models/capabilities?*')
   await openLab(page, site.url)
   await held.started
 
@@ -213,78 +207,71 @@ test('IC-010 首次能力返回前明确新建对话，迟到的能力与历史�
 test('IC-010 首次自动恢复上次授权时保留能力加载后的草稿', async ({ page, site }) => {
   const state = await configureLab(page, site.url, { grants: [activeGrant] })
   await page.route('**/assistant/history', (route) => route.fulfill({ json: { status: 'ok', sessions: [] } }))
-  let releaseGrants!: () => void
-  let startedGrants!: () => void
-  const heldGrants = new Promise<void>((resolveHeld) => {
-    releaseGrants = resolveHeld
-  })
-  const grantsStarted = new Promise<void>((resolveStarted) => {
-    startedGrants = resolveStarted
-  })
-  await page.route('**/assistant/grants', async (route) => {
-    startedGrants()
-    await heldGrants
-    await route.fallback()
-  })
+  const grants = await holdResponse(page, '**/assistant/grants')
   await page.addInitScript(() => {
     sessionStorage.setItem('ica-choice:space:scene', 'lab-read')
     sessionStorage.setItem('ica-choice:space:scene:lab-read', 'lab-chat')
   })
   await openLab(page, site.url)
   await expect(page.getByTestId('model-profile-select')).toHaveValue('lab-chat')
-  await grantsStarted
+  await grants.started
   const input = page.getByTestId('assistant-message')
   await input.fill('恢复授权前已输入')
-  releaseGrants()
+  grants.release()
   await expect(page.getByTestId('grant-select')).toHaveValue('lab-read')
   await expect(input).toHaveValue('恢复授权前已输入')
   expect(state.grants).toEqual([activeGrant])
   await capture(page, 'grant-restored-draft')
 })
 
+async function holdHistory(page: Page) {
+  const lateReply = deferred()
+  const heldSlow = deferred()
+  const slowStarted = deferred()
+  await page.route('**/assistant/history', async (route) => {
+    const body = route.request().postDataJSON() as { turnKey?: string }
+    if (!body.turnKey) {
+      return route.fulfill({
+        json: {
+          status: 'ok',
+          sessions: [
+            { key: 'record-a', title: '当前记录' },
+            { key: 'record-b', title: '较慢记录' },
+          ],
+        },
+      })
+    }
+    if (body.turnKey === 'record-b') {
+      slowStarted.resolve()
+      await heldSlow.promise
+    }
+    await route
+      .fulfill({
+        json: {
+          status: 'ok',
+          turnKey: body.turnKey,
+          turns: [
+            {
+              number: 1,
+              question: body.turnKey === 'record-b' ? '慢记录问题' : '当前问题',
+              answer: body.turnKey === 'record-b' ? '慢记录回答' : '当前回答',
+            },
+          ],
+          contextStart: 1,
+          checkpointThrough: 0,
+          earlier: '',
+        },
+      })
+      .catch(() => undefined)
+    if (body.turnKey === 'record-b') lateReply.resolve()
+  })
+  return { started: slowStarted.promise, release: heldSlow.resolve, replied: lateReply.promise }
+}
+
 for (const entry of ['验收页', '画布'] as const) {
   test('IC-010 主动切换记录清除当前草稿并忽略迟到历史回执 · ' + entry, async ({ page, site }) => {
     await configureLab(page, site.url)
-    const lateReply = deferred()
-    const heldSlow = deferred()
-    const slowStarted = deferred()
-    await page.route('**/assistant/history', async (route) => {
-      const body = route.request().postDataJSON() as { turnKey?: string }
-      if (!body.turnKey) {
-        return route.fulfill({
-          json: {
-            status: 'ok',
-            sessions: [
-              { key: 'record-a', title: '当前记录' },
-              { key: 'record-b', title: '较慢记录' },
-            ],
-          },
-        })
-      }
-      if (body.turnKey === 'record-b') {
-        slowStarted.resolve()
-        await heldSlow.promise
-      }
-      await route
-        .fulfill({
-          json: {
-            status: 'ok',
-            turnKey: body.turnKey,
-            turns: [
-              {
-                number: 1,
-                question: body.turnKey === 'record-b' ? '慢记录问题' : '当前问题',
-                answer: body.turnKey === 'record-b' ? '慢记录回答' : '当前回答',
-              },
-            ],
-            contextStart: 1,
-            checkpointThrough: 0,
-            earlier: '',
-          },
-        })
-        .catch(() => undefined)
-      if (body.turnKey === 'record-b') lateReply.resolve()
-    })
+    const history = await holdHistory(page)
     if (entry === '验收页') await openLab(page, site.url)
     else {
       await page.goto(site.url + '/ic-001/canvas?workspaceId=space')
@@ -296,7 +283,7 @@ for (const entry of ['验收页', '画布'] as const) {
     await input.fill('切换前草稿')
 
     await page.getByTestId('history-select').selectOption('record-b')
-    await slowStarted.promise
+    await history.started
     await expect(page.getByTestId('assistant-run')).toBeDisabled()
     await expect(page.getByTestId('history-select')).toBeEnabled()
     await expect(page.getByTestId('history-new')).toBeEnabled()
@@ -304,8 +291,8 @@ for (const entry of ['验收页', '画布'] as const) {
     else await page.getByTestId('history-select').selectOption('')
     await expect(input).toHaveValue('')
     await input.fill('新对话草稿')
-    heldSlow.resolve()
-    await lateReply.promise
+    history.release()
+    await history.replied
     await expect(input).toHaveValue('新对话草稿')
 
     await expect(page.getByTestId('history-select')).toHaveValue('')
