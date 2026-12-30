@@ -28,6 +28,7 @@ import { NarrationAuxiliaryPanels, NarrationPromptsSection } from './NarrationEd
 import { NarrationModelFields } from './NarrationModelFields.tsx'
 import { NarrationSegmentsEditor } from './NarrationSegmentsEditor.tsx'
 import { NarrationTimingPanel } from './NarrationTimingPanel.tsx'
+import { AssetPickerReferences } from './AssetPickerReferences.tsx'
 import { ReferencePanel } from './ReferencePanel.tsx'
 import { TaskRoundPanel } from './TaskRoundPanel.tsx'
 import { TourPlanPanel } from './TourPlanPanel.tsx'
@@ -212,6 +213,7 @@ function EditorFieldsTail(props: EditorFieldsProps) {
   return (
     <>
       <StudioTool tool="references">
+        <AssetPickerReferences target={props} />
         <ReferencePanel
           reference={props.references}
           currentTask={props.currentTask}

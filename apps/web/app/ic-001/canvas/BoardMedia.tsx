@@ -1,3 +1,4 @@
+import { AssetPickerNode } from './AssetPickerNode.tsx'
 import { useArchiveSource, VisibleMedia, Stream } from './BoardArchiveMedia.tsx'
 import { memo, useEffect, useState, useRef } from 'react'
 import { parseCameraControl } from '../../../lib/camera/camera-control.ts'
@@ -142,6 +143,7 @@ export const Preview = memo(function Preview({
         <Player node={node} src={archive} />
       </VisibleMedia>
     )
+  if (node.metadata.projectAsset) return <AssetPickerNode node={node} />
   return <Placeholder node={node} />
 })
 

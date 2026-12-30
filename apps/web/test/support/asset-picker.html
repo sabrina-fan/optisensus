@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>项目素材选用</title>
+  <body>
+    <main>
+      <h1>项目素材</h1>
+      <button disabled>从素材库选用</button><output></output>
+    </main>
+    <script type="module">
+      import { workspace } from '../../lib/business-api/shared.ts'
+      import { accountKey } from '../../lib/asset-picker.ts'
+      import { showPicker } from '../../app/workbench/AssetPickerDialog.ts'
+      const params = new URLSearchParams(location.search)
+      const workspaceId = params.get('workspaceId')
+      const projectId = params.get('projectId')
+      const workbench = params.get('workbench')
+      const account = await accountKey(new AbortController().signal)
+      const detail = await (await workspace.readWorkbenchDetail(workspaceId, workbench)).json()
+      const project = detail.projects.find((p) => p.id === projectId)
+      const canWrite = detail.canWrite && project?.canWrite && detail.role !== 'viewer'
+      const open = document.querySelector('button')
+      const receipt = document.querySelector('main output')
+      async function revalidate() {
+        const current = await accountKey(new AbortController().signal).catch(() => null)
+        if (!current || current !== account) {
+          receipt.textContent = ''
+          open.disabled = true
+        }
+      }
+      window.addEventListener('focus', revalidate)
+      window.addEventListener('pagehide', () => {
+        receipt.textContent = ''
+      })
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) void revalidate()
+      })
+      open.disabled = !account || !project
+      open.onclick = () =>
+        showPicker({
+          target: { workspaceId, projectId, workbench, account, canWrite },
+          apply(asset) {
+            receipt.textContent = asset.name + ' · ' + asset.version
+          },
+        })
+    </script>
+  </body>
+</html>
