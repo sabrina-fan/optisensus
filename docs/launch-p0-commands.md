@@ -1,6 +1,52 @@
-# 内测切换与回退命令审阅稿
+# 内部生产巡检与恢复
 
-**停在部署前。** 本页供后续隔离内测变更审阅。这里只执行了静态校验、临时库演练和本机模拟切换。实际切换须另有部署授权，在已批准的内测主机按[第一阶段结论](launch-p0-1229.md)限制开放范围。保留 `18744` 原代理、四件留存样本和 `55735` 用户已有进度。生产、SCRM 和旧订单重投均不在执行范围。模型试验已获本轮授权，切换与探针本身不发模型订单、不写真实 COS。
+## 当前两台主机
+
+2026-12-30 已按[分机部署回执](launch-p0-1229.md)切换。业务机使用 `/data/tc-ai/optisensus`，中台机使用 `/data/tc-ai/platform-api`。两端只通过鉴权 API 通信。日常测试、权限验证和故障演练见[验证策略](validation-policy.md)。
+
+本机 `optisensus-server` 和 `optisensus-business` 默认直连，SCP 和 SFTP 沿用相同设置。直连失败时显式选 `optisensus-via-jump`，复用 `optisensus-jump`。先核对已有传输的接收端、大小和摘要，避免重复发送或中断在途连接。以下只读命令按主机分别执行，长连接检查只适用于已建立连接的维护机。
+
+```bash
+ssh -O check optisensus-server
+ssh -O check optisensus-jump
+ssh -O check optisensus-via-jump
+ssh optisensus-server 'readlink -e /data/tc-ai/optisensus/current && systemctl is-active optisensus-api optisensus-web optisensus-worker optisensus-render nginx && pg_lsclusters'
+ssh tc-platform-server 'sudo -n readlink -e /data/tc-ai/platform-api/current && systemctl is-active tc-platform-api tc-platform-media-worker nginx && pg_lsclusters'
+curl -fsS --max-time 10 https://optisensus.tazhuyipet.com/api/health
+curl -fsS --max-time 10 https://optisensus.tazhuyipet.com/api/status
+ssh optisensus-server 'curl -fsS --max-time 10 -H "X-Trace-Id: $(cat /proc/sys/kernel/random/uuid)" https://airesp.tongchongpet.cn/platform-api/ready'
+ssh optisensus-server 'curl -fsS --max-time 10 https://airesp.tongchongpet.cn/platform-api/version'
+```
+
+本次业务健康版本为 `p0-cf81afa86425`，中台版本的提交号以 `897b215ba4ea` 开头。两端就绪检查应返回 `ready` 和 `workerReady=true`。切换后还需用授权账号核对三台目录、素材和原单，禁止以重新提交代替查单。
+
+## 生产恢复点和回退边界
+
+各机恢复点均在本机应用根目录下的 `backups/`，由管理员读取。下表时间为 UTC，数量仅代表该次快照。两次恢复均在不监听 TCP 的临时实例完成，逐表核对字段、重复行和序列。业务库按 UTC 复核，避免把同一时间的不同显示误判为数据变化。
+
+| 主机 | 快照时间 | 目录 | 恢复结果 |
+|---|---|---|---|
+| 中台 | 2026-12-30 03:46:53 | `current-897b215ba4ea-1230` | 33 表、11,936 行、1 条序列，含受限历史归档。存储另有 `storage.tar` |
+| 业务 | 2026-12-30 03:48:59 | `current-cf81afa86425-1230` | 147 表、1,986 行。共享文件有独立加密备份和 `data.sha256` 清单 |
+
+先在对应主机核验恢复材料。业务文件清单相对业务根目录，新增文件另行盘点。所有备份均按敏感数据管理。
+
+```bash
+ssh optisensus-server 'sudo -n bash -ec "cd /data/tc-ai/optisensus/backups/current-cf81afa86425-1230 && sha256sum --quiet -c SHA256SUMS && cd ../.. && sha256sum --quiet -c backups/current-cf81afa86425-1230/data.sha256"'
+ssh tc-platform-server 'sudo -n bash -ec "cd /data/tc-ai/platform-api/backups/current-897b215ba4ea-1230 && sha256sum --quiet -c SHA256SUMS && cd ../p0-897b215ba4ea/tc_platform_r897b215ba4ea && sha256sum --quiet -c files.sha256"'
+```
+
+1. **先保护新增数据。** 暂停受影响入口和派单，核对排队、执行中、待核与未知回执。记录版本、当前库标识、实际连接和对象目录，停写后另取新快照。保留用户后改、任务版本、媒体持有和账单。回退期间禁止重派旧单。
+2. **只在独立实例恢复。** 先检查私有套接字、实例标识和空目标库，按备份角色建立隔离占位角色。本次隔离实例使用私有目录和端口 15378。将 `RESTORE_SOCKET` 指向核实过的私有套接字目录后，使用 `pg_restore -h "${RESTORE_SOCKET:?}" -p 15378 --exit-on-error -1 -d recovery_probe < app.dump`。还原到新路径，比对表、序列、摘要、权限及切换后增量。不得覆盖现库或直接解包到在用目录。
+3. **中台回退要配套恢复。** 上一程序为 `14e58961e5d6`。切换前配置在 `p0-897b215ba4ea/archive/`，同级 `tc_platform_r897b215ba4ea/source.dump` 和 `storage.tar` 是切换前数据。原库 `tc_platform` 已退役。先将旧快照恢复到新库，核对新火山 2 绑定、签名身份、受限历史与增量，再为兼容版本生成独立配置。直接切程序链接或照抄旧连接均不能安全回退。
+4. **业务机为首次正式部署。** 没有已验的上一生产版。故障时先隔离受影响功能，再以已验的业务制品、配置和新恢复库重建。旧测试机、SCRM 和本机 `55735` 不作生产回退目标。
+5. 兼容性、数据和授权检查全部通过后，按批准的变更逐机切换。先核中台，再恢复业务。重跑本页巡检，确认原单可读、没有重复派单或扣费，再恢复写入。
+
+---
+
+## 历史附录　2026-12-29 隔离内测审阅稿
+
+**以下命令不适用于当前生产。** 本节仅保留第一阶段的构建、临时库演练和本机模拟切换记录。旧测试机服务和 `18744` 代理已退役，四件留存样本和相应恢复材料已保留。当前版本、路径和恢复方式以页首为准。
 
 ## 1. 确认版本、主机和恢复点
 
