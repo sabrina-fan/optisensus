@@ -2,19 +2,12 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
-  cleanupCommand,
-  downCommand,
-  inspectCommand,
-  prepareCommand,
-  seedCommand,
-  startCommand,
-  stopCommand,
-  verifyCommand,
-} from './integration/cli-ops.mts'
-import { runPreflight } from './integration/preflight.mts'
-import { preflightRecord } from './integration/run-evidence.mts'
-import { runIntegration } from './integration/run.mts'
-import { IntegrationError, redactSecrets, validateTarget, type JsonRecord } from './integration/safety.mts'
+  IntegrationError,
+  redactSecrets,
+  validateRunId,
+  validateTarget,
+  type JsonRecord,
+} from './integration/safety.mts'
 
 type Options = Record<string, string | true>
 
@@ -135,24 +128,25 @@ function commandInput(options: Options, repoRoot: string, runtimeRoot: string) {
 type BatchInput = ReturnType<typeof commandInput>
 
 async function dispatchBatch(command: string, input: BatchInput): Promise<JsonRecord | undefined> {
-  switch (command) {
-    case 'prepare':
-      return prepareCommand(input)
-    case 'seed':
-      return seedCommand(input)
-    case 'start':
-      return startCommand(input)
-    case 'stop':
-      return stopCommand(input)
-    case 'down':
-      return downCommand(input)
-    case 'inspect':
-      return inspectCommand(input)
-    case 'verify':
-      return verifyCommand(input)
-    default:
-      return undefined
-  }
+  if (!isBatchCommand(command)) return undefined
+  // 拒绝无效批次后再加载数据库、认证及浏览器运行时。
+  validateRunId(input.runId)
+  const commands = await import('./integration/cli-ops.mts')
+  return commands[batchCommands[command]](input)
+}
+
+const batchCommands = {
+  prepare: 'prepareCommand',
+  seed: 'seedCommand',
+  start: 'startCommand',
+  stop: 'stopCommand',
+  down: 'downCommand',
+  inspect: 'inspectCommand',
+  verify: 'verifyCommand',
+} as const
+
+function isBatchCommand(command: string): command is keyof typeof batchCommands {
+  return Object.hasOwn(batchCommands, command)
 }
 
 async function dispatchSpecial(
@@ -163,15 +157,19 @@ async function dispatchSpecial(
 ): Promise<JsonRecord> {
   if (command === 'cleanup') {
     const raw = stringOption(options, 'evidence')
+    const { cleanupCommand } = await import('./integration/cli-ops.mts')
     return cleanupCommand({
       ...commandInput(options, repoRoot, runtimeRoot),
       evidencePath: raw === undefined ? '' : resolve(raw),
     })
   }
   if (command === 'preflight') {
+    const { runPreflight } = await import('./integration/preflight.mts')
+    const { preflightRecord } = await import('./integration/run-evidence.mts')
     return preflightRecord(await runPreflight(repoRoot, runtimeRoot))
   }
   if (command === 'run') {
+    const { runIntegration } = await import('./integration/run.mts')
     return runIntegration({
       repoRoot,
       runtimeRoot,
