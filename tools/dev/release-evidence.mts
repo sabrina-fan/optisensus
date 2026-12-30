@@ -16,7 +16,7 @@ type Target = {
   cosPrefix: string
   origin: string
 }
-type Plan = { business: Target; platform: Target; environment: string }
+type Plan = { maxEvidenceAgeMinutes?: number; business: Target; platform: Target; environment: string }
 type Proof = Plan & {
   phase: string
   observedAt: string
@@ -43,14 +43,22 @@ function checkTarget(plan: Target, actual: Target) {
     assert.deepEqual(actual[key], plan[key], key)
   }
 }
+function checkFreshness(observedAt: string, minutes = 30) {
+  const age = Date.now() - Date.parse(observedAt)
+  assert(
+    Number.isSafeInteger(minutes * 60_000) && Number.isInteger(minutes) && minutes > 0,
+    '批准单证据窗口须为正整数分钟',
+  )
+  assert(age >= 0 && age <= minutes * 60_000, '证据过期或时间错误')
+}
+
 export function checkRelease(phase: string, plan: Plan, proof: Proof) {
   assert(['before', 'after'].includes(phase) && proof.phase === phase, '阶段不符')
   assert(
     ['test', 'production'].includes(plan.environment) && proof.environment === plan.environment,
     '环境不符',
   )
-  const age = Date.now() - Date.parse(proof.observedAt)
-  assert(age >= 0 && age <= 30 * 60_000, '证据过期或时间错误')
+  checkFreshness(proof.observedAt, plan.maxEvidenceAgeMinutes)
   checkTarget(plan.business, proof.business)
   checkTarget(plan.platform, proof.platform)
   assert.notEqual(plan.business.host, plan.platform.host, '主机冲突')

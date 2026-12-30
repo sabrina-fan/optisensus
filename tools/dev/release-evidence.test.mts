@@ -122,3 +122,23 @@ test('发布入口读取三份实际标记，拒绝混装和脏快照', ({ onTes
   write('web/release.json', { releaseId: 'old' })
   expect(check).toThrow('web')
 })
+
+test('只允许批准单调整证据窗口，过期、未来和非法时长仍拒绝', () => {
+  const { plan, proof } = fixture()
+  const observed = {
+    ...proof,
+    observedAt: new Date(Date.now() - 45 * 60_000).toISOString(),
+    maxEvidenceAgeMinutes: 60,
+  }
+  expect(() => checkRelease('before', plan, observed)).toThrow('过期')
+  const approved = { ...plan, maxEvidenceAgeMinutes: 60 }
+  checkRelease('before', approved, observed)
+  expect(() =>
+    checkRelease('before', approved, {
+      ...observed,
+      observedAt: new Date(Date.now() + 60_000).toISOString(),
+    }),
+  ).toThrow('过期')
+  for (const maxEvidenceAgeMinutes of [0, -1, 1.5, Infinity])
+    expect(() => checkRelease('before', { ...approved, maxEvidenceAgeMinutes }, proof)).toThrow('窗口')
+})
