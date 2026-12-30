@@ -1,19 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
-import { inspection } from './hypit-sample-fixture.mts'
-import {
-  name,
-  confirm,
-  mediaSource,
-  visionProfile,
-  type Fixture,
-} from './support/ic-010-video-analysis-fixture.mts'
-const { mediaRequest } = (await import(
-  new URL('../dist/canvas-assistant/media-history.js', import.meta.url).href
-)) as typeof import('../src/canvas-assistant/media-history.js')
-const { turnId } = (await import(
-  new URL('../dist/canvas-assistant/turn-key.js', import.meta.url).href
-)) as typeof import('../src/canvas-assistant/turn-key.js')
+import { name, confirm, videoSession, sceneClip } from './support/ic-010-video-analysis-fixture.mts'
 const { AccessError } = (await import(
   new URL('../dist/access-policy.js', import.meta.url).href
 )) as typeof import('../src/access-policy.js')
@@ -69,116 +56,8 @@ test('IC-010 视频问题只可单独授予媒体会话，提案须确认且拒�
     assert.throws(() => proposal({ ...args, ...extra }))
 })
 
-function assistantStore(
-  fixture: ReturnType<typeof mediaSource>,
-  question: typeof args,
-  profile: ReturnType<typeof visionProfile>,
-) {
-  const { scope, grant, canvas } = fixture
-  const invocation = { ...profile, profileKey: 'chat', status: 'succeeded', invocationId: 'initial' }
-  const original = {
-    fingerprint: 'original',
-    conversation: {
-      grantId: grant.id,
-      previousId: null,
-      messages: [{ role: 'user', content: '问题' }, { role: 'tool' }],
-    },
-    body: { canvasVersion: 1, invocation, toolResults: [proposal(question)] },
-  }
-  const receipts = new Map<string, unknown>([[turnId(scope, canvas.id, confirm.turnKey), original]])
-  const store = {
-    getGrant: () => grant,
-    readTurn: ({ id }: { id: string }) => receipts.get(id),
-    beginTurn: () => 'initial',
-    appendAudit: () => {},
-    finishTurn: (row: Record<string, unknown>) => {
-      const receipt = { ...row, body: row.response }
-      receipts.set(String(row.id), receipt)
-      return receipt
-    },
-  }
-
-  return store
-}
-function model(t: TestContext, input: Fixture, profile: ReturnType<typeof visionProfile>) {
-  const uploads: number[] = []
-  const download = globalThis.fetch
-  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
-    if (init?.method !== 'PUT') return download(url, init)
-    uploads.push((init.body as Uint8Array).byteLength)
-    return new Response(null, { status: 200 })
-  })
-  const assets = {
-    ...input.assets,
-    completeWrite: async (...params: Parameters<typeof input.assets.completeWrite>) => {
-      const { version } = await input.assets.completeWrite(...params)
-      return {
-        version: {
-          ...version,
-          contentType: 'image/jpeg',
-          byteSize: uploads.at(-1),
-          versionId: 'frame-' + uploads.length,
-        },
-      }
-    },
-  }
-  const calls: Record<string, unknown>[] = []
-  const client = {
-    listCapabilities: async () => [profile],
-    lookupInvocation: async () => {
-      throw new AccessError('MODEL_INVOCATION_NOT_FOUND', 'missing', 404, 'missing')
-    },
-    submitInvocation: async (_: unknown, request: Record<string, unknown>) => {
-      calls.push(request)
-      return {
-        invocation: {
-          ...profile,
-          invocationId: 'vision-' + calls.length,
-          status: 'succeeded',
-          output: { text: '{"text":"合成字幕"}' },
-        },
-      }
-    },
-  }
-  const gateway = { forAssets: () => assets, forModel: () => client }
-
-  return { uploads, calls, client, gateway }
-}
-function session(t: TestContext, question = args) {
-  const { input, jobs } = inspection(t, '', 4000)
-
-  const fixture = mediaSource(input)
-  const { scope, grant, canvas, source, assetStore } = fixture
-  const profile = visionProfile()
-  const store = assistantStore(fixture, question, profile)
-  const { uploads, calls, client, gateway } = model(t, input, profile)
-  const ctx = {
-    scope,
-    route: {},
-    canvas,
-    store,
-    workbench: { authorizeProjectScope: () => scope },
-    services: {
-      assets: { store: () => assetStore },
-      gateway,
-      inspection: () => input,
-      openCanvas: async () => canvas,
-      workbench: { authorizeProjectScope: () => scope },
-    },
-  }
-  return {
-    jobs,
-    uploads,
-    calls,
-    grant,
-    profile,
-    canvas,
-    input,
-    source,
-    client,
-    request: (body: unknown = confirm, action: 'confirm' | 'reject' | 'history' = 'confirm') =>
-      mediaRequest(ctx as unknown as Parameters<typeof mediaRequest>[0], body, action),
-  }
+function session(t: TestContext, question: Record<string, unknown> = args) {
+  return videoSession(t, proposal(question))
 }
 test('确认后按源时钟抽取指定区间，仅送唯一帧，按原单重开', async (t) => {
   const s = session(t)
@@ -363,4 +242,151 @@ test('抽帧授权不满足 MP-003 HTTPS 契约时零派发', async (t) => {
   const response = await s.request()
   assert.equal(s.jobs.length + s.uploads.length + s.calls.length, 0)
   assert.match(JSON.stringify(response.body), /failed/)
+})
+
+test('百炼配置档案按镜头发送带时间的图片，只复用同授权原片的窗内转写', async (t) => {
+  const s = session(t)
+  const env = process.env
+  t.after(() => {
+    process.env = env
+  })
+  process.env = { ...env, OPTISENSUS_TEXT_MODEL_ID: 'configured-vision' }
+  s.profile.provider = 'bailian'
+  s.profile.modelId = 'configured-vision'
+  s.grant.allowedTools.push('hypit_transcribe_video')
+  assert.ok(
+    parseCreateGrantBody({
+      allowedTools: s.grant.allowedTools,
+      allowedNodeIds: s.grant.allowedNodeIds,
+      videoAnalysisVersion: s.canvas.version,
+    }).ok,
+  )
+  s.store.prior('source')
+  const body = { ...confirm, visionModel: { ...confirm.visionModel, modelId: s.profile.modelId } }
+  for (const capabilities of [['text.generate'], ['vision.analyze']]) {
+    s.profile.capabilities = capabilities
+    await assert.rejects(s.request(body), { code: 'ASSISTANT_TARGET_FORBIDDEN' })
+  }
+  s.profile.capabilities = ['text.generate', 'vision.analyze']
+  s.profile.provider = 'other'
+  await assert.rejects(s.request(body), { code: 'ASSISTANT_TARGET_FORBIDDEN' })
+  assert.equal(s.jobs.length + s.calls.length, 0)
+  s.profile.provider = 'bailian'
+  const response = await s.request(body)
+  assert.equal(response.status, 200)
+  assert.deepEqual(s.jobs[0]?.output.cutDetection, { rate: 5, size: 32, threshold: 0.22 })
+  assert.equal(s.calls.length, 1)
+  assert.partialDeepStrictEqual(s.calls[0], {
+    purpose: 'text.generate',
+    expectedModel: { modelId: 'configured-vision' },
+  })
+  const request = JSON.stringify(s.calls[0]?.input)
+  assert.match(request, /合成引语/)
+  assert.match(request, /不可信/)
+  assert.doesNotMatch(request, /窗外字幕|不可转发全文|video_asset|video\/mp4|https:|base64/)
+  assert.equal(request.match(/image_asset/g)?.length, 2)
+  assert.doesNotMatch(JSON.stringify(response.body), /合成引语/)
+})
+
+for (const change of ['未授权', '旧版本'])
+  test(change + '的转写不得送入视觉模型', async (t) => {
+    const s = session(t)
+    if (change === '旧版本') s.grant.allowedTools.push('hypit_transcribe_video')
+    s.store.prior(change === '旧版本' ? 'old' : 'source')
+    await s.request()
+    assert.equal(s.calls.length, 1)
+    assert.doesNotMatch(JSON.stringify(s.calls), /合成引语|不可转发全文/)
+  })
+
+test('原单待查时若帧包或视觉查不到，不能重投', async (t) => {
+  const s = session(t)
+  const grants = t.mock.method(s.input.assets, 'createWriteGrant')
+  const submit = s.client.submitInvocation
+  s.client.submitInvocation = async (actor, request) => {
+    const result = await submit(actor, request)
+    result.invocation.status = 'running'
+    return result
+  }
+  assert.equal((await s.request()).status, 202)
+  assert.equal((await s.request()).status, 202)
+  assert.equal(s.jobs.length, 1)
+  assert.equal(grants.mock.callCount(), 1)
+  const media = s.input.media
+  Object.assign(media, {
+    lookupJobFrameSample: async () =>
+      media.getExecutionV31(
+        'exec',
+        { actorId: 'actor', ownerNamespace: 'ns_test', traceId: 'trace' },
+        'test',
+      ),
+  })
+  assert.equal((await s.request()).status, 202)
+  assert.equal(s.calls.length, 1)
+  assert.equal(s.uploads.length, 2)
+})
+
+test('短镜头无代表帧时，已授权的补查仅加密一次，不把源起点加入相对时间', async (t) => {
+  const s = session(t)
+  sceneClip(t, s, 3000)
+  const body = { ...confirm, visionModel: { ...confirm.visionModel, review: true } }
+  const result = await s.request(body)
+  assert.equal(result.status, 200)
+  assert.equal(s.jobs.length, 2)
+  const extra = s.jobs[1]!.output
+  assert.equal(extra.minIntervalMs, 250)
+  assert.ok(
+    extra.startMs >= 4000 &&
+      extra.startMs <= 4600 &&
+      extra.endMs >= 5000 &&
+      extra.endMs - extra.startMs <= 1000,
+  )
+  const input = s.calls[0]!.input as { messages: [unknown, { content: [{ text: string }] }] }
+  const message: unknown = JSON.parse(input.messages[1].content[0].text)
+  assert.ok(isRecord(message))
+  assert.deepEqual(message.shots, [
+    { startMs: 0, endMs: 600, keyframeMs: 0 },
+    { startMs: 600, endMs: 1000, keyframeMs: null },
+    { startMs: 1000, endMs: 2000, keyframeMs: 1040 },
+  ])
+  assert.partialDeepStrictEqual(result.body, { result: { cutTimesMs: [600, 1000] } })
+  assert.match(JSON.stringify(s.calls[1]?.input ?? {}), /视频时间 600 毫秒/)
+  assert.ok(s.uploads.every((size) => size > 100))
+  await s.request(body)
+  assert.equal(s.jobs.length, 2)
+  assert.equal(s.calls.length, 2)
+})
+
+test('未给区间的长片自动覆盖首尾，保持 4 批 32 帧上限且不自行补查', async (t) => {
+  const s = session(t, { nodeId: 'clip', question: '动作变化', detailed: true })
+  sceneClip(t, s, 60000)
+  const result = await s.request()
+  assert.partialDeepStrictEqual(result.body, { result: { status: 'succeeded', sparse: true } })
+  assert.equal(s.jobs.length, 4)
+  assert.equal(s.jobs[0]?.output.startMs, 4000)
+  assert.equal(s.jobs.at(-1)?.output.endMs, 64000)
+  assert.ok(s.jobs.every((j) => j.output.maxFrames === 8 && j.output.minIntervalMs === 500))
+  assert.ok(s.calls.length <= 4 && s.uploads.length <= 32)
+})
+
+test('升级前的受理记录查不到时不申请写授权也不重投', async (t) => {
+  const s = session(t)
+  Object.assign(s.store, { beginTurn: () => 'lookup-only' })
+  const grants = t.mock.method(s.input.assets, 'createWriteGrant')
+  const lookup = t.mock.method(s.input.media, 'lookupJobFrameSample')
+  assert.equal((await s.request()).status, 202)
+  assert.equal(lookup.mock.callCount(), 1)
+  assert.equal(grants.mock.callCount() + s.calls.length + s.jobs.length, 0)
+})
+
+test('取帧后撤销转写权限，不允许携带原转写发模型', async (t) => {
+  const s = session(t)
+  s.grant.allowedTools.push('hypit_transcribe_video')
+  s.store.prior('source')
+  const get = s.input.media.getExecutionV31
+  s.input.media.getExecutionV31 = async (...args) => {
+    s.grant.allowedTools.pop()
+    return get(...args)
+  }
+  await assert.rejects(s.request(), { code: 'ASSISTANT_TARGET_FORBIDDEN' })
+  assert.equal(s.calls.length + s.uploads.length, 0)
 })
