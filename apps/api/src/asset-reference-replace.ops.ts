@@ -1,3 +1,5 @@
+import { authorizeCanvasSource, releaseUncommitted } from './asset-canvas-source.js'
+import type { CanvasDatabaseService } from './canvas-database.service.js'
 import { randomUUID } from 'node:crypto'
 import { accessFail, type AccessResult } from './access-policy.js'
 import type { AssetContext, AssetKernel } from './asset-kernel.js'
@@ -148,6 +150,7 @@ export async function replaceAsset(
   route: AssetRoute,
   assetId: string,
   body: unknown,
+  canvases?: CanvasDatabaseService,
 ): Promise<AccessResult> {
   const context = await kernel.requireProject(route, replaceAction)
   kernel.requireWrite(context, replaceAction)
@@ -155,20 +158,30 @@ export async function replaceAsset(
   const asset = await kernel.loadAsset(context, assetId, replaceAction)
   const reference = await activeReferenceFor(kernel, context, asset)
   const candidate = await resolveCandidate(kernel, context, input)
+  const recheck = await authorizeCanvasSource(kernel, canvases, route, context, {
+    link: candidate,
+    action: replaceAction,
+  })
+  const expectedVersion = input.expectedCurrentVersionId ?? reference.platformVersionId
+  if (recheck && expectedVersion !== reference.platformVersionId) return replacementConflict()
   if (candidate.platformVersionId === reference.platformVersionId) {
     return { status: 200, body: { status: 'ok', reference: referenceView(reference) } }
   }
   await context.platform.acquireHold(kernel.caller(context), candidate.platformVersionId, reference.holderId)
-  const expectedVersion = input.expectedCurrentVersionId ?? reference.platformVersionId
   try {
+    await recheck?.()
     return await commitReplacement(kernel, context, { asset, reference, candidate, expectedVersion })
   } catch (error) {
-    await context.platform
-      .releaseHold(kernel.caller(context), candidate.platformVersionId, reference.holderId)
-      .catch(() => undefined)
-    if (error instanceof AssetStoreConflict) {
-      accessFail('ASSET_REPLACE_CONFLICT', '素材引用已变化，请刷新后重试', 409, 'replace_conflict')
-    }
+    if (recheck) await releaseUncommitted(kernel, context, candidate.platformVersionId, reference.holderId)
+    else
+      await context.platform
+        .releaseHold(kernel.caller(context), candidate.platformVersionId, reference.holderId)
+        .catch(() => undefined)
+    if (error instanceof AssetStoreConflict) return replacementConflict()
     throw error
   }
+}
+
+function replacementConflict(): never {
+  return accessFail('ASSET_REPLACE_CONFLICT', '素材引用已变化，请刷新后重试', 409, 'replace_conflict')
 }

@@ -30,7 +30,7 @@ function chunk(type: string, data: Buffer) {
   out.writeUInt32BE(crc32(out.subarray(4, -4)), out.length - 4)
   return out
 }
-function png(width = 2, height = 3) {
+export function png(width = 2, height = 3) {
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width)
   header.writeUInt32BE(height, 4)
@@ -60,7 +60,7 @@ test('IC-002/003 画布 PNG 持久化', async (t) => {
   await t.test('IC-003 切图后续持有失败不落半批，重放时复核源图授权', (ctx) => holdFailure(env, ctx))
 })
 
-async function setup(env: Env, label: string) {
+export async function setup(env: Env, label: string) {
   const ctx = createTestFlowContext(env)
   const owner = await createSyntheticGroup(ctx, label, 'ic')
   const cookie = owner.account.cookie
@@ -145,13 +145,13 @@ async function verifyProject(
   assert.deepEqual(env.platform.activeHolds(versionId), ['ref:' + ref.id])
 }
 
-async function connectAssets(env: Env) {
+export async function connectAssets(env: Env) {
   const mod = (await import(
     new URL('../dist/asset-store.js', import.meta.url).href
   )) as typeof import('../src/asset-store.ts')
   return mod.connectAssetStore(env.space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL!)
 }
-function binding(canvas: CanvasProjectView, index: number) {
+export function binding(canvas: CanvasProjectView, index: number) {
   return canvas.document.nodes[index]!.metadata.assetReference as {
     assetId: string
     referenceId: string

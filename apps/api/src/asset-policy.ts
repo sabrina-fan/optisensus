@@ -165,20 +165,36 @@ export function parseAssetPatchBody(body: unknown): ParsedValue<AssetPatchInput>
   return { ok: true, value }
 }
 
+export type SourceCanvas = { canvasId: string; version: number; nodeId: string }
+
 export type AttachReferenceInput = {
   versionId?: string
+  sourceCanvas?: SourceCanvas
+}
+
+function parseSourceCanvas(value: unknown): ParsedValue<SourceCanvas> {
+  const source = recordOf(value)
+  if (!source) return { ok: false, tampered: false }
+  const shape = checkAllowed(source, ['canvasId', 'version', 'nodeId'])
+  if (!shape.ok) return shape
+  const { canvasId, version, nodeId } = source
+  if (!isIdentifier(canvasId) || !isPositiveSafeInt(version) || !isIdentifier(nodeId))
+    return { ok: false, tampered: false }
+  return { ok: true, value: { canvasId, version, nodeId } }
 }
 
 export function parseAttachReferenceBody(body: unknown): ParsedValue<AttachReferenceInput> {
   const record = recordOf(body ?? {})
   if (!record) return { ok: false, tampered: false }
-  const shape = checkAllowed(record, ['versionId'])
+  const shape = checkAllowed(record, ['versionId', 'sourceCanvas'])
   if (!shape.ok) return shape
-  if (record.versionId !== undefined && !isIdentifier(record.versionId)) {
-    return { ok: false, tampered: false }
-  }
-  if (typeof record.versionId === 'string') return { ok: true, value: { versionId: record.versionId } }
-  return { ok: true, value: {} }
+  const { versionId, sourceCanvas } = record
+  if (versionId === undefined && sourceCanvas === undefined) return { ok: true, value: {} }
+  if (!isIdentifier(versionId)) return { ok: false, tampered: false }
+  if (sourceCanvas === undefined) return { ok: true, value: { versionId } }
+  const source = parseSourceCanvas(sourceCanvas)
+  if (!source.ok) return source
+  return { ok: true, value: { versionId, sourceCanvas: source.value } }
 }
 
 export type ReplaceAssetInput = {

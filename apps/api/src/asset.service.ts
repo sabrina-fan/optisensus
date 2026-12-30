@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { CanvasDatabaseService } from './canvas-database.service.js'
 import { AccessDatabaseService } from './access-database.service.js'
 import type { AccessResult } from './access-policy.js'
 import { AssetDatabaseService } from './asset-database.service.js'
@@ -22,6 +23,7 @@ export type { AssetRoute } from './asset-views.js'
 @Injectable()
 export class AssetService {
   private readonly kernel: AssetKernel
+  @Inject(CanvasDatabaseService) private readonly canvases!: CanvasDatabaseService
 
   constructor(
     @Inject(IdentityService) identity: IdentityService,
@@ -64,7 +66,7 @@ export class AssetService {
   }
 
   attachReference(route: AssetRoute, assetId: string, body: unknown): Promise<AccessResult> {
-    return attachReference(this.kernel, route, assetId, body)
+    return attachReference(this.kernel, this.canvases, route, assetId, body)
   }
 
   deleteReference(route: AssetRoute, assetId: string, referenceId: string): Promise<AccessResult> {
@@ -72,11 +74,11 @@ export class AssetService {
   }
 
   reconcileReference(route: AssetRoute, assetId: string, referenceId: string): Promise<AccessResult> {
-    return reconcileReference(this.kernel, route, assetId, referenceId)
+    return reconcileReference(this.kernel, this.canvases, route, assetId, referenceId)
   }
 
   replaceAsset(route: AssetRoute, assetId: string, body: unknown): Promise<AccessResult> {
-    return replaceAsset(this.kernel, route, assetId, body)
+    return replaceAsset(this.kernel, route, assetId, body, this.canvases)
   }
 
   outboxReconcile(route: AssetRoute): Promise<AccessResult> {
