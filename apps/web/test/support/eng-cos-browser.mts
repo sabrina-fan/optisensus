@@ -6,6 +6,9 @@ import { build } from 'vite'
 
 const entry = fileURLToPath(new URL('../synthetic-cos.ts', import.meta.url))
 const source = `
+import {createElement,useLayoutEffect} from 'react'
+import {createRoot} from 'react-dom/client'
+import {flushSync} from 'react-dom'
 import {uploadAssetMedia} from '../lib/remake-upload.ts'
 import {uploadCyFile} from '../lib/script-pairing-upload.ts'
 import {uploadParts} from '../lib/narration-upload.ts'
@@ -18,7 +21,7 @@ window.upload=async ticket=>{
  await uploadCyFile('/cy/assets',file,'video')
  await uploadParts(file,ticket)
 }
-window.studio=async resume=>{
+function Studio(){
  let message=''
  const noop=()=>{}
  const actions=useStudioUploadActions({
@@ -27,10 +30,19 @@ window.studio=async resume=>{
  notice:{setActionError:error=>{message=error?.message??''},setNoticeSafe:noop},
  sourceActions:{refreshAssets:noop,selectSourceVersion:noop}
  })
- if(resume)await actions.handleResumeUpload()
- else await actions.handleStartUpload()
- return {message,stored:JSON.stringify(localStorage)}
+ useLayoutEffect(()=>{
+   window.studio=async resume=>{
+     message=''
+     if(resume)await actions.handleResumeUpload()
+     else await actions.handleStartUpload()
+     return {message,stored:JSON.stringify(localStorage)}
+   }
+   return ()=>{delete window.studio}
+ },[actions])
+ return null
 }
+const root=createRoot(document.body.appendChild(document.createElement('div')))
+flushSync(()=>root.render(createElement(Studio)))
 `
 
 async function bundle(origins?: Origins, mode = 'test') {
