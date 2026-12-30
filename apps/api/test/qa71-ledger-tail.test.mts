@@ -91,9 +91,9 @@ for (const cancel of [false, true]) {
   })
 }
 
-async function prepareVideoOrder(named: boolean, outcome: 'cancelled' | 'failed' | 'unknown') {
+async function prepareVideoSubmission(named: boolean, label: string) {
   const ctx = scriptVideoContextOf(h)
-  const target = await createScriptVideoTarget(ctx, 'tail-' + named + outcome)
+  const target = await createScriptVideoTarget(ctx, label)
   const sim = h.simulator
   const modelId = named ? model : 'synthetic-video-async'
   if (named) seedWorkflow(sim, target.group.namespace)
@@ -149,6 +149,15 @@ async function prepareVideoOrder(named: boolean, outcome: 'cancelled' | 'failed'
     assert.deepEqual((await summary(target)).ledgerEntries, [])
     submitOrder = async () => bodyOf<ScriptDetail>(await retry(quote.confirmation), 200)
   }
+  return { target, modelId, before, submitOrder }
+}
+
+async function prepareVideoOrder(named: boolean, outcome: 'cancelled' | 'failed' | 'unknown') {
+  const { target, modelId, before, submitOrder } = await prepareVideoSubmission(
+    named,
+    'tail-' + named + outcome,
+  )
+  const sim = h.simulator
   const hold = holdReceipt(sim.url)
   const submitted = submitOrder()
   try {
