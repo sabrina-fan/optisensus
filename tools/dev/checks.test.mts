@@ -113,6 +113,19 @@ async function rejectInvalidVersionWindows(
   }
 }
 
+async function verifyRuntimeLocation(dir: string) {
+  const compare = (args: string[], runtime: string | undefined) =>
+    invoke(process.execPath, [resolve('tools/dev/compare.mts'), ...args], {
+      cwd: dir,
+      timeout: 4000,
+      env: { ...process.env, OPTISENSUS_RUNTIME_ROOT: runtime },
+    })
+  expect((await compare([], dir)).status).toBe(0)
+  expect((await compare([], join(dir, 'missing'))).status).toBe(1)
+  expect((await compare(['platform'], join(dir, 'missing'))).status).toBe(0)
+  expect((await compare(['--pair'], dir)).stderr).toContain('defects.json')
+}
+
 test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，独立副本可通过', async (context) => {
   const dir = scratch(context)
   const contract = 'contracts/mp-003/openapi.json'
@@ -150,6 +163,7 @@ test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，
   cpSync('apps/api/contracts/mp-002', join(dir, 'platform/contracts/mp-002'), { recursive: true })
   cpSync(contract, join(dir, 'platform', contract))
   expect((await compare('platform')).status).toBe(0)
+  await verifyRuntimeLocation(dir)
   writeFileSync(join(dir, 'platform', contract), readFileSync(contract, 'utf8') + '\n')
   expect((await compare('platform')).stderr).toContain('契约内容变化')
   cpSync(contract, join(dir, 'platform', contract))

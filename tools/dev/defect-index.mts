@@ -1,3 +1,5 @@
+import { Lang, parse } from '@ast-grep/napi'
+import { createHash } from 'node:crypto'
 import { checklist } from './feature-actions.mts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -32,12 +34,40 @@ function checkTest(entry: Entry, platform?: string) {
   const provider = entry.test.startsWith('platform/')
   if (provider && !platform) return
   const file = provider ? resolve(platform!, entry.test.slice('platform/'.length)) : entry.test
-  const source = readFileSync(file, 'utf8')
-  const declarations = source.matchAll(/^\s*(?:test|it)(?:\.each\(\[[^;]*?\]\))?\(\s*['"`]([^'"\n`]+)/gm)
-  assert(
-    Array.from(declarations).some((match) => match[1]?.includes(entry.anchor)),
-    entry.id + ' 用例已失效 ' + file,
-  )
+  const cases = testCases(file)
+  if (cases.some((item) => item.title.includes(entry.anchor))) return
+  const renamed = cases.filter((item) => caseDigest(entry.anchor, item.body) === entry.caseDigest)
+  assert(renamed.length === 1, entry.id + ' 用例已失效 ' + file)
+  console.warn(entry.id + ' 用例改名，请更新登记标题：' + renamed[0]!.title)
+}
+
+// 仅在标题失配时用已登记的同一用例内容辨认改名。
+function caseDigest(anchor: string, body: string) {
+  return createHash('sha256').update(anchor).update('\0').update(body).digest('hex')
+}
+function testCases(file: string) {
+  const root = parse(Lang.TypeScript, readFileSync(file, 'utf8')).root()
+  const cases = []
+  for (const call of root.findAll({ rule: { kind: 'call_expression' } })) {
+    const fn = call.field('function')?.text() ?? ''
+    if (!/^(?:test|it)(?:$|\.each\()/.test(fn)) continue
+    const args = call
+      .field('arguments')
+      ?.children()
+      .filter((child) => child.isNamed() && child.kind() !== 'comment')
+    if (!args || args.length < 2) continue
+    const title = args[0]!.text()
+    cases.push({
+      title: title.slice(1, -1),
+      body:
+        fn +
+        args
+          .slice(1)
+          .map((arg) => arg.text())
+          .join(','),
+    })
+  }
+  return cases
 }
 
 export function checkIndex(platform?: string) {

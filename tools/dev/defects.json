@@ -10,7 +10,8 @@
     "test": "apps/web/test/jm-restore-save.spec.mts",
     "anchor": "恢复第七段与手改提示词",
     "red": "历史首败日志待补，按修复差异追溯 f78955ff",
-    "green": "见工程质量报告 REG-001"
+    "green": "见工程质量报告 REG-001",
+    "caseDigest": "728c5c8af33a77da94153558b64f74b38c1f10a3925c33e7b513309492356061"
   },
   {
     "id": "REG-002",
@@ -23,7 +24,8 @@
     "test": "apps/api/test/jm-http.test.mts",
     "anchor": "两窗套用以读取版本为准",
     "red": "历史首败日志待补，按修复差异追溯 efa12dfb",
-    "green": "见工程质量报告 REG-002"
+    "green": "见工程质量报告 REG-002",
+    "caseDigest": "f534b422202112ef7a9b79f9cf0f277cf7375263d50dc9e619e2a9aa184f38f3"
   },
   {
     "id": "REG-003",
@@ -36,7 +38,8 @@
     "test": "apps/api/test/support/project-intent-http.mts",
     "anchor": "并发原键仅创建一次",
     "red": "历史首败日志待补，按修复差异追溯 2b85f238",
-    "green": "见工程质量报告 REG-003"
+    "green": "见工程质量报告 REG-003",
+    "caseDigest": "8e6aebc573925de310d0d7141ac9bddd1a74ae4c958b5371aaf3aaffae6de79a"
   },
   {
     "id": "REG-004",
@@ -49,7 +52,8 @@
     "test": "apps/api/test/ic-008-video.test.mts",
     "anchor": "视频目录合并两种用途",
     "red": "历史首败日志待补，按修复差异追溯 c9d17da3",
-    "green": "见工程质量报告 REG-004"
+    "green": "见工程质量报告 REG-004",
+    "caseDigest": "fd58f16d9942094bd4dbdd082af584a6497ee0dcfc5dd1e6499cd702a4d34d1b"
   },
   {
     "id": "REG-005",
@@ -62,7 +66,8 @@
     "test": "apps/web/test/ic-003-parity.test.mts",
     "anchor": "直连视频档案按声明",
     "red": "历史首败日志待补，按修复差异追溯 81d03a73",
-    "green": "见工程质量报告 REG-005"
+    "green": "见工程质量报告 REG-005",
+    "caseDigest": "d2cbf0a1ba46b97168afb288d99c3f31f3ae7140d1c20203f7e12c0b326686c4"
   },
   {
     "id": "REG-006",
@@ -75,7 +80,8 @@
     "test": "apps/web/test/cy-016-attachments.spec.mts",
     "anchor": "旧附件链接失效后重取同版",
     "red": "历史首败日志待补，按修复差异追溯 3297d854",
-    "green": "见工程质量报告 REG-006"
+    "green": "见工程质量报告 REG-006",
+    "caseDigest": "45faada4335b5950b2ee2a33be3632aa0addd347343be9ff9a552f5bbf7591d6"
   },
   {
     "id": "REG-007",
@@ -88,7 +94,8 @@
     "test": "apps/api/test/original-migration-jm-rollback.mts",
     "anchor": "用户设默认和改名后重入",
     "red": "历史首败日志待补，按修复差异追溯 3a1cb614",
-    "green": "见工程质量报告 REG-007"
+    "green": "见工程质量报告 REG-007",
+    "caseDigest": "ec706d7713c238dbbdc84bdb793503cf9e16e72ed02f7668f6d5ac01803e7a7f"
   },
   {
     "id": "REG-008",
@@ -101,7 +108,8 @@
     "test": "infrastructure/database/test/database.test.mts",
     "anchor": "非 UTC 服务器时区下数据库会话固定为 UTC",
     "red": ".scratch/delivery/evidence/QA-HOST.md §3 偏移 28800 秒",
-    "green": "QA-HOST §3 两仓 21/49 通过"
+    "green": "QA-HOST §3 两仓 21/49 通过",
+    "caseDigest": "231fd95a806ff123902f3af61ddcc45a3a39f6779b86a9dfa86e8aa955577ca6"
   },
   {
     "id": "REG-009",
@@ -114,7 +122,8 @@
     "test": "platform/database/src/integration.test.ts",
     "anchor": "非 UTC 服务器时区下仍把 DateTime",
     "red": ".scratch/delivery/evidence/QA-HOST.md §3 偏移 28800 秒",
-    "green": "QA-HOST §3 两仓 21/49 通过"
+    "green": "QA-HOST §3 两仓 21/49 通过",
+    "caseDigest": "5873472210969f7d51062954ff9eec1d6b6e8eab22fdb13dc85b75ddf1e4bfdb"
   },
   {
     "id": "REG-010",
@@ -127,7 +136,8 @@
     "test": "platform/api/src/models/bailian-provider.test.ts",
     "anchor": "ASR 仅将供应商回执中有效的整数秒",
     "red": "707b4a71^ 旧适配器跑现有六例，0 和 3000 毫秒均缺失",
-    "green": "707b4a71 同六例全部通过"
+    "green": "707b4a71 同六例全部通过",
+    "caseDigest": "9e6d43e9feb87a6197f8187f0936f01d4c6897a4377615310ac0ee80be5afb61"
   },
   {
     "id": "REG-011",
@@ -140,7 +150,8 @@
     "test": "platform/database/src/integration.test.ts",
     "anchor": "仅计量同号实扣与退款按金额等值重放",
     "red": "历史首败日志待补，按修复差异追溯 9d0686db",
-    "green": "见工程质量报告 REG-011"
+    "green": "见工程质量报告 REG-011",
+    "caseDigest": "582698d6d685520e9eba7b4495697d02c1b5b61b8b9678df2b1b554108ab77e4"
   },
   {
     "id": "REG-012",
@@ -153,6 +164,7 @@
     "test": "platform/database/src/integration.test.ts",
     "anchor": "Agent Plan 图片超时仅待核",
     "red": "历史首败日志待补，按修复差异追溯 23ba8202",
-    "green": "见工程质量报告 REG-012"
+    "green": "见工程质量报告 REG-012",
+    "caseDigest": "7db5d842ec4d44f4057f9fbb43703fd9afb745e8f9cf37e01c26c51e852572f9"
   }
 ]

@@ -17,7 +17,7 @@
 | IC-007 | 旧稿红色列车改为新版蓝色帆船，换档、横转竖、一张改两张 | 真实 Chromium、本机业务 API 和隔离 PostgreSQL。刷新后模拟器收到新版，派单一次，归档两份，摘要和版本匹配。56.5 秒 |
 | MP-005 | 即梦视频档案误填图片标签、图片种类或时长上限 999 | 草稿可存，发布报 MODEL_CONFIG_INVALID，版本为空、目录无新增。更正后发布和重启恢复通过，27 项 7.09 秒 |
 
-新缺陷先用用户入口复现，在现有套件增加结果和副作用断言。提交修复后用后续登记提交记录真实 SHA。不可自动化时留空 test，填写 reason、steps 和 expected。历史索引检查标题和文件，测试通过依赖实际执行。主线程按提交、环境和用例复用证据，合并改动影响的入口单独重跑。
+新缺陷先用用户入口复现，在现有套件增加结果和副作用断言。提交修复后用后续登记提交记录真实 SHA。不可自动化时留空 test，填写 reason、steps 和 expected。改名时同步更新 anchor。只改标题且 caseDigest 唯一匹配时提醒，跳过、删除或无法定位用例仍阻断。历史索引检查标题和文件，测试通过依赖实际执行。主线程按提交、环境和用例复用证据，合并改动影响的入口单独重跑。
 
 暂存快检 6 项通过，覆盖失效登记、旧值回填、动作遗漏和错版发布。隔离副本跳过 REG-001 用例耗时 94 ms，移除 IC-008 入口耗时 82 ms，均被拒绝。恢复后 84 ms 通过。两仓契约和索引组合检查 0.61 秒。业务验包混用旧 Web 或脏快照被拒绝，同版通过。中台验包 6 项 2.39 秒，拒绝异版、异服务、未知工作树和环境变量冒充提交。中台平台全验证 295.74 秒通过，含数据库 80、API 1251、Worker 162 和运行检查 11 项。
 
@@ -27,7 +27,7 @@
 
 运行 `node tools/dev/feature-actions.mts` 生成 49 项、98 个动作的清单。每行给出三方表正式入口、操作与检查点、QA-PARITY 证据锚点。动作源见 [feature-actions.json](feature-actions.json)。入口标注待复验、历史证据仅离线的，保留原状态。
 
-每个动作按下面各行记录适用结果，附版本、账号角色、请求、产物和证据路径。缺证据标待核。页面重构逐项对照删除和新增入口。
+每项能力至少登记一个有效动作，按实际功能增补。每个动作按下面各行记录适用结果，附版本、账号角色、请求、产物和证据路径。缺证据标待核。页面重构逐项对照删除和新增入口。
 
 | 维度 | 复验方法 |
 | --- | --- |
@@ -43,9 +43,9 @@
 ## 分层门禁
 
 1. 开发运行 `pnpm affected --plan`，按计划跑 `pnpm affected`。工具变更若已选全量，复用同版 verify。定向检查用 `pnpm exec vitest run tools/dev/defect-index.test.mts tools/dev/release-evidence.test.mts`。
-2. `pnpm hooks:install` 启用暂存快照检查。源码和矩阵变动执行快速用例，拒绝重复编号、失效标题、残缺人工步骤、动作缺失、旧值回填及发布反例。普通文档保持现有检查。
-3. 合并时业务 `pnpm verify` 复用 GitLab 的类型、契约样例、架构、迁移和工具回归。双仓相邻时 `pnpm quality:pair` 核十份契约及中台测试，其他布局先 `pnpm contract:compare "$PLATFORM_DIR"` 再 `node tools/dev/defect-index.mts "$PLATFORM_DIR"`。中台 `pnpm platform:verify`。数据库权限按需运行 `pnpm test:containers`，形式化和迁移变更分别跑 `pnpm formal`、`pnpm migration:gate 编号`。
-4. 隔离环境按锁文件构建数据库、API、Web 后运行 `pnpm quality:browser`。完整业务验收运行 `pnpm test:behavior` 和工作台测试，已包含的浏览器用例只运行一次。仅允许本地容器、外联拦截和模拟供应商。发布前还需下节验包、数据恢复和回退证据。
+2. `pnpm hooks:install` 启用暂存快照检查。按暂存路径选择快检。登记、相关测试、矩阵或字段断言变动检查历史回归，发布工具变动检查发布反例，共用工具和依赖变动同时检查。
+3. 合并时业务 `pnpm verify` 复用 GitLab 的类型、契约样例、架构、迁移和工具回归。`pnpm quality:pair` 核十份契约及中台回归索引。默认查相邻 tc-agent-runtime，独立工作树可用 `OPTISENSUS_RUNTIME_ROOT=/绝对路径/tc-agent-runtime pnpm quality:pair` 指定仓根。显式传入 platform 目录优先，路径无效即失败。中台 `pnpm platform:verify`。数据库权限按需运行 `pnpm test:containers`，形式化和迁移变更分别跑 `pnpm formal`、`pnpm migration:gate 编号`。
+4. 隔离环境按锁文件构建数据库、API、Web 后运行 `pnpm quality:browser`，两个进程并行执行独立文件。完整业务验收运行 `pnpm test:behavior` 和工作台测试，已包含的浏览器用例只运行一次。仅允许本地容器、外联拦截和模拟供应商。发布前还需下节验包、数据恢复和回退证据。
 5. 发布后按批准范围只读巡检，用 after 核对独立采集的结果。业务流程另行授权。主线程合并时核对仍适用的回执和未覆盖项。
 
 ## 发布前后核验
@@ -60,7 +60,7 @@ pnpm quality:release after "$PLAN" "$AFTER"
 
 格式见 [fixture](release-evidence.test.mts)。批准单包含 environment、business 和 platform。两台分别记录规范化主机标识、按固定顺序排列的 host:port/database、完整提交号、发布与回退编号、COS 前缀、精确 HTTPS 来源。配置、迁移清单、资源清单、档案及凭据引用清单分别记录 SHA-256。仅传摘要和脱敏标识。
 
-实测单由独立巡检按同一结构提供实测值，另含 phase、observedAt、components 和 checks。观察时间取 ISO UTC，默认有效期 30 分钟。before 核三份业务制品标记和恢复、切换、回退、完整回归结果，after 核运行版本、健康、只读、三台业务入口、目录和素材可读。两阶段都核 CORS、权限和数据。核验器未连接主机，采集真实性与审批来源由发布流程保障。
+实测单由独立巡检按同一结构提供实测值，另含 phase、observedAt、components 和 checks。观察时间取 ISO UTC，默认有效期 30 分钟。批准单可用 maxEvidenceAgeMinutes 指定正整数分钟，实测单无权延长。before 核三份业务制品标记和恢复、切换、回退、完整回归结果，after 核运行版本、健康、只读、三台业务入口、目录和素材可读。两阶段都核 CORS、权限和数据。核验器未连接主机，采集真实性与审批来源由发布流程保障。
 
 ## 在途问题和证据缺口
 
