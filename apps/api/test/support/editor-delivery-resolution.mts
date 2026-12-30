@@ -33,8 +33,8 @@ function ffmpeg(args: string[], input?: Buffer) {
   })
 }
 
-export async function seed(ctx: FlowContext, shape?: { width: number; height: number }) {
-  const target = await createDeliveryGroup(ctx, shape ? 'wide' + shape.width : 'resolution')
+export async function seed(ctx: FlowContext, shape?: { width: number; height: number }, label?: string) {
+  const target = await createDeliveryGroup(ctx, label ?? (shape ? 'wide' + shape.width : 'resolution'))
   const bytes = shape
     ? ffmpeg([
         '-f',
@@ -259,7 +259,7 @@ async function colorLayer(
 }
 
 export async function verifyLayerDelivery(ctx: FlowContext) {
-  const target = await seed(ctx, { width: 320, height: 568 })
+  const target = await seed(ctx, { width: 320, height: 568 }, 'layers')
   const main = await colorLayer(ctx, target, 'blue', 'video-main', 'main')
   const art = await colorLayer(ctx, target, 'red', 'scene-art', 'main')
   const copy = await colorLayer(ctx, target, 'lime', 'video-main', 'copy-1')
