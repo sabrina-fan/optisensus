@@ -3,7 +3,7 @@
 
 [执行规则与提示词](guide.md) · [唯一归属](ownership.md) · [功能覆盖](coverage.md) · [开发待办](../../docs/to-do-list.md)
 
-141 张执行票，其中开发与准备 126 张、验收 15 张。另有 8 项暂不纳入当前交付。按最早开工批次排列，实际以各票前置及签收条件为准。
+149 张执行票，其中开发与准备 126 张、验收 23 张。另有 8 项暂不纳入当前交付。按最早开工批次排列，实际以各票前置及签收条件为准。
 
 ## 开发顺序
 
@@ -19,13 +19,14 @@
 | 8 | [BASE-008](issues/BASE-008.md)、[ENG-CACHE](issues/ENG-CACHE.md)、[MP-005](issues/MP-005.md)、[MP-007](issues/MP-007.md)、[SH-002-P](issues/SH-002-P.md)、[UI-004](issues/UI-004.md) | [IC-001-B](issues/IC-001-B.md)、[IC-004](issues/IC-004.md)、[IC-005](issues/IC-005.md)、[IC-011](issues/IC-011.md)、[IC-013](issues/IC-013.md)、[IC-015](issues/IC-015.md) | [FRAME-03](issues/FRAME-03.md)、[FRAME-04](issues/FRAME-04.md) | — | — |
 | 9 | [ENG-ENV](issues/ENG-ENV.md)、[MP-005-D](issues/MP-005-D.md)、[MP-005-I](issues/MP-005-I.md)、[MP-005-L](issues/MP-005-L.md)、[MP-005-S](issues/MP-005-S.md)、[MP-006](issues/MP-006.md)、[MP-006-R](issues/MP-006-R.md)、[MP-006-T](issues/MP-006-T.md)、[MP-006-V](issues/MP-006-V.md)、[MP-CNY](issues/MP-CNY.md)、[SH-004](issues/SH-004.md) | [IC-003-B](issues/IC-003-B.md)、[IC-017](issues/IC-017.md)、[IC-CLIPBOARD](issues/IC-CLIPBOARD.md)、[IC-DIR-ASSET](issues/IC-DIR-ASSET.md)、[IC-DIR-OBJECT](issues/IC-DIR-OBJECT.md)、[IC-DIR-SAVE](issues/IC-DIR-SAVE.md)、[IC-DIR-SCENE](issues/IC-DIR-SCENE.md)、[IC-DIR-VIEW](issues/IC-DIR-VIEW.md)、[IC-GLB](issues/IC-GLB.md) | [CY-001](issues/CY-001.md)、[CY-007](issues/CY-007.md)、[FRAME-05](issues/FRAME-05.md) | — | — |
 | 10 | [ENG-COS](issues/ENG-COS.md)、[MP-005-C](issues/MP-005-C.md)、[MP-COST](issues/MP-COST.md) | [IC-006](issues/IC-006.md)、[IC-007](issues/IC-007.md)、[IC-008](issues/IC-008.md)、[IC-010](issues/IC-010.md)、[IC-012](issues/IC-012.md)、[IC-014](issues/IC-014.md)、[IC-016](issues/IC-016.md)、[IC-DIR-CROWD](issues/IC-DIR-CROWD.md)、[IC-DIR-MOTION](issues/IC-DIR-MOTION.md)、[IC-DIR-SHOT](issues/IC-DIR-SHOT.md) | [CY-001-B](issues/CY-001-B.md)、[CY-003](issues/CY-003.md)、[CY-004](issues/CY-004.md)、[CY-005](issues/CY-005.md)、[CY-013](issues/CY-013.md)、[CY-014](issues/CY-014.md)、[CY-016](issues/CY-016.md) | [JM-001](issues/JM-001.md)、[JM-004](issues/JM-004.md) | [QA-AI](issues/QA-AI.md)、[QA-FRAME](issues/QA-FRAME.md)、[QA-HOST](issues/QA-HOST.md)、[QA-RUNTIME](issues/QA-RUNTIME.md) |
-| 11 | [ENG-EVAL](issues/ENG-EVAL.md)、[MP-DEPTH](issues/MP-DEPTH.md)、[MP-SCHEMA](issues/MP-SCHEMA.md)、[MP-VAD](issues/MP-VAD.md) | [IC-015-B](issues/IC-015-B.md)、[IC-DATA](issues/IC-DATA.md)、[IC-DIR-VIDEO](issues/IC-DIR-VIDEO.md) | [CY-006](issues/CY-006.md)、[CY-011](issues/CY-011.md)、[CY-DATA](issues/CY-DATA.md) | [JM-005](issues/JM-005.md)、[JM-013](issues/JM-013.md)、[JM-016](issues/JM-016.md) | — |
+| 11 | [ENG-EVAL](issues/ENG-EVAL.md)、[MP-DEPTH](issues/MP-DEPTH.md)、[MP-SCHEMA](issues/MP-SCHEMA.md)、[MP-VAD](issues/MP-VAD.md) | [IC-015-B](issues/IC-015-B.md)、[IC-DATA](issues/IC-DATA.md)、[IC-DIR-VIDEO](issues/IC-DIR-VIDEO.md) | [CY-006](issues/CY-006.md)、[CY-011](issues/CY-011.md)、[CY-DATA](issues/CY-DATA.md) | [JM-005](issues/JM-005.md)、[JM-013](issues/JM-013.md)、[JM-016](issues/JM-016.md) | [QA-STORAGE](issues/QA-STORAGE.md)、[QA-TEXT](issues/QA-TEXT.md) |
 | 12 | [SH-AI-MODE](issues/SH-AI-MODE.md) | — | [CY-008](issues/CY-008.md)、[CY-012](issues/CY-012.md) | [JM-006](issues/JM-006.md)、[JM-007](issues/JM-007.md)、[JM-009](issues/JM-009.md)、[JM-014](issues/JM-014.md) | [QA-IC](issues/QA-IC.md) |
 | 13 | [UI-005](issues/UI-005.md) | — | [CY-015](issues/CY-015.md)、[CY-LAYOUT-FRAME](issues/CY-LAYOUT-FRAME.md) | [JM-008](issues/JM-008.md)、[JM-010](issues/JM-010.md)、[JM-CNY](issues/JM-CNY.md)、[JM-WATERMARK](issues/JM-WATERMARK.md) | — |
-| 14 | [MP-VIDEO-PRICE](issues/MP-VIDEO-PRICE.md) | — | — | [JM-DATA](issues/JM-DATA.md) | [QA-CY](issues/QA-CY.md)、[QA-LOAD](issues/QA-LOAD.md) |
+| 14 | [MP-VIDEO-PRICE](issues/MP-VIDEO-PRICE.md) | — | — | [JM-DATA](issues/JM-DATA.md) | [QA-CHANNEL](issues/QA-CHANNEL.md)、[QA-CY](issues/QA-CY.md)、[QA-LOAD](issues/QA-LOAD.md) |
 | 15 | — | — | — | [JM-011](issues/JM-011.md)、[JM-015](issues/JM-015.md) | [QA-APP](issues/QA-APP.md) |
-| 16 | [UI-006](issues/UI-006.md) | — | — | [JM-PROGRESS](issues/JM-PROGRESS.md) | [QA-JM](issues/QA-JM.md)、[QA-RECOVERY](issues/QA-RECOVERY.md)、[QA-SEC](issues/QA-SEC.md)、[QA-SHARED](issues/QA-SHARED.md) |
-| 17 | [UI-UX-ALL](issues/UI-UX-ALL.md) | — | — | — | — |
+| 16 | [UI-006](issues/UI-006.md) | — | — | [JM-PROGRESS](issues/JM-PROGRESS.md) | [QA-JM](issues/QA-JM.md)、[QA-RECOVERY](issues/QA-RECOVERY.md)、[QA-RELEASE](issues/QA-RELEASE.md)、[QA-SEC](issues/QA-SEC.md)、[QA-SHARED](issues/QA-SHARED.md) |
+| 17 | [UI-UX-ALL](issues/UI-UX-ALL.md) | — | — | — | [QA-ORIGINAL](issues/QA-ORIGINAL.md)、[QA-PERF](issues/QA-PERF.md)、[QA-PROD-ACCESS](issues/QA-PROD-ACCESS.md) |
+| 18 | — | — | — | — | [QA-FLOW](issues/QA-FLOW.md) |
 | 19 | — | — | — | — | [QA-FINAL](issues/QA-FINAL.md) |
 
 ## 验收工单
@@ -36,14 +37,22 @@
 - [QA-FRAME](issues/QA-FRAME.md)　【CY·Studio】取帧跨机验收
 - [QA-HOST](issues/QA-HOST.md)　【平台新增】业务服务器切换
 - [QA-RUNTIME](issues/QA-RUNTIME.md)　【平台新增】跨仓契约与执行器验收
+- [QA-STORAGE](issues/QA-STORAGE.md)　三台 COS 上传与媒体访问
+- [QA-TEXT](issues/QA-TEXT.md)　DeepSeek 1214 与 Token 计量
 - [QA-IC](issues/QA-IC.md)　【无限画布】17 项验收与取帧复用
+- [QA-CHANNEL](issues/QA-CHANNEL.md)　生成渠道、成品与人民币账单
 - [QA-CY](issues/QA-CY.md)　【CY·Studio】16 项独立验收
 - [QA-LOAD](issues/QA-LOAD.md)　【平台新增】容量与性能
 - [QA-APP](issues/QA-APP.md)　【三个工作台】应用与工作台隔离
 - [QA-JM](issues/QA-JM.md)　【即梦自动生成工作台】16 项独立验收
 - [QA-RECOVERY](issues/QA-RECOVERY.md)　【平台新增】稳定性与灾备
+- [QA-RELEASE](issues/QA-RELEASE.md)　双仓锁版、运行核验与回退
 - [QA-SEC](issues/QA-SEC.md)　【平台新增】安全与审计
 - [QA-SHARED](issues/QA-SHARED.md)　【三个工作台】共用能力与独立运行
+- [QA-ORIGINAL](issues/QA-ORIGINAL.md)　原始数据、缺件与恢复
+- [QA-PERF](issues/QA-PERF.md)　性能优化、压测与故障恢复
+- [QA-PROD-ACCESS](issues/QA-PROD-ACCESS.md)　四角色与跨账号隔离
+- [QA-FLOW](issues/QA-FLOW.md)　三台核心流程与缺陷复测
 - [QA-FINAL](issues/QA-FINAL.md)　【平台新增】全系统交付评审
 
 ## 暂不纳入当前交付

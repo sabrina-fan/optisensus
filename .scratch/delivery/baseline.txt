@@ -204,3 +204,12 @@ JM-PROGRESS
 CY-LAYOUT-FRAME
 # 全站补充设计范围见 ux-scope-decision.md
 UI-UX-ALL
+# 内部生产验收见 production-scope.md
+QA-TEXT
+QA-CHANNEL
+QA-STORAGE
+QA-ORIGINAL
+QA-PROD-ACCESS
+QA-FLOW
+QA-PERF
+QA-RELEASE

@@ -123,6 +123,8 @@
 | MP-DEPTH | [MP-DEPTH](issues/MP-DEPTH.md) | 【无限画布＋中台】逐帧深度云适配与原片时间轴回写 | MP-005-D、IC-016 | 无 |
 | MP-SCHEMA | [MP-SCHEMA](issues/MP-SCHEMA.md) | 【平台新增】按模型档案声明工具能力与严格 JSON Schema | MP-005-L、MP-005-C、SH-004 | 无 |
 | MP-VAD | [MP-VAD](issues/MP-VAD.md) | 【无限画布＋中台】人声分离、区间检测与复刻配音对齐 | MP-006、IC-014、IC-015 | 无 |
+| QA-STORAGE | [QA-STORAGE](issues/QA-STORAGE.md) | 三台 COS 上传与媒体访问 | ENG-COS | 无 |
+| QA-TEXT | [QA-TEXT](issues/QA-TEXT.md) | DeepSeek 1214 与 Token 计量 | MP-CNY、MP-COST | 无 |
 | CY-008、CY-008-B | [CY-008](issues/CY-008.md) | 【CY·Studio】暂停续作、版本历史与回收 | CY-006 | 无 |
 | CY-012、CY-012-B | [CY-012](issues/CY-012.md) | 【CY·Studio】五种图书创作模式与沙箱校验 | CY-009、CY-011 | 无 |
 | JM-006 | [JM-006](issues/JM-006.md) | 【即梦自动生成工作台】连续口播与镜头提示词 · 逐段提示与连续口播 | JM-005 | 无 |
@@ -140,6 +142,7 @@
 | UI-005 | [UI-005](issues/UI-005.md) | 【CY·Studio】模块首页与剪辑操作 | UI-002、CY-002、CY-007 | 无 |
 | JM-DATA | [JM-DATA](issues/JM-DATA.md) | 【即梦自动生成工作台】发布服装、场景与带看预设 | DATA-001、JM-007、JM-008 | 无 |
 | MP-VIDEO-PRICE | [MP-VIDEO-PRICE](issues/MP-VIDEO-PRICE.md) | 【三个工作台】视频生成缺价可提交与后续对账 | MP-COST、JM-CNY | 无 |
+| QA-CHANNEL | [QA-CHANNEL](issues/QA-CHANNEL.md) | 生成渠道、成品与人民币账单 | MP-COST、QA-AI | 无 |
 | QA-CY | [QA-CY](issues/QA-CY.md) | 【CY·Studio】16 项独立验收 | CY-001-B、CY-004、CY-007、CY-008、CY-013、CY-014、CY-015、CY-016、QA-FRAME@重开 | 无 |
 | QA-LOAD | [QA-LOAD](issues/QA-LOAD.md) | 【平台新增】容量与性能 | CY-015、ENG-CACHE、IC-016、QA-HOST | 无 |
 | JM-011、JM-012 | [JM-011](issues/JM-011.md) | 【即梦自动生成工作台】停止、恢复与单段重做 | JM-010 | 无 |
@@ -148,8 +151,13 @@
 | JM-PROGRESS | [JM-PROGRESS](issues/JM-PROGRESS.md) | 【即梦自动生成工作台】视频生成进度自动更新与返回恢复 | JM-011 | 无 |
 | QA-JM | [QA-JM](issues/QA-JM.md) | 【即梦自动生成工作台】16 项独立验收 | ENG-ENV、JM-011、JM-015、JM-016 | MP-VIDEO-PRICE、JM-WATERMARK、JM-PROGRESS |
 | QA-RECOVERY | [QA-RECOVERY](issues/QA-RECOVERY.md) | 【平台新增】稳定性与灾备 | CY-006、ENG-OFF、JM-011、QA-HOST | 无 |
+| QA-RELEASE | [QA-RELEASE](issues/QA-RELEASE.md) | 双仓锁版、运行核验与回退 | QA-HOST、QA-RUNTIME | QA-TEXT、QA-CHANNEL、QA-STORAGE、QA-ORIGINAL、QA-PROD-ACCESS、QA-FLOW、QA-PERF |
 | QA-SEC | [QA-SEC](issues/QA-SEC.md) | 【平台新增】安全与审计 | ENG-EVAL、QA-APP、QA-RUNTIME@核心 | 无 |
 | QA-SHARED | [QA-SHARED](issues/QA-SHARED.md) | 【三个工作台】共用能力与独立运行 | ENG-OFF、QA-APP、QA-CY、QA-IC | QA-JM |
 | UI-006 | [UI-006](issues/UI-006.md) | 【即梦自动生成工作台】任务侧栏与口播制作 | UI-002、JM-001、JM-011 | 无 |
+| QA-ORIGINAL | [QA-ORIGINAL](issues/QA-ORIGINAL.md) | 原始数据、缺件与恢复 | DATA-001、QA-RECOVERY | 无 |
+| QA-PERF | [QA-PERF](issues/QA-PERF.md) | 性能优化、压测与故障恢复 | QA-LOAD、QA-RECOVERY | 无 |
+| QA-PROD-ACCESS | [QA-PROD-ACCESS](issues/QA-PROD-ACCESS.md) | 四角色与跨账号隔离 | SH-ROLES、QA-SEC | 无 |
 | UI-UX-ALL | [UI-UX-ALL](issues/UI-UX-ALL.md) | 全站创作与管理界面补齐 | UI-002、UI-003、UI-004、UI-005、UI-006、QA-UX | 无 |
-| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX、IC-GLB、IC-DIR-SHOT、IC-DIR-SCENE、IC-DIR-CROWD、IC-DIR-ASSET、IC-DIR-VIDEO、IC-DIR-SAVE、IC-CLIPBOARD、CY-LAYOUT-FRAME、IC-010、CY-005、UI-UX-ALL |
+| QA-FLOW | [QA-FLOW](issues/QA-FLOW.md) | 三台核心流程与缺陷复测 | QA-IC、QA-CY、QA-JM | 无 |
+| QA-FINAL | [QA-FINAL](issues/QA-FINAL.md) | 【平台新增】全系统交付评审 | ENG-COS、ENG-RIGHTS、QA-AI、QA-APP、QA-CY、QA-FRAME、QA-HOST、QA-IC、QA-JM、QA-LOAD、QA-RECOVERY、QA-RUNTIME、QA-SEC、QA-SHARED、UI-001、UI-003、UI-004、UI-005、UI-006 | IC-DATA、CY-DATA、JM-DATA、QA-PARITY、JM-CNY、QA-UX、IC-GLB、IC-DIR-SHOT、IC-DIR-SCENE、IC-DIR-CROWD、IC-DIR-ASSET、IC-DIR-VIDEO、IC-DIR-SAVE、IC-CLIPBOARD、CY-LAYOUT-FRAME、IC-010、CY-005、UI-UX-ALL、QA-RELEASE |
