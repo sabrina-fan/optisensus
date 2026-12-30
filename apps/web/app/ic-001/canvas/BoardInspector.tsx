@@ -1,3 +1,5 @@
+import { openPanorama } from './panorama-immersive.ts'
+import preview from './PanoramaPreview.module.css'
 import { usePixels } from './use-panorama-pixels.ts'
 import { draftFields, nodeDraft } from './node-prompt.ts'
 import { BoardReferences, useReferences } from './BoardReferences.tsx'
@@ -76,6 +78,36 @@ function Camera({ node }: { node: CanvasNode }) {
   )
 }
 
+function usePanoramaPreview(
+  image: ImageData | undefined,
+  view: PanoramaView,
+  change: (v: PanoramaView) => void,
+) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const enter = useRef<HTMLButtonElement>(null)
+  const dismiss = useRef<(() => void) | undefined>(undefined)
+  function expand() {
+    if (!image || dismiss.current || enter.current?.matches(':disabled')) return
+    dismiss.current = openPanorama(image, view, (next) => {
+      dismiss.current = undefined
+      change(next)
+      enter.current?.focus({ preventScroll: true })
+    })
+  }
+  useLayoutEffect(() => {
+    const canvas = ref.current
+    return () => {
+      dismiss.current?.()
+      dismiss.current = undefined
+      canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
+    }
+  }, [image])
+  useLayoutEffect(() => {
+    if (ref.current && image) paintCanvas(ref.current, image, view)
+  }, [image, view])
+  return { ref, enter, expand }
+}
+
 function Panorama({
   node,
   media,
@@ -87,38 +119,35 @@ function Panorama({
   view: PanoramaView
   change: (v: PanoramaView) => void
 }) {
-  const ref = useRef<HTMLCanvasElement>(null)
   const file = media.find((entry) => entry.storageKey === node.metadata.storageKey)
   const result = usePixels(node, file)
   const image = result?.image
-  useLayoutEffect(() => {
-    const canvas = ref.current
-    return () => {
-      canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
-    }
-  }, [image])
-  useLayoutEffect(() => {
-    if (ref.current && image) paintCanvas(ref.current, image, view)
-  }, [image, view])
+  const { ref, enter, expand } = usePanoramaPreview(image, view, change)
   return (
     <>
       {!result && <p role="status">正在加载全景图…</p>}
       {result && !image && <p role="alert">无法预览全景图，请检查图片格式、访问权限或画布版本。</p>}
       {image && (
-        <canvas
-          ref={ref}
-          width={420}
-          height={236}
-          aria-label="拖动旋转全景"
-          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-          onPointerMove={(e) => {
-            if (e.currentTarget.hasPointerCapture(e.pointerId))
-              change(
-                dragPanoramaView(view, e.movementX, e.movementY, e.currentTarget.getBoundingClientRect()),
-              )
-          }}
-          onWheel={(e) => change(zoomPanoramaView(view, Math.sign(e.deltaY) * 4))}
-        />
+        <div className={preview.preview}>
+          <canvas
+            onDoubleClick={expand}
+            ref={ref}
+            width={420}
+            height={236}
+            aria-label="拖动旋转全景"
+            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+            onPointerMove={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId))
+                change(
+                  dragPanoramaView(view, e.movementX, e.movementY, e.currentTarget.getBoundingClientRect()),
+                )
+            }}
+            onWheel={(e) => change(zoomPanoramaView(view, Math.sign(e.deltaY) * 4))}
+          />
+          <button type="button" ref={enter} className={preview.enter} onClick={expand}>
+            沉浸式查看
+          </button>
+        </div>
       )}
       {(['yaw', 'pitch', 'fov'] as const).map((key, i) => (
         <label key={key}>
