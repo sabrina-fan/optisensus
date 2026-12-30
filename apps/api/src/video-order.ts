@@ -1,3 +1,4 @@
+import { requireDraft } from './mp-005-video-draft.js'
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { accessFail } from './access-policy.js'
 import type { AssetStore } from './asset-store.js'
@@ -70,7 +71,10 @@ async function prepare(deps: Dependencies, owner: VideoOwner, body: unknown) {
 }
 type Prepared = Awaited<ReturnType<typeof prepare>>
 
-async function quote({ client }: Dependencies, { caller, request, parsed, intent, trace, orders }: Prepared) {
+async function quote(
+  { client, budgeted }: Dependencies,
+  { caller, request, parsed, intent, trace, orders }: Prepared,
+) {
   const profiles = await client.listCapabilities(caller, { purpose: request.purpose }, trace)
   const profile = uniqueModelProfile(profiles, request)
   if (!profile) accessFail('MODEL_PROFILE_NOT_FOUND', '视频档案不存在或不唯一', 404, 'profile_missing')
@@ -85,6 +89,7 @@ async function quote({ client }: Dependencies, { caller, request, parsed, intent
     const { code, status, message } = check.failure
     accessFail(code, message, status, code.toLowerCase())
   }
+  await requireDraft(intent, parsed, budgeted, client)
   if (!client.quoteCost) accessFail('MODEL_PRICE_UNVERIFIED', '核价服务不可用', 503, 'quote_unavailable')
   const q = await client.quoteCost(caller, request, trace)
   let estimate: number | null

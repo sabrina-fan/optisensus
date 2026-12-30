@@ -8,6 +8,7 @@ import { patternViolations } from '../../../tools/migration/patterns.mts'
 import { policyViolations, type SourceModule } from '../../../tools/migration/policy.mts'
 import {
   MP005_CONTRACT,
+  MP005_LEGACY,
   MP005_PATHS,
   isEmptyActionBody,
   parseCapabilitiesQuery,
@@ -176,7 +177,8 @@ test('MP-005 契约版本和摘要固定，路由路径与契约文件一致', (
   }
   const bytes = readFileSync(join(root, 'contracts/mp-005/openapi.json'))
   const digest = createHash('sha256').update(bytes).digest('hex')
-  assert.equal(pin.version, '0.8.0')
+  assert.equal(MP005_LEGACY.version, '0.8.0')
+  assert.equal(pin.version, '0.9.0')
   assert.equal(pin.sha256, digest)
   assert.equal(MP005_CONTRACT.version, pin.version)
   assert.equal(MP005_CONTRACT.sha256, digest)

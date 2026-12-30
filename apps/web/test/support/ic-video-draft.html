@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>草稿与正片</title>
+<style>body{background:#f2f4f7;color:#223446;font:16px/1.6 system-ui}main{margin:10vh auto;background:white;border-radius:16px;padding:32px;max-width:36rem}button{font:inherit;background:#235b56;color:white;border:0;padding:9px 16px;border-radius:8px;margin-right:12px}button:disabled{opacity:.45}output{display:block;margin:18px 0;overflow-wrap:anywhere}</style>
+<main><h2>港湾日出</h2><p>保留 480p 草稿，另生成 1080p 正片</p><button disabled>生成草稿</button><button disabled>转为正片</button><output>读取授权档案…</output></main>
+<script type="module">
+import {video,canvasNodes} from '/ic.js'
+const [ws,project]=location.hash.slice(1).split('/')
+const path=video.videoPath(ws,project)
+const [create,promote]=document.querySelectorAll('button')
+const result=document.querySelector('output')
+async function init(){
+const profile=(await video.fetchVideoCreationModels(ws)).find(p=>p.profileKey==='video-test')
+if(!profile?.generation?.videoControls?.draftPromotion) throw Error('档案未授权转正')
+const {modelId,configVersion,profileKey,purpose}=profile
+const base={expectedModel:{modelId,configVersion},purpose,profileKey,count:1,kind:'video',references:[]}
+let sourceDraft
+async function send(body){
+await video.preflightVideoGeneration(ws,project,body)
+const confirmation=await video.confirmVideoGeneration(path,body)
+return video.submitVideoGeneration(path,body,confirmation)
+}
+create.disabled=false
+result.textContent='已授权 · '+profile.displayName
+create.onclick=async()=>{
+create.disabled=true
+try{
+const {invocation}=await send({...base,resolution:'480p',idempotencyKey:'draft-html',parameters:{draft:true,prompt:'港湾日出'}})
+const {invocationId,platformVersionId}=invocation.output.draftPromotion
+sourceDraft={invocationId,platformVersionId}
+result.textContent='草稿 · '+platformVersionId
+promote.disabled=false
+}catch(e){result.textContent=e.message;create.disabled=false}
+}
+promote.onclick=async()=>{
+promote.disabled=true
+try{
+const scope={workspaceId:ws,projectId:project,profile}
+const draft=await canvasNodes.promotionRequest(scope,sourceDraft.invocationId)
+result.textContent+=' · '+await canvasNodes.promoteDraft(scope,draft)
+}catch(e){result.textContent=e.message;promote.disabled=false}
+}
+}
+init().catch(e=>result.textContent=e.message)
+</script></html>

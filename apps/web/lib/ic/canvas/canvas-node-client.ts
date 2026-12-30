@@ -428,3 +428,5 @@ export function nodeErrorMessage(error: unknown) {
 function receiptText(invocation: ModelInvocation, output: string) {
   return jimengIssue(invocation)?.message ?? invocation.error?.code ?? output
 }
+
+export { promotionRequest, promoteDraft } from './canvas-node-draft.ts'

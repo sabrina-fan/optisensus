@@ -1,3 +1,10 @@
+import { normalizeParameters } from './mp-005-simulator-params.mts'
+import {
+  SimHttpError,
+  type SimInvocation,
+  type SimulatorState,
+  type SimProfileConfig,
+} from './mp-005-simulator-types.mts'
 import { KEY, invalid, isRecord, exactKeys, patternOf } from './mp-005-simulator-fields.mts'
 import { SIM005_VERSION, type SimInvocationInput, type SimRequestClaims } from './mp-005-simulator-types.mts'
 import { forbidden } from './mp-005-simulator-auth.mts'
@@ -62,7 +69,7 @@ export function parseSubmit(
   const pinned = Object.hasOwn(body, 'expectedModel')
   const priced = pricedProfile !== undefined && body.profileKey === pricedProfile
   exactKeys(body, SUBMIT_KEYS, priced ? ['expectedModel', 'expectedPriceVersion'] : ['expectedModel'])
-  if (body.contractVersion !== SIM005_VERSION) invalid()
+  versionCheck(body, pinned)
   const context = parseContext(body.context)
   const input: SimInvocationInput = {
     ...(Object.hasOwn(body, 'expectedPriceVersion') && {
@@ -88,4 +95,46 @@ export function assertContextMatches(context: ParsedContext, claims: SimRequestC
   ) {
     forbidden()
   }
+}
+
+function versionCheck(body: Record<string, unknown>, pinned: boolean) {
+  const generation = isRecord(body.input) ? body.input.generation : undefined
+  const advanced =
+    isRecord(generation) && ['sourceDraft', 'shots', 'elements'].some((k) => Object.hasOwn(generation, k))
+  if (advanced && (!pinned || body.profileKey !== 'video-test')) invalid()
+  if (body.contractVersion !== (advanced ? '0.9.0' : SIM005_VERSION)) invalid()
+}
+export function attachDraft(invocation: SimInvocation) {
+  const output = invocation.output
+  if (invocation.provider !== 'video-test' || invocation.parameters.draft !== true || !isRecord(output))
+    return
+  const first: unknown = Array.isArray(output.artifacts) ? output.artifacts[0] : null
+  if (isRecord(first))
+    output.draftPromotion = {
+      invocationId: invocation.id,
+      platformVersionId: first.platformVersionId,
+      canPromote: true,
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    }
+}
+export function testParameters(
+  state: SimulatorState,
+  claims: SimRequestClaims,
+  input: SimInvocationInput,
+  config: SimProfileConfig,
+) {
+  const g = input.input.generation
+  if (!isRecord(g) || !isRecord(g.sourceDraft))
+    return normalizeParameters(config.parameters, input.parameters)
+  const original = state.invocations.get(String(g.sourceDraft.invocationId))
+  if (
+    config.provider !== 'video-test' ||
+    !original ||
+    original.actorId !== claims.actorId ||
+    original.ownerNamespace !== claims.ownerNamespace ||
+    original.parameters.draft !== true ||
+    Object.keys(input.parameters).length
+  )
+    throw new SimHttpError(422, 'MODEL_INVALID_PARAMETERS')
+  return { ...original.parameters, draft: false }
 }

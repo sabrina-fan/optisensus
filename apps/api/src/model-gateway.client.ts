@@ -1,3 +1,4 @@
+import { requiresVideoVersion } from './mp-005-video-controls.ts'
 import { checkModelVoice } from './voice-clone-guard.js'
 import { visibleModel } from './text-model-policy.js'
 import { scopedVideoCatalog } from './jimeng-catalog.ts'
@@ -8,6 +9,7 @@ import type { ServiceJwtConfig } from './identity-config.js'
 import {
   MP005_CATALOG_ACCEPT,
   MP005_CONTRACT,
+  MP005_LEGACY,
   MP005_PATHS,
   platformTraceId,
   type ModelCapabilitiesQuery,
@@ -21,6 +23,7 @@ import {
 } from './mp-005-stream.js'
 import {
   parseCapabilitiesResponse,
+  parseEnvelope,
   parseInvocationResponse,
   parseInvocationSubmitResponse,
   type ModelCapabilityView,
@@ -44,6 +47,15 @@ type GatewayContext = {
   readonly environment: string
 }
 
+function responseVersion(payload: unknown, input: ModelInvocationInput) {
+  const version = parseEnvelope(payload)?.contractVersion
+  if (
+    typeof version !== 'string' ||
+    (requiresVideoVersion(input.input) && version !== MP005_CONTRACT.version)
+  )
+    return responseInvalid()
+  return version
+}
 function invocationPayload(
   context: GatewayContext,
   caller: ModelGatewayCaller,
@@ -52,7 +64,7 @@ function invocationPayload(
 ): Record<string, unknown> {
   checkModelVoice(input)
   return {
-    contractVersion: MP005_CONTRACT.version,
+    contractVersion: requiresVideoVersion(input.input) ? MP005_CONTRACT.version : MP005_LEGACY.version,
     context: {
       clientId: context.config.clientId,
       environment: context.environment,
@@ -152,6 +164,7 @@ export class ModelGatewayClient {
       traceId: resolvedTrace,
       body: invocationPayload(context, caller, input, resolvedTrace),
     })
+    responseVersion(result.payload, input)
     const parsed = parseInvocationSubmitResponse(result.payload, result.status)
     if (parsed === undefined) responseInvalid()
     return parsed
@@ -309,7 +322,7 @@ export class ModelGatewayClient {
       body: invocationPayload(context, caller, input, trace),
     })
     if (result.status !== 200) return responseInvalid()
-    return readModelQuote(result.payload, trace, MP005_CONTRACT.version)
+    return readModelQuote(result.payload, trace, responseVersion(result.payload, input))
   }
 
   async getUsageCost(caller: ModelGatewayCaller, usageId: string, traceId: string): Promise<ModelCost> {

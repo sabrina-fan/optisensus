@@ -1,3 +1,4 @@
+import { parsePromotion, type DraftPromotion, type VideoInput } from './mp-005-video-controls.ts'
 import type { AssetStore } from './asset-store.js'
 import {
   MP005_GENERATION_LIMITS,
@@ -23,6 +24,7 @@ export type ModelGenerationArtifact = {
 }
 
 export type ModelGenerationOutput = {
+  readonly draftPromotion?: DraftPromotion
   readonly kind: ModelGenerationKind
   readonly artifacts: readonly ModelGenerationArtifact[]
 }
@@ -35,7 +37,7 @@ type PlatformGenerationReference = {
 }
 
 export type ModelGenerationPlatformInput = {
-  readonly generation: {
+  readonly generation: VideoInput & {
     readonly kind: ModelGenerationKind
     readonly references: readonly PlatformGenerationReference[]
     readonly aspectRatio?: string
@@ -63,6 +65,7 @@ export async function resolveGenerationInput(
   return {
     generation: {
       kind: submission.kind,
+      ...(submission.sourceDraft && { sourceDraft: submission.sourceDraft }),
       references,
       ...(submission.aspectRatio === undefined ? {} : { aspectRatio: submission.aspectRatio }),
       ...(submission.resolution === undefined ? {} : { resolution: submission.resolution }),
@@ -183,13 +186,27 @@ export function parseGenerationOutput(
   expected?: GenerationOutputExpectation,
 ): ModelGenerationOutput | undefined {
   if (!isRecord(value)) return undefined
-  if (Object.keys(value).some((key) => key !== 'kind' && key !== 'artifacts')) return undefined
+  if (Object.keys(value).some((key) => key !== 'kind' && key !== 'artifacts' && key !== 'draftPromotion'))
+    return undefined
   const kind = parseOutputKind(value.kind, expected?.kind)
   if (kind === undefined) return undefined
   if (!validArtifactList(value.artifacts, expected?.count)) return undefined
   const artifacts = parseArtifacts(value.artifacts, kind)
   if (artifacts === undefined) return undefined
-  return { kind, artifacts }
+  if (value.draftPromotion === undefined) return { kind, artifacts }
+  return promotedOutput(kind, artifacts, value.draftPromotion)
+}
+
+function promotedOutput(kind: ModelGenerationKind, artifacts: ModelGenerationArtifact[], raw: unknown) {
+  const draftPromotion = parsePromotion(raw)
+  if (
+    kind !== 'video' ||
+    !draftPromotion ||
+    artifacts.length !== 1 ||
+    artifacts[0]?.platformVersionId !== draftPromotion.platformVersionId
+  )
+    return
+  return { kind, artifacts, draftPromotion }
 }
 
 export function artifactCategory(mediaType: string): 'image' | 'video' {

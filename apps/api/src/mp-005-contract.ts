@@ -1,3 +1,9 @@
+import {
+  misplacedVideoControls,
+  hasGenerationBodyKeys,
+  parseVideoInput,
+  type VideoInput,
+} from './mp-005-video-controls.ts'
 import { randomUUID } from 'node:crypto'
 import { validChatInput, type ModelResponseFormat } from './mp-005-chat.ts'
 import {
@@ -47,6 +53,10 @@ export type {
 } from './mp-005-admin-contract.ts'
 
 export const MP005_CONTRACT = {
+  version: '0.9.0',
+  sha256: '0e1765a01be09482bf2f685b64f63e4195b942f7f97bb9f9ea8adae238bc8f3a',
+} as const
+export const MP005_LEGACY = {
   version: '0.8.0',
   sha256: 'b90566be3743c58bab2111b3e910cd19733cfb4484849f11126cf84ba386d6c4',
 } as const
@@ -131,18 +141,19 @@ export type ModelGenerationWorkflowInput = {
   readonly version: string
 }
 
-export type ModelGenerationSubmission = Pick<ModelInvocationInput, 'expectedModel'> & {
-  readonly purpose: string
-  readonly profileKey: string
-  readonly idempotencyKey: string
-  readonly parameters: Record<string, unknown>
-  readonly kind: ModelGenerationKind
-  readonly references: readonly ModelGenerationReferenceInput[]
-  readonly aspectRatio?: string
-  readonly resolution?: string
-  readonly count?: number
-  readonly workflow?: ModelGenerationWorkflowInput
-}
+export type ModelGenerationSubmission = VideoInput &
+  Pick<ModelInvocationInput, 'expectedModel'> & {
+    readonly purpose: string
+    readonly profileKey: string
+    readonly idempotencyKey: string
+    readonly parameters: Record<string, unknown>
+    readonly kind: ModelGenerationKind
+    readonly references: readonly ModelGenerationReferenceInput[]
+    readonly aspectRatio?: string
+    readonly resolution?: string
+    readonly count?: number
+    readonly workflow?: ModelGenerationWorkflowInput
+  }
 
 export const MP005_DEPTH_LIMITS = {
   maxFrames: 1000,
@@ -180,7 +191,7 @@ function parseInvocationIdentity(
   if (purpose === 'speech.enroll' || !matchesPattern(purpose, MP005_PATTERNS.purpose)) return undefined
   if (!matchesPattern(profileKey, MP005_PATTERNS.profileKey)) return undefined
   if (!matchesPattern(idempotencyKey, MP005_PATTERNS.profileKey)) return undefined
-  if (!isRecord(parameters)) return undefined
+  if (!isRecord(parameters) || misplacedVideoControls(body)) return undefined
   const identity = { purpose, profileKey, idempotencyKey, parameters }
   if (!Object.hasOwn(body, 'expectedModel')) return identity
   const expectedModel = parseExpectedModel(body.expectedModel)
@@ -295,16 +306,6 @@ export function isEmptyActionBody(body: unknown): boolean {
   return body === undefined || (isRecord(body) && Object.keys(body).length === 0)
 }
 
-const GENERATION_REQUIRED = ['purpose', 'profileKey', 'idempotencyKey', 'parameters', 'kind'] as const
-const GENERATION_ALLOWED = new Set([
-  ...GENERATION_REQUIRED,
-  'expectedModel',
-  'references',
-  'aspectRatio',
-  'resolution',
-  'count',
-  'workflow',
-])
 const GENERATION_REFERENCE_REQUIRED = ['role', 'assetId', 'versionId'] as const
 const GENERATION_REFERENCE_ALLOWED = new Set([...GENERATION_REFERENCE_REQUIRED, 'realPerson', 'assetUri'])
 
@@ -372,13 +373,6 @@ function parseGenerationWorkflow(value: unknown): ModelGenerationWorkflowInput |
   return { key: value.key, version: value.version }
 }
 
-function hasGenerationBodyKeys(body: Record<string, unknown>): boolean {
-  return (
-    GENERATION_REQUIRED.every((key) => Object.hasOwn(body, key)) &&
-    Object.keys(body).every((key) => GENERATION_ALLOWED.has(key))
-  )
-}
-
 function parseOptionalOption<T>(
   value: unknown,
   parse: (raw: unknown) => T | undefined,
@@ -428,8 +422,9 @@ export function parseGenerationBody(body: unknown): ModelGenerationSubmission | 
   const identity = parseInvocationIdentity(body)
   if (identity === undefined || !isGenerationKind(body.kind)) return undefined
   const options = parseGenerationOptions(body)
-  if (options === undefined) return undefined
-  return { ...identity, kind: body.kind, ...options }
+  const video = parseVideoInput(body)
+  if (!options || !video) return undefined
+  return { ...identity, kind: body.kind, ...options, ...video }
 }
 
 export type ModelGenerationCollectQuery = {

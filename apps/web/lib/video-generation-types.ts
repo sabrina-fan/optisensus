@@ -68,6 +68,7 @@ export type VideoGenerationReference = {
 }
 
 export type VideoGenerationRequestBody = {
+  sourceDraft?: { invocationId: string; platformVersionId: string }
   expectedModel?: { modelId: string; configVersion: number }
   purpose: 'media.generate' | 'video.generate'
   profileKey: string

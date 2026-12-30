@@ -45,6 +45,7 @@ import {
   type ModelGenerationOutput,
   type GenerationOutputExpectation,
 } from './mp-005-generation.js'
+import { requireDraft } from './mp-005-video-draft.js'
 import { preflightGeneration } from './mp-005-generation-preflight.js'
 import { projectVision } from './model-gateway-vision.js'
 import { parseOcrOutput, resolveOcrInput } from './mp-005-ocr.js'
@@ -256,6 +257,7 @@ export class ModelGatewayService {
       const { status, code, message } = outcome.failure
       accessFail(code, message, status, code.toLowerCase())
     }
+    await requireDraft(call, parsed, this.budgeted, this.modelClient())
     return { status: 200, body: { status: 'ok', preflight: outcome.plan } }
   }
 
@@ -292,6 +294,7 @@ export class ModelGatewayService {
     const parsed = parseGenerationBody(body)
     if (parsed === undefined) invalidInput()
     const store = await this.assets.store()
+    if (parsed.sourceDraft) invalidInput()
     const result = await submitProjectGeneration(store, this.budgeted, this.modelClient(), call, parsed)
     const { generation, registered } = await this.registerGeneration(
       result.invocation,

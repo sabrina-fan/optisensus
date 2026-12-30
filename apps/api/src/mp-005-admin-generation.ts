@@ -1,3 +1,4 @@
+import { parseVideoControls, type VideoControls } from './mp-005-video-controls.ts'
 import {
   MP005_GENERATION_ASPECT_RATIO,
   MP005_GENERATION_KINDS,
@@ -18,6 +19,7 @@ type ModelGenerationWorkflowConfigInput = {
 }
 
 export type ModelGenerationConfigInput = {
+  readonly videoControls?: VideoControls
   readonly kinds: readonly ModelGenerationKind[]
   readonly aspectRatios: readonly string[]
   readonly resolutions: readonly string[]
@@ -35,6 +37,7 @@ const GENERATION_CONFIG_ALLOWED = new Set([
   'referenceRoles',
   'maxReferences',
   'workflows',
+  'videoControls',
 ])
 
 export function isIntInRange(value: unknown, min: number, max: number): value is number {
@@ -128,6 +131,8 @@ export function parseGenerationConfigInput(
 ): ModelGenerationConfigInput | undefined {
   if (!isGenerationConfigShape(value)) return undefined
   const parts = parseGenerationConfigParts(value)
+  const videoControls = parseVideoControls(value.videoControls, parts.kinds)
+  if (value.videoControls !== undefined && !videoControls) return
   const lists = [parts.kinds, parts.aspectRatios, parts.resolutions, parts.referenceRoles, parts.workflows]
   if (lists.some((item) => item === undefined)) return undefined
   if (
@@ -136,6 +141,7 @@ export function parseGenerationConfigInput(
   )
     return undefined
   return {
+    ...(videoControls && { videoControls }),
     kinds: parts.kinds as ModelGenerationKind[],
     aspectRatios: parts.aspectRatios as string[],
     resolutions: parts.resolutions as string[],

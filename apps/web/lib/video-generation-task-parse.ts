@@ -93,6 +93,17 @@ function requestOptionsValid(record: Record<string, unknown>): boolean {
   )
 }
 
+function validDraft(record: Record<string, unknown>, source: ReturnType<typeof asRecord>) {
+  return (
+    sourceIdentity(source) &&
+    pinned(record.expectedModel).expectedModel &&
+    record.resolution === '1080p' &&
+    record.count === 1 &&
+    !record.aspectRatio &&
+    Object.keys(asRecord(record.parameters) ?? {}).length === 0 &&
+    !(Array.isArray(record.references) && record.references.length)
+  )
+}
 function parseRequest(value: unknown): VideoGenerationRequestBody | undefined {
   const record = asRecord(value)
   if (!record) return undefined
@@ -104,7 +115,10 @@ function parseRequest(value: unknown): VideoGenerationRequestBody | undefined {
     references = parseReferences(record.references)
     if (references === undefined) return undefined
   }
+  const advanced = readControls(record)
+  if (!advanced) return
   return {
+    ...advanced,
     purpose: record.purpose,
     profileKey: record.profileKey,
     ...pinned(record.expectedModel),
@@ -112,8 +126,7 @@ function parseRequest(value: unknown): VideoGenerationRequestBody | undefined {
     parameters,
     kind: 'video',
     count: record.count as number,
-    ...(typeof record.resolution === 'string' ? { resolution: record.resolution } : {}),
-    ...(record.aspectRatio === undefined ? {} : { aspectRatio: record.aspectRatio as string }),
+    ...requestSize(record),
     ...(references === undefined ? {} : { references }),
   }
 }
@@ -308,4 +321,33 @@ function pinned(value: unknown) {
   return r && typeof r.modelId === 'string' && typeof r.configVersion === 'number'
     ? { expectedModel: { modelId: r.modelId, configVersion: r.configVersion } }
     : {}
+}
+
+function readControls(record: Record<string, unknown>) {
+  const source = asRecord(record.sourceDraft)
+  if (record.sourceDraft !== undefined && !validDraft(record, source)) return
+  return {
+    ...(source && {
+      sourceDraft: {
+        invocationId: source.invocationId as string,
+        platformVersionId: source.platformVersionId as string,
+      },
+    }),
+  }
+}
+
+function sourceIdentity(source: ReturnType<typeof asRecord>) {
+  return (
+    source &&
+    Object.keys(source).length === 2 &&
+    isText(source.invocationId, 128) &&
+    isText(source.platformVersionId, 128)
+  )
+}
+
+function requestSize(record: Record<string, unknown>) {
+  return {
+    ...(typeof record.resolution === 'string' ? { resolution: record.resolution } : {}),
+    ...(record.aspectRatio === undefined ? {} : { aspectRatio: record.aspectRatio as string }),
+  }
 }

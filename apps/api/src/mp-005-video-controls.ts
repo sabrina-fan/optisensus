@@ -1,0 +1,210 @@
+import { hasExactKeys, isRecord, MP005_PATTERNS, matchesPattern } from './mp-005-contract-base.ts'
+
+export type DraftSource = { invocationId: string; platformVersionId: string }
+export type DraftPromotion = DraftSource & { canPromote: boolean; expiresAt: string }
+type ShotLimits = {
+  maxCount: number
+  minDurationSec: number
+  maxDurationSec: number
+  maxTotalDurationSec: number
+  modes: string[]
+}
+type ElementLimits = {
+  maxCount: number
+  roles: string[]
+  maxReferencesPerElement: number
+  mediaKinds: string[]
+  modes: string[]
+}
+export type VideoControls = {
+  draftPromotion?: { resolutions: ['1080p'] }
+  shots?: ShotLimits
+  elements?: ElementLimits
+}
+export type VideoInput = { sourceDraft?: DraftSource }
+
+function draftSource(value: Record<string, unknown>): DraftSource | undefined {
+  const { invocationId, platformVersionId } = value
+  if (
+    !matchesPattern(invocationId, MP005_PATTERNS.profileKey) ||
+    !matchesPattern(platformVersionId, MP005_PATTERNS.profileKey)
+  )
+    return
+  return { invocationId, platformVersionId }
+}
+export function parsePromotion(value: unknown): DraftPromotion | undefined {
+  if (
+    !isRecord(value) ||
+    !hasExactKeys(value, ['invocationId', 'platformVersionId', 'canPromote', 'expiresAt'])
+  )
+    return
+  const source = draftSource(value)
+  const { expiresAt, canPromote } = value
+  if (!source || typeof canPromote !== 'boolean' || typeof expiresAt !== 'string') return
+  if (
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u.test(expiresAt) ||
+    !Number.isFinite(Date.parse(expiresAt)) ||
+    new Date(expiresAt).toISOString().slice(0, 10) !== expiresAt.slice(0, 10)
+  )
+    return
+  return { ...source, expiresAt, canPromote }
+}
+const modes = ['text2video', 'image2video', 'frames2video', 'multimodal2video']
+function unique(raw: unknown, allowed?: string[]) {
+  return (
+    Array.isArray(raw) &&
+    raw.length > 0 &&
+    new Set(raw).size === raw.length &&
+    raw.every((x: unknown) => typeof x === 'string' && x.trim() && (!allowed || allowed.includes(x)))
+  )
+}
+function positive(raw: unknown): raw is number {
+  return typeof raw === 'number' && Number.isSafeInteger(raw) && raw > 0
+}
+function shotLimits(v: unknown): v is ShotLimits {
+  return (
+    isRecord(v) &&
+    hasExactKeys(v, ['maxCount', 'minDurationSec', 'maxDurationSec', 'maxTotalDurationSec', 'modes']) &&
+    positive(v.maxCount) &&
+    positive(v.minDurationSec) &&
+    positive(v.maxDurationSec) &&
+    positive(v.maxTotalDurationSec) &&
+    v.minDurationSec <= v.maxDurationSec &&
+    unique(v.modes, modes)
+  )
+}
+function elementLimits(v: unknown): v is ElementLimits {
+  return (
+    isRecord(v) &&
+    hasExactKeys(v, ['maxCount', 'roles', 'maxReferencesPerElement', 'mediaKinds', 'modes']) &&
+    positive(v.maxCount) &&
+    positive(v.maxReferencesPerElement) &&
+    unique(v.roles) &&
+    unique(v.mediaKinds, ['image', 'video', 'audio']) &&
+    unique(v.modes, modes)
+  )
+}
+function draftLimits(v: unknown) {
+  return isRecord(v) && hasExactKeys(v, ['resolutions']) && unique(v.resolutions, ['1080p'])
+}
+export function parseVideoControls(
+  raw: unknown,
+  kinds: readonly string[] | undefined,
+): VideoControls | undefined {
+  if (!kinds?.includes('video') || !isRecord(raw)) return
+  const checks: Record<string, (v: unknown) => boolean> = {
+    draftPromotion: draftLimits,
+    shots: shotLimits,
+    elements: elementLimits,
+  }
+  const keys = Object.keys(raw)
+  if (keys.length && keys.every((k) => Object.hasOwn(checks, k) && checks[k]?.(raw[k])))
+    return raw as VideoControls
+  return undefined
+}
+function promotionOptions(body: Record<string, unknown>) {
+  return (
+    body.resolution === '1080p' &&
+    (body.references === undefined || (Array.isArray(body.references) && !body.references.length)) &&
+    body.aspectRatio === undefined &&
+    isRecord(body.parameters) &&
+    Object.keys(body.parameters).length === 0
+  )
+}
+export function parseVideoInput(body: Record<string, unknown>): VideoInput | undefined {
+  if (!Object.hasOwn(body, 'sourceDraft')) return {}
+  if (body.kind !== 'video' || !body.expectedModel || body.workflow !== undefined || (body.count ?? 1) !== 1)
+    return
+  return parseSource(body)
+}
+function parseSource(body: Record<string, unknown>) {
+  const source = body.sourceDraft
+  if (
+    !promotionOptions(body) ||
+    !isRecord(source) ||
+    !hasExactKeys(source, ['invocationId', 'platformVersionId'])
+  )
+    return
+  const parsed = draftSource(source)
+  return parsed && { sourceDraft: parsed }
+}
+
+const GENERATION_REQUIRED = ['purpose', 'profileKey', 'idempotencyKey', 'parameters', 'kind'] as const
+const GENERATION_ALLOWED = new Set([
+  ...GENERATION_REQUIRED,
+  'expectedModel',
+  'references',
+  'aspectRatio',
+  'resolution',
+  'count',
+  'workflow',
+  'sourceDraft',
+])
+export function hasGenerationBodyKeys(body: Record<string, unknown>): boolean {
+  return (
+    GENERATION_REQUIRED.every((key) => Object.hasOwn(body, key)) &&
+    Object.keys(body).every((key) => GENERATION_ALLOWED.has(key))
+  )
+}
+
+const controlKeys = ['sourceDraft', 'shots', 'elements']
+export function requiresVideoVersion(input: unknown) {
+  if (!isRecord(input) || !isRecord(input.generation)) return false
+  const generation = input.generation
+  return controlKeys.some((key) => Object.hasOwn(generation, key))
+}
+const unmapped = [
+  ...controlKeys,
+  'multiShot',
+  'videoMultiPrompt',
+  'videoElementList',
+  'klingMultiPrompt',
+  'klingElementList',
+  'videoControls',
+  'draftPromotion',
+]
+export function misplacedVideoControls(body: Record<string, unknown>) {
+  if (body.kind !== 'video' && body.purpose !== 'video.generate' && body.purpose !== 'media.generate')
+    return false
+  return [body.input, body.parameters].some(
+    (value) => isRecord(value) && unmapped.some((k) => Object.hasOwn(value, k)),
+  )
+}
+function incompatibleLegacy(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (
+    ['videoControls', 'sourceDraft', 'shots', 'elements', 'draftPromotion'].some((k) =>
+      Object.hasOwn(value, k),
+    )
+  )
+    return true
+  if (isRecord(value.generation) && Object.hasOwn(value.generation, 'videoControls')) return true
+  if (isRecord(value.output) && Object.hasOwn(value.output, 'draftPromotion')) return true
+  return requiresVideoVersion(value) || requiresVideoVersion(value.input)
+}
+function legacyEntry(value: unknown) {
+  return (
+    incompatibleLegacy(value) || (isRecord(value) && [value.config, value.draft].some(incompatibleLegacy))
+  )
+}
+export function legacyFields(value: Record<string, unknown>) {
+  return (
+    [value, value.invocation, value.profile, value.version, value.quote].some(legacyEntry) ||
+    [value.profiles, value.versions].some((rows) => Array.isArray(rows) && rows.some(legacyEntry))
+  )
+}
+
+export function validPromotionReceipt(invocation: Record<string, unknown>) {
+  const output = invocation.output
+  if (!isRecord(output) || !Object.hasOwn(output, 'draftPromotion')) return true
+  const promotion = parsePromotion(output.draftPromotion)
+  if (!promotion || invocation.invocationId !== promotion.invocationId || output.kind !== 'video')
+    return false
+  const items = output.artifacts
+  return (
+    Array.isArray(items) &&
+    items.length === 1 &&
+    isRecord(items[0]) &&
+    items[0].platformVersionId === promotion.platformVersionId
+  )
+}

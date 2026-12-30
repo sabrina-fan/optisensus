@@ -1,5 +1,4 @@
-import { MP005_CONTRACT, isRecord } from './mp-005-contract.js'
-import { parseInvocationView, type ModelInvocationView } from './mp-005-views.js'
+import { parseEnvelope, parseInvocationView, type ModelInvocationView } from './mp-005-views.js'
 
 export type ModelPlatformStreamEvent =
   | {
@@ -115,11 +114,7 @@ function parseJsonData(data: string): Record<string, unknown> {
   } catch {
     return protocolError()
   }
-  if (!isRecord(parsed) || parsed.contractVersion !== MP005_CONTRACT.version) return protocolError()
-  if (typeof parsed.traceId !== 'string' || parsed.traceId.length === 0 || parsed.traceId.length > 128) {
-    return protocolError()
-  }
-  return parsed
+  return parseEnvelope(parsed) ?? protocolError()
 }
 
 function parseChunkEvent(record: Record<string, unknown>): ModelPlatformStreamEvent {
@@ -149,8 +144,10 @@ function parseErrorEvent(record: Record<string, unknown>): ModelPlatformStreamEv
   return { type: 'error', code, retryable }
 }
 
-function parsePlatformStreamFrame(frame: SseFrame): ModelPlatformStreamEvent {
-  const record = parseJsonData(frame.data)
+function parsePlatformStreamFrame(
+  frame: SseFrame,
+  record: Record<string, unknown>,
+): ModelPlatformStreamEvent {
   if (frame.event === 'chunk') return parseChunkEvent(record)
   if (frame.event === 'completed') return parseCompletedEvent(record)
   if (frame.event === 'error') return parseErrorEvent(record)
@@ -160,7 +157,11 @@ function parsePlatformStreamFrame(frame: SseFrame): ModelPlatformStreamEvent {
 export async function* readPlatformModelStream(
   body: ReadableStream<Uint8Array>,
 ): AsyncGenerator<ModelPlatformStreamEvent> {
+  let version: unknown
   for await (const frame of readSseFrames(body)) {
-    yield parsePlatformStreamFrame(frame)
+    const record = parseJsonData(frame.data)
+    version ??= record.contractVersion
+    if (version !== record.contractVersion) protocolError()
+    yield parsePlatformStreamFrame(frame, record)
   }
 }

@@ -1,3 +1,4 @@
+import { DraftPanel } from './canvas-video-draft.tsx'
 import { VideoFrames, type FrameEditor } from './canvas-video-frames.tsx'
 import { nodeDraft } from './canvas-node-plan.ts'
 import type { CanvasProjectOption } from './canvas-archive-model.ts'
@@ -19,6 +20,7 @@ function display(value: string) {
 }
 
 type VideoState = {
+  projectId: string
   kind: string
   draft: string
   profile: ModelCapability | undefined
@@ -37,6 +39,18 @@ export function VideoSettings({ state, ...props }: FrameEditor & { state: VideoS
         profile={state.profile}
         disabled={props.disabled || state.busy}
         promptDirty={state.draft !== nodeDraft(props.node)}
+      />
+      <DraftPanel
+        key={JSON.stringify([
+          props.workspaceId,
+          state.projectId,
+          state.profile.profileKey,
+          state.profile.configVersion,
+        ])}
+        workspaceId={props.workspaceId}
+        projectId={state.projectId}
+        profile={state.profile}
+        disabled={props.disabled || state.busy}
       />
       <VideoFields
         profile={state.profile}
