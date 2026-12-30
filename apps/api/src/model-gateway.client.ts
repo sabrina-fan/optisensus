@@ -118,6 +118,25 @@ export class ModelGatewayClient {
     )
   }
 
+  async videoCapabilities(caller: ModelGatewayCaller, traceId: string) {
+    const catalogs = await Promise.all(
+      ['media.generate', 'video.generate'].map(async (purpose) => {
+        const profiles = await this.listCapabilities(caller, { purpose }, traceId)
+        return profiles.filter((p) => p.purpose === purpose)
+      }),
+    )
+    // Project drafts use the profile key as their selector. Never guess between two purposes.
+    const unique = new Map<string, ModelCapabilityView | null>()
+    for (const profile of catalogs.flat()) {
+      const key = profile.profileKey
+      unique.set(key, unique.has(key) ? null : profile)
+    }
+    return [...unique.values()].filter(
+      (p): p is ModelCapabilityView =>
+        p !== null && (p.generation?.kinds.includes('video') ?? p.capabilities.includes('generation.video')),
+    )
+  }
+
   async submitInvocation(
     caller: ModelGatewayCaller,
     input: ModelInvocationInput,

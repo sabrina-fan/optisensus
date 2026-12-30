@@ -5,7 +5,8 @@ import { after, before, test } from 'node:test'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
 import * as flow from './support/mp-005-generation-flow.mts'
 import * as gen from './support/mp-005-generation-asserts.mts'
-import { assertApiError } from './support/mp-005-test-support.mts'
+import { assertApiError, capabilitiesOf } from './support/mp-005-test-support.mts'
+import { seedLProfile } from './support/mp-005-l-fixtures.mts'
 import {
   fx,
   startVideoFixture,
@@ -31,6 +32,43 @@ after(async () => {
   await fx?.close()
 })
 
+test('IC-008 视频目录合并两种用途，保留旧档案与授权状态，精确查询互不混入', async () => {
+  const { harness, sc, ns } = fx
+  const sim = harness.simulator
+  seedLProfile(sim, ns, {
+    profileKey: 'explicit-video',
+    purpose: 'video.generate',
+    modelId: 'video-only',
+    capabilities: ['video.generate', 'media.generate'],
+    generation: SEEDANCE_VIDEO_GENERATION,
+  })
+  seedLProfile(sim, ns, {
+    profileKey: 'wrong-kind',
+    purpose: 'video.generate',
+    modelId: 'image-only',
+    capabilities: ['generation.video'],
+    generation: { ...VIDEO_GENERATION, kinds: ['image'] },
+  })
+  const before = sim.requests.length
+  const operations = sim.operations.length
+  const query = (suffix: string) => harness.api(sc, '/capabilities?' + suffix)
+  const list = capabilitiesOf(await query('generation=video'))
+  assert.equal(list.find((p) => p.profileKey === 'explicit-video')?.purpose, 'video.generate')
+  assert.equal(list.find((p) => p.profileKey === 'video-ic')?.purpose, 'media.generate')
+  assert.equal(list.find((p) => p.profileKey === 'video-ic-revoked')?.available, false)
+  assert.equal(
+    list.some((p) => p.profileKey === 'wrong-kind' || p.profileKey === 'image-default'),
+    false,
+  )
+  assert.equal(new Set(list.map((p) => p.profileKey)).size, list.length)
+  assert.equal(
+    capabilitiesOf(await query('purpose=media.generate')).some((p) => p.profileKey === 'explicit-video'),
+    false,
+  )
+  assert.equal((await query('generation=video&purpose=text.generate')).status, 400)
+  assert.equal((await query('generation=image')).status, 400)
+  assertNoPlatformExecution(before, operations)
+})
 test('IC-008 预检按授权视频模型能力通过，不创建调用或占用', verifyAuthorizedPreflight)
 test('IC-008 预检在提交前拒绝模型不支持的参考组合与选项', verifyUnsupportedCombinations)
 test('IC-008 预检拒绝未知、缺失、类型或枚举不合法的参数', verifyParameterErrors)

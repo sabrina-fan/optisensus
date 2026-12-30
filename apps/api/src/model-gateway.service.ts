@@ -1,4 +1,5 @@
 import { submitProjectGeneration } from './model-gateway-project-generation.js'
+import { hasExactKeys, isRecord } from './mp-005-contract-base.ts'
 import { Inject, Injectable } from '@nestjs/common'
 import { accessFail, type AccessResult } from './access-policy.js'
 import { AssetDatabaseService } from './asset-database.service.js'
@@ -146,6 +147,11 @@ export class ModelGatewayService {
 
   async capabilities(route: ModelGatewayRoute, query: unknown): Promise<AccessResult> {
     const { caller } = await authorizeModelCall(this.workbench, route, 'models.capabilities', false)
+    if (isRecord(query) && hasExactKeys(query, ['generation']) && query.generation === 'video') {
+      if (route.workbench !== 'ic' && route.workbench !== 'cy') invalidInput()
+      const profiles = await this.modelClient().videoCapabilities(caller, modelTrace())
+      return { status: 200, body: { status: 'ok', profiles } }
+    }
     const parsed = parseCapabilitiesQuery(query)
     if (parsed === undefined) invalidInput()
     const profiles = await this.modelClient().listCapabilities(caller, parsed, modelTrace())
