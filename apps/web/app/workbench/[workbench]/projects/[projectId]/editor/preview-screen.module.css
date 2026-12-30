@@ -1,0 +1,40 @@
+.screen {
+  position: relative;
+}
+.screen:fullscreen,
+.screen[data-expanded] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.toggle {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  line-height: 0;
+  color: #faf9f7;
+  background: rgb(22 19 16 / 82%);
+  border: 1px solid rgb(255 255 255 / 32%);
+  border-radius: var(--os-radius-sm);
+  cursor: pointer;
+}
+.toggle:hover {
+  background: #38332e;
+}
+.toggle:focus-visible {
+  outline: 2px solid #faf9f7;
+  outline-offset: 2px;
+}
+.toggle[aria-pressed='false'] path:last-child,
+.toggle[aria-pressed='true'] path:first-child {
+  display: none;
+}

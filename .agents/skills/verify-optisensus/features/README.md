@@ -11,6 +11,7 @@
 | JM-TASK-GROUPS 日期分组 | 口播列表折叠单日和全部，重开并切换账号核对偏好 | Web `jm-task-groups-html.spec.mts`、`jm-task-groups-react.spec.mts` |
 | IC-NODE-CONFIG 节点模式 | 连线生成中切换节点、模式及音色，保存重开，核对失效参考音频拒绝 | Web `ic-node-config.spec.mts` |
 | IC-VIDEO-FRAMES 首尾帧 | 指定、交换和清除首尾帧，重开并核对单帧与双帧任务 | Web `ic-video-frames.spec.mts` |
+| CY-PREVIEW-NAV 镜头定位 | 从图书口播镜头跳转时间线，进入全屏后用 Esc 退出，核对播放位置和焦点 | Web `cy-preview-nav.spec.mts` |
 | [统一验证与复验](cli.md) | pnpm verify | .cache/verify/ 下的运行记录 |
 | [筛选与检查行为对照](report.md) | pnpm migration:verify | .cache/migration/report.png |
 | [本地媒体代理与下载截图](player.md) | pnpm test:media 和 pnpm migration:verify | .cache/migration/player.png |

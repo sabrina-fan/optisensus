@@ -114,11 +114,22 @@ function bookOf(value: unknown): HandoffBook {
   }
 }
 
+function validBookEnds(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((end, index) => Number.isSafeInteger(end) && end > (index ? value[index - 1] : 0))
+  )
+}
+
 function metadataOf(value: unknown, sourceKind: DeliverySourceKind): HandoffMetadata {
   const raw = recordOf(value, 'metadata')
   if (sourceKindOf(raw.module) !== sourceKind) throw new Error('工程交接响应异常：metadata.module')
+  const ends = raw.bookShotEnds
+  const timed = sourceKind === 'book-draft' && validBookEnds(ends)
   return {
     module: sourceKind,
+    ...(timed ? { bookShotEnds: ends } : {}),
     ...(raw.book === undefined ? {} : { book: bookOf(raw.book) }),
   }
 }

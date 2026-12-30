@@ -4,6 +4,7 @@ import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
 import { soundBasePath } from '../../../../../../lib/sound-client.ts'
 import { useEditorPreview } from './use-editor-preview.ts'
 import { useEditorSound } from './use-editor-sound.ts'
+import { PreviewHandoffs } from './EditorTimeline.tsx'
 import { SoundPlayhead } from './EditorSoundTrack.tsx'
 import room from './room.module.css'
 import { FormMessage, ResizablePanel } from '@optisensus/ui'
@@ -291,14 +292,16 @@ function ProjectEditor({ workspaceId, projectId, projectName, projectVersion, ca
           正在加载工程修订与素材…
         </p>
       ) : null}
-      <EditorContent
-        state={state}
-        assetOptions={assetOptions}
-        assetsBase={assetsBase}
-        workspaceId={workspaceId}
-        projectId={projectId}
-        canWrite={canWrite}
-      />
+      <PreviewHandoffs.Provider value={delivery.handoffs}>
+        <EditorContent
+          state={state}
+          assetOptions={assetOptions}
+          assetsBase={assetsBase}
+          workspaceId={workspaceId}
+          projectId={projectId}
+          canWrite={canWrite}
+        />
+      </PreviewHandoffs.Provider>
       <EditorDeliveryPanels
         state={state}
         delivery={delivery}

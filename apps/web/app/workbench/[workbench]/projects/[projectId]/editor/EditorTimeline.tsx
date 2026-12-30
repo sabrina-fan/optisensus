@@ -3,12 +3,26 @@
 import { EditorSoundTrack } from './EditorSoundTrack.tsx'
 import { AssetPicture } from '../../../../cy-start/AssetPicture.tsx'
 import { ResizablePanel } from '@optisensus/ui'
-import { useState, useRef, useLayoutEffect, useEffect, useMemo, type DragEvent } from 'react'
+import {
+  createContext,
+  useContext,
+  useState,
+  useRef,
+  useLayoutEffect,
+  useEffect,
+  useMemo,
+  type DragEvent,
+} from 'react'
 import type { EditorAssetOption } from '../../../../../../lib/editor-model.ts'
 import type { EditorRevisionDetail } from '../../../../../../lib/editor-types.ts'
 import type { useEditorPreview } from './use-editor-preview.ts'
 import type { EditorWorkspaceState } from './use-editor-workspace.ts'
 import styles from './timeline.module.css'
+
+import type { HandoffView } from '../../../../../../lib/editor-delivery-types.ts'
+import { navigationShots } from './book-shots.ts'
+
+export const PreviewHandoffs = createContext<readonly HandoffView[]>([])
 
 export type TimelineTools = {
   assets: readonly EditorAssetOption[]
@@ -56,15 +70,16 @@ function Clips({ ranges, count }: { ranges: readonly Interval[]; count: number }
 
 function ShotList({ detail, preview }: Pick<TimelineProps, 'detail' | 'preview'>) {
   const { fps } = detail.snapshot.source
+  const handoffs = useContext(PreviewHandoffs)
   const shots = useMemo(
     () =>
-      detail.preview.segments.map((segment) => ({
+      navigationShots(detail, handoffs).map((segment) => ({
         ...segment,
         caption: detail.snapshot.subtitles.find(
           (sub) => sub.fromFrame <= segment.fromFrame && segment.fromFrame < sub.toFrame,
         )?.text,
       })),
-    [detail],
+    [detail, handoffs],
   )
   return (
     <nav className={styles.shots} aria-label="镜头列表">

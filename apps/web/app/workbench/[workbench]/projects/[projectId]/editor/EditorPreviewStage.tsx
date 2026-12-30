@@ -5,7 +5,7 @@ import { activeReplacementsAt, activeSubtitleAt } from '../../../../../../lib/ed
 import type { EditorRevisionDetail } from '../../../../../../lib/editor-types.ts'
 import type { useEditorGrants } from './use-editor-grants.ts'
 import type { useEditorPreview } from './use-editor-preview.ts'
-import room from './room.module.css'
+import { PreviewScreen } from './PreviewScreen.tsx'
 import styles from './editor-preview.module.css'
 
 type GrantState = ReturnType<typeof useEditorGrants>
@@ -94,7 +94,7 @@ export function EditorPreviewStage({
 }) {
   const { width, height } = detail.preview
   return (
-    <div className={room.screen}>
+    <PreviewScreen ready={preview.ready}>
       <div
         className={styles.stage}
         style={stageStyle(width, height)}
@@ -113,6 +113,7 @@ export function EditorPreviewStage({
               data-metadata={preview.metadataReady ? 'true' : 'false'}
               src={preview.playbackUrl}
               controls
+              controlsList="nofullscreen"
               playsInline
               preload="metadata"
               onLoadedMetadata={preview.onLoadedMetadata}
@@ -134,7 +135,7 @@ export function EditorPreviewStage({
           </div>
         )}
       </div>
-    </div>
+    </PreviewScreen>
   )
 }
 
