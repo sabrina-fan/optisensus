@@ -1,5 +1,8 @@
+import { openCanvas } from '../../../lib/canvas-archive-client.ts'
+import { ImageScope } from './BoardPng.tsx'
+import { copySavedPrompt } from '../../../lib/ic/canvas/node-prompt-snapshot.ts'
 import { NodeMediaReplace } from './NodeMediaReplace.tsx'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Board } from './use-board.ts'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import { useArchiveSource } from './BoardArchiveMedia.tsx'
@@ -99,6 +102,20 @@ function toggle({ node, b }: Target) {
 }
 
 const glyphs: Record<ImageTool, string> = { 反推提示词: '✧', 裁剪: '⌗', 切图: '⊞', 本地放大: '↗' }
+function CopyPrompt({ node, b }: Target) {
+  const scope = useContext(ImageScope)
+  async function copy() {
+    const workspace = scope?.state.activeWorkspace
+    if (!scope || !workspace) return b.report('没有读取这张图片的权限')
+    b.report(await copySavedPrompt(workspace.id, scope.canvas.id, node, openCanvas))
+  }
+  if (node.type !== 'image') return null
+  return (
+    <button type="button" title="复制生成这张图片的提示词" onClick={() => void copy()}>
+      复制原提示词
+    </button>
+  )
+}
 export function QuickBar({ node, b, choose }: Target & { choose: Choose }) {
   const [settings, set] = useState(preferences)
   const [show, open] = useState(false)
@@ -108,6 +125,7 @@ export function QuickBar({ node, b, choose }: Target & { choose: Choose }) {
   if (node.type === 'audio' || node.type === 'video' || !src)
     return (
       <div data-panel role="group" aria-label="媒体快捷工具" className={s.bar}>
+        <CopyPrompt b={b} node={node} />
         <NodeMediaReplace key={node.id} node={node} b={b} />
       </div>
     )
@@ -124,6 +142,7 @@ export function QuickBar({ node, b, choose }: Target & { choose: Choose }) {
   return (
     <>
       <div data-panel role="group" aria-label="图片快捷工具" className={s.bar}>
+        <CopyPrompt b={b} node={node} />
         <NodeMediaReplace key={node.id} node={node} b={b} />
         {settings.tools.map((tool) => (
           <button key={tool} aria-label={tool} title={tool} onClick={() => choose({ node, tool, src })}>

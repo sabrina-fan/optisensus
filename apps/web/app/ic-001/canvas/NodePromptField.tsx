@@ -1,5 +1,6 @@
 'use client'
 
+import { PromptEditor } from './PromptEditor.tsx'
 import { useState, useRef, useEffect } from 'react'
 import { saveCanvasDocument } from '../../../lib/canvas-archive-client.ts'
 import type { CanvasProject, CanvasNode } from '../../../lib/canvas-archive-types.ts'
@@ -73,14 +74,7 @@ export function NodePromptField(props: Props) {
       <label htmlFor="node-draft">
         {node.type === 'text' && node.metadata.content ? '修改要求' : '提示词'}
       </label>
-      <textarea
-        className={styles.select}
-        id="node-draft"
-        rows={2}
-        disabled={locked}
-        value={draft}
-        onChange={(e) => changeDraft(e.target.value)}
-      />
+      <PromptEditor key={node.id} node={node} draft={draft} locked={locked} changeDraft={changeDraft} />
       <PromptPicker key={projectId} workspaceId={workspaceId} disabled={locked} onSelect={changeDraft} />
       <div className={styles.inlineControls}>
         <button
