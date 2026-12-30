@@ -1,3 +1,4 @@
+import { archivePrefix } from './canvas-library/receipt.ts'
 import { randomUUID } from 'node:crypto'
 import { accessFail } from './access-policy.ts'
 import type { AssetStore } from './asset-store.ts'
@@ -140,7 +141,7 @@ export async function uploadImage(
     references: [
       {
         projectId: canvasId,
-        referenceId: 'ref_' + randomUUID(),
+        referenceId: archivePrefix(scope.userId, scope.ownerNamespace) + randomUUID(),
         holderId: holder(batch, item, assetId, version),
       },
     ],

@@ -189,6 +189,14 @@ async function verifyAccess(request: Preview, source: AuthorizedSource) {
   if (current.versionId !== source.versionId || current.pngHolder !== source.pngHolder) return unavailable()
 }
 
+export async function librarySource(input: Omit<Preview, 'baseUrl' | 'range'>) {
+  const request = { ...input, baseUrl: '', range: undefined }
+  const source = await sourceOf(request)
+  await verifyVersion(request, source)
+  await verifyAccess(request, source)
+  return source
+}
+
 export async function previewCanvasMedia(request: Preview): Promise<AccessResult> {
   const source = await sourceOf(request)
   const { platform, baseUrl } = request

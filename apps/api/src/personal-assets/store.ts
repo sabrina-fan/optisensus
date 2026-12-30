@@ -1,4 +1,8 @@
-import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
+import {
+  connectGeneratedClient,
+  type BusinessTransaction,
+  type ConnectedBusinessClient,
+} from '@optisensus/database'
 import type { OutboxLeaseFence } from '../asset-records.js'
 import { holdOutbox } from '../hold-outbox.js'
 import { personalOutboxPrefixes } from './holders.js'
@@ -62,6 +66,7 @@ export type PersonalAssetStore = {
   ): Promise<PersonalAssetReferenceRecord | null>
   createEntries(input: {
     scope: PersonalAssetScope
+    beforeCreate?: (tx: BusinessTransaction) => Promise<void>
     entries: PersonalAssetEntryWrite[]
     now: Date
     receiptId: string

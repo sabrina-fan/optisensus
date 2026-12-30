@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><title>画布节点入库</title>
+  <style>
+    body {
+      margin: 0;
+      background: #f4f5f7;
+      color: #202526;
+      font: 16px/1.6 system-ui;
+    }
+    main {
+      margin: 12vh auto;
+      width: min(86vw, 580px);
+    }
+    article {
+      background: white;
+      border: 1px solid #dddfe2;
+      border-radius: 18px;
+      padding: 26px;
+    }
+    small,
+    output {
+      color: #556064;
+    }
+    h1 {
+      font-size: 27px;
+      margin: 8px 0 24px;
+    }
+    button {
+      background: #126252;
+      color: white;
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 22px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    output {
+      display: block;
+      overflow-wrap: anywhere;
+      margin-top: 16px;
+      font-size: 14px;
+    }
+  </style>
+  <main>
+    <small>无限画布　/　我的素材</small>
+    <h1>保存画布节点</h1>
+    <article>
+      <strong></strong>
+      <p>将此版本存入我的素材，稍后可在其他画布中选用。</p>
+      <button disabled>存素材</button>
+      <output></output>
+    </article>
+  </main>
+  <script type="module">
+    import { canvasLibrary } from '/ic.js'
+    const button = document.querySelector('button')
+    const { workspaceId, ...source } = JSON.parse(decodeURIComponent(location.hash.slice(1)))
+    document.querySelector('strong').textContent =
+      '节点 ' + source.nodeId + '　·　画布版本 ' + source.expectedVersion
+    button.onclick = async () => {
+      button.disabled = true
+      const result = await canvasLibrary.saveNode(
+        { workspaceId, workbench: 'ic' },
+        source,
+        new AbortController().signal,
+      )
+      document.querySelector('output').textContent = result.ok
+        ? '已存入我的素材　' + result.value.entryId
+        : result.error.message
+      button.disabled = false
+    }
+    button.disabled = false
+  </script>
+</html>

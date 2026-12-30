@@ -107,7 +107,10 @@ export class CanvasService {
     return this.withScope(route, 'save_canvas_document', true, async (scope) => {
       const input = this.parse(policy.parseSaveCanvasDocumentBody(body), scope, 'save_canvas_document')
       const store = await this.database.store()
+      const { workspaceId, workbench, cookieHeader } = route
+      const action = 'save_canvas_document'
       const canvas = await saveCanvasDocumentWithPersonalAssets({
+        reauthorize: () => this.workbench.authorizeScope(workspaceId, workbench, cookieHeader, action, true),
         scope: { ...canvasScopeOf(scope), userId: scope.userId },
         canvasId,
         expectedVersion: parseExpectedVersion(input.expectedVersion),

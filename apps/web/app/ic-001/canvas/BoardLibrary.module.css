@@ -1,0 +1,7 @@
+button.save.save {
+  width: auto;
+  padding: 6px 2px;
+  white-space: nowrap;
+  color: var(--os-color-accent);
+  font-size: 12px;
+}
