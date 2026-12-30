@@ -9,6 +9,7 @@ import {
   type ModelParameterField,
 } from './model-settings-model.ts'
 import {
+  isVideoPurpose,
   VIDEO_REFERENCE_ROLES,
   VIDEO_REFERENCE_ROLE_LABELS,
   type VideoAsset,
@@ -52,7 +53,7 @@ function isSingletonReferenceRole(role: string): boolean {
 }
 
 export function deriveVideoPolicy(profile: ModelCapability): VideoModelPolicy | undefined {
-  if (profile.purpose !== 'media.generate') return
+  if (!isVideoPurpose(profile.purpose)) return
   if (
     profile.provider === 'jimeng' &&
     (!('generation' in profile) ||
@@ -111,6 +112,7 @@ export function initialVideoDraft(policy: VideoModelPolicy): VideoFormDraft {
     parameterValues.aspectRatio = aspectRatio
   }
   return {
+    purpose: policy.profile.purpose,
     profileKey: policy.profile.profileKey,
     parameterValues,
     aspectRatio,
@@ -269,7 +271,11 @@ function validateAccess(policy: VideoModelPolicy, draft: VideoFormDraft, errors:
     (auth.expiresAt !== null && !(Date.parse(auth.expiresAt) > Date.now()))
   )
     errors.push('模型授权无效，请刷新')
-  if (policy.profile.profileKey !== draft.profileKey) errors.push('模型已变化，请重新选择')
+  if (
+    policy.profile.profileKey !== draft.profileKey ||
+    (draft.purpose !== undefined && draft.purpose !== policy.profile.purpose)
+  )
+    errors.push('模型已变化，请重新选择')
 }
 
 function validateDraftParameters(
@@ -309,18 +315,32 @@ export function validateVideoDraft(
   }
   if (errors.length > 0) return { ok: false, errors }
   if (parameters === undefined) return { ok: false, errors: ['生成参数不合法'] }
-  const body: VideoGenerationRequestBody = {
-    purpose: 'media.generate',
-    profileKey: policy.profile.profileKey,
-    idempotencyKey,
-    parameters,
-    kind: 'video',
-    count: draft.count,
+  const { purpose } = policy.profile
+  if (!isVideoPurpose(purpose)) return { ok: false, errors: ['模型用途已变化，请重新选择'] }
+  return {
+    ok: true,
+    body: {
+      purpose,
+      profileKey: policy.profile.profileKey,
+      idempotencyKey,
+      parameters,
+      kind: 'video',
+      count: draft.count,
+      ...videoOptions(draft, resolution, references),
+    },
+  }
+}
+
+function videoOptions(
+  draft: VideoFormDraft,
+  resolution: string | undefined,
+  references: VideoGenerationReference[],
+) {
+  return {
     ...(resolution ? { resolution } : {}),
     ...(draft.aspectRatio.length > 0 ? { aspectRatio: draft.aspectRatio } : {}),
     ...(references.length > 0 ? { references } : {}),
   }
-  return { ok: true, body }
 }
 
 export function formatByteSize(value: number): string {

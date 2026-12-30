@@ -53,6 +53,7 @@ export type VideoReferenceDraft = {
 
 export type VideoFormDraft = {
   camera?: CameraControl
+  purpose?: string
   profileKey: string
   parameterValues: Record<string, string | boolean>
   aspectRatio: string
@@ -68,7 +69,7 @@ export type VideoGenerationReference = {
 
 export type VideoGenerationRequestBody = {
   expectedModel?: { modelId: string; configVersion: number }
-  purpose: 'media.generate'
+  purpose: 'media.generate' | 'video.generate'
   profileKey: string
   idempotencyKey: string
   parameters: Record<string, unknown>
@@ -177,4 +178,6 @@ export const VIDEO_TASK_STATUS_LABELS: Readonly<Record<VideoTaskStatus, string>>
   cancelled: '已取消',
 }
 
-export const VIDEO_PURPOSE = 'media.generate'
+export function isVideoPurpose(value: unknown): value is VideoGenerationRequestBody['purpose'] {
+  return value === 'media.generate' || value === 'video.generate'
+}

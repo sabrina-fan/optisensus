@@ -12,6 +12,7 @@ import {
   seedLAsset,
   updateLAssetMetadata,
 } from '../../../../infrastructure/database/support/mp-005-assets.mts'
+import { seedDirectVideo } from '../../../api/test/support/qa-icsv-workflow.mts'
 import { seedLProfile, seedLProfiles } from '../../../api/test/support/mp-005-l-fixtures.mts'
 import type { Mp005Simulator } from '../../../api/test/support/mp-005-simulator.mts'
 import { root } from './identity-fixtures.mts'
@@ -218,11 +219,17 @@ async function prepareVideoModels(
   workbench: 'ic' | 'cy' = 'ic',
 ): Promise<void> {
   seedIc008Profiles(services.modelSimulator, namespace)
-  for (const model of Object.values(VIDEO_MODEL_IDS)) {
+  const direct = ['seedance', 'happywan'] as const
+  for (const provider of direct) seedDirectVideo(services.modelSimulator, namespace, provider)
+  const models = [
+    ...Object.values(VIDEO_MODEL_IDS).map((model) => ({ model, operation: 'media.generate' })),
+    ...direct.map((provider) => ({ model: 'synthetic-' + provider, operation: 'video.generate' })),
+  ]
+  for (const { model, operation } of models) {
     await configureWebModelBudget(services.apiBase, owner, {
       workspaceId,
       workbench,
-      operation: 'media.generate',
+      operation,
       model,
       limitAmountCny: { currency: 'CNY', amount: '1.000000' },
       terms: [
@@ -363,7 +370,13 @@ export function readArchivedVersionLink(runtime: VideoRuntime, platformVersionId
 async function pricedServices() {
   const amount = { currency: 'CNY' as const, amount: '0.000080' }
   const services = await startWebServices({ holdsToModelSimulator: true, modelUsage: true })
-  for (const profileKey of [IC008_MODELS.full, IC008_MODELS.async, IC008_MODELS.fail]) {
+  for (const profileKey of [
+    IC008_MODELS.full,
+    IC008_MODELS.async,
+    IC008_MODELS.fail,
+    'seedance',
+    'happywan',
+  ]) {
     services.modelSimulator.setModelCost({
       profileKey,
       priceVersion: 'test-video-price-v1',

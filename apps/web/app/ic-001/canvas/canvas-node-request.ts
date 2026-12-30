@@ -1,3 +1,4 @@
+import { isVideoPurpose } from '../../../lib/video-generation-types.ts'
 import { publishedVideo, publishedModeError } from '../../../lib/video-generation-policy.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { prefixedPrompt } from '../../../lib/ic-generation-prompt.ts'
@@ -104,6 +105,12 @@ function visualSize(plan: Plan, profile: Profile, meta: Meta, parameters: Meta, 
 }
 export type VideoOptions = Partial<Record<'seconds' | 'watermark' | 'generateAudio' | 'mode', string>>
 
+function videoPurpose(profile: Profile) {
+  if (profile.purpose === undefined) return 'media.generate'
+  if (!isVideoPurpose(profile.purpose)) throw new Error('视频模型用途无效')
+  return profile.purpose
+}
+
 export function nodeRequest(
   plan: Plan,
   meta: Meta,
@@ -114,7 +121,8 @@ export function nodeRequest(
   const { kind, prompt, references } = plan
   if (field(meta.model) && meta.model !== profile.modelId)
     throw new Error('请使用节点指定模型 ' + field(meta.model))
-  const model = { purpose: nodePurpose(kind), profileKey: profile.profileKey }
+  const purpose = kind === 'video' ? videoPurpose(profile) : nodePurpose(kind)
+  const model = { purpose, profileKey: profile.profileKey }
   validateOptions(meta)
   if (kind === 'text') return { ...model, ...textRequest(plan, profile, systemPrompt.trim()) }
   if (kind === 'audio') {

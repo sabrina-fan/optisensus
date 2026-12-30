@@ -17,6 +17,12 @@ import {
   type VideoRuntime,
 } from './support/ic-008-video-runtime.mts'
 import {
+  checkCyVideo,
+  confirmCost,
+  checkCanvasVideo,
+  checkVideoRevocation,
+  directVideoForm,
+  captureVideoRequests,
   addReference,
   expectFirstFrameRejections,
   expectFullModelCapabilities,
@@ -319,11 +325,6 @@ test('IC-008 只读角色查看能力模型但不能提交或恢复任务', asyn
   await captureIc008Screenshot(page, '15-viewer-readonly.png')
 })
 
-async function confirmCost(page: import('@playwright/test').Page) {
-  await expect(page.getByTestId('video-cost-confirm')).toContainText('渠道报价 ¥0.00008')
-  await page.getByRole('button', { name: '确认生成', exact: true }).click()
-}
-
 test('CY 项目不展示 AI 视频创作入口，旧链接仍可取消确认、提交和归档', async ({ page }) => {
   const id = await prepareCyProject(runtime)
   await blockLocal(page, runtime)
@@ -348,6 +349,7 @@ test('CY 项目不展示 AI 视频创作入口，旧链接仍可取消确认、�
   expect(submitInvocationsOf(modelSimulator, before)).toHaveLength(1)
   await expect(page.getByText(/我的视频账单 · 最近 1 笔/u)).toBeVisible()
   await captureIc008Screenshot(page, '16-cy-video.png')
+  await checkCyVideo(page, runtime, before)
 })
 
 async function verifyPlayerLayout(page: import('@playwright/test').Page) {
@@ -373,3 +375,37 @@ async function verifyPlayerLayout(page: import('@playwright/test').Page) {
   await expect(page.getByTestId('video-result-play').first()).toBeFocused()
   expect(grants).toEqual([])
 }
+
+test('IC-008 Seedance 单次目录、同用途核价，丢回执刷新仅查原单', async ({ page }) => {
+  const requests = captureVideoRequests(page)
+  await loginOwner(page, runtime)
+  expect(requests.catalogs).toEqual(['?generation=video'])
+  const simulator = runtime.services.modelSimulator
+  const before = simulator.operations.length
+  const captured: Record<string, unknown>[] = []
+  await interceptLostReceipt(page, captured)
+  await directVideoForm(page, 'seedance')
+  await captureIc008Screenshot(page, 'seedance-quote.png')
+  await confirmCost(page)
+  const task = page.getByTestId('video-task-item').first()
+  await expect(task).toHaveAttribute('data-status', 'recovering')
+  const key = await task.getAttribute('data-idempotency-key')
+  assert.ok(key)
+  expect(captured).toHaveLength(1)
+  await expectRecoveringAfterReload(page, key, simulator, before)
+  await task.getByTestId('video-task-recover').click()
+  await expect(task).toHaveAttribute('data-status', 'succeeded')
+  await expect(task.getByTestId('video-task-replayed')).toContainText('未重复扣费')
+  expect(requests.recovery).toEqual([{ operation: 'video.generate', idempotencyKey: key }])
+  expect(submitInvocationsOf(simulator, before)).toHaveLength(1)
+  requests.check('seedance')
+  await captureIc008Screenshot(page, 'seedance-recovered.png')
+})
+
+test('IC-008 已选 HappyWan 撤权后预检拒绝，无核价或投递', async ({ page }) => {
+  await checkVideoRevocation(page, runtime)
+})
+
+test('IC-008 画布按授权选择专用视频，确认后重开只查原单', async ({ page }) => {
+  await checkCanvasVideo(page, runtime)
+})
