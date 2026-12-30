@@ -131,6 +131,7 @@ function validTaskBodyBasics(record: Record<string, unknown>): boolean {
 }
 
 export type CreateTaskInput = {
+  idempotencyKey?: string
   name: string
   kind: JmPurpose
   script: string
@@ -183,6 +184,7 @@ function parseTaskTimingFields(record: Record<string, unknown>): JmParsed<TaskTi
 }
 
 const createTaskKeys = [
+  'idempotencyKey',
   'name',
   'kind',
   'script',
@@ -209,13 +211,28 @@ function tourSettingsField(record: Record<string, unknown>): { tourSettingsRaw?:
 function sceneOf(record: Record<string, unknown>) {
   return record.scene === undefined ? '' : (record.scene as string)
 }
-export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
+function parseCreationFields(
+  body: unknown,
+): JmParsed<{ record: Record<string, unknown>; key: Pick<CreateTaskInput, 'idempotencyKey'> }> {
   const raw = recordOf(body)
   if (!raw) return failure()
   const shape = checkAllowed(raw, createTaskKeys)
   if (!shape.ok) return failure(shape.tampered)
-  const record = budgetBody(creationDefaults(raw))
+  const { idempotencyKey, ...fields } = raw
+  if (
+    idempotencyKey !== undefined &&
+    (typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9_-]{16,96}$/u.test(idempotencyKey))
+  )
+    return failure()
+  const record = budgetBody(creationDefaults(fields))
   if (!record) return failure()
+  return { ok: true, value: { record, key: idempotencyKey === undefined ? {} : { idempotencyKey } } }
+}
+
+export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
+  const fields = parseCreationFields(body)
+  if (!fields.ok) return fields
+  const { record, key } = fields.value
   if (!validTaskBodyBasics(record)) return failure()
   const segments = parseSegments(record.segments)
   if (!segments.ok) return segments
@@ -228,6 +245,7 @@ export function parseCreateTaskBody(body: unknown): JmParsed<CreateTaskInput> {
   return {
     ok: true,
     value: {
+      ...key,
       name: (record.name as string).trim(),
       kind: record.kind as JmPurpose,
       script: record.script as string,

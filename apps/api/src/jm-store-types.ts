@@ -100,7 +100,10 @@ export type {
 } from './jm-store-library-input-types.js'
 
 type TaskBudgetFields = { feeCurrency?: 'CNY' | null; budget: number; creditBudget?: number }
+export type JmCreationProof = { createdByUserId: string; createRequestDigest: string }
+export type JmCreatedTask = JmTaskRecord & { replayed?: true }
 export type JmCreateTaskStoreInput = TaskBudgetFields & {
+  createRequestDigest?: string
   id: string
   scope: JmProjectScope
   name: string
@@ -288,8 +291,8 @@ export type JmStore = JmRecycleStore &
       },
     ): Promise<boolean>
     requeueOutbox(id: string, now?: Date): Promise<boolean>
-    createTask(input: JmCreateTaskStoreInput): Promise<JmTaskRecord>
-    taskById(taskId: string, scope: JmProjectScope): Promise<JmTaskRecord | null>
+    createTask(input: JmCreateTaskStoreInput): Promise<JmCreatedTask>
+    taskById(taskId: string, scope: JmProjectScope, proof?: JmCreationProof): Promise<JmTaskRecord | null>
     tasksFor(scope: JmProjectScope): Promise<JmTaskRecord[]>
     tasksWithGenerationState(): Promise<JmTaskRecord[]>
     taskMediaFor(taskId: string, scope: JmProjectScope): Promise<JmTaskMediaRecord[]>

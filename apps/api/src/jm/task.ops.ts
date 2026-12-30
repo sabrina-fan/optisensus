@@ -1,3 +1,4 @@
+import type { JmCreatedTask } from '../jm-store-types.js'
 import { withEditableReferences } from './reference-binding-helpers.js'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { JmError, JmStoreConflictError } from './errors.js'
@@ -168,12 +169,14 @@ export async function createTaskRecord(
   deps: JmOperationDeps,
   context: JmProjectContext,
   request: CreateTaskOpInput,
-): Promise<JmTaskRecord> {
-  const id = `jmt_${randomUUID()}`
+  intent?: { id: string; createRequestDigest: string },
+): Promise<JmCreatedTask> {
+  const id = intent?.id ?? `jmt_${randomUUID()}`
   const planned = prepareTourCreate({ ...request, taskId: id, roundKey: JM_INITIAL_ROUND_KEY })
   const input = { ...request, ...planned }
   const tourFields = tourCreateFields(input, id, context)
   return deps.store.createTask({
+    ...intent,
     id,
     scope: context.scope,
     name: input.name,

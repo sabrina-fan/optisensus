@@ -1,3 +1,4 @@
+import './jm-create-replay-http.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { startJmConcurrencyHarness } from './support/jm-write-concurrency-fixtures.mts'

@@ -1,16 +1,20 @@
 import { randomUUID } from 'node:crypto'
-import type { BusinessModels, ConnectedBusinessClient } from '@optisensus/database'
+import type { BusinessModels, BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { keepMediaLease, lateCompensationId, mediaLease, mediaLeaseExpiry } from './jm/task-media-lease.js'
 import { JmStoreConflictError } from './jm/errors.js'
 import { toJmPaceMeasurementRecord, toJmTaskMediaRecord, toJmTaskRecord } from './jm-store-records.js'
+import { lockRecycleTask } from './jm-store-recycle-shared.js'
+import { createTaskData, replayTask } from './jm-store-task-create.js'
 import { createTourInitialRows, createTourUpdateRows } from './jm-store-tour.js'
 import { insertReleaseOutbox, lockTaskMedia } from './jm-store-outbox.js'
-import { jsonOrNull, requiredRow, taskTimingData, taskUpdateData, type Row } from './jm-store-task-values.js'
+import { jsonOrNull, requiredRow, taskUpdateData, type Row } from './jm-store-task-values.js'
 import type {
   JmApplyLibraryMediaInput,
   JmApplyLibraryTaskInput,
   JmCreatePaceMeasurementStoreInput,
   JmCreateTaskStoreInput,
+  JmCreatedTask,
+  JmCreationProof,
   JmProjectScope,
   JmUpdateTaskStoreInput,
 } from './jm-store-types.js'
@@ -241,37 +245,32 @@ async function applyLibraryTransaction(
   }
 }
 
+// 与删除、恢复及永久清理共用事务锁。即使主行已清除，原意图也不能再次建单。
+async function readCreation(
+  tx: BusinessTransaction,
+  taskId: string,
+  scope: JmProjectScope,
+  proof: JmCreationProof,
+) {
+  await lockRecycleTask(tx, taskId)
+  const deletion = await tx.jmTaskDeletion.findFirst({ where: { taskId, ...scope }, select: { state: true } })
+  const task = await tx.jmTask.findFirst({ where: { id: taskId, ...scope } })
+  return replayTask(task, deletion, proof)
+}
+
 async function createTaskTransaction(
-  transaction: BusinessModels,
+  transaction: BusinessTransaction,
   input: JmCreateTaskStoreInput,
   dbNull: object,
-): Promise<JmTaskRecord> {
-  const created = await transaction.jmTask.create({
-    data: {
-      id: input.id,
-      ...input.scope,
-      name: input.name,
-      kind: input.kind,
-      script: input.script,
-      scene: input.scene,
-      speed: input.speed,
-      budget: input.budget,
-      ...(input.feeCurrency && { feeCurrency: input.feeCurrency }),
-      spent: input.spent,
-      segments: [...input.segments],
-      ...taskTimingData(input, dbNull),
-      libraryId: null,
-      libraryName: null,
-      materialRevision: null,
-      modelProfileKey: input.modelProfileKey,
-      modelConfigVersion: input.modelConfigVersion,
-      modelParameters: input.modelParameters,
+): Promise<JmCreatedTask> {
+  if (input.createRequestDigest !== undefined) {
+    const existing = await readCreation(transaction, input.id, input.scope, {
       createdByUserId: input.createdByUserId,
-      version: 1,
-      createdAt: input.now,
-      updatedAt: input.now,
-    },
-  })
+      createRequestDigest: input.createRequestDigest,
+    })
+    if (existing) return { ...existing, replayed: true }
+  }
+  const created = await transaction.jmTask.create({ data: createTaskData(input, dbNull) })
   if (input.tour) {
     await createTourInitialRows({
       transaction,
@@ -319,10 +318,15 @@ async function updateTaskTransaction(
 
 export function taskCreateOperations(client: ConnectedBusinessClient, dbNull: object) {
   return {
-    async createTask(input: JmCreateTaskStoreInput): Promise<JmTaskRecord> {
+    async createTask(input: JmCreateTaskStoreInput): Promise<JmCreatedTask> {
       return client.$transaction((transaction) => createTaskTransaction(transaction, input, dbNull))
     },
-    async taskById(taskId: string, scope: JmProjectScope): Promise<JmTaskRecord | null> {
+    async taskById(
+      taskId: string,
+      scope: JmProjectScope,
+      proof?: JmCreationProof,
+    ): Promise<JmTaskRecord | null> {
+      if (proof) return client.$transaction((tx) => readCreation(tx, taskId, scope, proof))
       const row = await client.jmTask.findFirst({
         where: { id: taskId, ...scope, deletedAt: null },
       })
