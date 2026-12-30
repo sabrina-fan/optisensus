@@ -28,6 +28,7 @@ export function useChoices(workspaceId: string, tool: ReturnType<typeof mediaToo
   const { voice, count } = args
   const purpose = tool?.purpose
   const kind = tool?.generation
+  const edit = tool?.name === 'edit_image'
   const [projects, setProjects] = useState<Choice[]>([])
   const [models, setModels] = useState<Choice[]>([])
   const [error, setError] = useState('')
@@ -38,7 +39,7 @@ export function useChoices(workspaceId: string, tool: ReturnType<typeof mediaToo
       if (!list.ok) throw Error()
       const choices =
         kind && purpose
-          ? await generationChoices(workspaceId, purpose, kind, { voice, count })
+          ? await generationChoices(workspaceId, purpose, kind, { voice, count, edit })
           : await standardChoices(workspaceId, purpose)
       if (!active) return
       const writable = list.value.projects.filter((p) => p.canWrite)
@@ -58,7 +59,7 @@ export function useChoices(workspaceId: string, tool: ReturnType<typeof mediaToo
     return () => {
       active = false
     }
-  }, [workspaceId, purpose, kind, voice, count])
+  }, [workspaceId, purpose, kind, voice, count, edit])
   if (kind === 'image' && typeof count === 'number' && count > IMAGE_CREATION_MAX_COUNT)
     return {
       projects,

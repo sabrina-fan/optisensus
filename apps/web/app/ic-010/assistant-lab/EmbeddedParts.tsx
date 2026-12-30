@@ -76,6 +76,11 @@ function ModelSelect(props: {
         disabled={props.running || props.capabilities.length === 0}
       >
         {props.capabilities.length === 0 ? <option value="">暂无模型</option> : null}
+        {!props.profileKey && props.capabilities.length > 0 ? (
+          <option value="" disabled>
+            请重新选择模型
+          </option>
+        ) : null}
         {props.capabilities.map((item) => (
           <option key={item.profileKey} value={item.profileKey}>
             {item.profileKey}
@@ -206,7 +211,9 @@ function ComposerMeta(props: {
         </p>
       ) : (
         <p className={styles.composerHint} data-testid="model-empty">
-          还没有可用的文本模型，请联系管理员在模型设置中发布。
+          {props.capabilities.length
+            ? '原模型不可用，请重新选择模型。'
+            : '还没有可用的文本模型，请联系管理员在模型设置中发布。'}
         </p>
       )}
     </>

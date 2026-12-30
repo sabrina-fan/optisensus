@@ -50,17 +50,28 @@ type SelectionSync = {
   setGrantSwitch: Dispatch<SetStateAction<number>>
 }
 
+function restoreProfile(
+  state: Pick<SelectionSync, 'storageKey' | 'capabilities' | 'selectCapabilityProfile'>,
+  id: string,
+) {
+  const model = sessionStorage.getItem(state.storageKey + ':' + id)
+  if (!model) return false
+  // 已保存的档案失效时要求重新选择，不把当前模型套到另一份授权上。
+  state.selectCapabilityProfile(state.capabilities.some((c) => c.profileKey === model) ? model : '')
+  return true
+}
+
 function restoreStoredSelection(state: SelectionSync) {
   if (state.loaded.current === state.storageKey) return
   const id = sessionStorage.getItem(state.storageKey) ?? ''
   if (id && !state.grants.some((g) => g.canvasId === state.canvasId)) return
   state.loaded.current = state.storageKey
-  const model = sessionStorage.getItem(state.storageKey + ':' + id)
-  if (model && state.capabilities.some((c) => c.profileKey === model)) state.selectCapabilityProfile(model)
-  const restored = activeGrantOf(state.grants, state.canvasId, id)?.id ?? ''
+  const grant = activeGrantOf(state.grants, state.canvasId, id)
+  const restored = grant?.id ?? ''
+  restoreProfile(state, restored)
   state.selectedGrantRef.current = restored
   state.selectGrant(restored)
-  state.grantIdentityRef.current = grantIdentity(activeGrantOf(state.grants, state.canvasId, restored))
+  state.grantIdentityRef.current = grantIdentity(grant)
 }
 
 function refreshActiveGrant(state: SelectionSync) {
@@ -93,15 +104,16 @@ export function useGrantSelection(props: GrantSelectionInput) {
   const loaded = useRef('')
 
   function setSelectedGrantId(id: string) {
-    const grant = props.grants.find((item) => item.id === id)
+    const grant = activeGrantOf(props.grants, props.canvasId, id)
+    if (id && !grant) return
     if (selectedGrantRef.current !== id) setGrantSwitch((value) => value + 1)
     selectedGrantRef.current = id
-    grantIdentityRef.current = grantIdentity(activeGrantOf(props.grants, props.canvasId, id))
+    grantIdentityRef.current = grantIdentity(grant)
     selectGrant(id)
-    if (grant && grant.status === 'active') {
-      sessionStorage.setItem(props.storageKey, id)
+    if (grant) sessionStorage.setItem(props.storageKey, id)
+    else sessionStorage.removeItem(props.storageKey)
+    if (!restoreProfile(props, id) && grant && props.profileKey)
       sessionStorage.setItem(props.storageKey + ':' + id, props.profileKey)
-    } else sessionStorage.removeItem(props.storageKey)
   }
 
   useEffect(() => {

@@ -17,7 +17,7 @@ export const mediaTools = [
     name: 'generate_video',
     label: '生成视频',
     effect: '整段提示词生成一份视频。',
-    purpose: 'media.generate',
+    purpose: 'video.generate',
     generation: 'video',
   },
   {
