@@ -1,7 +1,8 @@
 import { renderTilePage } from './hypit/assistant-tiles.js'
 import { VideoOrderApi } from './video-order-api.js'
 import { ModelGatewayService } from './model-gateway.service.js'
-import { selectedSkill } from './canvas-assistant/system-refs.js'
+import { PersonalAssetsDatabaseService } from './personal-assets-database.service.js'
+import { selectedSkills } from './canvas-assistant/system-refs.js'
 import { IdentityService } from './identity.service.js'
 import { checkVideoGrant } from './canvas-assistant/video-analysis-input.js'
 import { videoInspection } from './canvas-assistant/video-analysis.js'
@@ -62,6 +63,7 @@ export class CanvasAssistantService {
   @Inject(RemakeService) private readonly remake!: RemakeService
   @Inject(RemakePlanHttpService) private readonly plans!: RemakePlanHttpService
   @Inject(PopostHttpService) private readonly popost!: PopostHttpService
+  @Inject(PersonalAssetsDatabaseService) private readonly personal!: PersonalAssetsDatabaseService
   @Inject(AssetDatabaseService) private readonly assets!: AssetDatabaseService
   constructor(
     @Inject(WorkbenchAccessService) private readonly workbench: WorkbenchAccessService,
@@ -168,18 +170,18 @@ export class CanvasAssistantService {
     return this.withScope(route, 'assistant.run', true, async (scope) => {
       const input = this.parse(parseRunAssistantBody(body), scope, 'assistant.run')
       const settings = (await this.access.store()).icSystemPrompts
+      const entry = async (id: string) => (await this.personal.store()).entry(scope, id)
       const selection = input.systemSkill
       const config = selection ? await settings.configuration(scope) : undefined
-      const prompts = config?.prompts ?? (await settings.read(scope))
       const deps: AssistantRunDeps = {
         explicitNative: body instanceof Object && Reflect.get(body, 'toolMode') === 'native',
         queryAccess: { route, workbench: this.workbench, assets: this.assets },
-        instruction: prompts.text.trim(),
+        instruction: (config?.prompts ?? (await settings.read(scope))).text.trim(),
         ...(selection &&
           config && {
-            skill: selectedSkill(selection, config),
+            skill: await selectedSkills(selection, entry, config),
             checkSkill: async () => {
-              selectedSkill(selection, await settings.configuration(scope))
+              await selectedSkills(selection, entry, await settings.configuration(scope))
             },
           }),
         scope,

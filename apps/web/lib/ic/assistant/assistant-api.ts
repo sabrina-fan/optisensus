@@ -197,6 +197,7 @@ export function revokeGrant(
 
 export type ToolMode = 'native' | 'auto' | 'strict-json' | 'structured-json' | 'prompt-json'
 export type RunAssistantInput = {
+  systemSkill?: string | string[]
   toolMode?: ToolMode
   choiceAnswers?: number[]
   approveState?: string

@@ -8,7 +8,7 @@ import { ModelTechnicalDetails } from './ModelTechnicalDetails.tsx'
 import { ReferenceFields } from './ReferenceFields.tsx'
 import { RunResult } from './RunResult.tsx'
 import { ReasoningField } from './RunForm.tsx'
-import { SystemSkillField } from './SystemSkillField.tsx'
+import { SkillPicker } from './SkillPicker.tsx'
 import { ToolModeField } from './ToolModeField.tsx'
 import { TurnScopeFields } from './TurnScopeFields.tsx'
 import type { AssistantRunProps } from './run-panel-types.ts'
@@ -21,6 +21,7 @@ type Execution = ReturnType<typeof useRunExecution>
 
 function ChatOptions(props: {
   state: Execution
+  canWrite: boolean
   settings: Settings
   workspaceId: string
   canvas: CanvasProject | null
@@ -34,10 +35,10 @@ function ChatOptions(props: {
         <ReasoningField state={state} />
         {settings.grant ? <ToolModeField state={state} modes={settings.profile?.chatModes} /> : null}
         {state.canSelectSkill ? (
-          <SystemSkillField
+          <SkillPicker
             workspaceId={props.workspaceId}
-            value={state.systemSkill}
-            disabled={state.running}
+            value={state.selectedSkills}
+            disabled={state.running || !props.canWrite}
             onChange={state.setSkill}
           />
         ) : null}
@@ -102,6 +103,7 @@ export function EmbeddedConversation(props: AssistantRunProps & { settings: Sett
         options={
           <ChatOptions
             state={execution}
+            canWrite={props.canWrite}
             settings={settings}
             workspaceId={props.workspaceId}
             canvas={canvas}

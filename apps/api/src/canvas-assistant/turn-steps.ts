@@ -7,7 +7,7 @@ import {
   savedDialog,
   dialogTranscript,
 } from './dialog-interaction.js'
-import { planReferenceTurn } from './system-refs.js'
+import { planReferenceTurn, skillContext } from './system-refs.js'
 import { isGenerationQuery } from './generation-query-tools.js'
 import { queryResults } from './generation-queries.js'
 import { planTurn, turnGuidance } from './turn-scope.js'
@@ -83,9 +83,7 @@ function stepProtocol(
     {
       state: agentState,
       guidance: turnGuidance(turn.boundary.turnScope),
-      skill: deps.skill
-        ? JSON.stringify({ skillId: deps.skill.id, instruction: deps.skill.instruction })
-        : '',
+      skill: skillContext(deps.skill),
     },
   )
   const [base, message] = prompt.messages

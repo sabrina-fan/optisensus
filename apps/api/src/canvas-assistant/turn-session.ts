@@ -11,7 +11,7 @@ import type { RunAssistantPayload } from './run-input.js'
 
 export type AssistantRunDeps = QueryDependencies & {
   readonly explicitNative?: boolean
-  readonly skill?: SystemSkill
+  readonly skill?: SystemSkill[]
   readonly checkSkill?: () => Promise<void>
   readonly instruction: string
   readonly scope: AssistantHttpScope
