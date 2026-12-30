@@ -14,6 +14,7 @@ type Props = {
   projectId: string
   draft: string
   locked: boolean
+  disableSave?: boolean
   changeDraft: (text: string) => void
   saving: boolean
   setSaving: (saving: boolean) => void
@@ -39,7 +40,7 @@ function usePromptSave(props: Props) {
   }, [])
   const dirty = draft !== nodeDraft(node)
   async function save() {
-    if (locked || !dirty) return
+    if (locked || props.disableSave || !dirty) return
     setSaving(true)
     setFailure('')
     try {
@@ -85,12 +86,16 @@ export function NodePromptField(props: Props) {
         <button
           type="button"
           className={styles.button}
-          disabled={locked || !dirty}
+          disabled={locked || props.disableSave || !dirty}
           onClick={() => void save()}
         >
           {saving ? '保存中…' : '保存节点提示词'}
         </button>
-        <span className={styles.hint}>仅保存正文，不会生成。切换节点前请先保存。</span>
+        <span className={styles.hint}>
+          {props.disableSave
+            ? '使用“保存节点设置”一并保存正文。'
+            : '仅保存正文，不会生成。切换节点前请先保存。'}
+        </span>
       </div>
       {failure && <p role="alert">{failure}</p>}
     </>
