@@ -12,7 +12,12 @@ import {
   entitlementFor,
   entitlementsForWorkspace,
 } from './access-entitlement-store.js'
-import { projectOperations, type ProjectRouteScope, type ProjectSummary } from './access-project-store.js'
+import {
+  projectOperations,
+  type CreateProjectInput,
+  type ProjectRouteScope,
+  type ProjectSummary,
+} from './access-project-store.js'
 import type { Grants } from './access-records.js'
 import type { WorkbenchKind as PolicyWorkbenchKind } from './access-policy.js'
 import {
@@ -82,13 +87,7 @@ export type AccessStore = WorkspaceTransaction & {
     workbench: string,
     projectId: string,
   ): Promise<ProjectRouteScope | null>
-  createProject(input: {
-    id: string
-    workspaceId: string
-    workbench: string
-    ownerNamespace: string
-    name: string
-  }): Promise<ProjectSummary>
+  createProject(input: CreateProjectInput): Promise<ProjectSummary>
   updateProjectName(
     workspaceId: string,
     workbench: string,

@@ -6,6 +6,7 @@ import { provisionTestSpace, syntheticBatch, type RolePasswords, type TestSpace 
 import { startTestPostgres, type TestPostgres } from '../../../infrastructure/database/support/container.mts'
 import { createRolePasswords } from '../../../infrastructure/database/support/passwords.mts'
 import { startOnFreePort, type RunningProcess } from '../../../tools/dev/services-harness.mts'
+import { registerProjectIntentTests } from './support/project-intent-http.mts'
 import { createApiClient } from './support/identity-http-client.mts'
 import {
   adminToken,
@@ -62,6 +63,10 @@ before(async () => {
     passwords,
     batch: syntheticBatch('proj'),
   })
+  await startProjectApi()
+})
+
+async function startProjectApi() {
   const env = space.runtimeEnv
   const started = await startOnFreePort({
     args: [apiEntry],
@@ -97,7 +102,7 @@ before(async () => {
   })
   running = started.running
   base = `http://127.0.0.1:${started.port}`
-})
+}
 
 after(async () => {
   await running?.stop().catch(() => undefined)
@@ -377,3 +382,12 @@ async function expectCrossTypeDenied(
   assert.equal(update.text, missing.text)
   for (const text of input.forbiddenTexts) assert.ok(!update.text.includes(text))
 }
+
+registerProjectIntentTests(
+  projectContext,
+  async () => {
+    await running.stop()
+    await startProjectApi()
+  },
+  () => space.runtimeEnv.OPTISENSUS_PROJECT_DATABASE_URL!,
+)

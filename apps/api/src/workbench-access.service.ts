@@ -13,6 +13,7 @@ import {
   type WorkbenchKind,
   type WorkbenchRole,
 } from './access-policy.js'
+import { parseProjectCreation } from './project-create-intent.js'
 import { AccessGuard } from './access-guard.js'
 import type { AccessStore, EntitlementRecord, ProjectSummary, WorkspaceRecord } from './access-store.js'
 import { AccessDatabaseService } from './access-database.service.js'
@@ -241,13 +242,13 @@ export class WorkbenchAccessService {
   ): Promise<AccessResult> {
     const context = await this.requireScope(workspaceId, workbench, cookieHeader, 'create_project')
     if (!canWriteRole(context.membership.role)) this.denyRole(context, 'create_project')
-    const name = this.parseBody(parseProjectNameBody(body), context, 'create_project')
+    const creation = this.parseBody(parseProjectCreation(body, context), context, 'create_project')
     const project = await context.store.createProject({
       id: `prj_${randomUUID()}`,
       workspaceId: context.workspace.id,
       workbench: context.entitlement.workbench,
       ownerNamespace: context.entitlement.ownerNamespace,
-      name,
+      ...creation,
     })
     this.guard.log('access.audit', {
       outcome: 'ok',
