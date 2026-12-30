@@ -9,12 +9,15 @@ import { JM_SPEECH_PURPOSE, type JmJsonObject } from './types.ts'
 
 export type PendingStage = 'interrupted' | 'transcription' | 'analysis' | 'awaitingAnalysis'
 type ModelBinding = { profileKey: string; parameters: JmJsonObject; unavailable: JmError | null }
-export type ReviewModelPair = { transcription: ModelBinding; analysis: ModelBinding }
+// 数据库要求非空字符串。斜线不属于中台档案键字符集，避免与任何已发布档案碰撞。
+export const LOCAL_SILENCE = 'local/ffmpeg'
+export type ReviewModelPair = { transcription: ModelBinding; analysis: ModelBinding | null }
 
 async function resolveTranscriptionModel(
   deps: JmOperationDeps,
   context: JmProjectContext,
   input: ReviewInput,
+  fileProfile: string | undefined,
 ): Promise<ModelBinding> {
   const profiles = await deps.models.listCapabilities(
     callerOf(context),
@@ -22,7 +25,15 @@ async function resolveTranscriptionModel(
     deps.traceId,
   )
   const profile = profiles.find((entry) => entry.profileKey === input.modelProfileKey)
-  if (!profile) throw new JmError('JM_MODEL_NOT_FOUND', '所选语音模型不存在或尚未发布')
+  if (!profile || profile.purpose !== JM_SPEECH_PURPOSE)
+    throw new JmError('JM_MODEL_NOT_FOUND', '所选语音模型不存在或尚未发布')
+  if (
+    fileProfile !== undefined &&
+    (profile.profileKey !== fileProfile ||
+      profile.provider !== 'bailian' ||
+      !profile.capabilities.includes('audio.transcribe'))
+  )
+    throw new JmError('JM_MODEL_NOT_FOUND', '请选择已授权的百炼文件转写档案')
   const unavailable = modelAvailabilityError(profile)
   const normalized = normalizeModelParameters(profile.parameters, input.modelParameters)
   if (!normalized.ok) {
@@ -67,8 +78,9 @@ function previousAttempt(review?: JmSegmentReviewRecord): Recovery | null {
   const {
     pending_speech: resume,
     speech_review_id: transcription,
-    analysis_review_id: analysis,
+    analysis_review_id: previousAnalysis,
   } = review.check
+  const analysis = review.analysisProfileKey === LOCAL_SILENCE ? transcription : previousAnalysis
   if (typeof transcription !== 'string' || typeof analysis !== 'string') return null
   if (
     resume === 'transcription' ||
@@ -84,13 +96,17 @@ function unverifiedLegacy(row: JmSegmentReviewRecord) {
   return !row.id.startsWith('jmrv_v2_') && !row.check?.assessment_version
 }
 
+function requiresAnalysis(stage?: PendingStage) {
+  return stage === 'awaitingAnalysis' && process.env.OPTISENSUS_FILE_ASR_PROFILE === undefined
+}
+
 export function recoveryStatus(row: JmSegmentReviewRecord | undefined, userId: string) {
   if (!row || row.status === 'passed') return null
   const stage = previousAttempt(row)?.resume
   if (!stage && unverifiedLegacy(row)) return 'unverified'
   if (!stage && row.status === 'review') return null
   if (row.createdByUserId !== userId) return 'foreign'
-  if (stage === 'awaitingAnalysis') return 'analysisRequired'
+  if (requiresAnalysis(stage)) return 'analysisRequired'
   return 'pending'
 }
 
@@ -111,12 +127,19 @@ export function reviewOrders(
   return resume === 'awaitingAnalysis' ? { ...orders, analysis: reviewId } : orders
 }
 
+function sameOrderSelection(latest: JmSegmentReviewRecord, original: JmSegmentReviewRecord) {
+  // 旧转写找回后切到本地静音，进程若再次中断，仍沿用最初的转写键。
+  if (latest.analysisProfileKey === LOCAL_SILENCE)
+    return isDeepStrictEqual(selection(latest).transcription, selection(original).transcription)
+  return isDeepStrictEqual(selection(latest), selection(original))
+}
+
 function recoveryOf(history: JmSegmentReviewRecord[]) {
   const latest = history.at(-1)
   if (latest?.status !== 'reviewing') return previousAttempt(latest)
   // 原进程没能写回阶段。只按同一片段版本、用户和参数下的持久化复核号找回。
   const prior = previousAttempt(history.at(-2))
-  const matching = prior && isDeepStrictEqual(selection(latest), selection(prior.latest)) ? prior : null
+  const matching = prior && sameOrderSelection(latest, prior.latest) ? prior : null
   const orders = reviewOrders(latest.id, matching?.orders, matching?.resume ?? null)
   return { latest, orders, resume: 'interrupted' as const }
 }
@@ -129,9 +152,28 @@ function requestedRecovery(history: JmSegmentReviewRecord[], input: ReviewInput)
   const recovery = recoveryOf(history)
   if (input.resumeReviewId && recovery?.latest.id !== input.resumeReviewId)
     throw new JmError('JM_TASK_CONFLICT', '原复核单与当前片段不符，请刷新核对。')
-  if (input.resumeReviewId && Boolean(input.retryAnalysis) !== (recovery?.resume === 'awaitingAnalysis'))
+  if (input.resumeReviewId && Boolean(input.retryAnalysis) !== requiresAnalysis(recovery?.resume))
     throw new JmError('JM_TASK_CONFLICT', '分析状态已变化，请刷新核对后再确认提交。')
   return recovery
+}
+
+// 只查原单时使用签发时的档案与参数，避免新发布的默认值或撤权改变查单身份。
+function savedReviewModels(recovery: Recovery, input: ReviewInput) {
+  const { latest, resume } = recovery
+  if (
+    input.modelProfileKey !== latest.profileKey ||
+    (input.analysisProfileKey && input.analysisProfileKey !== latest.analysisProfileKey) ||
+    Object.entries(input.modelParameters).some(([k, v]) => !isDeepStrictEqual(v, latest.modelParameters[k]))
+  )
+    throw new JmError('JM_TASK_CONFLICT', '原模型参数已变化，请核对原单。')
+  const saved = selection(latest)
+  const lookupAnalysis =
+    latest.analysisProfileKey !== LOCAL_SILENCE && (resume === 'analysis' || resume === 'interrupted')
+  const models: ReviewModelPair = {
+    transcription: { ...saved.transcription, unavailable: null },
+    analysis: lookupAnalysis ? { ...saved.analysis, unavailable: null } : null,
+  }
+  return { models, ...recovery, lookupOnly: true }
 }
 
 export async function resolveReviewModels(
@@ -141,7 +183,30 @@ export async function resolveReviewModels(
   history: JmSegmentReviewRecord[],
 ) {
   const recovery = requestedRecovery(history, input)
-  const transcription = await resolveTranscriptionModel(deps, context, input)
+  const fileProfile = process.env.OPTISENSUS_FILE_ASR_PROFILE
+  if (recovery && (fileProfile !== undefined || recovery.latest.analysisProfileKey === LOCAL_SILENCE))
+    return savedReviewModels(recovery, input)
+  const transcription = await resolveTranscriptionModel(deps, context, input, fileProfile)
+  if (fileProfile !== undefined) {
+    if (transcription.unavailable) throw transcription.unavailable
+    return {
+      models: { transcription, analysis: null },
+      latest: undefined,
+      orders: undefined,
+      resume: null,
+      lookupOnly: false,
+    }
+  }
+  return legacyReviewModels(deps, context, input, transcription, recovery)
+}
+
+async function legacyReviewModels(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  input: ReviewInput,
+  transcription: ModelBinding,
+  recovery: Recovery | null,
+) {
   const analysis = await resolveAnalysisModel(
     deps,
     context,
@@ -149,10 +214,14 @@ export async function resolveReviewModels(
   )
   const models = { transcription, analysis }
   const request = { transcription: modelRequest(transcription), analysis: modelRequest(analysis) }
-  if (recovery && isDeepStrictEqual(selection(recovery.latest), request)) return { models, ...recovery }
-  if (input.resumeReviewId)
-    throw new JmError('JM_TASK_CONFLICT', '原模型参数已变化，未重新提交，请核对原单。')
+  if (recovery && isDeepStrictEqual(selection(recovery.latest), request))
+    return {
+      models,
+      ...recovery,
+      lookupOnly: Boolean(input.resumeReviewId) && recovery.resume !== 'awaitingAnalysis',
+    }
+  if (recovery) throw new JmError('JM_TASK_CONFLICT', '原模型参数已变化，未重新提交，请核对原单。')
   if (transcription.unavailable) throw transcription.unavailable
   if (analysis.unavailable) throw analysis.unavailable
-  return { models, latest: undefined, orders: undefined, resume: null }
+  return { models, latest: undefined, orders: undefined, resume: null, lookupOnly: false }
 }

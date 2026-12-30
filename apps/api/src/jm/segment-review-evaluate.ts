@@ -1,3 +1,4 @@
+import { detectSilence } from '../render/detect-silence.ts'
 import type { ReviewModelPair, PendingStage, ReviewOrders } from './segment-review-models.ts'
 import { AccessError, accessFail } from '../access-policy.ts'
 import type { SpeechAnalysisView } from '../mp-006-analysis-views.ts'
@@ -152,14 +153,18 @@ async function runTranscription(input: ReviewExecution) {
   return waitTranscription(input, submitted)
 }
 
-function missingInterruptedAnalysis(resume: PendingStage | null, error: unknown) {
+function missingInterruptedAnalysis({ resume, lookupOnly }: ReviewExecution, error: unknown) {
   return (
-    resume === 'interrupted' && error instanceof AccessError && error.code === 'SPEECH_ANALYSIS_NOT_FOUND'
+    !lookupOnly &&
+    resume === 'interrupted' &&
+    error instanceof AccessError &&
+    error.code === 'SPEECH_ANALYSIS_NOT_FOUND'
   )
 }
 
 async function runAnalysis(input: ReviewExecution) {
   const { deps, context, models, progress, orders, resume } = input
+  if (!models.analysis) return null
   const request = {
     idempotencyKey: `jm-review-an-${orders.analysis}`,
     source: sourceOf(input),
@@ -182,7 +187,7 @@ async function runAnalysis(input: ReviewExecution) {
       submitted = await deps.speech.lookupAnalysis(caller, request, deps.traceId)
     } catch (error) {
       // 只有中断时无法确定第二步是否已经签发，明确查无分析单才继续原流程。
-      if (!missingInterruptedAnalysis(resume, error)) throw error
+      if (!missingInterruptedAnalysis(input, error)) throw error
       if (await reservedAnalysis(deps, context, request.idempotencyKey)) throw error
     }
   }
@@ -305,13 +310,13 @@ function baseCheckOf(assessment: SpeechAssessment, median: number | null): JmJso
 
 type ClipEvaluation = ReviewExecution & {
   transcription: Awaited<ReturnType<typeof waitTranscription>>
-  analysis: SpeechAnalysisView
+  analysis: SpeechAnalysisView | null
 }
 
 async function evaluateClip(input: ClipEvaluation): Promise<ReviewOutcome> {
-  const silence = validatedSilence(input.analysis)
-  // 两份回执均有效。之后的下载、解码故障只需重跑本地检查。
-  input.progress.pending = 'analysis'
+  const remote = input.analysis && validatedSilence(input.analysis)
+  // 回执验证通过后，下载或解码失败只需查已有的远端回执。
+  input.progress.pending = input.analysis ? 'analysis' : 'transcription'
   const clipBytes = await downloadVersionBytes(
     input.deps.platform,
     callerOf(input.context),
@@ -321,6 +326,7 @@ async function evaluateClip(input: ClipEvaluation): Promise<ReviewOutcome> {
       byteSize: input.activeVersion.byteSize,
     },
   )
+  const silence = remote ?? (await detectSilence(clipBytes, JM_REVIEW_POLICY.silence))
   const pcm = await decodePcm(clipBytes, { kind: 'clip' })
   const duration = pcm.length / 16000
   const median = voicedPitch(pcm, 16000)
@@ -363,8 +369,11 @@ function failureMessageOf(error: unknown): string {
   return '未知错误'
 }
 
-export function failureOutcome(error: unknown, { progress, orders }: ReviewExecution): ReviewOutcome {
-  if (reservationDenied(error)) {
+export function failureOutcome(
+  error: unknown,
+  { progress, orders, models, lookupOnly }: ReviewExecution,
+): ReviewOutcome {
+  if (!lookupOnly && reservationDenied(error)) {
     progress.pending = progress.transcriptionId ? 'awaitingAnalysis' : null
   }
   return {
@@ -374,7 +383,7 @@ export function failureOutcome(error: unknown, { progress, orders }: ReviewExecu
       ...(progress.pending && {
         pending_speech: progress.pending,
         speech_review_id: orders.transcription,
-        analysis_review_id: orders.analysis,
+        ...(models.analysis && { analysis_review_id: orders.analysis }),
       }),
       reasons: [`本地口播检查未完成，请试听确认：${failureMessageOf(error)}`],
     },

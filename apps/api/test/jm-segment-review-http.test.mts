@@ -20,11 +20,15 @@ import {
 import { runAccessScenario, runUploadAndOptionBoundaries } from './support/jm-013-segment-review-boundary.mts'
 import { runLockedAndGenerateGateScenario } from './support/jm-013-segment-review-gate.mts'
 
+import { reviewWithFileAsr } from './support/jm-013-asr-review.mts'
+
+const extraEnv: Record<string, string> = {}
 let env: ApiHttpTestEnvironment
 
 before(async () => {
   env = await startApiHttpTestEnvironment({
     batch: 'jm',
+    extraEnv,
     label: '即梦语音与片段复核 API',
     models: true,
   })
@@ -89,4 +93,8 @@ test('上传参数、模型权限、跨项目跨工作台、只读成员与生�
 test('JM-013 换片复核后拒绝缺版本和旧试听版本，只有新版本可写确认', async () => {
   assert.ok(env.modelsSimulator)
   await runStaleConfirmationScenario(jmContext(), env.platform, env.modelsSimulator)
+})
+
+test('JM-013 百炼文件转写与本地复核', async (t) => {
+  await reviewWithFileAsr(t, env, extraEnv)
 })
