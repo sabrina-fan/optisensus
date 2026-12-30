@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+import { issueVoicePreview, type PreviewReader } from './voice-clone-preview.js'
 import { accessFail, type AccessResult } from './access-policy.js'
 import type { AssetStore } from './asset-store.js'
 import { normalizedContentType } from './asset-views.js'
@@ -21,6 +23,8 @@ type Project = {
   client: ModelGatewayClient
   identity: IdentityService
   speech: SpeechGatewayApi
+  previewReader: () => PreviewReader
+  authorize: () => Promise<AuthorizedModelCall>
   budgeted: BudgetedCallService
 }
 function forbidden(): never {
@@ -35,7 +39,10 @@ function verifyOriginal(version: import('./platform-assets.client.js').PlatformV
   )
     forbidden()
 }
-async function audioSource({ assets, call, identity }: Project, { assetId, versionId }: VoiceCommand) {
+async function audioSource(
+  { assets, call, identity }: Project,
+  { assetId, versionId, action }: VoiceCommand,
+) {
   const { scope, caller, userId } = call
   const { workspaceId, ownerNamespace, projectId } = scope
   const sample = await resolveAuthorizedSample(assets, scope, assetId, versionId)
@@ -44,6 +51,7 @@ async function audioSource({ assets, call, identity }: Project, { assetId, versi
   const link = links.find((row) => row.platformVersionId === versionId)
   const version = await createPlatformAssets(identity).getVersion(caller, versionId)
   verifyOriginal(version, versionId)
+  if (action === 'preview' && !(Date.parse(version.retentionUntil) > Date.now())) forbidden()
   const { sha256, byteSize } = version
   if (
     sha256 !== sample.digest ||
@@ -74,19 +82,26 @@ async function synthesisOrder(
   const suffix = /^[0-9a-f]{32}$/u.test(key) ? key : sha256Hex(key).slice(0, 32)
   const input = voiceSynthesis(command, model, 'vcs-' + digest + '-' + suffix, invocationId)
   authorizedVoiceInput(input.synthesis)
-  const { rows } = await budgeted.speechReplay({
-    kind: 'speech_synthesis',
-    input,
-    scope,
-    userId,
-    operation: 'lookup',
-  })
-  if (rows.length) return speech.lookupSynthesis(caller, input, modelTrace())
-  if (command.action === 'recover')
+  const binding = () =>
+    budgeted.speechReplay({
+      kind: 'speech_synthesis',
+      input,
+      scope,
+      userId,
+      operation: 'lookup',
+    })
+  const { rows } = await binding()
+  if (rows.length) {
+    const synthesis = await speech.lookupSynthesis(caller, input, modelTrace())
+    // 丢回执后的首次查回可能刚补齐任务号和用量号，按查回后的绑定核验。
+    const current = command.action === 'preview' ? (await binding()).rows : rows
+    return { synthesis, input, rows: current }
+  }
+  if (command.action !== 'synthesize')
     accessFail('SPEECH_NOT_FOUND', '未找到合成原单', 404, 'voice_order_missing')
   if (!modelMeterOnly(scope.workbench) && (await store.quoteBudgetMode(scope, userId, null)) !== 'required')
     accessFail('BUDGET_ACCOUNT_MISSING', '声音复刻需要持久化计量记录', 409, 'voice_meter_required')
-  return speech.submitSynthesis(caller, input, modelTrace())
+  return { synthesis: await speech.submitSynthesis(caller, input, modelTrace()), input, rows }
 }
 export async function executeVoiceClone(project: Project, command: VoiceCommand): Promise<AccessResult> {
   const { call, client } = project
@@ -99,7 +114,25 @@ export async function executeVoiceClone(project: Project, command: VoiceCommand)
   if ('synthesisProfileKey' in command) {
     if (voice.state !== 'ready') accessFail('VOICE_NOT_READY', '声音尚不可用', 409, 'voice_not_ready')
     const profile = await selected('speech.synthesize', command.synthesisProfileKey)
-    const synthesis = await synthesisOrder(project, command, source.scopeDigest, voice.invocationId, profile)
+    const order = await synthesisOrder(project, command, source.scopeDigest, voice.invocationId, profile)
+    const { synthesis } = order
+    if (command.action === 'preview') {
+      const grant = await issueVoicePreview({
+        ...order,
+        reader: project.previewReader(),
+        caller: call.caller,
+        platform: createPlatformAssets(project.identity),
+        recheck: async () => {
+          if (!isDeepStrictEqual(call, await project.authorize())) forbidden()
+          if (!isDeepStrictEqual(source, await audioSource(project, command))) forbidden()
+          const enrollment = await selected('speech.enroll', command.enrollmentProfileKey)
+          const current = await selected('speech.synthesize', command.synthesisProfileKey)
+          if (!isDeepStrictEqual(enrollment, model) || !isDeepStrictEqual(current, profile))
+            accessFail('MODEL_CONFIG_CHANGED', '模型配置已更新', 409, 'model_config_changed')
+        },
+      })
+      return { status: 200, body: { status: 'ok', synthesis, grant } }
+    }
     return { status: command.action === 'recover' ? 200 : 202, body: { status: 'ok', synthesis } }
   }
   const { state, revision } = voice

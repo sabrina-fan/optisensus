@@ -31,6 +31,7 @@ export class SpeechGatewayController {
         },
         routeParam(request, 'action'),
         request.body,
+        request.query,
       ),
     )
   }

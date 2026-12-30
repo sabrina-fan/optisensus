@@ -34,6 +34,9 @@ function revisionOf(body: Record<string, unknown>) {
     invalid()
   return n
 }
+function requireConsent(body: Record<string, unknown>) {
+  if (!hasExactKeys(body, [...base, 'consent']) || body.consent !== true) invalid()
+}
 export function parseVoiceClone(action: string, body: unknown) {
   if (!isRecord(body)) invalid()
   const source = {
@@ -43,7 +46,7 @@ export function parseVoiceClone(action: string, body: unknown) {
   }
   switch (action) {
     case 'create':
-      if (!hasExactKeys(body, [...base, 'consent']) || body.consent !== true) invalid()
+      requireConsent(body)
       return { ...source, action } as const
     case 'lookup':
       if (!hasExactKeys(body, base)) invalid()
@@ -53,6 +56,7 @@ export function parseVoiceClone(action: string, body: unknown) {
       return { ...source, action, expectedRevision: n } as const
     }
     case 'synthesize':
+    case 'preview':
     case 'recover':
       return { ...source, action, ...synthesisFields(body) } as const
     default:
