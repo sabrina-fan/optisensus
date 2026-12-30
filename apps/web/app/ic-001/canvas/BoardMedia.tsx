@@ -7,6 +7,8 @@ import styles from './Board.module.css'
 import studio from './CanvasStudio.module.css'
 
 export function mediaSource(node: CanvasNode) {
+  // A stored image must be previewed under the current canvas grant, even in older drafts with stale inline pixels.
+  if ((node.type === 'image' || node.type === 'panorama') && node.metadata.storageKey) return
   const src = node.metadata.dataUrl
   if (
     typeof src !== 'string' ||

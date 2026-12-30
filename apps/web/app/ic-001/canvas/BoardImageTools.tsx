@@ -1,6 +1,8 @@
+import { PngDialog, type Intent } from './BoardPng.tsx'
+import { asset } from './board-png.ts'
 import { useEffect, useRef, useState } from 'react'
 import { checkWriter, directorUser } from '../../ic-005/director-lab/director-access.ts'
-import { useArchiveSource } from './BoardArchiveMedia.tsx'
+import { useArchiveSource, useArchiveSources } from './BoardArchiveMedia.tsx'
 import { mediaSource } from './BoardMedia.tsx'
 import { frame } from './board-model.ts'
 import type { Board } from './use-board.ts'
@@ -8,14 +10,25 @@ import { imageLabels, processImage, reversePrompt, type Process, type ImageTool 
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import { ImageDialog } from './BoardImageDialog.tsx'
 import { downloadGroup } from './board-download.ts'
-import { useArchiveSources } from './BoardArchiveMedia.tsx'
 
 type Selection = { node: CanvasNode; tool: ImageTool; src: string }
 export type Choose = (selection: Selection) => void
 
-export function ImageCommands({ b, node, choose }: { b: Board; node: CanvasNode; choose: Choose }) {
+export function ImageCommands({
+  b,
+  node,
+  choose,
+  store,
+}: {
+  store: (i: Intent) => void
+  b: Board
+  node: CanvasNode
+  choose: Choose
+}) {
   const archive = useArchiveSource(node)
   const src = mediaSource(node) ?? archive
+  const project = !!asset(node)
+  const label = project ? '授权给项目' : '新建授权副本'
   if (!['image', 'panorama'].includes(node.type) || !src) return null
   return (
     <>
@@ -24,6 +37,11 @@ export function ImageCommands({ b, node, choose }: { b: Board; node: CanvasNode;
           {tool}
         </button>
       ))}
+      {node.type === 'image' && (
+        <button aria-label={label} disabled={b.locked} onClick={() => store({ node, src, project })}>
+          {label}
+        </button>
+      )}
     </>
   )
 }
@@ -52,10 +70,13 @@ function useOperation(b: Board, workspace: string) {
     warn('')
     b.surface.current?.focus({ preventScroll: true })
   }
-  async function verify(node: CanvasNode, signal: AbortSignal) {
+  async function authorize() {
     const actor = await owner.current
     if (!actor || actor !== (await checkWriter(workspace)))
       throw Error('账号或写入权限已变化，请重新打开画布')
+  }
+  async function verify(node: CanvasNode, signal: AbortSignal) {
+    await authorize()
     signal.throwIfAborted()
     const latest = current.current
     if (
@@ -63,17 +84,16 @@ function useOperation(b: Board, workspace: string) {
       !latest.surface.current ||
       !b.current.nodes.includes(node) ||
       latest.current.nodes !== b.current.nodes ||
-      latest.current.edges !== b.current.edges
+      latest.current.edges !== b.current.edges ||
+      latest.view !== b.view ||
+      latest.background !== b.background
     )
       throw Error('画布已变化，请重新选择原图')
   }
-  return { job, working, warn, close, verify, busy, error, active, set }
+  return { authorize, job, working, warn, close, verify, busy, error, active, set }
 }
-export function useImageTools(b: Board, workspace: string) {
-  const state = useOperation(b, workspace)
-  const sources = useArchiveSources()
-  const { active, busy, error } = state
-  async function run(selection: Selection, edit?: { img: HTMLImageElement; op: Process }) {
+function runner(b: Board, state: ReturnType<typeof useOperation>, store: (i: Intent) => void) {
+  return async function run(selection: Selection, edit?: { img: HTMLImageElement; op: Process }) {
     if (state.job.current || b.locked) return
     const { node } = selection
     const controller = new AbortController()
@@ -86,8 +106,12 @@ export function useImageTools(b: Board, workspace: string) {
       const graph = edit
         ? await processImage(b, node, edit.img, edit.op, controller.signal)
         : reversePrompt(b, node)
-      if (edit) await verify()
+      await verify()
       state.close()
+      if (Array.isArray(graph)) {
+        store({ node, src: selection.src, tool: selection.tool, pieces: graph })
+        return
+      }
       b.commit(graph)
       b.setView(frame(graph.nodes, b.size()))
       b.report(outcome(node, edit ? graph.selection.length : 0))
@@ -103,6 +127,13 @@ export function useImageTools(b: Board, workspace: string) {
       }
     }
   }
+}
+export function useImageTools(b: Board, workspace: string) {
+  const state = useOperation(b, workspace)
+  const [intent, store] = useState<Intent>()
+  const sources = useArchiveSources()
+  const { active, busy, error } = state
+  const run = runner(b, state, store)
   function choose(selection: Selection) {
     if (state.job.current || b.locked) return
     if (selection.tool === '反推提示词') void run(selection)
@@ -110,20 +141,34 @@ export function useImageTools(b: Board, workspace: string) {
   }
   return {
     choose,
+    store,
     download: (node: CanvasNode) => {
       const controller = new AbortController()
       void downloadGroup(b, node, sources, () => state.verify(node, controller.signal)).catch((e: unknown) =>
         b.report(errorOf(e)),
       )
     },
-    dialog: active && (
-      <ImageDialog
-        selection={active}
-        busy={busy || b.locked}
-        error={error}
-        close={state.close}
-        apply={(img, op) => void run(active, { img, op })}
+    dialog: intent ? (
+      <PngDialog
+        b={b}
+        intent={intent}
+        authorize={state.authorize}
+        verify={state.verify}
+        close={() => {
+          store(undefined)
+          state.close()
+        }}
       />
+    ) : (
+      active && (
+        <ImageDialog
+          selection={active}
+          busy={busy || b.locked}
+          error={error}
+          close={state.close}
+          apply={(img, op) => void run(active, { img, op })}
+        />
+      )
     ),
   }
 }
@@ -131,7 +176,7 @@ function outcome(node: CanvasNode, count: number) {
   if (count) return '已生成 ' + count + ' 张图片，原图已保留'
   return (
     '已建立反推配置。保存后在节点工具中使用已授权的看图档案。' +
-    (node.metadata.assetReference ? '' : '原图缺少授权素材版本，暂不能提交。')
+    (node.metadata.assetReference ? '' : '本地图请先右键新建授权副本，授权给项目后从副本反推。')
   )
 }
 function errorOf(reason: unknown) {

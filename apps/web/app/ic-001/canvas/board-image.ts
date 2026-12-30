@@ -12,9 +12,10 @@ export const imageLabels: ImageTool[] = ['反推提示词', '裁剪', '切图', 
 
 // 为完整画布的 JSON 请求留出版本、摘要和回读空间。
 const maxDocument = 4 * 1024 * 1024 - 32 * 1024
+class TooLarge extends Error {}
 function ensureSize(bytes: number) {
   if (bytes > maxDocument)
-    throw Error('超出画布无损保存上限（约 4 MiB）。原图已保留，请缩小选区或降低目标尺寸。')
+    throw new TooLarge('超出画布无损保存上限（约 4 MiB）。原图已保留，请缩小选区或降低目标尺寸。')
 }
 function attachGraph(
   board: Board,
@@ -132,11 +133,12 @@ function cut(image: HTMLImageElement, { x, y, width, height }: Rect) {
   ctx.drawImage(image, x, y, width, height, 0, 0, width, height)
   return ctx.canvas
 }
-async function encode(canvas: HTMLCanvasElement) {
-  const png = await new Promise<Blob>((resolve, reject) =>
+function encode(canvas: HTMLCanvasElement) {
+  return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error('无法导出 PNG'))), 'image/png'),
   )
-  ensureSize(4 * Math.ceil(png.size / 3))
+}
+function inline(png: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () =>
@@ -146,6 +148,17 @@ async function encode(canvas: HTMLCanvasElement) {
   })
 }
 
+export type Piece = { node: CanvasNode; png: Blob }
+export async function copyImage(board: Board, source: CanvasNode, src: string) {
+  const img = new Image()
+  img.src = src
+  await img.decode()
+  const width = img.naturalWidth,
+    height = img.naturalHeight
+  if (width * height > 4096 ** 2) throw Error('图片超过 4096² 像素，请先裁剪')
+  const node = createNode('image', beside(board, source, 240, 160))
+  return [{ node, png: await encode(cut(img, { x: 0, y: 0, width, height })) }]
+}
 export async function processImage(
   board: Board,
   source: CanvasNode,
@@ -161,15 +174,15 @@ export async function processImage(
   const width = Math.max(168, Math.min(320, source.width / columns))
   const height = Math.max(138, Math.min(320, source.height / rows))
   const start = beside(board, source, (width + 16) * columns, (height + 16) * rows)
-  const nodes: CanvasNode[] = []
+  const pieces: Piece[] = []
   let bytes = 0
   for (const [i, rect] of rects.entries()) {
     signal.throwIfAborted()
     const canvas = op.kind === '本地放大' ? enlarge(img, op) : cut(img, rect!)
     if (!(canvas instanceof HTMLCanvasElement)) throw Error('放大失败')
-    const dataUrl = await encode(canvas)
-    bytes += dataUrl.length
-    ensureSize(bytes)
+    const png = await encode(canvas)
+    bytes += png.size
+    if (bytes > 64 * 1024 * 1024) throw Error('超过 64 MiB 无损保存上限，原图已保留')
     const row = Math.floor(i / columns),
       column = i % columns
     const node = createNode('image', { x: start.x + column * (width + 16), y: start.y + row * (height + 16) })
@@ -178,7 +191,6 @@ export async function processImage(
     node.title =
       source.title.slice(0, 1950) + ' · ' + (op.kind === '切图' ? row + 1 + '-' + (column + 1) : op.kind)
     node.metadata = {
-      dataUrl,
       naturalWidth: canvas.width,
       naturalHeight: canvas.height,
       mimeType: 'image/png',
@@ -186,11 +198,40 @@ export async function processImage(
       sourceNodeId: source.id,
     }
     if (typeof source.metadata.prompt === 'string') node.metadata.prompt = source.metadata.prompt
-    nodes.push(node)
+    pieces.push({ node, png })
   }
-  return attachGraph(
-    board,
-    nodes,
-    nodes.map((n) => [source, n]),
-  )
+  const result = await localGraph(board, source, pieces, bytes)
+  return placeStored(board, source, result, columns, rows)
+}
+
+function placeStored(
+  board: Board,
+  source: CanvasNode,
+  result: Snapshot | Piece[],
+  columns: number,
+  rows: number,
+) {
+  // The PNG endpoint creates 240 × 160 nodes regardless of the local thumbnail dimensions.
+  if (Array.isArray(result)) {
+    const origin = beside(board, source, 256 * columns, 176 * rows)
+    for (const [i, piece] of result.entries())
+      piece.node.position = { x: origin.x + (i % columns) * 256, y: origin.y + Math.floor(i / columns) * 176 }
+  }
+  return result
+}
+
+async function localGraph(board: Board, source: CanvasNode, pieces: Piece[], bytes: number) {
+  if (4 * Math.ceil(bytes / 3) > maxDocument) return pieces
+  const nodes = pieces.map((p) => p.node)
+  for (const { node, png } of pieces) node.metadata.dataUrl = await inline(png)
+  try {
+    return attachGraph(
+      board,
+      nodes,
+      nodes.map((n) => [source, n]),
+    )
+  } catch (e) {
+    if (!(e instanceof TooLarge)) throw e
+    return pieces
+  }
 }

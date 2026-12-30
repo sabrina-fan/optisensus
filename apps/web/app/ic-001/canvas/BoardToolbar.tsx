@@ -187,6 +187,10 @@ function NodeActions({ images, b, node, edit, close }: NodeActionsProps) {
         节点属性
       </button>
       <ImageCommands
+        store={(intent) => {
+          close()
+          images.store(intent)
+        }}
         b={b}
         node={node}
         choose={(selection) => {

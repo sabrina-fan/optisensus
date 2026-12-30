@@ -11,7 +11,19 @@ function checksum(bytes: Uint8Array) {
   return (crc ^ 0xffffffff) >>> 0
 }
 
-// Store only. Names are generated below, never taken from the original archive.
+// Group titles can supply a single safe basename, never a directory.
+export function safeTitle(title: string) {
+  const name = title.normalize('NFC').trim()
+  if (
+    !/^[\p{L}\p{N}_() -][\p{L}\p{N}\p{M}_() .-]{0,69}$/u.test(name) ||
+    name.includes('..') ||
+    name.endsWith('.') ||
+    /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(name)
+  )
+    return ''
+  return name
+}
+
 export function archive(entries: Map<string, Uint8Array<ArrayBuffer>>) {
   if (entries.size > 65535) throw Error('归档文件数量超限')
   const records: BlobPart[] = []
@@ -19,11 +31,16 @@ export function archive(entries: Map<string, Uint8Array<ArrayBuffer>>) {
   let offset = 0
   let size = 0
   for (const [name, data] of entries) {
-    if (!/^(files\/)?[a-z0-9_-]+\.[a-z0-9]+$/iu.test(name)) throw Error('归档路径无效')
+    if (
+      !/^(files\/)?[a-z0-9_-]+\.[a-z0-9]+$/iu.test(name) &&
+      (!safeTitle(name.slice(0, name.lastIndexOf('.'))) || !/\.[a-z0-9]+$/iu.test(name))
+    )
+      throw Error('归档路径无效')
     const label = encoder.encode(name)
     const local = new DataView(new ArrayBuffer(30))
     local.setUint32(0, 0x04034b50, true)
     local.setUint16(4, 20, true)
+    local.setUint16(6, 0x800, true)
     local.setUint16(12, 33, true)
     local.setUint32(14, checksum(data), true)
     local.setUint32(18, data.length, true)

@@ -1,5 +1,6 @@
 'use client'
 import { useMemo, useEffect, useRef, useState } from 'react'
+import { ImageScope } from './BoardPng.tsx'
 import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
 import { LayerBrowser, ShowLayers } from './CanvasStudio.tsx'
 import { useBoardClipboard } from './board-clipboard.ts'
@@ -235,6 +236,14 @@ function boardStatus(canWrite: boolean, dirty: boolean) {
   return dirty ? '有未保存的修改' : '已保存'
 }
 
+function boardShortcut(state: CanvasWorkspaceController, b: Board, enabled: boolean) {
+  return function shortcut(e: React.KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault()
+      if (enabled && !b.locked) void state.editor.saveBoard(b.snapshot, b.pendingImports)
+    }
+  }
+}
 export function CanvasBoard({
   canvas,
   state,
@@ -247,20 +256,15 @@ export function CanvasBoard({
   const [id, edit] = useState('')
   const node = b.current.nodes.find((n) => n.id === id)
   const [draftChanged, markDraft] = useState(false)
+  const imageScope = useMemo(() => ({ canvas, state, editing: !!node }), [canvas, state, node])
   const dirty = state.canWrite && (b.dirty || draftChanged)
   useUnsavedChanges(dirty, changed)
-  function shortcut(e: React.KeyboardEvent) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-      e.preventDefault()
-      if (dirty && !b.locked && !node) void state.editor.saveBoard(b.snapshot, b.pendingImports)
-    }
-  }
   const status = state.collection.actionState
   return (
     <section
       ref={board}
       className={styles.board}
-      onKeyDown={shortcut}
+      onKeyDown={boardShortcut(state, b, dirty && !node)}
       onChangeCapture={node ? () => markDraft(true) : undefined}
     >
       <LayerBrowser board={b} slot={layers} />
@@ -285,7 +289,9 @@ export function CanvasBoard({
           },
         })}
       >
-        <Surface b={b} edit={edit} workspace={state.activeWorkspace} />
+        <ImageScope.Provider value={imageScope}>
+          <Surface b={b} edit={edit} workspace={state.activeWorkspace} />
+        </ImageScope.Provider>
         {b.pending && !b.locked && <ConnectionMenu b={b} anchor={b.pending.anchor} />}
       </WorkspaceLayout>
       <footer role="status" data-testid="board-status">
