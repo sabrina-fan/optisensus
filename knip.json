@@ -42,6 +42,7 @@
     "apps/web": {
       "entry": [
         "lib/business-api/{ic,cy,jm,shared}.ts",
+        "lib/business-api/example.html",
         "test/support/qa-frame-remote-41.mts",
         "test/support/qa-frame-remote-business-cancel.mts",
         "test/support/qa-frame-remote-joint.mts"

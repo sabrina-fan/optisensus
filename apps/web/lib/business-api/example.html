@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>项目概览 · Optisensus</title>
+    <style>
+      body {
+        margin: 0;
+        background: #f6f7fa;
+        color: #202633;
+        font:
+          16px/1.65 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 34rem;
+        margin: 12vh auto;
+        padding: 1.5rem;
+      }
+      header {
+        font-weight: 650;
+        color: #4652ba;
+      }
+      h1 {
+        font-size: 1.6rem;
+      }
+      output {
+        display: block;
+        background: white;
+        border: 1px solid #dee2eb;
+        border-radius: 12px;
+        padding: 1.5rem;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>Optisensus · 工作台</header>
+      <h1>项目概览</h1>
+      <output>请从已登录的工作台打开此页。</output>
+    </main>
+    <!-- 同源服务端以正式项目页已核验的 { actor, detail, projectId } 替换 null。
+         用 JSON 序列化并将小于号转义为 \u003c，响应设置 Cache-Control: no-store。 -->
+    <script id="context" type="application/json">
+      null
+    </script>
+    <script type="module">
+      import { bindBusinessHost } from './host.js'
+      import { workspace, identity } from './shared.js'
+      import { image } from './ic.js'
+      import { editor } from './cy.js'
+      import { narration } from './jm.js'
+
+      const output = document.querySelector('output')
+      const context = document.querySelector('#context')
+      context.remove()
+
+      async function summary({ detail, projectId }) {
+        const id = detail.workspace.id
+        if (detail.workbench === 'ic') {
+          const result = await image.fetchImageProjects(id)
+          if (!result.ok) throw new Error('画布项目读取失败')
+          return '画布项目 ' + result.projects.length + ' 个'
+        }
+        if (detail.workbench === 'cy') {
+          const state = await editor.fetchEditorState(editor.editorBasePath(id, projectId))
+          return '剪辑修订 ' + state.revisions.length + ' 版'
+        }
+        const tasks = await narration.createNarrationApi(id, projectId).list()
+        return '口播任务 ' + tasks.length + ' 个'
+      }
+
+      async function show(scope) {
+        if (!scope) return
+        const host = bindBusinessHost({
+          ...scope,
+          clear: () => output.replaceChildren(),
+          onLoss: () => {
+            output.textContent = '访问已变化，请重新打开工作台。'
+          },
+        })
+        await host.run(
+          async (signal) => {
+            const response = await workspace.readSession(signal)
+            const user = identity.asRecord((await identity.readJsonRecord(response))?.user)
+            if (!response.ok || typeof user?.name !== 'string') throw new Error('账号读取失败')
+            signal.throwIfAborted()
+            return user.name + ' · ' + scope.detail.workspace.name + '\n' + (await summary(scope))
+          },
+          (text) => {
+            output.textContent = text
+          },
+        )
+      }
+
+      try {
+        await show(JSON.parse(context.textContent))
+      } catch {
+        output.textContent = '暂时无法读取项目，请重新打开工作台。'
+      } finally {
+        context.textContent = ''
+      }
+    </script>
+  </body>
+</html>

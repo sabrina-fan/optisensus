@@ -5,7 +5,7 @@
   "JM-004": ["transcription", "models", "parts", "tasks"],
   "JM-005": ["tasks", "narration"],
   "JM-006": ["tasks", "uploads"],
-  "JM-007": ["tour", "tourActions", "presets", "tasks"],
+  "JM-007": ["tour", "tourActions", "presets", "tasks", "narration"],
   "JM-008": ["references", "shared.upload", "presets", "tasks"],
   "JM-009": ["tasks", "narration", "submissions"],
   "JM-010": ["tasks", "generation", "submissions", "narration", "review"],

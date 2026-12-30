@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict'
-import { globSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import { chromium, type Page } from '@playwright/test'
 import { build } from 'vite'
+import { validateCoverage, inspectCoverage, grantErrors } from './business-api-coverage.mts'
+import { auditClients } from './business-api-clients.mts'
+import { auditEntries } from './business-api-evidence.mts'
+import { checkRequests } from './business-api-coverage-requests.mts'
+import { probeRequests, compareRequests, matches } from './business-api-probes.mts'
+
+export { validateCoverage }
 
 const root = 'apps/web/lib/business-api'
 const output = '.cache/business-api'
@@ -22,8 +29,13 @@ export function readInventory(domain: string): Catalog {
   return rows
 }
 
-async function compile() {
-  const entries = Object.fromEntries(domains.map((domain) => [domain, root + '/' + domain + '.ts']))
+export function bundleEntries(available = existsSync) {
+  const helpers = ['contract', 'host'].filter((name) => available(root + '/' + name + '.ts'))
+  return Object.fromEntries([...domains, ...helpers].map((name) => [name, root + '/' + name + '.ts']))
+}
+
+async function compile(write: boolean) {
+  const entries = bundleEntries()
   const result = await build({
     configFile: false,
     base: './',
@@ -31,6 +43,7 @@ async function compile() {
     envDir: false,
     logLevel: 'warn',
     build: {
+      write,
       outDir: output,
       lib: { entry: entries, formats: ['es'], fileName: (_, name) => name + '.js' },
     },
@@ -49,17 +62,56 @@ async function compile() {
   return modules
 }
 
-function remainingRequests(modules: Set<string>) {
-  return globSync('apps/web/{lib,app}/**/*.{ts,tsx}')
-    .filter((path) => {
-      if (modules.has(path) || path.endsWith('/route.ts') || path.endsWith('-proxy.ts')) return false
-      return /\b(?:fetch|XMLHttpRequest|EventSource|WebSocket)\s*\(/u.test(read(path))
-    })
-    .sort()
+export async function auditRequests(write = false) {
+  return outsideBundle(await compile(write))
 }
 
-async function browserCatalog(page: Page) {
-  const blocked: string[] = []
+function outsideBundle(bundled: Set<string>, errors?: string[]) {
+  return globSync('apps/web/{lib,app}/**/*.{ts,tsx,js,jsx,mts,mjs}')
+    .sort()
+    .flatMap((path) => {
+      if (!needsRequestAudit(path, bundled)) return []
+      const source = read(path)
+      if (!/\b(?:fetch|XMLHttpRequest|EventSource|WebSocket)\b/u.test(source)) return []
+      if (path.startsWith('apps/web/app/') && path.endsWith('/route.ts')) {
+        assert(!/^\s*['"]use client['"]/mu.test(source), path)
+        return []
+      }
+      try {
+        return checkRequests(path, source)
+      } catch (error) {
+        if (!errors || !(error instanceof assert.AssertionError)) throw error
+        errors.push(error.message)
+        return []
+      }
+    })
+}
+
+function needsRequestAudit(path: string, bundled: Set<string>) {
+  if (!statSync(path).isFile()) return false
+  return !bundled.has(path) || path.endsWith('x') || /\/page\.[jt]s$/u.test(path)
+}
+
+const factoryKeys = [
+  'jm.library.libraryApi',
+  'jm.narration.createNarrationApi',
+  'jm.narration.openNarrationSession',
+  'jm.presets.jmPresetClient',
+  'shared.bundles.bundleClient',
+  'shared.projectIntent.createProjectIntent',
+  'shared.delivery.createDeliveryDownloads',
+] as const
+
+const requiredFactoryMembers: Record<string, string[]> = {
+  'shared.projectIntent.createProjectIntent': ['submit', 'reset'],
+  'shared.delivery.createDeliveryDownloads': ['downloadItem', 'downloadManifest', 'clearGrants'],
+}
+
+async function blockBrowserRequests(page: Page, blocked: string[]) {
+  await page.routeWebSocket('**/*', async (socket) => {
+    blocked.push(socket.url())
+    await socket.close()
+  })
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
     if (url.origin === 'http://127.0.0.1') {
@@ -70,7 +122,9 @@ async function browserCatalog(page: Page) {
     blocked.push(url.pathname)
     return route.abort()
   })
-  await page.goto('http://127.0.0.1/')
+}
+
+async function domainCatalog(page: Page) {
   const catalog: Catalog = {}
   for (const domain of domains) {
     const entries = await page.evaluate(async (name) => {
@@ -88,18 +142,63 @@ async function browserCatalog(page: Page) {
       catalog[name] = methods
     }
   }
-  assert.deepEqual(blocked, [])
   return catalog
 }
 
-function inventory(catalog: Catalog) {
+async function factoryMembers(page: Page, key: string) {
+  return page.evaluate(async (key) => {
+    const [domain = '', group = '', name = ''] = key.split('.')
+    type Factory = (...args: unknown[]) => unknown
+    const api = (await import('/' + domain + '.js')) as Record<string, Record<string, Factory>>
+    const factory = api[group]?.[name]
+    if (typeof factory !== 'function') throw new Error(key)
+    const client: unknown =
+      name === 'createProjectIntent'
+        ? factory()
+        : name === 'createDeliveryDownloads'
+          ? factory(
+              '/api/workbench/workspaces/w/workbenches/cy/projects/p/deliveries',
+              new AbortController().signal,
+            )
+          : factory('workspace', 'jm', 'actor', () => undefined)
+    if (!client || typeof client !== 'object') throw new Error(key)
+    return Object.entries(client)
+      .filter(([, value]) => typeof value === 'function')
+      .map(([name]) => name)
+  }, key)
+}
+
+async function factoryCatalog(page: Page) {
+  // 仅构造已审查的无请求工厂，不调用清单指定的任意函数。
+  const factories: Catalog = {}
+  for (const key of factoryKeys) {
+    factories[key] = await factoryMembers(page, key)
+    assert(factories[key].length, key)
+    for (const member of requiredFactoryMembers[key] ?? [])
+      assert(factories[key].includes(member), key + ' ' + member)
+  }
+  return factories
+}
+
+async function browserCatalog(page: Page) {
+  const blocked: string[] = []
+  await blockBrowserRequests(page, blocked)
+  await page.goto('http://127.0.0.1/')
+  const catalog = await domainCatalog(page)
+  const factories = await factoryCatalog(page)
+  const trace = await probeRequests(page)
+  assert.deepEqual(blocked, [])
+  return { catalog, factories, trace }
+}
+
+function inventory(catalog: Catalog, errors: string[]) {
   const features = new Map<string, string[]>()
   for (const domain of domains) {
     const rows = readInventory(domain)
     for (const [id, names] of Object.entries(rows)) {
       assert(!features.has(id), id)
       const keys = names.map((name) => (name.includes('.') ? name : domain + '.' + name))
-      for (const key of keys) assert(Object.hasOwn(catalog, key), id + ' ' + key)
+      for (const key of keys) if (!Object.hasOwn(catalog, key)) errors.push(id + ' 未导出 ' + key)
       features.set(id, keys)
     }
   }
@@ -114,27 +213,141 @@ function inventory(catalog: Catalog) {
   )
   assert.equal(rows.length, features.size)
   const used = new Set(rows.flatMap((row) => row.groups))
-  assert.deepEqual(
-    Object.keys(catalog).filter((key) => !used.has(key)),
-    [],
-  )
+  for (const key of Object.keys(catalog)) if (!used.has(key)) errors.push('未登记命名空间 ' + key)
   return rows
 }
 
-async function main() {
-  const modules = await compile()
+export async function inspectInventory() {
+  const errors: string[] = []
+  const modules = await compile(true)
+  const requests = outsideBundle(modules, errors)
+  const files = new Map(
+    [...modules].filter((p) => /^apps\/web\/.+\.[cm]?[jt]s$/u.test(p)).map((p) => [p, read(p)]),
+  )
   const browser = await chromium.launch()
   try {
     const page = await browser.newPage({ serviceWorkers: 'block' })
-    const catalog = await browserCatalog(page)
-    const features = inventory(catalog)
-    const remaining = remainingRequests(modules)
-    const report = { features, catalog, remaining }
-    writeFileSync(output + '/coverage.json', JSON.stringify(report, null, 2) + '\n')
-    console.log(features.length, '项功能登记', Object.keys(catalog).length, '个命名空间', remaining)
+    const { catalog, factories, trace } = await browserCatalog(page)
+    const features = inventory(catalog, errors)
+    return { features, catalog, factories, requests, trace, files, errors }
   } finally {
     await browser.close()
   }
 }
 
-if (import.meta.main) await main()
+export async function buildInventory() {
+  const { errors, ...result } = await inspectInventory()
+  assert(!errors.length, errors.join('\n'))
+  return result
+}
+
+function collectAuditErrors(
+  operations: ReturnType<typeof inspectCoverage>['operations'],
+  clients: ReturnType<typeof auditClients>,
+  matched: { has(row: ReturnType<typeof inspectCoverage>['operations'][number]): boolean },
+  trace: Awaited<ReturnType<typeof probeRequests>>,
+  entryErrors: string[],
+) {
+  const confirmed = new Set(
+    operations.filter((row) => matched.has(row) || trace.some((t) => matches(row, t))),
+  )
+  const requestsOnly = operations.filter((row) => !matched.has(row) || trace.some((t) => matches(row, t)))
+  return [
+    ...clients.errors,
+    ...grantErrors(operations, confirmed),
+    ...new Set(compareRequests(requestsOnly, trace)),
+    ...entryErrors,
+  ]
+}
+
+function evidenceDetails(
+  evidence: ReturnType<typeof auditEntries>['evidence'],
+  trace: Awaited<ReturnType<typeof probeRequests>>,
+) {
+  return evidence.map((item) => {
+    // 同一端点可支撑多项操作。匹配仅证明客户端的请求形态，不代表跑过该行登记的用例。
+    const observations = trace.flatMap((request, index) =>
+      matches(item, request) ? [{ index, via: request.via ?? 'fetch' }] : [],
+    )
+    return {
+      ...item,
+      observations,
+      verification: item.mediaLine
+        ? 'native-media-static'
+        : observations.some((o) => o.via === 'fetch')
+          ? 'synthetic-fetch'
+          : (observations[0]?.via ?? 'static'),
+    }
+  })
+}
+
+export async function auditInventory() {
+  const { features, catalog, factories, requests, trace, files, errors } = await inspectInventory()
+  const manifests = Object.fromEntries(
+    domains.map((domain) => [domain, JSON.parse(read(root + '/coverage/' + domain + '.json')) as unknown]),
+  )
+  const {
+    operations,
+    gaps,
+    errors: coverageErrors,
+  } = inspectCoverage(manifests, features, catalog, factories)
+  errors.push(...coverageErrors)
+  const clients = auditClients(files, catalog, factories, operations, trace)
+  const {
+    evidence,
+    media,
+    matched,
+    errors: entryErrors,
+  } = auditEntries(
+    operations,
+    clients.sources,
+    clients.dependencies,
+    new Set(trace.filter((t) => t.value === 'runs[].playback.url').map((t) => t.client)),
+    clients.directGrants,
+  )
+  errors.push(...collectAuditErrors(operations, clients, matched, trace, entryErrors))
+  const pending = operations.filter((row) => row.kind === 'pending')
+  const manual = pending.filter((row) => row.features[0]?.startsWith('JM-'))
+  const placeholders = pending.filter((row) => row.features[0]?.startsWith('CY-'))
+  const details = evidenceDetails(evidence, trace)
+  const staticOnly = details
+    .filter((item) => item.client && item.verification !== 'synthetic-fetch')
+    .map((item) => item.client)
+  writeFileSync(
+    output + '/evidence.json',
+    JSON.stringify(
+      {
+        errors,
+        factories,
+        trace,
+        media,
+        evidence: details,
+        manual,
+        placeholders,
+        staticOnly: [...new Set(staticOnly)],
+        review: clients.review,
+      },
+      null,
+      2,
+    ) + '\n',
+  )
+  assert(!errors.length, errors.join('\n'))
+  const remaining = [...new Set(requests.map((request) => request.path))]
+  return { features, catalog, remaining, requests, operations, gaps }
+}
+
+if (import.meta.main) {
+  const report = await auditInventory()
+  const { features, catalog, operations, gaps } = report
+  writeFileSync(output + '/coverage.json', JSON.stringify(report, null, 2) + '\n')
+  console.log(
+    features.length,
+    '项功能登记',
+    Object.keys(catalog).length,
+    '个命名空间',
+    operations.length,
+    '项操作',
+    gaps.length,
+    '项缺口',
+  )
+}
