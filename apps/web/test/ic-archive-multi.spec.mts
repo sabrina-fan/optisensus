@@ -93,3 +93,46 @@ test('IC-ARCHIVE-MULTI 项目页导入失败保留文件，重试后仅新增一
   await page.reload()
   await expect(page.locator('input[data-batch-id]')).toHaveCount(count + 1)
 })
+
+for (const fault of ['撤权', '换号', '版本变化'] as const) {
+  test('IC-ARCHIVE-MULTI 项目页取件后' + fault + '阻止 ZIP 下载', async ({ page }) => {
+    const state = fixture()
+    await projects(page, state)
+    const id = state.canvases[0]!.id
+    await page.locator('input[data-batch-id="' + id + '"]').check()
+    const downloads: string[] = []
+    page.on('download', (file) => downloads.push(file.suggestedFilename()))
+    let collected = false
+    let intercepted = false
+    await page.route('**/canvases/' + id + '/archive', async (route) => {
+      const response = await route.fetch()
+      collected = response.ok()
+      await route.fulfill({ response })
+    })
+    const endpoint = {
+      撤权: '**/workbenches/ic/projects',
+      换号: '**/api/auth/get-session',
+      版本变化: '**/canvases',
+    }[fault]
+    await page.route(endpoint, async (route) => {
+      if (!collected) return route.fallback()
+      intercepted = true
+      if (fault === '撤权') return route.fulfill({ status: 403, json: {} })
+      if (fault === '换号') return route.fulfill({ json: { user: { id: 'other-user' } } })
+      const response = await route.fetch()
+      const json = (await response.json()) as { canvases: { id: string; version: number }[] }
+      const canvas = json.canvases.find((item) => item.id === id)!
+      canvas.version += 1
+      return route.fulfill({ response, json })
+    })
+    await page.getByRole('button', { name: '导出 ZIP' }).click()
+    const message = {
+      撤权: '工作台权限已撤销，或当前账号无权访问。',
+      换号: '账号或画布权限已变更',
+      版本变化: '画布版本已变化',
+    }[fault]
+    await expect(page.getByText(message, { exact: false })).toBeVisible()
+    expect(intercepted).toBe(true)
+    expect(downloads).toEqual([])
+  })
+}

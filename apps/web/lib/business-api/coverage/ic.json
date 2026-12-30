@@ -62,13 +62,12 @@
   {
     "features": ["IC-001"],
     "operation": "按选择顺序导出 v3 画布清单与媒体摘要",
-    "entry": "",
+    "entry": "apps/web/app/ic-001/canvas/CanvasBatch.tsx",
     "client": "ic.canvasPackage.exportCanvasPackage",
     "method": "POST",
     "path": "/api/ic/canvas/{workspaceId}/canvases/export",
-    "test": "apps/web/test/business-ic-canvas-package.spec.mts",
-    "kind": "api",
-    "reason": "独立 HTML 已联验按序导出清单，正式页尚无多选清单入口。此返回值仅含项目数据及媒体描述，不是包含媒体本体的 ZIP。"
+    "test": "apps/web/test/ic-archive-multi.spec.mts",
+    "kind": "api"
   },
   {
     "features": ["IC-001"],
@@ -84,46 +83,42 @@
   {
     "features": ["IC-001"],
     "operation": "多选 ZIP 在取件和交付时核对画布空间授权",
-    "entry": "",
+    "entry": "apps/web/app/ic-001/canvas/CanvasBatch.tsx",
     "client": "ic.canvasPackage.exportCanvasSelectionArchive",
     "method": "GET",
     "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects",
-    "test": "apps/web/test/business-ic-canvas-package-zip.spec.mts",
-    "kind": "api",
-    "reason": "独立 HTML 可用，正式页尚无多选归档入口。复用 sourceActor 核对工作空间、授权和角色，变更时整包不交付。"
+    "test": "apps/web/test/ic-archive-multi.spec.mts",
+    "kind": "api"
   },
   {
     "features": ["IC-001"],
     "operation": "多选 ZIP 核对取件前后登录账号",
-    "entry": "",
+    "entry": "apps/web/app/ic-001/canvas/CanvasBatch.tsx",
     "client": "ic.canvasPackage.exportCanvasSelectionArchive",
     "method": "GET",
     "path": "/api/auth/get-session",
-    "test": "apps/web/test/business-ic-canvas-package-zip.spec.mts",
-    "kind": "api",
-    "reason": "独立 HTML 可用，正式页尚无多选归档入口。复用 sourceActor，账号改变或失效时不释放已读取的内容。"
+    "test": "apps/web/test/ic-archive-multi.spec.mts",
+    "kind": "api"
   },
   {
     "features": ["IC-001"],
     "operation": "按选择顺序取回同版授权归档并合为一个 ZIP",
-    "entry": "",
+    "entry": "apps/web/app/ic-001/canvas/CanvasBatch.tsx",
     "client": "ic.canvasPackage.exportCanvasSelectionArchive",
     "method": "GET",
     "path": "/api/ic/canvas/{workspaceId}/canvases/{canvasId}/archive",
-    "test": "apps/web/test/business-ic-canvas-package-zip.spec.mts",
-    "kind": "api",
-    "reason": "独立 HTML 可用，正式页尚无多选归档入口。按张复用 exportCanvasArchive，校验版本、清单、CRC、字节数与摘要。重名重键媒体按画布隔离，任一失败则不交付。"
+    "test": "apps/web/test/ic-archive-multi.spec.mts",
+    "kind": "api"
   },
   {
     "features": ["IC-001"],
     "operation": "多选 ZIP 交付前复核全部选中画布状态和版本",
-    "entry": "",
+    "entry": "apps/web/app/ic-001/canvas/CanvasBatch.tsx",
     "client": "ic.canvasPackage.exportCanvasSelectionArchive",
     "method": "GET",
     "path": "/api/ic/canvas/{workspaceId}/canvases",
-    "test": "apps/web/test/business-ic-canvas-package-zip.spec.mts",
-    "kind": "api",
-    "reason": "独立 HTML 可用，正式页尚无多选归档入口。复用 listCanvases 排除已删除或被改写的版本。导回使用既有 importCanvasArchive，一次提交整包。"
+    "test": "apps/web/test/ic-archive-multi.spec.mts",
+    "kind": "api"
   },
   {
     "features": ["IC-001"],
