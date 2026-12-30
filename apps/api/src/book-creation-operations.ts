@@ -89,6 +89,7 @@ export async function creationCatalogOperation(
     const { sources, unavailableSources } = catalogSources(loaded.state.drafts)
     const models = await freeModelsCatalog(runtime, scope)
     const { styles, effectCount } = await creationCatalogStyles(runtime, scope)
+    const soundStatus = await runtime.bundles.soundCatalogStatus()
     return {
       status: 200,
       body: {
@@ -97,6 +98,7 @@ export async function creationCatalogOperation(
           bookId,
           modes: catalogModes(),
           cc0Preview: cc0PreviewEnabled(),
+          soundCatalog: { ...soundStatus, canRefresh: scope.canWrite && soundStatus.canRefresh },
           styles,
           effectCount,
           layoutCount: new Set(styles.map((style) => style.layoutName)).size,
@@ -110,6 +112,28 @@ export async function creationCatalogOperation(
           runs: runs.map(creationRunView),
         },
       },
+    }
+  })
+}
+
+export async function creationSoundCatalogRefreshOperation(
+  runtime: BookStudioRuntime,
+  route: BookStudioRoute,
+  bookId: string,
+): Promise<AccessResult> {
+  return runtime.withScope(route, 'book_studio_creation_sound_catalog_refresh', true, async (scope) => {
+    runtime.requireBookId(bookId)
+    const store = await runtime.database.store()
+    await runtime.loaded(store, scope, bookId)
+    const soundCatalog = await runtime.bundles.refreshSoundCatalog()
+    runtime.audit(scope, 'book_creation_sound_catalog_refresh', bookId, {
+      state: soundCatalog.state,
+      mode: soundCatalog.mode,
+      itemCount: soundCatalog.itemCount,
+    })
+    return {
+      status: 200,
+      body: { status: 'ok', soundCatalog },
     }
   })
 }

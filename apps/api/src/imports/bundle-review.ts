@@ -26,7 +26,12 @@ async function verifyAssets(item: BundleItem, verified: Map<string, boolean>) {
   return true
 }
 
-export async function reviewBundle(release: string, manifest: Manifest, bound: boolean) {
+export async function reviewBundle(
+  release: string,
+  manifest: Manifest,
+  bound: boolean,
+  catalog?: Record<string, unknown>,
+) {
   const { source, version, sourceSha256, items } = manifest
   const targetUserId = bound ? manifest.targetUserId : null
   const counts = { discovered: items.length, shared: 0, personal: 0, held: 0, excluded: 0, failed: 0 }
@@ -43,7 +48,18 @@ export async function reviewBundle(release: string, manifest: Manifest, bound: b
     counts[row.status]++
   }
   const digest = sha256Hex(canonicalJson([release, source, version, targetUserId, rows]))
-  const report = { release, source, sourceSha256, version, digest, targetUserId, counts, rows }
-  return { report, entries, workbench: source === 'tutorial' ? ('ic' as const) : source }
+  const report = {
+    release,
+    source,
+    sourceSha256,
+    version,
+    digest,
+    targetUserId,
+    counts,
+    rows,
+    ...(catalog === undefined ? {} : { catalog }),
+  }
+  const workbench = source === 'tutorial' ? ('ic' as const) : source === 'cy-cc0' ? ('cy' as const) : source
+  return { report, entries, workbench }
 }
 export type ReviewedBundle = Awaited<ReturnType<typeof reviewBundle>>

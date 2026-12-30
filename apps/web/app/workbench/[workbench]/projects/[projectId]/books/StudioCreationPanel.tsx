@@ -152,6 +152,7 @@ type CreationContentProps = {
   batch: ReturnType<typeof useCreationBatch>
   batchState: ReturnType<typeof useCreationBatchState>
   actions: ReturnType<typeof useCreationActions>
+  catalogState: CreationCatalogController
 }
 
 function CreationContent(props: CreationContentProps) {
@@ -161,6 +162,7 @@ function CreationContent(props: CreationContentProps) {
     <div className={styles.creationBody}>
       <div className={styles.composerSurface}>
         <StudioCreationForm
+          catalogState={props.catalogState}
           workspaceId={props.workspaceId}
           book={book}
           draft={draft}
@@ -285,6 +287,7 @@ export function StudioCreationPanel(props: PanelProps) {
           batch={state.batch}
           batchState={state.batchState}
           actions={state.actions}
+          catalogState={state.catalogState}
         />
       ) : null}
     </section>

@@ -60,7 +60,7 @@ type BookEffect = Pick<StudioAudio, 'versionId' | 'fileName' | 'contentType' | '
 
 export type CreationSound = {
   profile: 'natural' | 'soft' | 'off'
-  search: 'disabled' | 'unavailable' | 'offline' | 'fixture'
+  search: 'disabled' | 'syncing' | 'catalog' | 'unavailable' | 'offline' | 'fixture'
   externalSounds: BookEffect[]
 }
 export type StudioScene = {

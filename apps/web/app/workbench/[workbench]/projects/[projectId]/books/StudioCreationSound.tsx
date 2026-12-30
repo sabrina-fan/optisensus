@@ -1,21 +1,25 @@
 'use client'
 import { soundProfileDescription, soundProfileLabel } from '../../../../../../lib/sound-model.ts'
 import { asRecord } from '../../../../../../lib/identity-client.ts'
-import type { CreationSelectionController } from './useStudioCreation.ts'
+import type { CreationCatalog } from '../../../../../../lib/book-studio-creation-client.ts'
+import type { CreationCatalogController, CreationSelectionController } from './useStudioCreation.ts'
 import styles from './book-studio.module.css'
 import batchStyles from './batch.module.css'
 
-export function CreationSoundControls({
-  selection,
-  disabled,
-  preview,
-}: {
+type ControlProps = {
   selection: CreationSelectionController
   disabled: boolean
   preview: boolean
-}) {
+  catalog: CreationCatalog
+  catalogState: Pick<
+    CreationCatalogController,
+    'refreshSoundCatalog' | 'soundRefreshBusy' | 'soundRefreshError'
+  >
+  canWrite: boolean
+}
+export function CreationSoundControls(props: ControlProps) {
+  const { selection, disabled } = props
   const { audio, chooseAudio } = selection
-  const enabled = audio.profile === 'natural' || audio.profile === 'soft'
   return (
     <div data-testid="creation-sound" className={batchStyles.creationDraftRow}>
       <label className={styles.field}>
@@ -42,30 +46,90 @@ export function CreationSoundControls({
         {audio.profile
           ? soundProfileDescription(audio.profile)
           : '选择自动或轻柔，按镜头匹配已审核的本地音效。'}
-        {enabled && (
-          <>
-            <br />
-            {preview ? (
-              <label>
-                <input
-                  type="checkbox"
-                  data-testid="creation-sound-online"
-                  checked={audio.online}
-                  disabled={disabled}
-                  onChange={(e) => chooseAudio({ ...audio, online: e.currentTarget.checked })}
-                />
-                模拟 CC0 检索（仅固定动作词，不联网）
-              </label>
-            ) : (
-              '联网检索未开通，仅使用本地音效。'
-            )}
-          </>
-        )}
+        <br />
+        <CatalogLabel {...props} />
+        <OnlineChoice {...props} />
+        <CatalogRefresh {...props} />
       </div>
     </div>
   )
 }
 
+function CatalogLabel(props: ControlProps) {
+  const { catalog, preview } = props
+  const soundCatalog = catalog.soundCatalog
+  const configuredCatalog = soundCatalog?.configured === true
+  const catalogStatus = configuredCatalog ? soundCatalog.message : previewStatus(preview)
+  const refreshing = isRefreshing(props)
+  return (
+    <span
+      data-testid="creation-sound-catalog-status"
+      data-state={refreshing ? 'syncing' : (soundCatalog?.state ?? 'disabled')}
+      data-mode={soundCatalog?.mode ?? (preview ? 'fixture' : 'disabled')}
+      role="status"
+      aria-live="polite"
+    >
+      {refreshing ? '正在更新 CC0 音效目录…' : catalogStatus}
+    </span>
+  )
+}
+function OnlineChoice({ selection, catalog, preview, disabled }: ControlProps) {
+  const { audio, chooseAudio } = selection
+  const enabled = ['natural', 'soft'].includes(audio.profile)
+  const soundCatalog = catalog.soundCatalog
+  const configuredCatalog = soundCatalog?.configured === true
+  const onlineAvailable = configuredCatalog ? soundCatalog.onlineEnabled || soundCatalog.fixture : preview
+  if (!enabled) return null
+  return (
+    <>
+      <br />
+      {onlineAvailable ? (
+        <label>
+          <input
+            type="checkbox"
+            data-testid="creation-sound-online"
+            checked={audio.online}
+            disabled={disabled}
+            onChange={(e) => chooseAudio({ ...audio, online: e.currentTarget.checked })}
+          />
+          {soundCatalog?.fixture
+            ? '使用协议替身验证（不连接真实外站）'
+            : soundCatalog?.onlineEnabled
+              ? '使用已核验 CC0 音效目录（不在出片时等待外站）'
+              : '模拟 CC0 检索（仅固定动作词，不联网）'}
+        </label>
+      ) : (
+        '当前只能使用本地音效。'
+      )}
+    </>
+  )
+}
+function CatalogRefresh({ catalog, catalogState, canWrite, disabled }: ControlProps) {
+  const soundCatalog = catalog.soundCatalog
+  const refreshing = catalogState.soundRefreshBusy
+  return (
+    <>
+      {soundCatalog?.configured && soundCatalog.canRefresh && canWrite ? (
+        <div className={styles.creationActions}>
+          <button
+            type="button"
+            className="os-button os-button--secondary"
+            data-testid="creation-sound-catalog-refresh"
+            disabled={disabled || refreshing}
+            onClick={() => void catalogState.refreshSoundCatalog()}
+          >
+            {refreshLabel(refreshing, soundCatalog.fixture)}
+          </button>
+        </div>
+      ) : null}
+      {catalogState.soundRefreshError ? (
+        <p role="alert" data-testid="creation-sound-catalog-error">
+          目录刷新失败：{catalogState.soundRefreshError} 已核验目录与本地音效仍可继续使用。
+        </p>
+      ) : null}
+    </>
+  )
+}
 function credit(value: unknown) {
   const item = asRecord(value)
   if (
@@ -83,7 +147,9 @@ function credit(value: unknown) {
 
 const creditStyle = { overflowWrap: 'anywhere' } as const
 const notices = {
-  fixture: ' · CC0 离线模拟',
+  fixture: ' · CC0 协议替身',
+  catalog: ' · 已核验 CC0 目录',
+  syncing: ' · 目录同步中',
   offline: ' · 检索失败，已回退本地',
   unavailable: ' · 检索未开通，已用本地',
   disabled: '',
@@ -134,4 +200,20 @@ export function FilmSoundSummary({ bound, value }: { bound: boolean; value: unkn
       )}
     </>
   )
+}
+
+function previewStatus(preview: boolean) {
+  return preview ? 'CC0 离线模拟已开启（仅固定动作词，不联网）' : '联网 CC0 目录未启用，仅使用本地音效。'
+}
+function isRefreshing({ catalog, catalogState }: ControlProps) {
+  return catalogState.soundRefreshBusy || catalog.soundCatalog?.state === 'syncing'
+}
+function refreshLabel(refreshing: boolean, fixture: boolean) {
+  return refreshing
+    ? fixture
+      ? '正在验证协议替身…'
+      : '正在刷新目录…'
+    : fixture
+      ? '验证协议替身'
+      : '刷新 CC0 目录'
 }

@@ -114,6 +114,7 @@ import { ImageWorkflowDatabaseService } from './image-workflow-database.service.
 import { ImageWorkflowService } from './image-workflow.service.js'
 import { ImportsDatabaseService } from './imports-database.service.js'
 import { BundleService } from './bundle.service.js'
+import { CyCc0CatalogService } from './cy-cc0/service.js'
 import { ImportsService } from './imports.service.js'
 import { JmDatabaseService } from './jm-database.service.js'
 import { JmAccess } from './jm-access.js'
@@ -199,6 +200,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     BookStudioService,
     ImportsDatabaseService,
     BundleService,
+    CyCc0CatalogService,
     ImportsService,
     DeliveryDatabaseService,
     DeliveryService,

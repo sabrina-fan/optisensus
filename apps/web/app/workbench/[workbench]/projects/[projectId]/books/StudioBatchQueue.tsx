@@ -57,7 +57,13 @@ function BatchQueue({
               <span>
                 {' '}
                 · 音效{soundProfileLabel(entry.request.soundProfile)}
-                {entry.request.soundOnline === true ? ' · CC0 离线模拟' : ''}
+                {entry.request.soundOnline === true
+                  ? catalog.soundCatalog?.fixture
+                    ? ' · CC0 协议替身'
+                    : catalog.cc0Preview === true
+                      ? ' · CC0 离线模拟'
+                      : ' · CC0 音效目录'
+                  : ''}
               </span>
             )}
             <Rotation catalog={catalog} request={entry.request} index={index} />

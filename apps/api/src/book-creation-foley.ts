@@ -22,7 +22,7 @@ function snapshot(c: Clip, actionId: string): CreationSound['externalSounds'][nu
   return {
     actionId,
     assetId: c.id,
-    versionId: c.id + ':' + c.version,
+    versionId: c.versionId,
     fileName: c.key,
     contentType: c.audio.contentType,
     sha256: c.audio.sha256,
@@ -33,10 +33,15 @@ function snapshot(c: Clip, actionId: string): CreationSound['externalSounds'][nu
   }
 }
 
-async function catalog({ runtime, scope }: Context, plan: SoundSnapshot, ids?: Set<string>) {
+async function catalog(
+  { runtime, scope }: Context,
+  plan: SoundSnapshot,
+  ids?: Set<string>,
+  includeExternal = true,
+) {
   await requireWriteAccess(runtime, scope)
   const kinds = new Set(plan.cues.map((c) => c.kind))
-  return runtime.bundles.sharedCySounds(scope, kinds, ids).catch(unavailable)
+  return runtime.bundles.sharedCySounds(scope, kinds, ids, includeExternal).catch(unavailable)
 }
 
 function match(plan: SoundSnapshot, clips: Clip[], hits: Set<string>) {
@@ -45,10 +50,11 @@ function match(plan: SoundSnapshot, clips: Clip[], hits: Set<string>) {
   for (const cue of plan.cues) {
     const rank = (c: Clip) =>
       (used.get(c.key) ?? 0) * 2 +
+      (c.origin === 'cy-cc0' ? 0 : 1) +
       (hits.has(c.source) ? 0 : 1) +
       (c.seconds === null ? 1 : Math.min(1, Math.abs(c.seconds - cue.durationSeconds)))
     const best = clips
-      .filter((c) => c.kind === cue.kind)
+      .filter((c) => c.kinds.includes(cue.kind))
       .sort((a, b) => rank(a) - rank(b) || a.key.localeCompare(b.key))[0]
     if (!best) continue
     chosen.push(snapshot(best, cue.actionId))
@@ -72,8 +78,7 @@ export async function freezeCreationSound(
   const plan = creationSoundPlan({ ...draft, scenes: frozen })
   if (!plan) unavailable()
   if (plan.cues.length) {
-    const clips = await catalog(ctx, plan)
-    const { search, hits } = await searchActions(request.soundOnline === true, plan.cues)
+    const { search, clips, hits } = await selectSounds(ctx, plan, request.soundOnline === true)
     setting.search = search
     setting.externalSounds = match(plan, clips, hits)
   }
@@ -103,7 +108,7 @@ async function verifyFrozenEffects(ctx: Context, plan: SoundSnapshot) {
     if (
       !clip ||
       !isDeepStrictEqual(snapshot(clip, e.actionId), e) ||
-      !plan.cues.some((c) => c.actionId === e.actionId && c.kind === clip.kind)
+      !plan.cues.some((c) => c.actionId === e.actionId && clip.kinds.includes(c.kind))
     )
       unavailable()
 
@@ -118,4 +123,24 @@ export async function recheckCreationSound(ctx: Context, draft: StudioDraft) {
   if (!plan) unavailable()
   if (plan.externalSounds.length) await verifyFrozenEffects(ctx, plan)
   else await requireWriteAccess(ctx.runtime, ctx.scope)
+}
+
+async function selectSounds(ctx: Context, plan: SoundSnapshot, soundOnline: boolean) {
+  const clips = await catalog(ctx, plan, undefined, soundOnline)
+  const catalogStatus = soundOnline ? await ctx.runtime.bundles.soundCatalogStatus().catch(() => null) : null
+  let search: CreationSound['search'] = 'disabled'
+  const hits = new Set<string>()
+  if (soundOnline && catalogStatus?.configured && catalogStatus.state !== 'disabled') {
+    search = catalogStatus.fixture
+      ? 'fixture'
+      : catalogStatus.state === 'ready'
+        ? 'catalog'
+        : catalogStatus.state
+    for (const clip of clips.filter((c) => c.origin === 'cy-cc0')) hits.add(clip.source)
+  } else {
+    const searched = await searchActions(soundOnline, plan.cues)
+    search = searched.search
+    for (const hit of searched.hits) hits.add(hit)
+  }
+  return { search, clips, hits }
 }

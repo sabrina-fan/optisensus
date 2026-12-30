@@ -21,7 +21,7 @@ export type BundleItem = {
   sources: string[]
   media: BundleAsset[]
 }
-type BundleSource = 'ic' | 'cy' | 'jm' | 'tutorial'
+type BundleSource = 'ic' | 'cy' | 'cy-cc0' | 'jm' | 'tutorial'
 export type Manifest = {
   source: BundleSource
   sourceSha256: string

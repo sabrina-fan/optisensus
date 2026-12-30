@@ -31,6 +31,7 @@ import {
   creationRemoveOperation,
   creationCreateOperation,
   creationPlanOperation,
+  creationSoundCatalogRefreshOperation,
 } from './book-creation-operations.js'
 import {
   creationBatchGetOperation,
@@ -164,6 +165,10 @@ export class BookStudioService {
 
   async creationCatalog(route: BookStudioRoute, bookId: string): Promise<AccessResult> {
     return creationCatalogOperation(this.runtime, route, bookId)
+  }
+
+  async creationSoundCatalogRefresh(route: BookStudioRoute, bookId: string): Promise<AccessResult> {
+    return creationSoundCatalogRefreshOperation(this.runtime, route, bookId)
   }
 
   async creationPlan(

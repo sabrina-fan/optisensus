@@ -1,0 +1,74 @@
+{
+  "fixture": true,
+  "requested": [
+    "https://opengameart.org/art-search-advanced?keys=mouse&field_art_type_tid%5B%5D=13&field_art_licenses_tid%5B%5D=4",
+    "https://opengameart.org/art-search-advanced?keys=swish&field_art_type_tid%5B%5D=13&field_art_licenses_tid%5B%5D=4",
+    "https://opengameart.org/art-search-advanced?keys=interface&field_art_type_tid%5B%5D=13&field_art_licenses_tid%5B%5D=4",
+    "https://opengameart.org/content/mouse-click",
+    "https://opengameart.org/sites/default/files/mouse.wav",
+    "https://opengameart.org/content/swish-sound",
+    "https://opengameart.org/sites/default/files/swish.wav"
+  ],
+  "result": {
+    "configured": true,
+    "onlineEnabled": false,
+    "mode": "fixture",
+    "fixture": true,
+    "state": "ready",
+    "itemCount": 2,
+    "updatedAt": "2026-12-30T14:47:06.403Z",
+    "nextRefreshAt": "2027-01-06T14:47:06.403Z",
+    "rejectedCount": 0,
+    "message": "协议替身已验证 2 个 CC0 音效，非真实联网"
+  },
+  "entries": [
+    {
+      "assetId": "cycc0_1eb85cd86368ba5f163ced9f",
+      "versionId": "cycc0_0c83d4c862d343e9b642df96",
+      "pageUrl": "https://opengameart.org/content/swish-sound",
+      "downloadUrl": "https://opengameart.org/sites/default/files/swish.wav",
+      "title": "Swish Sound",
+      "author": "Bob",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "reviewStatus": "approved",
+      "format": "wav",
+      "contentType": "audio/wav",
+      "bytes": 1004,
+      "sha256": "764f4c457f26f4a89488f6ba38cf79ec4206b1c16509ca280cb289777363cf0c",
+      "durationSeconds": 0.01,
+      "terms": [
+        "swish"
+      ],
+      "kinds": [
+        "swipe"
+      ],
+      "usageScope": "cy-action-effect",
+      "verifiedAt": "2026-12-30T14:47:06.409Z"
+    },
+    {
+      "assetId": "cycc0_aaae797b0fe053d5813ea44e",
+      "versionId": "cycc0_02a52f18f8185222e2290988",
+      "pageUrl": "https://opengameart.org/content/mouse-click",
+      "downloadUrl": "https://opengameart.org/sites/default/files/mouse.wav",
+      "title": "Mouse Click",
+      "author": "Alice",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "reviewStatus": "approved",
+      "format": "wav",
+      "contentType": "audio/wav",
+      "bytes": 1004,
+      "sha256": "764f4c457f26f4a89488f6ba38cf79ec4206b1c16509ca280cb289777363cf0c",
+      "durationSeconds": 0.01,
+      "terms": [
+        "mouse"
+      ],
+      "kinds": [
+        "tap"
+      ],
+      "usageScope": "cy-action-effect",
+      "verifiedAt": "2026-12-30T14:47:06.408Z"
+    }
+  ]
+}

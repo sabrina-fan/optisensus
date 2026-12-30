@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
   getStudioCreationCatalog,
+  refreshStudioSoundCatalog,
   type CreationCatalog,
   type CreationModeId,
   type CreationPlan,
@@ -89,7 +90,11 @@ function syncedCatalog(state: SelectionState, catalog: CreationCatalog): Selecti
   const sourceExportId = catalog.sources.some((entry) => entry.exportId === state.sourceExportId)
     ? state.sourceExportId
     : ''
-  const audio = state.audio.online && !catalog.cc0Preview ? { ...state.audio, online: false } : state.audio
+  const soundCatalog = catalog.soundCatalog
+  const onlineAvailable = soundCatalog?.configured
+    ? soundCatalog.onlineEnabled || soundCatalog.fixture
+    : catalog.cc0Preview === true
+  const audio = state.audio.online && !onlineAvailable ? { ...state.audio, online: false } : state.audio
   return { ...state, profileKey, sourceExportId, audio }
 }
 
@@ -265,15 +270,85 @@ export function useCreationCatalog(base: string, book: StudioBookDetail) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [refreshToken, setRefreshToken] = useState(0)
+  const [soundRefreshBusy, setSoundRefreshBusy] = useState(false)
+  const [soundRefreshError, setSoundRefreshError] = useState<string | null>(null)
   const refresh = useCallback(() => setRefreshToken((value) => value + 1), [])
   const identity = `${base}\0${book.id}`
   const previousIdentity = useRef(identity)
+  useCatalogLoad({
+    base,
+    book,
+    identity,
+    previousIdentity,
+    refreshToken,
+    setCatalog,
+    setError,
+    setSoundRefreshBusy,
+    setSoundRefreshError,
+    setLoading,
+  })
+  const refreshSoundCatalog = useCallback(async () => {
+    if (soundRefreshBusy || !catalog?.soundCatalog?.canRefresh) return
+    setSoundRefreshBusy(true)
+    setSoundRefreshError(null)
+    try {
+      const soundCatalog = await refreshStudioSoundCatalog(base, book.id)
+      if (previousIdentity.current === identity)
+        setCatalog((current) => (current ? { ...current, soundCatalog } : current))
+    } catch (caught) {
+      if (previousIdentity.current === identity) setSoundRefreshError(errorText(caught))
+    } finally {
+      if (previousIdentity.current === identity) setSoundRefreshBusy(false)
+    }
+  }, [base, book.id, catalog?.soundCatalog?.canRefresh, identity, soundRefreshBusy])
+  return {
+    catalog,
+    loading,
+    error,
+    setError,
+    refresh,
+    refreshSoundCatalog,
+    soundRefreshBusy,
+    soundRefreshError,
+    forget: (id: string) =>
+      setCatalog((current) =>
+        current ? { ...current, runs: current.runs.filter((run) => run.id !== id) } : current,
+      ),
+  }
+}
+
+type CatalogLoadOptions = {
+  base: string
+  book: StudioBookDetail
+  identity: string
+  previousIdentity: { current: string }
+  refreshToken: number
+  setCatalog: (catalog: CreationCatalog | null) => void
+  setError: (error: string | null) => void
+  setSoundRefreshBusy: (busy: boolean) => void
+  setSoundRefreshError: (error: string | null) => void
+  setLoading: (busy: boolean) => void
+}
+function useCatalogLoad({
+  base,
+  book,
+  identity,
+  previousIdentity,
+  refreshToken,
+  setCatalog,
+  setError,
+  setSoundRefreshBusy,
+  setSoundRefreshError,
+  setLoading,
+}: CatalogLoadOptions) {
   useEffect(() => {
     let active = true
     if (previousIdentity.current !== identity) {
       previousIdentity.current = identity
       setCatalog(null)
       setError(null)
+      setSoundRefreshBusy(false)
+      setSoundRefreshError(null)
     }
     setLoading(true)
     void (async () => {
@@ -291,16 +366,16 @@ export function useCreationCatalog(base: string, book: StudioBookDetail) {
     return () => {
       active = false
     }
-  }, [base, book, identity, refreshToken])
-  return {
-    catalog,
-    loading,
-    error,
+  }, [
+    base,
+    book,
+    identity,
+    refreshToken,
+    previousIdentity,
+    setCatalog,
     setError,
-    refresh,
-    forget: (id: string) =>
-      setCatalog((current) =>
-        current ? { ...current, runs: current.runs.filter((run) => run.id !== id) } : current,
-      ),
-  }
+    setLoading,
+    setSoundRefreshBusy,
+    setSoundRefreshError,
+  ])
 }

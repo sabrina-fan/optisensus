@@ -8,6 +8,7 @@ import { BatchPanel } from './StudioBatchQueue.tsx'
 import { billingSummary, modeLabelOf } from './studio-creation-model.ts'
 import type {
   CreationBatchController,
+  CreationCatalogController,
   CreationFeedbackController,
   CreationSelectionController,
 } from './useStudioCreation.ts'
@@ -26,6 +27,7 @@ type CreationFormProps = {
   feedback: CreationFeedbackController
   batch: CreationBatchController
   actions: CreationActionsController
+  catalogState: CreationCatalogController
 }
 
 function PlanRanking({ plan }: { plan: CreationPlan }) {
@@ -234,7 +236,14 @@ export function StudioCreationForm(props: CreationFormProps) {
         selection={selection}
         locked={locked}
       />
-      <CreationSoundControls selection={selection} disabled={locked} preview={catalog.cc0Preview === true} />
+      <CreationSoundControls
+        selection={selection}
+        disabled={locked}
+        preview={catalog.cc0Preview === true}
+        catalog={catalog}
+        catalogState={props.catalogState}
+        canWrite={canWrite}
+      />
       <PlanPreview plan={selection.plan} catalog={catalog} />
       <CreationActions mode={selection.mode} busy={feedback.busy} locked={locked} actions={actions} />
       <BatchPanel

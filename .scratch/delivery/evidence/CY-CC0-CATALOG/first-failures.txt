@@ -1,0 +1,37 @@
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<worktree>/apps/api/src/cy-cc0/protocol.ts' imported from <worktree>/apps/api/test/cy-cc0-catalog.test.mts
+  code: 'ERR_MODULE_NOT_FOUND',
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<worktree>/apps/api/src/cy-cc0/network.ts' imported from <worktree>/apps/api/test/cy-cc0-control.test.mts
+  code: 'ERR_MODULE_NOT_FOUND',
+✖ DATA-001 原包导入业务约束、跨台引用与撤回保留副本 (62.933916ms)
+ℹ tests 8
+ℹ pass 7
+ℹ fail 1
+✖ DATA-001 原包导入业务约束、跨台引用与撤回保留副本 (62.933916ms)
+  error: new row for relation "bundle_batches" violates check constraint "bundle_batches_check"
+    code: '23514',
+    detail: 'Failing row contains (cc0-probe, cy-cc0, cy, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 1, active, synthetic, null, {}, 2026-12-30 22:34:16.227, null, null).',
+✖ 拒绝伪造域名、注释授权、混合授权和畸形摘要 (0.997084ms)
+✖ 多轮排队后释放名额，DNS 挂起也受总超时约束 (5001.19ms)
+✖ failing tests:
+✖ 拒绝伪造域名、注释授权、混合授权和畸形摘要 (0.997084ms)
+✖ 多轮排队后释放名额，DNS 挂起也受总超时约束 (5001.19ms)
+  'test timed out after 5000ms'
+✖ 搜索筛选必须可见，拒绝注释和 data 属性伪装 (0.534041ms)
+✖ failing tests:
+✖ 搜索筛选必须可见，拒绝注释和 data 属性伪装 (0.534041ms)
+    actual: [ 'https://opengameart.org/content/mouse-click' ],
+    expected: [],
+  "newDebt": 48
+AssertionError [ERR_ASSERTION]: 依赖边界违规 no-cycles，详见 .cache/architecture/dependencies.json
+//:unused:check: ControlledHeaderValue  type  apps/api/src/cy-cc0/network.ts:8:13
+//:unused:check: ControlledDnsAddress   type  apps/api/src/cy-cc0/network.ts:33:13
+AssertionError [ERR_ASSERTION]: knip 失败 1
+apps/api/test/cy-cc0-catalog.test.mts:361:19 typescript(no-unsafe-call) Unsafe call of a(n) `error` type typed value.
+apps/api/test/cy-cc0-catalog.test.mts:370:9 typescript(no-unsafe-call) Unsafe call of a(n) `error` type typed value.
+  route.continue: Route is already handled!
+$ node tools/migration/run.mts gate CY-CC0-CATALOG
+197 项归属唯一，152 张工单，19 批，78 个编号，0 项待确认，8 项暂不纳入当前交付。
+文档检查通过，66 个功能编号，12 项后端能力，195 个待办，6 条目标命令。
+清单勾选进度（不代表发布验收通过）　功能 7/66，后端 0/12。
+无此编号 CY-CC0-CATALOG
+[ELIFECYCLE] Command failed with exit code 1.

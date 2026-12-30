@@ -272,14 +272,15 @@ async function rejected(db: Client, sql: string, code: string, params: Array<str
 async function assertBatchPolicy(db: Client) {
   const insert = `INSERT INTO business.bundle_batches
     (id,source,workbench,source_sha256,version,status,created_by_user_id,report)
-    VALUES ($1,$2,$2,repeat('a',64),$3,'active','synthetic','{}')`
+    VALUES ($1,$2,$3,repeat('a',64),$4,'active','synthetic','{}')`
   await rejected(db, "DELETE FROM business.bundle_batches WHERE source='tutorial'", '23503')
-  await db.query(insert, ['ic', 'ic', 1])
-  await rejected(db, insert, '23505', ['second', 'ic', '2'])
+  await db.query(insert, ['ic', 'ic', 'ic', 1])
+  await rejected(db, insert, '23505', ['second', 'ic', 'ic', 2])
   for (const field of [
     "status='other'",
     'version=0',
     "source='tutorial', workbench='cy'",
+    "source='cy-cc0', workbench='ic'",
     "source='unknown'",
     "source='jm'",
     "source_sha256=' '",
@@ -287,9 +288,19 @@ async function assertBatchPolicy(db: Client) {
     await rejected(db, `UPDATE business.bundle_batches SET ${field} WHERE id='ic'`, '23514')
   }
   await db.query("UPDATE business.bundle_batches SET status='superseded' WHERE id='ic'")
-  await db.query(insert, ['second', 'ic', 2])
+  await db.query(insert, ['second', 'ic', 'ic', 2])
   await rejected(db, "UPDATE business.bundle_batches SET version=1 WHERE id='second'", '23505')
-  for (const source of ['jm', 'cy']) await db.query(insert, [source, source, 1])
+  for (const source of ['jm', 'cy']) await db.query(insert, [source, source, source, 1])
+  for (const workbench of ['ic', 'jm', 'cy-cc0']) {
+    await rejected(db, insert, '23514', ['cc0-wrong', 'cy-cc0', workbench, 1])
+  }
+  await db.query(insert, ['cc0-probe', 'cy-cc0', 'cy', 1])
+  await rejected(db, insert, '23505', ['cc0-second', 'cy-cc0', 'cy', 2])
+  await db.query(
+    `INSERT INTO business.bundle_batches
+      (id,source,workbench,source_sha256,version,status,created_by_user_id,report)
+      VALUES ('tutorial-probe','tutorial','ic',repeat('a',64),1000001,'superseded','synthetic','{}')`,
+  )
 }
 
 async function assertEntryPolicy(db: Client) {

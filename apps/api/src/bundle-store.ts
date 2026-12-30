@@ -239,6 +239,7 @@ export function bundleOperations(db: ConnectedBusinessClient) {
         select: { id: true, createdAt: true },
       }),
     cyStyleOriginals: (batchId: string) => cyStyleOriginals(db, batchId),
+    cyCc0Head: () => cyCc0Head(db),
     async activeCyStyle(id: string) {
       const source = await db.bundleEntry.findFirst({
         where: {
@@ -276,5 +277,19 @@ export function bundleOperations(db: ConnectedBusinessClient) {
       db.$transaction((tx) => copyEntryOnce(tx, scope, id, requestId)),
     edit: (scope: Scope, id: string, edit: CopyEdit) =>
       db.$transaction((tx) => editCopy(tx, scope, id, edit)),
+  }
+}
+
+async function cyCc0Head(db: ConnectedBusinessClient) {
+  const row = await db.bundleBatch.findFirst({
+    where: { source: 'cy-cc0', workbench: 'cy' },
+    orderBy: { version: 'desc' },
+  })
+  if (!row || typeof row.id !== 'string' || typeof row.status !== 'string') return null
+  return {
+    id: row.id,
+    version: rowNumber(row, 'version'),
+    status: row.status,
+    report: row.report,
   }
 }

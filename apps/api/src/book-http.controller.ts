@@ -185,6 +185,13 @@ export class BookController {
     )
   }
 
+  @Post(`${base}/:bookId/creation/sound-catalog/refresh`)
+  creationSoundCatalogRefresh(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationSoundCatalogRefresh(routeOf(request), routeParam(request, 'bookId')),
+    )
+  }
+
   @Post(`${base}/:bookId/drafts/:draftId/creation/plan`)
   creationPlan(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'books.request_failed', () =>

@@ -1,3 +1,5 @@
+import { isSoundCatalog, type CreationSoundCatalogStatus } from './cy-cc0-catalog.ts'
+export type { CreationSoundCatalogStatus } from './cy-cc0-catalog.ts'
 import type { Cny } from './cny.ts'
 import { usageAmount } from './usage-amount.ts'
 import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
@@ -127,6 +129,7 @@ export type CreationRun = {
 
 export type CreationCatalog = {
   cc0Preview?: boolean
+  soundCatalog?: CreationSoundCatalogStatus
   bookId: string
   modes: CreationMode[]
   styles: CreationStyle[]
@@ -292,10 +295,18 @@ function parseCatalog(value: unknown): CreationCatalog {
   }
   return {
     ...(catalog as unknown as CreationCatalog),
+    ...(catalog.soundCatalog === undefined
+      ? {}
+      : { soundCatalog: parseSoundCatalog(catalog.soundCatalog, '创作目录响应无效') }),
     runs: parseRuns(catalog.runs, '创作目录响应无效'),
   }
 }
 
+function parseSoundCatalog(value: unknown, fallback: string): CreationSoundCatalogStatus {
+  const status = recordOf(value)
+  if (!status || !isSoundCatalog(status)) throw invalidResponse(fallback)
+  return status
+}
 function parsePlan(value: unknown): CreationPlan {
   const plan = recordOf(value)
   if (
@@ -344,6 +355,18 @@ export function bookPath(base: string, bookId: string, suffix = ''): string {
 export async function getStudioCreationCatalog(base: string, bookId: string): Promise<CreationCatalog> {
   const payload = await requestCreation(bookPath(base, bookId, '/creation'), undefined, '创作目录加载失败')
   return parseCatalog(payload.creation)
+}
+
+export async function refreshStudioSoundCatalog(
+  base: string,
+  bookId: string,
+): Promise<CreationSoundCatalogStatus> {
+  const payload = await requestCreation(
+    bookPath(base, bookId, '/creation/sound-catalog/refresh'),
+    { method: 'POST', headers: { Accept: 'application/json' } },
+    'CC0 音效目录刷新失败',
+  )
+  return parseSoundCatalog(payload.soundCatalog, 'CC0 音效目录响应无效')
 }
 
 export async function planStudioCreation(
