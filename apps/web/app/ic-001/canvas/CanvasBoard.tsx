@@ -122,6 +122,9 @@ function Surface({ b, edit, workspace }: SurfaceProps) {
       aria-label="无限画布编辑区"
       ref={b.surface}
       style={surfaceStyle}
+      onClickCapture={g.click}
+      onDoubleClickCapture={g.preventMenuRepeat}
+      onDoubleClick={g.doubleClick}
       onPointerDown={g.down}
       onPointerMove={g.move}
       onPointerUp={g.up}
@@ -147,7 +150,7 @@ function Surface({ b, edit, workspace }: SurfaceProps) {
       {!b.current.nodes.length && (
         <div className={styles.empty}>
           <strong>从一个节点开始</strong>
-          <p>从上方添加节点，或拖入图片、音频和视频</p>
+          <p>双击空白处添加节点，或拖入图片、音频和视频</p>
         </div>
       )}
       {!g.menu && <Legend b={b} close={g.cancel} />}
