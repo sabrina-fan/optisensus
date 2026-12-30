@@ -210,3 +210,39 @@ async function assertBudgetBoundaries({ h, sc, body, read, submissions }: Meter)
 
   return submit
 }
+
+test('脚本分镜使用已配置的文本模型，未开预算仍按用户记账，同键重放不重投', async (t) => {
+  const { h, sc, base, body, read, submissions } = await setupMeter(t)
+  const purpose = 'script.storyboard'
+  const profileKey = 'storyboard-default'
+  seedLProfile(h.simulator, sc.group.namespace, {
+    ...base,
+    profileKey,
+    purpose,
+    capabilities: ['text.generate', 'vision.analyze'],
+  })
+  const views = capabilitiesOf(await h.api(sc, '/capabilities?purpose=' + purpose))
+  assert.deepEqual(
+    views.map((x) => x.profileKey),
+    [profileKey],
+  )
+  const request = {
+    ...body,
+    purpose,
+    profileKey,
+    expectedModel: { modelId, configVersion: views[0]!.configVersion },
+    input: { messages: [{ role: 'user', content: '合成分镜' }] },
+  }
+  const first = await h.api(sc, '/invocations', { method: 'POST', body: request })
+  const original = invocationOf(first, 202)
+  assert.equal(original.status, 'succeeded')
+  const again = invocationOf(await h.api(sc, '/invocations', { method: 'POST', body: request }), 200)
+  assert.equal(again.invocationId, original.invocationId)
+  assert.equal(submissions(), 1)
+  const orders = await read()
+  assert.equal(orders.length, 1)
+  assert.equal(orders[0]!.purpose, purpose)
+  assert.equal(orders[0]!.invocationId, original.invocationId)
+  assert.equal(orders[0]!.userId, sc.group.account.userId)
+  assert.equal(orders[0]!.chargedCny, null)
+})

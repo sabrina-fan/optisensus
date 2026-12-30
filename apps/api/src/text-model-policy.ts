@@ -5,6 +5,7 @@ import type { TextOrder } from './budgeted-call-types.js'
 
 const textPurposes = new Set([
   'text.generate',
+  'script.storyboard',
   'book.free',
   'book.ideas',
   'book.layout',
