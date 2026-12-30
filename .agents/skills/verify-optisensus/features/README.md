@@ -28,6 +28,11 @@
 | IC-NODE-WRITEBACK 节点结果恢复 | 发单后关页，重开播放已生成语音，混合失败只重试一项 | Web `ic-node-writeback.spec.mts` |
 | IC-NODE-MEDIA-EDIT 媒体原位替换 | 选择项目素材原位替换，撤销、重做和重开核对版本 | Web `ic-node-media-edit.spec.mts` |
 | IC-NODE-PROMPT 提示词 | 放大编辑，取消或切换节点，复制原文后撤权再试 | Web `ic-node-prompt.spec.mts` |
+| SH-LIB-PUBLISH 公开与撤回 | 双窗收藏、下载，撤回后核对旧页及已签链接 | Web `asset-catalog.spec.mts` |
+| IC-LIB-NODE 节点入库 | 从节点保存到个人库，删除来源后重开新画布播放 | Web `ic-lib-node.spec.mts` |
+| SH-LIB-PICK 跨工作台选用 | 在画布、剪辑与口播分别选用同一版本，撤回后重开并核对用途 | Web `asset-picker.spec.mts` |
+| SH-REF-ENTRY 对标资料 | 录入链接、文字和本人图像，仅公开获准摘要并验证撤回 | Web `reference-entry.spec.mts` |
+| SH-REF-BATCH 批量登记 | 预览三种文件，重试失败行并核对回执和私有范围 | Web `reference-batch-linked.spec.mts` |
 | [统一验证与复验](cli.md) | pnpm verify | .cache/verify/ 下的运行记录 |
 | [筛选与检查行为对照](report.md) | pnpm migration:verify | .cache/migration/report.png |
 | [本地媒体代理与下载截图](player.md) | pnpm test:media 和 pnpm migration:verify | .cache/migration/player.png |

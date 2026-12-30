@@ -204,6 +204,9 @@ export function ReferenceEntry({ api, id, canWrite }: Props) {
     <main className="ref-entry">
       <nav>
         <a href={back}>返回个人库</a>
+        {!id && canWrite && (
+          <a href={'/asset-catalog/reference-batch?' + new URLSearchParams(api)}>批量导入对标资料</a>
+        )}
       </nav>
       {id ? (
         <Detail key={id} api={api} id={id} />

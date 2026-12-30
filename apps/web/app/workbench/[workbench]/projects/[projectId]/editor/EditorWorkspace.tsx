@@ -17,7 +17,7 @@ import { EditorExportPanel } from './EditorExportPanel.tsx'
 import { EditorHandoffPanel } from './EditorHandoffPanel.tsx'
 import { EditorHistoryPanel } from './EditorHistoryPanel.tsx'
 import { EditorInspection, EditorPreviewPanel } from './EditorPreviewPanel.tsx'
-import { EditorSetupPanel } from './EditorSetupPanel.tsx'
+import { EditorSetupPanel, ReplacementPicker, usePickerOptions } from './EditorSetupPanel.tsx'
 import { EditorSoundPanel } from './EditorSoundPanel.tsx'
 import { useEditorDelivery } from './use-editor-delivery.ts'
 import { useEditorWorkspace } from './use-editor-workspace.ts'
@@ -178,7 +178,7 @@ function EditorReadyContent({
 
 function EditorContent({
   state,
-  assetOptions,
+  assetOptions: options,
   assetsBase,
   workspaceId,
   projectId,
@@ -191,6 +191,7 @@ function EditorContent({
   projectId: string
   canWrite: boolean
 }) {
+  const { assetOptions, remember } = usePickerOptions(options)
   const editor = state.editor
   if (!editor) return null
   if (!editor.initialized) {
@@ -207,6 +208,9 @@ function EditorContent({
     }
     return (
       <EditorSetupPanel
+        workspaceId={workspaceId}
+        projectId={projectId}
+        remember={remember}
         library={cyProjectLink(workspaceId, projectId, 'library')}
         assetsBase={assetsBase}
         assets={assetOptions}
@@ -218,15 +222,18 @@ function EditorContent({
   const latest = editor.active
   if (!latest || !(state.viewDetail ?? latest)) return null
   return (
-    <EditorReadyContent
-      state={state}
-      latest={latest}
-      assetOptions={assetOptions}
-      assetsBase={assetsBase}
-      workspaceId={workspaceId}
-      projectId={projectId}
-      canWrite={canWrite}
-    />
+    <>
+      {canWrite && <ReplacementPicker {...{ state, workspaceId, projectId, remember }} />}
+      <EditorReadyContent
+        state={state}
+        latest={latest}
+        assetOptions={assetOptions}
+        assetsBase={assetsBase}
+        workspaceId={workspaceId}
+        projectId={projectId}
+        canWrite={canWrite}
+      />
+    </>
   )
 }
 

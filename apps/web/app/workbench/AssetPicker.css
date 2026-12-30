@@ -1,0 +1,107 @@
+.os-asset-picker {
+  width: min(680px, 92vw);
+  max-height: 86dvh;
+  padding: 20px;
+  color: var(--os-color-text, #332b22);
+  background: var(--os-color-surface, #fffaf2);
+  border: 1px solid var(--os-color-border, #ddd1bf);
+  border-radius: 14px;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  --picker-line: var(--os-color-border, #ddd1bf);
+  --picker-action: var(--os-color-accent, #884715);
+}
+.os-asset-picker::backdrop {
+  background: rgb(29 23 17 / 44%);
+}
+.os-asset-picker :is(header, nav, footer) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.os-asset-picker header {
+  justify-content: space-between;
+  font-size: 17px;
+}
+.os-asset-picker fieldset {
+  border: none;
+  min-width: 0;
+  padding: 0;
+  margin: 14px 0;
+}
+.os-asset-picker :is(input, button) {
+  font: inherit;
+  border: 1px solid var(--picker-line);
+  border-radius: 7px;
+  color: inherit;
+  padding: 8px 12px;
+  background: transparent;
+}
+.os-asset-picker input {
+  flex: 1;
+  min-width: 130px;
+}
+.os-asset-picker button {
+  cursor: pointer;
+}
+.os-asset-picker button:enabled:hover {
+  border-color: var(--picker-action);
+}
+.os-asset-picker button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.os-asset-picker :is(button[aria-pressed='true'], footer button:last-child) {
+  background: var(--picker-action);
+  color: var(--os-color-on-accent, #fffaf2);
+}
+.os-asset-picker fieldset > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+  min-height: 220px;
+  overflow-wrap: anywhere;
+}
+.os-asset-picker fieldset > div > div {
+  max-height: 40vh;
+  overflow: auto;
+}
+.os-asset-picker fieldset > div > div button {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 5px;
+  overflow-wrap: anywhere;
+}
+.os-asset-picker section {
+  border-left: 1px solid var(--picker-line);
+  padding-left: 16px;
+}
+.os-asset-picker section:empty:before {
+  content: '选择素材查看版本和用途';
+}
+.os-asset-picker small {
+  display: block;
+  color: var(--os-color-text-muted, #715e49);
+  margin: 4px 0;
+}
+.os-asset-picker :is(img, video, audio),
+.os-picker-media {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+@media (max-width: 540px) {
+  .os-asset-picker fieldset > div {
+    grid-template-columns: 1fr;
+  }
+  .os-asset-picker fieldset > div > div {
+    max-height: 22vh;
+  }
+  .os-asset-picker section {
+    border-left: 0;
+    padding: 0;
+  }
+}

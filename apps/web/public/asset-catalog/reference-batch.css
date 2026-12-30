@@ -1,0 +1,118 @@
+.ref-batch .format {
+  margin: 18px 0;
+}
+.ref-batch summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 6px 0;
+}
+.ref-batch .picker,
+.ref-batch .batch-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ref-batch .picker {
+  border: 1px dashed #858ea488;
+  padding: 18px;
+  border-radius: 10px;
+  background: #828ba20d;
+}
+.ref-batch details[open] + small {
+  display: none;
+}
+.ref-batch .picker label {
+  position: relative;
+  overflow: hidden;
+}
+.ref-batch .picker label:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.ref-batch .picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.ref-batch .picker label,
+.ref-batch .batch-actions button {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  padding: 10px 16px;
+  border: 1px solid #858ea477;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-right: 8px;
+}
+.ref-batch .batch-actions button:first-child {
+  background: #384799;
+  color: #f8f9ff;
+}
+.ref-batch :disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.ref-batch .batch-actions:not(:has(button:not([hidden]))) {
+  display: none;
+}
+.ref-batch .batch-actions,
+.ref-batch [role='status'] {
+  margin: 18px 0;
+}
+.ref-batch table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-bottom: 14px;
+}
+.ref-batch td,
+.ref-batch th {
+  vertical-align: top;
+  text-align: left;
+  padding: 12px;
+  border-bottom: 1px solid #858ea44d;
+}
+.ref-batch th {
+  background: #828ba214;
+  font-size: 14px;
+}
+.ref-batch th:first-child {
+  box-sizing: border-box;
+  width: 4.5em;
+  white-space: nowrap;
+}
+.ref-batch th:last-child {
+  width: 33%;
+}
+.ref-batch tr[data-state='error'] td:last-child {
+  color: light-dark(#9f371a, #ffc29d);
+}
+.ref-batch tr[data-state='saved'] td:last-child {
+  color: light-dark(#16634c, #93e6c2);
+}
+.ref-batch td small {
+  white-space: pre-wrap;
+}
+.ref-batch summary:hover,
+.ref-batch button:hover {
+  text-decoration: underline;
+}
+@media (max-width: 560px) {
+  .catalog.ref-batch {
+    padding: 12px;
+    margin: 0;
+  }
+  .ref-batch th,
+  .ref-batch td {
+    padding: 8px 4px;
+  }
+  .ref-batch h1 {
+    font-size: 22px;
+  }
+}

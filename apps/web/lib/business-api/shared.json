@@ -3,6 +3,7 @@
   "SH-002": [
     "fileIntake",
     "referenceEntry",
+    "referenceBatch",
     "preview",
     "gallery",
     "library",

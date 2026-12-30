@@ -1,3 +1,4 @@
+import { CanvasPicker, AssetProjects } from './AssetPickerNode.tsx'
 import { DeliveryPanel } from '../../workbench/DeliveryPanel.tsx'
 import { PromptPanel } from '../../workbench/prompts/PromptPanel.tsx'
 import { PersonalAssetsPanel } from '../../workbench/personal-assets/PersonalAssetsPanel.tsx'
@@ -145,7 +146,7 @@ export function CanvasSources({
   }
   return (
     <SourceContext.Provider value={scope}>
-      {children}
+      <AssetProjects.Provider value={detail}>{children}</AssetProjects.Provider>
       {detail &&
         Array.from(panels, ([source, host]) =>
           createPortal(
@@ -212,6 +213,7 @@ function SourcePicker({ board, detail }: { board: Board; detail: WorkbenchDetail
           </button>
         ))}
       </div>
+      <CanvasPicker board={board} detail={detail} />
       {error && <p role="alert">{error}</p>}
       <div ref={slot} />
     </>
