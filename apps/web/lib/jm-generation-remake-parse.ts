@@ -339,19 +339,24 @@ const moneyKeys = [
   'accountAvailableAfter',
   'accountShortfall',
 ] as const
+// 未核价时旧微元差额只能填 0，两个人民币差额均明确为 null 才按未知校验。
+function remakeMoney(record: JsonRecord, unpriced: boolean) {
+  if (!unpriced || record.remainingAfter !== null || record.accountAvailableAfter !== null) return record
+  if (record.shortfall !== 0 || record.accountShortfall !== 0) return record
+  if (record.shortfall_cny !== null || record.account_shortfall_cny !== null) return record
+  return { ...record, shortfall: null, accountShortfall: null }
+}
+
 function parseRemakeCost(value: unknown): JmRemakeCost | undefined {
   const record = asRecord(value)
   if (!record) return undefined
   const pricing = parseRemakeCostPricing(record)
   const totals = parseRemakeCostTotals(record)
   if (pricing === undefined || totals === undefined) return undefined
-  const currency = verifiedCurrency(record, moneyKeys)
+  const unpriced = pricing.additionalEstimatedAmount === null && pricing.pricingStatus === 'unverified'
+  const currency = verifiedCurrency(remakeMoney(record, unpriced), moneyKeys)
   if (!currency) return undefined
-  if (
-    record.price_source === 'unknown' &&
-    record.additionalEstimatedAmount === null &&
-    record.pricingStatus === 'unverified'
-  )
+  if (record.price_source === 'unknown' && unpriced)
     return { ...pricing, ...totals, ...currency, price_source: 'unknown' }
   return { ...pricing, ...totals, ...currency }
 }
