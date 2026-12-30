@@ -291,6 +291,7 @@ function useTurnRequest(input: RunInput, draft: TurnDraft, reasoning: Reasoning)
     clear,
     cancel,
     skill,
+    submitting: running,
     busy,
     disabled,
     execute: (answers?: number[]) => executeTurn(context, answers),
@@ -301,8 +302,20 @@ export function useRunExecution(input: RunInput) {
   const [reasoning, setReasoning] = useState<Reasoning>('profile')
   const draft = useTurnDraft(input)
   const { scope, summary, message, error, setError, changeMessage, reset, approval, setApproval } = draft
-  const { result, setResult, toolMode, setToolMode, dialog, clear, cancel, skill, busy, disabled, execute } =
-    useTurnRequest(input, draft, reasoning)
+  const {
+    result,
+    setResult,
+    toolMode,
+    setToolMode,
+    dialog,
+    clear,
+    cancel,
+    skill,
+    submitting,
+    busy,
+    disabled,
+    execute,
+  } = useTurnRequest(input, draft, reasoning)
   const { canSelectSkill, systemSkill, setSkill } = skill
   return {
     summary,
@@ -327,6 +340,7 @@ export function useRunExecution(input: RunInput) {
       setError(null)
       setResult(null)
     },
+    submitting,
     running: busy,
     canSelectSkill,
     systemSkill,
@@ -343,6 +357,7 @@ export function useRunExecution(input: RunInput) {
     dialog,
     turns: dialog.turns,
     open: (key: string) => {
+      if (submitting) return
       cancel()
       clear()
       reset()
