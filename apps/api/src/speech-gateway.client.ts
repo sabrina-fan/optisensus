@@ -1,3 +1,4 @@
+import { checkSpeechVoice } from './voice-clone-guard.js'
 import { matchesSynthesisReceipt } from './mp-006-synthesis-views.js'
 import { accessFail } from './access-policy.js'
 import { IdentityConfigError, type ServiceJwtConfig } from './identity-config.js'
@@ -352,6 +353,7 @@ export class SpeechGatewayClient {
     traceId: string,
     lookup: boolean,
   ) {
+    checkSpeechVoice(input)
     const payload = await this.orderRequest(MP006_PATHS.syntheses, caller, input, traceId, lookup)
     const view = parseSynthesisResponse(payload)
     if (!view || !matchesSynthesisReceipt(input, view)) responseInvalid()

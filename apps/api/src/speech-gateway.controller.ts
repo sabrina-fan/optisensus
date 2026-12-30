@@ -19,6 +19,22 @@ function routeOf(request: FastifyRequest): SpeechGatewayRoute {
 export class SpeechGatewayController {
   constructor(@Inject(SpeechGatewayService) private readonly speech: SpeechGatewayService) {}
 
+  @Post('v1/workbench/workspaces/:workspaceId/workbenches/ic/projects/:projectId/speech/voice-clones/:action')
+  voiceClone(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'speech.request_failed', () =>
+      this.speech.voiceClone(
+        {
+          workspaceId: routeParam(request, 'workspaceId'),
+          workbench: 'ic',
+          cookieHeader: requestHeader(request, 'cookie'),
+          projectId: routeParam(request, 'projectId'),
+        },
+        routeParam(request, 'action'),
+        request.body,
+      ),
+    )
+  }
+
   @Post(base)
   submitTranscription(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'speech.request_failed', () =>

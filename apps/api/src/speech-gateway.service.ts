@@ -1,7 +1,16 @@
+import { ModelGatewayClient } from './model-gateway.client.js'
+import { resolveApiConfig } from './platform-readiness.js'
+import { AssetDatabaseService } from './asset-database.service.js'
+import { IdentityService } from './identity.service.js'
+import { TaskDatabaseService } from './task-database.service.js'
+import { checkSpeechVoice } from './voice-clone-guard.js'
+import { executeVoiceClone } from './voice-clone-project.js'
+import { parseVoiceClone } from './voice-clone-contract.js'
 import { Inject, Injectable } from '@nestjs/common'
 import { accessFail, type AccessResult } from './access-policy.js'
 import { BudgetedCallService, type BudgetedCallHandle } from './budgeted-call.service.js'
 import {
+  authorizeProjectCall,
   authorizeModelCall,
   logBudgetReconcileFailure,
   type AuthorizedModelCall,
@@ -37,6 +46,38 @@ export class SpeechGatewayService {
     @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
     @Inject(BudgetedCallService) private readonly budgeted: BudgetedCallService,
   ) {}
+
+  @Inject(AssetDatabaseService) private readonly assets!: AssetDatabaseService
+  @Inject(TaskDatabaseService) private readonly tasks!: TaskDatabaseService
+  @Inject(IdentityService) private readonly identity!: IdentityService
+
+  async voiceClone(
+    route: SpeechGatewayRoute & { projectId: string },
+    action: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    const command = parseVoiceClone(action, body)
+    const { call } = await authorizeProjectCall(
+      this.workbench,
+      route,
+      'speech.voice-clones.' + command.action,
+    )
+    return executeVoiceClone(
+      {
+        call,
+        assets: await this.assets.store(),
+        store: await this.tasks.store(),
+        identity: this.identity,
+        client: new ModelGatewayClient(
+          resolveApiConfig(process.env).platform,
+          this.identity.serviceJwtConfig(),
+        ),
+        budgeted: this.budgeted,
+        speech: this.client(call),
+      },
+      command,
+    )
+  }
 
   private authorize(route: SpeechGatewayRoute, action: string, writable: boolean) {
     return authorizeModelCall(this.workbench, route, action, writable)
@@ -136,6 +177,7 @@ export class SpeechGatewayService {
     const call = await this.authorize(route, 'speech.syntheses.submit', true)
     const parsed = parseSpeechSynthesisBody(body)
     if (parsed === undefined) invalidInput()
+    checkSpeechVoice(parsed)
     const synthesis = await this.client(call).submitSynthesis(
       call.caller,
       parsed,
@@ -149,6 +191,8 @@ export class SpeechGatewayService {
     const id = parseSynthesisId(synthesisId)
     if (id === undefined) invalidInput()
     const synthesis = await this.client(call).getSynthesis(call.caller, id, platformTraceId(currentTraceId()))
+    if (synthesis.voice.startsWith('clone:'))
+      accessFail('SPEECH_ACCESS_DENIED', '请从原项目查回声音复刻任务', 403, 'voice_project_required')
     return { status: 200, body: { status: 'ok', synthesis } }
   }
 }

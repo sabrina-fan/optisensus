@@ -177,7 +177,7 @@ function parseInvocationIdentity(
   body: Record<string, unknown>,
 ): Omit<ModelInvocationInput, 'input'> | undefined {
   const { purpose, profileKey, idempotencyKey, parameters } = body
-  if (!matchesPattern(purpose, MP005_PATTERNS.purpose)) return undefined
+  if (purpose === 'speech.enroll' || !matchesPattern(purpose, MP005_PATTERNS.purpose)) return undefined
   if (!matchesPattern(profileKey, MP005_PATTERNS.profileKey)) return undefined
   if (!matchesPattern(idempotencyKey, MP005_PATTERNS.profileKey)) return undefined
   if (!isRecord(parameters)) return undefined
