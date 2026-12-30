@@ -1,3 +1,4 @@
+import { QuickBar } from './BoardQuick.tsx'
 import { ImageCommands, useImageTools, type Choose } from './BoardImageTools.tsx'
 import { settingsCopy } from './board-copy.ts'
 import { focusSection } from './CanvasStudio.tsx'
@@ -72,7 +73,8 @@ export function Rail({ workspace, b, g, fit, edit }: RailProps) {
       </div>
       {map && <BoardMap b={b} onKeyDown={mapKey} />}
       {images.dialog}
-      {g.menu && <Menu choose={images.choose} b={b} g={g} edit={edit} trigger={trigger} />}
+      {!g.menu && <SelectedImage b={b} choose={images.choose} />}
+      {g.menu && <Menu images={images} b={b} g={g} edit={edit} trigger={trigger} />}
     </>
   )
 }
@@ -80,10 +82,10 @@ type MenuProps = {
   b: Board
   g: Gestures
   edit: (id: string) => void
-  choose: Choose
+  images: ReturnType<typeof useImageTools>
   trigger: RefObject<HTMLButtonElement | null>
 }
-function Menu({ choose, b, g, edit, trigger }: MenuProps) {
+function Menu({ images, b, g, edit, trigger }: MenuProps) {
   const panel = useToolPopup(trigger, g.cancel)
   function dismiss() {
     g.cancel()
@@ -126,7 +128,7 @@ function Menu({ choose, b, g, edit, trigger }: MenuProps) {
           删除连线
         </button>
       ) : node ? (
-        <NodeActions choose={choose} b={b} node={node} edit={edit} close={g.cancel} />
+        <NodeActions images={images} b={b} node={node} edit={edit} close={g.cancel} />
       ) : (
         <Creator b={b} point={point} close={g.cancel} />
       )}
@@ -169,21 +171,19 @@ export function Jump({ name, dirty }: { name: '画布库' | '节点工具'; dirt
 
 type NodeActionsProps = {
   b: Board
-  choose: Choose
+  images: ReturnType<typeof useImageTools>
   node: Board['current']['nodes'][number]
   edit: (id: string) => void
   close: () => void
 }
-function NodeActions({ choose, b, node, edit, close }: NodeActionsProps) {
+function NodeActions({ images, b, node, edit, close }: NodeActionsProps) {
+  function inspect() {
+    close()
+    edit(node.id)
+  }
   return (
     <div className={styles.palette} role="group" aria-label="节点操作">
-      <button
-        aria-label="节点属性"
-        onClick={() => {
-          close()
-          edit(node.id)
-        }}
-      >
+      <button aria-label="节点属性" onClick={inspect}>
         节点属性
       </button>
       <ImageCommands
@@ -191,21 +191,10 @@ function NodeActions({ choose, b, node, edit, close }: NodeActionsProps) {
         node={node}
         choose={(selection) => {
           close()
-          choose(selection)
+          images.choose(selection)
         }}
       />
-      {!['director', 'group'].includes(node.type) && (
-        <button
-          aria-label="复制生成配置"
-          disabled={b.locked}
-          onClick={() => {
-            close()
-            b.append(settingsCopy(node))
-          }}
-        >
-          复制生成配置
-        </button>
-      )}
+      <ExtraActions b={b} close={close} node={node} images={images} />
       <button
         disabled={b.locked}
         onClick={() => {
@@ -225,5 +214,43 @@ function NodeActions({ choose, b, node, edit, close }: NodeActionsProps) {
         {node.type === 'group' ? '解散分组' : '删除节点'}
       </button>
     </div>
+  )
+}
+
+function SelectedImage({ b, choose }: { b: Board; choose: Choose }) {
+  if (b.current.selection.length !== 1) return null
+  const node = b.current.nodes.find((n) => n.id === b.current.selection[0])
+  if (!node || !['image', 'panorama'].includes(node.type)) return null
+  return <QuickBar b={b} choose={choose} node={node} />
+}
+function ExtraActions({ b, close, node, images }: Omit<NodeActionsProps, 'edit'>) {
+  return (
+    <>
+      {' '}
+      {node.type === 'group' && (
+        <button
+          aria-label="下载整组"
+          disabled={b.locked}
+          onClick={() => {
+            close()
+            images.download(node)
+          }}
+        >
+          下载整组
+        </button>
+      )}
+      {!['director', 'group'].includes(node.type) && (
+        <button
+          aria-label="复制生成配置"
+          disabled={b.locked}
+          onClick={() => {
+            close()
+            b.append(settingsCopy(node))
+          }}
+        >
+          复制生成配置
+        </button>
+      )}
+    </>
   )
 }

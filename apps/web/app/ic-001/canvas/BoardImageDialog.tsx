@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useMemo, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { resized, type Rect, type Process, type ImageTool } from './board-image.ts'
 import styles from './Board.module.css'
 import s from './BoardImage.module.css'
@@ -54,6 +54,12 @@ function useOptions(tool: ImageTool) {
 type Options = ReturnType<typeof useOptions>
 function Picture({ options, src }: { options: Options; src: string }) {
   const { img, loaded, fail, rect, change, rows, columns, target, w, h, tool } = options
+  const gridStyle = useMemo(
+    () => ({
+      backgroundSize: 100 / Math.max(1, columns) + '% ' + 100 / Math.max(1, rows) + '%',
+    }),
+    [columns, rows],
+  )
   return (
     <div className={s.preview}>
       <div className={s.picture}>
@@ -71,14 +77,7 @@ function Picture({ options, src }: { options: Options; src: string }) {
           }}
         />
         {img && tool === '裁剪' && <CropOverlay w={w} h={h} rect={rect} change={change} />}
-        {img && tool === '切图' && (
-          <div
-            className={s.grid}
-            style={{
-              backgroundSize: 100 / Math.max(1, columns) + '% ' + 100 / Math.max(1, rows) + '%',
-            }}
-          />
-        )}
+        {img && tool === '切图' && <div className={s.grid} style={gridStyle} />}
       </div>
     </div>
   )
@@ -237,6 +236,15 @@ function CropOverlay({
       height: Math.abs(a.y - p.y),
     })
   }
+  const rectStyle = useMemo(
+    () => ({
+      left: (100 * rect.x) / w + '%',
+      top: (100 * rect.y) / h + '%',
+      width: (100 * rect.width) / w + '%',
+      height: (100 * rect.height) / h + '%',
+    }),
+    [rect, w, h],
+  )
   return (
     <div
       className={s.crop}
@@ -250,14 +258,7 @@ function CropOverlay({
         origin.current = null
       }}
     >
-      <i
-        style={{
-          left: (100 * rect.x) / w + '%',
-          top: (100 * rect.y) / h + '%',
-          width: (100 * rect.width) / w + '%',
-          height: (100 * rect.height) / h + '%',
-        }}
-      />
+      <i style={rectStyle} />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { BoardReferences, useReferences } from './BoardReferences.tsx'
 import { useEffect, useRef, useState } from 'react'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import {
@@ -148,6 +149,7 @@ function updated(node: CanvasNode, form: FormData, view: PanoramaView) {
 }
 
 export function BoardInspector({ node, b, close }: { node: CanvasNode; b: Board; close: () => void }) {
+  const references = useReferences(b, node)
   const dialog = useRef<HTMLDialogElement>(null)
   const [panorama, set] = useState(node.type === 'panorama')
   const saved = parsePanoramaView(node.metadata.panoramaView)
@@ -157,18 +159,17 @@ export function BoardInspector({ node, b, close }: { node: CanvasNode; b: Board;
   }, [])
   const content = node.type === 'text' ? node.metadata.content : node.metadata.prompt
   return (
-    <dialog ref={dialog} className={styles.dialog} aria-label="节点属性" onClose={close}>
+    <dialog ref={dialog} className={styles.dialog} aria-label="节点属性" onCancel={close}>
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          b.patch(updated(node, new FormData(e.currentTarget), view))
-          dialog.current?.close()
+          references.apply(updated(node, new FormData(e.currentTarget), view))
           close()
         }}
       >
         <header>
           <strong>节点属性</strong>
-          <button type="button" onClick={() => dialog.current?.close()}>
+          <button type="button" onClick={close}>
             关闭
           </button>
         </header>
@@ -198,6 +199,7 @@ export function BoardInspector({ node, b, close }: { node: CanvasNode; b: Board;
               <Camera node={node} />
             </>
           )}
+          <BoardReferences {...references} />
           <button className={styles.primary} type="submit">
             应用修改
           </button>
