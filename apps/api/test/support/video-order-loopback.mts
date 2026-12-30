@@ -3,13 +3,24 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { createPrivateKey, randomBytes } from 'node:crypto'
 import { identityConfig, privatePem, publicKey } from './identity-http-fixtures.mts'
-import { createSimulatorState, seedCredential, seedProfile } from './mp-005-simulator-state.mts'
+import {
+  createSimulatorState,
+  seedCredential,
+  seedProfile,
+  setAuthorization,
+} from './mp-005-simulator-state.mts'
 import { handleSimulatorRequest } from './mp-005-simulator-routes.mts'
 import { authenticate } from './mp-005-simulator-auth.mts'
 import { readJson, sendJson } from './mp-005-simulator-http.mts'
 import { parseSubmit, assertContextMatches } from './mp-005-simulator-submit.mts'
 import { SIM005_VERSION } from './mp-005-simulator-types.mts'
-import { activeHarness as harness, budgetApi, createRule, FEE } from './budgeted-call-http-fixtures.mts'
+import {
+  activeHarness as harness,
+  budgetApi,
+  createRule,
+  FEE,
+  summary,
+} from './budgeted-call-http-fixtures.mts'
 import { openingIdFor } from './permissions-http-flow.mts'
 import type { TaskDatabaseService } from '../../src/task-database.service.ts'
 import type { PriceSource } from '../../src/model-cost.ts'
@@ -286,4 +297,93 @@ async function localScenario(t: TestContext) {
   )
   await harness.restart()
   return f
+}
+
+async function meterScenario(t: TestContext, wb: 'ic' | 'cy') {
+  const f = await videoScenario(wb, 'vendor-async-video')
+  t.after(() => f.close())
+  const address = f.server.address()
+  assert.ok(address && typeof address === 'object')
+  harness.setEnv({
+    TC_PLATFORM_BASE_URL: 'http://127.0.0.1:' + address.port,
+    OPTISENSUS_MODEL_METER_ONLY: 'true',
+  })
+  t.after(() =>
+    harness.setEnv({ TC_PLATFORM_BASE_URL: harness.simulator.url, OPTISENSUS_MODEL_METER_ONLY: undefined }),
+  )
+  await harness.restart()
+  const send = videoEndpoint(f)
+  const ref = { operation: purpose, idempotencyKey: f.body.idempotencyKey }
+  assert.equal((await send('/video/recover', ref)).status, 404)
+  const preview = await send('/video/quote', f.body)
+  assert.equal(preview.status, 200, preview.text)
+  assert.partialDeepStrictEqual(preview.body, { quote: { available: null } })
+  const { confirmation } = (preview.body as { quote: { confirmation: string } }).quote
+  const submit = () => send('', { ...f.body, confirmation })
+  return { f, send, ref, submit }
+}
+
+export async function checkMissingVideo(t: TestContext) {
+  const { f, send, ref, submit } = await meterScenario(t, 'ic')
+  f.state.submitFailures.push({ status: 503, code: 'MODELS_NOT_CONFIGURED' })
+  assert.equal((await submit()).status, 503)
+  await harness.restart()
+  const start = f.state.requests.length
+  for (const response of [await send('/video/recover', ref), await submit()]) {
+    assert.equal(response.status, 404, response.text)
+    assert.partialDeepStrictEqual(response.body, { code: 'MODEL_INVOCATION_NOT_FOUND' })
+  }
+  const lookups = f.state.requests.slice(start).filter((r) => r.path === '/v1/models/invocations/lookup')
+  assert.ok(lookups.length >= 2)
+  assert.equal(
+    f.state.requests.filter((r) => r.method === 'POST' && r.path === '/v1/models/invocations').length,
+    1,
+  )
+  assert.equal(f.state.invocations.size, 0)
+  assert.partialDeepStrictEqual((await send('/video/orders')).body, {
+    orders: [
+      { state: 'submitting', fee: { gross: null, review: 'call_outcome_unknown:platform_unavailable' } },
+    ],
+  })
+  assert.deepEqual(
+    (await summary(f.sc)).ledgerEntries.map((entry) => entry.kind),
+    ['review'],
+  )
+}
+
+export async function checkMeterVideo(t: TestContext, wb: 'ic' | 'cy') {
+  const { f, send, ref, submit } = await meterScenario(t, wb)
+  assert.equal((await send('', f.body)).status, 409)
+  setAuthorization(f.state, f.scope.ownerNamespace, profileKey, 'revoked', null)
+  assert.equal((await submit()).status, 403)
+  assert.equal((await summary(f.sc)).accounts.length, 0)
+  assert.equal(f.state.invocations.size, 0)
+  setAuthorization(f.state, f.scope.ownerNamespace, profileKey, 'active', null)
+  const result = await submit()
+  assert.equal(result.status, 202, result.text)
+  const { invocationId } = (result.body as { invocation: { invocationId: string } }).invocation
+  f.bill.chargedCny = cny(1.000003)
+  const cancelled = await send('/video/cancel', { invocationId })
+  assert.equal(cancelled.status, 200, cancelled.text)
+  assert.partialDeepStrictEqual(cancelled.body, { fee: { gross: 1000003, overBudget: false } })
+  f.bill.refundedCny = cny(0.000002)
+  await harness.restart()
+  const fee = { gross: 1000003, refunded: 2, net: 1000001, overBudget: false }
+  for (const response of [await send('/video/recover', ref), await submit()]) {
+    assert.equal(response.status, 200, response.text)
+    assert.partialDeepStrictEqual(response.body, { fee, replayed: true })
+  }
+  assert.partialDeepStrictEqual((await send('/video/orders')).body, { orders: [{ fee }] })
+  const view = await summary(f.sc)
+  assert.equal(view.accounts.length, 1)
+  assert.match(String(Reflect.get(view.accounts[0]!, 'id')), /^meter_/u)
+  assert.partialDeepStrictEqual(view.accounts, [
+    { limitAmount: 0, reservedAmount: 0, settledAmount: 1000003, reversedAmount: 2 },
+  ])
+  assert.equal(view.ledgerEntries.filter((e) => e.kind === 'settle').length, 1)
+  assert.equal(view.ledgerEntries.filter((e) => e.kind === 'reversal').length, 1)
+  assert.equal(
+    f.state.requests.filter((r) => r.method === 'POST' && r.path === '/v1/models/invocations').length,
+    1,
+  )
 }

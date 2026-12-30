@@ -1,4 +1,11 @@
-import { videoScenario, cny, videoEndpoint, checkLocalHistory } from './support/video-order-loopback.mts'
+import {
+  checkMeterVideo,
+  checkMissingVideo,
+  videoScenario,
+  cny,
+  videoEndpoint,
+  checkLocalHistory,
+} from './support/video-order-loopback.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -386,3 +393,8 @@ test('IC 和 CY 项目视频公开入口要求服务端确认，失联恢复与�
 })
 
 test('OPT-JIMENG R3 独立账单仅公开登录原因并随恢复清除', checkLocalHistory)
+
+for (const wb of ['ic', 'cy'] as const)
+  test(wb + ' 项目视频仅计量账户实扣和部分退款不报超限', (t) => checkMeterVideo(t, wb))
+
+test('视频受理不明且反复查无，重启和同键提交也只查原单', checkMissingVideo)
