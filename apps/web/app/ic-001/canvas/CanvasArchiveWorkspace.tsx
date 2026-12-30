@@ -141,6 +141,7 @@ function CanvasWorkspaceSurface({
         <DirectorEntry.Provider value={director}>
           <CanvasStudio
             activeId={active?.id}
+            sidePanel={active?.document.sidePanel}
             startInLibrary={!props.canvasId}
             dirty={dirty}
             layerSlot={setLayers}

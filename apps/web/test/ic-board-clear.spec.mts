@@ -40,17 +40,30 @@ async function setup(page: Page) {
   return { ...state, seeded: seeded.value }
 }
 
-test('IC-BOARD-CLEAR 取消、清空、整图撤销和版本冲突', async ({ page }) => {
-  const { user, doc, react, blocked, seeded } = await setup(page)
-  const other = await create(user, '另一张', false)
-  const clear = button(page, '清空画布')
-  await clear.click()
+async function restoreHtml(page: Page) {
+  const image = page.locator('article').filter({ has: page.locator('img') })
+  await expect(image).toContainText('1024 × 512')
+  await image.getByRole('button', { name: '节点信息' }).click()
+  await expect(page.getByRole('region', { name: '节点信息' })).toContainText('图片')
+  await button(page, '关闭节点信息').click()
+  await expect(page.locator('main')).toBeFocused()
+  await button(page, '图片信息').click()
+  await expect(image).not.toContainText('1024 × 512')
+  await button(page, '图片信息').click()
+  await button(page, '清空画布').click()
   await button(page, '确认清空').click()
   await expect(page.locator('article')).toHaveCount(0)
   await button(page, '撤销').click()
   await expect(page.locator('article')).toHaveCount(3)
   await button(page, '保存画布').click()
   await expect(page.locator('output')).toHaveText('已保存')
+}
+
+test('IC-BOARD-CLEAR 取消、清空、整图撤销和版本冲突', async ({ page }) => {
+  const { user, doc, react, blocked, seeded } = await setup(page)
+  const other = await create(user, '另一张', false)
+  const clear = button(page, '清空画布')
+  await restoreHtml(page)
   expect(await read(user, doc.id)).toEqual(seeded.document)
   await react()
   await clear.click()

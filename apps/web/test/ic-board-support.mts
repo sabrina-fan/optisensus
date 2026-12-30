@@ -11,7 +11,10 @@ import { login } from './support/qa-ica-browser.mts'
 export async function boardPair(page: Page, name: string) {
   const { webBase, apiBase } = services
   const blocked: string[] = []
-  await blockExternal(page, webBase, blocked)
+  await blockExternal(page, webBase, blocked, [
+    new URL(services.assets.url).origin,
+    new URL(services.platformUrl).origin,
+  ])
   const user = await owner(apiBase, name)
   const doc = await create(user, name, false)
   await login(page, webBase, user.headers.Cookie)
@@ -25,6 +28,9 @@ export async function boardPair(page: Page, name: string) {
       lib: {
         entry: {
           ic: resolve('lib/business-api/ic.ts'),
+          panels: resolve('app/ic-001/canvas/board-actions.ts'),
+          session: resolve('lib/workbench-session-identity.ts'),
+          workspace: resolve('lib/workspace-client.ts'),
           model: resolve('app/ic-001/canvas/board-model.ts'),
           viewport: resolve('app/ic-002/canvas-lab/viewport.ts'),
         },

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>编辑源视频</title>
+  <style>
+    main {
+      font: 16px/1.6 system-ui;
+      max-width: 34rem;
+      margin: 8vh auto;
+      padding: 1.5rem;
+      background: #faf6ed;
+      color: #3e3024;
+    }
+    button {
+      background: #884419;
+      color: white;
+      border: 0;
+      border-radius: 6px;
+      padding: 0.6rem 1rem;
+      font: inherit;
+    }
+    output {
+      display: block;
+      margin-top: 1rem;
+    }
+  </style>
+  <main>
+    <h2>视频节点</h2>
+    <button disabled>编辑视频</button><output></output>
+  </main>
+  <script type="module">
+    import { canvas } from './ic.js'
+    import { videoEdit } from './edit.js'
+    const [ws, id] = location.hash.slice(1).split('/')
+    const button = document.querySelector('button')
+    const output = document.querySelector('output')
+    async function load() {
+      const result = await canvas.openCanvas(ws, id)
+      if (!result.ok) throw Error(result.error.message)
+      const doc = result.value.document
+      output.textContent = doc.nodes.map((n) => n.title + ' · ' + n.metadata.prompt).join(' → ')
+      button.disabled = false
+      button.onclick = async () => {
+        button.disabled = true
+        const { nodes, edges } = videoEdit(doc, doc.nodes[0])
+        const saved = await canvas.saveCanvasDocument(ws, id, result.value.version, { ...doc, nodes, edges })
+        if (!saved.ok) {
+          output.textContent = saved.error.message
+          button.disabled = false
+          return
+        }
+        await load()
+      }
+    }
+    load().catch((e) => (output.textContent = e.message))
+  </script>
+</html>

@@ -1,6 +1,6 @@
 import './support/ic-clipboard.mts'
 import { mediaScene, destinations } from './support/ui-004-media.mts'
-import { assistant, connections, portClearance } from './support/ui-004-connections.mts'
+import { assistant, connections, openImportedSidebar, portClearance } from './support/ui-004-connections.mts'
 import { lens, restoredLens } from './support/ui-004-optics.mts'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { canvasArchive } from '../../api/test/support/canvas-archive-fixture.mts'
@@ -346,6 +346,7 @@ async function archive(page: Page) {
   await expect(page.getByTestId('archive-import-status')).toHaveAttribute('data-state', 'success')
   await expect(page.getByTestId('board-node')).toHaveCount(6)
   await expect(page.getByTestId('board-edge')).toHaveCount(2)
+  await openImportedSidebar(page)
   const pending = page.waitForEvent('download', { timeout: 10000 })
   await page.getByTestId('archive-export-button').click()
   const file = await pending
@@ -394,6 +395,7 @@ async function conflict(page: Page) {
   await expect(page.getByTestId('canvas-action-status')).toHaveAttribute('data-state', 'error')
   await expect(page.getByTestId('board-node')).toHaveCount(7)
   await page.getByRole('button', { name: '撤销', exact: true }).click()
+  await openImportedSidebar(page)
   await page.getByTestId('canvas-refresh-button').click({ timeout: 4000 })
   await expect(page.getByTestId('canvas-detail-name')).toHaveText('其他窗口已修改')
   await expect(page.getByTestId('board-node')).toHaveCount(6)

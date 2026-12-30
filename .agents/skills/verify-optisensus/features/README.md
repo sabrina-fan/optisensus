@@ -12,6 +12,8 @@
 | IC-NODE-CONFIG 节点模式 | 连线生成中切换节点、模式及音色，保存重开，核对失效参考音频拒绝 | Web `ic-node-config.spec.mts` |
 | IC-VIDEO-FRAMES 首尾帧 | 指定、交换和清除首尾帧，重开并核对单帧与双帧任务 | Web `ic-video-frames.spec.mts` |
 | CY-PREVIEW-NAV 镜头定位 | 从图书口播镜头跳转时间线，进入全屏后用 Esc 退出，核对播放位置和焦点 | Web `cy-preview-nav.spec.mts` |
+| IC-BOARD-PANELS 画布侧栏 | 切换账号并刷新，拖动侧栏，检查图片信息、快捷键、焦点与端口命中 | Web `ic-board-panels.spec.mts`、`ui-004-canvas-browser.test.mts` |
+| IC-R0111 视频编辑 | 在原视频上另开编辑节点，重开后核对来源连线，普通模型拒绝派单 | Web `ic-node-video-edit.spec.mts` |
 | [统一验证与复验](cli.md) | pnpm verify | .cache/verify/ 下的运行记录 |
 | [筛选与检查行为对照](report.md) | pnpm migration:verify | .cache/migration/report.png |
 | [本地媒体代理与下载截图](player.md) | pnpm test:media 和 pnpm migration:verify | .cache/migration/player.png |

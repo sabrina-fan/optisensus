@@ -109,6 +109,7 @@ type GestureView = {
   setMenu: (value: (Point & { node?: string; edge?: string }) | null) => void
 }
 function useQuickAdd(b: Board, view: GestureView, pan: boolean, space: { current: boolean }) {
+  const unavailable = b.locked || pan || view.wiring || b.link || b.pending
   const blankClick = useRef(false)
   const moved = useRef(false)
   const menuClick = useRef(false)
@@ -128,12 +129,8 @@ function useQuickAdd(b: Board, view: GestureView, pan: boolean, space: { current
         !blankClick.current ||
         moved.current ||
         e.button !== 0 ||
-        b.locked ||
-        pan ||
-        space.current ||
-        view.wiring ||
-        b.link ||
-        b.pending
+        unavailable ||
+        space.current
       )
         return
       view.setMenu(local(e.currentTarget, e))

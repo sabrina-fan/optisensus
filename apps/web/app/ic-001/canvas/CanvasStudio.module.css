@@ -11,6 +11,7 @@
 }
 /* A direct link or browser search can reveal the other pane before focus enters.
    While editing, inner controls must never scroll the studio horizontally. */
+.studio[data-compact='true']:has(.rail:focus-within),
 .studio:not(:focus-within) {
   overflow: hidden;
   scroll-snap-type: x mandatory;
@@ -290,8 +291,8 @@
   min-height: 28px;
   padding-block: 4px;
 }
-@media (min-width: 801px) and (min-height: 641px) {
-  .stage [aria-label='画布操作'] {
+@media (min-width: 1200px) and (min-height: 641px) {
+  .studio[data-compact='false'] .stage [aria-label='画布操作'] {
     flex-direction: row;
     left: 16px;
     top: auto;
@@ -301,26 +302,25 @@
     padding: 4px;
     border-radius: 12px;
   }
-  .stage [aria-label='视口控制'] {
+  .studio[data-compact='false'] .stage [aria-label='视口控制'] {
     left: auto;
     right: 16px;
     transform: none;
     bottom: 16px;
     min-height: 46px;
   }
-  .stage [aria-label='小地图定位'] {
+  .studio[data-compact='false'] .stage [aria-label='小地图定位'] {
     bottom: 76px;
   }
-}
-
-@container (min-width: 970px) {
-  .stage [aria-label='画布操作'] {
-    left: 50%;
-    transform: translateX(-50%);
-  }
-  .stage [aria-label='视口控制'] {
-    left: 16px;
-    right: auto;
+  @container (min-width: 970px) {
+    .studio[data-compact='false'] .stage [aria-label='画布操作'] {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .studio[data-compact='false'] .stage [aria-label='视口控制'] {
+      left: 16px;
+      right: auto;
+    }
   }
 }
 .stage [data-node]:not([data-kind='group']):is(:focus-within, :hover) {
@@ -342,7 +342,12 @@
     padding-inline: 6px;
   }
   .stage .toolbar > span {
-    white-space: nowrap;
+    display: none;
+  }
+}
+@container (max-width: 440px) {
+  .stage .toolbar > strong {
+    display: none;
   }
 }
 .stage .destinations,

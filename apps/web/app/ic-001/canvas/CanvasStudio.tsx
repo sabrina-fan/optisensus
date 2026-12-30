@@ -3,6 +3,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { kinds, type Kind } from './board-model.ts'
+import { ResizeSidebar, useSidebar } from './BoardPanels.tsx'
+import ui from './BoardActions.module.css'
 import { icons } from './BoardTools.tsx'
 import type { Board } from './use-board.ts'
 import styles from './CanvasStudio.module.css'
@@ -83,6 +85,7 @@ function SidebarNav({ section, dirty, close }: { section: string; dirty: boolean
 
 type StudioProps = {
   activeId: string | undefined
+  sidePanel: Parameters<typeof useSidebar>[1]
   startInLibrary: boolean
   dirty: boolean
   children: ReactNode
@@ -91,7 +94,6 @@ type StudioProps = {
 }
 
 function useStudioNavigation(activeId: StudioProps['activeId'], startInLibrary: boolean) {
-  const [compact, collapse] = useState(false)
   const deck = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLElement>(null)
   const [section, select] = useState('canvas-layers')
@@ -117,17 +119,22 @@ function useStudioNavigation(activeId: StudioProps['activeId'], startInLibrary: 
     if (target instanceof Element && target.closest('[data-studio-rail]') && !target.closest('dialog')) back()
   }
 
-  return { deck, dock, compact, collapse, section, select, back, escape }
+  return { deck, dock, section, select, back, escape }
 }
 
-export function CanvasStudio({ activeId, startInLibrary, dirty, children, library, layerSlot }: StudioProps) {
-  const { deck, dock, compact, collapse, section, select, back, escape } = useStudioNavigation(
-    activeId,
-    startInLibrary,
-  )
+export function CanvasStudio(props: StudioProps) {
+  const { activeId, startInLibrary, dirty, children, library, layerSlot } = props
+  const { compact, collapse, style, width, resize } = useSidebar(activeId, props.sidePanel)
+  const { deck, dock, section, select, back, escape } = useStudioNavigation(activeId, startInLibrary)
   if (!activeId) return <>{library}</>
   return (
-    <div ref={deck} className={styles.studio} data-compact={compact} onKeyDown={escape}>
+    <div
+      ref={deck}
+      style={style}
+      className={styles.studio + ' ' + ui.workspace}
+      data-compact={compact}
+      onKeyDown={escape}
+    >
       <div
         className={styles.stage}
         id="canvas-stage"
@@ -141,13 +148,16 @@ export function CanvasStudio({ activeId, startInLibrary, dirty, children, librar
       </div>
       <div
         data-studio-rail
-        className={styles.rail}
+        onClickCapture={() => collapse(false)}
+        className={styles.rail + ' ' + ui.sidebar}
         onFocusCapture={({ target }) => {
           if (target.closest('dialog')) return
-          collapse(false)
+          // Wait for the click before resizing under a pressed pointer. Keyboard focus reveals immediately.
+          if (!target.closest('button:active')) collapse(false)
           deck.current?.setAttribute('data-rail-active', '')
         }}
       >
+        {!compact && <ResizeSidebar width={width} resize={resize} />}
         <SidebarNav
           section={section}
           dirty={dirty}
