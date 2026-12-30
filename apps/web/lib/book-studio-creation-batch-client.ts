@@ -74,7 +74,7 @@ export type CreationBatchItem = {
   index: number
   draftId: string
   mode: CreationModeId
-  status: 'pending' | 'running' | 'completed' | 'failed' | 'awaiting-confirmation'
+  status: 'cancelled' | 'pending' | 'running' | 'completed' | 'failed' | 'awaiting-confirmation'
   runId: string | null
   styleId: string | null
   layoutOption: 0 | 1 | 2 | null
@@ -91,10 +91,13 @@ export type CreationBatchItem = {
 }
 
 export type CreationBatchSummary = {
+  requestedConcurrency?: number
+  effectiveConcurrency: number
   total: number
   completed: number
   failed: number
   awaitingConfirmation: number
+  cancelled: number
   pending: number
   running: number
   enrolled: number
@@ -139,6 +142,24 @@ export type CreationBatchResult = {
   batch: CreationBatch
 }
 
+function positiveLimit(value: unknown, fallback: string) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) throw invalidResponse(fallback)
+  return value
+}
+
+export function batchLimitLabel(summary: CreationBatchSummary) {
+  const mode = summary.requestedConcurrency === undefined ? '自动' : '手动 ' + summary.requestedConcurrency
+  return (
+    mode +
+    ' · 本批上限 ' +
+    summary.effectiveConcurrency +
+    ' · 制作中 ' +
+    summary.running +
+    ' · 排队 ' +
+    summary.pending
+  )
+}
+
 function parseBatch(value: unknown, fallback: string): CreationBatch {
   const batch = recordOf(value)
   if (
@@ -150,7 +171,20 @@ function parseBatch(value: unknown, fallback: string): CreationBatch {
   ) {
     throw invalidResponse(fallback)
   }
-  return batch as unknown as CreationBatch
+  const summary = recordOf(batch.summary)!
+  return { ...batch, summary: parseBatchCounts(summary, fallback) } as unknown as CreationBatch
+}
+
+function parseBatchCounts(summary: JsonRecord, fallback: string) {
+  if (summary.requestedConcurrency !== undefined) positiveLimit(summary.requestedConcurrency, fallback)
+  const effectiveConcurrency = positiveLimit(
+    summary.effectiveConcurrency ?? recordOf(summary.concurrency)?.maxParallel,
+    fallback,
+  )
+  const cancelled = summary.cancelled ?? 0
+  if (typeof cancelled !== 'number' || !Number.isSafeInteger(cancelled) || cancelled < 0)
+    throw invalidResponse(fallback)
+  return { ...summary, cancelled, effectiveConcurrency }
 }
 
 function parseBatchResult(payload: JsonRecord, fallback: string): CreationBatchResult {
@@ -185,6 +219,7 @@ function parseBatchStatus(value: unknown): CreationBatchStatus {
   ) {
     throw invalidResponse('批处理状态响应无效')
   }
+  positiveLimit(recordOf(status.scheduler)?.maxParallel, '制作上限无效')
   return status as unknown as CreationBatchStatus
 }
 
@@ -251,4 +286,30 @@ export async function pairStudioBatch(
     '批量配对失败',
   )
   return parsePairing(payload.pairing)
+}
+
+export async function listStudioCreationBatches(base: string, bookId: string): Promise<CreationBatch[]> {
+  const payload = await requestCreation(
+    bookPath(base, bookId, '/creation/batches'),
+    undefined,
+    '批次列表加载失败',
+  )
+  if (!Array.isArray(payload.batches)) throw invalidResponse('批次列表响应无效')
+  return payload.batches.map((value) => parseBatch(value, '批次响应无效'))
+}
+
+export async function cancelStudioCreationBatchPending(base: string, bookId: string, batchId: string) {
+  const path = bookPath(base, bookId, `/creation/batches/${encodeURIComponent(batchId)}/cancel-pending`)
+  const payload = await requestCreation(path, jsonInit('POST', {}), '取消排队项失败')
+  const batch = parseBatch(payload.batch, '取消批次响应无效')
+  const cancelled = payload.cancelled
+  if (
+    batch.id !== batchId ||
+    typeof cancelled !== 'number' ||
+    !Number.isSafeInteger(cancelled) ||
+    cancelled < 0 ||
+    cancelled > batch.summary.cancelled
+  )
+    throw invalidResponse('取消数量无效')
+  return { batch, cancelled }
 }

@@ -4,7 +4,7 @@
 
 **Blocked by:** CY-015
 
-**Status:** ready-for-agent
+**Status:** done
 
 **原任务归属**　CY-BATCH-QUEUE
 
@@ -18,6 +18,16 @@
 
 ## 验收标准
 
-- [ ] 用两批混合排队、运行、成功和失败的任务验证筛选，取消后另一批完全不变。
-- [ ] 模拟取消与任务出队竞争、重复取消、权限变化及刷新。已运行项不被误停，不重复释放或计费。
-- [ ] 依照[共同验收约定](../follow-up/asset-library/README.md#共同验收约定)记录原有行为、复验结果和剩余差异。功能已经等价时附证据收口，保留既有实现。
+- [x] 用两批混合排队、运行、成功和失败的任务验证筛选，取消后另一批完全不变。
+- [x] 模拟取消与任务出队竞争、重复取消、权限变化及刷新。已运行项不被误停，不重复释放或计费。
+- [x] 依照[共同验收约定](../follow-up/asset-library/README.md#共同验收约定)记录原有行为、复验结果和剩余差异。功能已经等价时附证据收口，保留既有实现。
+
+## 交付记录
+
+**负责人**　t1g6 · work/parity-batch · CY-015 已完成
+
+**验收证据**　evidence/CY-BATCH-QUEUE.md
+
+**写入文件**　apps/api/src/{book-http.controller,book-studio.service,book-creation-batch-queue,books/creation-batch-types}.ts，apps/web/app/workbench/[workbench]/projects/[projectId]/books/{StudioCreationBatchView.tsx,batch.module.css,useStudioCreationActions.ts,useStudioCreationBatchState.ts}，apps/web/lib/book-studio-creation-batch-client.ts，API 和 Web 专属测试、HTML 夹具及父线程交接的 package.json、coverage/cy.json。详见同提交文件清单。
+
+实库首败列表 404，React 首败缺少筛选。按原版 310–333 行补齐批次列表与只取消排队项，复用版本校验与调度。HTML 和 React 同账号重开、失败恢复、权限变更与副作用通过。复跑、截图和未验范围见[证据](../evidence/CY-BATCH-QUEUE.md)。

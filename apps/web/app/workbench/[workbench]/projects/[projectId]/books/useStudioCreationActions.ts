@@ -157,6 +157,7 @@ async function submitBatchAction(ctx: CreationActionContext, current: CurrentChe
       batchId,
       items,
       enroll: ctx.batch.enroll,
+      ...(ctx.batch.concurrency !== undefined && { concurrency: ctx.batch.concurrency }),
     })
     if (!current()) return
     ctx.onApplyBook(result.book)
@@ -172,7 +173,10 @@ async function submitBatchAction(ctx: CreationActionContext, current: CurrentChe
     ctx.catalogState.refresh()
     void ctx.batchState.refreshStatus()
   } catch (caught) {
-    if (current()) ctx.feedback.setError(errorText(caught))
+    if (current()) {
+      ctx.feedback.setError(errorText(caught))
+      void ctx.batchState.refreshStatus()
+    }
   } finally {
     if (current()) ctx.feedback.setBusy(null)
   }
@@ -219,16 +223,12 @@ async function confirmRunAction(
 
 async function reloadBatch(ctx: CreationActionContext, current: CurrentCheck): Promise<void> {
   ctx.feedback.setError(null)
-  const batchId = ctx.batchState.batch?.id ?? null
-  if (batchId === null) {
-    ctx.feedback.setNotice('当前还没有已提交的批次。')
-    return
-  }
-  const ok = await ctx.batchState.load(batchId)
+  const preferred = ctx.feedback.busy === 'batch' ? undefined : ctx.batchState.batch?.id
+  const ok = await ctx.batchState.refresh(preferred)
   if (!current()) return
   await ctx.batchState.refreshStatus()
   if (!current()) return
-  if (ok) ctx.feedback.setNotice(`已刷新批次 ${batchId}。`)
+  if (ok) ctx.feedback.setNotice(`已刷新批次。`)
 }
 
 function retryBodyOf(indexes: number[] | undefined): { items?: number[] } {
@@ -348,7 +348,7 @@ export function useCreationActions(input: CreationActionsInput) {
     confirmRun: (run: CreationRun) => void runExclusive((isCurrent) => confirmRunAction(ctx, run, isCurrent)),
     retryBatch: (indexes?: number[]) =>
       void runExclusive((isCurrent) => retryBatchAction(ctx, indexes, isCurrent)),
-    refreshBatch: () => void runExclusive((isCurrent) => reloadBatch(ctx, isCurrent)),
+    refreshBatch: () => void reloadBatch(ctx, current),
   }
 }
 

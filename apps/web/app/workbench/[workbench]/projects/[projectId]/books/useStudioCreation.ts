@@ -239,7 +239,10 @@ export function useCreationFeedback() {
 
 export type CreationBatchController = ReturnType<typeof useCreationBatch>
 
-export function useCreationBatch() {
+export function useCreationBatch(bookId: string, maximum: number | undefined) {
+  const [concurrency, setConcurrency] = useState<number>()
+  useEffect(() => setConcurrency(undefined), [bookId])
+  const overLimit = concurrency !== undefined && maximum !== undefined && concurrency > maximum
   const [entries, setEntries] = useState<CreationBatchEntry[]>([])
   const [checks, setChecks] = useState<Record<string, boolean>>({})
   const [enroll, setEnroll] = useState(true)
@@ -248,7 +251,10 @@ export function useCreationBatch() {
     (key: string) => setEntries((current) => current.filter((entry) => entry.key !== key)),
     [],
   )
-  const clear = useCallback(() => setEntries([]), [])
+  const clear = useCallback(() => {
+    setEntries([])
+    setConcurrency(undefined)
+  }, [])
   const setCheck = useCallback(
     (runId: string, checked: boolean) => setChecks((current) => ({ ...current, [runId]: checked })),
     [],
@@ -260,7 +266,21 @@ export function useCreationBatch() {
       return next
     })
   }, [])
-  return { entries, checks, enroll, setEnroll, append, remove, clear, setCheck, clearCheck }
+  return {
+    maximum,
+    concurrency,
+    setConcurrency,
+    overLimit,
+    entries,
+    checks,
+    enroll,
+    setEnroll,
+    append,
+    remove,
+    clear,
+    setCheck,
+    clearCheck,
+  }
 }
 
 export type CreationCatalogController = ReturnType<typeof useCreationCatalog>

@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  batchLimitLabel,
   type CreationBatch,
   type CreationBatchItem,
   type CreationBatchStatus,
@@ -23,7 +24,8 @@ const BATCH_STATUS_LABEL: Record<CreationBatch['status'], string> = {
 }
 
 const ITEM_STATUS_LABEL: Record<CreationBatchItem['status'], string> = {
-  pending: '待处理',
+  pending: '排队',
+  cancelled: '已取消',
   running: '处理中',
   completed: '已完成',
   failed: '失败',
@@ -42,7 +44,8 @@ function BatchCounts({ summary }: { summary: CreationBatchSummary }) {
     ['completed', '已完成', summary.completed],
     ['failed', '失败', summary.failed],
     ['awaiting', '待确认', summary.awaitingConfirmation],
-    ['pending', '待处理', summary.pending],
+    ['pending', '排队', summary.pending],
+    ['cancelled', '已取消', summary.cancelled],
     ['running', '处理中', summary.running],
     ['enrolled', '已入工程', summary.enrolled],
     ['enroll-failed', '入工程失败', summary.enrollFailed],
@@ -72,7 +75,7 @@ function BatchMetrics({ summary }: { summary: CreationBatchSummary }) {
   return (
     <div className={batchStyles.batchMetrics} data-testid="creation-batch-metrics">
       <span>
-        并发上限 {concurrency.maxParallel} · 峰值在跑 {concurrency.peakActive} · 峰值排队{' '}
+        记录时平台并发上限 {concurrency.maxParallel} · 峰值在跑 {concurrency.peakActive} · 峰值排队{' '}
         {concurrency.peakQueued} · 峰值预留 {reserved}
       </span>
       <span>CAS：{casTextOf(summary.cas)}</span>
@@ -268,6 +271,84 @@ type BatchViewProps = {
   canWrite: boolean
 }
 
+type FilterProps = Pick<BatchViewProps, 'batchState' | 'canWrite'>
+function BatchHeader({ batchState }: { batchState: CreationBatchStateController }) {
+  const { batch } = batchState
+  return (
+    <div className={styles.blockHead}>
+      <strong>
+        {batchState.all ? '全部批次' : '制作批次'}
+        {batch ? ` ${batch.id}` : ''}
+        {batch
+          ? ` · ${batch.status === 'partial' && batch.summary.cancelled ? '含已取消项' : BATCH_STATUS_LABEL[batch.status]}`
+          : ''}
+      </strong>
+      <span className={styles.hint}>
+        {batch
+          ? `自动入工程 ${batch.enroll ? '开启' : '关闭'}`
+          : batchState.all
+            ? '选择一批查看逐条结果'
+            : '提交批量创作后在此查看摘要与单条补交'}
+      </span>
+    </div>
+  )
+}
+function BatchFilter({ batchState, canWrite }: FilterProps) {
+  const { batch } = batchState
+  return (
+    <>
+      <div className={batchStyles.filter}>
+        <label>
+          查看批次
+          <select
+            value={batch?.id ?? ''}
+            disabled={batchState.loading}
+            onChange={(event) => batchState.select(event.target.value)}
+          >
+            <option value="">全部批次（{batchState.batches.length}）</option>
+            {batchState.batches.map((row) => (
+              <option key={row.id} value={row.id}>
+                {new Date(row.createdAt).toLocaleString('zh-CN')} · {row.summary.total} 条 ·{' '}
+                {row.id.slice(-6)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {batch && batch.summary.pending > 0 && canWrite ? (
+          <button
+            type="button"
+            className="os-button os-button--secondary"
+            disabled={batchState.loading}
+            onClick={() => void batchState.cancel()}
+          >
+            取消本批排队项
+          </button>
+        ) : null}
+      </div>
+      {batchState.notice ? (
+        <p role="status" className={styles.note}>
+          {batchState.notice}
+        </p>
+      ) : null}
+      {batchState.all
+        ? batchState.batches.map((row) => (
+            <div key={row.id} className={styles.record}>
+              <button
+                className={styles.smallButton}
+                type="button"
+                disabled={batchState.loading}
+                onClick={() => batchState.select(row.id)}
+              >
+                查看 {row.id}
+              </button>
+              <BatchCounts summary={row.summary} />
+            </div>
+          ))
+        : null}
+    </>
+  )
+}
+
 export function StudioCreationBatchView(props: BatchViewProps) {
   const { batchState, actions, catalog, busy, canWrite } = props
   const batch = batchState.batch
@@ -277,15 +358,8 @@ export function StudioCreationBatchView(props: BatchViewProps) {
       className={`${statusStyles.creationRunList} ${styles.outputCard}`}
       data-testid="creation-batch-view"
     >
-      <div className={styles.blockHead}>
-        <strong>
-          最近批次{batch ? ` ${batch.id}` : ''}
-          {batch ? ` · ${BATCH_STATUS_LABEL[batch.status] ?? batch.status}` : ''}
-        </strong>
-        <span className={styles.hint}>
-          {batch ? `自动入工程 ${batch.enroll ? '开启' : '关闭'}` : '提交批量创作后在此查看摘要与单条补交'}
-        </span>
-      </div>
+      <BatchHeader batchState={batchState} />
+      <BatchFilter batchState={batchState} canWrite={canWrite} />
       {batchState.loading ? (
         <p className={styles.note} data-testid="creation-batch-loading">
           正在刷新批次与调度状态…
@@ -298,6 +372,9 @@ export function StudioCreationBatchView(props: BatchViewProps) {
           data-batch-id={batch.id}
           data-status={batch.status}
         >
+          <strong role="status" data-testid="creation-batch-live">
+            {batchLimitLabel(batch.summary)}
+          </strong>
           <BatchCounts summary={batch.summary} />
           {batch.summary.total > batch.items.length && (
             <p className={styles.note}>汇总包含已移除的 {batch.summary.total - batch.items.length} 项。</p>

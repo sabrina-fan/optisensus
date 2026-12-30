@@ -261,6 +261,25 @@ export class BookController {
     )
   }
 
+  @Get(`${base}/:bookId/creation/batches`)
+  creationBatchList(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationBatchList(routeOf(request), routeParam(request, 'bookId')),
+    )
+  }
+
+  @Post(`${base}/:bookId/creation/batches/:batchId/cancel-pending`)
+  creationBatchCancel(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationBatchCancel(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'batchId'),
+        request.body,
+      ),
+    )
+  }
+
   @Get(`${base}/:bookId/creation/batches/:batchId`)
   creationBatchGet(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'books.request_failed', () =>

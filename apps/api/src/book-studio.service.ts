@@ -1,3 +1,4 @@
+import { creationBatchListOperation, creationBatchCancelOperation } from './book-creation-batch-queue.js'
 import { LibraryDatabaseService } from './library-database.service.js'
 import { BundleService } from './bundle.service.js'
 import { BookAssetGateway } from './book-asset-gateway.js'
@@ -209,6 +210,19 @@ export class BookStudioService {
 
   async creationBatch(route: BookStudioRoute, bookId: string, body: unknown): Promise<AccessResult> {
     return creationBatchOperation(this.runtime, route, bookId, body)
+  }
+
+  async creationBatchList(route: BookStudioRoute, bookId: string): Promise<AccessResult> {
+    return creationBatchListOperation(this.runtime, route, bookId)
+  }
+
+  async creationBatchCancel(
+    route: BookStudioRoute,
+    bookId: string,
+    batchId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return creationBatchCancelOperation(this.runtime, route, bookId, batchId, body)
   }
 
   async creationBatchGet(route: BookStudioRoute, bookId: string, batchId: string): Promise<AccessResult> {

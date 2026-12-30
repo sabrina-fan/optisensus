@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图书制作批次</title>
+<style>
+body{margin:6vh auto;padding:0 16px;max-width:720px;background:#f4f5f7;color:#202733;font:16px/1.6 system-ui}
+main{padding:24px;background:white;border:1px solid #dce0e5;border-radius:12px}
+h1{font-size:22px;margin:0 0 16px}button,select{font:inherit;padding:8px 12px;border:1px solid #bec6ce;background:white;color:inherit;border-radius:6px;margin:4px 0;max-width:100%}
+button:first-of-type{background:#164b42;color:white}button:disabled{opacity:.55}li{border-top:1px solid #e6e9ed;padding:8px}p{font-variant-numeric:tabular-nums}
+</style>
+<main>
+<h1>图书制作批次</h1>
+<label>同时制作 <select id="limit" disabled><option value="">自动（推荐）</option></select></label>
+<button id="submit">提交两条</button> <button id="refresh">刷新批次</button>
+<p><label>查看批次 <select id="filter"></select></label> <button id="cancel" hidden>取消本批排队项</button></p>
+<p role="status"></p><ol></ol><div role="alert"></div>
+</main>
+<script type="application/json" id="context">null</script>
+<script type="module">
+import {bookBatch} from './cy.js'
+import {bindBusinessHost} from './host.js'
+const {getStudioCreationBatchStatus,batchLimitLabel,listStudioCreationBatches,cancelStudioCreationBatchPending,batchStudioCreation}=bookBatch
+const node=document.querySelector('#context')
+const {actor,detail,projectId,base,book,draftId}=JSON.parse(node.textContent)
+node.remove()
+const host=bindBusinessHost({actor,detail,projectId,clear(){document.querySelector('main').replaceChildren()},onLoss(){document.querySelector('main').textContent='访问权限已变更，请重新打开工作台。'}})
+const filter=document.querySelector('#filter'),cancel=document.querySelector('#cancel'),submit=document.querySelector('#submit')
+const limit=document.querySelector('#limit')
+let batches=[]
+function capacity({scheduler}){
+ const previous=limit.value
+ limit.replaceChildren(new Option('自动（推荐）',''))
+ for(let i=1;i<=Math.min(30,scheduler.maxParallel);i++)limit.add(new Option(i+' 条',String(i)))
+ limit.value=Number(previous)<=scheduler.maxParallel?previous:''
+ limit.disabled=!detail.canWrite
+}
+function show(){
+ const selected=batches.find(b=>b.id===filter.value)
+ const rows=(selected?[selected]:batches).flatMap(b=>b.items)
+ const count=s=>rows.filter(i=>i.status===s).length
+ cancel.hidden=!detail.canWrite||!selected||!count('pending')
+ document.querySelector('[role=status]').textContent=(selected?batchLimitLabel(selected.summary):'制作中 '+count('running')+' · 排队 '+count('pending'))+' · 完成 '+count('completed')+' · 失败 '+count('failed')+' · 已取消 '+count('cancelled')
+ const labels={running:'制作中',pending:'排队',completed:'完成',failed:'失败',cancelled:'已取消','awaiting-confirmation':'待确认'}
+ document.querySelector('ol').replaceChildren(...rows.map(i=>{const li=document.createElement('li');li.textContent='第 '+i.index+' 条 · '+labels[i.status];return li}))
+}
+async function reload(){
+ const id=filter.value
+ await host.run(()=>getStudioCreationBatchStatus(base,book),capacity)
+ await host.run(()=>listStudioCreationBatches(base,book),rows=>{
+ batches=rows
+ filter.replaceChildren(new Option('全部批次',''),...batches.map(b=>new Option(b.id,b.id)))
+ filter.value=batches.find(b=>b.id===id)?.id??batches[0]?.id??''
+ show()
+ },filter)
+}
+function action(button,fn){
+ button.onclick=async()=>{button.disabled=true;document.querySelector('[role=alert]').textContent=''
+ try{await host.run(async()=>{try{await fn();return ''}catch(error){return error.message}},message=>{document.querySelector('[role=alert]').textContent=message},button);await reload()}catch(e){document.querySelector('[role=alert]').textContent=e.message}finally{button.disabled=false}}
+}
+filter.onchange=show
+action(cancel,()=>cancelStudioCreationBatchPending(base,book,filter.value))
+action(document.querySelector('#refresh'),()=>{})
+action(submit,()=>batchStudioCreation(base,book,{batchId:crypto.randomUUID(),...(limit.value&&{concurrency:Number(limit.value)}),enroll:false,items:[1,2].map(()=>({draftId,mode:'smart'}))}))
+submit.disabled=!detail.canWrite
+await reload()
+</script></html>
