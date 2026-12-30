@@ -234,7 +234,15 @@ export async function preflightVideoGeneration(
   )
   const plan = parsePreflight(payload)
   if (plan === undefined) throw invalidResponse(status)
-  if (!matchingPlan(plan, body))
+  const raw = asRecord(payload.preflight)
+  const matches = (['elements', 'shots', 'sourceDraft'] as const).every(
+    (key) => JSON.stringify(raw?.[key]) === JSON.stringify(body[key]),
+  )
+  if (
+    !matches ||
+    !matchingPlan(plan, body) ||
+    (body.expectedModel && body.expectedModel.configVersion !== plan.configVersion)
+  )
     throw new VideoGenerationClientError(
       'VIDEO_PREFLIGHT_CHANGED',
       '预检与当前档案、参数或参考输入不一致，请重新核对',

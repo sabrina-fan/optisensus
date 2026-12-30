@@ -41,10 +41,12 @@ import { parseDepthOutput, resolveDepthInput } from './mp-005-depth.js'
 import {
   effectiveGenerationCount,
   parseGenerationOutput,
+  generationMedia,
   resolveGenerationInput,
   type ModelGenerationOutput,
   type GenerationOutputExpectation,
 } from './mp-005-generation.js'
+import { requireDraft } from './mp-005-video-draft.js'
 import { preflightGeneration } from './mp-005-generation-preflight.js'
 import { projectVision } from './model-gateway-vision.js'
 import { parseOcrOutput, resolveOcrInput } from './mp-005-ocr.js'
@@ -250,12 +252,13 @@ export class ModelGatewayService {
     const profile = profiles.find((item) => item.profileKey === parsed.profileKey)
     if (profile === undefined)
       accessFail('MODEL_PROFILE_NOT_FOUND', '模型配置不存在', 404, 'model_profile_not_found')
-    const mediaTypes = resolved.generation.references.map((reference) => reference.sample.mediaType)
+    const mediaTypes = generationMedia(resolved)
     const outcome = preflightGeneration(profile, parsed, mediaTypes)
     if (!outcome.ok) {
       const { status, code, message } = outcome.failure
       accessFail(code, message, status, code.toLowerCase())
     }
+    await requireDraft(call, parsed, this.budgeted, this.modelClient())
     return { status: 200, body: { status: 'ok', preflight: outcome.plan } }
   }
 
@@ -292,6 +295,7 @@ export class ModelGatewayService {
     const parsed = parseGenerationBody(body)
     if (parsed === undefined) invalidInput()
     const store = await this.assets.store()
+    if (parsed.sourceDraft || parsed.shots || parsed.elements) invalidInput()
     const result = await submitProjectGeneration(store, this.budgeted, this.modelClient(), call, parsed)
     const { generation, registered } = await this.registerGeneration(
       result.invocation,

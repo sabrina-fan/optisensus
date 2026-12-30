@@ -1,3 +1,4 @@
+import { attachDraft, testParameters } from './mp-005-simulator-submit.mts'
 import { randomUUID } from 'node:crypto'
 import {
   SimHttpError,
@@ -17,7 +18,7 @@ import {
   completePendingInvocation,
   syntheticOutput,
 } from './mp-005-simulator-complete.mts'
-import { normalizeParameters, sha256 } from './mp-005-simulator-params.mts'
+import { sha256 } from './mp-005-simulator-params.mts'
 import { catalogKeyOf, getCredential, getProfile, requireProfile } from './mp-005-simulator-state.mts'
 import { authorizationOf, capabilityView } from './mp-005-simulator-capability.mts'
 
@@ -260,6 +261,7 @@ function buildInvocation(state: SimulatorState, seed: InvocationSeed): SimInvoca
     completedAt: result.completed ? now : null,
     async: asyncTask,
   }
+  attachDraft(invocation)
   state.invocations.set(invocation.id, invocation)
   state.idempotency.set(`${claims.ownerNamespace}|${input.idempotencyKey}`, invocation)
   return invocation
@@ -321,7 +323,7 @@ export function resolveSubmission(
   if (input.input.depth !== undefined && active.config.provider === 'bailian') {
     throw new SimHttpError(422, 'MODEL_DEPTH_UNSUPPORTED')
   }
-  const parameters = normalizeParameters(active.config.parameters, input.parameters)
+  const parameters = testParameters(state, claims, input, active.config)
   if (parameters === undefined) throw new SimHttpError(400, 'MODEL_INVALID_PARAMETERS')
   if (input.input.generation !== undefined) {
     validateGenerationRequest(active.config.generation, active.config.provider, input.input, parameters)

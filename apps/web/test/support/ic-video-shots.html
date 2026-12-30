@@ -1,0 +1,39 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>分镜</title>
+<style>body{background:#f2f4f7;color:#243745;font:16px/1.6 system-ui}main{margin:10vh auto;background:white;border-radius:16px;padding:32px;max-width:38rem}button,input{font:inherit;padding:6px 10px;border:1px solid #bdcbd4;border-radius:8px;margin:5px}button{background:#285c58;color:white}input[type=number]{width:4em}output{display:block;margin:1em 0}</style>
+<main><h2>港湾日出 · 分镜</h2><section></section><button>添加镜头</button><button>保存分镜</button><button>按分镜生成</button><output></output></main>
+<script type="module">
+import {canvas,canvasNodes} from '/ic.js'
+const [workspaceId,projectId,id]=location.hash.slice(1).split('/')
+const [add,save,send]=document.querySelectorAll('main>button')
+const list=document.querySelector('section'),note=document.querySelector('output')
+let rows=[],run,drag
+function show(){
+ list.replaceChildren()
+ rows.forEach((shot,i)=>{
+ const row=document.createElement('div')
+ row.draggable=true
+ row.ondragstart=()=>drag=i
+ row.ondragover=e=>e.preventDefault()
+ row.ondrop=e=>{e.preventDefault();rows.splice(i,0,rows.splice(drag,1)[0]);show()}
+ row.textContent='镜头 '+(i+1)
+ const prompt=document.createElement('input'),time=document.createElement('input'),del=document.createElement('button')
+ prompt.value=shot.prompt;prompt.oninput=()=>shot.prompt=prompt.value
+ time.type='number';time.value=shot.durationSec;time.oninput=()=>shot.durationSec=Number(time.value)
+ del.textContent='删除';del.onclick=()=>{rows.splice(i,1);show()}
+ row.append(prompt,time,' 秒 ',del);list.append(row)
+ })
+}
+async function open(){
+ const result=await canvas.openCanvas(workspaceId,id)
+ if(!result.ok)throw Error(result.error.message)
+ const node=result.value.document.nodes[0]
+ const profile=(await canvasNodes.nodeProfiles(workspaceId,'video')).find(p=>p.profileKey==='video-test')
+ run={workspaceId,projectId,profile,canvas:result.value,nodeId:node.id,draft:node.metadata.composerContent}
+ rows=structuredClone(node.metadata.shots??[])
+ show();note.textContent='画布版本 '+run.canvas.version
+}
+add.onclick=()=>{rows.push({prompt:'',durationSec:2});show()}
+save.onclick=async()=>{try{await canvasNodes.saveVideoField(run,'shots',rows);await open()}catch(e){note.textContent=e.message}}
+send.onclick=async()=>{try{note.textContent=(await canvasNodes.runNode(run)).status}catch(e){note.textContent=e.message}}
+open().catch(e=>note.textContent=e.message)
+</script></html>

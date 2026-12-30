@@ -1,3 +1,10 @@
+import { AccessError } from './access-policy.js'
+import {
+  parsePromotion,
+  type DraftPromotion,
+  type VideoInput,
+  type VideoElement,
+} from './mp-005-video-controls.ts'
 import type { AssetStore } from './asset-store.js'
 import {
   MP005_GENERATION_LIMITS,
@@ -23,6 +30,7 @@ export type ModelGenerationArtifact = {
 }
 
 export type ModelGenerationOutput = {
+  readonly draftPromotion?: DraftPromotion
   readonly kind: ModelGenerationKind
   readonly artifacts: readonly ModelGenerationArtifact[]
 }
@@ -35,7 +43,8 @@ type PlatformGenerationReference = {
 }
 
 export type ModelGenerationPlatformInput = {
-  readonly generation: {
+  readonly generation: Omit<VideoInput, 'elements'> & {
+    readonly elements?: (Omit<VideoElement, 'references'> & { references: { sample: AuthorizedSample }[] })[]
     readonly kind: ModelGenerationKind
     readonly references: readonly PlatformGenerationReference[]
     readonly aspectRatio?: string
@@ -50,19 +59,13 @@ export async function resolveGenerationInput(
   scope: SampleScope,
   submission: ModelGenerationSubmission,
 ): Promise<ModelGenerationPlatformInput> {
-  const references: PlatformGenerationReference[] = []
-  for (const reference of submission.references) {
-    const sample = await resolveAuthorizedSample(store, scope, reference.assetId, reference.versionId)
-    references.push({
-      role: reference.role,
-      sample,
-      ...(reference.realPerson === undefined ? {} : { realPerson: reference.realPerson }),
-      ...(reference.assetUri === undefined ? {} : { assetUri: reference.assetUri }),
-    })
-  }
+  const references = await resolveReferences(store, scope, submission)
   return {
     generation: {
       kind: submission.kind,
+      ...(submission.elements && { elements: await resolveElements(store, scope, submission.elements) }),
+      ...(submission.shots && { shots: submission.shots }),
+      ...(submission.sourceDraft && { sourceDraft: submission.sourceDraft }),
       references,
       ...(submission.aspectRatio === undefined ? {} : { aspectRatio: submission.aspectRatio }),
       ...(submission.resolution === undefined ? {} : { resolution: submission.resolution }),
@@ -183,13 +186,27 @@ export function parseGenerationOutput(
   expected?: GenerationOutputExpectation,
 ): ModelGenerationOutput | undefined {
   if (!isRecord(value)) return undefined
-  if (Object.keys(value).some((key) => key !== 'kind' && key !== 'artifacts')) return undefined
+  if (Object.keys(value).some((key) => key !== 'kind' && key !== 'artifacts' && key !== 'draftPromotion'))
+    return undefined
   const kind = parseOutputKind(value.kind, expected?.kind)
   if (kind === undefined) return undefined
   if (!validArtifactList(value.artifacts, expected?.count)) return undefined
   const artifacts = parseArtifacts(value.artifacts, kind)
   if (artifacts === undefined) return undefined
-  return { kind, artifacts }
+  if (value.draftPromotion === undefined) return { kind, artifacts }
+  return promotedOutput(kind, artifacts, value.draftPromotion)
+}
+
+function promotedOutput(kind: ModelGenerationKind, artifacts: ModelGenerationArtifact[], raw: unknown) {
+  const draftPromotion = parsePromotion(raw)
+  if (
+    kind !== 'video' ||
+    !draftPromotion ||
+    artifacts.length !== 1 ||
+    artifacts[0]?.platformVersionId !== draftPromotion.platformVersionId
+  )
+    return
+  return { kind, artifacts, draftPromotion }
 }
 
 export function artifactCategory(mediaType: string): 'image' | 'video' {
@@ -208,4 +225,50 @@ export function artifactFileName(platformVersionId: string, mediaType: string): 
 
 export function artifactAssetName(mediaType: string, index: number): string {
   return artifactCategory(mediaType) === 'video' ? `生成视频 ${index + 1}` : `生成图片 ${index + 1}`
+}
+
+async function resolveElements(store: AssetStore, scope: SampleScope, items: VideoElement[]) {
+  const elements = []
+  for (const [index, { references, ...fields }] of items.entries()) {
+    const samples = []
+    for (const ref of references) {
+      try {
+        samples.push({ sample: await resolveAuthorizedSample(store, scope, ref.assetId, ref.versionId) })
+      } catch (e) {
+        if (e instanceof AccessError && e.status === 403)
+          throw new AccessError(
+            e.code,
+            '第 ' + (index + 1) + ' 个元素的素材已断开或未授权',
+            e.status,
+            e.reason,
+          )
+        throw e
+      }
+    }
+    elements.push({ ...fields, references: samples })
+  }
+  return elements
+}
+export function generationMedia({ generation }: ModelGenerationPlatformInput) {
+  const refs = generation.references.map((r) => r.sample.mediaType)
+  const extra = generation.elements?.flatMap((e) => e.references.map((r) => r.sample.mediaType)) ?? []
+  return refs.concat(extra)
+}
+
+async function resolveReferences(
+  store: AssetStore,
+  scope: SampleScope,
+  submission: ModelGenerationSubmission,
+) {
+  const references: PlatformGenerationReference[] = []
+  for (const reference of submission.references) {
+    const sample = await resolveAuthorizedSample(store, scope, reference.assetId, reference.versionId)
+    references.push({
+      role: reference.role,
+      sample,
+      ...(reference.realPerson === undefined ? {} : { realPerson: reference.realPerson }),
+      ...(reference.assetUri === undefined ? {} : { assetUri: reference.assetUri }),
+    })
+  }
+  return references
 }

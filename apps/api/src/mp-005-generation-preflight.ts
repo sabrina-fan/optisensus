@@ -1,3 +1,4 @@
+import { controlIssue, type VideoInput } from './mp-005-video-controls.ts'
 import { isVideoAdapter } from './mp-005-video-preflight.ts'
 import { videoSceneFailure } from './mp-005-video-preflight.ts'
 import {
@@ -18,7 +19,7 @@ type GenerationPreflightReference = {
   readonly mediaType: string
 }
 
-type GenerationPreflightPlan = {
+type GenerationPreflightPlan = VideoInput & {
   readonly profileKey: string
   readonly configVersion: number
   readonly kind: ModelGenerationKind
@@ -117,7 +118,10 @@ function modelUnavailable(profile: ModelCapabilityView): GenerationPreflightResu
     if (profile.authorization.state === 'revoked') {
       return failure(403, 'MODEL_AUTHORIZATION_REVOKED', '模型授权已撤销')
     }
-    if (!profile.authorization.authorized) {
+    if (
+      !profile.authorization.authorized ||
+      (profile.authorization.expiresAt !== null && Date.parse(profile.authorization.expiresAt) <= Date.now())
+    ) {
       return failure(403, 'MODEL_AUTHORIZATION_EXPIRED', '模型授权已过期')
     }
     return undefined
@@ -349,6 +353,9 @@ function buildPlan(
       profileKey: profile.profileKey,
       configVersion: profile.configVersion,
       kind: submission.kind,
+      ...(submission.elements && { elements: submission.elements }),
+      ...(submission.shots && { shots: submission.shots }),
+      ...(submission.sourceDraft && { sourceDraft: submission.sourceDraft }),
       parameters,
       references: submission.references.map((reference, index) => ({
         role: reference.role,
@@ -420,9 +427,32 @@ export function preflightGeneration(
   const video = usesVideoAdapter(profile, submission)
   const unavailable = profileFailure(profile, submission, video)
   if (unavailable !== undefined) return unavailable
+  if (submission.sourceDraft) return promotionPlan(profile, submission)
+  const issue = controlIssue(profile.generation, submission, mediaTypes)
+  if (issue) return failure(422, 'MODEL_GENERATION_COMBINATION_UNSUPPORTED', issue)
   const parameters = normalizePreflightParameters(profile.parameters, submission.parameters)
   if (parameters === undefined) return invalidParameters()
-  if (mediaTypes.length !== submission.references.length) return combinationUnsupported()
-  const unsupported = sceneFailure(profile, submission, mediaTypes, parameters, context)
+  const extra = submission.elements?.reduce((sum, e) => sum + e.references.length, 0) ?? 0
+  if (mediaTypes.length !== submission.references.length + extra) return combinationUnsupported()
+  const unsupported = sceneFailure(
+    profile,
+    submission,
+    mediaTypes.slice(0, submission.references.length),
+    parameters,
+    context,
+  )
   return unsupported ?? buildPlan(profile, submission, mediaTypes, parameters)
+}
+
+function promotionPlan(profile: ModelCapabilityView, submission: ModelGenerationSubmission) {
+  const config = profile.generation
+  if (
+    !config?.videoControls?.draftPromotion ||
+    !config.resolutions.includes('1080p') ||
+    !submission.expectedModel ||
+    profile.purpose !== submission.purpose ||
+    profile.profileKey !== submission.profileKey
+  )
+    return failure(422, 'MODEL_GENERATION_COMBINATION_UNSUPPORTED', '当前档案未授权草稿转正片')
+  return buildPlan(profile, submission, [], {})
 }

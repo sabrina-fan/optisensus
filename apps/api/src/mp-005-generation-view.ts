@@ -19,10 +19,10 @@ export function parseGenerationConfigView(
   provider: unknown,
 ): ModelGenerationConfigView | undefined {
   if (!isRecord(value)) return undefined
-  const { modes, ...base } = value
+  const { modes, videoControls, ...base } = value
   if (!hasExactKeys(base, generationKeys) || generationKeys.some((key) => base[key] === undefined))
     return undefined
-  const config = parseGenerationConfigInput(base, provider)
+  const config = parseGenerationConfigInput({ ...base, videoControls }, provider)
   if (!config || modes === undefined) return config
   const supported = ['text2video', 'image2video', 'frames2video', 'multimodal2video']
   if (

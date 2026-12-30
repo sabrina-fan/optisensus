@@ -128,7 +128,7 @@ async function generate(
   const count = Number(body.count)
   if (body.kind === 'video') {
     const result = await nodeVideo(run, body, id, async () => {
-      await preflight(path, body, profile)
+      if (!body.shots && !body.elements) await preflight(path, body, profile)
       await authorizedProfile(run, 'video')
       await currentCanvas(run)
       await reserve()
@@ -423,3 +423,7 @@ function rememberResult(key: string, result: { id: string; status: string; outpu
   if (result.status === 'succeeded' && !result.output.trim())
     throw new Error('任务返回空结果，请核对原单 ' + result.id)
 }
+
+export { promotionRequest, promoteDraft } from './canvas-node-draft.ts'
+
+export { saveVideoField } from './canvas-node-video.ts'

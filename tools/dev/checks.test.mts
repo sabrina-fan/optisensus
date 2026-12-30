@@ -82,6 +82,8 @@ async function rejectInvalidVersionWindows(
 ): Promise<void> {
   // 两侧同时更新摘要，也不能缩短、延长或错置请求版本约束。
   for (const [name, schema, version, target, branch] of [
+    ['mp-005', 'InvocationRequest', { enum: ['0.9.0', '0.7.0', '0.6.0'] }, '请求'],
+    ['mp-005', 'InvocationRequest', { enum: ['0.9.0', '0.8.0', '0.7.0', '0.6.0', '0.5.0'] }, '请求'],
     ['mp-005', 'InvocationRequest', { const: '0.8.0' }, '请求'],
     ['mp-005', 'InvocationRequest', { enum: ['0.8.0', '0.7.0'] }, '请求'],
     ['mp-005', 'InvocationRequest', { enum: ['0.8.0', '0.7.0', '0.6.0', '0.5.0'] }, '请求'],

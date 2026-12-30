@@ -93,6 +93,17 @@ function requestOptionsValid(record: Record<string, unknown>): boolean {
   )
 }
 
+function validDraft(record: Record<string, unknown>, source: ReturnType<typeof asRecord>) {
+  return (
+    sourceIdentity(source) &&
+    pinned(record.expectedModel).expectedModel &&
+    record.resolution === '1080p' &&
+    record.count === 1 &&
+    !record.aspectRatio &&
+    Object.keys(asRecord(record.parameters) ?? {}).length === 0 &&
+    !(Array.isArray(record.references) && record.references.length)
+  )
+}
 function parseRequest(value: unknown): VideoGenerationRequestBody | undefined {
   const record = asRecord(value)
   if (!record) return undefined
@@ -104,7 +115,10 @@ function parseRequest(value: unknown): VideoGenerationRequestBody | undefined {
     references = parseReferences(record.references)
     if (references === undefined) return undefined
   }
+  const advanced = readControls(record)
+  if (!advanced) return
   return {
+    ...advanced,
     purpose: record.purpose,
     profileKey: record.profileKey,
     ...pinned(record.expectedModel),
@@ -112,8 +126,7 @@ function parseRequest(value: unknown): VideoGenerationRequestBody | undefined {
     parameters,
     kind: 'video',
     count: record.count as number,
-    ...(typeof record.resolution === 'string' ? { resolution: record.resolution } : {}),
-    ...(record.aspectRatio === undefined ? {} : { aspectRatio: record.aspectRatio as string }),
+    ...requestSize(record),
     ...(references === undefined ? {} : { references }),
   }
 }
@@ -308,4 +321,112 @@ function pinned(value: unknown) {
   return r && typeof r.modelId === 'string' && typeof r.configVersion === 'number'
     ? { expectedModel: { modelId: r.modelId, configVersion: r.configVersion } }
     : {}
+}
+
+function readControls(record: Record<string, unknown>) {
+  if (record.elements !== undefined) {
+    const elements = readVideoElements(record.elements)
+    if (
+      !elements ||
+      record.shots !== undefined ||
+      record.sourceDraft !== undefined ||
+      !pinned(record.expectedModel).expectedModel
+    )
+      return
+    return { elements }
+  }
+  if (record.shots !== undefined) return restoredShots(record)
+  const source = asRecord(record.sourceDraft)
+  if (record.sourceDraft !== undefined && !validDraft(record, source)) return
+  return {
+    ...(source && {
+      sourceDraft: {
+        invocationId: source.invocationId as string,
+        platformVersionId: source.platformVersionId as string,
+      },
+    }),
+  }
+}
+
+function sourceIdentity(source: ReturnType<typeof asRecord>) {
+  return (
+    source &&
+    Object.keys(source).length === 2 &&
+    isText(source.invocationId, 128) &&
+    isText(source.platformVersionId, 128)
+  )
+}
+
+function requestSize(record: Record<string, unknown>) {
+  return {
+    ...(typeof record.resolution === 'string' ? { resolution: record.resolution } : {}),
+    ...(record.aspectRatio === undefined ? {} : { aspectRatio: record.aspectRatio as string }),
+  }
+}
+
+function restoredShots(record: Record<string, unknown>) {
+  if (
+    record.sourceDraft !== undefined ||
+    !pinned(record.expectedModel).expectedModel ||
+    !Array.isArray(record.shots) ||
+    !record.shots.length
+  )
+    return
+  const shots = []
+  for (const item of record.shots) {
+    const row = readShot(item)
+    if (!row) return
+    shots.push({ prompt: row.prompt, durationSec: row.durationSec })
+  }
+  if (shots.reduce((total, s) => total + s.durationSec, 0) !== asRecord(record.parameters)?.durationSec)
+    return
+  return { shots }
+}
+
+function readShot(item: unknown) {
+  const row = asRecord(item)
+  if (
+    !row ||
+    Object.keys(row).length !== 2 ||
+    typeof row.prompt !== 'string' ||
+    !row.prompt.trim() ||
+    !isPositiveInt(row.durationSec)
+  )
+    return
+  return { prompt: row.prompt, durationSec: row.durationSec }
+}
+
+function elementRef(raw: unknown) {
+  const ref = asRecord(raw)
+  if (!ref || Object.keys(ref).length !== 2 || !isText(ref.assetId, 128) || !isText(ref.versionId, 128))
+    return
+  return { assetId: ref.assetId, versionId: ref.versionId }
+}
+function elementText(raw: unknown): raw is string {
+  return typeof raw === 'string' && !!raw.trim()
+}
+function elementFields(item: Record<string, unknown>) {
+  const { name, role, description } = item
+  if (!elementText(name) || !elementText(role)) return
+  if (description !== undefined && !elementText(description)) return
+  if (Object.keys(item).some((k) => !['name', 'role', 'references', 'description'].includes(k))) return
+  return { name, role, ...(description !== undefined && { description }) }
+}
+export function readVideoElements(raw: unknown) {
+  if (!Array.isArray(raw) || !isIntegerBetween(raw.length, 1, 8)) return
+  const elements = []
+  for (const value of raw) {
+    const item = asRecord(value)
+    if (!item || !Array.isArray(item.references) || !item.references.length) return
+    const fields = elementFields(item)
+    if (!fields) return
+    const references = []
+    for (const link of item.references) {
+      const ref = elementRef(link)
+      if (!ref) return
+      references.push(ref)
+    }
+    elements.push({ ...fields, references })
+  }
+  return elements
 }

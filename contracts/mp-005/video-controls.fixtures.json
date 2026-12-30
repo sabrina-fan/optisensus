@@ -1,0 +1,258 @@
+{
+  "provider": "video-test",
+  "videoControls": {
+    "draftPromotion": {
+      "resolutions": [
+        "1080p"
+      ]
+    },
+    "shots": {
+      "maxCount": 4,
+      "minDurationSec": 1,
+      "maxDurationSec": 5,
+      "maxTotalDurationSec": 10,
+      "modes": [
+        "text2video"
+      ]
+    },
+    "elements": {
+      "maxCount": 2,
+      "roles": [
+        "product"
+      ],
+      "maxReferencesPerElement": 2,
+      "mediaKinds": [
+        "image"
+      ],
+      "modes": [
+        "text2video"
+      ]
+    }
+  },
+  "draftPromotion": {
+    "invocationId": "inv-video-draft",
+    "platformVersionId": "pv-draft-1",
+    "expiresAt": "2030-01-01T00:00:00.000Z",
+    "canPromote": true
+  },
+  "valid": {
+    "sourceDraft": {
+      "contractVersion": "0.9.0",
+      "context": {
+        "clientId": "optisensus-business-api",
+        "environment": "test",
+        "tenantId": "tenant-1",
+        "namespace": "ns_demo_aaa",
+        "actorId": "user-1",
+        "traceId": "trace-generation-1"
+      },
+      "purpose": "media.generate",
+      "profileKey": "video-test",
+      "idempotencyKey": "video-sourceDraft",
+      "parameters": {},
+      "input": {
+        "generation": {
+          "kind": "video",
+          "resolution": "1080p",
+          "sourceDraft": {
+            "invocationId": "inv-video-draft",
+            "platformVersionId": "pv-draft-1"
+          }
+        }
+      },
+      "expectedModel": {
+        "modelId": "synthetic-video",
+        "configVersion": 1
+      }
+    },
+    "shots": {
+      "contractVersion": "0.9.0",
+      "context": {
+        "clientId": "optisensus-business-api",
+        "environment": "test",
+        "tenantId": "tenant-1",
+        "namespace": "ns_demo_aaa",
+        "actorId": "user-1",
+        "traceId": "trace-generation-1"
+      },
+      "purpose": "media.generate",
+      "profileKey": "video-test",
+      "idempotencyKey": "video-shots",
+      "parameters": {
+        "prompt": "合成样片",
+        "durationSec": 5
+      },
+      "input": {
+        "generation": {
+          "kind": "video",
+          "resolution": "1080p",
+          "shots": [
+            {
+              "prompt": "远景",
+              "durationSec": 2
+            },
+            {
+              "prompt": "近景",
+              "durationSec": 3
+            }
+          ]
+        }
+      },
+      "expectedModel": {
+        "modelId": "synthetic-video",
+        "configVersion": 1
+      }
+    },
+    "elements": {
+      "contractVersion": "0.9.0",
+      "context": {
+        "clientId": "optisensus-business-api",
+        "environment": "test",
+        "tenantId": "tenant-1",
+        "namespace": "ns_demo_aaa",
+        "actorId": "user-1",
+        "traceId": "trace-generation-1"
+      },
+      "purpose": "media.generate",
+      "profileKey": "video-test",
+      "idempotencyKey": "video-elements",
+      "parameters": {
+        "prompt": "合成样片",
+        "durationSec": 5
+      },
+      "input": {
+        "generation": {
+          "kind": "video",
+          "resolution": "1080p",
+          "elements": [
+            {
+              "name": "纸盒",
+              "role": "product",
+              "references": [
+                {
+                  "sample": {
+                    "assetVersionId": "pv-image-1",
+                    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "mediaType": "image/png"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedModel": {
+        "modelId": "synthetic-video",
+        "configVersion": 1
+      }
+    }
+  },
+  "invalid": {
+    "sourceDraft": {
+      "contractVersion": "0.9.0",
+      "context": {
+        "clientId": "optisensus-business-api",
+        "environment": "test",
+        "tenantId": "tenant-1",
+        "namespace": "ns_demo_aaa",
+        "actorId": "user-1",
+        "traceId": "trace-generation-1"
+      },
+      "purpose": "media.generate",
+      "profileKey": "video-test",
+      "idempotencyKey": "video-sourceDraft",
+      "parameters": {},
+      "input": {
+        "generation": {
+          "kind": "video",
+          "resolution": "1080p",
+          "sourceDraft": {
+            "invocationId": "inv-video-draft",
+            "versionId": "pv-draft-1"
+          }
+        }
+      },
+      "expectedModel": {
+        "modelId": "synthetic-video",
+        "configVersion": 1
+      }
+    },
+    "shots": {
+      "contractVersion": "0.8.0",
+      "context": {
+        "clientId": "optisensus-business-api",
+        "environment": "test",
+        "tenantId": "tenant-1",
+        "namespace": "ns_demo_aaa",
+        "actorId": "user-1",
+        "traceId": "trace-generation-1"
+      },
+      "purpose": "media.generate",
+      "profileKey": "video-test",
+      "idempotencyKey": "video-shots",
+      "parameters": {
+        "prompt": "合成样片",
+        "durationSec": 5
+      },
+      "input": {
+        "generation": {
+          "kind": "video",
+          "resolution": "1080p",
+          "shots": [
+            {
+              "prompt": "远景",
+              "durationSec": 2
+            },
+            {
+              "prompt": "近景",
+              "durationSec": 3
+            }
+          ]
+        }
+      },
+      "expectedModel": {
+        "modelId": "synthetic-video",
+        "configVersion": 1
+      }
+    },
+    "elements": {
+      "contractVersion": "0.9.0",
+      "context": {
+        "clientId": "optisensus-business-api",
+        "environment": "test",
+        "tenantId": "tenant-1",
+        "namespace": "ns_demo_aaa",
+        "actorId": "user-1",
+        "traceId": "trace-generation-1"
+      },
+      "purpose": "media.generate",
+      "profileKey": "video-test",
+      "idempotencyKey": "video-elements",
+      "parameters": {
+        "prompt": "合成样片",
+        "durationSec": 5
+      },
+      "input": {
+        "generation": {
+          "kind": "video",
+          "resolution": "1080p",
+          "elements": [
+            {
+              "name": "纸盒",
+              "role": "product",
+              "references": [
+                {
+                  "assetId": "raw"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedModel": {
+        "modelId": "synthetic-video",
+        "configVersion": 1
+      }
+    }
+  }
+}

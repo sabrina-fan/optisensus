@@ -1,10 +1,11 @@
+import { legacyFields, validPromotionReceipt } from './mp-005-video-controls.ts'
 import { validTextDetails, type TextDetails } from './mp-005-text-usage.ts'
 import { parseCredits, type CreditObservation } from './jimeng-credits.ts'
 import { chatFields, type ChatModes } from './mp-005-chat.ts'
 import { formatCny, type Cny } from './cny.ts'
 import { legacyMicros } from './budget-cny.ts'
 import { parseGenerationConfigView, type ModelGenerationConfigView } from './mp-005-generation-view.ts'
-import { MP005_CONTRACT, MP005_PATTERNS, isJsonValue, isRecord } from './mp-005-contract.js'
+import { MP005_CONTRACT, MP005_LEGACY, MP005_PATTERNS, isJsonValue, isRecord } from './mp-005-contract.js'
 
 export type ModelAuthorizationView = {
   state: 'active' | 'revoked'
@@ -373,7 +374,7 @@ function withProviderFee(usage: ModelUsageView, fee: unknown): ModelUsageView | 
 }
 
 export function parseInvocationView(value: unknown): ModelInvocationView | undefined {
-  if (!isRecord(value)) return undefined
+  if (!isRecord(value) || !validPromotionReceipt(value)) return undefined
   const fields = {
     invocationId: parseString(value.invocationId, 1, 128),
     usageId: parseNullable(value.usageId, (raw) => parsePattern(raw, MP005_PATTERNS.usageId)),
@@ -400,7 +401,10 @@ export function parseInvocationView(value: unknown): ModelInvocationView | undef
 }
 
 export function parseEnvelope(value: unknown): Record<string, unknown> | undefined {
-  if (!isRecord(value) || value.contractVersion !== MP005_CONTRACT.version) return undefined
+  if (!isRecord(value)) return
+  if (value.contractVersion === MP005_LEGACY.version) {
+    if (legacyFields(value)) return
+  } else if (value.contractVersion !== MP005_CONTRACT.version) return
   return parseString(value.traceId, 1, 128) === undefined ? undefined : value
 }
 

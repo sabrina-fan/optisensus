@@ -12,7 +12,14 @@ import {
   type SimUsage,
 } from './mp-005-simulator-types.mts'
 
-export { parseGenerationConfigInput, validateGenerationShape } from './mp-005-simulator-generation-config.mts'
+import { validateGenerationShape as ordinaryShape } from './mp-005-simulator-generation-config.mts'
+export { parseGenerationConfigInput } from './mp-005-simulator-generation-config.mts'
+export function validateGenerationShape(value: unknown) {
+  if (!isRecord(value)) return ordinaryShape(value)
+  const { sourceDraft, shots, elements, ...base } = value
+  if ([sourceDraft, shots, elements].filter((v) => v !== undefined).length > 1) combinationUnsupported()
+  ordinaryShape(base)
+}
 
 const SINGLETONS: readonly SimGenerationRole[] = ['first_frame', 'last_frame', 'mask']
 

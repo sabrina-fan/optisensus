@@ -1,3 +1,4 @@
+import { requireDraft } from './mp-005-video-draft.js'
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { accessFail } from './access-policy.js'
 import type { AssetStore } from './asset-store.js'
@@ -12,7 +13,7 @@ import type { ConfirmedCallPrice } from './budgeted-call-types.js'
 import { videoRequest } from './model-price-binding.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
 import { parseGenerationBody } from './mp-005-contract.js'
-import { resolveGenerationInput } from './mp-005-generation.js'
+import { generationMedia, resolveGenerationInput } from './mp-005-generation.js'
 import { preflightGeneration } from './mp-005-generation-preflight.js'
 import { videoConflict } from './video-order-store.js'
 import type { VideoOwner, VideoIntent, VideoProof } from './video-order-types.js'
@@ -70,21 +71,20 @@ async function prepare(deps: Dependencies, owner: VideoOwner, body: unknown) {
 }
 type Prepared = Awaited<ReturnType<typeof prepare>>
 
-async function quote({ client }: Dependencies, { caller, request, parsed, intent, trace, orders }: Prepared) {
+async function quote(
+  { client, budgeted }: Dependencies,
+  { caller, request, parsed, intent, trace, orders }: Prepared,
+) {
   const profiles = await client.listCapabilities(caller, { purpose: request.purpose }, trace)
   const profile = uniqueModelProfile(profiles, request)
   if (!profile) accessFail('MODEL_PROFILE_NOT_FOUND', '视频档案不存在或不唯一', 404, 'profile_missing')
   authorizedModelOf(profile)
-  const check = preflightGeneration(
-    profile,
-    parsed,
-    request.input.generation.references.map((r) => r.sample.mediaType),
-    'video-order',
-  )
+  const check = preflightGeneration(profile, parsed, generationMedia(request.input), 'video-order')
   if (!check.ok) {
     const { code, status, message } = check.failure
     accessFail(code, message, status, code.toLowerCase())
   }
+  await requireDraft(intent, parsed, budgeted, client)
   if (!client.quoteCost) accessFail('MODEL_PRICE_UNVERIFIED', '核价服务不可用', 503, 'quote_unavailable')
   const q = await client.quoteCost(caller, request, trace)
   let estimate: number | null

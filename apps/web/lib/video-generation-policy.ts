@@ -200,9 +200,31 @@ function supportedOutput(resolutions: string[], roles: string[], local: boolean)
   )
 }
 
+function validControls(raw: unknown) {
+  const controls = asRecord(raw)
+  if (!controls || !Object.keys(controls).length) return false
+  return Object.entries(controls).every(([key, v]) => {
+    const c = asRecord(v)
+    if (!c) return false
+    if (key === 'draftPromotion')
+      return (
+        Object.keys(c).length === 1 &&
+        Array.isArray(c.resolutions) &&
+        c.resolutions.length === 1 &&
+        c.resolutions[0] === '1080p'
+      )
+    return (
+      ['shots', 'elements'].includes(key) &&
+      limit(c.maxCount, 1, Number.MAX_SAFE_INTEGER) &&
+      Array.isArray(c.modes) &&
+      c.modes.length > 0
+    )
+  })
+}
 function validShape(config: Record<string, unknown>, local: boolean) {
   return (
-    Object.keys(config).length === (local ? 8 : 7) &&
+    Object.keys(config).length === (local ? 8 : 7) + (config.videoControls === undefined ? 0 : 1) &&
+    (config.videoControls === undefined || validControls(config.videoControls)) &&
     (!local || supportedModes(config)) &&
     videoKinds(config.kinds) &&
     Array.isArray(config.workflows)

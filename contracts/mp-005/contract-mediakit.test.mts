@@ -10,7 +10,7 @@ const base = submission.examples.submit!.value
 const expectedModel = { modelId: 'synthetic', configVersion: 1 }
 
 test('普通与 SSE 入口隔离，两个入口自 0.7.0 起支持锁定模型', () => {
-  for (const contractVersion of ['0.6.0', '0.7.0', '0.8.0']) {
+  for (const contractVersion of ['0.6.0', '0.7.0', '0.8.0', '0.9.0']) {
     const ordinary = { ...base, contractVersion }
     const streaming = { ...ordinary, input: { stream: true, prompt: 'synthetic' } }
     expect(submit(ordinary)).toBe(true)
