@@ -1,4 +1,5 @@
-import { createNarrationTask, updateNarrationTask } from './narration-client.ts'
+import { updateNarrationTask } from './narration-client.ts'
+import { prepareTaskCreation } from './narration-create-intent.ts'
 import {
   buildNarrationPayload,
   selectedModelOf,
@@ -10,6 +11,7 @@ import { buildMergedUpdatePayload, type NarrationEdits } from './narration-save-
 import type { JmTask, JmVideoModel, NarrationUpdatePayload } from './narration-types.ts'
 
 type EditorChanges = {
+  intent?: string | undefined
   appearance?: Pick<NarrationUpdatePayload, 'shooting_mode' | 'wardrobe'>
   edits?: NarrationEdits
   retry?: Pick<NarrationUpdatePayload, 'shooting_mode' | 'wardrobe' | 'prompt_edits'> | undefined
@@ -23,12 +25,13 @@ export type NarrationUpdate = {
 
 // 校验不发请求，编辑器可先保存带看路线，再用回读的版本提交任务。
 export function prepareNarrationSave(
-  { workspaceId, projectId }: { workspaceId: string; projectId: string },
+  scope: { workspaceId: string; projectId: string; actor?: string },
   task: JmTask | null,
   form: NarrationForm,
   models: readonly JmVideoModel[],
   changes: EditorChanges = {},
 ): NarrationFormResult<NarrationUpdate | { task: null; save: () => Promise<JmTask> }> {
+  const { workspaceId, projectId } = scope
   const model = selectedModelOf(models, form.modelProfileKey)
   const snapshot = snapshotOfTask(task)
   const tourFields = form.kind === 'tour' ? { tour_settings: form.tourSettings } : {}
@@ -38,7 +41,7 @@ export function prepareNarrationSave(
     const payload = { ...created.value, ...changes.appearance, ...tourFields, kind: form.kind }
     return {
       ok: true,
-      value: { task: null, save: () => createNarrationTask(workspaceId, projectId, payload) },
+      value: { task: null, save: prepareTaskCreation(scope, payload, changes.intent) },
     }
   }
   const input = { form, model, snapshot, currentTask: task }
@@ -61,9 +64,10 @@ export async function saveNarrationForm(
   projectId: string,
   task: JmTask | null,
   form: NarrationForm,
-  models: readonly JmVideoModel[],
+  ...tail: [models: readonly JmVideoModel[], intent?: string]
 ): Promise<JmTask> {
-  const prepared = prepareNarrationSave({ workspaceId, projectId }, task, form, models)
+  const [models, intent] = tail
+  const prepared = prepareNarrationSave({ workspaceId, projectId }, task, form, models, { intent })
   if (!prepared.ok) throw new Error(prepared.message)
   return prepared.value.save()
 }

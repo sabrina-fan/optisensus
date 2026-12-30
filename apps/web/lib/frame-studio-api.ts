@@ -13,7 +13,6 @@ import type {
   StudioResult,
   StudioUpload,
 } from './frame-studio-api-types.ts'
-import { numberField } from './frame-studio-api-primitives.ts'
 import { parseStudioAssets, parseCompletedUpload, parseStudioUpload } from './frame-studio-asset-parsers.ts'
 import { parseStudioReadiness } from './frame-studio-readiness-parsers.ts'
 import { parsePreviewLink, parseRevoke, parseStudioEvents } from './frame-studio-preview-parsers.ts'
@@ -185,8 +184,8 @@ export async function uploadStudioPart(
     },
     (payload) => {
       const row = asRecord(payload)
-      if (row?.status !== 'ok') return undefined
-      return { partNumber: numberField(row.partNumber) ?? partNumber }
+      if (row?.status !== 'ok' || row.uploadId !== uploadId || row.partNumber !== partNumber) return undefined
+      return { partNumber }
     },
     { fallback: '分片上传失败', invalid: '分片上传响应异常', rawBody: true },
   )

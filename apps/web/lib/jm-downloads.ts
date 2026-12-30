@@ -1,4 +1,16 @@
 import { issueSegmentTransferGrant } from './jm-review-client.ts'
+import {
+  downloadSession,
+  fetchGrantBlob,
+  type DownloadTarget,
+  type ExpectedMedia,
+} from './jm-download-media.ts'
+import {
+  roundMediaDetails,
+  selectedVersion,
+  validRoundMedia,
+  type SegmentTarget,
+} from './jm-download-selection.ts'
 import { issueFinalCompositionReadGrant } from './jm-final-client.ts'
 import { fetchNarrationRoundReadGrant, fetchNarrationRoundRecord } from './narration-round-client.ts'
 import type { JmRoundDownload, JmRoundHistory } from './narration-round-types.ts'
@@ -23,11 +35,6 @@ export async function prepareRoundRecordDownload(input: {
   }
 }
 
-function fallbackMediaName(round: JmRoundHistory, download: JmRoundDownload): string {
-  if (download.kind === 'full_video') return `${round.name}-第${round.roundNumber}轮-完整视频.mp4`
-  return `${round.name}-第${round.roundNumber}轮-第${download.segmentIndex ?? 1}段.mp4`
-}
-
 export async function prepareRoundMediaDownload(input: {
   workspaceId: string
   projectId: string
@@ -35,10 +42,9 @@ export async function prepareRoundMediaDownload(input: {
   round: JmRoundHistory
   download: JmRoundDownload
 }): Promise<PreparedRoundDownload> {
-  const { download } = input
-  if (download.kind !== 'full_video' && download.kind !== 'segment') {
-    throw new Error('下载类型无效')
-  }
+  const download = validRoundMedia(input)
+  const ensureCurrent = downloadSession(input)
+  const { expected, fileName } = roundMediaDetails(input)
   const grant = await fetchNarrationRoundReadGrant(
     input.workspaceId,
     input.projectId,
@@ -50,21 +56,18 @@ export async function prepareRoundMediaDownload(input: {
       purpose: 'transfer',
     },
   )
-  const response = await fetch(grant.url, { method: grant.method })
-  if (!response.ok) throw new Error('历史媒体下载失败，请稍后重试')
-  const fileName = download.fileName ?? fallbackMediaName(input.round, download)
-  return { blob: await response.blob(), fileName }
+  return { blob: await fetchGrantBlob(grant, ensureCurrent, expected), fileName }
 }
 
-type DownloadTarget = { workspaceId: string; projectId: string; taskId: string }
-
-async function fetchGrantBlob(url: string, method: string): Promise<Blob> {
-  const response = await fetch(url, { method, cache: 'no-store' })
-  if (!response.ok) throw new Error(`成片文件下载失败（${response.status}）`)
-  return response.blob()
-}
-
-export async function downloadFinalComposition(target: DownloadTarget, compositionId: string) {
+export async function downloadFinalComposition(
+  target: DownloadTarget,
+  compositionId: string,
+  expected?: ExpectedMedia,
+) {
+  if (!compositionId?.trim() || compositionId === '.' || compositionId === '..')
+    throw new Error('成片编号无效')
+  const ensureCurrent = downloadSession(target)
+  const output = expected && { ...expected }
   const grant = await issueFinalCompositionReadGrant(
     target.workspaceId,
     target.projectId,
@@ -72,22 +75,25 @@ export async function downloadFinalComposition(target: DownloadTarget, compositi
     compositionId,
     'transfer',
   )
-  return fetchGrantBlob(grant.url, 'GET')
+  return fetchGrantBlob(grant, ensureCurrent, output)
 }
 
 export async function downloadSegmentArchive(
-  target: DownloadTarget,
+  target: SegmentTarget,
   segmentIndex: number,
   versionNumber: number | null,
 ): Promise<{ blob: Blob; fileName: string }> {
+  const selected = selectedVersion(target, segmentIndex, versionNumber)
+  const ensureCurrent = downloadSession(target)
   const grant = await issueSegmentTransferGrant(
     target.workspaceId,
     target.projectId,
     target.taskId,
     segmentIndex - 1,
+    selected?.versionId,
   )
   return {
-    blob: await fetchGrantBlob(grant.url, grant.method),
+    blob: await fetchGrantBlob(grant, ensureCurrent, selected?.media),
     fileName: `segment-${segmentIndex}-v${versionNumber ?? 'current'}.mp4`,
   }
 }

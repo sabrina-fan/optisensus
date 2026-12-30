@@ -5,6 +5,7 @@ import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-cl
 import { sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import { parseErrorEnvelope } from './model-settings-envelopes.ts'
 import { parseReadGrantEnvelope, parseUploadTicketEnvelope } from './jm-transcription-parse.ts'
+import { currentReadGrant } from './jm-read-grant.ts'
 import { parseSegmentReviewStartEnvelope, parseSegmentReviewsEnvelope } from './jm-review-parse.ts'
 import type {
   JmSegmentReadGrant,
@@ -235,13 +236,20 @@ function issueSegmentReadGrant(
   index: number,
   options: { purpose: 'preview' | 'transfer'; versionId?: string },
 ): Promise<JmSegmentReadGrant> {
+  if (!Number.isSafeInteger(index) || index < 0 || index >= 2000)
+    return Promise.reject(new RangeError('片段编号无效'))
+  if (
+    options.versionId !== undefined &&
+    (typeof options.versionId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/u.test(options.versionId))
+  )
+    return Promise.reject(new Error('片段版本无效'))
   return request(
     `${segmentBase(workspaceId, projectId, taskId, index)}/read-grants`,
     'POST',
     options.versionId === undefined
       ? { purpose: options.purpose }
       : { purpose: options.purpose, versionId: options.versionId },
-    parseReadGrantEnvelope,
+    (payload) => currentReadGrant(parseReadGrantEnvelope(payload), options.purpose),
     options.purpose === 'transfer' ? '片段下载授权响应异常' : '片段试听授权响应异常',
   )
 }

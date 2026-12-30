@@ -1,3 +1,4 @@
+import { triggerBrowserDownload, triggerJsonDownload } from './delivery-download.ts'
 import {
   errorMessageOf,
   parseArchiveList,
@@ -7,10 +8,12 @@ import {
 } from './delivery-parsers.ts'
 import {
   archivePath,
+  grantExpired,
   type DeliveryArchiveSummaryView,
   type DeliveryArchiveView,
   type DeliveryGrantView,
   type DeliveryItemPayload,
+  type DeliveryItemView,
 } from './delivery-model.ts'
 
 export type DeliveryResult<T> = { ok: true; data: T } | { ok: false; message: string; code?: string }
@@ -18,6 +21,7 @@ export type DeliveryResult<T> = { ok: true; data: T } | { ok: false; message: st
 type RequestInput = {
   method?: 'GET' | 'POST'
   body?: unknown
+  signal?: AbortSignal | undefined
 }
 
 type RequestOutcome = { response: Response; payload: unknown } | { networkError: true }
@@ -33,6 +37,8 @@ async function requestJson(path: string, input: RequestInput = {}): Promise<Requ
       },
       ...(hasBody ? { body: JSON.stringify(input.body) } : {}),
       cache: 'no-store',
+      mode: 'same-origin',
+      signal: input.signal ?? null,
       credentials: 'same-origin',
     })
     const payload: unknown = await response.json().catch(() => undefined)
@@ -85,6 +91,13 @@ function parseArchiveCreated(
   return { ok: true, data: { archive, reused: recordOf(payload)?.reused === true } }
 }
 
+function grantParser(errorMessage: string) {
+  return (payload: unknown): DeliveryResult<DeliveryGrantView> => {
+    const grant = parseGrantView(payload)
+    return grant ? { ok: true, data: grant } : { ok: false, message: errorMessage }
+  }
+}
+
 export async function listDeliveryArchives(
   basePath: string,
   date?: string,
@@ -129,15 +142,13 @@ export async function issueDeliveryGrant(
   basePath: string,
   archiveId: string,
   itemId: string,
+  signal?: AbortSignal,
 ): Promise<DeliveryResult<DeliveryGrantView>> {
   return requestDelivery(
     `${archivePath(basePath, archiveId)}/items/${encodeURIComponent(itemId)}/download-grants`,
-    { method: 'POST', body: {} },
+    { method: 'POST', body: {}, signal },
     '获取下载授权失败',
-    (payload) => {
-      const grant = parseGrantView(payload)
-      return grant ? { ok: true, data: grant } : { ok: false, message: '下载授权响应异常' }
-    },
+    grantParser('下载授权响应异常'),
   )
 }
 
@@ -146,25 +157,109 @@ export async function renewDeliveryGrant(
   archiveId: string,
   itemId: string,
   grantId: string,
+  signal?: AbortSignal,
 ): Promise<DeliveryResult<DeliveryGrantView>> {
   return requestDelivery(
     `${archivePath(basePath, archiveId)}/items/${encodeURIComponent(itemId)}/download-grants/${encodeURIComponent(grantId)}/renew`,
-    { method: 'POST', body: {} },
+    { method: 'POST', body: {}, signal },
     '续签下载授权失败',
-    (payload) => {
-      const grant = parseGrantView(payload)
-      return grant ? { ok: true, data: grant } : { ok: false, message: '续签响应异常' }
-    },
+    grantParser('续签响应异常'),
   )
+}
+
+type DownloadItem = Pick<DeliveryItemView, 'id' | 'fileName' | 'versionId'>
+type DownloadResult =
+  | { ok: true; grant: DeliveryGrantView; outcome: 'active' | 'renewed' | 'issued' }
+  | { ok: false; message: string; code?: string }
+
+function isValidGrant(
+  grant: DeliveryGrantView,
+  archiveId: string,
+  item: DownloadItem,
+  previousGrantId: string | null,
+): boolean {
+  if (grant.archiveId !== archiveId) return false
+  if (grant.itemId !== item.id) return false
+  if (grant.versionId !== item.versionId) return false
+  if (grant.purpose !== 'transfer') return false
+  if (grant.renewedFromGrantId !== previousGrantId) return false
+  return !grantExpired(grant)
+}
+
+async function acquireGrant(
+  basePath: string,
+  archiveId: string,
+  item: DownloadItem,
+  cached: DeliveryGrantView | undefined,
+  signal: AbortSignal,
+): Promise<DownloadResult> {
+  if (cached && !grantExpired(cached)) return { ok: true, grant: cached, outcome: 'active' }
+  const outcome = cached ? 'renewed' : 'issued'
+  const result = cached
+    ? await renewDeliveryGrant(basePath, archiveId, item.id, cached.grantId, signal)
+    : await issueDeliveryGrant(basePath, archiveId, item.id, signal)
+  if (!result.ok) return result
+  const previousGrantId = cached?.grantId ?? null
+  if (!isValidGrant(result.data, archiveId, item, previousGrantId)) {
+    return { ok: false, message: '下载授权无效或已过期' }
+  }
+  return { ok: true, grant: result.data, outcome }
+}
+
+export function createDeliveryDownloads(basePath: string, signal: AbortSignal) {
+  const grants = new Map<string, DeliveryGrantView>()
+  let busy = false
+  const cancelled = { ok: false, message: '下载已取消' } as const
+  const clearGrants = () => grants.clear()
+  signal.addEventListener('abort', clearGrants, { once: true })
+
+  async function run<T>(operation: () => Promise<T>) {
+    if (signal.aborted) return cancelled
+    if (busy) return { ok: false, message: '正在下载，请稍后重试' } as const
+    busy = true
+    try {
+      return await operation()
+    } finally {
+      busy = false
+    }
+  }
+
+  function downloadItem(archiveId: string, item: DownloadItem): Promise<DownloadResult> {
+    return run(async () => {
+      const key = JSON.stringify([archiveId, item.id, item.versionId])
+      const result = await acquireGrant(basePath, archiveId, item, grants.get(key), signal)
+      if (signal.aborted) return cancelled
+      if (!result.ok) return result
+      grants.set(key, result.grant)
+      triggerBrowserDownload(result.grant.url, item.fileName)
+      return result
+    })
+  }
+
+  function downloadManifest(archive: Pick<DeliveryArchiveView, 'id' | 'archiveDate' | 'manifestSha256'>) {
+    return run(async () => {
+      const result = await fetchDeliveryManifest(basePath, archive.id, signal)
+      if (signal.aborted) return cancelled
+      if (!result.ok) return result
+      if (archive.manifestSha256 !== result.data.manifestSha256) {
+        return { ok: false, message: '清单摘要校验不一致，已取消下载。' } as const
+      }
+      triggerJsonDownload(`${archive.archiveDate}-manifest.json`, result.data.manifest)
+      return result
+    })
+  }
+
+  return { downloadItem, downloadManifest, clearGrants }
 }
 
 export async function fetchDeliveryManifest(
   basePath: string,
   archiveId: string,
+  signal?: AbortSignal,
 ): Promise<DeliveryResult<{ manifest: unknown; manifestSha256: string }>> {
   return requestDelivery(
     `${archivePath(basePath, archiveId)}/manifest`,
-    {},
+    { signal },
     '读取交付清单失败',
     (payload) => {
       const body = recordOf(payload)

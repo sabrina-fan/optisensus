@@ -1,5 +1,6 @@
 import type * as Reference from './book-studio-reference-types.ts'
-import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import { BookStudioApiError, bookPath, jsonInit, requestObject } from './book-studio-client-request.ts'
+import type { JsonRecord } from './identity-client.ts'
 
 type StudioPalette = {
   bg: string
@@ -188,39 +189,8 @@ export const STUDIO_CATEGORIES = [
   { value: 'pages', label: '配音＋书页展示' },
 ] as const
 
-class BookStudioApiError extends Error {
-  override readonly name = 'BookStudioApiError'
-  readonly code: string
-  readonly status: number
-
-  constructor(code: string, message: string, status: number) {
-    super(message)
-    this.code = code
-    this.status = status
-  }
-}
-
 export function bookStudioBasePath(workspaceId: string): string {
   return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/cy/books`
-}
-
-async function requestObject(
-  path: string,
-  init: RequestInit | undefined,
-  fallback: string,
-): Promise<JsonRecord> {
-  const response = await fetch(path, {
-    ...init,
-    cache: 'no-store',
-    credentials: 'same-origin',
-  })
-  const payload = await readJsonRecord(response)
-  if (!response.ok) {
-    const code = typeof payload?.code === 'string' ? payload.code : 'BOOK_STUDIO_REQUEST_FAILED'
-    throw new BookStudioApiError(code, safeErrorMessage(payload, fallback), response.status)
-  }
-  if (!payload) throw new BookStudioApiError('BOOK_STUDIO_RESPONSE_INVALID', fallback, response.status)
-  return payload
 }
 
 function parseDetail(payload: JsonRecord, fallback: string): StudioBookDetail {
@@ -236,18 +206,6 @@ function parseDetail(payload: JsonRecord, fallback: string): StudioBookDetail {
     throw new BookStudioApiError('BOOK_STUDIO_RESPONSE_INVALID', fallback, 502)
   }
   return book as unknown as StudioBookDetail
-}
-
-function jsonInit(method: string, body: unknown): RequestInit {
-  return {
-    method,
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }
-}
-
-function bookPath(base: string, bookId: string, suffix = ''): string {
-  return `${base}/${encodeURIComponent(bookId)}${suffix}`
 }
 
 export async function listStudioBooks(base: string): Promise<StudioBookSummary[]> {
@@ -279,8 +237,17 @@ export async function importStudioPdf(
   return parseDetail(payload, 'PDF 导入响应无效')
 }
 
-export async function openStudioBook(base: string, bookId: string): Promise<StudioBookDetail> {
-  const payload = await requestObject(bookPath(base, bookId), undefined, '图书详情加载失败')
+export async function openStudioBook(
+  base: string,
+  bookId: string,
+  signal?: AbortSignal,
+): Promise<StudioBookDetail> {
+  signal?.throwIfAborted()
+  const payload = await requestObject(
+    bookPath(base, bookId),
+    signal ? { signal } : undefined,
+    '图书详情加载失败',
+  )
   return parseDetail(payload, '图书详情响应无效')
 }
 

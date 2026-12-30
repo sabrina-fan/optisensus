@@ -2,7 +2,8 @@ import { useGenerationProgress } from './use-generation-progress.ts'
 import { useAuthoringScope } from './use-authoring-scope.ts'
 import { useLatestResource } from './use-latest-request.ts'
 import type { AuthoringTarget } from './authoring-scope.ts'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { generationKeys } from '../../../../../../lib/narration-generation-api.ts'
 import { fetchJmGeneration, jmGenerationErrorInfo } from '../../../../../../lib/jm-generation-client.ts'
 import type { JmGenerationView, JmRemakePreview } from '../../../../../../lib/jm-generation-types.ts'
 import {
@@ -91,7 +92,6 @@ function useGenerationActions(
 ) {
   const { taskId, roundKey } = context
   const local = useGenerationLocalState(taskId, roundKey, dataState.data?.taskVersion)
-  const keysRef = useRef(new Map<string, string>())
   const deps: GenerationActionDeps = {
     options,
     dataState: {
@@ -101,7 +101,9 @@ function useGenerationActions(
     },
     taskId,
     scope,
-    keys: keysRef.current,
+    get keys() {
+      return generationKeys(window.sessionStorage)
+    },
     action: local.action,
     stopReason: local.stopReason,
     setNotice: local.setNotice,

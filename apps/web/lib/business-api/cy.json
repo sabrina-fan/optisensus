@@ -1,9 +1,29 @@
 {
-  "CY-001": ["editor", "editorDelivery", "sound"],
+  "CY-001": ["editor", "editorDelivery", "sound", "shared.preview"],
   "CY-002": ["shared.library", "frameStudio", "libraryVideo"],
-  "CY-003": ["animation", "animationSpoken", "cyAssets", "editor", "scriptPairing"],
-  "CY-004": ["scriptPairing", "scriptPairingUpload"],
-  "CY-005": ["referenceProposal", "cyAttempt", "cyAssets", "editor"],
+  "CY-003": [
+    "animation",
+    "animationSpoken",
+    "cyAssets",
+    "editor",
+    "scriptPairing",
+    "shared.preview",
+    "shared.bundles",
+    "shared.upload",
+    "scriptPairingUpload"
+  ],
+  "CY-004": ["scriptPairing", "scriptPairingUpload", "shared.upload", "shared.models"],
+  "CY-005": [
+    "referenceProposal",
+    "cyAttempt",
+    "cyAssets",
+    "editor",
+    "shared.bundles",
+    "shared.upload",
+    "scriptPairingUpload",
+    "shared.preview",
+    "shared.models"
+  ],
   "CY-006": [
     "editApproval",
     "editApprovalOriginal",
@@ -12,9 +32,9 @@
     "editRevision",
     "referenceProposal"
   ],
-  "CY-007": ["editRevision", "editRevisionRetry", "frameJobs", "frameStudio", "cyAttempt"],
-  "CY-008": ["editApproval", "projectHistory"],
-  "CY-009": ["gallery", "cyAssets"],
+  "CY-007": ["editRevision", "editRevisionRetry", "frameJobs", "frameStudio", "cyAttempt", "shared.upload"],
+  "CY-008": ["editApproval", "projectHistory", "bookCreation"],
+  "CY-009": ["gallery", "cyAssets", "shared.bundles"],
   "CY-010": ["bookStudio", "bookPages"],
   "CY-011": [
     "cyAttempt",
@@ -24,11 +44,22 @@
     "frameJobs",
     "frameStudio",
     "gallery",
-    "scriptPairingUpload"
+    "scriptPairingUpload",
+    "shared.bundles",
+    "shared.upload",
+    "shared.models"
   ],
-  "CY-012": ["bookCreation", "bookStudio"],
-  "CY-013": ["manuscript", "editor"],
-  "CY-014": ["sound", "cyAssets"],
+  "CY-012": ["bookCreation", "bookStudio", "bookBatch"],
+  "CY-013": ["manuscript", "editor", "shared.preview"],
+  "CY-014": [
+    "sound",
+    "cyAssets",
+    "shared.bundles",
+    "shared.upload",
+    "scriptPairingUpload",
+    "bookCreation",
+    "bookBatch"
+  ],
   "CY-015": ["bookBatch", "bookCreation", "bookStudio"],
   "CY-016": ["editorDelivery", "bookDownload", "editor", "bookStudio"],
   "CY-017": [],

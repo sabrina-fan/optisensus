@@ -1,10 +1,12 @@
 import {
   fetchJmRemakePreview,
+  generationRejected,
   jmGenerationErrorInfo,
   stopJmGeneration,
 } from '../../../../../../lib/jm-generation-client.ts'
 import {
   cancelNarrationRemake,
+  generationKeys,
   remakeNarrationGeneration,
   submitNarrationGeneration,
 } from '../../../../../../lib/narration-generation-api.ts'
@@ -49,7 +51,7 @@ export type GenerationActionDeps = {
   dataState: GenerationDataState
   taskId: string
   scope: AuthoringScope
-  keys: Map<string, string>
+  keys: ReturnType<typeof generationKeys>
   action: string | null
   stopReason: string
   setNotice: (notice: NarrationGenerationNotice | null) => void
@@ -193,7 +195,7 @@ export function runConfirmRemake(deps: GenerationActionDeps, preview: JmRemakePr
     failure: async (error) => {
       const info = jmGenerationErrorInfo(error)
       deps.setNotice(remakeFailureNotice(segmentIndex, info))
-      if (info.status !== 0) {
+      if (generationRejected(error)) {
         deps.setRemakePreview(null)
         deps.dataState.reload()
         await syncChanged(deps.options)
@@ -217,7 +219,16 @@ export function runDownloadSegment(
       deps.setAction(`download-${segmentIndex}`)
       deps.setNotice(null)
     },
-    work: () => downloadSegmentArchive(generationTarget(deps), segmentIndex, versionNumber),
+    work: (lease) =>
+      downloadSegmentArchive(
+        {
+          ...generationTarget(deps),
+          generation: deps.dataState.data,
+          isCurrent: () => deps.scope.isActive(lease),
+        },
+        segmentIndex,
+        versionNumber,
+      ),
     success: ({ blob, fileName }) => {
       const blobUrl = URL.createObjectURL(blob)
       triggerBrowserDownload(blobUrl, fileName)

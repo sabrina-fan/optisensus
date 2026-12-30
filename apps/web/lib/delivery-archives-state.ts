@@ -1,18 +1,14 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
-  fetchDeliveryManifest,
+  createDeliveryDownloads,
   getDeliveryArchive,
-  issueDeliveryGrant,
   listDeliveryArchives,
-  renewDeliveryGrant,
   retryDeliveryArchive,
 } from './delivery-client.ts'
-import { triggerBrowserDownload, triggerJsonDownload } from './delivery-download.ts'
 import {
   archiveSummaryOf,
-  grantExpired,
   shortDigest,
   type DeliveryArchiveSummaryView,
   type DeliveryArchiveView,
@@ -22,11 +18,8 @@ import {
 
 type DeliveryNotice = { tone: 'success' | 'error' | 'info'; text: string }
 
-type GrantAcquisition =
-  | { ok: true; grant: DeliveryGrantView; outcome: 'active' | 'renewed' | 'issued' }
-  | { ok: false; message: string }
-
-function useDeliveryStore() {
+function useDeliveryStore(projectId: string, basePath: string | undefined) {
+  const downloads = useRef<ReturnType<typeof createDeliveryDownloads> | undefined>(undefined)
   const sequence = useRef(0)
   const [archives, setArchives] = useState<DeliveryArchiveSummaryView[]>([])
   const [loading, setLoading] = useState(false)
@@ -35,7 +28,36 @@ function useDeliveryStore() {
   const [detailView, setDetailView] = useState<DeliveryArchiveView | undefined>(undefined)
   const [grants, setGrants] = useState<Record<string, DeliveryGrantView>>({})
   const [busyKey, setBusyKey] = useState<string | undefined>(undefined)
+
+  useLayoutEffect(() => {
+    const token = ++sequence.current
+    setBusyKey(undefined)
+    setArchives([])
+    setSelectedId(undefined)
+    setDetailView(undefined)
+    setGrants({})
+    setNotice(undefined)
+    if (!basePath) {
+      downloads.current = undefined
+      return
+    }
+    const controller = new AbortController()
+    downloads.current = createDeliveryDownloads(basePath, controller.signal)
+    setLoading(true)
+    void listDeliveryArchives(basePath).then((result) => {
+      if (controller.signal.aborted || sequence.current !== token) return
+      setLoading(false)
+      if (!result.ok) {
+        setNotice({ tone: 'error', text: result.message })
+        return
+      }
+      setArchives(sortArchives(result.data))
+    })
+    return () => controller.abort()
+  }, [basePath, projectId])
+
   return {
+    downloads,
     sequence,
     archives,
     setArchives,
@@ -93,47 +115,6 @@ function grantNotice(outcome: 'active' | 'renewed' | 'issued', grant: DeliveryGr
   return { tone: 'success', text: '已生成授权下载链接，由浏览器显式下载；不会写入本机目录。' }
 }
 
-async function acquireGrant(
-  basePath: string,
-  archiveId: string,
-  itemId: string,
-  cached: DeliveryGrantView | undefined,
-): Promise<GrantAcquisition> {
-  if (cached && !grantExpired(cached)) return { ok: true, grant: cached, outcome: 'active' }
-  if (cached) {
-    const renewed = await renewDeliveryGrant(basePath, archiveId, itemId, cached.grantId)
-    return renewed.ok
-      ? { ok: true, grant: renewed.data, outcome: 'renewed' }
-      : { ok: false, message: renewed.message }
-  }
-  const issued = await issueDeliveryGrant(basePath, archiveId, itemId)
-  return issued.ok
-    ? { ok: true, grant: issued.data, outcome: 'issued' }
-    : { ok: false, message: issued.message }
-}
-
-function useProjectArchiveReset(projectId: string, basePath: string | undefined, store: DeliveryStore) {
-  useEffect(() => {
-    const token = ++store.sequence.current
-    store.setArchives([])
-    store.setSelectedId(undefined)
-    store.setDetailView(undefined)
-    store.setGrants({})
-    store.setNotice(undefined)
-    if (!basePath) return
-    store.setLoading(true)
-    void listDeliveryArchives(basePath).then((result) => {
-      if (store.sequence.current !== token) return
-      store.setLoading(false)
-      if (!result.ok) {
-        store.setNotice({ tone: 'error', text: result.message })
-        return
-      }
-      store.setArchives(sortArchives(result.data))
-    })
-  }, [basePath, projectId])
-}
-
 function useOpenArchive(basePath: string | undefined, store: DeliveryStore) {
   return async function openArchive(archiveId: string) {
     if (!basePath) return
@@ -167,7 +148,9 @@ function useRetryArchive(basePath: string | undefined, store: DeliveryStore) {
     if (!basePath || !store.detailView || store.busyKey !== undefined) return
     store.setBusyKey('retry')
     store.setNotice(undefined)
+    const request = store.sequence.current
     const result = await retryDeliveryArchive(basePath, store.detailView.id)
+    if (request !== store.sequence.current) return
     store.setBusyKey(undefined)
     if (!result.ok) {
       store.setNotice({ tone: 'error', text: result.message })
@@ -175,6 +158,7 @@ function useRetryArchive(basePath: string | undefined, store: DeliveryStore) {
     }
     store.setDetailView(result.data.archive)
     store.setArchives((current) => upsertArchive(current, result.data.archive))
+    store.downloads.current?.clearGrants()
     store.setGrants({})
     const count = result.data.retriedItemKeys.length
     store.setNotice(
@@ -188,39 +172,37 @@ function useRetryArchive(basePath: string | undefined, store: DeliveryStore) {
   }
 }
 
-function useDownloadItem(basePath: string | undefined, store: DeliveryStore) {
+function useDownloadItem(store: DeliveryStore) {
   return async function downloadItem(archive: DeliveryArchiveView, item: DeliveryItemView) {
-    if (!basePath || store.busyKey !== undefined) return
+    const downloads = store.downloads.current
+    if (!downloads || store.busyKey !== undefined) return
     store.setBusyKey(`download:${item.id}`)
     store.setNotice(undefined)
-    const acquired = await acquireGrant(basePath, archive.id, item.id, store.grants[item.id])
+    const acquired = await downloads.downloadItem(archive.id, item)
+    if (downloads !== store.downloads.current) return
     store.setBusyKey(undefined)
     if (!acquired.ok) {
       store.setNotice({ tone: 'error', text: acquired.message })
       return
     }
     store.setGrants((current) => ({ ...current, [item.id]: acquired.grant }))
-    triggerBrowserDownload(acquired.grant.url, item.fileName)
     store.setNotice(grantNotice(acquired.outcome, acquired.grant))
   }
 }
 
-function useDownloadManifest(basePath: string | undefined, store: DeliveryStore) {
+function useDownloadManifest(store: DeliveryStore) {
   return async function downloadManifest(archive: DeliveryArchiveView) {
-    if (!basePath || store.busyKey !== undefined) return
+    const downloads = store.downloads.current
+    if (!downloads || store.busyKey !== undefined) return
     store.setBusyKey('manifest')
     store.setNotice(undefined)
-    const result = await fetchDeliveryManifest(basePath, archive.id)
+    const result = await downloads.downloadManifest(archive)
+    if (downloads !== store.downloads.current) return
     store.setBusyKey(undefined)
     if (!result.ok) {
       store.setNotice({ tone: 'error', text: result.message })
       return
     }
-    if (archive.manifestSha256 !== result.data.manifestSha256) {
-      store.setNotice({ tone: 'error', text: '清单摘要校验不一致，已取消下载。' })
-      return
-    }
-    triggerJsonDownload(`${archive.archiveDate}-manifest.json`, result.data.manifest)
     store.setNotice({
       tone: 'success',
       text: `清单摘要一致，已由浏览器显式下载（${shortDigest(result.data.manifestSha256)}）。`,
@@ -229,13 +211,12 @@ function useDownloadManifest(basePath: string | undefined, store: DeliveryStore)
 }
 
 export function useDeliveryArchives(projectId: string, basePath: string | undefined) {
-  const store = useDeliveryStore()
-  useProjectArchiveReset(projectId, basePath, store)
+  const store = useDeliveryStore(projectId, basePath)
   const openArchive = useOpenArchive(basePath, store)
   const onCreated = useCreatedArchive(store)
   const retryArchive = useRetryArchive(basePath, store)
-  const downloadItem = useDownloadItem(basePath, store)
-  const downloadManifest = useDownloadManifest(basePath, store)
+  const downloadItem = useDownloadItem(store)
+  const downloadManifest = useDownloadManifest(store)
   return { ...store, openArchive, onCreated, retryArchive, downloadItem, downloadManifest }
 }
 

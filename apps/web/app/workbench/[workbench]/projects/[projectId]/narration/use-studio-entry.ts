@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation.js'
 import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
+import { startTaskCreation } from '../../../../../../lib/narration-create-intent.ts'
 import type { EditorContext } from './use-editor-core.ts'
 import type { NarrationDataState } from './use-narration-data.ts'
 
@@ -31,6 +32,15 @@ export function useNewDrafts(context: EditorContext, reset: () => void) {
     if (!context.canWrite || context.busy) return
     remember()
     const draft = drafts.current.get(kind)
+    // 切回其他类型的暂存稿仍是原意图。再次点击当前类型的「新建」才另起一单。
+    if (!draft || (!currentTask && form.kind === kind)) {
+      try {
+        startTaskCreation(context, kind)
+      } catch {
+        context.setNotice({ tone: 'error', text: '无法开启新稿，请核对账号和浏览器存储。' })
+        return
+      }
+    }
     drafts.current.delete(kind)
     reset()
     context.setForm((previous) => draft?.form ?? { ...previous, kind })

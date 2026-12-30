@@ -17,7 +17,7 @@ const videoPreflight = new Map([
   ['QUOTE_UNAVAILABLE', '报价服务未配置，请联系管理员检查视频渠道配置。'],
 ])
 
-export function preflightIssue(row: JmTaskBudgetRow) {
+function preflightIssue(row: JmTaskBudgetRow) {
   return row.pause_reason && videoPreflight.get(row.pause_reason)
 }
 
@@ -30,19 +30,57 @@ const reasons: Record<string, string> = {
   REVIEW_REQUIRED: '本段费用待核对',
 }
 
-function legacyPause(budget: JmTaskBudget) {
-  return budget.paused || (budget.shortfall ?? 0) > 0
+function pendingIssue(row: JmTaskBudgetRow) {
+  if (row.state === 'reserved') return '本段已预留，请勿重复占额'
+  if (row.cost_state === 'conflict') return '费用冲突，暂停提交'
+  if (
+    row.state === 'review_required' ||
+    row.cost_state === 'pending' ||
+    (row.cost_state === 'confirmed' && !row.charged_cny)
+  )
+    return '费用待对账，暂停提交'
+  return null
 }
 
-export function segmentIssue(budget: JmTaskBudget, row: JmTaskBudgetRow): string | null {
-  if (row.pause_reason)
-    return preflightIssue(row) ?? reasons[row.pause_reason] ?? '本段暂不可预留，请核对预算与报价。'
+function balanceIssue(budget: JmTaskBudget) {
+  if (!budget.account || budget.account.available_amount <= 0) return '账户未配置或余额不足'
+  const amount = budget.available_amount_cny?.amount
+  if (!amount || amount.startsWith('-') || amount === '0.000000') return '任务余额不足'
+  return null
+}
+
+function unknownIssue(budget: JmTaskBudget, row: JmTaskBudgetRow) {
+  const allowed = row.can_reserve && !row.pause_reason
+  if (budget.meter_only && allowed) return null
+  return balanceIssue(budget) ?? (allowed ? null : '本段暂不可提交')
+}
+
+function budgetGateIssue(budget: JmTaskBudget, row: JmTaskBudgetRow) {
+  if (!budget.task_budget_cny || !budget.available_amount_cny) return '人民币预算或报价待核对'
+  if (row.can_reserve === undefined) return '本段准入待核对'
+  if (row.state === 'settled' && !row.can_reserve && !row.pause_reason) return '本段已结算'
+  return null
+}
+
+function earlyIssue(budget: JmTaskBudget, row: JmTaskBudgetRow) {
+  const issue = pendingIssue(row) ?? preflightIssue(row)
+  if (issue) return issue
+  return budgetGateIssue(budget, row)
+}
+
+export function segmentIssue(budget: JmTaskBudget, row: JmTaskBudgetRow) {
+  const issue = earlyIssue(budget, row)
+  if (issue) return issue
+  if (row.price_source === 'unknown') return unknownIssue(budget, row)
+  if (!row.estimated_amount_cny) return '人民币预算或报价待核对'
+  return configuredIssue(row)
+}
+
+function configuredIssue(row: JmTaskBudgetRow) {
+  if (row.pause_reason) return reasons[row.pause_reason] ?? '本段暂不可预留，请核对预算与报价。'
   if (row.pricing_status !== 'configured' || row.estimated_amount === null)
     return '暂无本段报价，请刷新费用估算。'
   if (row.can_reserve === false) return '本段不可预留，请核对预算与报价。'
-  // 旧服务没有分段许可时，保留原有整单拦截。
-  if (row.can_reserve === undefined && legacyPause(budget))
-    return budget.pause_message || '预算不足，请核对预算与可用额度。'
   return null
 }
 

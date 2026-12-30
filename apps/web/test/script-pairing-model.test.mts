@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { scriptPairingBasePath } from '../lib/script-pairing-client.ts'
+import { removeScriptPairingScript, scriptPairingBasePath } from '../lib/script-pairing-client.ts'
 import {
   draftStatusText,
   formatTime,
@@ -18,6 +18,16 @@ import type {
   ScriptPairingVideoView,
 } from '../lib/script-pairing-types.ts'
 import { parseChoiceSelectValue } from '../app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-workspace.ts'
+
+test('CY-004 移除指定文案失败时保留服务错误且不重复提交', async (t) => {
+  const requests: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    requests.push(init.method + ' ' + url)
+    return Response.json({ code: 'ROLE_FORBIDDEN' }, { status: 403 })
+  })
+  await assert.rejects(removeScriptPairingScript('/pair', 'a/b'), { code: 'ROLE_FORBIDDEN', status: 403 })
+  assert.deepEqual(requests, ['POST /pair/scripts/a%2Fb/remove'])
+})
 
 function draftWord(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {

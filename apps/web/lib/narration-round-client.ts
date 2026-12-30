@@ -115,7 +115,7 @@ export function fetchNarrationRoundReadGrant(
     `${taskPath(workspaceId, projectId, taskId)}/rounds/${encodeURIComponent(roundKey)}/read-grants`,
     'POST',
     input,
-    parseReadGrantEnvelope,
+    (payload) => parseReadGrantEnvelope(payload, input.purpose),
     '历史媒体授权响应异常',
   )
 }

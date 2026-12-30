@@ -69,16 +69,7 @@ export function libraryApi(workspaceId: string) {
         path(id) + '/media/' + role + '/read-grants',
         'POST',
         { purpose: 'preview' },
-        (payload) => {
-          const grant = parseReadGrantEnvelope(payload)
-          if (
-            grant?.purpose === 'preview' &&
-            grant.method === 'GET' &&
-            Date.parse(grant.expiresAt) > Date.now()
-          )
-            return grant.url
-          return undefined
-        },
+        (payload) => parseReadGrantEnvelope(payload)?.url,
         '预览授权不可用，请重新申请',
       ),
     upload: (id: string, role: JmRole, file: File) => upload(path(id) + '/uploads', id, role, file),

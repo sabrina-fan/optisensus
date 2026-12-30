@@ -1,6 +1,7 @@
 import { withNarrationAccess } from './narration-access.ts'
 import { uploadJmParts } from './jm-upload-part.ts'
 import { directGrant, invalidGrant, UploadPartError } from './upload-grant.ts'
+import { currentReadGrant } from './jm-read-grant.ts'
 import { uploadRecovery, verifiedPartNumbers } from './upload-recovery.ts'
 import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import { sha256OfBlob, totalPartCount } from './upload-stream.ts'
@@ -315,7 +316,7 @@ export function issuePreviewReadGrant(
     `${benchmarkPath(workspaceId, projectId, taskId)}/read-grants`,
     'POST',
     { purpose: 'preview' },
-    parseReadGrantEnvelope,
+    (payload) => currentReadGrant(parseReadGrantEnvelope(payload), 'preview'),
     '对标视频回听授权响应异常',
   )
 }

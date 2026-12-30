@@ -1,4 +1,5 @@
 import { asRecord, type JsonRecord } from './identity-client.ts'
+import { currentReadGrant } from './jm-read-grant.ts'
 import type {
   JmFinalComposeResult,
   JmFinalCompositionBlocker,
@@ -410,11 +411,15 @@ export function parseFinalComposeEnvelope(payload: unknown): JmFinalComposeResul
 
 export function parseFinalReadGrantEnvelope(
   payload: unknown,
+  purpose: 'preview' | 'transfer',
 ): { url: string; versionId: string; purpose: string } | undefined {
   const body = asRecord(payload)
   const grant = asRecord(body?.grant)
   if (!body || body.status !== 'ok' || !grant) return undefined
-  const texts = requiredTexts(grant, ['url', 'method', 'expiresAt', 'purpose', 'versionId'] as const)
+  const texts = currentReadGrant(
+    requiredTexts(grant, ['url', 'method', 'expiresAt', 'purpose', 'versionId'] as const),
+    purpose,
+  )
   if (!texts) return undefined
   return { url: texts.url, versionId: texts.versionId, purpose: texts.purpose }
 }

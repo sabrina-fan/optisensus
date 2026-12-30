@@ -7,8 +7,12 @@ import { triggerDeliveryDownload } from './editor-delivery-client.ts'
 export type FilmScope = { base: string; bookId: string; draftId: string }
 export type DownloadKind = 'film' | 'srt' | 'project'
 
-export async function readExport({ base, bookId, draftId }: FilmScope, entry: StudioExport) {
-  const book = await openStudioBook(base, bookId)
+export async function readExport(
+  { base, bookId, draftId }: FilmScope,
+  entry: StudioExport,
+  signal?: AbortSignal,
+) {
+  const book = await openStudioBook(base, bookId, signal)
   if (book.id !== bookId) return
   const draft = book.drafts.find((item) => item.id === draftId)
   return draft?.exports.find(
@@ -62,13 +66,14 @@ export async function downloadExport(
   account: string,
   signal: AbortSignal,
 ) {
-  const current = await readExport(scope, entry)
+  const current = await readExport(scope, entry, signal)
   if (!current) throw new Error('成片已变更')
   const file = verifiedArtifact(entry, current, kind)
   const response = await fetch(file.url, { cache: 'no-store', credentials: 'omit', signal })
   if (!response.ok) throw new Error('文件获取失败')
   const blob = await response.blob()
   if ((await sha256OfBlob(blob)) !== file.hash) throw new Error('文件校验失败')
+  signal.throwIfAborted()
   // 下载期间可能在另一标签页切换账号。保存到本机前再次核对页面归属。
   if (!(await sameAccount(account, signal))) throw new Error('登录账号已变更')
   signal.throwIfAborted()

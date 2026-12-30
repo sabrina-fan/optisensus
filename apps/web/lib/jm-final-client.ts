@@ -131,7 +131,7 @@ export function issueFinalCompositionReadGrant(
     path: `${taskBase(workspaceId, projectId, taskId)}/final-compositions/${encodeURIComponent(compositionId)}/read-grants`,
     method: 'POST',
     body: { purpose },
-    parse: parseFinalReadGrantEnvelope,
+    parse: (payload) => parseFinalReadGrantEnvelope(payload, purpose),
     fallback: '成片读取授权失败，请稍后重试',
     invalidMessage: '成片读取授权响应异常',
   })

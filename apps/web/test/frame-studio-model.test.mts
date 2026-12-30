@@ -26,6 +26,26 @@ import { assertFrameTablePolicy } from './support/frame-studio-model-frame-table
 import { assertAttachmentStatePolicy } from './support/frame-studio-model-attachment-state-checks.mts'
 import { assertJobBodyPolicy } from './support/frame-studio-model-job-body-checks.mts'
 import { assertApiParserPolicy } from './support/frame-studio-model-api-parser-checks.mts'
+import { uploadStudioPart } from '../lib/frame-studio-api.ts'
+
+test('CY-007 普通分片仅接受当前会话和片号的回执', async (t) => {
+  const upload = { uploadId: 'upl_1', contentType: 'video/mp4' }
+  const valid = { status: 'ok', uploadId: upload.uploadId, partNumber: 2 }
+  const receipts = [
+    { ...valid, uploadId: 'upl_2' },
+    { ...valid, partNumber: 1 },
+    { status: 'ok', uploadId: upload.uploadId },
+    valid,
+  ]
+  t.mock.method(globalThis, 'fetch', async () => Response.json(receipts.shift()))
+  const send = () => uploadStudioPart('/jobs', upload, 2, new Blob(['test']))
+  for (let i = 0; i < 3; i++) {
+    const result = await send()
+    assert.equal(result.ok, false)
+    assert.equal(result.error.code, 'INVALID_RESPONSE')
+  }
+  assert.deepEqual(await send(), { ok: true, data: { partNumber: 2 } })
+})
 
 test('精确请求时间换算整数 PTS，41.66ms 与 41.67ms 同保存 0.042 但命中不同帧', () => {
   const low = secondsToPoint('0.04166', TB)

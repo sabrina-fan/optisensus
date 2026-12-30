@@ -1,4 +1,5 @@
 import { asRecord } from './identity-client.ts'
+import { currentReadGrant } from './jm-read-grant.ts'
 import {
   isFiniteNumber,
   isNonEmptyText,
@@ -272,24 +273,36 @@ export function parseFirstSegmentCompleteEnvelope(
   return { task, tail_frame: tailFrame, cache_invalidated: body.cache_invalidated }
 }
 
-export function parseReadGrantEnvelope(payload: unknown): JmReadGrant | undefined {
-  const body = asRecord(payload)
-  const grant = body?.status === 'ok' ? asRecord(body.grant) : undefined
-  if (
-    !grant ||
-    !isNonEmptyText(grant.url, 2048) ||
-    !isNonEmptyText(grant.method, 16) ||
-    !isNonEmptyText(grant.expiresAt, 64) ||
-    !isNonEmptyText(grant.versionId, 128) ||
-    (grant.purpose !== 'preview' && grant.purpose !== 'transfer')
-  ) {
-    return undefined
-  }
+function hasReadGrantFields(grant: Record<string, unknown>) {
+  return (
+    isNonEmptyText(grant.url, 2048) &&
+    isNonEmptyText(grant.method, 16) &&
+    isNonEmptyText(grant.expiresAt, 64) &&
+    isNonEmptyText(grant.versionId, 128)
+  )
+}
+
+function isReadGrantPurpose(value: unknown): value is JmReadGrant['purpose'] {
+  return value === 'preview' || value === 'transfer'
+}
+
+function parseReadGrant(value: unknown): JmReadGrant | undefined {
+  const grant = asRecord(value)
+  if (!grant || !hasReadGrantFields(grant) || !isReadGrantPurpose(grant.purpose)) return undefined
   return {
-    url: grant.url,
-    method: grant.method,
-    expiresAt: grant.expiresAt,
+    url: grant.url as string,
+    method: grant.method as string,
+    expiresAt: grant.expiresAt as string,
     purpose: grant.purpose,
-    versionId: grant.versionId,
+    versionId: grant.versionId as string,
   }
+}
+
+export function parseReadGrantEnvelope(
+  payload: unknown,
+  purpose: 'preview' | 'transfer' = 'preview',
+): JmReadGrant | undefined {
+  const body = asRecord(payload)
+  const grant = body?.status === 'ok' ? parseReadGrant(body.grant) : undefined
+  return grant ? currentReadGrant<JmReadGrant>(grant, purpose) : undefined
 }

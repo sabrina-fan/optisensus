@@ -84,8 +84,25 @@ export function narrationAccess(actorFingerprint: string, onLoss: (reason: Acces
 
 type Access = ReturnType<typeof narrationAccess>
 const mounted = new Map<string, Access>()
+let managedPage = false
+
+// 已接管的浏览器页面不能在解绑后回退到旧的无会话调用。
+export function narrationSession(projectPath: string) {
+  const access = mounted.get(projectPath)
+  if (!access && managedPage) throw new Error('当前项目会话已结束')
+  access?.ensureActive()
+  return access
+}
+
+export function captureNarrationAccess(projectPath: string) {
+  const access = mounted.get(projectPath)
+  return () => {
+    if (narrationSession(projectPath) !== access) throw new Error('当前项目会话已结束')
+  }
+}
 
 export function bindNarrationAccess(projectPath: string, access: Access) {
+  if (typeof window !== 'undefined') managedPage = true
   mounted.get(projectPath)?.close()
   mounted.set(projectPath, access)
   return () => {
@@ -141,6 +158,33 @@ async function checkFailure(access: Access, snapshot: boolean, error: unknown, l
   if (snapshot) await (lists ?? access.check())
 }
 
+function requestPolicy(path: string, method: string) {
+  const write = method !== 'GET'
+  const exporting = !write && /\/jm\/tasks\/[^/?]+\/edit-script$/u.test(path)
+  const snapshot = exporting || (!write && /\/jm\/tasks(?:\/[^/?]+(?:\/(?:budget|draft))?)?$/u.test(path))
+  return {
+    snapshot,
+    lists: !write && /\/jm\/tasks(?:\/trash)?$/u.test(path),
+    verifyBefore: write || exporting,
+    verifyAfter: write || snapshot,
+  }
+}
+
+async function verifiedResponse<T>(
+  access: Access,
+  policy: ReturnType<typeof requestPolicy>,
+  lists: Promise<void> | undefined,
+  response: Promise<T>,
+) {
+  const result = await response.catch(async (error: unknown) => {
+    await checkFailure(access, policy.snapshot, error, lists)
+    throw error
+  })
+  if (policy.verifyAfter) await (lists ?? access.check())
+  access.ensureActive()
+  return result
+}
+
 export async function withNarrationAccess<T>(
   path: string,
   method: string,
@@ -149,16 +193,12 @@ export async function withNarrationAccess<T>(
   const access = accessForRequest(path)
   if (!access) return send()
   access.ensureActive()
-  const write = method !== 'GET'
-  const snapshot = !write && /\/jm\/tasks(?:\/[^/?]+(?:\/(?:budget|draft))?)?$/u.test(path)
-  if (write) await access.check()
+  const policy = requestPolicy(path, method)
+  if (policy.verifyBefore) {
+    await access.check()
+    access.ensureActive()
+  }
   const response = send()
-  const lists = !write && /\/jm\/tasks(?:\/trash)?$/u.test(path) ? access.verifyLists(response) : undefined
-  const result = await response.catch(async (error: unknown) => {
-    await checkFailure(access, snapshot, error, lists)
-    throw error
-  })
-  if (snapshot || write) await (lists ?? access.check())
-  access.ensureActive()
-  return result
+  const lists = policy.lists ? access.verifyLists(response) : undefined
+  return verifiedResponse(access, policy, lists, response)
 }

@@ -59,7 +59,13 @@ async function applyLibraryAction(context: EditorContext, measure: boolean): Pro
   context.setBusy(true)
   const { workspaceId, projectId } = context
   try {
-    const task = await applyNarrationLibrary(workspaceId, projectId, taskBefore.id, context.form.libraryId)
+    const task = await applyNarrationLibrary(
+      workspaceId,
+      projectId,
+      taskBefore.id,
+      context.form.libraryId,
+      taskBefore.version,
+    )
     if (!context.authoring.isActive(lease)) return
     context.setCurrentTask(task)
     context.setForm((previous) => ({ ...previous, libraryId: task.libraryId ?? '' }))

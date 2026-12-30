@@ -1,3 +1,7 @@
+import { captureNarrationAccess } from './narration-access.ts'
+import { requireCurrent, UploadPartError } from './upload-grant.ts'
+import { sendUploadPart } from './upload-part.ts'
+import { partBoundsOf, sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import { requestNarration, narrationProjectPath } from './narration-client.ts'
 import { parseReadGrantEnvelope } from './narration-prompt-parse.ts'
 import { parseTaskEnvelope } from './narration-parse.ts'
@@ -103,6 +107,86 @@ export function completeReferenceUpload(
 ): Promise<ReferenceMutationResult> {
   const [workspaceId, projectId, taskId, role, uploadId, input] = args
   return completeReferenceUploadRequest({ workspaceId, projectId, taskId, role, uploadId, input })
+}
+
+type ReferenceUploadActionOptions = Omit<CompleteReferenceUploadOptions, 'uploadId' | 'input'> &
+  Omit<CompleteReferenceUploadInput, 'sha256'> & {
+    file: File
+    signal?: AbortSignal
+    isActive?: () => boolean
+    onProgress?: (completed: number, total: number) => void
+  }
+
+async function requestReferenceTicket(options: ReferenceUploadActionOptions) {
+  const { workspaceId, projectId, taskId, role, file } = options
+  const contentType = file.type || 'application/octet-stream'
+  const ticket = await createReferenceUpload(workspaceId, projectId, taskId, role, {
+    fileName: file.name,
+    contentType,
+    byteSize: file.size,
+  })
+  const { uploadGrant } = ticket
+  if (!uploadGrant) throw new Error('上传凭证缺失')
+  if (
+    uploadGrant.method !== 'PUT' ||
+    ticket.role !== role ||
+    ticket.byteSize !== file.size ||
+    ticket.contentType.trim().toLowerCase() !== contentType.trim().toLowerCase() ||
+    totalPartCount(file.size, ticket.partSizeBytes) !== ticket.partCount
+  ) {
+    throw new Error('参考素材上传会话异常')
+  }
+  return { ...ticket, uploadGrant }
+}
+
+// 每个操作独占上传会话。仅分片可显式续传，确认已包含绑定，回执不明时不能重放。
+export function createReferenceUploadAction(options: ReferenceUploadActionOptions) {
+  const { workspaceId, projectId, taskId, role, file, expectedVersion, crop, trim } = options
+  const ensureCurrent = captureNarrationAccess(narrationProjectPath(workspaceId, projectId))
+  function check() {
+    ensureCurrent()
+    options.signal?.throwIfAborted()
+    if (options.isActive && !options.isActive()) throw new Error('任务已切换')
+  }
+  let session: Awaited<ReturnType<typeof requestReferenceTicket>> | undefined
+  let completed = 0
+  let pending: Promise<ReferenceMutationResult> | undefined
+  async function upload() {
+    check()
+    session ??= await requestReferenceTicket(options)
+    const { uploadGrant, partCount, partSizeBytes, contentType, uploadId } = session
+    while (completed < partCount) {
+      check()
+      requireCurrent(uploadGrant.expiresAt)
+      const number = completed + 1
+      const bounds = partBoundsOf(file.size, partSizeBytes, number)
+      if (!bounds) throw new Error('参考素材上传会话异常')
+      try {
+        await sendUploadPart(uploadGrant, number, contentType, file.slice(bounds.start, bounds.end))
+      } catch (error) {
+        if (error instanceof UploadPartError && error.retryable) pending = undefined
+        throw error
+      }
+      completed = number
+      check()
+      options.onProgress?.(number, partCount)
+    }
+    check()
+    const sha256 = await sha256OfBlob(file)
+    check()
+    const result = await completeReferenceUpload(workspaceId, projectId, taskId, role, uploadId, {
+      expectedVersion,
+      sha256,
+      crop,
+      trim,
+    })
+    check()
+    return result
+  }
+  return () => {
+    pending ??= upload()
+    return pending
+  }
 }
 
 export function attachReference(

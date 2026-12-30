@@ -157,8 +157,6 @@ type ClipProps = Pick<ScreenProps, 'workspaceId' | 'projectId'> & {
 async function clipUrl({ workspaceId, projectId, taskId, index, person, version }: ClipProps) {
   if (version) {
     const grant = await issueSegmentPreviewGrant(workspaceId, projectId, taskId, index, version)
-    if (grant.purpose !== 'preview' || grant.method !== 'GET' || !(Date.parse(grant.expiresAt) > Date.now()))
-      throw new Error()
     return grant.url
   }
   if (!person) throw new Error()

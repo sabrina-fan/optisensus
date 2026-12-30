@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { studioIdeaActor } from '../lib/cy-attempt.ts'
 import { loadSourcePageImage } from '../lib/book-page-client.ts'
+import { downloadExport } from '../lib/book-studio-download.ts'
+import type { StudioExport } from '../lib/book-studio-client.ts'
+import { readGalleryTask } from '../lib/gallery-client.ts'
+import { taskValue } from './support/gallery-responses.mts'
 import {
   billingSummary,
   buildCreationRequest,
@@ -11,6 +15,60 @@ import {
   type CreationFormValues,
 } from '../app/workbench/[workbench]/projects/[projectId]/books/studio-creation-model.ts'
 import type { CreationFreeMeta } from '../lib/book-studio-creation-client.ts'
+
+test('CY-011 图书引用图鉴任务时回读绑定项，撤权后不返回旧任务', async (t) => {
+  const replies = [
+    Response.json({ status: 'ok', task: taskValue() }),
+    Response.json({ code: 'PROJECT_FORBIDDEN' }, { status: 403 }),
+  ]
+  t.mock.method(globalThis, 'fetch', async () => replies.shift())
+  const read = () => readGalleryTask('/gallery/projects/p', 'gts-1')
+  const first = await read()
+  assert.equal(first.ok, true)
+  assert.equal(first.data.items.length, 3)
+  const denied = await read()
+  assert.equal(denied.ok, false)
+  assert.equal(denied.code, 'PROJECT_FORBIDDEN')
+})
+
+test('CY-016 离开页面取消图书回读，迟到的结果不能继续请求文件', async (t) => {
+  const controller = new AbortController()
+  const scope = { base: '/books', bookId: 'book', draftId: 'draft' }
+  const entry: StudioExport = {
+    id: 'export',
+    file: 'film.mp4',
+    srt: 'film.srt',
+    project: 'film.zip',
+    source: 'voice',
+    created: '2026-12-30',
+    revision: 1,
+    sha256: 'a'.repeat(64),
+    motionCheck: { unique: 1, scenes: 1, palette: 1 },
+    filmVersionId: 'v1',
+    srtVersionId: 'v2',
+    zipVersionId: 'v3',
+    duration: 1,
+    frames: 30,
+    width: 320,
+    height: 180,
+    fps: 30,
+    playbackUrl: '/media/film',
+    srtUrl: null,
+    projectUrl: null,
+  }
+  const requests: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    requests.push(url)
+    controller.abort()
+    assert.equal(init.signal?.aborted, true)
+    const drafts = [{ id: 'draft', exports: [entry] }]
+    return Response.json({ book: { id: 'book', pages: [], ideas: [], drafts } })
+  })
+  const download = () => downloadExport(scope, entry, 'film', 'account', controller.signal)
+  await assert.rejects(download(), { name: 'AbortError' })
+  await assert.rejects(download(), { name: 'AbortError' })
+  assert.deepEqual(requests, ['/books/book'])
+})
 
 function valuesOf(patch: Partial<CreationFormValues>): CreationFormValues {
   return {

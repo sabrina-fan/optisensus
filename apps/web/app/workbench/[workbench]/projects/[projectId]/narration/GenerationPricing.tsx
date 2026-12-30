@@ -1,5 +1,6 @@
 'use client'
-import { cnyIssue, SegmentCosts } from './JmCosts.tsx'
+import { SegmentCosts } from './JmCosts.tsx'
+import { segmentIssue } from '../../../../../../lib/narration-segment-budget.ts'
 import { yuan } from '../../../../../../lib/jm-cny.ts'
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -191,7 +192,7 @@ function canPreviewRemake(budget: JmTaskBudget, row: Row) {
 }
 
 function submissionMessage(
-  block: ReturnType<typeof cnyIssue>,
+  block: ReturnType<typeof segmentIssue>,
   previewOnly: boolean,
   advice: ReturnType<typeof segmentAdvice>,
 ) {
@@ -200,7 +201,7 @@ function submissionMessage(
 }
 
 function cnyPrice(budget: JmTaskBudget, row: Row, advice: ReturnType<typeof segmentAdvice>) {
-  const block = cnyIssue(budget, row)
+  const block = segmentIssue(budget, row)
   const previewOnly = canPreviewRemake(budget, row)
   return {
     ...(row.price_source && typeof row.price_version === 'string' ? { priceVersion: row.price_version } : {}),

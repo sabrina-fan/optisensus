@@ -1,11 +1,11 @@
 'use client'
 import { useAuthorizedBudget } from './GenerationPricing.tsx'
-import { hasPending, cnyIssue, SegmentCosts, CnyTotals } from './JmCosts.tsx'
+import { hasPending, SegmentCosts, CnyTotals } from './JmCosts.tsx'
 import { useState } from 'react'
 import { yuan } from '../../../../../../lib/jm-cny.ts'
 
 import { BudgetCapEditor } from './BudgetCapEditor.tsx'
-import { plannedCredits } from '../../../../../../lib/narration-segment-budget.ts'
+import { plannedCredits, segmentIssue } from '../../../../../../lib/narration-segment-budget.ts'
 import type { BudgetFields } from '../../../../../../lib/narration-form.ts'
 import { formatAmount } from '../../../../../../lib/narration-format.ts'
 import type {
@@ -27,7 +27,7 @@ const ROW_STATE_LABELS: Readonly<Record<string, string>> = {
 }
 
 function budgetStatus(budget: JmTaskBudget) {
-  return budget.rows.some((row) => !cnyIssue(budget, row))
+  return budget.rows.some((row) => !segmentIssue(budget, row))
     ? '按段核对，可提交符合条件的分段'
     : '暂无可提交分段'
 }
@@ -125,7 +125,7 @@ function BudgetSegmentRow({
   disabled: boolean
   onReserve: (index: number, signature: string) => void
 }) {
-  const issue = cnyIssue(budget, row)
+  const issue = segmentIssue(budget, row)
   const canReserve = canReserveRow(row, disabled, issue)
   return (
     <li className={styles.segmentRow} data-testid={`narration-budget-row-${row.index}`}>

@@ -48,6 +48,22 @@ export function jmGenerationErrorInfo(error: unknown): {
 
 type Parser<T> = (payload: unknown) => T | undefined
 
+export function generationConflict(message: string) {
+  return new JmGenerationClientError('JM_GENERATION_CONFLICT', message, 409)
+}
+
+export function generationRejected(error: unknown): boolean {
+  const { status, code } = jmGenerationErrorInfo(error)
+  return (
+    status >= 400 &&
+    status < 500 &&
+    status !== 408 &&
+    code !== null &&
+    code !== 'JM_GENERATION_CONFLICT' &&
+    code !== 'JM_GENERATION_REQUEST_FAILED'
+  )
+}
+
 export function jmGenerationPath(workspaceId: string, projectId: string, taskId: string): string {
   return `${narrationTasksPath(workspaceId, projectId)}/${encodeURIComponent(taskId)}/generation`
 }

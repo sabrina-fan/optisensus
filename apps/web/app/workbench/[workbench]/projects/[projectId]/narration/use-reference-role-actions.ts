@@ -3,8 +3,7 @@
 import { useCallback } from 'react'
 import {
   attachReference,
-  completeReferenceUpload,
-  createReferenceUpload,
+  createReferenceUploadAction,
   fetchReferenceReadGrant,
   removeReference,
 } from '../../../../../../lib/jm-reference-client.ts'
@@ -16,8 +15,6 @@ import type {
   ReferenceTrim,
 } from '../../../../../../lib/jm-reference-types.ts'
 import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
-import { uploadParts } from '../../../../../../lib/narration-upload.ts'
-import { sha256OfBlob } from '../../../../../../lib/upload-stream.ts'
 import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
 import type { ReferenceStorage } from './use-reference-storage.ts'
 import { runAuthoringTask, type AuthoringLease, type AuthoringScope } from './authoring-scope.ts'
@@ -92,34 +89,18 @@ function useUploadAction(options: RoleActionOptions, runRoleMutation: RoleMutati
       if (!canWrite || !currentTask) return
       void runRoleMutation(
         role,
-        async (lease) => {
-          const contentType = file.type.length > 0 ? file.type : 'application/octet-stream'
-          const ticket = await createReferenceUpload(workspaceId, projectId, currentTask.id, role, {
-            fileName: file.name,
-            contentType,
-            byteSize: file.size,
-          })
-          if (!authoring.isActive(lease)) throw new Error('任务已切换')
-          const { uploadGrant } = ticket
-          if (!uploadGrant) throw new Error('上传凭证缺失')
-          await uploadParts(
-            file,
-            {
-              partSizeBytes: ticket.partSizeBytes,
-              partCount: ticket.partCount,
-              contentType: ticket.contentType,
-              uploadGrant,
-            },
-            '参考素材',
-          )
-          if (!authoring.isActive(lease)) throw new Error('任务已切换')
-          return completeReferenceUpload(workspaceId, projectId, currentTask.id, role, ticket.uploadId, {
+        (lease) =>
+          createReferenceUploadAction({
+            workspaceId,
+            projectId,
+            taskId: currentTask.id,
             expectedVersion: currentTask.version,
-            sha256: await sha256OfBlob(file),
+            role,
+            file,
             crop,
             trim,
-          })
-        },
+            isActive: () => authoring.isActive(lease),
+          })(),
         (result) => referenceMutationNotice(role, result),
       )
     },

@@ -57,7 +57,7 @@ export async function saveAction(context: EditorContext, tour: TourEditorState):
     return
   }
   const prepared = prepareNarrationSave(
-    { workspaceId, projectId },
+    { workspaceId, projectId, actor: context.actor },
     currentTask,
     form,
     models,

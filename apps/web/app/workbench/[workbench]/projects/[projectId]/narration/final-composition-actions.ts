@@ -148,7 +148,17 @@ export async function runDownloadAction(
       runtime.setAction(`download-${compositionId}`)
       runtime.setNotice(null)
     },
-    work: () => downloadFinalComposition(runtime, compositionId),
+    work: (lease) => {
+      const state = runtime.data
+      const selected = state?.compositions.find((item) => item.compositionId === compositionId)
+      if (state?.taskId !== runtime.taskId || !selected || selected.output.fileName !== fileName)
+        throw new Error('成片版本已变化，请重新选择')
+      return downloadFinalComposition(
+        { ...runtime, isCurrent: () => runtime.scope.isActive(lease) },
+        compositionId,
+        selected.output,
+      )
+    },
     success: (blob) => {
       const blobUrl = URL.createObjectURL(blob)
       triggerBrowserDownload(blobUrl, fileName)
