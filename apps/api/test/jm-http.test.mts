@@ -17,10 +17,14 @@ import {
   applyLibrary,
   assertJmError,
   createTask,
+  defaultAuthorization,
   getTask,
+  grantOf,
+  issueLibraryGrant,
   setDefaultLibrary,
   taskBody,
   taskOf,
+  updateTask,
 } from './support/jm-http-flow.mts'
 
 let env: ApiHttpTestEnvironment
@@ -129,4 +133,87 @@ test('历史口播后段仅有提交或费用标记时，手动与默认套用�
     assert.equal(task.media.voice, null)
   }
   assert.equal((await create({ cost: 0 })).libraryId, library.id)
+})
+
+async function applyWindows(label: string) {
+  const ctx = jmContext()
+  const group = await createSyntheticGroup(ctx, label, 'jm')
+  const project = await createNamedProject(ctx, group, '两窗套用')
+  const first = await createReadyLibrary(ctx, group, { name: '甲素材', seed: 61 })
+  const second = await createReadyLibrary(ctx, group, { name: '乙素材', seed: 62 })
+  const { id } = taskOf(await createTask(ctx, group, project, taskBody()), 201)
+  const read = async () => taskOf(await getTask(ctx, group, project, id), 200)
+  const apply = (libraryId: string, expectedVersion: unknown) =>
+    applyLibrary(ctx, group, project, id, { libraryId, expectedVersion })
+  return { ctx, group, project, first, second, id, read, apply }
+}
+
+test('JM-002 两窗套用以读取版本为准，旧窗、重放及未授权请求不改副本和持有', async () => {
+  const { ctx, group, project, first, second, id, read, apply } = await applyWindows('jm-two-tabs')
+  const denied = await createReadyLibrary(ctx, group, {
+    name: '未授权',
+    seed: 63,
+    authorization: defaultAuthorization({ externalTransmission: false }),
+  })
+  const a = await read()
+  const b = await read()
+  const edit = {
+    name: a.name,
+    script: '窗口甲已保存的新文案',
+    speed: 4,
+    budget: 250,
+    expectedVersion: a.version,
+  }
+  const saved = taskOf(await updateTask(ctx, group, project, id, edit), 200)
+  assert.equal(saved.version, b.version + 1)
+  const initial = env.platform.holdEvents.length
+  assertJmError(await apply(first.id, b.version), group, 409, 'JM_TASK_CONFLICT')
+  assertJmError(await apply(first.id, saved.version + 1), group, 409, 'JM_TASK_CONFLICT')
+  for (const invalid of [0, -1, 1.5, '2', null, true, Number.MAX_SAFE_INTEGER + 1]) {
+    assertJmError(await apply(first.id, invalid), group, 400, 'INVALID_JM_INPUT')
+  }
+  assertJmError(await apply(denied.id, saved.version), group, 403, 'JM_AUTHORIZATION_DENIED')
+  const reopened = await read()
+  assert.deepEqual(reopened, saved)
+  assert.equal(env.platform.holdEvents.length, initial)
+  const applied = taskOf(await apply(second.id, reopened.version), 200)
+  assert.equal(applied.script, edit.script)
+  assert.equal(applied.speed, edit.speed)
+  assert.equal(applied.budget, edit.budget)
+  assert.equal(applied.version, saved.version + 1)
+  assert.equal(applied.media.person?.sourceLibraryId, second.id)
+  assert.equal(applied.media.voice?.sourceLibraryId, second.id)
+  const held = env.platform.holdEvents.length
+  assert.equal(held, initial + 2)
+  assertJmError(await apply(second.id, reopened.version), group, 409, 'JM_TASK_CONFLICT')
+  assertJmError(await apply(first.id, reopened.version), group, 409, 'JM_TASK_CONFLICT')
+  assert.deepEqual(await read(), applied)
+  assert.equal(env.platform.holdEvents.length, held)
+})
+
+test('JM-002 同版异库套用，持有中另一窗先提交，迟到请求 409 且仅保留胜方素材', async () => {
+  const { ctx, group, first, second, id, read, apply } = await applyWindows('jm-race-bind')
+  const a = await read()
+  const b = await read()
+  const gate = env.platform.pauseNextHold()
+  const pending = apply(first.id, a.version)
+  let winner
+  try {
+    await Promise.race([gate.started, pending.then((r) => assert.fail('持有前返回 ' + r.status))])
+    winner = taskOf(await apply(second.id, b.version), 200)
+  } finally {
+    gate.release()
+  }
+  assertJmError(await pending, group, 409, 'JM_TASK_CONFLICT')
+  assert.equal(winner.version, a.version + 1)
+  assert.deepEqual(await read(), winner)
+  for (const role of ['person', 'voice'] as const) {
+    assert.equal(winner.media[role]?.sourceLibraryId, second.id)
+    const holder = 'jm-task:' + id + ':' + role
+    for (const library of [first, second]) {
+      const { versionId } = grantOf(await issueLibraryGrant(ctx, group, library.id, role))
+      assert.equal(env.platform.isHeld(versionId, holder), library.id === second.id)
+      assert.ok(env.platform.isHeld(versionId, 'jm-library:' + library.id + ':' + role))
+    }
+  }
 })

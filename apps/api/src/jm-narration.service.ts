@@ -262,8 +262,9 @@ export class JmNarrationService {
   async applyLibrary(route: JmProjectRoute, taskId: string, body: unknown): Promise<AccessResult> {
     const action = 'apply_jm_library'
     return this.access.withProjectScope(route, action, true, async (context, deps) => {
-      const libraryId = parseJm(parseApplyLibraryBody(body))
+      const { libraryId, expectedVersion } = parseJm(parseApplyLibraryBody(body))
       const task = await requireTask(deps.store, taskId, context.scope)
+      if (expectedVersion !== undefined) assertVersion(task, expectedVersion)
       if (taskLocked(task)) {
         throw new JmError(
           'JM_TASK_LOCKED',
