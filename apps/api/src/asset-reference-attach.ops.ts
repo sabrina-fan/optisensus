@@ -1,3 +1,5 @@
+import { authorizeCanvasSource, releaseUncommitted } from './asset-canvas-source.js'
+import type { CanvasDatabaseService } from './canvas-database.service.js'
 import { randomUUID } from 'node:crypto'
 import { AccessError, accessFail, isIdentifier, type AccessResult } from './access-policy.js'
 import type { AssetContext, AssetKernel } from './asset-kernel.js'
@@ -104,8 +106,18 @@ async function createActiveReference(
   return { status: 201, body: { status: 'ok', reference: referenceView(created) } }
 }
 
+function replayReference(existing: ReferenceRecord, required?: VersionLinkRecord): AccessResult {
+  const same =
+    !required ||
+    (existing.versionLinkId === required.id && existing.platformVersionId === required.platformVersionId)
+  if (existing.state !== 'active' || !same)
+    accessFail('ASSET_REFERENCE_EXISTS', '素材引用状态需重试或重新选择', 409, 'reference_not_attachable')
+  return { status: 200, body: { status: 'ok', reference: referenceView(existing) } }
+}
+
 export async function attachReference(
   kernel: AssetKernel,
+  canvases: CanvasDatabaseService,
   route: AssetRoute,
   assetId: string,
   body: unknown,
@@ -116,34 +128,37 @@ export async function attachReference(
   const input = kernel.parseBody(parseAttachReferenceBody(body), context, action)
   const asset = await kernel.loadAsset(context, assetId, action)
   const link = await attachLink(kernel, context, asset, input.versionId)
+  const recheck = await authorizeCanvasSource(kernel, canvases, route, context, {
+    link,
+    source: input.sourceCanvas,
+    action,
+  })
   const existing = await context.assetStore.referenceFor(
     context.project.id,
     asset.id,
     context.workspace.id,
     context.entitlement.ownerNamespace,
   )
-  if (existing) {
-    if (existing.state === 'active') {
-      return { status: 200, body: { status: 'ok', reference: referenceView(existing) } }
-    }
-    accessFail('ASSET_REFERENCE_EXISTS', '素材引用状态需重试或重新选择', 409, 'reference_not_attachable')
-  }
+  if (existing) return replayReference(existing, recheck ? link : undefined)
   const referenceId = `ref_${randomUUID()}`
   const holderId = referenceHolderId(referenceId)
   try {
     await context.platform.acquireHold(kernel.caller(context), link.platformVersionId, holderId)
   } catch (error) {
-    if (error instanceof AccessError && error.code === 'PLATFORM_UNAVAILABLE') {
+    if (!recheck && error instanceof AccessError && error.code === 'PLATFORM_UNAVAILABLE') {
       return pendingHoldReference(kernel, context, { asset, link, referenceId, holderId })
     }
     throw error
   }
   try {
+    await recheck?.()
     return await createActiveReference(kernel, context, { asset, link, referenceId, holderId })
   } catch (error) {
-    await context.platform
-      .releaseHold(kernel.caller(context), link.platformVersionId, holderId)
-      .catch(() => undefined)
+    if (recheck) await releaseUncommitted(kernel, context, link.platformVersionId, holderId)
+    else
+      await context.platform
+        .releaseHold(kernel.caller(context), link.platformVersionId, holderId)
+        .catch(() => undefined)
     throw error
   }
 }
@@ -233,6 +248,7 @@ async function reactivateReference(
   kernel: AssetKernel,
   context: AssetContext,
   ref: ReferenceRecord,
+  recheck?: () => Promise<void>,
 ): Promise<AccessResult> {
   const key = {
     referenceId: ref.id,
@@ -255,6 +271,12 @@ async function reactivateReference(
     }
     throw error
   }
+  try {
+    await recheck?.()
+  } catch (error) {
+    await releaseUncommitted(kernel, context, ref.platformVersionId, ref.holderId)
+    throw error
+  }
   const activated = await context.assetStore.setReferenceState(key, 'active')
   if (!activated) {
     accessFail('ASSET_STATE_INCONSISTENT', '素材引用状态异常，请重试', 409, 'reference_state_inconsistent')
@@ -271,6 +293,7 @@ async function reactivateReference(
 
 export async function reconcileReference(
   kernel: AssetKernel,
+  canvases: CanvasDatabaseService,
   route: AssetRoute,
   assetId: string,
   referenceId: string,
@@ -282,5 +305,14 @@ export async function reconcileReference(
   if (ref.state === 'active') return { status: 200, body: { status: 'ok', reference: referenceView(ref) } }
   if (ref.state === 'released')
     accessFail('ASSET_REFERENCE_RELEASED', '素材引用已释放', 409, 'reference_released')
-  return reactivateReference(kernel, context, ref)
+  if (context.entitlement.workbench !== 'ic') return reactivateReference(kernel, context, ref)
+  const link = await context.assetStore.versionLinkByPlatformId(
+    ref.platformVersionId,
+    ref.workspaceId,
+    ref.ownerNamespace,
+  )
+  if (!link || link.id !== ref.versionLinkId)
+    kernel.denyAsset(context, action, 'reference_version_missing', { assetId })
+  const recheck = await authorizeCanvasSource(kernel, canvases, route, context, { link, action })
+  return reactivateReference(kernel, context, ref, recheck)
 }
