@@ -172,6 +172,40 @@ function assertTranscript(row: ReturnType<typeof transcriptionOf>, script: strin
   )
 }
 
+test('QA-CHANNEL JM-004 无预算无单价也记录转写原单，重启只查同一回执', { timeout: 180000 }, async (t) => {
+  const scene = await setup(t, true)
+  const { base, orders, summary, task, profileKey } = scene
+  const { ctx, group, project } = base
+  const before = await summary()
+  assert.deepEqual(before.accounts, [])
+  const input = {
+    modelProfileKey: profileKey,
+    keywords: '合成词, 末字',
+    modelParameters: { hotwordWeight: 3 },
+  }
+  const posted = transcriptionOf(await transcribe(ctx, group, project.id, task.id, input), 202)
+  const read = async () => (await readTranscription(ctx, group, project.id, task.id)).transcription
+  let row = posted
+  for (let n = 0; n < 12 && row.status !== 'succeeded'; n++) {
+    const current = await read()
+    assert.ok(current)
+    assert.equal(current.transcriptionId, posted.transcriptionId)
+    row = current
+  }
+  assertTranscript(row, task.script)
+  assert.ok(posted.transcriptionId)
+  const { usageId } = await verifyReceipt(scene, posted.transcriptionId)
+  const after = await summary()
+  assert.equal(after.accounts.length, 1)
+  assert.partialDeepStrictEqual(after.accounts[0], { limitAmount: 0, reservedAmount: 0, settledAmount: 0 })
+  assert.equal(after.reservations.length, 1)
+  assert.partialDeepStrictEqual(after.reservations[0], { usageId, meterOnly: true, feeCurrency: 'CNY' })
+  await base.restartApis()
+  assert.deepEqual(await read(), row)
+  assert.deepEqual(await summary(), after)
+  assert.equal(orders.length, 1)
+})
+
 test(
   'QA-AI JM-004 文件转写经中台送达百炼，保留热词与两遍时间，重查不重复受理',
   { timeout: 180000 },

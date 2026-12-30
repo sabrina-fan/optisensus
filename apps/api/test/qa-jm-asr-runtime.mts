@@ -144,6 +144,7 @@ async function publish(base: Base, endpoint: string, secret: string) {
 }
 
 async function fund({ ctx, group, entitlementId }: Base) {
+  assert.ok(entitlementId)
   const base = '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/jm/usage'
   const cookie = group.account.cookie
   const unit = 'total_tokens'
@@ -165,6 +166,11 @@ async function fund({ ctx, group, entitlementId }: Base) {
     },
   })
   assert.equal(price.status, 201, price.text)
+}
+
+function summaryOf({ ctx, group }: Base) {
+  const base = '/v1/workbench/workspaces/' + group.workspaceId + '/workbenches/jm/usage'
+  const cookie = group.account.cookie
   return async () => {
     const result = await ctx.client.request(base + '/summary', { cookie })
     assert.equal(result.status, 200)
@@ -176,12 +182,13 @@ async function fund({ ctx, group, entitlementId }: Base) {
   }
 }
 
-export async function setup(t: TestContext) {
-  const base = await runtime(t)
+export async function setup(t: TestContext, meterOnly = false) {
+  const base = await runtime(t, meterOnly)
   const { ctx, group, project } = base
   const { secret, endpoint, orders } = await vendor(t)
   await publish(base, endpoint, secret)
-  const summary = await fund(base)
+  if (!meterOnly) await fund(base)
+  const summary = summaryOf(base)
   const task = await createTranscriptionTask(ctx, group, project)
   const source = await uploadBenchmark(ctx, group, project.id, task.id, benchmark())
   return { base, orders, summary, task, profileKey, model, wav, source }

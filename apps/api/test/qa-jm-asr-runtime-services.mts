@@ -5,7 +5,11 @@ import { existsSync } from 'node:fs'
 import type { TestContext } from 'node:test'
 import { startQaLoadEnvironment, type QaLoadEnvironment } from './support/qa-load-environment.mts'
 import { createApiClient } from './support/identity-http-client.mts'
-import { createNamedProject, type SyntheticGroup } from './support/projects-http-flow.mts'
+import {
+  createNamedProject,
+  createSyntheticGroup,
+  type SyntheticGroup,
+} from './support/projects-http-flow.mts'
 import { identity } from './support/qa-cny-runtime.mts'
 import { signActorToken } from '../../../tools/dev/integration/identity-token.mts'
 
@@ -50,13 +54,14 @@ function platform(env: QaLoadEnvironment, group: SyntheticGroup, signingKeyPem: 
   }
 }
 
-export async function runtime(t: TestContext) {
+export async function runtime(t: TestContext, meterOnly = false) {
   const keys = generateKeyPairSync('ed25519', {
     publicKeyEncoding: { type: 'spki', format: 'pem' },
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
   })
   const env = await startQaLoadEnvironment({
     platformEnv: {
+      PLATFORM_MODEL_METER_ALL: String(meterOnly),
       PLATFORM_MEDIA_ALLOW_PRIVATE_NETWORK: 'true',
       PLATFORM_MODEL_CREDENTIAL_KEY: randomBytes(32).toString('hex'),
       PLATFORM_MODEL_ADMIN_JWT_PUBLIC_KEY: keys.publicKey,
@@ -69,16 +74,20 @@ export async function runtime(t: TestContext) {
     t.diagnostic('临时环境已清理 ' + env.runId)
   })
   // 负载套件默认网关把语音转到模拟器。本次业务进程直连中台，保留正式媒体 Worker。
-  const overrides = { TC_PLATFORM_BASE_URL: env.urls.platformApi }
+  const overrides = {
+    TC_PLATFORM_BASE_URL: env.urls.platformApi,
+    OPTISENSUS_MODEL_METER_ONLY: String(meterOnly),
+    OPTISENSUS_BUDGET_UNCONFIGURED_MODE: 'deny',
+  }
   const { base, name } = await env.startExtraBusinessApi(overrides)
-  const group = await identity(env, 'jm')
   const ctx = { ...env.ctx, client: createApiClient(base) }
+  const group = meterOnly ? await createSyntheticGroup(ctx, 'qa-asr-meter', 'jm') : await identity(env, 'jm')
   const project = await createNamedProject(ctx, group, 'JM 文件转写回环')
   return {
     ctx,
     group,
     project,
-    entitlementId: seededOpeningId(env.context, group),
+    entitlementId: meterOnly ? null : seededOpeningId(env.context, group),
     async restartApis() {
       await env.stopService(name)
       await env.restartPlatformApi()

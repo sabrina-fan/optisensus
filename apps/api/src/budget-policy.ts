@@ -23,7 +23,7 @@ export function unconfiguredBudgetAllowed(
 }
 
 export function modelMeterOnly(workbench: string): boolean {
-  return (workbench === 'ic' || workbench === 'cy') && process.env.OPTISENSUS_MODEL_METER_ONLY === 'true'
+  return ['ic', 'cy', 'jm'].includes(workbench) && process.env.OPTISENSUS_MODEL_METER_ONLY === 'true'
 }
 
 export interface ReserveInput {
