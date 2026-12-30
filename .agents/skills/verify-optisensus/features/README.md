@@ -2,6 +2,8 @@
 
 | 场景 | 驱动 | 证据 |
 |---|---|---|
+| IC-BOARD-QUICKADD 画布新建 | 缩放平移后双击空白处，取消后再建节点，重开核对落点；只读时拒绝 | Web `ic-board-quickadd.spec.mts` |
+| IC-PANORAMA-FULLSCREEN 全景查看 | 在全景节点进入沉浸查看，旋转后按 Esc 返回，撤权时清除像素 | Web `ic-003-board-panorama.spec.mts` |
 | [统一验证与复验](cli.md) | pnpm verify | .cache/verify/ 下的运行记录 |
 | [筛选与检查行为对照](report.md) | pnpm migration:verify | .cache/migration/report.png |
 | [本地媒体代理与下载截图](player.md) | pnpm test:media 和 pnpm migration:verify | .cache/migration/player.png |

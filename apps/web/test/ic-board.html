@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" />
+  <title>画布操作验收</title>
+  <style>
+    body {
+      font: 16px system-ui;
+      color: #202530;
+    }
+    main {
+      height: 600px;
+      background: #eef1f6;
+      position: relative;
+    }
+    button {
+      padding: 10px;
+    }
+    article,
+    menu {
+      position: absolute;
+      margin: 0;
+      padding: 12px;
+      background: white;
+      border: 1px solid #667;
+    }
+  </style>
+  <button id="save">保存画布</button
+  ><output>打开中</output>
+  <main>
+    <menu hidden><button>添加文本</button></menu>
+  </main>
+  <script type="module">
+    import { createNode } from '/model.js'
+    import { screenToWorld } from '/viewport.js'
+    import { canvas } from '/ic.js'
+    const params = new URLSearchParams(location.search)
+    const workspace = params.get('workspaceId'),
+      id = params.get('canvasId')
+    const result = await canvas.openCanvas(workspace, id)
+    const board = document.querySelector('main'),
+      menu = document.querySelector('menu'),
+      status = document.querySelector('output')
+    let { document: doc, version } = result.value
+    const { x, y, k } = doc.viewport
+    function render() {
+      board.querySelectorAll('article').forEach((node) => node.remove())
+      for (const node of doc.nodes) {
+        const item = document.createElement('article')
+        item.textContent = node.title
+        item.style.left = node.position.x * k + x + 'px'
+        item.style.top = node.position.y * k + y + 'px'
+        board.append(item)
+      }
+    }
+    render()
+    board.ondblclick = (event) => {
+      if (event.target !== board) return
+      const point = { x: event.offsetX, y: event.offsetY }
+      menu.style.left = point.x + 'px'
+      menu.style.top = point.y + 'px'
+      menu.hidden = false
+      menu.querySelector('button').onclick = () => {
+        menu.hidden = true
+        doc.nodes.push(createNode('text', screenToWorld(doc.viewport, point)))
+        render()
+      }
+    }
+    status.textContent = '已打开'
+    document.querySelector('#save').onclick = async () => {
+      const saved = await canvas.saveCanvasDocument(workspace, id, version, doc)
+      if (saved.ok) version = saved.value.version
+      status.textContent = saved.ok ? '已保存' : saved.error.code
+    }
+  </script>
+</html>

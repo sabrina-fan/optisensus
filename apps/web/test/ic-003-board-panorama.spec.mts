@@ -7,6 +7,7 @@ import { startWebServices } from './support/identity-web-services.mts'
 import { blockExternal } from './support/identity-web-support.mts'
 import { createSessionAccount, revokeEntitlement } from './support/permissions-web-api.mts'
 import { createNode } from '../app/ic-001/canvas/board-model.ts'
+import { verifyPanoramaHtml } from './support/panorama-immersive-html.mts'
 import { login } from './support/qa-ica-browser.mts'
 
 const grid = readFileSync('public/ic-004/fixtures/grid.png')
@@ -152,6 +153,10 @@ test('IC-003 撤权唤醒清除已绘像素，原预览拒绝读取', async ({ p
   await expect(canvas).toBeVisible()
   expect(await center(canvas)).toEqual(white)
   const previous = await canvas.elementHandle()
+  await button(page, '沉浸式查看').click()
+  const immersive = page.getByRole('dialog', { name: '全景沉浸查看' }).locator('canvas')
+  await expect.poll(() => center(immersive)).toEqual(white)
+  const expanded = await immersive.elementHandle()
   await revokeEntitlement(services.apiBase, user.headers.Cookie, user.workspace, 'ic')
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByText('账号或画布权限已变化。', { exact: false })).toBeVisible()
@@ -161,6 +166,8 @@ test('IC-003 撤权唤醒清除已绘像素，原预览拒绝读取', async ({ p
       Array.from(el.getContext('2d')!.getImageData(210, 118, 1, 1).data),
     ),
   ).toEqual([0, 0, 0, 0])
+  await expect(immersive).toHaveCount(0)
+  expect(await expanded!.evaluate((el: HTMLCanvasElement) => el.width)).toBe(0)
   expect((await page.request.get(services.webBase + src)).status()).toBe(403)
   expect(blocked).toEqual([])
 })
@@ -292,5 +299,76 @@ test('IC-003 归档与旧内嵌图冲突时核对真实版本，错误引用不�
   expect((await denied).status()).toBe(404)
   await expect(panel.getByRole('alert')).toContainText('无法预览')
   await expect(canvas).toHaveCount(0)
+  expect(blocked).toEqual([])
+})
+
+async function disableFullscreen(page: Page) {
+  await page.route('**/ic-001/canvas?*', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), 'permissions-policy': 'fullscreen=()' },
+    })
+  })
+}
+
+test('IC-PANORAMA-FULLSCREEN 禁止系统全屏时仍可旋转、退出和重开', async ({ page }) => {
+  await disableFullscreen(page)
+  const { node, blocked, load, src, user } = await setup(page, 'pano-immersive')
+  expect(await page.evaluate(() => document.fullscreenEnabled)).toBe(false)
+  await node.focus()
+  const bounds = await node.boundingBox()
+  const before = await load()
+  await verifyPanoramaHtml(page, src, before.media[0]!)
+  const { panel, canvas } = await inspect(page)
+  await expect(canvas).toBeVisible()
+  const calls: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/canvases/')) calls.push(r.method() + ' ' + r.url())
+  })
+  const enter = button(page, '沉浸式查看')
+  await expect(enter).toBeVisible()
+  await enter.click()
+  const viewer = page.getByRole('dialog', { name: '全景沉浸查看' })
+  const surface = viewer.locator('canvas')
+  await expect(surface).toBeVisible()
+  await expect.poll(() => center(surface)).toEqual(white)
+  await page.mouse.move(720, 500)
+  await page.mouse.down()
+  await page.mouse.move(1120, 630, { steps: 4 })
+  await page.mouse.up()
+  await page.screenshot({ path: test.info().outputPath('immersive.png') })
+  await page.keyboard.press('Escape')
+  await expect(viewer).toBeHidden()
+  await expect(enter).toBeFocused()
+  await expect(panel.getByLabel('水平角')).not.toHaveValue('0')
+  const changed = await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())
+  await canvas.dblclick()
+  await button(page, '退出沉浸查看').click()
+  await expect(enter).toBeFocused()
+  await expect(node).toHaveAttribute('data-selected', 'true')
+  expect(await node.boundingBox()).toEqual(bounds)
+  expect(calls).toEqual([])
+  expect(await load()).toEqual(before)
+  await panel.screenshot({ path: test.info().outputPath('returned.png') })
+  await button(page, '应用修改').click()
+  await save(page)
+  expect((await load()).nodes[0]!.metadata.panoramaView).toMatchObject({
+    yaw: expect.any(Number),
+    pitch: expect.any(Number),
+    fov: 60,
+  })
+  await inspect(page)
+  await expect(canvas).toBeVisible()
+  expect(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).toBe(changed)
+  await enter.click()
+  await expect(surface).toBeVisible()
+  const second = await create(user, '空白项目', false)
+  await page.goto(
+    services.webBase + '/ic-001/canvas?workspaceId=' + user.workspace + '&canvasId=' + second.id,
+  )
+  await expect(page.getByTestId('board')).toBeVisible()
+  await expect(viewer).toHaveCount(0)
+  await expect(node).toHaveCount(0)
   expect(blocked).toEqual([])
 })

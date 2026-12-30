@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react'
 import { panViewport, screenToWorld, wheelZoomViewport } from '../../ic-002/canvas-lab/viewport.ts'
 import type { AlignmentGuides } from '../../ic-002/canvas-lab/alignment.ts'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
@@ -9,6 +16,7 @@ type SurfaceEvent = PointerEvent<HTMLDivElement>
 type Drag = {
   origin: Point
   pointer: number
+  moved?: boolean
   update: (delta: Point, finish: boolean) => void
   revert?: () => void
 }
@@ -100,6 +108,42 @@ type GestureView = {
   stopWiring: () => void
   setMenu: (value: (Point & { node?: string; edge?: string }) | null) => void
 }
+function useQuickAdd(b: Board, view: GestureView, pan: boolean, space: { current: boolean }) {
+  const blankClick = useRef(false)
+  const moved = useRef(false)
+  const menuClick = useRef(false)
+  return {
+    click: (e: ReactMouseEvent<HTMLDivElement>) => {
+      // A menu item can disappear between clicks, exposing the new node underneath.
+      if (e.detail === 1) blankClick.current = e.target === e.currentTarget && !moved.current
+      if (e.detail === 1)
+        menuClick.current = !!(e.target instanceof Element && e.target.closest('[data-panel]'))
+    },
+    preventMenuRepeat: (e: ReactMouseEvent) => {
+      if (menuClick.current) e.stopPropagation()
+    },
+    doubleClick: (e: ReactMouseEvent<HTMLDivElement>) => {
+      if (
+        e.target !== e.currentTarget ||
+        !blankClick.current ||
+        moved.current ||
+        e.button !== 0 ||
+        b.locked ||
+        pan ||
+        space.current ||
+        view.wiring ||
+        b.link ||
+        b.pending
+      )
+        return
+      view.setMenu(local(e.currentTarget, e))
+    },
+    up: (e: SurfaceEvent) => {
+      moved.current = !!view.drag.current?.moved
+      endGesture(view, b, e)
+    },
+  }
+}
 export function useGestures(b: Board) {
   useSurfaceEvents(b)
   const drag = useRef<Drag | null>(null)
@@ -119,6 +163,7 @@ export function useGestures(b: Board) {
     stopWiring: () => setWiring(false),
     setMenu,
   }
+  const quickAdd = useQuickAdd(b, view, pan, space)
   const cancel = () => cancelGesture(b, view)
   function escape() {
     // 正在操作时先恢复手势开始前的选择，空闲时才清选。
@@ -149,7 +194,7 @@ export function useGestures(b: Board) {
     cancel,
     down: (e: SurfaceEvent) => beginGesture(b, view, down, e),
     move: (e: SurfaceEvent) => moveGesture(view, b, e),
-    up: (e: SurfaceEvent) => endGesture(view, b, e),
+    ...quickAdd,
     key: (e: KeyboardEvent) => keyAction(e, b, space, escape),
     release: () => {
       space.current = false
@@ -213,6 +258,7 @@ function movePointer(e: SurfaceEvent, drag: Drag | null, b: Board) {
   const delta = { x: point.x - drag.origin.x, y: point.y - drag.origin.y }
   if (Math.hypot(delta.x, delta.y) <= 3) return
   if (!e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.setPointerCapture(e.pointerId)
+  drag.moved = true
   drag.update(delta, false)
 }
 function finishPointer(e: SurfaceEvent, drag: Drag | null, b: Board, connected?: () => void) {
