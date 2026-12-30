@@ -13,7 +13,7 @@ export function DialogControls({ state }: { state: ReturnType<typeof useRunExecu
             className={styles.select}
             data-testid="history-select"
             value={dialog.key}
-            disabled={running}
+            disabled={state.submitting}
             onChange={(e) => state.open(e.target.value)}
           >
             <option value="">新对话</option>
@@ -28,7 +28,7 @@ export function DialogControls({ state }: { state: ReturnType<typeof useRunExecu
           type="button"
           className={styles.primaryButton}
           data-testid="history-new"
-          disabled={running}
+          disabled={state.submitting}
           onClick={() => state.open('')}
         >
           新对话

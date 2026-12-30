@@ -1,13 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockExternal } from './support/identity-web-support.mts'
-import { startWebServices, type WebServices } from './support/identity-web-services.mts'
+import { blockExternal } from './identity-web-support.mts'
+import { startWebServices, type WebServices } from './identity-web-services.mts'
 import {
   createSessionAccount,
   createWorkspace,
   grantEntitlement,
   permissionApiRequest,
   type SessionAccount,
-} from './support/permissions-web-api.mts'
+} from './permissions-web-api.mts'
 
 export type ArchiveFixture = {
   services: WebServices

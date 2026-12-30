@@ -57,6 +57,7 @@ export async function selectCanvasInWorkbench(
   await expect(item).toBeVisible({ timeout: 15_000 })
   await item.click()
   await expect(page.getByTestId('canvas-detail')).toHaveAttribute('data-canvas-id', canvasId)
+  await page.getByRole('button', { name: '工具', exact: true }).press('Enter')
   const panel = page.getByTestId('canvas-depth-panel')
   await expect(panel).toBeVisible()
   await expect(panel).toHaveAttribute('data-canvas-id', canvasId)

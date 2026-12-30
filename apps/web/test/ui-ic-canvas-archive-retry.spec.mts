@@ -26,7 +26,7 @@ import {
   showLibraryPane,
   signInAs,
   wait,
-} from './ui-ic-canvas-archive-fixture.spec.mts'
+} from './support/ui-ic-canvas-archive-fixture.mts'
 
 const getFixture = registerArchiveSuite({
   email: 'ic-canvas-archive-retry@example.test',

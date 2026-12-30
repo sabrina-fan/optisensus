@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { deferred } from '../../api/test/support/worker-platform-proxy.mts'
 import { test } from './support/project-page-site.mts'
 import { fullCapabilities } from './support/video-generation-fixtures.mts'
 import { syntheticCanvasDocument } from '../app/ic-010/assistant-lab/assistant-types.ts'
@@ -241,68 +242,77 @@ test('IC-010 首次自动恢复上次授权时保留能力加载后的草稿', a
   await capture(page, 'grant-restored-draft')
 })
 
-test('IC-010 主动切换记录清除当前草稿并忽略迟到历史回执', async ({ page, site }) => {
-  await configureLab(page, site.url)
-  let releaseSlow!: () => void
-  let reportSlow!: () => void
-  const heldSlow = new Promise<void>((resolveSlow) => {
-    releaseSlow = resolveSlow
-  })
-  const slowStarted = new Promise<void>((resolveStarted) => {
-    reportSlow = resolveStarted
-  })
-  await page.route('**/assistant/history', async (route) => {
-    const body = route.request().postDataJSON() as { turnKey?: string }
-    if (!body.turnKey) {
-      return route.fulfill({
-        json: {
-          status: 'ok',
-          sessions: [
-            { key: 'record-a', title: '当前记录' },
-            { key: 'record-b', title: '较慢记录' },
-          ],
-        },
-      })
+for (const entry of ['验收页', '画布'] as const) {
+  test('IC-010 主动切换记录清除当前草稿并忽略迟到历史回执 · ' + entry, async ({ page, site }) => {
+    await configureLab(page, site.url)
+    const lateReply = deferred()
+    const heldSlow = deferred()
+    const slowStarted = deferred()
+    await page.route('**/assistant/history', async (route) => {
+      const body = route.request().postDataJSON() as { turnKey?: string }
+      if (!body.turnKey) {
+        return route.fulfill({
+          json: {
+            status: 'ok',
+            sessions: [
+              { key: 'record-a', title: '当前记录' },
+              { key: 'record-b', title: '较慢记录' },
+            ],
+          },
+        })
+      }
+      if (body.turnKey === 'record-b') {
+        slowStarted.resolve()
+        await heldSlow.promise
+      }
+      await route
+        .fulfill({
+          json: {
+            status: 'ok',
+            turnKey: body.turnKey,
+            turns: [
+              {
+                number: 1,
+                question: body.turnKey === 'record-b' ? '慢记录问题' : '当前问题',
+                answer: body.turnKey === 'record-b' ? '慢记录回答' : '当前回答',
+              },
+            ],
+            contextStart: 1,
+            checkpointThrough: 0,
+            earlier: '',
+          },
+        })
+        .catch(() => undefined)
+      if (body.turnKey === 'record-b') lateReply.resolve()
+    })
+    if (entry === '验收页') await openLab(page, site.url)
+    else {
+      await page.goto(site.url + '/ic-001/canvas?workspaceId=space')
+      await page.getByRole('button', { name: '画布助手', exact: true }).click()
+      await page.getByTestId('assistant-options-toggle').click()
     }
-    if (body.turnKey === 'record-b') {
-      reportSlow()
-      await heldSlow
-    }
-    await route
-      .fulfill({
-        json: {
-          status: 'ok',
-          turnKey: body.turnKey,
-          turns: [
-            {
-              number: 1,
-              question: body.turnKey === 'record-b' ? '慢记录问题' : '当前问题',
-              answer: body.turnKey === 'record-b' ? '慢记录回答' : '当前回答',
-            },
-          ],
-          contextStart: 1,
-          checkpointThrough: 0,
-          earlier: '',
-        },
-      })
-      .catch(() => undefined)
+    await expect(page.getByTestId('history-transcript')).toContainText('当前回答')
+    const input = page.getByTestId('assistant-message')
+    await input.fill('切换前草稿')
+
+    await page.getByTestId('history-select').selectOption('record-b')
+    await slowStarted.promise
+    await expect(page.getByTestId('assistant-run')).toBeDisabled()
+    await expect(page.getByTestId('history-select')).toBeEnabled()
+    await expect(page.getByTestId('history-new')).toBeEnabled()
+    if (entry === '画布') await page.getByTestId('history-new').click()
+    else await page.getByTestId('history-select').selectOption('')
+    await expect(input).toHaveValue('')
+    await input.fill('新对话草稿')
+    heldSlow.resolve()
+    await lateReply.promise
+    await expect(input).toHaveValue('新对话草稿')
+
+    await expect(page.getByTestId('history-select')).toHaveValue('')
+    await expect(page.getByTestId('history-transcript')).not.toContainText('慢记录问题')
+    await capture(page, 'history-' + entry)
   })
-  await openLab(page, site.url)
-  await expect(page.getByTestId('history-transcript')).toContainText('当前回答')
-  const input = page.getByTestId('assistant-message')
-  await input.fill('切换前草稿')
-
-  await page.getByTestId('history-select').selectOption('record-b')
-  await slowStarted
-  await page.getByTestId('history-select').selectOption('')
-  await expect(input).toHaveValue('')
-  releaseSlow()
-  await page.waitForTimeout(150)
-
-  await expect(page.getByTestId('history-select')).toHaveValue('')
-  await expect(page.getByTestId('history-transcript')).not.toContainText('慢记录问题')
-})
-
+}
 test('IC-010 重复点击只提交一次，撤权中止迟到回执且不追加业务副作用', async ({ page, site }) => {
   const state = await configureLab(page, site.url, { grants: [activeGrant] })
   await page.route('**/assistant/history', (route) => route.fulfill({ json: { status: 'ok', sessions: [] } }))
@@ -324,6 +334,8 @@ test('IC-010 重复点击只提交一次，撤权中止迟到回执且不追加�
     button.click()
   })
   await hold.started
+  await expect(page.getByTestId('history-new')).toBeDisabled()
+  await expect(page.getByTestId('history-select')).toBeDisabled()
   expect(hold.calls()).toBe(1)
 
   await page.getByTestId('grant-revoke-lab-read').click()
