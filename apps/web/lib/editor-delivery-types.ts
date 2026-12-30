@@ -14,6 +14,7 @@ export type HandoffBook = {
 }
 
 export type HandoffMetadata = {
+  bookShotEnds?: number[]
   module: DeliverySourceKind
   book?: HandoffBook
 }
