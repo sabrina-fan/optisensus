@@ -65,8 +65,8 @@ export async function sendUploadPart(
   try {
     const direct = directGrant(grant)
     const part = chunk instanceof Blob ? chunk : new Blob([new Uint8Array(chunk)])
-    if (!direct) return await proxyPart(grant, partNumber, contentType, part)
     if (!Number.isSafeInteger(partNumber) || partNumber < 1 || !part.size || !contentType) invalidGrant()
+    if (!direct) return await proxyPart(grant, partNumber, contentType, part)
     return await directPart(grant, partNumber, contentType, part)
   } catch (error) {
     if (error instanceof UploadPartError) throw error

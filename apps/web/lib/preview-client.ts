@@ -7,6 +7,8 @@ import type {
   PreviewMapResponse,
 } from './preview-model.ts'
 
+export { requestEditorAssetReadUrl } from './asset-read-url.ts'
+
 export class PreviewClientError extends Error {
   override readonly name = 'PreviewClientError'
   readonly code: string

@@ -9,6 +9,7 @@ import {
 } from './model-settings-model.ts'
 import { deriveVideoPolicy } from './video-generation-model.ts'
 import { parseVideoGenerationOutput, parseVideoRegistrations } from './video-generation-tasks.ts'
+import { validVideoReadGrant } from './video-read-grant.ts'
 import {
   isVideoPurpose,
   type VideoAsset,
@@ -356,6 +357,7 @@ export async function videoHistory(path: string) {
     }
   })
 }
+
 export async function fetchVideoReadGrant(
   target: string | { workspaceId: string; workbench: VideoWorkbench },
   projectId: string,
@@ -367,16 +369,11 @@ export async function fetchVideoReadGrant(
     typeof target === 'string' ? { workspaceId: target, workbench: 'ic' as const } : target
   const path = `${videoProjectBase(workspaceId, projectId, wb)}/assets/${encodeURIComponent(assetId)}/versions/${encodeURIComponent(versionId)}/read-grants`
   const { status, payload } = await send(path, 'POST', { purpose }, '视频读取授权失败')
-  const grant = asRecord(payload.grant)
+  const grant = payload.grant
   if (
+    (status !== 200 && status !== 201) ||
     payload.status !== 'ok' ||
-    !grant ||
-    typeof grant.url !== 'string' ||
-    grant.url.length === 0 ||
-    typeof grant.method !== 'string' ||
-    typeof grant.expiresAt !== 'string' ||
-    typeof grant.purpose !== 'string' ||
-    typeof grant.versionId !== 'string'
+    !validVideoReadGrant(grant, { assetId, versionId, purpose })
   ) {
     throw invalidResponse(status)
   }
@@ -384,7 +381,7 @@ export async function fetchVideoReadGrant(
     url: grant.url,
     method: grant.method,
     expiresAt: grant.expiresAt,
-    purpose: grant.purpose,
+    purpose,
     versionId: grant.versionId,
   }
 }

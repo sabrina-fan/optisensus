@@ -139,21 +139,32 @@ export async function fetchImageWorkflowRuns(base: string): Promise<ImageWorkflo
 
 type RunInputItem = { label?: string; variables: Record<string, string>; seriesPrompt?: string }
 
-export async function createImageWorkflowRun(
-  base: string,
-  input: { bindingId: string; idempotencyKey: string; items: RunInputItem[] },
-): Promise<{ replayed: boolean; run: ImageWorkflowRun }> {
+type RunInput = { bindingId: string; idempotencyKey: string; items: RunInputItem[] }
+
+function runBody(input: RunInput) {
   const { bindingId, idempotencyKey } = input
   const items = input.items.map(({ label, ...item }) =>
     label?.trim() ? { ...item, label: label.trim() } : item,
   )
   const single = items.length === 1 && items[0]?.seriesPrompt === undefined
-  const body = { bindingId, idempotencyKey, ...(single ? { item: items[0] } : { items }) }
+  return { bindingId, idempotencyKey, ...(single ? { item: items[0] } : { items }) }
+}
+
+export function previewImageWorkflowRun(base: string, input: RunInput) {
+  return requestObject(`${base}/runs/preview`, postJson(runBody(input)), '图片工作流请求失败')
+}
+
+export async function createImageWorkflowRun(
+  base: string,
+  input: RunInput,
+  previewFingerprint?: string,
+): Promise<{ replayed: boolean; run: ImageWorkflowRun }> {
+  const body = { ...runBody(input), previewFingerprint }
   const payload = await requestObject(`${base}/runs`, postJson(body), '运行图片工作流失败')
-  return {
-    replayed: payload.replayed === true,
-    run: requiredField<ImageWorkflowRun>(payload, 'run', '图片工作流运行响应异常'),
-  }
+  const run = requiredField<ImageWorkflowRun>(payload, 'run', '图片工作流运行响应异常')
+  if (typeof run.runId !== 'string' || !run.runId.trim() || run.bindingId !== input.bindingId)
+    throw new ImageWorkflowClientError('IMAGE_WORKFLOW_RESPONSE_INVALID', '图片工作流运行响应异常', 200)
+  return { replayed: payload.replayed === true, run }
 }
 
 export async function refreshImageWorkflowRun(base: string, runId: string): Promise<ImageWorkflowRun> {

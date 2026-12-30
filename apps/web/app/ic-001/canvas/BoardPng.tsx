@@ -25,7 +25,7 @@ async function share(
 ) {
   const target = state.activeWorkspace
   if (!target?.projects?.some((p) => p.id === project && p.canWrite)) throw Error('目标项目不可写')
-  await verifyOriginal(canvas, intent.node, intent.src, signal)
+  await verifyOriginal(canvas, intent.node, intent.src, signal, target.id)
   await check()
   await grant(target.id, canvas, intent.node, project, signal)
   await check()

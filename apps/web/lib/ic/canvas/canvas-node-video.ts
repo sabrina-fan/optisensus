@@ -4,9 +4,9 @@ import {
   recoverVideoGeneration,
   submitVideoGeneration,
   videoPath,
-} from '../../../lib/video-generation-client.ts'
-import type { VideoGenerationRequestBody } from '../../../lib/video-generation-types.ts'
-import type { ModelCapability } from '../../../lib/model-settings-types.ts'
+} from '../../video-generation-client.ts'
+import type { VideoGenerationRequestBody } from '../../video-generation-types.ts'
+import type { ModelCapability } from '../../model-settings-types.ts'
 
 export async function nodeVideo(
   run: { workspaceId: string; projectId: string; profile: ModelCapability },

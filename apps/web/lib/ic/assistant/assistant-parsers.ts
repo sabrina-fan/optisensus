@@ -1,6 +1,6 @@
 import { interactionOf } from './dialog-interaction.ts'
-import type { CanvasDocument } from '../../../lib/canvas-archive-types.ts'
-import { asRecord } from '../../../lib/identity-client.ts'
+import type { CanvasDocument } from '../../canvas-archive-types.ts'
+import { asRecord } from '../../identity-client.ts'
 import type {
   AssistantAudit,
   AssistantChange,

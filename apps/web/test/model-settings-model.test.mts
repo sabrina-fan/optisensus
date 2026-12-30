@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { modelSettingsBase } from '../lib/model-settings-client.ts'
+import {
+  fetchIcSystemPrompts,
+  fetchSkillOptions,
+  modelSettingsBase,
+  resetModelSelection,
+} from '../lib/model-settings-client.ts'
 import {
   authorizationLabel,
   buildMemberParameters,
@@ -18,42 +23,57 @@ import {
   parameterConstraintLabels,
   unavailableReasonLabel,
 } from '../lib/model-settings-model.ts'
+import {
+  adminProfile,
+  draftConfig,
+  modelInvocationFixture,
+  SECRET_MARKER,
+} from './model-settings-fixtures.mts'
 
-const SECRET_MARKER = 'SYNTHETIC-SECRET-MARKER-7f3a'
-
-function draftConfig(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    provider: 'vendor-a',
-    modelId: 'text-basic',
-    credentialAlias: 'vendor-a-primary',
-    capabilities: ['text.generate'],
-    parameters: {
-      prompt: { type: 'string', required: true, minLength: 1, maxLength: 200 },
-    },
-    rateLimit: { maxRequests: 10, windowMs: 60000 },
-    providerOptions: { region: 'local', apiKey: SECRET_MARKER, nested: { token: SECRET_MARKER, keep: 1 } },
-    ...overrides,
+test('SH-004 重置必须收到同用途成功回执，不能将错误或错用途响应当作成功', async (t) => {
+  const base = modelSettingsBase('ws', 'ic')
+  const purpose = 'text.generate'
+  const calls: string[] = []
+  let reply: unknown
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    calls.push(init.method + ' ' + url)
+    assert.equal(init.body, '{}')
+    return Response.json(reply)
+  })
+  const invalid = { code: 'MODEL_SETTINGS_RESPONSE_INVALID' }
+  for (reply of [
+    { status: 'error', reset: true, purpose },
+    { status: 'ok', reset: false, purpose },
+    { status: 'ok', reset: true, purpose: 'video.generate' },
+  ]) {
+    await assert.rejects(resetModelSelection(base, purpose), invalid)
   }
-}
+  reply = { status: 'ok', reset: true, purpose }
+  await resetModelSelection(base, purpose)
+  assert.deepEqual(calls, Array(4).fill('POST ' + base + '/selections/text.generate/reset'))
+})
 
-function adminProfile(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    profileKey: 'chat-default',
-    purpose: 'text.generate',
-    displayName: '默认文本模型',
-    draft: draftConfig(),
-    publishedVersion: 1,
-    enabled: true,
-    authorization: { state: 'active', authorized: true, expiresAt: null },
-    draftUpdatedBy: 'user-owner',
-    draftUpdatedAt: '2026-12-24T00:00:00.000Z',
-    createdBy: 'user-owner',
-    createdAt: '2026-12-24T00:00:00.000Z',
-    updatedAt: '2026-12-24T00:00:00.000Z',
-    apiKey: SECRET_MARKER,
-    ...overrides,
+test('SH-004 普通提示词与可用技能只读同一入口，异常回执不等同于没有技能', async (t) => {
+  const prompts = { image: '图', video: '', text: '', workflow: '', workflowAgent: '' }
+  const options = [{ id: 'test', selection: 'fixture' }]
+  const path = '/api/workbench/workspaces/ws/workbenches/ic/models/system-prompts'
+  let reply: unknown = { status: 'ok', systemPrompts: prompts, skillOptions: options }
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, path)
+    assert.equal(init.method, 'GET')
+    return Response.json(reply)
+  })
+  assert.deepEqual(await fetchIcSystemPrompts(modelSettingsBase('ws', 'ic')), prompts)
+  assert.deepEqual(await fetchSkillOptions('ws'), options)
+  reply = { status: 'ok', systemPrompts: prompts }
+  assert.deepEqual(await fetchSkillOptions('ws'), [])
+  for (reply of [
+    { status: 'error', skillOptions: options },
+    { status: 'ok', skillOptions: 'invalid' },
+  ]) {
+    await assert.rejects(fetchSkillOptions('ws'), { code: 'MODEL_SETTINGS_RESPONSE_INVALID' })
   }
-}
+})
 
 test('模型配置解析剥离响应中的额外字段、敏感键与密钥标记', () => {
   const profile = parseAdminProfile(adminProfile())
@@ -236,10 +256,8 @@ test('成员参数按类型、边界、必填与枚举转换并省略可选空�
 })
 
 test('调用记录解析固定版本、状态与脱敏输出，且提交信封需含重放标记', () => {
-  const invocation = {
+  const invocation = modelInvocationFixture({
     invocationId: 'inv-1',
-    status: 'succeeded',
-    purpose: 'text.generate',
     profileKey: 'chat-default',
     configVersion: 2,
     provider: 'vendor-a',
@@ -248,14 +266,9 @@ test('调用记录解析固定版本、状态与脱敏输出，且提交信封�
     parameters: { prompt: '你好', accessToken: SECRET_MARKER },
     inputDigest: 'sha256:abc',
     providerRequestId: 'req-1',
-    cancelRequested: false,
     output: { text: '结果', apiKey: SECRET_MARKER, nested: { password: SECRET_MARKER, kept: 'ok' } },
-    error: null,
     usage: { inputTokens: 3, outputTokens: 4, totalTokens: 7, providerFeeMicros: 10 },
-    createdAt: '2026-12-24T00:00:00.000Z',
-    updatedAt: '2026-12-24T00:00:01.000Z',
-    completedAt: '2026-12-24T00:00:01.000Z',
-  }
+  })
   const parsed = parseInvocationSubmitEnvelope({ status: 'ok', replayed: false, invocation })
   assert.ok(parsed)
   assert.equal(parsed.replayed, false)
@@ -294,25 +307,7 @@ test('MP-005-C 工作台模型选择信封解析并剥离敏感默认参数', ()
 })
 
 test('调用记录用量允许缺省 providerFeeMicros，且拒绝未知字段与非法值', () => {
-  const base = {
-    invocationId: 'inv-usage-1',
-    status: 'succeeded',
-    purpose: 'text.generate',
-    profileKey: 'bailian-chat',
-    configVersion: 1,
-    provider: 'bailian',
-    modelId: 'chat-fixture',
-    credentialAlias: 'bailian-primary',
-    parameters: { prompt: '你好' },
-    inputDigest: 'sha256:usage',
-    providerRequestId: 'req-usage-1',
-    cancelRequested: false,
-    output: { text: '结果' },
-    error: null,
-    createdAt: '2026-12-25T00:00:00.000Z',
-    updatedAt: '2026-12-25T00:00:01.000Z',
-    completedAt: '2026-12-25T00:00:01.000Z',
-  }
+  const base = modelInvocationFixture()
   const threeFields = parseModelInvocation({
     ...base,
     usage: { inputTokens: 19, outputTokens: 7, totalTokens: 26 },

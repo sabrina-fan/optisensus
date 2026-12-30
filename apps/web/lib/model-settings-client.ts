@@ -148,7 +148,10 @@ export function resetModelSelection(base: string, purpose: string): Promise<void
     `${base}/selections/${encodeURIComponent(purpose)}/reset`,
     'POST',
     {},
-    (payload) => (payload && typeof payload === 'object' ? true : undefined),
+    (payload) => {
+      const result = asRecord(payload)
+      return result?.status === 'ok' && result.reset === true && result.purpose === purpose ? true : undefined
+    },
     '重置工作台模型选择响应异常',
   ).then(() => undefined)
 }
@@ -200,9 +203,17 @@ export function saveIcSystemPrompts(base: string, prompts: IcSystemPrompts) {
 }
 
 export async function fetchSkillOptions(workspaceId: string) {
-  const { payload } = await send(modelSettingsBase(workspaceId, 'ic') + '/system-prompts', 'GET', undefined)
-  if (!Array.isArray(payload?.skillOptions)) return []
-  return payload.skillOptions.flatMap((item: unknown) => {
+  const { payload, response } = await send(
+    modelSettingsBase(workspaceId, 'ic') + '/system-prompts',
+    'GET',
+    undefined,
+  )
+  if (
+    payload?.status !== 'ok' ||
+    (payload.skillOptions !== undefined && !Array.isArray(payload.skillOptions))
+  )
+    throw new ModelSettingsError('MODEL_SETTINGS_RESPONSE_INVALID', '系统技能响应异常', response.status)
+  return (payload.skillOptions ?? []).flatMap((item: unknown) => {
     const row = asRecord(item)
     return typeof row?.id === 'string' && typeof row.selection === 'string'
       ? [{ id: row.id, selection: row.selection }]

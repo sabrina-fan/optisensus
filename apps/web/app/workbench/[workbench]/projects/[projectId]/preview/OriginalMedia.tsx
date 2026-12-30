@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { requestEditorAssetReadUrl } from '../../../../../../lib/editor-client.ts'
+import { requestEditorAssetReadUrl } from '../../../../../../lib/preview-client.ts'
 import type { PreviewAssetSummary } from '../../../../../../lib/preview-model.ts'
 import styles from './preview.module.css'
 

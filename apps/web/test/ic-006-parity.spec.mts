@@ -7,6 +7,11 @@ import {
 import { configureWebModelBudget } from './support/model-budget-web-api.mts'
 import { expect, test, type Page } from '@playwright/test'
 import {
+  preview,
+  sendBatch,
+} from '../app/workbench/[workbench]/projects/[projectId]/image-workflows/workflow-batch.ts'
+import { ImageWorkflowClientError } from '../lib/image-workflow-client.ts'
+import {
   login,
   openImageWorkflowsPage,
   bindConfigNodeInUi,
@@ -14,6 +19,39 @@ import {
   submitRunAndWait,
   type ApiRun,
 } from './support/ic-006-image-workflow-web-flow.mts'
+
+test('IC-006 审核和普通提交都拒绝错绑和空编号回执，重放保留原键和指纹', async () => {
+  const original = globalThis.fetch
+  const input = { bindingId: 'b', idempotencyKey: 'k', items: [{ label: ' 一 ', variables: {} }] }
+  const fingerprint = 'a'.repeat(64)
+  const calls: unknown[] = []
+  let run = { runId: 'r', bindingId: 'other' }
+  globalThis.fetch = async (url, init) => {
+    if (url === '/wf/runs/preview')
+      return Response.json({
+        previewFingerprint: fingerprint,
+        acceptsPrompt: true,
+        hasSystemPrompt: false,
+        items: [{ prompt: '合成样例' }],
+      })
+    if (typeof init?.body !== 'string') throw new Error('提交必须包含 JSON 请求体')
+    calls.push([url, init.method, JSON.parse(init.body)])
+    return Response.json({ run, replayed: true })
+  }
+  try {
+    const reviewed = await preview('/wf', input)
+    await expect(sendBatch('/wf', input, reviewed)).rejects.toBeInstanceOf(ImageWorkflowClientError)
+    run = { runId: ' ', bindingId: 'b' }
+    await expect(sendBatch('/wf', input, null)).rejects.toBeInstanceOf(ImageWorkflowClientError)
+    run = { runId: 'r', bindingId: 'b' }
+    await expect(sendBatch('/wf', input, reviewed)).resolves.toEqual({ run, replayed: true })
+    const body = { bindingId: 'b', idempotencyKey: 'k', item: { label: '一', variables: {} } }
+    const checked = ['/wf/runs', 'POST', { ...body, previewFingerprint: fingerprint }]
+    expect(calls).toEqual([checked, ['/wf/runs', 'POST', body], checked])
+  } finally {
+    globalThis.fetch = original
+  }
+})
 
 async function prepareLighthouse(page: Page, services: ImageWorkflowWebServices, blocked: string[]) {
   await blockExternal(page, services.webBase, blocked)

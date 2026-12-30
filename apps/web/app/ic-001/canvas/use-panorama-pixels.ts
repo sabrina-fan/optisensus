@@ -1,12 +1,12 @@
 import { useLayoutEffect, useMemo, useState } from 'react'
 import type { CanvasMediaSummary, CanvasNode } from '../../../lib/canvas-archive-types.ts'
-import { asRecord, sha256Hex } from '../../../lib/canvas-archive-wire.ts'
-import { readBoundedStream } from '../../../lib/proxy-body.ts'
+import { asRecord } from '../../../lib/canvas-archive-wire.ts'
 import { readSession } from '../../../lib/workspace-client.ts'
 import { readJsonRecord } from '../../../lib/identity-client.ts'
 import { sessionAccountKey } from '../../../lib/workbench-session-identity.ts'
 import { useWorkbenchSession } from '../../workbench/WorkbenchSessionProvider.tsx'
 import { useArchiveSource } from './BoardArchiveMedia.tsx'
+import { archivedImage } from './canvas-media.ts'
 import { mediaSource } from './BoardMedia.tsx'
 
 type Session = NonNullable<ReturnType<typeof useWorkbenchSession>>
@@ -22,26 +22,6 @@ async function stillAuthorized(session: Session, signal: AbortSignal) {
   )
     return false
   return (await session.scope.current?.(user, signal)) === 'active'
-}
-
-async function archivedImage(url: string, file: CanvasMediaSummary, signal: AbortSignal) {
-  const response = await fetch(url, {
-    mode: 'same-origin',
-    credentials: 'same-origin',
-    cache: 'no-store',
-    redirect: 'error',
-    signal,
-  })
-  const type = response.headers.get('content-type')
-  if (response.status !== 200 || !type?.startsWith('image/') || type !== file.mimeType.toLowerCase()) {
-    await response.body?.cancel()
-    throw Error('全景图来源已变化')
-  }
-  // 同源代理转为分块传输时没有长度头，核对实际字节数和归档摘要。
-  const result = await readBoundedStream(response.body, file.bytes)
-  if (!result.ok || result.bytes.length !== file.bytes || (await sha256Hex(result.bytes)) !== file.sha256)
-    throw Error('全景图内容与存档不一致')
-  return new Blob([new Uint8Array(result.bytes)], { type })
 }
 
 async function sourceImage(
