@@ -1,3 +1,4 @@
+import { checkModelVoice } from './voice-clone-guard.js'
 import { visibleModel } from './text-model-policy.js'
 import { scopedVideoCatalog } from './jimeng-catalog.ts'
 import { readModelCost, readModelQuote, type ModelCost, type ModelQuote } from './model-cost.js'
@@ -49,6 +50,7 @@ function invocationPayload(
   input: ModelInvocationInput,
   traceId: string,
 ): Record<string, unknown> {
+  checkModelVoice(input)
   return {
     contractVersion: MP005_CONTRACT.version,
     context: {
