@@ -13,6 +13,8 @@ type HeaderProps = {
     currentTask: JmTask | null
     formError: string | null
     draft: NarrationDraftController
+    promptLoadError: string | null
+    refreshPrompts: () => void
     onSave: () => void
     onFieldChange: (key: keyof NarrationForm, value: string) => void
   }
@@ -22,6 +24,7 @@ type HeaderProps = {
 }
 export function EditorHeader({ props, projectHeader, notice, disabled }: HeaderProps) {
   const { currentTask, formError } = props
+  const promptError = props.draft.restoringPrompts && props.promptLoadError
   const toolsId = useId()
   const [expanded, setExpanded] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -55,9 +58,23 @@ export function EditorHeader({ props, projectHeader, notice, disabled }: HeaderP
         </button>
       )}
       <TaskTools id={toolsId} title={title} disabled={disabled} saved={!!currentTask} />
-      {formError ? (
+      {promptError || formError ? (
         <p className={styles.noticeError} role="alert" data-testid="narration-form-error">
-          {formError}
+          {promptError ? (
+            <>
+              提示词加载失败，草稿已保留。{promptError}
+              <button
+                type="button"
+                className={styles.ghostButton}
+                disabled={disabled}
+                onClick={props.refreshPrompts}
+              >
+                重试核对提示词
+              </button>
+            </>
+          ) : (
+            formError
+          )}
         </p>
       ) : null}
     </header>
@@ -67,6 +84,9 @@ export function EditorHeader({ props, projectHeader, notice, disabled }: HeaderP
 type TitleRef = { title: React.RefObject<HTMLInputElement | null> }
 function TaskLine({ props, title, disabled }: HeaderProps & TitleRef) {
   const { currentTask, form } = props
+  const checking = props.draft.restoringPrompts
+  const saveLabel = currentTask ? '保存全部修改' : '保存草稿'
+  const checkingLabel = props.promptLoadError ? '核对失败' : '正在核对提示词'
   return (
     <div className={studio.taskLine}>
       <div className={studio.taskIdentity}>
@@ -93,10 +113,11 @@ function TaskLine({ props, title, disabled }: HeaderProps & TitleRef) {
           type="button"
           className={studio.save}
           data-testid="narration-task-save"
-          disabled={disabled}
+          disabled={disabled || checking}
+          aria-live="polite"
           onClick={props.onSave}
         >
-          {currentTask ? '保存全部修改' : '保存草稿'}
+          {checking ? checkingLabel : saveLabel}
         </button>
       </div>
     </div>
