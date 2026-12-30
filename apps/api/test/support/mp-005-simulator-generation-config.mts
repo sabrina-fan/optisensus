@@ -10,7 +10,7 @@ const ROLE_LIST: readonly SimGenerationRole[] = [
   'audio_reference',
   'mask',
 ]
-const RATIO = /^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$/u
+const RATIO = /^(?:adaptive|[1-9][0-9]{0,2}:[1-9][0-9]{0,2})$/u
 const RESOLUTION = /^[1-9][0-9]{0,3}p$/u
 const ASSET_URI = /^asset:\/\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u
 const KEY = /^[A-Za-z0-9._:-]{1,128}$/u

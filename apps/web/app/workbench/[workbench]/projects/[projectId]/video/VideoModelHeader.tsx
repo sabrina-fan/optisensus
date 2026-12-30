@@ -78,15 +78,17 @@ export function ReferenceTitle({ policy, draft }: { policy: VideoModelPolicy; dr
           {draft.references.length} / {policy.maxReferences}
         </small>
       </h3>
-      {policy.resolutions && policy.profile.provider !== 'jimeng' && policy.roles.includes('first_frame') && (
-        <p className={shared.metaText}>首尾帧需选自适应比例，不可与普通参考混用。</p>
-      )}
+      {policy.resolutions &&
+        policy.profile.provider !== 'jimeng' &&
+        (policy.roles.includes('first_frame') || policy.roles.includes('last_frame')) && (
+          <p className={shared.metaText}>首尾帧需选自适应比例，不可与普通参考混用。</p>
+        )}
     </div>
   )
 }
 
 export function ratioLabel(ratio: string) {
-  if (ratio === 'adaptive') return '自适应'
+  if (ratio === 'adaptive' || ratio === '') return '自适应'
   if (ratio === '16:9') return '横屏 16:9'
   if (ratio === '9:16') return '竖屏 9:16'
   return ratio

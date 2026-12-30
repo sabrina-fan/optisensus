@@ -1,5 +1,5 @@
 import { isVideoPurpose } from '../../../lib/video-generation-types.ts'
-import { publishedVideo, publishedModeError } from '../../../lib/video-generation-policy.ts'
+import { publishedVideo, publishedModeError, videoFrames } from '../../../lib/video-generation-policy.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
 import { prefixedPrompt } from '../../../lib/ic-generation-prompt.ts'
 import { applyCameraPrompt, parseCameraControl } from '../../../lib/camera/camera-control.ts'
@@ -165,15 +165,9 @@ function seedanceSize(meta: Meta, parameters: Meta, refs: Plan['references'], co
   if (!resolution || !['480p', '720p', '1080p'].includes(resolution))
     throw new Error('请选择有效的视频分辨率')
   if (quality && size.resolution && resolution !== size.resolution) throw new Error('节点分辨率冲突')
-  return { resolution, aspectRatio: frameRatio(size.aspectRatio, refs) }
-}
-
-function frameRatio(ratio: string | undefined, refs: Plan['references']) {
-  const frames = refs.filter((r) => r.role === 'first_frame' || r.role === 'last_frame')
-  if (!frames.length) return ratio
-  if (frames.length !== refs.length || frames[0]?.role !== 'first_frame') throw new Error('首尾帧组合无效')
-  if (ratio && ratio !== 'adaptive') throw new Error('首尾帧仅支持自适应比例')
-  return 'adaptive'
+  const frames = videoFrames('seedance', refs, size.aspectRatio, ['adaptive'])
+  if (frames?.error) throw new Error(frames.error)
+  return { resolution, aspectRatio: frames ? frames.aspectRatio : size.aspectRatio }
 }
 
 function dimensions(meta: Meta) {
@@ -357,8 +351,12 @@ function publishedRatio(
   if (local) {
     const issue = publishedModeError(profile.generation, refs, parameters.prompt)
     if (issue) throw new Error(issue)
+  } else {
+    const frames = videoFrames(profile.provider, refs, ratio, ratios)
+    if (frames?.error) throw new Error(frames.error)
+    if (frames) return frames.aspectRatio
   }
-  const aspectRatio = (local ? ratio : frameRatio(ratio, refs)) ?? ratios[0]
+  const aspectRatio = ratio ?? ratios[0]
   if (aspectRatio && !ratios.includes(aspectRatio)) throw new Error('模型不支持该比例')
   return aspectRatio
 }

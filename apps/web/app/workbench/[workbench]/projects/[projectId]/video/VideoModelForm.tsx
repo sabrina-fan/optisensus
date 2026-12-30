@@ -7,6 +7,7 @@ import type {
   VideoFormDraft,
   VideoModelPolicy,
 } from '../../../../../../lib/video-generation-types.ts'
+import { videoRatioChoices } from '../../../../../../lib/video-generation-policy.ts'
 import { ProjectReferences } from './ProjectReferences.tsx'
 import { ParameterField, ReferenceRows } from './VideoModelFields.tsx'
 import { FormErrors, ratioLabel, ReferenceTitle } from './VideoModelHeader.tsx'
@@ -130,7 +131,7 @@ function OutputOptions({
   return (
     <div className={styles.twoColumns} data-video-two-columns="">
       <AspectRatioField
-        ratios={policy.aspectRatios}
+        ratios={videoRatioChoices(policy)}
         value={draft.aspectRatio}
         disabled={disabled}
         onChange={onAspectRatioChange}

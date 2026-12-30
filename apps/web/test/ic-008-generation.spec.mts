@@ -129,6 +129,11 @@ async function setup(page: Page) {
           systemPrompts: { video: '统一', text: '', image: '', workflow: '', workflowAgent: '' },
         },
       })
+    if (path === '/api/workbench') return route.fulfill({ json: { status: 'ok', user: { id: 'account-a' } } })
+    if (path.endsWith('/generation-history/visibility'))
+      return route.fulfill({ json: { status: 'ok', excludedIds: [] } })
+    if (path.endsWith('/generation-history'))
+      return route.fulfill({ json: { status: 'ok', canManage: true, items: [], nextCursor: null } })
     if (path.endsWith('/assets')) return route.fulfill({ json: { status: 'ok', assets } })
     return handleGeneration(route, path)
   })

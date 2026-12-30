@@ -1,4 +1,9 @@
-import { publishedPolicy, outputResolution, validateScene } from './video-generation-policy.ts'
+import {
+  publishedPolicy,
+  outputResolution,
+  validateScene,
+  videoRatioChoices,
+} from './video-generation-policy.ts'
 import { prefixedPrompt } from './ic-generation-prompt.ts'
 import { applyCameraPrompt } from './camera/camera-control.ts'
 import {
@@ -244,7 +249,7 @@ function validateAspectRatio(policy: VideoModelPolicy, ratio: string, errors: st
     if (ratio.length > 0) errors.push('当前模型未声明画面比例选项')
     return
   }
-  if (!policy.aspectRatios.includes(ratio)) {
+  if (!videoRatioChoices(policy).includes(ratio)) {
     errors.push(`画面比例需为模型支持的选项：${policy.aspectRatios.join(' / ')}`)
   }
 }

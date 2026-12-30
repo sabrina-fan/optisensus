@@ -67,6 +67,35 @@ export function publishedPolicy(legacy: VideoModelPolicy, raw: unknown): VideoMo
   return { ...legacy, ...spec }
 }
 
+// HappyWan 的省略值由渠道解释为自适应，不把未发布的 adaptive 写入请求。
+function implicitAdaptive(provider: string | undefined, ratios: readonly string[]) {
+  return provider === 'happywan' && !ratios.includes('adaptive')
+}
+
+export function videoRatioChoices(policy: VideoModelPolicy) {
+  const { aspectRatios, profile } = policy
+  if (!policy.resolutions?.length || !aspectRatios.length || profile.parameters.aspectRatio?.required)
+    return aspectRatios
+  return implicitAdaptive(profile.provider, aspectRatios) ? [...aspectRatios, ''] : aspectRatios
+}
+
+export function videoFrames(
+  provider: string | undefined,
+  refs: readonly { role: string }[],
+  ratio: string | undefined,
+  ratios: readonly string[],
+) {
+  const frames = refs.map((r) => r.role).filter((r) => r === 'first_frame' || r === 'last_frame')
+  if (!frames.length) return
+  if (frames.length !== refs.length) return { error: '首尾帧和普通参考输入不能混用' }
+  if (new Set(frames).size !== frames.length) return { error: '首帧和尾帧各限一张图片' }
+  if (provider !== 'happywan' && !frames.includes('first_frame')) return { error: '当前模型需要首帧图片' }
+  if (ratio && ratio !== 'adaptive') return { error: '首尾帧仅支持自适应比例' }
+  if (!ratio && implicitAdaptive(provider, ratios)) return { aspectRatio: undefined }
+  if (!ratios.includes('adaptive')) return { error: '模型不支持该比例' }
+  return { aspectRatio: 'adaptive' }
+}
+
 function referenceTaskError(
   task: unknown,
   parameters: Record<string, unknown>,
@@ -81,23 +110,25 @@ function referenceTaskError(
 }
 
 function sceneError(
-  draft: VideoFormDraft,
+  { policy, draft }: { policy: VideoModelPolicy; draft: VideoFormDraft },
   parameters: Record<string, unknown>,
   refs: VideoGenerationReference[],
   assets: readonly VideoAsset[],
 ) {
-  const frames = refs.filter((r) => r.role === 'first_frame' || r.role === 'last_frame')
+  const { provider } = policy.profile
+  const frames = videoFrames(provider, refs, draft.aspectRatio, policy.aspectRatios)
+  if (frames?.error) return frames.error
   const task = parameters.omniReferenceTaskType
-  if (frames.length && frames.length !== refs.length) return '首尾帧和普通参考输入不能混用'
-  if (frames.length && draft.aspectRatio !== 'adaptive') return '首尾帧需要自适应比例（adaptive）'
-  if (frames.length || !refs.length) {
-    if (task !== undefined && task !== 'auto') return '首尾帧或纯文本不能指定参考任务'
+  if (frames || !refs.length) {
+    if (task !== undefined && !(task === 'auto' && provider === 'happywan'))
+      return '首尾帧或纯文本不能指定参考任务'
     return
   }
   const video = refs.some((ref) =>
     assets.some((a) => a.id === ref.assetId && a.contentType.toLowerCase().startsWith('video/')),
   )
-  return referenceTaskError(task, parameters, draft.aspectRatio, video)
+  const ratio = draft.aspectRatio || (provider === 'happywan' ? 'adaptive' : '')
+  return referenceTaskError(task, parameters, ratio, video)
 }
 
 export function outputResolution(policy: VideoModelPolicy, draft: VideoFormDraft, errors: string[]) {
@@ -139,7 +170,7 @@ export function validateScene(
     checkMedia(refs, assets, errors)
     return
   }
-  const issue = sceneError(draft, parameters, refs, assets)
+  const issue = sceneError({ policy, draft }, parameters, refs, assets)
   if (issue) errors.push(issue)
 }
 

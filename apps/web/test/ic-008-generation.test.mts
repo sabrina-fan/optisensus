@@ -329,3 +329,42 @@ test('IC-008 Hypit 使用已发布规格并保留原单用途，同键换用途�
   assert.equal(request.resolution, model.generation.resolutions[0])
   assert.deepEqual(migrateDraft({ task: { request, status: 'pending' } }).task?.request, request)
 })
+
+test('IC-008 项目与画布按服务档案约束同一组首尾帧，不偷换固定比例或带回旧值', () => {
+  function prepare(provider: string, ratios: string[], roles: string[], ratio: string) {
+    const model = {
+      ...profile,
+      provider,
+      purpose: 'video.generate',
+      capabilities: ['video.generate'],
+      generation: { ...generation, aspectRatios: ratios },
+    }
+    const policy = deriveVideoPolicy(model)
+    assert.ok(policy)
+    const draft = initialVideoDraft(policy)
+    draft.parameterValues = { prompt: '落日', resolution: '720p', durationSec: '5', aspectRatio: '4:3' }
+    draft.aspectRatio = ratio
+    draft.references = roles.map((role) => ref(role, 0))
+    return validateVideoDraft(policy, draft, assets, 'original-frame-key')
+  }
+  const fixed = ['9:16']
+  const adaptive = ['9:16', 'adaptive']
+  const tail = ['last_frame']
+  const pair = ['first_frame', 'last_frame']
+  const result = prepare('happywan', fixed, tail, '')
+  assert.ok(result.ok)
+  assert.equal('aspectRatio' in result.body, false)
+  assert.equal('aspectRatio' in result.body.parameters, false)
+  assert.deepEqual(result.body.references, [{ role: 'last_frame', assetId: 'a0', versionId: 'v0' }])
+  assert.ok(prepare('happywan', fixed, pair, '').ok)
+  assert.ok(prepare('happywan', adaptive, tail, 'adaptive').ok)
+  assert.ok(prepare('seedance', adaptive, pair, 'adaptive').ok)
+  assert.equal(prepare('seedance', adaptive, tail, 'adaptive').ok, false)
+  assert.equal(prepare('seedance', [], pair, '').ok, false)
+  assert.equal(prepare('happywan', fixed, tail, 'adaptive').ok, false)
+  for (const provider of ['happywan', 'seedance']) {
+    assert.equal(prepare(provider, adaptive, pair, '9:16').ok, false)
+    assert.equal(prepare(provider, adaptive, ['first_frame', 'reference'], 'adaptive').ok, false)
+    assert.equal(prepare(provider, adaptive, ['last_frame', 'last_frame'], 'adaptive').ok, false)
+  }
+})
