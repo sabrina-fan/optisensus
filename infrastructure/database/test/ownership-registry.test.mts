@@ -83,9 +83,11 @@ test('DATA-001 三表限 imports_app 及两处导入存储入口', () => {
   }
 })
 
-test('IC-007/008 生成历史仅素材模块写入，历史不可删除、审计只追加', () => {
+test('SH-002 目录与 IC-007/008 生成历史仅素材模块写入，历史不可删除、审计只追加', () => {
   const policy = registry()
   for (const [table, delegate, grants] of [
+    ['asset_catalog_entries', 'assetCatalogEntry', 'SELECT, UPDATE, INSERT'],
+    ['asset_catalog_publications', 'assetCatalogPublication', 'SELECT, UPDATE, INSERT'],
     ['generation_history', 'generationHistory', 'SELECT, UPDATE, INSERT'],
     ['generation_history_events', 'generationHistoryEvent', 'SELECT, INSERT'],
   ] as const) {
@@ -115,6 +117,8 @@ test('IC-007/008 生成历史仅素材模块写入，历史不可删除、审计
 })
 
 const assetTables = new Set([
+  'asset_catalog_entries',
+  'asset_catalog_publications',
   'generation_history',
   'generation_history_events',
   'hypit_build_runs',

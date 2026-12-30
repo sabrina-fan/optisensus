@@ -121,6 +121,85 @@ test('SH-LIB-FOUNDATION React 跨台读取个人条目，失败恢复和重开',
 })
 
 async function checkLinkedHtml(page: Page, webBase: string, scope: unknown, listUrl: string) {
+  const address = await linkedPage(page, webBase, scope)
+  const calls: string[] = []
+  page.on('request', (request) => {
+    if (request.url().startsWith(listUrl)) calls.push(request.method() + ' ' + request.url())
+  })
+  await page.goto(address)
+  await page.getByRole('button', { name: entry.title }).click({ timeout: 15000 })
+  await expect(page.getByText(entry.content)).toBeVisible()
+  await page.screenshot({ path: '../../.cache/asset-catalog/linked-html.png' })
+  const pair = [...calls]
+  expect(pair).toHaveLength(2)
+  return { calls, pair }
+}
+
+import { uploadCyAsset } from './support/editor-web-infra.mts'
+import { createProject } from './support/permissions-web-api.mts'
+async function privateFlow(page: Page, target: string) {
+  await page.getByRole('button', { name: '查看项目素材' }).click({ timeout: 8000 })
+  await page.getByLabel('项目素材', { exact: true }).selectOption({ label: '海边' })
+  await page.getByLabel('素材分类').fill('海报')
+  await page.getByRole('button', { name: '另存到个人库' }).click()
+  await expect(page.getByRole('button', { name: '海边', exact: true })).toBeVisible()
+  await page.reload()
+  await page.getByLabel('搜索素材').fill('不存在')
+  await expect(page.getByRole('button', { name: '海边', exact: true })).toHaveCount(0)
+  await page.getByLabel('搜索素材').fill('海')
+  await page.getByRole('button', { name: '海边', exact: true }).click()
+  await page.getByLabel('目标项目').selectOption(target)
+  await page.getByRole('button', { name: '选用固定版本' }).click()
+  await expect(page.getByText('已加入目标项目')).toBeVisible()
+  await page.screenshot({
+    path:
+      '../../.cache/asset-catalog/private-' + (page.url().includes('index.html') ? 'html' : 'react') + '.png',
+  })
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: '移出个人库' }).click()
+  await expect(page.getByText('已移出个人库')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText(/个人库暂无素材/)).toBeVisible()
+}
+test('SH-LIB-PRIVATE 两端主动保存、重开、搜索、选用和移除', async ({ page }) => {
+  const services = await startWebServices()
+  try {
+    const { apiBase, webBase, blocked } = services
+    await blockExternal(page, webBase, blocked, [])
+    const { accounts, workspaces, projects } = await prepareWebPermissions(apiBase)
+    const { cookie, userId, email } = accounts.cy
+    const workspaceId = workspaces.cy
+    const target = await createProject(apiBase, cookie, workspaceId, 'cy', '目标画册')
+    const asset = await uploadCyAsset(apiBase, cookie, workspaceId, projects.cy.id, {
+      bytes: Buffer.from('89504e470d0a1a0a' + '07'.repeat(88), 'hex'),
+      fileName: 'sample.png',
+      name: '海边',
+      category: 'image',
+      purpose: 'source',
+      contentType: 'image/png',
+    })
+    await loginBrowserAccount(page, webBase, email)
+    const base = '/v1/workbench/workspaces/' + workspaceId + '/workbenches/cy/projects'
+    const detail = await permissionApiRequest(apiBase, base, { method: 'GET', cookie })
+    const actor = createHash('sha256').update(userId).digest('hex')
+    const address = await linkedPage(page, webBase, { actor, detail: detail.body, projectId: projects.cy.id })
+    for (const link of [address, webBase + '/asset-catalog?workbench=cy&workspaceId=' + workspaceId]) {
+      await page.goto(link)
+      await page.getByLabel('来源项目').selectOption(projects.cy.id, { timeout: 6000 })
+      await privateFlow(page, target.id)
+      const result = await permissionApiRequest(apiBase, base + '/' + target.id + '/assets', {
+        method: 'GET',
+        cookie,
+      })
+      expect(result.text).toContain(asset.sha256)
+    }
+    expect(blocked).toEqual([])
+  } finally {
+    await services.close()
+  }
+})
+
+async function linkedPage(page: Page, webBase: string, scope: unknown) {
   const scripts = await bundle(['host', 'shared'])
   const html = readFileSync(new URL('../public/asset-catalog/index.html', import.meta.url), 'utf8')
   const address = webBase + '/asset-catalog/index.html'
@@ -138,15 +217,5 @@ async function checkLinkedHtml(page: Page, webBase: string, scope: unknown, list
     const script = scripts.get(url.slice((webBase + '/asset-catalog').length))
     return script ? route.fulfill({ contentType: 'text/javascript', body: script }) : route.fallback()
   })
-  const calls: string[] = []
-  page.on('request', (request) => {
-    if (request.url().startsWith(listUrl)) calls.push(request.method() + ' ' + request.url())
-  })
-  await page.goto(address)
-  await page.getByRole('button', { name: entry.title }).click({ timeout: 15000 })
-  await expect(page.getByText(entry.content)).toBeVisible()
-  await page.screenshot({ path: '../../.cache/asset-catalog/linked-html.png' })
-  const pair = [...calls]
-  expect(pair).toHaveLength(2)
-  return { calls, pair }
+  return address
 }

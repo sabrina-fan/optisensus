@@ -1,3 +1,4 @@
+import { CATALOG_OWNERSHIP } from './catalog-ownership.mts'
 import { GENERATION_OWNERSHIP } from './generation-ownership.mts'
 import type { OwnedTable } from './role-types.mts'
 import { HYPIT_OWNERSHIP } from './hypit-ownership.mts'
@@ -110,6 +111,7 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     role: 'assets_app',
   },
   ...HYPIT_OWNERSHIP,
+  ...CATALOG_OWNERSHIP,
   ...GENERATION_OWNERSHIP,
   {
     owner: 'platform/assets',
@@ -157,38 +159,6 @@ export const OWNERSHIP: readonly OwnedTable[] = [
     table: 'asset_draft_render_requests',
     model: 'assetDraftRenderRequest',
     delegate: 'assetDraftRenderRequest',
-    role: 'assets_app',
-  },
-  {
-    owner: 'platform/assets',
-    schema: 'business',
-    table: 'personal_assets',
-    model: 'personalAsset',
-    delegate: 'personalAsset',
-    role: 'assets_app',
-  },
-  {
-    owner: 'platform/assets',
-    schema: 'business',
-    table: 'personal_asset_versions',
-    model: 'personalAssetVersion',
-    delegate: 'personalAssetVersion',
-    role: 'assets_app',
-  },
-  {
-    owner: 'platform/assets',
-    schema: 'business',
-    table: 'personal_asset_references',
-    model: 'personalAssetReference',
-    delegate: 'personalAssetReference',
-    role: 'assets_app',
-  },
-  {
-    owner: 'platform/assets',
-    schema: 'business',
-    table: 'personal_asset_sync_states',
-    model: 'personalAssetSyncState',
-    delegate: 'personalAssetSyncState',
     role: 'assets_app',
   },
   {

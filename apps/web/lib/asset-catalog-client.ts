@@ -1,6 +1,12 @@
 import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import type { WorkbenchKind } from './workbench-model.ts'
-import type { CatalogEntry, CatalogList, CatalogResult } from './asset-catalog-types.ts'
+import type {
+  CatalogEntry,
+  CatalogList,
+  CatalogResult,
+  CatalogScope,
+  SaveInput,
+} from './asset-catalog-types.ts'
 
 const labels = { text: '文字', image: '图片', audio: '音频', video: '视频', model: '模型' }
 export function describeEntry(entry: CatalogEntry) {
@@ -15,7 +21,7 @@ function isEntry(value: unknown): value is CatalogEntry {
     typeof item.title === 'string' &&
     typeof item.kind === 'string' &&
     Object.hasOwn(labels, item.kind) &&
-    item.source === 'ic' &&
+    ['ic', 'cy', 'jm'].includes(String(item.source)) &&
     validContent(item)
   )
 }
@@ -38,10 +44,12 @@ async function request<T>(
   path: string,
   signal: AbortSignal,
   parse: (body: JsonRecord) => T | undefined,
+  input?: unknown,
 ): Promise<CatalogResult<T>> {
   try {
     const response = await fetch(path, {
-      method: 'GET',
+      method: input ? 'POST' : 'GET',
+      ...(input ? { body: JSON.stringify(input), headers: { 'Content-Type': 'application/json' } } : {}),
       cache: 'no-store',
       credentials: 'same-origin',
       redirect: 'error',
@@ -88,4 +96,66 @@ function validContent(item: JsonRecord) {
       ? typeof item.content === 'string' && item.version === null
       : typeof item.version === 'string' && item.content === null)
   )
+}
+
+export function save(scope: CatalogScope, input: SaveInput, signal: AbortSignal) {
+  return request(
+    catalogPath(scope.workspaceId, scope.workbench) + '/entries',
+    signal,
+    (body) => (isEntry(body.entry) ? body.entry : undefined),
+    input,
+  )
+}
+function actionPath(scope: CatalogScope, id: string) {
+  return catalogPath(scope.workspaceId, scope.workbench) + '/' + encodeURIComponent(id)
+}
+export function remove(scope: CatalogScope, id: string, requestId: string, signal: AbortSignal) {
+  return request(actionPath(scope, id) + '/remove', signal, (body) => (body.id === id ? id : undefined), {
+    requestId,
+  })
+}
+export function select(
+  scope: CatalogScope,
+  id: string,
+  projectId: string,
+  requestId: string,
+  signal: AbortSignal,
+) {
+  return request(
+    actionPath(scope, id) + '/select',
+    signal,
+    (body) =>
+      typeof body.assetId === 'string' && typeof body.version === 'string'
+        ? { assetId: body.assetId, version: body.version }
+        : undefined,
+    { projectId, requestId, purpose: 'reference' },
+  )
+}
+export function filterEntries(entries: CatalogEntry[], query: string) {
+  const text = query.trim().toLowerCase()
+  return entries.filter((item) =>
+    [item.title, item.content, item.category, ...item.tags].some((part) =>
+      part?.toLowerCase().includes(text),
+    ),
+  )
+}
+export function sourceLabel(item: CatalogEntry) {
+  return { ic: '无限画布', cy: 'CY·Studio', jm: '即梦' }[item.source] + ' · 仅自己可见'
+}
+export function createIntent() {
+  let key = ''
+  let id = ''
+  return {
+    for(input: unknown) {
+      const next = JSON.stringify(input)
+      if (!id || key !== next) {
+        id = crypto.randomUUID()
+        key = next
+      }
+      return id
+    },
+    reset() {
+      id = ''
+    },
+  }
 }
