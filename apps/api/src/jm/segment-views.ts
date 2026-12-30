@@ -8,6 +8,7 @@ import { openingActivitySecondsOf, JM_REVIEW_POLICY } from './speech-review.js'
 import { segmentPromptOf, segmentTextOf, versionPromptOf } from './segment-state.js'
 
 type JmSegmentReviewPolicyView = {
+  fileAsrProfileKey?: string
   silence: { noiseDb: number; minDurationMs: number }
   gapThresholdMs: number
   assessmentVersion: number
@@ -106,11 +107,16 @@ function confirmationView(confirmation: JmSegmentConfirmationRecord): JmSegmentC
 }
 
 function segmentPolicyView(): JmSegmentReviewPolicyView {
+  const fileAsrProfileKey = process.env.OPTISENSUS_FILE_ASR_PROFILE
   return {
+    ...(fileAsrProfileKey !== undefined && { fileAsrProfileKey }),
     silence: { ...JM_REVIEW_POLICY.silence },
     gapThresholdMs: JM_REVIEW_POLICY.gapThresholdMs,
     assessmentVersion: JM_REVIEW_POLICY.assessmentVersion,
-    note: JM_REVIEW_POLICY.note,
+    note:
+      fileAsrProfileKey === undefined
+        ? JM_REVIEW_POLICY.note
+        : '百炼转写台词，本地用 FFmpeg 检测静音，并在本地比对音高和漏词。口型、音色及识别歧义仍需试听检查。',
   }
 }
 

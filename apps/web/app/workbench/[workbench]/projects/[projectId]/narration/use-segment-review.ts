@@ -115,26 +115,48 @@ function useSegmentReviewData(workspaceId: string, projectId: string, taskId: st
   }
 }
 
-function useSegmentReviewModels(workspaceId: string, canWrite: boolean, taskId: string): SegmentReviewModels {
-  const [models, setModels] = useState<SegmentReviewModels>(EMPTY_MODELS)
+function matchesTranscription(
+  profile: NonNullable<SegmentReviewModels['transcribe']>,
+  key: string | undefined,
+) {
+  if (key === undefined) return profile.available
+  return (
+    profile.profileKey === key &&
+    profile.purpose === 'speech.transcribe' &&
+    profile.provider === 'bailian' &&
+    profile.capabilities.includes('audio.transcribe') &&
+    profile.available &&
+    profile.authorization.authorized &&
+    profile.authorization.state === 'active'
+  )
+}
+
+function useSegmentReviewModels(
+  workspaceId: string,
+  policy: JmSegmentReviewsState['policy'] | null,
+): SegmentReviewModels {
+  const key = policy?.fileAsrProfileKey
+  const [loaded, setLoaded] = useState<
+    (SegmentReviewModels & { policy: JmSegmentReviewsState['policy'] }) | null
+  >(null)
   const requests = useLatestRequest()
   useEffect(() => {
-    if (!canWrite || taskId.length === 0) {
+    if (!policy) {
       requests.invalidate()
-      setModels(EMPTY_MODELS)
+      setLoaded(null)
       return
     }
     const ticket = requests.begin()
-    setModels((current) => ({ ...current, loading: true, error: null }))
     const base = modelSettingsBase(workspaceId, 'jm')
     Promise.all([
       fetchModelCapabilities(base, 'speech.transcribe'),
-      fetchModelCapabilities(base, 'speech.analyze'),
+      key === undefined ? fetchModelCapabilities(base, 'speech.analyze') : [],
     ])
       .then(([transcribeProfiles, analysisProfiles]) => {
         if (!requests.isCurrent(ticket)) return
-        setModels({
-          transcribe: transcribeProfiles.find((profile) => profile.available) ?? null,
+        setLoaded({
+          policy,
+          transcribe: transcribeProfiles.find((profile) => matchesTranscription(profile, key)) ?? null,
           analysis: analysisProfiles.find((profile) => profile.available) ?? null,
           loading: false,
           error: null,
@@ -142,7 +164,8 @@ function useSegmentReviewModels(workspaceId: string, canWrite: boolean, taskId: 
       })
       .catch((cause: unknown) => {
         if (!requests.isCurrent(ticket)) return
-        setModels({
+        setLoaded({
+          policy,
           transcribe: null,
           analysis: null,
           loading: false,
@@ -152,8 +175,9 @@ function useSegmentReviewModels(workspaceId: string, canWrite: boolean, taskId: 
     return () => {
       requests.invalidate()
     }
-  }, [workspaceId, canWrite, taskId, requests])
-  return models
+  }, [workspaceId, policy, key, requests])
+  const models = loaded?.policy === policy ? loaded : { ...EMPTY_MODELS, loading: true }
+  return key === undefined ? models : { ...models, fileAsrProfileKey: key }
 }
 
 function useSegmentReviewController(input: {
@@ -243,7 +267,11 @@ export function useSegmentReview(options: HookOptions): SegmentReviewState {
   const { taskId, taskVersion } = context
   const scope = useAuthoringScope(context.scopeTarget)
   const dataState = useSegmentReviewData(options.workspaceId, options.projectId, taskId, taskVersion)
-  const models = useSegmentReviewModels(options.workspaceId, options.canWrite, taskId)
+  const policy =
+    options.canWrite && !dataState.loading && !dataState.error && dataState.data?.taskId === taskId
+      ? dataState.data.policy
+      : null
+  const models = useSegmentReviewModels(options.workspaceId, policy)
   const controller = useSegmentReviewController({ options, context, scope, dataState, models })
   const runtime = controller.runtime
   const bindTail = useCurrentTail(runtime, options.currentTask)
