@@ -13,3 +13,23 @@
   border-radius: 8px;
   border: 1px solid var(--os-color-border);
 }
+
+.createForm {
+  display: grid;
+  gap: 12px;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 10px 16px;
+  align-items: end;
+}
+
+.submitRow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}

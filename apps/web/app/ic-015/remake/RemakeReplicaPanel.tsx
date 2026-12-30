@@ -1,13 +1,15 @@
 'use client'
 
 import { RemakeAudio } from './RemakeAudio.tsx'
-import { useState } from 'react'
+import { speechProfiles, type SpeechSelection } from './remake-replica-speech.ts'
+import { useEffect, useState } from 'react'
 import { RemakeReplicaAnalysis } from './RemakeReplicaAnalysis.tsx'
 import { RemakeReplicaRuns } from './RemakeReplicaRuns.tsx'
 import { RemakeReplicaShots } from './RemakeReplicaShots.tsx'
 import { useRemakeReplica, type ReplicaProps } from './use-remake-replica.ts'
 import type { ReplicaCreateForm } from './remake-replica-actions.ts'
 import styles from './Remake.module.css'
+import replica from './RemakeReplica.module.css'
 
 function FormInput({
   label,
@@ -39,62 +41,138 @@ function FormInput({
   )
 }
 
+function useSpeechChoices(workspaceId: string) {
+  const [choices, setChoices] = useState<SpeechSelection[] | null>()
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    let live = true
+    void speechProfiles(workspaceId).then(
+      (items) => {
+        if (live) setChoices(items)
+      },
+      () => {
+        if (live) setChoices(null)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [workspaceId, attempt])
+  return { choices, retry }
+}
+
+function SpeechPicker({
+  workspaceId,
+  disabled,
+  selected,
+  change,
+}: {
+  workspaceId: string
+  disabled: boolean
+  selected: SpeechSelection | null
+  change: (selection: SpeechSelection | null) => void
+}) {
+  const { choices, retry } = useSpeechChoices(workspaceId)
+  return (
+    <div className={styles.field}>
+      <label className={styles.field}>
+        人声检测与语音分析（可选）
+        <select
+          className={styles.input}
+          data-testid="replica-speech-profile-input"
+          value={selected?.profile.profileKey ?? ''}
+          disabled={disabled || !choices?.length}
+          onChange={(e) =>
+            change(choices?.find((item) => item.profile.profileKey === e.target.value) ?? null)
+          }
+        >
+          <option value="">
+            {choices === undefined ? '读取档案中…' : choices?.length ? '不分析语音' : '暂无可用档案'}
+          </option>
+          {choices?.map(({ profile: p }) => (
+            <option key={p.profileKey} value={p.profileKey}>
+              {p.purpose === 'speech.vad' ? '人声检测' : '语音分析'} · {p.displayName}
+            </option>
+          ))}
+        </select>
+      </label>
+      {choices === null && (
+        <button
+          type="button"
+          className={styles.button}
+          disabled={disabled}
+          onClick={() => retry((n) => n + 1)}
+        >
+          重新读取档案
+        </button>
+      )}
+    </div>
+  )
+}
+
+function speechHint(selection: SpeechSelection | null) {
+  if (!selection) return '未选择语音档案，不调用语音服务。'
+  return selection.profile.purpose === 'speech.vad'
+    ? '只检测人声起止时间，不转写文字或计算语速。无音轨时跳过检测。'
+    : '使用所选档案分析语音。无音轨时跳过分析。'
+}
+
 function CreatePlanForm({
+  workspaceId,
   defaultName,
   disabled,
   onSubmit,
 }: {
+  workspaceId: string
   defaultName: string
   disabled: boolean
   onSubmit: (form: ReplicaCreateForm) => void
 }) {
   const [name, setName] = useState('')
   const [cutsText, setCutsText] = useState('')
-  const [speechProfileKey, setSpeechProfileKey] = useState('')
+  const [speech, setSpeech] = useState<SpeechSelection | null>(null)
   const [ocrProfileKey, setOcrProfileKey] = useState('')
   return (
-    <div className={styles.extractForm}>
-      <FormInput
-        label="计划名称"
-        testId="replica-name-input"
-        value={name}
-        placeholder={defaultName}
-        disabled={disabled}
-        onChange={setName}
-      />
-      <FormInput
-        label="自定义切点帧（可选，逗号分隔）"
-        testId="replica-cuts-input"
-        value={cutsText}
-        placeholder="留空自动识别"
-        disabled={disabled}
-        onChange={setCutsText}
-      />
-      <FormInput
-        label="语音分析配置键（可选）"
-        testId="replica-speech-profile-input"
-        value={speechProfileKey}
-        placeholder="如 speech-analysis-default"
-        disabled={disabled}
-        onChange={setSpeechProfileKey}
-      />
-      <FormInput
-        label="OCR 配置键（可选）"
-        testId="replica-ocr-profile-input"
-        value={ocrProfileKey}
-        placeholder="留空跳过 OCR"
-        disabled={disabled}
-        onChange={setOcrProfileKey}
-      />
-      <button
-        type="button"
-        className={styles.primaryButton}
-        data-testid="replica-create-button"
-        disabled={disabled}
-        onClick={() => onSubmit({ name, cutsText, speechProfileKey, ocrProfileKey })}
-      >
-        生成复刻分镜
-      </button>
+    <div className={replica.createForm} data-testid="replica-create-form">
+      <div className={replica.fields}>
+        <FormInput
+          label="计划名称"
+          testId="replica-name-input"
+          value={name}
+          placeholder={defaultName}
+          disabled={disabled}
+          onChange={setName}
+        />
+        <FormInput
+          label="自定义切点帧（可选，逗号分隔）"
+          testId="replica-cuts-input"
+          value={cutsText}
+          placeholder="留空自动识别"
+          disabled={disabled}
+          onChange={setCutsText}
+        />
+        <SpeechPicker workspaceId={workspaceId} disabled={disabled} selected={speech} change={setSpeech} />
+        <FormInput
+          label="OCR 配置键（可选）"
+          testId="replica-ocr-profile-input"
+          value={ocrProfileKey}
+          placeholder="留空跳过 OCR"
+          disabled={disabled}
+          onChange={setOcrProfileKey}
+        />
+      </div>
+      <div className={replica.submitRow}>
+        <p className={styles.muted}>{speechHint(speech)}</p>
+        <button
+          type="button"
+          className={styles.primaryButton}
+          data-testid="replica-create-button"
+          disabled={disabled}
+          onClick={() => onSubmit({ name, cutsText, speech, ocrProfileKey })}
+        >
+          生成复刻分镜
+        </button>
+      </div>
     </div>
   )
 }
@@ -272,6 +350,7 @@ function ReplicaStatus({ status }: { status: ReturnType<typeof useRemakeReplica>
       data-code={status.code ?? ''}
     >
       {status.message || '准备就绪'}
+      {status.code === 'REMAKE_PLAN_ANALYSIS_PENDING' && ' 请保留原选项，在当前标签页再次提交以查询原单。'}
     </p>
   )
 }
@@ -304,6 +383,7 @@ function ReplicaSession(props: ReplicaProps & { reference: NonNullable<ReplicaPr
         ) : null}
       </div>
       <CreatePlanForm
+        workspaceId={props.workspaceId}
         defaultName={`${props.reference.fileName} 复刻`}
         disabled={createPlanDisabled(props, state)}
         onSubmit={(form) => void state.createPlan(form)}

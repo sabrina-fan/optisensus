@@ -13,6 +13,17 @@ function audioSummaryLabel(sound: RemakePlanAnalysis['sound']): string {
   return sound.silent ? '静音' : '有声音'
 }
 
+function VoiceIntervals({ speech }: { speech: RemakePlanAnalysis['sound']['speech'] }) {
+  if (!speech?.voice) return null
+  const { voice, speechRate } = speech
+  return (
+    <p className={styles.hint} data-testid="replica-voice-intervals">
+      {voice.intervals.length} 段人声，共 {voice.totalMs} 毫秒
+      {speechRate?.wordCount === 0 && speechRate.value === null ? ' · 无逐词时间戳' : ''}
+    </p>
+  )
+}
+
 function AnalysisMeta({ analysis }: { analysis: RemakePlanAnalysis }) {
   return (
     <dl className={contentStyles.frameMeta}>
@@ -85,7 +96,12 @@ export function RemakeReplicaAnalysis({
           {plan.analysisStatus}
         </span>
       </div>
-      {analysis ? <AnalysisMeta analysis={analysis} /> : null}
+      {analysis && (
+        <>
+          <AnalysisMeta analysis={analysis} />
+          <VoiceIntervals speech={analysis.sound.speech} />
+        </>
+      )}
       {audit ? <VoiceAuditBox audit={audit} /> : null}
       {analysis?.notes.length ? <p className={styles.muted}>{analysis.notes.join(' · ')}</p> : null}
       {plan.analysisStatus === 'analyzing' && canWrite ? (

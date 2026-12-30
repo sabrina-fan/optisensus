@@ -64,7 +64,7 @@ export type RemakePlanAnalysis = {
         localVoiceMs: number
         consistent: boolean
       } | null
-      speechRate: { value: number | null; spokenCharacters: number } | null
+      speechRate: { value: number | null; spokenCharacters: number; wordCount: number } | null
       review: { required: boolean; reasons: string[] } | null
     } | null
     voiceAudit: RemakePlanVoiceAudit | null
