@@ -115,13 +115,9 @@ async function verifyCrossWorkspace(
 }
 
 async function verifyWorkbenchBoundary(ctx: PermissionContext, group: SyntheticGroup): Promise<void> {
-  const granted = await ctx.client.request(`/v1/workspaces/${group.workspaceId}/entitlements`, {
-    method: 'POST',
-    cookie: group.account.cookie,
-    body: { workbench: 'cy' },
-  })
-  assert.equal(granted.status, 201)
-  const cyGroup: SyntheticGroup = { ...group, workbench: 'cy' }
+  const namespace = await grantEntitlement(ctx, group.account.cookie, group.workspaceId, 'cy')
+  assert.notEqual(namespace, group.namespace)
+  const cyGroup: SyntheticGroup = { ...group, workbench: 'cy', namespace }
   const cyRead = await ctx.client.request(promptsPath(cyGroup), {
     cookie: group.account.cookie,
   })

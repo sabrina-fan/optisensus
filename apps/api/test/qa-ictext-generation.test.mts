@@ -1,3 +1,4 @@
+import { confirmFlowVideo } from './support/qa-flow-video.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -105,11 +106,13 @@ test('IC-003 已发布视频枚举比例与时长经过预检、首帧版本解�
     references: [{ role: 'first_frame', assetId, versionId, mediaType: 'image/png' }],
   })
   assert.equal(modelRequests(h.simulator).length, start)
-  const response = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, body), 202)
+  const confirmed = await confirmFlowVideo(fx, body, profile)
+  const response = flow.generationResponseOf(await flow.postGeneration(fx, fx.projectA.id, confirmed), 202)
   assert.equal(response.registered.length, 1)
   const calls = modelRequests(h.simulator).slice(start)
   assert.equal(calls.length, 1)
   const sent = modelSubmitBody(calls[0]!)
+  assert.deepEqual(sent.expectedModel, confirmed.expectedModel)
   assert.deepEqual(sent.parameters, parameters)
   assert.deepEqual(sent.input, {
     generation: {

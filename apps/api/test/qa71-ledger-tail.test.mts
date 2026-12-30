@@ -1,3 +1,5 @@
+import { videoBudget, videoPrice } from './support/ic-video-price.mts'
+import { modelRequests } from './support/script-video-http-model-helpers.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { channel } from 'node:diagnostics_channel'
@@ -5,6 +7,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { test } from 'node:test'
 import {
   ASYNC_MODEL,
+  FEE,
+  account,
   activeHarness as h,
   configureModelBudget,
   newModelScenario,
@@ -105,22 +109,57 @@ async function prepareVideoOrder(named: boolean, outcome: 'cancelled' | 'failed'
     workbench: 'ic',
     model: modelId,
     operation: 'media.generate',
-    terms: [{ unit: 'total_tokens', estimateAmount: 100 }],
+    ...(!named && { limitAmountCny: videoBudget.limitAmountCny }),
+    terms: [...(named ? [] : videoBudget.terms), { unit: 'total_tokens', estimateAmount: 100 }],
   })
+  if (!named) videoPrice(sim, 'tail-video', true)
+  const before = modelRequests(sim).length
+  const create = async () =>
+    bodyOf<ScriptDetail>(
+      await scriptVideoRequest(ctx, target, 'POST', '', {
+        requestKey: 'tail-video-' + named,
+        name: '合成测试',
+        scriptsText: '横屏 8 秒\n旁白：早安',
+        settings: {
+          autoGenerate: true,
+          ...(named
+            ? { videoProfileKey: 'scene-flow', videoWorkflowRef: workflow }
+            : { videoProfileKey: 'tail-video' }),
+        },
+      }),
+      201,
+    )
+  let submitOrder = create
+  if (!named) {
+    const pending = await create()
+    assert.equal(pending.tasks.length, 1)
+    const task = pending.tasks[0]!
+    assert.equal(task.status, 'pending')
+    const retry = (confirmation?: string) =>
+      scriptVideoRequest(ctx, target, 'POST', '/' + pending.copy.copyId + '/tasks/retry', {
+        taskId: task.taskId,
+        version: task.version,
+        videoAction: confirmation ? 'confirm' : 'quote',
+        confirmation,
+      })
+    const { quote } = bodyOf<{ quote: { confirmation: string; estimate: number } }>(await retry(), 200)
+    assert.equal(quote.estimate, 100)
+    assert.match(quote.confirmation, /^[a-f0-9]{64}$/u)
+    assert.equal(modelRequests(sim).length, before)
+    assert.deepEqual((await summary(target)).ledgerEntries, [])
+    submitOrder = async () => bodyOf<ScriptDetail>(await retry(quote.confirmation), 200)
+  }
   const hold = holdReceipt(sim.url)
-  const create = scriptVideoRequest(ctx, target, 'POST', '', {
-    requestKey: 'tail-video-' + named,
-    name: '合成测试',
-    scriptsText: '横屏 8 秒\n旁白：早安',
-    settings: {
-      autoGenerate: true,
-      ...(named
-        ? { videoProfileKey: 'scene-flow', videoWorkflowRef: workflow }
-        : { videoProfileKey: 'tail-video' }),
-    },
-  })
+  const submitted = submitOrder()
   try {
-    await hold.ready
+    await Promise.race([hold.ready, submitted.then(() => assert.fail('模型受理前订单已返回'))])
+    const calls = modelRequests(sim).slice(before)
+    assert.equal(calls.length, 1)
+    if (!named)
+      assert.partialDeepStrictEqual(calls[0]!.body, {
+        expectedModel: { modelId, configVersion: 1 },
+        expectedPriceVersion: 'known-1',
+      })
     const id = sim.operations.at(-1)!.invocationId
     const original = sim.invocation(target.group.namespace, id)!
     if (outcome === 'cancelled') {
@@ -138,9 +177,9 @@ async function prepareVideoOrder(named: boolean, outcome: 'cancelled' | 'failed'
     }
   } finally {
     hold.close()
-    await create
+    await submitted
   }
-  return { target, response: await create }
+  return { target, detail: await submitted }
 }
 
 for (const [named, outcome] of [
@@ -150,17 +189,32 @@ for (const [named, outcome] of [
   [true, 'unknown'],
 ] as const) {
   test('SH-004 ' + (named ? '具名工作流' : '普通视频') + '按项目核对异步用量 ' + outcome, async () => {
-    const { target, response } = await prepareVideoOrder(named, outcome)
-    const task = bodyOf<ScriptDetail>(response, 201).tasks[0]!
+    const { target, detail } = await prepareVideoOrder(named, outcome)
+    const task = detail.tasks[0]!
     const bill = await summary(target)
-    const kinds = bill.ledgerEntries.map((e) => e.kind).sort()
+    const kinds = bill.ledgerEntries
+      .filter((e) => e.unit === 'total_tokens')
+      .map((e) => e.kind)
+      .sort()
+    if (!named) {
+      assert.deepEqual(
+        bill.ledgerEntries
+          .filter((e) => e.unit === FEE)
+          .map((e) => e.kind)
+          .sort(),
+        ['reserve', 'review', 'settle'],
+      )
+      assert.equal(account(bill, FEE).settledAmount, 100)
+      assert.equal(bill.totals.reservedAmount, 0)
+    }
+    assert.equal(bill.ledgerEntries.length, named ? 2 : 5)
     if (outcome === 'cancelled') {
       assert.equal(task.status, 'cancelled')
       assert.deepEqual(kinds, ['release', 'reserve'])
     } else if (outcome === 'failed') {
       assert.equal(task.status, 'failed')
       assert.deepEqual(kinds, ['reserve', 'settle'])
-      assert.equal(bill.totals.settledAmount, 7)
+      assert.equal(account(bill, 'total_tokens').settledAmount, 7)
     } else {
       assert.equal(task.errorCode, 'SCRIPT_VIDEO_RECEIPT_UNKNOWN')
       assert.deepEqual(kinds, ['reserve', 'review'])

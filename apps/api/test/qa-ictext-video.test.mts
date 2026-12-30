@@ -1,3 +1,4 @@
+import { confirmFlowVideo } from './support/qa-flow-video.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
@@ -10,7 +11,7 @@ import * as flow from './support/mp-005-generation-flow.mts'
 import { modelRequests, modelSubmitBody } from './support/script-video-http-model-helpers.mts'
 
 // InfiniteCanvas upstream (user)/video/page.tsx:482，系统词为空，负词独立。
-const profile: ModelCapability = {
+const template: ModelCapability = {
   profileKey: 'video-default',
   modelId: 'vendor-l-video-v1',
   purpose: 'media.generate',
@@ -44,7 +45,11 @@ test('IC-008 普通视频六秒竖屏，图、视频、音频顺序及独立负�
   const fx = await flow.startGenerationFixture()
   t.after(() => fx.close())
   const sim = fx.harness.simulator
-  sim.publish(fx.ns, 'video-default', { parameters: profile.parameters })
+  const configVersion = sim.publish(fx.ns, template.profileKey, {
+    parameters: template.parameters,
+    capabilities: template.capabilities,
+  })
+  const profile = { ...template, configVersion }
   const policy = deriveVideoPolicy(profile)
   assert.ok(policy)
   const draft = initialVideoDraft(policy)
@@ -68,13 +73,15 @@ test('IC-008 普通视频六秒竖屏，图、视频、音频顺序及独立负�
   }))
   const result = validateVideoDraft(policy, draft, assets, 'ic-video-six')
   assert.ok(result.ok)
-  const response = await flow.postGeneration(fx, fx.projectA.id, result.body)
+  const confirmed = await confirmFlowVideo(fx, result.body, profile)
+  const response = await flow.postGeneration(fx, fx.projectA.id, confirmed)
   assert.equal(flow.generationResponseOf(response, 202).registered.length, 1)
   const calls = modelRequests(sim)
   assert.equal(calls.length, 1)
   const sent = modelSubmitBody(calls[0]!)
   assert.equal(sent.purpose, 'media.generate')
   assert.equal(sent.profileKey, 'video-default')
+  assert.deepEqual(sent.expectedModel, confirmed.expectedModel)
   assert.deepEqual(sent.parameters, {
     prompt: '雨声\n\n“走，走！”',
     negativePrompt: '无字\n无抖动',

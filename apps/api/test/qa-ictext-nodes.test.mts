@@ -1,3 +1,4 @@
+import { confirmFlowVideo } from './support/qa-flow-video.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import { synthesisApi, synthesisOf } from './support/mp-006-test-support.mts'
 import assert from 'node:assert/strict'
@@ -15,7 +16,13 @@ import { configureTestModelBudget } from './support/model-budget-test-api.mts'
 function node(id: string, type: string, metadata: CanvasNode['metadata']): CanvasNode {
   return { id, type, title: id, position: { x: 0, y: 0 }, width: 160, height: 160, ports: [], metadata }
 }
-function request(target: CanvasNode, inputs: CanvasNode[], profileKey: string) {
+function request(
+  target: CanvasNode,
+  inputs: CanvasNode[],
+  profileKey: string,
+  modelId = 'synthetic',
+  configVersion = 1,
+) {
   const edges = inputs.map(({ id }, i) => ({
     id,
     fromNodeId: id,
@@ -26,7 +33,7 @@ function request(target: CanvasNode, inputs: CanvasNode[], profileKey: string) {
   }))
   const plan = planNode({ nodes: [target, ...inputs], edges }, target.id)
   return {
-    ...nodeRequest(plan, target.metadata, { profileKey, modelId: 'synthetic', configVersion: 1 }),
+    ...nodeRequest(plan, target.metadata, { profileKey, modelId, configVersion }),
     idempotencyKey: 'ic-text-' + target.id,
   }
 }
@@ -90,10 +97,19 @@ test('IC-003 两图逆序引用、重复文本块及视频首尾帧逐字到达�
   for (const kind of ['image', 'video']) {
     const image = kind === 'image'
     const profileKey = kind + '-default'
-    sim.publish(fx.ns, profileKey, {
+    const configVersion = sim.publish(fx.ns, profileKey, {
+      ...(!image && {
+        capabilities: ['generation.video', 'generation.role.first_frame', 'generation.role.last_frame'],
+      }),
       parameters: {
         prompt: { type: 'string', required: true },
-        ...(image ? {} : { duration: { type: 'integer' }, generateAudio: { type: 'boolean' } }),
+        ...(image
+          ? {}
+          : {
+              duration: { type: 'integer' },
+              generateAudio: { type: 'boolean' },
+              aspectRatio: { type: 'enum', enum: ['16:9'] },
+            }),
       },
     })
     const target = node(kind, 'config', {
@@ -102,7 +118,9 @@ test('IC-003 两图逆序引用、重复文本块及视频首尾帧逐字到达�
       composerContent: '  @[node:y] → @[node:x]，@[node:b]与@[node:b]  ',
       ...(image ? {} : { firstFrameNodeId: 'x', lastFrameNodeId: 'y', seconds: '6', generateAudio: false }),
     })
-    const body = request(target, [x, y, b], profileKey)
+    const modelId = image ? 'vendor-l-image-v1' : 'vendor-l-video-v1'
+    const draft = request(target, [x, y, b], profileKey, modelId, configVersion)
+    const body = image ? draft : await confirmFlowVideo(fx, draft, { profileKey, modelId, configVersion })
     const send = () => flow.postGeneration(fx, fx.projectA.id, body)
     const start = modelRequests(sim).length
     const result = flow.generationResponseOf(await send(), 202)
@@ -111,6 +129,7 @@ test('IC-003 两图逆序引用、重复文本块及视频首尾帧逐字到达�
     assert.equal(calls.length, 1)
     const sent = modelSubmitBody(calls[0]!)
     assert.equal(sent.profileKey, profileKey)
+    if (!image) assert.deepEqual(sent.expectedModel, { modelId, configVersion })
     assert.equal(sent.purpose, 'media.generate')
     assert.deepEqual(
       sent.parameters,
@@ -134,6 +153,7 @@ test('IC-003 两图逆序引用、重复文本块及视频首尾帧逐字到达�
       },
     })
     assert.deepEqual(flow.generationResponseOf(await send(), 200).registered, result.registered)
+    if (!image) assert.equal(modelRequests(sim).length, start + 1)
   }
 })
 
