@@ -15,8 +15,13 @@ function useVideoFocus(state: VideoWorkspaceController) {
   const playback = useRef<HTMLButtonElement | null>(null)
   useLayoutEffect(() => {
     if (state.busyKey !== null) return
-    if (document.activeElement === document.body) trigger.current?.focus()
+    const button = trigger.current
     trigger.current = null
+    if (!button?.isConnected || button.disabled || !button.getClientRects().length) return
+    const active = document.activeElement
+    if (active === document.body || (active?.id === 'video-editor' && active.contains(button))) {
+      button.focus()
+    }
   }, [state.busyKey])
   const player = state.preview && (
     <PreviewPanel
