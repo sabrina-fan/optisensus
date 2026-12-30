@@ -1,7 +1,8 @@
+import { usePixels } from './use-panorama-pixels.ts'
 import { draftFields, nodeDraft } from './node-prompt.ts'
 import { BoardReferences, useReferences } from './BoardReferences.tsx'
-import { useEffect, useRef, useState } from 'react'
-import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CanvasMediaSummary, CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import {
   defaultCameraControl,
   parseCameraControl,
@@ -76,21 +77,33 @@ function Camera({ node }: { node: CanvasNode }) {
 }
 
 function Panorama({
-  src,
+  node,
+  media,
   view,
   change,
 }: {
-  src: unknown
+  node: CanvasNode
+  media: CanvasMediaSummary[]
   view: PanoramaView
   change: (v: PanoramaView) => void
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const image = usePixels(src)
-  useEffect(() => {
+  const file = media.find((entry) => entry.storageKey === node.metadata.storageKey)
+  const result = usePixels(node, file)
+  const image = result?.image
+  useLayoutEffect(() => {
+    const canvas = ref.current
+    return () => {
+      canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
+    }
+  }, [image])
+  useLayoutEffect(() => {
     if (ref.current && image) paintCanvas(ref.current, image, view)
   }, [image, view])
   return (
     <>
+      {!result && <p role="status">正在加载全景图…</p>}
+      {result && !image && <p role="alert">无法预览全景图，请检查图片格式、访问权限或画布版本。</p>}
       {image && (
         <canvas
           ref={ref}
@@ -200,7 +213,7 @@ export function BoardInspector({ node, b, close }: { node: CanvasNode; b: Board;
                 />
                 全景图
               </label>
-              {panorama && <Panorama src={node.metadata.dataUrl} view={view} change={change} />}
+              {panorama && <Panorama node={node} media={b.snapshot.media} view={view} change={change} />}
               <Camera node={node} />
             </>
           )}
@@ -212,25 +225,4 @@ export function BoardInspector({ node, b, close }: { node: CanvasNode; b: Board;
       </form>
     </dialog>
   )
-}
-
-function usePixels(src: unknown) {
-  const [image, set] = useState<ImageData>()
-  useEffect(() => {
-    if (typeof src !== 'string' || !src.startsWith('data:image/')) return
-    const img = new Image()
-    img.onload = () => {
-      const target = document.createElement('canvas')
-      target.width = Math.min(img.width, 2048)
-      target.height = Math.max(1, Math.round((img.height * target.width) / img.width))
-      const ctx = target.getContext('2d')
-      ctx?.drawImage(img, 0, 0, target.width, target.height)
-      set(ctx?.getImageData(0, 0, target.width, target.height))
-    }
-    img.src = src
-    return () => {
-      img.onload = null
-    }
-  }, [src])
-  return image
 }
