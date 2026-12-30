@@ -1,0 +1,20 @@
+X
+
+Failed tests:
+
+✖ 指定版本全文缺失时明确不可恢复，不读取当前工程 (12641.327334ms)
+  AssertionError [ERR_ASSERTION]: {"message":"Cannot GET /v1/workbench/workspaces/ws_1f46d96c-cc70-4e34-8e93-fbff6d3b75bf/workbenches/cy/projects/prj_16170e5a-c93f-4da6-9b4f-e2e277351cf3/history/phv_fdbc842b-699e-42e0-ac89-120a0972a38a/fulltext/1","error":"Not Found","statusCode":404}
+
+  404 !== 410
+
+      at TestContext.<anonymous> (file:///Users/tongchong/Desktop/.optisensus-worktrees/20261227-real/cy-history-complete-1230/apps/api/test/project-history-http.test.mts:241:9)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 410,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

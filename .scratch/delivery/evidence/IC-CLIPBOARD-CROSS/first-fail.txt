@@ -1,0 +1,20 @@
+X
+
+Failed tests:
+
+✖ IC-CLIPBOARD-CROSS 服务端复制生成 24 小时令牌 (8478.098708ms)
+  AssertionError [ERR_ASSERTION]: {"code":"INVALID_CANVAS_INPUT","message":"请求参数不合法"}
+
+  400 !== 200
+
+      at TestContext.<anonymous> (file:///Users/tongchong/Desktop/.optisensus-worktrees/20261227-real/ic-clipboard-cross-1230/apps/api/test/canvas-clipboard.test.mts:36:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
