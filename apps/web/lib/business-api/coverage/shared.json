@@ -1203,6 +1203,26 @@
   },
   {
     "features": ["SH-002"],
+    "operation": "保存对标资料",
+    "entry": "apps/web/app/asset-catalog/reference/ReferenceEntry.tsx",
+    "client": "shared.referenceEntry.saveReference",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/references",
+    "test": "apps/web/test/reference-entry.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
+    "operation": "读取本人对标资料",
+    "entry": "apps/web/app/asset-catalog/reference/ReferenceEntry.tsx",
+    "client": "shared.referenceEntry.readReference",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/reference",
+    "test": "apps/web/test/reference-entry.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
     "operation": "列出本人素材目录",
     "entry": "apps/web/app/asset-catalog/Catalog.tsx",
     "client": "shared.assetCatalog.list",

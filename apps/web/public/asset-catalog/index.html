@@ -80,12 +80,22 @@
         let entries = []
         let busy = false
         let library = 'private'
+        function referenceLink(id) {
+          const link = element('a', id ? '查看原始资料' : '登记对标资料')
+          const query = new URLSearchParams(api)
+          if (id) query.set('id', id)
+          link.href = '/asset-catalog/reference.html?' + query.toString()
+          return link
+        }
+        const register = referenceLink()
+        if (scope.detail.canWrite) tools.insertBefore(register, search)
         const tabs = document.querySelector('#tabs')
         const saves = tools.querySelector('#save')
         Array.from(tabs.children).forEach((button, i) => {
           button.onclick = () => {
             if (host.signal.aborted || busy) return
             library = i ? 'public' : 'private'
+            register.hidden = library === 'public'
             search.value = ''
             output.textContent = ''
             saves.hidden = i || !projects.length
@@ -316,6 +326,8 @@
                 element('h2', detail.title),
                 element('p', detail.content ?? '文件版本 ' + detail.version),
               )
+              if (detail.isReference && !detail.public && !detail.favorite)
+                panel.append(referenceLink(detail.id))
               actions(detail)
             },
             panel,
