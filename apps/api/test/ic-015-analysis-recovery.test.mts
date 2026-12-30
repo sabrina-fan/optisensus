@@ -177,7 +177,7 @@ for (const accepted of [false, true])
   test(
     accepted
       ? 'IC-015 语音受理后丢回执，同键只读恢复，已知分析编号后只查单'
-      : 'IC-015 语音提交失联，明确查无且重新授权后同键补交，已知分析编号后只查单',
+      : 'IC-015 语音提交失联，重启查无后始终待核，只查原键且不重复 OCR',
     async () => {
       const { sc, post, input } = await fixture(accepted ? 'speech-found' : 'speech-loss')
       const sim = h.modelSimulator
@@ -193,17 +193,15 @@ for (const accepted of [false, true])
       const grants = h.platform.readGrants.length
       await h.restart()
       const recovered = await post()
-      assert.equal(recovered.status, 201, recovered.text)
-      checkAnalysisRecovery(h, at, grants, accepted)
-      if (!accepted) {
-        const sent = speechPosts()
-          .slice(start)
-          .map((r) => r.body as { idempotencyKey: string; source: { readGrant: { objectVersion: string } } })
-        assert.equal(sent.length, 2)
-        assert.equal(sent[0]!.idempotencyKey, sent[1]!.idempotencyKey)
-        assert.equal(sent[0]!.source.readGrant.objectVersion, sent[1]!.source.readGrant.objectVersion)
-      } else assert.equal(speechPosts().length - start, 1)
+      checkAnalysisRecovery(h, at, grants, true)
+      assert.equal(speechPosts().length - start, 1)
       assert.equal(modelRequests(sim).length - ocr, 3)
+      if (!accepted) {
+        assert.equal(recovered.status, 503, recovered.text)
+        assert.equal((recovered.body as { code: string }).code, 'REMAKE_PLAN_ANALYSIS_PENDING')
+        return
+      }
+      assert.equal(recovered.status, 201, recovered.text)
       const { plan } = recovered.body as { plan: { planId: string; activeAnalysisId: string } }
       assert.ok(plan.activeAnalysisId)
       const reconcile = () =>
@@ -213,8 +211,7 @@ for (const accepted of [false, true])
       assert.equal((await reconcile()).status, 200)
       assert.ok(sim.requests.some((r) => r.method === 'GET' && r.path.endsWith('/' + plan.activeAnalysisId)))
       assert.equal((await post()).status, 200)
-      if (accepted) assert.equal(speechPosts().length - start, 1)
-      else assert.equal(speechPosts().length - start, 2)
+      assert.equal(speechPosts().length - start, 1)
     },
   )
 

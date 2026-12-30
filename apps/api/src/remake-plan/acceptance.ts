@@ -22,6 +22,7 @@ export class AnalysisWork {
   readonly state: Acceptance
   private readonly store: Store
   private constructor(plan: RemakePlanRecord, state: Acceptance, store: Store) {
+    if (!state.speechKey && (state.speechRequest || state.analysisId)) conflict()
     this.plan = plan
     this.state = state
     this.store = store
@@ -48,15 +49,16 @@ export class AnalysisWork {
       token: randomUUID(),
       leaseUntil: lease(),
     }
+    const work = new AnalysisWork(plan, state, store)
     await store.reserve(plan, state, fresh)
-    return new AnalysisWork(plan, state, store)
+    return work
   }
 
   async checkpointSpeech(
     request: NonNullable<Acceptance['speechRequest']>,
     prepared: Acceptance['prepared'],
   ) {
-    if (this.state.speechKey) this.state.speechResubmitted = true
+    if (this.state.speechKey) conflict()
     this.state.speechKey = request.idempotencyKey
     this.state.speechRequest = request
     if (prepared) this.state.prepared = prepared

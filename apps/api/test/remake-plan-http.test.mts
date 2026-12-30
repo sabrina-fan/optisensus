@@ -253,3 +253,105 @@ test('权限与工作台隔离：只读 403、跨项目 404、非 IC 工作台 4
   assert.equal((await h.planReq(sc, `/${planId}`, { cookie: other.group.account.cookie })).status, 403)
   assert.equal((await h.planReq(other, `/${planId}`)).status, 404)
 })
+
+function seedAnalysis(
+  ns: string,
+  profileKey: string,
+  purpose: string,
+  capability = 'speech.analysis',
+  published = true,
+) {
+  h.modelSimulator.seedProfile(ns, {
+    purpose,
+    profileKey,
+    modelId: 'selected-model',
+    provider: 'http',
+    credentialAlias: 'speech-cred',
+    capabilities: [capability],
+    parameters: {},
+    published,
+  })
+}
+
+test('IC-015 仅用原空间所选语音档案的用途派单，换账号或换用途不能接管失联原单', async () => {
+  const { sc, reference } = await importRef('speech-purpose')
+  const sim = h.modelSimulator
+  const ns = sc.group.namespace
+  h.seedSpeechProfiles(ns)
+  const profileKey = 'selected-analysis'
+  const body = {
+    requestKey: 'selected',
+    referenceId: reference.id,
+    name: '语音用途',
+    speechProfileKey: profileKey,
+  }
+  const send = () => h.planReq(sc, '', { method: 'POST', body })
+  const at = sim.requests.length
+  const orders = () => sim.requests.slice(at).filter((r) => r.path.startsWith('/v1/speech/analyses'))
+  seedAnalysis(ns, profileKey, 'speech.analyze')
+  sim.loseNextSpeechResponseAfterCommit()
+  const lost = await send()
+  assert.equal(lost.status, 503, lost.text)
+  const sent = orders()[0]!
+  assert.deepEqual((sent.body as { model: unknown }).model, {
+    purpose: 'speech.analyze',
+    profileKey,
+    parameters: {},
+  })
+  assert.equal(sent.claims?.actorId, sc.group.account.userId)
+  assert.equal(sent.claims?.ownerNamespace, ns)
+  const grants = h.platform.readGrants.length
+  const member = await createActiveAccount(h.context(), 'voice-peer@example.test', '复刻成员')
+  await acceptInvitation(
+    h.context(),
+    member.cookie,
+    await inviteMember(h.context(), sc.group.account.cookie, sc.group.workspaceId, member.email, 'member'),
+  )
+  const peer = await h.planReq(sc, '', { method: 'POST', body, cookie: member.cookie })
+  assert.equal(peer.status, 409, peer.text)
+  seedAnalysis(ns, profileKey, 'speech.analyze', 'speech.analysis', false)
+  assert.equal((await send()).status, 403)
+  seedAnalysis(ns, profileKey, 'speech.analysis')
+  assert.equal((await send()).status, 403)
+  assert.equal(orders().length, 1)
+  seedAnalysis(ns, profileKey, 'speech.analyze')
+  const recovered = await send()
+  assert.equal(recovered.status, 201, recovered.text)
+  assert.deepEqual(
+    orders().map((r) => r.path),
+    ['/v1/speech/analyses', '/v1/speech/analyses/lookup'],
+  )
+  assert.deepEqual((orders()[1]!.body as { model: unknown }).model, (sent.body as { model: unknown }).model)
+  assert.equal(h.platform.readGrants.length, grants)
+})
+
+test('IC-015 缺档、同标签其他用途、缺能力和撤权均不能改用可用默认档案', async () => {
+  const { sc, reference } = await importRef('speech-denied')
+  const sim = h.modelSimulator
+  const ns = sc.group.namespace
+  h.seedSpeechProfiles(ns)
+  const at = sim.requests.length
+  const profileKey = 'denied-analysis'
+  const send = () =>
+    h.planReq(sc, '', {
+      method: 'POST',
+      body: {
+        requestKey: 'denied',
+        referenceId: reference.id,
+        name: '语音权限',
+        speechProfileKey: profileKey,
+      },
+    })
+  assert.equal((await send()).status, 403)
+  for (const [purpose, capability] of [
+    ['speech.transcribe', 'speech.analysis'],
+    ['speech.analyze', 'speech.analysis'],
+    ['speech.analysis', 'speech.transcription'],
+  ] as const) {
+    seedAnalysis(ns, profileKey, purpose, capability)
+    if (purpose === 'speech.analyze') sim.setAuthorization(ns, profileKey, 'revoked', null)
+    const denied = await send()
+    assert.equal(denied.status, 403, denied.text.slice(0, 120))
+  }
+  assert.ok(!sim.requests.slice(at).some((r) => r.path.startsWith('/v1/speech/')))
+})

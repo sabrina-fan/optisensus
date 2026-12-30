@@ -132,15 +132,21 @@ function finalizeAnalysisResult(input: {
   }
 }
 
-function speechRequest(input: AnalysisInput, profileKey: string, { state }: AnalysisWork) {
+function speechDraft(input: AnalysisInput, idempotencyKey: string) {
   const { sourceVersionId: objectVersion, sha256, byteSize } = input.reference
-  const request = {
-    idempotencyKey: state.speechKey ?? 'remake-speech-' + randomUUID(),
+  return {
+    idempotencyKey,
     source: { readGrant: { objectVersion, sha256, byteSize } },
     normalization: { sampleRate: 16000, channels: 1 } as const,
-    model: { purpose: 'speech.analysis', profileKey, parameters: {} },
     ...(input.speechOptions === undefined ? {} : { analysis: input.speechOptions }),
   }
+}
+
+function originalRequest(input: AnalysisInput, profileKey: string, { state }: AnalysisWork) {
+  if (!state.speechKey) conflict()
+  // 最早的受理记录只保存键，当时唯一使用的用途是 speech.analysis。
+  const purpose = state.speechRequest?.model.purpose ?? 'speech.analysis'
+  const request = { ...speechDraft(input, state.speechKey), model: { purpose, profileKey, parameters: {} } }
   if (state.speechRequest && !isDeepStrictEqual(state.speechRequest, request)) conflict()
   return state.speechRequest ?? request
 }
@@ -166,33 +172,34 @@ export class RemakePlanAnalysisService {
     const { work } = input
     if (!work) throw new RemakePlanError('REMAKE_PLAN_ANALYSIS_CONFLICT', '缺少语音受理记录')
     const { state } = work
-    if (!prepared && !state.speechKey) conflict()
-    const request = speechRequest(input, profileKey, work)
-    const found = state.speechKey
-      ? await this.platform.recoverSpeechAnalysis(input.scope, request, state.analysisId)
-      : null
-    if (!found && state.speechResubmitted)
+    const speech = state.speechKey
+      ? await this.platform.recoverSpeechAnalysis(
+          input.scope,
+          originalRequest(input, profileKey, work),
+          state.analysisId,
+        )
+      : await this.platform.submitSpeechAnalysis(
+          input.scope,
+          { ...speechDraft(input, 'remake-speech-' + randomUUID()), profileKey },
+          (request) => work.checkpointSpeech(request, prepared),
+        )
+    if (!speech) {
+      // 旧单无分镜快照时只读核对轨迹，不能为查无的原单重新下载或发起 OCR。
+      if (input.requireDepth && input.depthJobId && !state.prepared) {
+        const depth = await this.platform.loadDepthTrajectory(
+          input.scope,
+          input.reference.id,
+          input.depthJobId,
+        )
+        requireAppliedDepth(depth.trajectory.keys.length > 0)
+      }
       throw new RemakePlanError('REMAKE_PLAN_ANALYSIS_PENDING', '原分析任务待核对')
-    const speech = found ?? (await this.submitSpeech(input, work, request, prepared))
+    }
     if (!work.state.analysisId) {
       work.state.analysisId = speech.analysisId
       await work.save()
     }
     return this.speechOutcome(speech)
-  }
-
-  private async submitSpeech(
-    input: AnalysisInput,
-    work: AnalysisWork,
-    request: ReturnType<typeof speechRequest>,
-    prepared?: PreparedAnalysis,
-  ) {
-    // 旧记录查无原单时，先补算并校验分镜，避免无轨迹仍补交语音。
-    if (input.requireDepth && !prepared && !work.state.prepared)
-      work.state.prepared = await this.prepare(input)
-    return this.platform.submitSpeechAnalysis(input.scope, request, () =>
-      work.checkpointSpeech(request, prepared ?? work.state.prepared),
-    )
   }
 
   private speechOutcome(speech: RemakeSpeechAnalysisSnapshot) {
