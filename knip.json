@@ -34,8 +34,8 @@
     },
     "apps/api": {
       "paths": {
-        "../dist/original-migration/*": ["src/original-migration/*"],
-        "../../dist/original-migration/*": ["src/original-migration/*"]
+        "../dist/*": ["src/*"],
+        "../../dist/*": ["src/*"]
       },
       "entry": ["src/render/run.ts", "test/support/depth-precision.mts"]
     },
