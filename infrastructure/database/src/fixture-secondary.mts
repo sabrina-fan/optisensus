@@ -96,6 +96,7 @@ export function secondaryBatchRows(batch: {
   return {
     ...hypitBatchRows(batch.label),
     ...historyExample(batch.label),
+    ...clipboardExample(batch.label),
     'business.project_create_intents': [
       {
         id: createHash('sha256')
@@ -176,6 +177,61 @@ function textUsageExample(label: string) {
     inputDigest: 'a'.repeat(64),
     createdAt: new Date('2026-12-30T04:00:00Z'),
     updatedAt: new Date('2026-12-30T04:00:00Z'),
+  }
+}
+
+function clipboardExample(label: string) {
+  const scope = {
+    workspaceId: 'workspace-' + label,
+    ownerNamespace: 'ic-' + label,
+    userId: 'user-' + label,
+    workbench: 'ic',
+  }
+  const snapshotId = 'clipboard-' + label
+  const targetCanvasId = 'canvas-copy-' + label
+  const node = {
+    id: 'source-text',
+    type: 'text',
+    title: '合成文本',
+    position: { x: 100, y: 80 },
+    width: 180,
+    height: 120,
+    ports: [],
+    metadata: { status: 'idle', content: '剪贴板合成样例' },
+    clipboard: { mediaKeys: [], unverifiable: false },
+  }
+  return {
+    'business.canvas_clipboard_snapshots': [
+      {
+        ...scope,
+        id: snapshotId,
+        sourceCanvasId: 'canvas-' + label + '-ic',
+        sourceVersion: 1,
+        tokenHash: createHash('sha256').update(snapshotId).digest('hex'),
+        payload: { schema: 'optisensus.canvas-clipboard/1', nodes: [node], edges: [], media: [] },
+        createdAt: new Date('2026-12-01T00:00:00Z'),
+        expiresAt: new Date('2026-12-02T00:00:00Z'),
+        revokedAt: null,
+      },
+    ],
+    'business.canvas_clipboard_pastes': [
+      {
+        ...scope,
+        id: 'paste-' + label,
+        snapshotId,
+        targetCanvasId,
+        idempotencyKey: 'clipboard-paste-' + label,
+        requestDigest: createHash('sha256').update(targetCanvasId).digest('hex'),
+        expectedVersion: 1,
+        appliedVersion: 2,
+        result: {
+          canvas: { id: targetCanvasId, version: 2 },
+          pasted: { nodeIds: ['copied-text'], edgeIds: [], pendingAssetNodeIds: [] },
+          replayed: false,
+        },
+        createdAt: new Date('2026-12-01T00:01:00Z'),
+      },
+    ],
   }
 }
 

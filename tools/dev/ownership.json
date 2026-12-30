@@ -374,6 +374,20 @@
     {
       "owner": "platform/canvas",
       "schema": "business",
+      "table": "canvas_clipboard_snapshots",
+      "model": "canvasClipboardSnapshot",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
+      "table": "canvas_clipboard_pastes",
+      "model": "canvasClipboardPaste",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
       "table": "canvas_assistant_grants",
       "model": "canvasAssistantGrant",
       "role": "canvas_app"
@@ -1109,6 +1123,7 @@
     "platform/canvas": [
       "apps/api/src/canvas-store.ts",
       "apps/api/src/canvas-store-transactions.ts",
+      "apps/api/src/canvas-clipboard-store.ts",
       "apps/api/src/remake-store.ts",
       "apps/api/src/remake-plan-store.ts",
       "apps/api/src/prompt-store-categories.ts",
