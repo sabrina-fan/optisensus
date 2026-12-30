@@ -13,6 +13,7 @@ export type ContractName =
   | 'mp-003-v3.2'
   | 'mp-003-v3'
   | 'mp-005'
+  | 'mp-005-v0.9'
   | 'mp-006'
   | 'mp-cny'
   | 'mp-cost'
@@ -25,6 +26,7 @@ export const contractNames: readonly ContractName[] = [
   'mp-003-v3.1',
   'mp-003-v3.2',
   'mp-005',
+  'mp-005-v0.9',
   'mp-006',
   'mp-cny',
   'mp-cost',
@@ -40,6 +42,24 @@ const mediaV31Schemas = [
   'RenewRequest',
   'TranscodeJob',
 ] as const
+
+const modelSchemas = {
+  requestVersionSchemas: ['InvocationRequest'],
+  responseVersionSchemas: [
+    'CapabilityListResponse',
+    'ProfileResponse',
+    'ProfileListResponse',
+    'VersionListResponse',
+    'PublishResponse',
+    'CredentialResponse',
+    'CredentialListResponse',
+    'InvocationResponse',
+    'InvocationSubmitResponse',
+    'StreamChunkEvent',
+    'StreamCompletedEvent',
+    'StreamErrorEvent',
+  ],
+} as const
 
 const layouts: Record<
   ContractName,
@@ -84,22 +104,13 @@ const layouts: Record<
   },
   'mp-005': {
     localDirectory: 'contracts/mp-005',
+    previousVersions: ['0.7.0', '0.6.0'],
+    ...modelSchemas,
+  },
+  'mp-005-v0.9': {
+    localDirectory: 'contracts/mp-005-v0.9',
     previousVersions: ['0.8.0', '0.7.0', '0.6.0'],
-    requestVersionSchemas: ['InvocationRequest'],
-    responseVersionSchemas: [
-      'CapabilityListResponse',
-      'ProfileResponse',
-      'ProfileListResponse',
-      'VersionListResponse',
-      'PublishResponse',
-      'CredentialResponse',
-      'CredentialListResponse',
-      'InvocationResponse',
-      'InvocationSubmitResponse',
-      'StreamChunkEvent',
-      'StreamCompletedEvent',
-      'StreamErrorEvent',
-    ],
+    ...modelSchemas,
   },
   'mp-cost': { localDirectory: 'contracts/mp-cost', requestVersionSchemas: [] },
   'mp-cny': {

@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { expect, type TestContext, test } from 'vitest'
 import { playwrightReporter, testReporter } from './test-reporter.mts'
-import { contractObject, readContract } from './contract-files.mts'
+import { contractNames, contractObject, readContract } from './contract-files.mts'
 import { businessApiArgs } from './services-harness.mts'
 
 function invoke(command: string, args: string[], opts: ExecFileOptions) {
@@ -82,8 +82,8 @@ async function rejectInvalidVersionWindows(
 ): Promise<void> {
   // 两侧同时更新摘要，也不能缩短、延长或错置请求版本约束。
   for (const [name, schema, version, target, branch] of [
-    ['mp-005', 'InvocationRequest', { enum: ['0.9.0', '0.7.0', '0.6.0'] }, '请求'],
-    ['mp-005', 'InvocationRequest', { enum: ['0.9.0', '0.8.0', '0.7.0', '0.6.0', '0.5.0'] }, '请求'],
+    ['mp-005-v0.9', 'InvocationRequest', { enum: ['0.9.0', '0.7.0', '0.6.0'] }, '请求'],
+    ['mp-005-v0.9', 'InvocationRequest', { enum: ['0.9.0', '0.8.0', '0.7.0', '0.6.0', '0.5.0'] }, '请求'],
     ['mp-005', 'InvocationRequest', { const: '0.8.0' }, '请求'],
     ['mp-005', 'InvocationRequest', { enum: ['0.8.0', '0.7.0'] }, '请求'],
     ['mp-005', 'InvocationRequest', { enum: ['0.8.0', '0.7.0', '0.6.0', '0.5.0'] }, '请求'],
@@ -92,6 +92,7 @@ async function rejectInvalidVersionWindows(
     ['mp-006', 'SpeechSynthesisResponse', { enum: ['0.5.0', '0.4.0'] }, '响应'],
     ['mp-006', 'SpeechAnalysisResponse', { const: '0.5.1' }, '响应'],
     ['mp-006', 'SpeechSynthesisResponse', undefined, '响应'],
+    ['mp-005-v0.9', 'InvocationResponse', undefined, '响应'],
     ['mp-005', 'InvocationResponse', undefined, '响应'],
     ['mp-006', 'SpeechSynthesisSubmitRequest', { const: '0.5.0' }, '请求', 'then'],
     ['mp-006', 'SpeechSynthesisResponse', { const: '0.5.0' }, '响应', 'then'],
@@ -153,14 +154,11 @@ test.concurrent('比对拒绝空路径、自比对和同一文件的硬链接，
     expect(result.stderr).toMatch(/中台目录不能为空|不能与消费端为同一文件/)
   }
   for (const root of [dir, join(dir, 'platform')]) {
-    cpSync('contracts/mp-003-v2', join(root, 'contracts/mp-003-v2'), { recursive: true })
-    cpSync('contracts/mp-003-v3', join(root, 'contracts/mp-003-v3'), { recursive: true })
-    cpSync('contracts/mp-003-v3.1', join(root, 'contracts/mp-003-v3.1'), { recursive: true })
-    cpSync('contracts/mp-003-v3.2', join(root, 'contracts/mp-003-v3.2'), { recursive: true })
-    cpSync('contracts/mp-005', join(root, 'contracts/mp-005'), { recursive: true })
-    cpSync('contracts/mp-006', join(root, 'contracts/mp-006'), { recursive: true })
-    cpSync('contracts/mp-cost', join(root, 'contracts/mp-cost'), { recursive: true })
-    cpSync('contracts/mp-cny', join(root, 'contracts/mp-cny'), { recursive: true })
+    for (const name of contractNames) {
+      if (name === 'mp-002' || name === 'mp-003') continue
+      const path = join('contracts', name)
+      cpSync(path, join(root, path), { recursive: true })
+    }
   }
   cpSync('apps/api/contracts/mp-002', join(dir, 'platform/contracts/mp-002'), { recursive: true })
   cpSync(contract, join(dir, 'platform', contract))
