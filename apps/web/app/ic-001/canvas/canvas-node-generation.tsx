@@ -12,6 +12,7 @@ import {
   previewMetadata,
 } from './CanvasImageBatchActions.tsx'
 import type { CanvasProjectOption } from './canvas-archive-model.ts'
+import { checkFramePlan } from './canvas-video-frames.tsx'
 import { VideoSettings, ProjectSelect } from './canvas-node-options.tsx'
 import { describeRequest, nodeRequest, supportsVision, type VideoOptions } from './canvas-node-request.ts'
 import { asRecord } from '../../../lib/identity-client.ts'
@@ -43,6 +44,7 @@ function preview(
     const plan = planNode(canvas.document, node.id, draft)
     const vision = plan.kind === 'text' && plan.references.length > 0
     const selected = vision && profile && !supportsVision(profile) ? undefined : profile
+    if (plan.kind === 'video' && selected) checkFramePlan(plan, selected)
     const meta = previewMetadata(node, plan.kind, imageCount)
     const body = selected ? nodeRequest(plan, meta, selected, systemPrompt, videoOptions) : {}
     return { ...plan, body, vision, targets: textTargetCount(node, textCount) }
@@ -153,7 +155,9 @@ function useNodeForm({ workspaceId, canvas, node, projects, disabled }: FormProp
 type FormState = ReturnType<typeof useNodeForm>
 function NodeForm(props: FormProps) {
   const [saving, setSaving] = useState(false)
-  const state = useNodeForm({ ...props, disabled: props.disabled || saving })
+  const [editingFrames, editFrames] = useState(false)
+  const disabled = props.disabled || saving
+  const state = useNodeForm({ ...props, disabled: disabled || editingFrames })
   return (
     <div className={styles.fieldGroup}>
       <ModelSelect state={state} />
@@ -173,15 +177,8 @@ function NodeForm(props: FormProps) {
         <ImageOptions counts={state.counts} locked={state.locked} change={state.changeTotal} />
       ) : null}
       {state.kind === 'text' ? <TextOptions state={state} /> : null}
-      {state.kind === 'video' && state.profile ? (
-        <VideoSettings
-          profile={state.profile}
-          options={state.videoOptions}
-          disabled={state.locked}
-          change={state.changeVideo}
-        />
-      ) : null}
-      <NodePreview state={state} />
+      <VideoSettings {...props} state={state} disabled={disabled} onDirty={editFrames} />
+      {!editingFrames && <NodePreview state={state} />}
       {state.kind === 'video' && state.projectId && (
         <VideoOrderHistory workspaceId={props.workspaceId} projectId={state.projectId} />
       )}
