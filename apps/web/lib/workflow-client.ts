@@ -131,10 +131,16 @@ function summary(value: unknown) {
     !row ||
     typeof row.workflowId !== 'string' ||
     typeof row.name !== 'string' ||
-    typeof row.latestVersion !== 'number'
+    typeof row.latestVersion !== 'number' ||
+    (row.runnable !== undefined && typeof row.runnable !== 'boolean')
   )
     throw Error('工作流版本无效')
-  return { workflowId: row.workflowId, name: row.name, latestVersion: row.latestVersion }
+  return {
+    workflowId: row.workflowId,
+    name: row.name,
+    latestVersion: row.latestVersion,
+    runnable: row.runnable,
+  }
 }
 export async function listPublished(base: string) {
   const data = await requestObject(base, undefined, '工作流列表读取失败')
