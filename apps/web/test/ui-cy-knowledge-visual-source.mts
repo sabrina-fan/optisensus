@@ -1,3 +1,4 @@
+import { renderPdfPage } from '../../api/src/books/pdf.ts'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -6,9 +7,10 @@ import {
   CAPTURE_DIR,
   REAL_PAGE_PROXY,
   SOURCE_PAGE_IMAGE,
+  syntheticWalkPdf,
   sha256,
   type ImportedBooks,
-} from './ui-cy-knowledge-visual-support.spec.mts'
+} from './ui-cy-knowledge-visual-support.mts'
 
 type SourcePageFixture = {
   mode: 'ok' | 'deny-once'
@@ -17,8 +19,12 @@ type SourcePageFixture = {
   requests: { method: string; url: string }[]
 }
 
-async function installSourcePageFixture(page: Page, longBookId: string): Promise<SourcePageFixture> {
-  const bytes = await readFile(SOURCE_PAGE_IMAGE)
+async function installSourcePageFixture(page: Page, data: ImportedBooks): Promise<SourcePageFixture> {
+  const { longBookId } = data
+  const bytes =
+    data.source === 'synthetic-fallback'
+      ? (await renderPdfPage(syntheticWalkPdf(), 4, 'page')).bytes
+      : await readFile(SOURCE_PAGE_IMAGE)
   const fixture: SourcePageFixture = {
     mode: 'ok',
     bytes,

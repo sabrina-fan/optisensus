@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, type Page } from '@playwright/test'
@@ -14,13 +15,13 @@ import {
   type RequestLedger,
   type Scenario,
   type VisualScenarioMeta,
-} from './ui-cy-knowledge-visual-support.spec.mts'
-import { waitForOriginalPageImage } from './ui-cy-knowledge-visual-source.spec.mts'
+} from './ui-cy-knowledge-visual-support.mts'
+import { waitForOriginalPageImage } from './ui-cy-knowledge-visual-source.mts'
 import type {
   SourcePageFixture,
   auditLayoutPreviewLightbox,
   auditOriginalPageViewer,
-} from './ui-cy-knowledge-visual-source.spec.mts'
+} from './ui-cy-knowledge-visual-source.mts'
 
 async function assertOverviewFirstScreen(
   page: Page,
@@ -292,24 +293,34 @@ function manifestData(owner: OwnerWorkspace): Manifest['data'] {
       data.source === 'optisensus-archive'
         ? '从授权原版导出只读复制未改动的原始 source.pdf 与 pages.json 到私有目录，再通过正式上传入口导入原件；所选长稿书为真实 6 页本，4 本同源真实本共 24 页，另保留归档内 1 本 3 页基线样本以形成 5 本/27 页。没有使用 studioPdf 或其他重排 PDF 替代原件。长书名仅通过图书元数据改写，原书页正文与版式未替换。'
         : '本地合成 PDF 夹具兜底；未读取任何外部实例。',
-    provenance: {
-      originalBook:
-        'baseline-20261223/run/cy-book-pass/jobs/.book-studio/{c5d4578424e9f0c6,5ec218ab3192c561,5af530e89b8b07c4,8034bcf85cf0fc67}/source.pdf 与 pages.json（4 本均为 6 页原件，source.pdf SHA-256 529c759cb6ed78be27d885da587ea323dbaf1ede4078d7e363a1ec16aab54e4c）',
-      originalBookText:
-        '所选长稿本直接解析原版 source.pdf 第 4 页，正文为“第四节 规划游览路线 / 从公园入口出发，在第一块路线牌前确定方向，再步行到湖边。带上饮用水，选择安全的路面。”；原作者头为空，长书名仅用于版式压力测试。',
-      archiveBaselineBook:
-        'baseline-20261223/run/CY-Studio/jobs/.book-studio/487d57dd5aabb4cc/source.pdf 与 pages.json（3 页原件，原文自带 SYNTHETIC / BASELINE 标记，仅作为书架第 5 本，不用于选中稿、前/后图正文或字幕；source.pdf SHA-256 de7b84755c2e00b4789da07db6ec8d9b2e944524ab218a53c56492b59330b729）',
-      selectedBook:
-        '同任务选中的第 4 本真实 walk 书；长书名“城市公园漫步的 12 个疗愈练习（2026 修订版）”为测试场景改写，非原版元数据。',
-      selectedScript:
-        '口播文案由原版第 4 页可读正文截取为两句，仍为真实原文；字幕与时间轴由本地隔离模型模拟器按 8.4 秒生成。',
-      simulated: [
-        '长书名测试元数据',
-        '语音与逐词字幕时间轴（本地模型模拟器，0 次外部模型调用）',
-        '三套排版预览图与成片产物（本地隔离 Chromium/ffmpeg 渲染与临时存储，书页来自原件 PDF）',
-        '批量队列和失败运行（本地隔离后端与模拟器）',
-      ],
-    },
+    provenance:
+      data.source === 'synthetic-fallback'
+        ? {
+            originalBook: '未读取原件',
+            originalBookText: '本地生成的六页 PDF',
+            archiveBaselineBook: '合成书架样本',
+            selectedBook: '第 4 本合成散步手册',
+            selectedScript: '合成散步手册第 4 页路线与安全提示',
+            simulated: ['五本图书、配音、字幕、排版、成片及批量队列均使用隔离样本'],
+          }
+        : {
+            originalBook:
+              'baseline-20261223/run/cy-book-pass/jobs/.book-studio/{c5d4578424e9f0c6,5ec218ab3192c561,5af530e89b8b07c4,8034bcf85cf0fc67}/source.pdf 与 pages.json（4 本均为 6 页原件，source.pdf SHA-256 529c759cb6ed78be27d885da587ea323dbaf1ede4078d7e363a1ec16aab54e4c）',
+            originalBookText:
+              '所选长稿本直接解析原版 source.pdf 第 4 页，正文为“第四节 规划游览路线 / 从公园入口出发，在第一块路线牌前确定方向，再步行到湖边。带上饮用水，选择安全的路面。”；原作者头为空，长书名仅用于版式压力测试。',
+            archiveBaselineBook:
+              'baseline-20261223/run/CY-Studio/jobs/.book-studio/487d57dd5aabb4cc/source.pdf 与 pages.json（3 页原件，原文自带 SYNTHETIC / BASELINE 标记，仅作为书架第 5 本，不用于选中稿、前/后图正文或字幕；source.pdf SHA-256 de7b84755c2e00b4789da07db6ec8d9b2e944524ab218a53c56492b59330b729）',
+            selectedBook:
+              '同任务选中的第 4 本真实 walk 书；长书名“城市公园漫步的 12 个疗愈练习（2026 修订版）”为测试场景改写，非原版元数据。',
+            selectedScript:
+              '口播文案由原版第 4 页可读正文截取为两句，仍为真实原文；字幕与时间轴由本地隔离模型模拟器按 8.4 秒生成。',
+            simulated: [
+              '长书名测试元数据',
+              '语音与逐词字幕时间轴（本地模型模拟器，0 次外部模型调用）',
+              '三套排版预览图与成片产物（本地隔离 Chromium/ffmpeg 渲染与临时存储，书页来自原件 PDF）',
+              '批量队列和失败运行（本地隔离后端与模拟器）',
+            ],
+          },
     books: 5,
     pages: data.pages,
     files: data.files,
@@ -348,7 +359,7 @@ function buildManifest(input: ManifestInput): Manifest {
   return {
     ticket: 'CY knowledge visual',
     capturedAt: new Date().toISOString(),
-    branch: BASELINE_CAPTURE ? 'baseline-0c660b68' : 'work/ui-cy-knowledge-visual-1229',
+    branch: execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim(),
     data: manifestData(owner),
     isolated: {
       database: 'temporary PostgreSQL per run',

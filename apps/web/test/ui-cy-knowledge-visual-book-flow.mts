@@ -7,7 +7,7 @@ import {
   revokeEntitlement,
 } from './support/permissions-web-api.mts'
 import { login } from './support/qa-ica-browser.mts'
-import { captureScenarios } from './ui-cy-knowledge-visual-capture.spec.mts'
+import { captureScenarios } from './ui-cy-knowledge-visual-capture.mts'
 import {
   BASELINE_CAPTURE,
   BOOK_FILES,
@@ -19,8 +19,8 @@ import {
   bookBytes,
   type ImportedBooks,
   type VisualScenarioMeta,
-} from './ui-cy-knowledge-visual-support.spec.mts'
-import { waitForOriginalPageImage, type SourcePageFixture } from './ui-cy-knowledge-visual-source.spec.mts'
+} from './ui-cy-knowledge-visual-support.mts'
+import { waitForOriginalPageImage, type SourcePageFixture } from './ui-cy-knowledge-visual-source.mts'
 
 async function patchBookTitle(
   page: Page,
@@ -57,6 +57,7 @@ export async function importFiveBooks(page: Page, services: StudioWebServices): 
   for (const [index, spec] of BOOK_FILES.entries()) {
     const file = await bookBytes(spec)
     if (index === 0) source = file.source
+    else assert.equal(file.source, source, '同一轮五书验收不能混用原件与合成样本')
     pages += file.pages
     files.push({ name: file.fileName, pages: file.pages, sha256: file.sha256 })
     await page.getByTestId('book-studio-pdf-input').setInputFiles({
