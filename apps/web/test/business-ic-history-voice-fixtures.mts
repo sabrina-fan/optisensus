@@ -5,7 +5,7 @@ import { root, target, time } from './business-ic-canvas-offline.mts'
 export const historyProject = root + '/projects/p%2B1'
 export const historyAccount = '/api/workbench'
 export const historyActor = { user: { id: 'alice' } }
-export const voiceModel = { provider: 'bailian', modelId: 'cosyvoice-v3.5-plus' }
+const voiceModel = { provider: 'bailian', modelId: 'cosyvoice-v3.5-plus' }
 
 export function signal() {
   return new AbortController().signal

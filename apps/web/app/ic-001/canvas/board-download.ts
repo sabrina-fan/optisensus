@@ -1,5 +1,5 @@
-import { readBoundedStream } from '../../../lib/proxy-body.ts'
 import { archive, safeTitle } from './board-zip.ts'
+import { downloadEntry } from './canvas-media.ts'
 import { mediaSource } from './BoardMedia.tsx'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import type { useArchiveSources } from './BoardArchiveMedia.tsx'
@@ -12,20 +12,6 @@ function locationOf(node: CanvasNode, sources: Sources) {
   const entry = sources.get(node.id)
   if (entry && entry.storageKey === node.metadata.storageKey) return entry.url
   return undefined
-}
-async function downloadEntry(url: string, limit: number) {
-  const response = await fetch(url, {
-    cache: 'no-store',
-    redirect: 'error',
-    signal: AbortSignal.timeout(30000),
-  })
-  const type = response.headers.get('content-type')?.split(';')[0]?.toLowerCase()
-  if (!response.ok || !type || !/^(image|video|audio)\/[a-z0-9.+-]+$/u.test(type))
-    throw Error('素材不可读，请检查权限')
-  const ext = type.split('/')[1]!.replace(/^x-/u, '')
-  const result = await readBoundedStream(response.body, limit)
-  if (!result.ok || !result.bytes.length) throw Error('素材读取失败或整组超过 64 MiB')
-  return { ext: ext === 'jpeg' ? 'jpg' : ext, data: new Uint8Array(result.bytes) }
 }
 function member(names: Set<string>, title: string, ext: string) {
   const stem = safeTitle(title.replace(/\.[a-z0-9]{1,8}$/iu, '')) || String(names.size + 1)

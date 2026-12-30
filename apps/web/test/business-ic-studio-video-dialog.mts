@@ -58,18 +58,18 @@ async function confirmDialog(
   expect(window.document.querySelector('dialog')).toBeNull()
 }
 
-export const quoteCall = [
+const quoteCall = [
   'POST',
   '/api/workbench/workspaces/w%201/workbenches/ic/projects/p%202/script-videos/copy%2F1/tasks/retry',
   { version: 3, taskId: 'task-7', videoAction: 'quote' },
 ]
-export const profileCall = [
+const profileCall = [
   'GET',
   '/api/workbench/workspaces/w%201/workbenches/ic/projects/p%202/script-videos/model-profiles?purpose=video.generate',
   '',
 ]
-export const quoteAndProfileCalls = [quoteCall, profileCall]
-export const confirmCall = [
+const quoteAndProfileCalls = [quoteCall, profileCall]
+const confirmCall = [
   'POST',
   '/api/workbench/workspaces/w%201/workbenches/ic/projects/p%202/script-videos/copy%2F1/tasks/retry',
   { version: 3, taskId: 'task-7', videoAction: 'confirm', confirmation: 'b'.repeat(64) },

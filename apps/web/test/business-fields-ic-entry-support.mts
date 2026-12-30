@@ -8,7 +8,7 @@ import { asRecord, parseCanvas } from '../lib/canvas-archive-wire.ts'
 import { archive, invocation, models, node, profile, root, time } from './business-ic-canvas-offline.mts'
 
 export const vision = models + '/vision'
-export const text = {
+const text = {
   ...profile,
   purpose: 'text.generate',
   capabilities: ['text.generate', 'vision.analyze'],
