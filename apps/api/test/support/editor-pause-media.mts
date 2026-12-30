@@ -9,6 +9,8 @@ const execFileAsync = promisify(execFile)
 
 export type PauseTrimMedia = { sourceMp4: Buffer; sourceImage: Buffer }
 
+export type PauseAudio = 'tone' | 'pauses' | 'no-audio'
+
 let mediaPromise: Promise<PauseTrimMedia> | undefined
 
 const SOURCE_ARGS = [
@@ -53,13 +55,19 @@ const IMAGE_ARGS = [
   '1',
 ]
 
-async function generateMedia(): Promise<PauseTrimMedia> {
+async function generateMedia(audio: PauseAudio): Promise<PauseTrimMedia> {
   const dir = await mkdtemp(join(tmpdir(), 'cy001b-media-'))
   try {
     const tools = resolveTools(undefined)
     const sourceMp4 = join(dir, 'source.mp4')
     const sourceImage = join(dir, 'replacement.png')
-    await execFileAsync(tools.ffmpegPath, SOURCE_ARGS.concat(sourceMp4), { timeout: 90_000 })
+    const args =
+      audio === 'pauses'
+        ? [...SOURCE_ARGS, '-af', "volume=0:enable='between(t,0,0.8)+between(t,1.5,4)+gte(t,5.2)'"]
+        : audio === 'no-audio'
+          ? [...SOURCE_ARGS, '-an']
+          : SOURCE_ARGS
+    await execFileAsync(tools.ffmpegPath, args.concat(sourceMp4), { timeout: 90_000 })
     await execFileAsync(tools.ffmpegPath, IMAGE_ARGS.concat(sourceImage), { timeout: 60_000 })
     return { sourceMp4: await readFile(sourceMp4), sourceImage: await readFile(sourceImage) }
   } finally {
@@ -67,9 +75,10 @@ async function generateMedia(): Promise<PauseTrimMedia> {
   }
 }
 
-export function pauseTrimMedia(): Promise<PauseTrimMedia> {
+export function pauseTrimMedia(audio: PauseAudio = 'tone'): Promise<PauseTrimMedia> {
+  if (audio !== 'tone') return generateMedia(audio)
   if (!mediaPromise) {
-    mediaPromise = generateMedia().catch((error: unknown) => {
+    mediaPromise = generateMedia(audio).catch((error: unknown) => {
       mediaPromise = undefined
       throw error
     })

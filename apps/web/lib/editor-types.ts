@@ -40,7 +40,8 @@ export type EditorPauseTrimInterval = {
   endMs: number
 }
 
-export type EditorPauseTrimEvidence = {
+type SpeechPauseEvidence = {
+  engine?: never
   schemaVersion: string
   timeBase: string
   audio: {
@@ -74,6 +75,14 @@ export type EditorPauseTrimEvidence = {
   }
   speechRate?: unknown
 }
+
+type SilencePauseEvidence = Pick<SpeechPauseEvidence, 'audio' | 'silence' | 'review'> & {
+  engine: 'ffmpeg'
+  schemaVersion: 'ffmpeg.silence.v1'
+  timeBase: 'milliseconds'
+}
+
+export type EditorPauseTrimEvidence = SpeechPauseEvidence | SilencePauseEvidence
 
 export type EditorPauseTrimCutReason =
   | 'analysis_review_required'

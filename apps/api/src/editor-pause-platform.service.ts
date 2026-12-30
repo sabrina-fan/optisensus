@@ -1,5 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
+import { AssetDatabaseService } from './asset-database.service.js'
+import { EditorDeliveryPlatformService } from './editor-delivery-platform.service.js'
+import { analyzePauseSource } from './editor-pause-source.js'
 import { EditorError } from './editor/errors.js'
 import {
   EDITOR_PAUSE_MIN_DURATION_MS,
@@ -118,6 +121,8 @@ async function waitForAnalysis(
 @Injectable()
 export class EditorPauseTrimPlatformService {
   constructor(
+    @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
+    @Inject(EditorDeliveryPlatformService) private readonly media: EditorDeliveryPlatformService,
     @Inject(BudgetedCallService) private readonly budget: BudgetedCallService,
     @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
   ) {}
@@ -143,17 +148,34 @@ export class EditorPauseTrimPlatformService {
 
   async analyzeSource(
     actor: PauseTrimActor,
-    input: SpeechAnalysisLookupInput,
+    { id, input }: ReturnType<typeof pauseOrder>,
+    source: EditorAssetRef,
+    signal?: AbortSignal,
   ): Promise<PauseTrimAnalysisResult> {
     const { userId, ...scope } = actor
     const caller = { ownerNamespace: scope.ownerNamespace, actorId: userId }
     const traceId = `editor-pause-${randomUUID()}`
     try {
+      // 切换引擎不改变原单键。已有语音预留只能查回，不能改作本地成功。
+      const prior = await this.budget.speechReplay({
+        scope,
+        userId,
+        kind: 'speech_analysis',
+        input,
+        operation: 'lookup',
+      })
+      if (!prior.rows.length && process.env.OPTISENSUS_CY_PAUSE_ENGINE === 'ffmpeg') {
+        const evidence = await analyzePauseSource(
+          await this.assets.store(),
+          this.media,
+          actor,
+          source,
+          signal,
+        )
+        return { speechAnalysisId: 'ffmpeg:' + id, evidence }
+      }
       const speech = this.gateway.forSpeech(scope, userId)
-      const state = () =>
-        this.budget.speechReplay({ scope, userId, kind: 'speech_analysis', input, operation: 'lookup' })
       const lookup = () => speech.lookupAnalysis(caller, input, traceId)
-      const prior = await state()
       const submitted = prior.rows.length ? await lookup() : await this.submit(speech, caller, input, traceId)
       // 查单不推进任务。按号刷新时由网关在授权推进和结算前分别核对原始请求。
       const read = () => speech.getAnalysis(caller, submitted.analysisId, traceId, input)

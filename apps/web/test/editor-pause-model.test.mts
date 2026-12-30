@@ -313,3 +313,30 @@ test('保存载荷：默认关闭保持原载荷，开启携带 pauseTrim', () =
   } as unknown as EditorRevisionDetail
   assert.equal(detail.preview.pauseTrim?.outputFrameCount, 117)
 })
+
+test('CY-001 仅 FFmpeg 静音专用版本允许缺少人声，回读不伪造对照', () => {
+  const local = {
+    engine: 'ffmpeg',
+    schemaVersion: 'ffmpeg.silence.v1',
+    timeBase: 'milliseconds',
+    audio: { original: { durationMs: 6000 } },
+    silence: evidence.silence,
+    review: { required: false, reasons: [] },
+  }
+  const parse = (value: unknown) =>
+    parsePauseTrimAnalysis({
+      status: 'ok',
+      analysis: { ...analysis, speechAnalysisId: 'ffmpeg:' + analysis.analysisId, evidence: value },
+    })
+  assert.deepEqual(parse(local).evidence, local)
+  for (const bad of [
+    { ...local, engine: 'cloud' },
+    { ...local, schemaVersion: '1' },
+    { ...local, silence: {} },
+    { ...local, voiceComparison: { consistent: true } },
+    { ...evidence, voice: undefined },
+    { ...evidence, localVoice: undefined },
+    { ...evidence, voiceComparison: undefined },
+  ])
+    assert.throws(() => parse(bad), /停顿分析响应异常/u)
+})

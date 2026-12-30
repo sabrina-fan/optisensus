@@ -1,11 +1,23 @@
-import { openingIdFor } from './support/permissions-http-flow.mts'
+import { openingIdFor, revokeEntitlement } from './support/permissions-http-flow.mts'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer, request, type IncomingMessage, type ServerResponse } from 'node:http'
 import { test, type TestContext } from 'node:test'
 import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
-import { editorContext, requestEditor } from './support/editor-http-flow.mts'
-import { analysisOf, seedSource, type PauseSeed } from './support/editor-pause-http-setup.mts'
+import { assertPauseAccessBoundaries } from './support/editor-pause-http-guards.mts'
+import {
+  editorContext,
+  requestEditor,
+  saveEditorRevision,
+  editorStateOf,
+} from './support/editor-http-flow.mts'
+import {
+  analysisOf,
+  seedSource,
+  INITIAL_SUBTITLES,
+  type PauseSeed,
+  type PauseAnalysisView,
+} from './support/editor-pause-http-setup.mts'
 import { seedLProfile } from './support/mp-005-l-fixtures.mts'
 import { FEE, usagePath, type SummaryView } from './support/budgeted-call-http-fixtures.mts'
 import { parseAnalysisResponse } from '../src/mp-006-analysis-views.ts'
@@ -166,7 +178,7 @@ async function setup(t: TestContext, holdUntilAuthorized = false) {
   await env.restart()
   const post = (body: object = {}) =>
     requestEditor(editorContext(env), group, project.id, '/pause-trim/analyses', { method: 'POST', body })
-  return { env, post, summary, calls, original, lookups, group }
+  return { env, post, summary, calls, original, lookups, group, extraEnv }
 }
 
 function assertLookup(env: ApiHttpTestEnvironment, lookups: unknown[], source: unknown) {
@@ -258,4 +270,136 @@ test('CY-001 受理后按号先只读核实，再凭执行权限完成标准化�
   assert.equal(analysisOf(await post()).speechAnalysisId, id)
   assert.equal(calls.filter((p) => p === analyses).length, 1)
   assert.equal((await summary()).totals.settledAmount, 500)
+})
+
+test('CY-001 切换 FFmpeg 后存在未结语音原单仅查回，不另行分析', async (t) => {
+  const { env, post, original, calls, extraEnv, summary } = await setup(t)
+  assert.equal((await post()).status, 502)
+  const order = original()
+  assert.ok(order?.usageId)
+  extraEnv.OPTISENSUS_CY_PAUSE_ENGINE = 'ffmpeg'
+  await env.restart()
+  assert.equal((await post()).status, 502)
+  assert.equal((await post()).status, 502)
+  assert.equal(analysisOf(await post()).speechAnalysisId, order.analysisId)
+  assert.equal(calls.filter((path) => path.endsWith('/read-grants')).length, 1)
+  assert.equal(calls.filter((path) => path === analyses).length, 1)
+  assert.equal((await summary()).totals.settledAmount, 500)
+})
+
+function verifySilence(analysis: PauseAnalysisView) {
+  assert.equal(analysis.speechAnalysisId, 'ffmpeg:' + analysis.analysisId)
+  assert.partialDeepStrictEqual(analysis.evidence, {
+    engine: 'ffmpeg',
+    schemaVersion: 'ffmpeg.silence.v1',
+    silence: { noiseDb: -45, minDurationMs: 620 },
+  })
+  for (const key of ['voice', 'localVoice', 'voiceComparison']) assert.ok(!(key in analysis.evidence))
+  assert.deepEqual(
+    analysis.cutPoints.map((p) => p.status),
+    ['uncertain', 'pending', 'uncertain'],
+  )
+  const [head, middle, tail] = analysis.cutPoints
+  assert.ok(head && head.reasons.includes('edge_pause') && tail?.reasons.includes('edge_pause'))
+  assert.ok(middle && Math.abs(middle.fromFrame - 51) <= 1 && Math.abs(middle.toFrame - 114) <= 1)
+  return { head, middle }
+}
+
+async function revokeDuringRead(
+  local: ApiHttpTestEnvironment,
+  seed: PauseSeed,
+  submit: () => Promise<{ status: number }>,
+) {
+  const gate = local.platform.pauseNextRead()
+  const pending = submit()
+  const { group } = seed.target
+  try {
+    await gate.started
+    await revokeEntitlement(editorContext(local), group.account.cookie, group.workspaceId, 'cy')
+  } finally {
+    gate.release()
+  }
+  assert.equal((await pending).status, 403)
+}
+
+async function localEnvironment(t: TestContext) {
+  const local = await startApiHttpTestEnvironment({
+    batch: 'cyffpause',
+    label: '本地静音',
+    models: true,
+    partSizeBytes: 1024 * 1024,
+    extraEnv: { OPTISENSUS_CY_PAUSE_ENGINE: 'ffmpeg', OPTISENSUS_MODEL_METER_ONLY: 'true' },
+  })
+  t.after(() => local.stop())
+  return local
+}
+
+test('CY-001 FFmpeg 仅读授权原片，头尾保护，手动确认后重开不重投', async (t) => {
+  const local = await localEnvironment(t)
+  const seed = await seedSource(editorContext(local), 'ffpause', 'pauses')
+  const { target } = seed
+  const path = '/pause-trim/analyses'
+  const post = (body = {}) =>
+    requestEditor(editorContext(local), target.group, target.project.id, path, { method: 'POST', body })
+  const grants = local.platform.readGrants
+  const start = grants.length
+  const analysis = analysisOf(await post())
+  const { head, middle } = verifySilence(analysis)
+  assert.deepEqual(analysisOf(await post()), analysis)
+  assert.equal(grants.length, start + 1)
+  assert.partialDeepStrictEqual(grants[start], {
+    versionId: seed.source.version.versionId,
+    ownerNamespace: target.group.namespace,
+    actorId: target.group.account.userId,
+    purpose: 'transfer',
+  })
+  await assertPauseAccessBoundaries(editorContext(local), seed, analysis.analysisId)
+  const save = (expectedRevision: number, confirmedCutPointIds: string[]) =>
+    saveEditorRevision(editorContext(local), target, {
+      expectedRevision,
+      replacements: [],
+      subtitles: INITIAL_SUBTITLES,
+      pauseTrim: { enabled: true, analysisId: analysis.analysisId, confirmedCutPointIds },
+    })
+  assert.equal((await save(0, [head.id])).status, 422)
+  assert.equal(editorStateOf(await save(0, []), 201).active?.summary.frameCount, 180)
+  const frames = 180 - (middle.toFrame - middle.fromFrame)
+  assert.equal(editorStateOf(await save(1, [middle.id]), 201).active?.summary.frameCount, frames)
+  await local.restart()
+  const read = (suffix: string) =>
+    requestEditor(editorContext(local), target.group, target.project.id, suffix)
+  assert.deepEqual(analysisOf(await read(path + '/' + analysis.analysisId), 200), analysis)
+  assert.equal(editorStateOf(await read(''), 200).active?.summary.frameCount, frames)
+  assert.deepEqual(analysisOf(await post()), analysis)
+  local.platform.corruptNextRead('content-type')
+  const redo = { redoOf: analysis.analysisId }
+  assert.equal((await post(redo)).status, 404)
+  assert.deepEqual(analysisOf(await post()), analysis)
+  const next = analysisOf(await post(redo))
+  assert.notEqual(next.analysisId, analysis.analysisId)
+  assert.deepEqual(analysisOf(await post(redo)), next)
+  const usage = await editorContext(local).client.request(usagePath(target, '/summary'), {
+    cookie: target.group.account.cookie,
+  })
+  assert.equal(usage.status, 200, usage.text)
+  assert.deepEqual((usage.body as SummaryView).counts, { accounts: 0, reservations: 0, ledgerEntries: 0 })
+  await revokeDuringRead(local, seed, () => post({ redoOf: next.analysisId }))
+  assert.equal(local.modelsSimulator!.requests.length, 0)
+})
+
+test('CY-001 FFmpeg 无音轨时提示原片不支持，保留完整时间线，不改投模型', async (t) => {
+  const env = await localEnvironment(t)
+  const ctx = editorContext(env)
+  const { target } = await seedSource(ctx, 'ffmute', 'no-audio')
+  const { group, project } = target
+  const response = await requestEditor(ctx, group, project.id, '/pause-trim/analyses', {
+    method: 'POST',
+    body: {},
+  })
+  assert.equal(response.status, 422, response.text)
+  assert.partialDeepStrictEqual(response.body, { code: 'EDITOR_SOURCE_UNSUPPORTED' })
+  const state = editorStateOf(await requestEditor(ctx, group, project.id, ''), 200)
+  assert.equal(state.currentRevision, 0)
+  assert.equal(state.active?.summary.frameCount, 180)
+  assert.equal(env.modelsSimulator!.requests.length, 0)
 })
