@@ -244,5 +244,18 @@
     "anchor": "JM-001/007 创建回执丢失、并发与删除重放",
     "red": "t1d3 原树 .cache/jmcreate10-recovery/reproduce.log 默认库 hold 失败后同键重放 201 且 libraryId=null、applied=false",
     "green": "192e859e 定向串行 45/45、数据库状态核验、单域 newDebt=[] 与正式钩子通过；证据 .cache/jmcreate10-recovery/QA-FLOW.md"
+  },
+  {
+    "id": "REG-019",
+    "module": "MP-005 / IC-008",
+    "fix": "fc430c649a60e917f366d49bfefa960c6217e28f",
+    "trigger": "Seedance 适配器收到与 generation 同级的 sourceDraft、shots 或 elements",
+    "cause": "适配器只检查 generation 内部字段，忽略输入顶层未映射的控制参数",
+    "impact": "视频编辑意图丢失，可能误发普通生成请求并产生费用",
+    "related": "草稿转正、分镜、元素绑定。逐项拒绝且回环请求为零，合法对照仍只发一次",
+    "test": "platform/api/src/models/seedance-outbound.test.ts",
+    "anchor": "拒绝未映射的视频输入，不提交普通生成",
+    "red": "中台 b01b1764 加本例，回环三项均未在发送前拒绝，parity-video-1230 的 Git 工作树目录 ic-video/red.log",
+    "green": "中台 fc430c64，seedance-outbound 与 seedance-provider 合计 19/19，ic-video/green.log"
   }
 ]
