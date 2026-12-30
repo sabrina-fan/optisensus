@@ -47,9 +47,69 @@ function useHistoryFocus(current: Snapshot) {
   return { focus, surface }
 }
 
-function useHistory(initial: Snapshot, locked: boolean) {
+// Transfer only to the exact document acknowledged by this save or append.
+const appended = new WeakMap<
+  CanvasDocument,
+  { mediaKeys: Set<string>; past: Snapshot[]; selection: string[]; authorize: () => Promise<void> }
+>()
+function useTravel({
+  locked,
+  latest,
+  focus,
+  surface,
+  report,
+  update,
+  authorize,
+}: ReturnType<typeof useHistoryFocus> & {
+  locked: boolean
+  latest: React.RefObject<Edit>
+  report: (s: string) => void
+  update: (s: Edit) => void
+  authorize: (() => Promise<void>) | undefined
+}) {
+  const nowLocked = useRef(locked)
+  nowLocked.current = locked
+  const checking = useRef(false)
+  const stale = (prev: Edit) => nowLocked.current || latest.current !== prev || !surface.current
+  return async function travel(redo = false) {
+    const prev = latest.current
+    const step = travelEdit(prev, redo)
+    if (locked || !step || checking.current) return
+    if (authorize) {
+      checking.current = true
+      try {
+        await authorize()
+      } catch {
+        report('账号或写入权限已变化，无法恢复历史')
+        return
+      } finally {
+        checking.current = false
+      }
+      if (stale(prev)) return
+    }
+    focus.current = step.next.selection[0] ?? 'surface'
+    update(step.edit)
+    report(step.message)
+  }
+}
+function addedKeys(document: CanvasDocument, selection: string[], previous: Set<string> | undefined) {
+  const mediaKeys = new Set(previous)
+  const ids = new Set(selection)
+  for (const n of document.nodes) {
+    const key = n.metadata.storageKey
+    if (ids.has(n.id) && typeof key === 'string') mediaKeys.add(key)
+  }
+  return mediaKeys
+}
+function useHistory(doc: CanvasDocument, locked: boolean) {
+  const [transfer] = useState(() => (locked ? undefined : appended.get(doc)))
+  useEffect(() => {
+    appended.delete(doc)
+  }, [doc])
+  const initial = { nodes: doc.nodes, edges: doc.edges, selection: transfer?.selection ?? [] }
+
   const [message, report] = useState('')
-  const [edit, set] = useState<Edit>({ past: [], current: initial, future: [] })
+  const [edit, set] = useState<Edit>({ past: transfer?.past ?? [], current: initial, future: [] })
   const { past, current, future } = edit
   const latest = useRef(edit)
   latest.current = edit
@@ -74,14 +134,7 @@ function useHistory(initial: Snapshot, locked: boolean) {
     focus.current = next.selection[0] ?? 'surface'
     update({ past: [...prev.past.slice(-59), prev.current], current: next, future: [] })
   }
-  function travel(redo = false) {
-    const prev = latest.current
-    const step = travelEdit(prev, redo)
-    if (locked || !step) return
-    focus.current = step.next.selection[0] ?? 'surface'
-    update(step.edit)
-    report(step.message)
-  }
+  const travel = useTravel({ locked, latest, focus, surface, report, update, authorize: transfer?.authorize })
   function select(selection: string[]) {
     const prev = latest.current
     update({ ...prev, current: { ...prev.current, selection } })
@@ -92,9 +145,18 @@ function useHistory(initial: Snapshot, locked: boolean) {
     append,
     commit,
     select,
-    travel,
+    travel: (redo = false) => void travel(redo),
     message,
     report,
+    mediaKeys: transfer?.mediaKeys,
+    inherit(document: CanvasDocument, selection: string[], authorize: () => Promise<void>) {
+      appended.set(document, {
+        mediaKeys: addedKeys(document, selection, transfer?.mediaKeys),
+        past: selection.length ? [...past.slice(-59), current] : past,
+        selection,
+        authorize,
+      })
+    },
     canUndo: !!past.length,
     canRedo: !!future.length,
   }
@@ -110,6 +172,13 @@ function copyNode(node: CanvasNode): CanvasNode {
   }
 }
 
+// Remove only this editing session's appended originals when their last node is undone.
+// Imported files can be intentionally unreferenced and must remain in the archive.
+function mediaFor(media: CanvasDocument['media'], keys: Set<string> | undefined, nodes: CanvasNode[]) {
+  if (!keys?.size) return media
+  const used = new Set(nodes.map((n) => n.metadata.storageKey))
+  return media.filter((m) => !keys.has(m.storageKey) || used.has(m.storageKey))
+}
 function useBoardView(history: ReturnType<typeof useHistory>, doc: CanvasDocument) {
   const { current, surface } = history
   const { view, viewport, setView, reveal } = useBoardFocus(doc.viewport)
@@ -130,6 +199,7 @@ function useBoardView(history: ReturnType<typeof useHistory>, doc: CanvasDocumen
     dirty,
     snapshot: {
       ...doc,
+      media: mediaFor(doc.media, history.mediaKeys, current.nodes),
       nodes: current.nodes,
       edges: current.edges,
       viewport,
@@ -206,7 +276,7 @@ function useBoardMutations(
 export function useBoard(source: CanvasDocument, locked: boolean) {
   // Remounts on project or version change. A same-version refresh is not a user edit.
   const [doc] = useState(source)
-  const history = useHistory({ nodes: doc.nodes, edges: doc.edges, selection: [] }, locked)
+  const history = useHistory(doc, locked)
   const viewState = useBoardView(history, doc)
   const links = useLinks(history, locked)
   const mutations = useBoardMutations(history, viewState, locked)

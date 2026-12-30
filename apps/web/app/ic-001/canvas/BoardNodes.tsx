@@ -1,3 +1,4 @@
+import { useArchiveSource } from './BoardArchiveMedia.tsx'
 import { FontTools, Resize, textSize } from './BoardQuick.tsx'
 import { useContext } from 'react'
 import { DirectorEntry } from '../../ic-005/director-lab/CanvasDirectors.tsx'
@@ -148,6 +149,8 @@ export function Nodes({ b, nodes, edit }: Props) {
 }
 
 function Actions({ node, b, edit }: Omit<Props, 'nodes'> & { node: CanvasNode }) {
+  const archive = useArchiveSource(node)
+  const url = mediaSource(node) ?? (['image', 'panorama'].includes(node.type) ? archive : undefined)
   return (
     <div className={styles.hover + ' ' + zoom.tools}>
       {node.type === 'text' && <FontTools b={b} node={node} />}
@@ -157,8 +160,8 @@ function Actions({ node, b, edit }: Omit<Props, 'nodes'> & { node: CanvasNode })
       <button aria-label="复制" title="复制" disabled={b.locked} onClick={() => b.duplicate(node)}>
         <BoardIcon name="复制" />
       </button>
-      {mediaSource(node) && (
-        <a title="下载素材" aria-label="下载素材" download={node.title} href={mediaSource(node)}>
+      {url && (
+        <a title="下载素材" aria-label="下载素材" download={node.title} href={url}>
           <BoardIcon name="下载" />
         </a>
       )}

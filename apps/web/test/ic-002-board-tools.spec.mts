@@ -74,6 +74,13 @@ test('IC-002 组内图片下载 ZIP，重名不覆盖', async ({ page }) => {
   await picture(page)
   await picture(page)
   await graph(page, 2, 0)
+  // Duplicate unsafe names must fall back to independent numbered entries.
+  for (const child of await page.getByTestId('board-node').all()) {
+    await child.press('Enter')
+    await page.getByLabel('节点名称').fill('../晨光.png')
+    await button(page, '应用修改').click()
+  }
+  await page.getByTestId('board-node').first().focus()
   await page.keyboard.press('Control+a')
   await page.keyboard.press('Control+g')
   await graph(page, 3, 0)
