@@ -100,9 +100,13 @@ async function checkUsageLedger(page: Page) {
           taskId: 'local',
           reservationId: 'r',
           reason: '合成冲减',
+          feeCurrency: 'CNY',
           reservedDelta: -1,
           settledDelta: 0,
           reversedDelta: 0,
+          reservedDeltaCny: { currency: 'CNY', amount: '-0.000001' },
+          settledDeltaCny: { currency: 'CNY', amount: '0.000000' },
+          reversedDeltaCny: { currency: 'CNY', amount: '0.000000' },
         },
       ]
       await route.fulfill({ response, json: summary })

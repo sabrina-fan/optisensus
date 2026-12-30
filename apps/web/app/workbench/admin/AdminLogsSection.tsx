@@ -3,6 +3,7 @@
 import { fetchAdminLogs } from '../../../lib/admin-console-client.ts'
 import type { AdminLogRow } from '../../../lib/admin-console-model.ts'
 import styles from '../settings/models/SettingsPrimitives.module.css'
+import local from './admin-sections.module.css'
 import { AdminSectionHeader } from './AdminShared.tsx'
 import { formatTime, shortId } from './admin-console-ui.ts'
 import { useAdminData } from './use-admin-data.ts'
@@ -36,10 +37,18 @@ function LogRow({ row }: { row: AdminLogRow }) {
         {row.errorCode ? ` · ${row.errorCode}` : ''}
       </td>
       <td>
-        <code className={styles.code}>{shortId(row.actorId)}</code>
+        <details>
+          <summary aria-label={`诊断 · ${row.action} · ${formatTime(row.createdAt)}`}>诊断</summary>
+          <dl>
+            <dt>操作者</dt>
+            <dd>{shortId(row.actorId)}</dd>
+            <dt>资源</dt>
+            <dd>{resourceText(row)}</dd>
+            <dt>耗时</dt>
+            <dd>{row.durationMs} ms</dd>
+          </dl>
+        </details>
       </td>
-      <td>{resourceText(row)}</td>
-      <td>{row.durationMs}</td>
     </tr>
   )
 }
@@ -53,7 +62,12 @@ function LogsTable({ logs }: { logs: readonly AdminLogRow[] }) {
     )
   }
   return (
-    <div className={styles.tableWrap} role="region" aria-label="运行与审计日志表格" tabIndex={0}>
+    <div
+      className={`${styles.tableWrap} ${local.records}`}
+      role="region"
+      aria-label="运行与审计日志表格"
+      tabIndex={0}
+    >
       <table className={styles.table} data-testid="admin-logs-table">
         <thead>
           <tr>
@@ -61,9 +75,7 @@ function LogsTable({ logs }: { logs: readonly AdminLogRow[] }) {
             <th>类别</th>
             <th>动作</th>
             <th>结果</th>
-            <th>操作者</th>
-            <th>资源</th>
-            <th>耗时(ms)</th>
+            <th>请求详情</th>
           </tr>
         </thead>
         <tbody>

@@ -251,7 +251,7 @@ export function BudgetReviewPanel(props: Props) {
         <button
           type="button"
           aria-expanded={open}
-          className={styles.button}
+          className={open ? styles.button : styles.primaryButton}
           disabled={task.activity === 'write'}
           onClick={() => (open ? panel.close() : panel.load(false))}
         >

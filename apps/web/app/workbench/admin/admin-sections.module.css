@@ -147,6 +147,103 @@
   }
 }
 
+.records {
+  container-type: inline-size;
+}
+
+.panel .records table,
 .panel [data-testid='admin-usage-section'] table {
   min-width: 0;
+}
+
+@container (min-width: 640px) {
+  .records [data-user-id] td:first-child {
+    width: 40%;
+  }
+  .records [data-user-id] td:last-child {
+    width: 28%;
+  }
+  .records [data-action] td:last-child {
+    width: 22%;
+  }
+  .panel .records td {
+    vertical-align: middle;
+  }
+}
+
+.records code {
+  padding: 0;
+  color: var(--os-color-text-muted);
+  background: transparent;
+}
+.records :is(dl, dd) {
+  margin: 0;
+}
+.records dt {
+  color: var(--os-color-text-muted);
+}
+.panel summary {
+  padding-block: 8px;
+  color: var(--os-color-accent-soft-text);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.panel summary:hover {
+  text-decoration: underline;
+}
+.panel summary:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: -2px;
+}
+.panel [data-testid='admin-usage-section'] > details {
+  border-top: 1px solid var(--os-color-border);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.panel [data-testid='budget-unit-total'] {
+  background: transparent;
+  padding: 12px 0;
+  border: 0;
+  border-block: 1px solid var(--os-color-border);
+  border-radius: 0;
+}
+
+@container (width < 640px) {
+  .records table, .records tbody {
+    display: block;
+  }
+  .records thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .records tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 12px;
+  }
+  .records tr + tr {
+    border-top: 1px solid var(--os-color-border);
+  }
+  .panel .records table td {
+    padding: 0;
+    border: 0;
+  }
+  .records [data-user-id] td:first-child,
+  .records td:last-child {
+    grid-column: 1 / -1;
+  }
+  .records [data-user-id] code::before {
+    content: 'ID ';
+  }
+}
+
+@media (max-width: 850px), (pointer: coarse) {
+  .panel :is(summary, button) {
+    min-height: 44px;
+  }
 }
