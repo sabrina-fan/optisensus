@@ -161,7 +161,7 @@ function model(t: TestContext, input: Fixture, profile: ReturnType<typeof vision
           ...version,
           contentType: 'image/jpeg',
           byteSize: uploads.at(-1),
-          versionId: 'frame-' + uploads.length,
+          versionId: 'av_frame-' + uploads.length,
         },
       }
     },
@@ -205,7 +205,12 @@ function model(t: TestContext, input: Fixture, profile: ReturnType<typeof vision
   return { uploads, calls, client, gateway }
 }
 
-function sceneBundle(times: number[], cuts: { at: number; score: number }[]) {
+function largeJpeg(jpeg: Buffer) {
+  const comment = Buffer.alloc(65536)
+  comment.writeUInt32BE(0xfffefffe)
+  return Buffer.concat([jpeg.subarray(0, 2), ...Array<Buffer>(64).fill(comment), jpeg.subarray(2)])
+}
+function sceneBundle(times: number[], cuts: { at: number; score: number }[], oversized: boolean) {
   const canvas = createCanvas(64, 36)
   const ctx = canvas.getContext('2d')
   const images: Buffer[] = []
@@ -215,7 +220,8 @@ function sceneBundle(times: number[], cuts: { at: number; score: number }[]) {
     ctx.fillStyle =
       elapsed < 600 ? 'red' : elapsed < 1000 ? 'green' : `rgb(0,${Math.floor(elapsed / 1000) * 4},255)`
     ctx.fillRect(0, 0, 64, 36)
-    const image = canvas.toBuffer('image/jpeg', 80)
+    const jpeg = canvas.toBuffer('image/jpeg', 80)
+    const image = oversized ? largeJpeg(jpeg) : jpeg
     const frame = {
       frameNumber: Math.round(timestampMs / 40),
       timestampMs,
@@ -247,6 +253,7 @@ export function sceneClip(
   t: TestContext,
   { input, jobs }: ReturnType<typeof inspection>,
   durationPts: number,
+  oversized = false,
 ) {
   const { media, assets } = input
   const probe = media.probeMediaV3
@@ -268,7 +275,7 @@ export function sceneClip(
           .filter((at) => 4000 + at * 1000 >= output.startMs && 4000 + at * 1000 < output.endMs)
           .map((at) => ({ at, score: 0.7 }))
       : []
-    bytes = sceneBundle(times, cuts)
+    bytes = sceneBundle(times, cuts, oversized)
     if (result.kind === 'found')
       Object.assign(result.execution.output!, {
         durationPts,

@@ -103,6 +103,9 @@ function connection(req: MediaRequest, source: Source, selection: Selection) {
     return client.lookupInvocation(caller, idempotencyKey, trace).catch(async (error: unknown) => {
       if (!(error instanceof AccessError && error.code === 'MODEL_INVOCATION_NOT_FOUND')) throw error
       if (!initial) throw new Waiting('原视觉单待核对')
+      // 百炼按整条消息累计图片字节，超限时不得拆单或申请上传授权。
+      if (frames.reduce((sum, frame) => sum + frame.jpeg.byteLength, 0) > 8 * 1024 * 1024)
+        throw Error('视觉图片总量超限')
       const content: Record<string, unknown>[] = [{ type: 'text', text: message }]
       const assets = services.gateway.forAssets()
       for (const frame of frames) {
