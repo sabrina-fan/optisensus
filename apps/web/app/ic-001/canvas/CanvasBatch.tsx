@@ -8,6 +8,7 @@ import {
 } from '../../../lib/ic/canvas/canvas-package-client.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { useCanvasActionGate } from './CanvasArchiveControl.tsx'
+import { CanvasDelete } from './CanvasDelete.tsx'
 import styles from './CanvasBatch.module.css'
 
 type Props = {
@@ -15,6 +16,7 @@ type Props = {
   canvases: CanvasProjectSummary[]
   disabled: boolean
   className?: string | undefined
+  onFinish: (removed: Set<string>) => void
   children: (item: CanvasProjectSummary) => ReactNode
 }
 
@@ -93,6 +95,15 @@ export function CanvasBatch(props: Props) {
           <button type="button" disabled={locked || !items.length} onClick={() => void save('ZIP')}>
             导出 ZIP
           </button>
+          {detail.canWrite && (
+            <CanvasDelete
+              selected={items}
+              all={[...active.values()]}
+              detail={detail}
+              disabled={locked}
+              onFinish={props.onFinish}
+            />
+          )}
           {error && <span role="alert">{error}</span>}
         </div>
       )}

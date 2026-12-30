@@ -7,7 +7,14 @@
     <input type="file" data-testid="archive-file-input" /><button data-testid="archive-import-button">
       导入归档
     </button>
-    <button id="json">导出 JSON</button><button id="zip">导出 ZIP</button><output></output>
+    <button id="json">导出 JSON</button><button id="zip">导出 ZIP</button
+    ><button id="remove">删除选中</button>
+    <button id="all">删除全部</button>
+    <dialog>
+      <p></p>
+      <button id="cancel">取消</button><button id="confirm">确认删除</button>
+    </dialog>
+    <output></output>
   </main>
   <script type="module">
     import { canvas, canvasPackage } from '/ic.js'
@@ -16,9 +23,43 @@
     const selected = new Map()
     const output = document.querySelector('output')
     const list = document.querySelector('section')
+    let items = []
+    const dialog = document.querySelector('dialog')
+    const confirm = document.querySelector('#confirm')
+    function ask(all) {
+      const targets = all ? items : [...selected.values()]
+      if (!scope.canWrite || !targets.length) return
+      dialog.querySelector('p').textContent =
+        scope.workspace.name + ' · ' + (all ? '全部' : '选中的') + ' ' + targets.length + ' 张画布'
+      confirm.onclick = async () => {
+        confirm.disabled = true
+        dialog.oncancel = (event) => event.preventDefault()
+        const results = []
+        for (const item of targets) {
+          const current = await canvas.openCanvas(ws, item.id)
+          const deleted =
+            current.ok &&
+            current.value.version === item.version &&
+            (await canvas.manageCanvas(ws, { kind: 'delete', project: current.value }))
+          results.push(item.name + ' · ' + (deleted && deleted.ok ? '已删除' : '未删除'))
+        }
+        await refresh()
+        output.textContent = results.join('，')
+        confirm.disabled = false
+        dialog.oncancel = null
+        dialog.close()
+      }
+      dialog.showModal()
+    }
+    document.querySelector('#cancel').onclick = () => {
+      if (!confirm.disabled) dialog.close()
+    }
+    document.querySelector('#remove').onclick = () => ask(false)
+    document.querySelector('#all').onclick = () => ask(true)
     async function refresh() {
       const result = await canvas.listCanvases(ws)
       if (!result.ok) throw Error(result.error.message)
+      items = result.value
       selected.clear()
       list.replaceChildren()
       for (const item of result.value) {

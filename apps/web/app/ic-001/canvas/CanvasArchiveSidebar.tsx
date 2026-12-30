@@ -1,7 +1,6 @@
 import { CanvasBatch } from './CanvasBatch.tsx'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import type { ChangeEvent, RefObject } from 'react'
-import type { CanvasProjectSummary } from '../../../lib/canvas-archive-types.ts'
 import type { CanvasCollection } from './use-canvas-collection.ts'
 import type { CanvasImport } from './use-canvas-import.ts'
 import type { BusyState, ImportStatus } from './canvas-archive-model.ts'
@@ -10,20 +9,19 @@ import { ReportPanel, SuccessReportPanel } from './CanvasArchiveReport.tsx'
 import styles from './CanvasArchive.module.css'
 
 function CanvasListPanel({
+  onFinish,
   detail,
-  canvases,
-  selectedId,
-  listLoading,
+  collection,
   busy,
   onSelect,
 }: {
   detail: WorkbenchDetail | undefined
-  canvases: CanvasProjectSummary[]
-  selectedId: string | null
-  listLoading: boolean
+  onFinish: (removed: Set<string>) => void
+  collection: CanvasCollection
   busy: BusyState
   onSelect: (canvasId: string) => void | Promise<void>
 }) {
+  const { canvases, selectedId, listLoading, detailLoading } = collection
   return (
     <section className={styles.panel}>
       <div className={styles.panelHeader}>
@@ -40,9 +38,10 @@ function CanvasListPanel({
         </p>
       ) : (
         <CanvasBatch
+          onFinish={onFinish}
           detail={detail}
           canvases={canvases}
-          disabled={busy !== null}
+          disabled={busy !== null || detailLoading}
           className={styles.canvasList}
         >
           {(item) => (
@@ -188,13 +187,22 @@ export function CanvasArchiveSidebar({
   imported: CanvasImport
   onSelect: (canvasId: string) => void | Promise<void>
 }) {
+  function finish(removed: Set<string>) {
+    collection.replaceSummaries((items) => items.filter((item) => !removed.has(item.id)))
+    if (collection.selectedId && removed.has(collection.selectedId)) {
+      collection.resetCanvas()
+      const url = new URL(window.location.href)
+      url.searchParams.delete('canvasId')
+      window.history.replaceState(window.history.state, '', url)
+    }
+    void collection.refresh()
+  }
   return (
     <aside className={styles.sidebar}>
       <CanvasListPanel
+        onFinish={finish}
         detail={detail}
-        canvases={collection.canvases}
-        selectedId={collection.selectedId}
-        listLoading={collection.listLoading}
+        collection={collection}
         busy={busy}
         onSelect={onSelect}
       />
