@@ -40,7 +40,7 @@
   "IC-008": ["video", "videoAccess", "videoRequests", "generationPrompt", "generationHistory"],
   "IC-009": ["promptLibrary", "generationPrompt", "shared.personalAssets"],
   "IC-010": ["assistant", "hypitBuild", "hypitFile", "hypitTransfer", "shared.models", "remake"],
-  "IC-011": ["shared.personalAssets", "shared.personalPreviews", "shared.bundles"],
+  "IC-011": ["canvasLibrary", "shared.personalAssets", "shared.personalPreviews", "shared.bundles"],
   "IC-012": ["shared.auth", "shared.admin", "shared.models", "shared.budgetReview", "promptLibrary"],
   "IC-013": [
     "hypit",

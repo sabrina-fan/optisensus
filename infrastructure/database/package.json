@@ -16,7 +16,7 @@
     "migrate": "node scripts/migrate.mts",
     "start": "node scripts/start.mts",
     "typecheck": "node scripts/generate.mts && tsc --noEmit -p tsconfig.json",
-    "test": "node scripts/generate.mts && node ../../tools/dev/node-test.mts --test-concurrency=1 --test-timeout=180000 test/config.test.mts test/container-context.test.mts test/env.test.mts test/database.test.mts test/cny.test.mts test/ic-010-system-refs.test.mts test/rebuild.test.mts test/auth-service.test.mts test/auth-platform-admin.test.mts test/sh-roles.test.mts test/ownership-registry.test.mts test/qa-icw-single.test.mts"
+    "test": "node scripts/generate.mts && node ../../tools/dev/node-test.mts --test-concurrency=1 --test-timeout=180000 test/config.test.mts test/container-context.test.mts test/env.test.mts test/database.test.mts test/cny.test.mts test/ic-010-system-refs.test.mts test/ic-library-reuse.test.mts test/rebuild.test.mts test/auth-service.test.mts test/auth-platform-admin.test.mts test/sh-roles.test.mts test/ownership-registry.test.mts test/qa-icw-single.test.mts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

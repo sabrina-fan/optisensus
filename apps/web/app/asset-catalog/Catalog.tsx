@@ -1,4 +1,5 @@
 'use client'
+import { PublicOptions } from './Publish.tsx'
 import { useEffect, useMemo, useState } from 'react'
 import { list, detail, describeEntry, filterEntries, sourceLabel } from '../../lib/asset-catalog-client.ts'
 import type { CatalogResult, CatalogList, CatalogEntry } from '../../lib/asset-catalog-types.ts'
@@ -23,6 +24,11 @@ function useRead<T>(read: (signal: AbortSignal) => Promise<CatalogResult<T>>) {
     },
   }
 }
+function referenceHref({ workspaceId, workbench }: Tools['api'], id?: string) {
+  const query = new URLSearchParams({ workspaceId, workbench })
+  if (id) query.set('id', id)
+  return '/asset-catalog/reference?' + query.toString()
+}
 function Detail({ tools, id }: { tools: Tools; id: string }) {
   const { api } = tools
   const read = useMemo(
@@ -44,23 +50,38 @@ function Detail({ tools, id }: { tools: Tools; id: string }) {
       <small>{sourceLabel(item)}</small>
       <h2>{item.title}</h2>
       <p>{item.content ?? '文件版本 ' + item.version}</p>
+      {item.isReference && !item.public && !item.favorite && (
+        <a href={referenceHref(api, item.id)}>查看原始资料</a>
+      )}
+      <PublicOptions item={item} tools={tools} />
       <Actions item={item} tools={tools} />
     </>
   )
 }
-export function Catalog({
-  workspaceId,
-  workbench,
-  projects,
-}: {
-  workspaceId: string
-  workbench: WorkbenchKind
-  projects: ProjectSummary[]
-}) {
-  const api = useMemo(() => ({ workspaceId, workbench }), [workspaceId, workbench])
+type Props = { canWrite: boolean; workspaceId: string; workbench: WorkbenchKind; projects: ProjectSummary[] }
+export function Catalog(props: Props) {
+  const [shared, change] = useState(false)
+  return (
+    <main className="catalog">
+      <header>Optisensus　/　素材中心</header>
+      <h1>素材中心</h1>
+      <div className="actions">
+        <button aria-pressed={!shared} onClick={() => change(false)}>
+          个人库
+        </button>
+        <button aria-pressed={shared} onClick={() => change(true)}>
+          平台公共库
+        </button>
+      </div>
+      <Library key={String(shared)} {...props} shared={shared} />
+    </main>
+  )
+}
+function Library({ canWrite, workspaceId, workbench, projects, shared }: Props & { shared: boolean }) {
+  const api = useMemo(() => ({ workspaceId, workbench, canWrite }), [workspaceId, workbench, canWrite])
   const read = useMemo(
-    () => (signal: AbortSignal) => list(workspaceId, workbench, signal),
-    [workspaceId, workbench],
+    () => (signal: AbortSignal) => list(workspaceId, workbench, signal, shared ? 'public' : 'private'),
+    [workspaceId, workbench, shared],
   )
   const { result, reload } = useRead<CatalogList>(read)
   const [id, select] = useState('')
@@ -72,17 +93,17 @@ export function Catalog({
   const [query, search] = useState('')
   const data = result?.ok ? result.data : undefined
   return (
-    <main className="catalog">
-      <header>Optisensus　/　素材中心</header>
-      <h1>个人库</h1>
+    <>
       <div role="status">
         {!result ? (
-          '正在读取个人库…'
+          '正在读取素材…'
         ) : !result.ok ? (
           <>
             {result.message}
             <button onClick={reload}>重试</button>
           </>
+        ) : shared ? (
+          result.data.entries.length + ' 项 · 平台用户可见'
         ) : (
           describeList(result.data)
         )}
@@ -97,25 +118,35 @@ export function Catalog({
           select('')
         }}
       />
-      <SavePanel tools={tools} />
+      {!shared && canWrite && <a href={referenceHref(api)}>登记对标资料</a>}
+      {!shared && <SavePanel tools={tools} />}
       <output>{tools.message}</output>
       {data && (
-        <Directory entries={filterEntries(data.entries, query)} tools={tools} id={id} select={select} />
+        <Directory
+          shared={shared}
+          entries={filterEntries(data.entries, query)}
+          tools={tools}
+          id={id}
+          select={select}
+        />
       )}
-    </main>
+    </>
   )
 }
 
-function describeList({ entries, preflight: { unresolved } }: CatalogList) {
+function describeList({ entries, preflight }: CatalogList) {
+  const unresolved = preflight?.unresolved
   return entries.length + ' 项 · 仅自己可见' + (unresolved ? ' · ' + unresolved + ' 项归属待核实' : '')
 }
 
 function Directory({
+  shared,
   entries,
   tools,
   id,
   select,
 }: {
+  shared: boolean
   entries: CatalogEntry[]
   tools: Tools
   id: string
@@ -141,6 +172,8 @@ function Directory({
           <Detail key={id} tools={tools} id={id} />
         ) : entries.length ? (
           '选择左侧素材查看详情'
+        ) : shared ? (
+          '公共库暂无素材'
         ) : (
           '个人库暂无素材，请先在工作台加入素材。'
         )}

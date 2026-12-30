@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>对标资料 · 个人库</title>
+    <link rel="stylesheet" href="./reference.css" />
+  </head>
+  <body>
+    <main class="ref-entry">
+      <div role="status">请从已登录的工作台打开此页。</div>
+      <div id="content" hidden>
+        <nav><a href="./index.html">返回个人库</a></nav>
+        <h1>登记对标资料</h1>
+        <form hidden>
+          <fieldset>
+            <legend>资料来源</legend>
+            <label>标题<input name="title" maxlength="200" required /></label>
+            <label
+              >来源名称<input name="sourceLabel" placeholder="账号、作者或采集方" maxlength="120" required
+            /></label>
+            <label>采集时间<input type="datetime-local" name="collectedAt" required /></label>
+            <label
+              >用途<select name="usage">
+                <option value="reference">仅作参考</option>
+                <option value="analysis">允许主动分析</option>
+              </select></label
+            >
+            <p>手动登记的资料标记为待核实。保存不会访问外站或启动分析。</p>
+          </fieldset>
+          <fieldset>
+            <legend>原始资料</legend>
+            <p>文案、链接和本人上传的图片或视频至少选一项。原件仅自己可见。</p>
+            <label class="wide">原始文案<textarea rows="3" name="text" maxlength="20000"></textarea></label>
+            <label
+              >来源链接<input name="sourceUrl" type="url" placeholder="https://" maxlength="2048"
+            /></label>
+            <label
+              >关联媒体<select name="mediaEntryId">
+                <option value="">不关联媒体</option>
+              </select></label
+            >
+            <p id="media"></p>
+          </fieldset>
+          <fieldset>
+            <legend>分享范围</legend>
+            <label class="wide"
+              >分析摘要<textarea name="summary" rows="2" maxlength="2000" required></textarea>
+            </label>
+            <label class="check"><input type="checkbox" name="share" />允许发布摘要</label>
+            <p>保存后仍为私有。另行发布时，摘要和来源名称对平台用户可见。</p>
+          </fieldset>
+          <div id="feedback" role="status"></div>
+          <button type="submit">存入个人库</button>
+        </form>
+        <dl></dl>
+      </div>
+    </main>
+    <script id="context" type="application/json">
+      null
+    </script>
+    <script type="module">
+      import { bindBusinessHost } from './host.js'
+      import { assetCatalog, referenceEntry } from './shared.js'
+      const context = document.querySelector('#context')
+      const scope = JSON.parse(context.textContent)
+      context.remove()
+      const content = document.querySelector('#content'),
+        status = document.querySelector('[role=status]')
+      function mount() {
+        const host = bindBusinessHost({
+          ...scope,
+          clear: () => {
+            content.replaceChildren()
+            status.replaceChildren()
+          },
+          onLoss: () => {
+            status.textContent = '访问已变化，请重新打开工作台。'
+          },
+        })
+        const { workbench, workspace, canWrite } = scope.detail
+        const api = { workspaceId: workspace.id, workbench }
+        const query = new URLSearchParams(location.search)
+        const id = query.get('id')
+        const form = document.querySelector('form')
+        const intent = assetCatalog.createIntent()
+        content.hidden = false
+        status.textContent = ''
+        document.querySelector('nav a').href = './index.html?' + new URLSearchParams(api)
+        function show(item) {
+          document.querySelector('h1').textContent = item.title
+          form.remove()
+          status.textContent = '已存入个人库'
+          for (const [label, value] of referenceEntry.referenceFields(item)) {
+            const dt = document.createElement('dt'),
+              dd = document.createElement('dd')
+            dt.textContent = label
+            dd.textContent = value
+            document.querySelector('dl').append(dt, dd)
+          }
+        }
+        function retry(node, message, fn) {
+          const button = document.createElement('button')
+          button.type = 'button'
+          button.textContent = '重试'
+          button.onclick = () => {
+            node.textContent = '正在读取…'
+            fn()
+          }
+          node.replaceChildren(message, button)
+        }
+        function read() {
+          host.run(
+            (signal) => referenceEntry.readReference(api, id, signal),
+            (result) => (result.ok ? show(result.data) : retry(status, result.message, read)),
+          )
+        }
+        if (id) {
+          read()
+          return
+        }
+        if (!canWrite) {
+          status.textContent = '当前工作台只读，无法登记资料。'
+          return
+        }
+        form.hidden = false
+        form.elements.collectedAt.value = referenceEntry.localMinute(new Date())
+        function media() {
+          host.run(
+            (signal) => assetCatalog.list(workspace.id, workbench, signal),
+            (result) => {
+              const note = document.querySelector('#media')
+              if (!result.ok) return retry(note, result.message, media)
+              note.textContent = '如需添加文件，请先在个人库另存本人上传的项目素材。'
+              for (const item of result.data.entries) {
+                if (referenceEntry.canAttachMedia(item))
+                  form.elements.mediaEntryId.add(new Option(item.title, item.id))
+              }
+            },
+          )
+        }
+        media()
+        form.onsubmit = (event) => {
+          event.preventDefault()
+          const button = form.querySelector('[type=submit]')
+          if (button.disabled) return
+          const data = referenceEntry.referenceDraft(new FormData(form), intent)
+          for (const field of form.querySelectorAll('fieldset,button')) field.disabled = true
+          const feedback = document.querySelector('#feedback')
+          feedback.textContent = '正在保存…'
+          host.run(
+            (signal) => referenceEntry.saveReference(api, data, signal),
+            (result) => {
+              if (!result.ok) {
+                for (const field of form.querySelectorAll('fieldset,button')) field.disabled = false
+                feedback.textContent = result.message
+                return
+              }
+              query.set('id', result.data.id)
+              history.replaceState(null, '', '?' + query)
+              show(result.data)
+            },
+          )
+        }
+      }
+      if (scope) mount()
+    </script>
+  </body>
+</html>

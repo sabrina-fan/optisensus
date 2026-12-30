@@ -1,3 +1,5 @@
+import { prepareInline, bindInline, type InlinePlan } from './canvas-library/inline.js'
+import type { AuthorizedWorkbenchScope } from './workbench-access.service.js'
 import { retainDirectorModels } from './canvas/director-models.ts'
 import type { BusinessTransaction } from '@optisensus/database'
 import type { CanvasStore } from './canvas-store.ts'
@@ -32,6 +34,7 @@ export type SaveCanvasDocumentWithPersonalAssetsInput = ImportResources & {
   document: unknown
   imports?: readonly CanvasPersonalImport[] | undefined
   store: CanvasStore
+  reauthorize?: () => Promise<AuthorizedWorkbenchScope>
   now?: (() => Date) | undefined
 }
 
@@ -173,7 +176,7 @@ function canvasScope({ scope }: ImportResources) {
   return { workspaceId: scope.workspaceId, ownerNamespace: scope.ownerNamespace, workbench: 'ic' as const }
 }
 
-type SaveState = { releases?: CanvasResourceRelease }
+type SaveState = { releases?: CanvasResourceRelease; inline?: InlinePlan }
 
 async function saveLocked(
   input: SaveCanvasDocumentWithPersonalAssetsInput,
@@ -197,7 +200,10 @@ async function saveLocked(
         }
         if (imports.length > 0 && !prepared) versionConflict()
         const persisted = await locked.persist(
-          retainDirectorModels(current.document, prepared?.document ?? document),
+          retainDirectorModels(
+            current.document,
+            saveState.inline?.document ?? prepared?.document ?? document,
+          ),
         )
         const receiptScope = { ...scope, canvasId: input.canvasId }
         saveState.releases = await locked.runInTransaction(async (transaction) => {
@@ -206,6 +212,7 @@ async function saveLocked(
             { ...receiptScope, now },
             canvasDocumentRelease(input.canvasId, current.document, persisted.document),
           )
+          if (saveState.inline) await bindInline(transaction, input, saveState.inline)
           const users = [...released.personalUsers]
           if (prepared) {
             users.push(await bindImportsInTransaction(transaction, input, persisted.document, prepared, now))
@@ -230,10 +237,11 @@ export async function saveCanvasDocumentWithPersonalAssets(
   let saved: CanvasProject
   try {
     let prepared: PreparedImports | undefined
-    if (imports.length > 0) {
+    if (imports.length > 0 || document.nodes.some((n) => typeof n.metadata.dataUrl === 'string')) {
       const current = await input.store.open({ scope: canvasScope(input), projectId: input.canvasId })
       if (validateSave(current, document, imports, input.expectedVersion) === 'save') {
-        prepared = await prepareImports(input, document, imports, temporary)
+        if (imports.length) prepared = await prepareImports(input, document, imports, temporary)
+        state.inline = await prepareInline(input, current, prepared?.document ?? document, temporary)
       }
     }
     saved = await saveLocked(input, document, prepared, state)

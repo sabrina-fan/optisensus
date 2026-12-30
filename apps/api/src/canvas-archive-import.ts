@@ -1,3 +1,4 @@
+import { archivePrefix } from './canvas-library/receipt.ts'
 import { CanvasError } from './canvas/index.ts'
 import { normalizedContentType } from './asset-views.ts'
 import type { AssetStore } from './asset-store.ts'
@@ -284,7 +285,10 @@ export async function importCanvasArchive(
           planScope.ownerNamespace,
         ),
     },
-    idFactory,
+    (kind) =>
+      kind === 'ref'
+        ? archivePrefix(params.caller.actorId, params.caller.ownerNamespace) + idFactory(kind)
+        : idFactory(kind),
   )
   const state: RollbackState = {
     assetAttempted: false,

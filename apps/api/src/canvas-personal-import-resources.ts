@@ -21,7 +21,6 @@ import type {
   PersonalAssetRecord,
   PersonalAssetReferenceRecord,
   PersonalAssetScope,
-  PersonalAssetUploadedFile,
 } from './personal-assets/types.ts'
 import type { PlatformAssetsClient, PlatformCaller } from './platform-assets.client.ts'
 
@@ -39,7 +38,10 @@ type ProjectBinding = {
   linkId: string
   referenceId: string
   holderId: string
-  upload: PersonalAssetUploadedFile
+  upload: Pick<
+    PersonalAssetFileRecord,
+    'assetVersionId' | 'platformUploadId' | 'fileName' | 'contentType' | 'byteSize' | 'sha256'
+  >
 }
 
 export type ImportSpec = {
@@ -94,6 +96,58 @@ function mediaNode(spec: ImportSpec, file: PersonalAssetFileRecord, project: Pro
   }
 }
 
+async function verifiedVersion(input: ImportResources, file: PersonalAssetFileRecord) {
+  const current = await input.platform.getVersion(input.caller, file.assetVersionId)
+  if (
+    current.status !== 'ready' ||
+    current.versionId !== file.assetVersionId ||
+    current.sha256 !== file.sha256 ||
+    current.byteSize !== file.byteSize ||
+    current.contentType !== file.contentType
+  )
+    throw new PersonalAssetError('PERSONAL_ASSET_VERSION_UNAVAILABLE')
+}
+async function existingLink(input: ImportResources, file: PersonalAssetFileRecord) {
+  const { workspaceId, ownerNamespace } = input.scope
+  const link = await input.assetStore.versionLinkByPlatformId(
+    file.assetVersionId,
+    workspaceId,
+    ownerNamespace,
+  )
+  if (
+    !link ||
+    link.platformUploadId !== file.platformUploadId ||
+    link.sha256 !== file.sha256 ||
+    link.byteSize !== file.byteSize ||
+    link.contentType !== file.contentType
+  )
+    conflict()
+  const asset = await input.assetStore.assetById(link.assetId, workspaceId, ownerNamespace)
+  if (
+    asset?.status !== 'active' ||
+    (await input.assetStore.referenceFor(input.canvasId, link.assetId, workspaceId, ownerNamespace))
+  )
+    conflict()
+  await verifiedVersion(input, file)
+  return { assetId: link.assetId, linkId: link.id, upload: file }
+}
+async function projectVersion(
+  input: ImportResources,
+  entry: PersonalAssetRecord,
+  file: PersonalAssetFileRecord,
+) {
+  if (entry.kind !== 'model' && entry.id.startsWith('cae_n')) {
+    return existingLink(input, file)
+  }
+  const bytes = await fetchPersonalVersionBytes(input.platform, input.caller, file)
+  const upload = await uploadPersonalBytes(input.platform, input.caller, {
+    fileName: file.fileName,
+    contentType: file.contentType,
+    bytes,
+  })
+  return { assetId: 'ast_' + randomUUID(), linkId: 'alv_' + randomUUID(), upload }
+}
+
 async function copyMedia(
   input: ImportResources,
   spec: ImportSpec,
@@ -102,15 +156,10 @@ async function copyMedia(
   leaseOwner: string,
 ): Promise<ImportSpec> {
   const { node, personalHolderId } = spec
-  const bytes = await fetchPersonalVersionBytes(input.platform, input.caller, file)
-  const upload = await uploadPersonalBytes(input.platform, input.caller, {
-    fileName: file.fileName,
-    contentType: file.contentType,
-    bytes,
-  })
+  const { assetId, linkId, upload } = await projectVersion(input, spec.entry, file)
   const project: ProjectBinding = {
-    assetId: `ast_${randomUUID()}`,
-    linkId: `alv_${randomUUID()}`,
+    assetId,
+    linkId,
     referenceId: `ref_${randomUUID()}`,
     holderId: `canvas-personal:${input.canvasId}:${node.id}:${randomUUID().slice(0, 8)}`,
     upload,

@@ -1,8 +1,10 @@
+import { privateList, publicList, collect, read } from './public-access.js'
+import { publish, withdraw } from './publications.js'
 import { PersonalAssetError, PERSONAL_ASSET_FAILURES } from '../personal-assets/errors.js'
 import { AssetDatabaseService } from '../asset-database.service.js'
 import { PlatformAssetsClient } from '../platform-assets.client.js'
 import { resolveApiConfig } from '../platform-readiness.js'
-import { entryView, invalid, matches, denied, type CatalogContext } from './policy.js'
+import { invalid, matches, denied, type CatalogContext } from './policy.js'
 import { save, remove } from './private.js'
 import { select } from './select.js'
 import { AccessDatabaseService } from '../access-database.service.js'
@@ -45,44 +47,42 @@ export class AssetCatalogController implements OnModuleDestroy {
         requestHeader(request, 'cookie'),
         'read_asset_catalog',
       )
-      const query = request.query as Record<string, unknown>
-      if (
-        Object.entries(query).some(
-          ([k, v]) => !['scope', 'q', 'category'].includes(k) || typeof v !== 'string' || v.length > 200,
-        ) ||
-        (query.scope !== undefined && query.scope !== 'private')
-      )
-        accessFail('INVALID_CATALOG_QUERY', '请检查素材库筛选条件', 400, 'invalid_catalog_query')
+      const query = parseQuery(request.query)
       const db = await this.database()
-      const access = await this.openings.store()
-      const directory = await db.$transaction((tx) => legacyDirectory(tx, actor.userId, access))
-      const rows = await db.assetCatalogEntry.findMany({
-        where: { userId: actor.userId, status: 'active' },
-        orderBy: { createdAt: 'desc' },
-      })
-      const entries = [...rows.map(entryView), ...directory.entries].filter((row) =>
-        matches(row, filterValue(query.q), filterValue(query.category)),
-      )
       const id = routeParam(request, 'id')
-      if (!id) return { status: 200, body: { status: 'ok', ...directory, entries } }
-      const entry = entries.find((item) => item.id === id)
-      if (!entry) accessFail('CATALOG_NOT_FOUND', '素材不存在或已移除', 404, 'catalog_not_found')
-      return { status: 200, body: { status: 'ok', entry } }
+      const shared = id ? id.startsWith('pub_') : query.scope === 'public'
+      if (shared) {
+        const entries = await publicList(db, actor.userId, id)
+        return directoryResponse(entries, id, query)
+      }
+      const access = await this.openings.store()
+      const legacy = await db.$transaction((tx) => legacyDirectory(tx, actor.userId, access))
+      const rows = await privateList(db, actor.userId)
+      return directoryResponse([...rows, ...legacy.entries], id, query, legacy.preflight)
     })
   }
 
-  @Post(['entries', ':id/remove', ':id/select'])
+  @Post([
+    'entries',
+    ':id/remove',
+    ':id/select',
+    ':id/publish',
+    ':id/withdraw',
+    ':id/collect',
+    ':id/read-grants',
+  ])
   write(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
     return executeHttpResult(reply, 'asset_catalog.write_failed', async () => {
       const workspaceId = routeParam(request, 'workspaceId')
       const workbench = routeParam(request, 'workbench')
       const cookieHeader = requestHeader(request, 'cookie')
+      const action = request.routeOptions.url?.split('/').at(-1)
       const actor = await this.access.authorizeScope(
         workspaceId,
         workbench,
         cookieHeader,
         'write_asset_catalog',
-        true,
+        action !== 'read-grants',
       )
       const ctx: CatalogContext = {
         actor,
@@ -101,7 +101,6 @@ export class AssetCatalogController implements OnModuleDestroy {
         },
       }
       const id = routeParam(request, 'id')
-      const action = request.routeOptions.url?.split('/').at(-1)
       return dispatch(ctx, id, action, request.body)
     })
   }
@@ -112,6 +111,10 @@ async function dispatch(ctx: CatalogContext, id: string, action: string | undefi
     if (action === 'entries') return await save(ctx, body)
     if (action === 'remove') return await remove(ctx, id, body)
     if (action === 'select') return await select(ctx, id, body)
+    if (action === 'publish') return await publish(ctx, id, body)
+    if (action === 'withdraw') return await withdraw(ctx, id, body)
+    if (action === 'collect') return await collect(ctx, id, body)
+    if (action === 'read-grants') return await read(ctx, id, body)
     return invalid()
   } catch (error) {
     if (!(error instanceof PersonalAssetError)) throw error
@@ -122,4 +125,28 @@ async function dispatch(ctx: CatalogContext, id: string, action: string | undefi
 
 function filterValue(value: unknown) {
   return typeof value === 'string' ? value : ''
+}
+
+function parseQuery(value: unknown) {
+  const query = value as Record<string, unknown>
+  if (
+    Object.entries(query).some(
+      ([k, v]) => !['scope', 'q', 'category'].includes(k) || typeof v !== 'string' || v.length > 200,
+    )
+  )
+    invalid()
+  if (query.scope !== undefined && !['private', 'public'].includes(filterValue(query.scope))) invalid()
+  return { scope: query.scope, q: filterValue(query.q), category: filterValue(query.category) }
+}
+function directoryResponse(
+  rows: Record<string, unknown>[],
+  id: string,
+  query: ReturnType<typeof parseQuery>,
+  preflight?: unknown,
+) {
+  const entries = rows.filter((row) => matches(row, query.q, query.category))
+  if (!id) return { status: 200, body: { status: 'ok', entries, preflight } }
+  const entry = entries.find((item) => item.id === id)
+  if (!entry) accessFail('CATALOG_NOT_FOUND', '素材不存在或已移除', 404, 'catalog_not_found')
+  return { status: 200, body: { status: 'ok', entry } }
 }
