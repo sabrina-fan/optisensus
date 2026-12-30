@@ -15,7 +15,7 @@ import {
 } from './policy.js'
 import { reserve } from './holds.js'
 
-export function sourceFile(row: Row) {
+function sourceFile(row: Row) {
   const source = row.source as Row
   const version = String(row.assetVersionId)
   if (
@@ -40,7 +40,7 @@ export function sourceFile(row: Row) {
     updatedAt: '',
   }
 }
-export async function own(ctx: CatalogContext, id: string) {
+async function own(ctx: CatalogContext, id: string) {
   const row = await ctx.db.assetCatalogEntry.findFirst({
     where: { id, userId: ctx.actor.userId, status: 'active' },
   })
@@ -48,7 +48,7 @@ export async function own(ctx: CatalogContext, id: string) {
   if ((row.rights as Row).reference !== true) denied()
   return row
 }
-export async function lockEntry(tx: BusinessModels, row: Row) {
+async function lockEntry(tx: BusinessModels, row: Row) {
   const updated = await tx.assetCatalogEntry.updateMany({
     where: { id: row.id, userId: row.userId, status: 'active', assetVersionId: row.assetVersionId },
     data: { status: 'active' },
