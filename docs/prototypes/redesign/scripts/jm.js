@@ -13,6 +13,65 @@
 
   /* ─────────────── 主界面 ─────────────── */
 
+  const preferenceKey = 'optisensus:jm:demo:task-days'
+  const expanded = new Map()
+  try {
+    const saved = JSON.parse(localStorage.getItem(preferenceKey) || '{}')
+    for (const [day, open] of Object.entries(saved)) {
+      if (typeof open === 'boolean') expanded.set(day, open)
+    }
+  } catch { /* 无法读取偏好时沿用默认展开方式 */ }
+
+  function taskButton(i) {
+    const a = tasks[i]
+    return (
+            `<button type="button" class="task-item${i === state.current ? ' on' : ''}" data-task="${i}"${i === state.current ? ' aria-current="true"' : ''}>` +
+            `<span class="task-no" aria-hidden="true">0${i + 1}</span>` +
+            `<span class="task-thumb" style="background-position:${i % 2 ? 'right' : 'center'}" aria-hidden="true"></span>` +
+            `<span class="task-copy"><b>${esc(a.name)}</b><small>${a.tour ? '场景带看' : '连续口播'}</small></span></button>`
+    )
+  }
+
+  function taskGroups() {
+    const days = new Map()
+    tasks.forEach((task, i) => {
+      const day = String(task.createdAt || task.updatedAt || '').slice(0, 10) || '其他任务'
+      if (!days.has(day)) days.set(day, [])
+      days.get(day).push(i)
+    })
+    return [...days.keys()].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0)).map((day, index) => {
+      const rows = days.get(day)
+      const current = rows.includes(state.current)
+      const open = expanded.get(day) ?? index === 0
+      return `<div class="jm-day"><button type="button" data-day="${esc(day)}" aria-expanded="${open}" data-current="${current}">` +
+        `<span>${esc(day)}</span><span>${current ? '当前 · ' : ''}${rows.length}条</span></button>` +
+        `<div class="jm-day-items">${rows.map(taskButton).join('')}</div></div>`
+    }).join('')
+  }
+
+  function wireGroups() {
+    const buttons = $$('#taskList [data-day]')
+    const all = $('#foldTasks')
+    function updateLabel() {
+      const label = buttons.some(b => b.ariaExpanded === 'true') ? '全部折叠' : '全部展开'
+      all.querySelector('span').textContent = label
+      all.setAttribute('aria-label', label + '任务')
+    }
+    function apply(targets, open) {
+      for (const button of targets) {
+        expanded.set(button.dataset.day, open)
+        button.ariaExpanded = String(open)
+      }
+      updateLabel()
+      try {
+        localStorage.setItem(preferenceKey, JSON.stringify(Object.fromEntries(expanded)))
+      } catch { /* 仍保留当前页面的展开状态 */ }
+    }
+    updateLabel()
+    buttons.forEach(b => b.addEventListener('click', () => apply([b], b.ariaExpanded !== 'true')))
+    all.addEventListener('click', () => apply(buttons, !buttons.some(b => b.ariaExpanded === 'true')))
+  }
+
   function taskSidebar() {
     return (
       `<aside class="jm-side">` +
@@ -20,15 +79,7 @@
       `<button type="button" class="jm-new" id="createTask"><span aria-hidden="true">＋</span>新建口播任务</button>` +
       `<div class="jm-side-label"><span>口播任务</span><span class="jm-count">${tasks.length}</span></div>` +
       `<div class="jm-tasks" id="taskList">` +
-      tasks
-        .map(
-          (a, i) =>
-            `<button type="button" class="task-item${i === state.current ? ' on' : ''}" data-task="${i}"${i === state.current ? ' aria-current="true"' : ''}>` +
-            `<span class="task-no" aria-hidden="true">0${i + 1}</span>` +
-            `<span class="task-thumb" style="background-position:${i % 2 ? 'right' : 'center'}" aria-hidden="true"></span>` +
-            `<span class="task-copy"><b>${esc(a.name)}</b><small>${a.tour ? '场景带看' : '连续口播'}</small></span></button>`,
-        )
-        .join('') +
+      taskGroups() +
       `</div>` +
       `<div class="jm-side-tools">` +
       `<button type="button" class="jm-tool" id="personLibBtn" aria-label="人物与音色">${ico('users')}<span>人物与音色</span></button>` +
@@ -195,12 +246,7 @@
   function wireTaskList() {
     $('#createTask').addEventListener('click', createTask)
     $('#personLibBtn').addEventListener('click', personLib)
-    $('#foldTasks').addEventListener('click', (ev) => {
-      const items = $$('.task-item')
-      const hide = !items[0]?.hidden
-      items.forEach((x) => (x.hidden = hide))
-      ev.currentTarget.textContent = hide ? '全部展开' : '全部折叠'
-    })
+    wireGroups()
     $('#trashBtn').addEventListener('click', trash)
     $('#settingsBtn').addEventListener('click', settingsPage)
     $('#authBtn').addEventListener('click', platformLogin)
@@ -285,7 +331,7 @@
   }
 
   function createTask() {
-    tasks.unshift({ name: '新建口播 ' + (tasks.length + 1), text: '', tour: false, person: state.preferred, voice: state.preferred })
+    tasks.unshift({ createdAt: new Date().toISOString(), name: '新建口播 ' + (tasks.length + 1), text: '', tour: false, person: state.preferred, voice: state.preferred })
     state.current = 0
     state.portraitIdx = 0
     markDraft()

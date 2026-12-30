@@ -5,6 +5,7 @@ import { WorkspaceLayout } from '../../workbench/layouts/WorkspaceLayout.tsx'
 import { LayerBrowser, ShowLayers } from './CanvasStudio.tsx'
 import { useBoardClipboard } from './board-clipboard.ts'
 import { ConnectionMenu } from './ConnectionMenu.tsx'
+import { ClearBoard } from './BoardActions.tsx'
 import { BoardIcon } from './BoardIcon.tsx'
 import { BoardAssistant } from './BoardAssistant.tsx'
 import { screenToWorld, zoomViewportAt } from '../../ic-002/canvas-lab/viewport.ts'
@@ -205,6 +206,7 @@ function Bar({ b, state, canvas, cyHref }: { b: Board } & Props) {
         </button>
         <Jump name="节点工具" dirty={state.canWrite && b.dirty} />
         <Background b={b} />
+        <ClearBoard b={b} />
         <button
           className={styles.primary}
           data-testid="board-save"

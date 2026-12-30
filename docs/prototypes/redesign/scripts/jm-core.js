@@ -12,8 +12,8 @@ const jmStudio = (function () {
   /* ─────────────── 任务状态 ─────────────── */
 
   const tasks = store.get('jmTasks', [
-    { name: '沙丘之上', text: '日落前的最后五分钟，风把沙丘一层层推向远方。\n沿着这条金色的山脊，和我一起走进暮色。', tour: false },
-    { name: '黄昏漫游', text: '跟我从营地出发，沿着这条小路走到观景台。\n今天的最后一站，是落日下的沙海。', tour: true },
+    { name: '沙丘之上', createdAt: '2026-04-10', text: '日落前的最后五分钟，风把沙丘一层层推向远方。\n沿着这条金色的山脊，和我一起走进暮色。', tour: false },
+    { name: '黄昏漫游', createdAt: '2026-04-09', text: '跟我从营地出发，沿着这条小路走到观景台。\n今天的最后一站，是落日下的沙海。', tour: true },
   ])
   let current = Math.min(store.get('jmCurrent', 0), Math.max(0, tasks.length - 1))
   if (current < 0) current = 0

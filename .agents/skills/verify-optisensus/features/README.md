@@ -4,6 +4,13 @@
 |---|---|---|
 | IC-BOARD-QUICKADD 画布新建 | 缩放平移后双击空白处，取消后再建节点，重开核对落点；只读时拒绝 | Web `ic-board-quickadd.spec.mts` |
 | IC-PANORAMA-FULLSCREEN 全景查看 | 在全景节点进入沉浸查看，旋转后按 Esc 返回，撤权时清除像素 | Web `ic-003-board-panorama.spec.mts` |
+| IC-ARCHIVE-MULTI 多选归档 | 项目列表与画布库按顺序选两张，导出带媒体的 ZIP 并逐张导回重开 | Web `ic-archive-multi.spec.mts` |
+| IC-DELETE-SCOPE 按范围删除 | 切换选中与全部，取消、确认、核对版本冲突并重试失败项 | Web `ic-delete-scope.spec.mts` |
+| IC-BOARD-CLEAR 清空画布 | 取消和确认清空，撤销恢复分组、连线和媒体，保存后重开 | Web `ic-board-clear.spec.mts` |
+| CY-FOLDER-PICK 本地目录 | 连接目录，检索、预览和重扫，确认只上传拖入项目的文件 | Web `cy-folder-pick.spec.mts` |
+| JM-TASK-GROUPS 日期分组 | 口播列表折叠单日和全部，重开并切换账号核对偏好 | Web `jm-task-groups-html.spec.mts`、`jm-task-groups-react.spec.mts` |
+| IC-NODE-CONFIG 节点模式 | 连线生成中切换节点、模式及音色，保存重开，核对失效参考音频拒绝 | Web `ic-node-config.spec.mts` |
+| IC-VIDEO-FRAMES 首尾帧 | 指定、交换和清除首尾帧，重开并核对单帧与双帧任务 | Web `ic-video-frames.spec.mts` |
 | [统一验证与复验](cli.md) | pnpm verify | .cache/verify/ 下的运行记录 |
 | [筛选与检查行为对照](report.md) | pnpm migration:verify | .cache/migration/report.png |
 | [本地媒体代理与下载截图](player.md) | pnpm test:media 和 pnpm migration:verify | .cache/migration/player.png |

@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { ResizablePanel } from '@optisensus/ui'
+import { TaskGroups } from './task-groups.tsx'
 import studio from './rail.module.css'
 import type { JmTaskSummary, JmTaskTrashEntry } from '../../../../../../lib/narration-types.ts'
 import styles from './narration.module.css'
@@ -207,6 +208,7 @@ function TaskTools({
 }
 
 function TaskItems({
+  preferenceKey,
   codes,
   tasks,
   activeTaskId,
@@ -215,6 +217,7 @@ function TaskItems({
   onOpen,
   onRequestDelete,
 }: {
+  preferenceKey: string
   codes: ReadonlyMap<string, string>
   tasks: readonly JmTaskSummary[]
   activeTaskId: string | null
@@ -231,8 +234,8 @@ function TaskItems({
     )
   }
   return (
-    <ul className={studio.list} data-testid="narration-task-list">
-      {tasks.map((task) => (
+    <TaskGroups preferenceKey={preferenceKey} tasks={tasks} activeTaskId={activeTaskId}>
+      {(task) => (
         <TaskItem
           key={task.id}
           code={codes.get(task.id) ?? task.id}
@@ -243,12 +246,13 @@ function TaskItems({
           onOpen={onOpen}
           onRequestDelete={onRequestDelete}
         />
-      ))}
-    </ul>
+      )}
+    </TaskGroups>
   )
 }
 
 type NarrationTaskListProps = {
+  preferenceKey: string
   projectNavigation?: React.ReactNode
   children: React.ReactNode
   tasks: readonly JmTaskSummary[]
@@ -382,7 +386,7 @@ export function NarrationTaskList(props: NarrationTaskListProps) {
           moreButton={moreButton}
         />
         <div className={studio.scroll}>
-          <TaskItems {...props} codes={codes} />
+          <TaskItems key={props.preferenceKey} {...props} codes={codes} />
         </div>
         <TaskTools
           {...props}

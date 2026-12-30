@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>首尾帧复验</title>
+  <style>
+    body {
+      background: #f6f7fa;
+      color: #202633;
+      font: 16px/1.6 system-ui;
+    }
+    main {
+      background: white;
+      border-radius: 14px;
+      margin: 8vh auto;
+      width: min(90%, 34rem);
+      padding: 2rem;
+    }
+    button,
+    select {
+      font: inherit;
+      padding: 0.45rem;
+      border: 1px solid #abb7cb;
+      border-radius: 6px;
+    }
+    button {
+      background: #344ea5;
+      color: white;
+    }
+    output {
+      display: block;
+      margin-top: 1rem;
+    }
+  </style>
+  <main>
+    <h2>视频首尾帧</h2>
+    <form>
+      <label
+        >首帧
+        <select name="start" required></select
+      ></label>
+      <label
+        >尾帧
+        <select name="end">
+          <option value="">不指定</option>
+        </select></label
+      >
+      <button disabled>保存首尾帧</button>
+    </form>
+    <output></output>
+  </main>
+  <script type="module">
+    import { canvas, canvasNodes } from './ic.js'
+    const [ws, id, model] = location.hash.slice(1).split('/')
+    const form = document.querySelector('form')
+    const output = document.querySelector('output')
+    const button = document.querySelector('button')
+    const { start, end } = form.elements
+    async function open() {
+      const result = await canvas.openCanvas(ws, id)
+      if (!result.ok) throw Error(result.error.message)
+      const { document: doc, version } = result.value
+      const target = doc.nodes.find((n) => n.type === 'config')
+      const { firstFrameNodeId, lastFrameNodeId } = target.metadata
+      for (const select of [start, end]) {
+        select.options.length = select === end ? 1 : 0
+        for (const n of doc.nodes.filter(
+          (n) =>
+            n.type === 'image' && doc.edges.some((e) => e.fromNodeId === n.id && e.toNodeId === target.id),
+        ))
+          select.add(new Option(n.title, n.id))
+      }
+      start.value = firstFrameNodeId || ''
+      end.value = lastFrameNodeId || ''
+      output.textContent = '画布版本 ' + version + ' · ' + target.metadata.composerContent
+      button.disabled = false
+      form.onsubmit = async (e) => {
+        e.preventDefault()
+        button.disabled = true
+        try {
+          const profiles = await canvasNodes.nodeProfiles(ws, 'video')
+          if (!profiles.some((p) => p.profileKey === model)) throw Error('模型不可用')
+          if (start.value === end.value) throw Error('首尾帧已重复')
+          const metadata = { ...target.metadata, firstFrameNodeId: start.value }
+          if (end.value) metadata.lastFrameNodeId = end.value
+          else delete metadata.lastFrameNodeId
+          const nodes = doc.nodes.map((n) => (n === target ? { ...n, metadata } : n))
+          const saved = await canvas.saveCanvasDocument(ws, id, version, { ...doc, nodes })
+          if (!saved.ok) throw Error(saved.error.message)
+          await open()
+        } catch (error) {
+          output.textContent = error.message
+          button.disabled = false
+        }
+      }
+    }
+    open().catch((error) => (output.textContent = error.message))
+  </script>
+</html>

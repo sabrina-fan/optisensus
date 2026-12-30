@@ -58,3 +58,36 @@
   accent-color: var(--os-color-accent);
   cursor: pointer;
 }
+.actions .danger {
+  color: var(--os-color-danger);
+}
+.dialog {
+  color: var(--os-color-text);
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  border-radius: 14px;
+  width: min(400px, 90vw);
+  padding: 22px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.dialog::backdrop {
+  background: rgb(20 16 10 / 38%);
+}
+.dialog h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.dialog .actions {
+  justify-content: flex-end;
+  margin: 18px 0 0;
+}
+.results {
+  max-height: 40vh;
+  overflow: auto;
+  line-height: 1.6;
+}
+.results > div {
+  border-top: 1px solid var(--os-color-border);
+  padding: 8px 0;
+}

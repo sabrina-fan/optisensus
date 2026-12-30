@@ -115,7 +115,7 @@ function CanvasList({
         </details>
       )}
       {!recent.length && <p>暂无画布</p>}
-      <CanvasBatch detail={detail} canvases={recent} disabled={busy !== null}>
+      <CanvasBatch onFinish={reload} detail={detail} canvases={recent} disabled={busy !== null}>
         {(canvas) => (
           <a href={'/ic-001/canvas?' + new URLSearchParams({ workspaceId, canvasId: canvas.id })}>
             <CanvasLayoutPreview canvas={canvas} />

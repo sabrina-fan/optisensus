@@ -1,3 +1,5 @@
+import { speech } from './canvas-node-audio.ts'
+export { audioFields } from './canvas-node-audio.ts'
 import { isVideoPurpose } from '../../video-generation-types.ts'
 import { publishedVideo, publishedModeError, videoFrames } from '../../video-generation-policy.ts'
 import { asRecord } from '../../identity-client.ts'
@@ -15,61 +17,6 @@ export function nodePurpose(kind: string) {
   if (kind === 'text') return 'text.generate'
   if (kind === 'audio') return 'speech.synthesize'
   return 'media.generate'
-}
-
-function speech(text: string, meta: Meta, profile: Profile) {
-  const key = profile.modelId.toLowerCase()
-  if (key === 'glm-tts' && text.length > 1024) throw new Error('GLM-TTS 文本不能超过 1024 个字符')
-  if (/clone|design/u.test(key) || meta.mimoVoiceDesignPrompt)
-    throw new Error('当前语音网关不支持节点克隆或音色设计')
-  const preset = voicePreset(key)
-  return voiceSettings(text, meta, preset, profile.parameters?.voice)
-}
-function voicePreset(key: string) {
-  const presets = [
-    { match: key === 'glm-tts', prefix: 'glmTts', voice: 'tongtong' },
-    { match: key.includes('gemini'), prefix: 'geminiTts', voice: 'Kore' },
-    { match: key.includes('mimo'), prefix: 'mimoTts', voice: '冰糖' },
-    { match: key.includes('grok'), prefix: 'grokTts', voice: 'eve' },
-    {
-      match: /^(?:minimax-)?speech-(?:0[12]|2\.[68])-(?:hd|turbo)$/u.test(key),
-      prefix: 'miniMaxTts',
-      voice: 'female-yujie',
-    },
-  ]
-  return presets.find((p) => p.match) ?? { prefix: 'audio', voice: 'alloy' }
-}
-function authorizedVoice(
-  meta: Meta,
-  preset: ReturnType<typeof voicePreset>,
-  schema: ModelCapability['parameters'][string] | undefined,
-) {
-  const voice = field(meta[preset.prefix + 'Voice']) || field(schema?.default) || preset.voice
-  if (schema?.type === 'enum' && !schema.enum?.includes(voice))
-    throw new Error('该音色未授权，请核对节点或档案音色')
-  if (!/^[A-Za-z0-9._:-]{1,128}$/u.test(voice)) throw new Error('该音色需要网关授权别名')
-  return voice
-}
-
-function voiceSettings(
-  text: string,
-  meta: Meta,
-  preset: ReturnType<typeof voicePreset>,
-  schema: ModelCapability['parameters'][string] | undefined,
-) {
-  const voice = authorizedVoice(meta, preset, schema)
-  const rate = Number(meta[preset.prefix + 'Speed'] ?? 1)
-  if (!(rate >= 0.5 && rate <= 2)) throw new Error('语速超出网关范围')
-  return { synthesis: { text, voice, rate }, parameters: speechOptions(meta, preset.prefix) }
-}
-function speechOptions(meta: Meta, prefix: string) {
-  const parameters: Meta = {}
-  const instructions = field(meta.audioInstructions).trim()
-  if (instructions && ['audio', 'mimoTts'].includes(prefix)) parameters.instructions = instructions
-  const format = field(meta[prefix + 'Format'])
-  if (format) parameters.response_format = format
-  if (prefix === 'grokTts' && meta.grokTtsLanguage) parameters.language = field(meta.grokTtsLanguage)
-  return parameters
 }
 
 function cameraDirection(prompt: string, value: unknown) {
@@ -111,6 +58,16 @@ function videoPurpose(profile: Profile) {
   return profile.purpose
 }
 
+function checkSpeechReferences(meta: Meta, references: Plan['references']) {
+  if (
+    meta.referenceAudioNodeId ||
+    meta.mimoVoiceCloneAudioNodeId ||
+    references.some((r) => r.role === 'audio_reference')
+  )
+    throw new Error('当前语音网关不支持参考音频，请先移除参考音频')
+  if (references.length) throw new Error('当前网关不支持此节点的媒体引用，已阻止提交')
+}
+
 export function nodeRequest(
   plan: Plan,
   meta: Meta,
@@ -126,7 +83,7 @@ export function nodeRequest(
   validateOptions(meta)
   if (kind === 'text') return { ...model, ...textRequest(plan, profile, systemPrompt.trim()) }
   if (kind === 'audio') {
-    if (references.length) throw new Error('当前网关不支持此节点的媒体引用，已阻止提交')
+    checkSpeechReferences(meta, references)
     const { synthesis, parameters } = speech(prompt, meta, profile)
     return { model: { ...model, parameters }, synthesis }
   }

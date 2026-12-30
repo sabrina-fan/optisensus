@@ -138,6 +138,7 @@ type RecycleState = ReturnType<typeof useNarrationRecycle>
 const emptyModels: readonly ModelCapability[] = []
 
 type ContentProps = {
+  actor: string
   projectNavigation?: React.ReactNode
   children: React.ReactNode
   workspaceId: string
@@ -334,6 +335,7 @@ function ActiveWorkspace({
   })
   return (
     <WorkspaceContent
+      actor={actor}
       projectNavigation={projectNavigation}
       workspaceId={workspaceId}
       projectId={projectId}
@@ -350,6 +352,7 @@ function ActiveWorkspace({
 }
 
 function TaskSidebar({
+  actor,
   workspaceId,
   projectId,
   canWrite,
@@ -360,6 +363,7 @@ function TaskSidebar({
 }: ContentProps) {
   return (
     <NarrationTaskList
+      preferenceKey={'optisensus:jm:task-days:' + JSON.stringify([actor, workspaceId, projectId])}
       projectNavigation={
         projectNavigation && (
           <ProjectChange.Provider value={editor.beforeProjectChange}>

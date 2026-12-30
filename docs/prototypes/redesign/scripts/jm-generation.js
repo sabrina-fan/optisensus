@@ -206,6 +206,7 @@
     t.receipt = null
     t.clips = {}
     t.name += dress ? ' · 换装' : ' · 副本'
+    t.createdAt = new Date().toISOString()
     tasks.unshift(t)
     state.current = 0
     markDraft()
