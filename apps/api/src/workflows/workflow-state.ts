@@ -10,7 +10,7 @@ import {
   type WorkflowStepRecord,
   type WorkflowVersionRecord,
 } from './types.ts'
-import { dependentIds } from './workflow-graph.ts'
+import { dependentIds, topologicalOrder } from './workflow-graph.ts'
 
 export function stringList(value: unknown): string[] {
   if (!Array.isArray(value)) return []
@@ -115,9 +115,10 @@ export function runView(
   }
 }
 
-export function summaryOf(workflow: WorkflowRecord): Record<string, unknown> {
+export function summaryOf(workflow: WorkflowRecord, definition: WorkflowDefinition | null) {
   return {
     workflowId: workflow.id,
+    runnable: definition !== null && topologicalOrder(definition.steps).cycle === null,
     name: workflow.name,
     kind: workflow.kind,
     workbench: workflow.workbench,
@@ -132,7 +133,7 @@ export function workflowView(
   definition: WorkflowDefinition,
 ): Record<string, unknown> {
   return {
-    ...summaryOf(workflow),
+    ...summaryOf(workflow, definition),
     definition,
     definitionHash: version.definitionHash,
     createdAt: workflow.createdAt.toISOString(),

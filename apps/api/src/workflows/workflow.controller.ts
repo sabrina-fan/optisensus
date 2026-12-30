@@ -36,7 +36,7 @@ export class WorkflowController {
   @Get(base)
   listWorkflows(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'workflows.request_failed', () =>
-      this.workflows.listWorkflows(routeOf(request)),
+      this.workflows.listWorkflows(routeOf(request), request.query),
     )
   }
 

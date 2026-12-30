@@ -66,7 +66,7 @@ export type WorkflowStore = {
     input: CreateWorkflowInput,
   ): Promise<{ workflow: WorkflowRecord; version: WorkflowVersionRecord }>
   findWorkflow(scope: WorkflowScope, workflowId: string): Promise<WorkflowRecord | null>
-  listWorkflows(scope: WorkflowScope): Promise<WorkflowRecord[]>
+  listWorkflows(scope: WorkflowScope): AsyncIterable<{ workflow: WorkflowRecord; definitionJson: unknown }>
   findVersion(
     scope: WorkflowScope,
     workflowId: string,
@@ -106,12 +106,25 @@ function workflowReadOps(client: BusinessModels): WorkflowReadOps {
       const row = await workflows.findFirst({ where: { id: workflowId, ...workflowScopeWhere(scope) } })
       return row === null ? null : toWorkflow(row)
     },
-    async listWorkflows(scope) {
+    async *listWorkflows(scope) {
       const rows = await workflows.findMany({
         where: workflowScopeWhere(scope),
         orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       })
-      return rows.map(toWorkflow)
+      // 按同一份目录快照分批取指定版本，避免逐条查询或混入历史版本。
+      const batchSize = 100
+      for (let start = 0; start < rows.length; start += batchSize) {
+        const batch = rows.slice(start, start + batchSize).map(toWorkflow)
+        const current = await versions.findMany({
+          where: {
+            ...workflowScopeWhere(scope),
+            OR: batch.map(({ id, latestVersion }) => ({ workflowId: id, version: latestVersion })),
+          },
+          select: { workflowId: true, definitionJson: true },
+        })
+        const definitions = new Map(current.map((row) => [row.workflowId, row.definitionJson]))
+        for (const workflow of batch) yield { workflow, definitionJson: definitions.get(workflow.id) }
+      }
     },
     async findVersion(scope, workflowId, version) {
       const row = await versions.findFirst({
