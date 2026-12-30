@@ -25,6 +25,19 @@ function extractContextJson(input: Record<string, unknown>): Record<string, unkn
   return null
 }
 
+function sampleLook(input: Record<string, unknown>) {
+  const messages = input.messages
+  if (Array.isArray(messages)) {
+    for (const message of messages) {
+      if (!isRecord(message) || message.role !== 'user') continue
+      const prompt = userText(message.content)?.split('修改要求：')[1]?.split('\n')[0]
+      const result = lookResponse(input, prompt)
+      if (result) return result
+    }
+  }
+  return undefined
+}
+
 export function recipePatchText(modelId: string, input: Record<string, unknown>): string | undefined {
   if (!modelId.includes('recipe-patch')) return undefined
   if (modelId.includes('recipe-patch-shell')) {
@@ -39,6 +52,8 @@ export function recipePatchText(modelId: string, input: Record<string, unknown>)
       operations: [{ op: 'run_shell', command: 'whoami' }],
     })
   }
+  const look = sampleLook(input)
+  if (look) return look
   const ctx = extractContextJson(input)
   const replacement = ctx && isRecord(ctx.replacementAsset) ? ctx.replacementAsset : null
   if (replacement && typeof replacement.assetId === 'string' && typeof replacement.versionId === 'string') {
@@ -57,4 +72,23 @@ export function recipePatchText(modelId: string, input: Record<string, unknown>)
       { op: 'set_timeline', frames: 4 },
     ],
   })
+}
+
+function lookResponse(input: Record<string, unknown>, prompt: string | undefined) {
+  const response = (op: object) => JSON.stringify({ summary: prompt, operations: [op] })
+  if (prompt === '全段放大字幕') return response({ op: 'set_captions', value: 'larger' })
+  if (prompt === '全段改为暖白配色') return response({ op: 'set_palette', value: 'cream' })
+  if (prompt === '全段加快已有动效') return response({ op: 'set_motion', value: 'faster', at: null })
+  if (prompt === '只隐藏 scene-art / main 第 2–18 帧 的独立插画') {
+    const recipe = extractContextJson(input)?.recipe as { look: { illustrations: { versionId: string }[] } }
+    return response({
+      op: 'hide_illustration',
+      nodeId: 'scene-art',
+      instance: 'main',
+      fromFrame: 1,
+      toFrame: 18,
+      versionId: recipe.look.illustrations[0]?.versionId,
+    })
+  }
+  return undefined
 }

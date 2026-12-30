@@ -52,6 +52,17 @@ export type RevisionDiffEntry = {
 }
 
 type RevisionPatchOperation =
+  | { op: 'set_palette'; value: 'cream' | 'white' | 'dark' }
+  | { op: 'set_captions'; value: 'larger' | 'smaller' }
+  | { op: 'set_motion'; value: 'faster' | 'slower'; at: number | null }
+  | {
+      op: 'hide_illustration'
+      nodeId: string
+      instance: string
+      fromFrame: number
+      toFrame: number
+      versionId: string
+    }
   | { op: 'set_title'; value: string }
   | { op: 'set_timeline'; width?: number; height?: number; fps?: number; frames?: number }
   | { op: 'replace_asset'; assetId: string; versionId: string }
@@ -167,7 +178,16 @@ type RevisionEntry = {
     title: string
     effect: string
     fontFamily: string
-    audioMode: 'silent'
+    look?: {
+      illustrations: readonly {
+        nodeId: string
+        instance: string
+        fromFrame: number
+        toFrame: number
+        hidden: boolean
+      }[]
+    }
+    audioMode: 'silent' | 'source'
     timeline: { width: number; height: number; fps: number; frames: number; durationSeconds: number }
     inputAsset: {
       assetId: string

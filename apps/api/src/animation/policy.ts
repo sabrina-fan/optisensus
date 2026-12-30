@@ -12,6 +12,7 @@ export type AnimationOutputInput = {
 }
 
 export type CreateAnimationSnapshotInput = {
+  look?: { editorRevision: number }
   template: { templateId: string; version: number }
   asset: { assetId: string; versionId: string }
   output: AnimationOutputInput
@@ -68,15 +69,33 @@ function parseOutputInput(value: unknown): AnimationOutputInput | undefined {
   return { width, height, fps, frames }
 }
 
+function parseLook(record: RecordValue) {
+  if (!Object.hasOwn(record, 'look')) return {}
+  const editorRevision = integerOf(
+    exactRecord(record.look, ['editorRevision'])?.editorRevision,
+    0,
+    Number.MAX_SAFE_INTEGER,
+  )
+  return editorRevision === undefined ? null : { look: { editorRevision } }
+}
+function snapshotRecord(body: unknown) {
+  const keys = ['template', 'asset', 'output']
+  if (Object.hasOwn(recordOf(body) ?? {}, 'look')) keys.push('look')
+  return classifiedRecord(body, keys)
+}
 export function parseCreateAnimationSnapshotBody(
   body: unknown,
 ): AnimationParseResult<CreateAnimationSnapshotInput> {
-  const parsed = classifiedRecord(body, ['template', 'asset', 'output'])
-  if (!parsed) return { ok: false, tampered: false }
-  if (!parsed.ok) return parsed
+  const parsed = snapshotRecord(body)
+  if (!parsed?.ok) return parsed ?? { ok: false, tampered: false }
   const template = parseTemplateInput(parsed.record.template)
   const asset = parseAssetInput(parsed.record.asset)
   const output = parseOutputInput(parsed.record.output)
   if (!template || !asset || !output) return { ok: false, tampered: false }
-  return { ok: true, value: { template, asset, output } }
+  const look = parseLook(parsed.record)
+  if (!look) return { ok: false, tampered: false }
+  return {
+    ok: true,
+    value: { template, asset, output, ...look },
+  }
 }

@@ -1,3 +1,4 @@
+import { checkLookTargets } from './edit-revision/look.js'
 import { EditRevisionVisionService } from './edit-revision-vision.service.js'
 import { replayOrConflict } from './edit-revision-replay.js'
 import { Inject, Injectable } from '@nestjs/common'
@@ -97,6 +98,7 @@ export class EditRevisionPatchesService {
   ): Promise<EditPatchRecord> {
     const { scope, flow, current, route } = input
     const { template, selected, context } = await this.resolveModelPatchInput(scope, flow, parsed, route)
+    await this.resources.checkLook(scope, current.recipe.look)
     const generated = await this.model.generatePatch({
       scope: editApprovalScopeOf(scope),
       editFlowId: flow.id,
@@ -110,18 +112,15 @@ export class EditRevisionPatchesService {
       revision: current,
       ...context,
     })
-    assertSelectedAsset(generated.patch.operations, parsed.replacementAsset)
+    const ops = generated.patch.operations
+    checkLookTargets(ops, selected, revisionEditOf(flow).outputVersionId, current.recipe.timeline.fps)
+    assertSelectedAsset(ops, parsed.replacementAsset)
     const replaceOp = generated.patch.operations.find((op) => op.op === 'replace_asset')
-    const effectiveAsset = replaceOp
-      ? await this.resources.resolveImageAsset(scope, {
-          assetId: replaceOp.assetId,
-          versionId: replaceOp.versionId,
-        })
-      : undefined
-    const diff = computeRecipePatchDiff(current.recipe, generated.patch.operations, effectiveAsset)
-    if (diff.length === 0)
-      throw new EditRevisionError('EDIT_REVISION_PATCH_NO_CHANGE', '补丁未产生任何配方变更')
-    const draft = applyOperationsToDraft(current.recipe, generated.patch.operations, effectiveAsset)
+    const effectiveAsset = replaceOp ? await this.resources.resolveImageAsset(scope, replaceOp) : undefined
+    const args = [current.recipe, ops, effectiveAsset, flow.stage, flow.state.sampleRange] as const
+    const diff = computeRecipePatchDiff(...args)
+    if (!diff.length) throw new EditRevisionError('EDIT_REVISION_PATCH_NO_CHANGE', '补丁未产生任何配方变更')
+    const draft = applyOperationsToDraft(...args)
     return buildPatchPreviewRecord({
       scope,
       flow,
@@ -255,6 +254,7 @@ export class EditRevisionPatchesService {
   }
 
   private async prepareAppliedRevision(
+    flow: EditApprovalFlowRecord,
     scope: EditApprovalHttpScope,
     current: EditRevisionRecord,
     patch: EditPatchRecord,
@@ -262,12 +262,16 @@ export class EditRevisionPatchesService {
   ) {
     const replaceOp = patch.operations.find((op) => op.op === 'replace_asset')
     const resolvedAsset = replaceOp
-      ? await this.resources.resolveImageAsset(scope, {
-          assetId: replaceOp.assetId,
-          versionId: replaceOp.versionId,
-        })
+      ? await this.resources.resolveImageAsset(scope, replaceOp)
       : current.recipe.inputAsset
-    const draft = applyOperationsToDraft(current.recipe, patch.operations, resolvedAsset)
+    const draft = applyOperationsToDraft(
+      current.recipe,
+      patch.operations,
+      resolvedAsset,
+      flow.stage,
+      flow.state.sampleRange,
+    )
+    await this.resources.checkLook(scope, draft.look)
     const baseTemplate = await this.resources.resolveTemplate(scope, patch.templateId, patch.templateVersion)
     const nextTemplate = await this.resources.ensureTemplateVersion(scope, baseTemplate, draft.title)
     const { snapshotPayload, storedSnapshot } = await this.resources.createAnimationSnapshot(
@@ -288,7 +292,7 @@ export class EditRevisionPatchesService {
   ) {
     const now = new Date().toISOString()
     const store = await this.context.store()
-    const prepared = await this.prepareAppliedRevision(scope, current, patch, now)
+    const prepared = await this.prepareAppliedRevision(flow, scope, current, patch, now)
     const change = await this.resources.prepareLinkedFlow(scope, flow, prepared.storedSnapshot.id, now)
     const revision = buildAppliedRevisionRecord({
       scope,
@@ -348,6 +352,7 @@ export class EditRevisionPatchesService {
     const parent = assertCanUndo(revisions, parsed, flow.version)
     const latest = revisions.at(-1)!
     const now = new Date().toISOString()
+    await this.resources.checkLook(scope, parent.recipe.look)
     const change = await this.resources.prepareLinkedFlow(scope, flow, parent.animationSnapshotId, now)
     const store = await this.context.store()
     const revision = buildUndoRevisionRecord({

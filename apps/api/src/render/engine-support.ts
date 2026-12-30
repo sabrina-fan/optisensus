@@ -181,6 +181,7 @@ export async function probeTranscodeInput(
 }
 
 export async function executeEngine(input: {
+  lookMedia?: ReadonlyMap<string, Buffer> | undefined
   prepared: PreparedRecipe
   verified: VerifiedInput
   scratch: SandboxScratch
@@ -197,6 +198,7 @@ export async function executeEngine(input: {
     const family = recipe.font?.family ?? renderFail('RENDER_RECIPE_INVALID', '模板要求字体')
     const materialized = await materializeInput(input.verified, scratch.inputDir)
     const result = await renderCard({
+      lookMedia: input.lookMedia,
       recipe,
       title,
       fontFamily: family,

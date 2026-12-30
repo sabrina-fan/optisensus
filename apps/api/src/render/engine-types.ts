@@ -24,6 +24,7 @@ export type PreflightOptions = RenderRuntimeOptions & {
 }
 
 export type RenderOptions = PreflightOptions & {
+  lookMedia?: ReadonlyMap<string, Buffer> | undefined
   outputPath: string
   scratchRoot?: string
 }

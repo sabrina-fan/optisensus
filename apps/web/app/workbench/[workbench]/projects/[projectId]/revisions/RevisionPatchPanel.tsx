@@ -208,6 +208,68 @@ function usePatchDraft(props: Props) {
   }
 }
 
+function illustrationChoices(data: RevisionWorkspaceData) {
+  const slots = data.currentRevision.recipe.look?.illustrations ?? []
+  return slots
+    .filter((s) => !s.hidden)
+    .map((s) => {
+      const range = '第 ' + (s.fromFrame + 1) + '–' + s.toFrame + ' 帧'
+      return ['隐藏插画 · ' + range, '只隐藏 ' + s.nodeId + ' / ' + s.instance + ' ' + range + ' 的独立插画']
+    })
+}
+function LookChoices({
+  data,
+  disabled,
+  prompt,
+  onChange,
+}: {
+  data: RevisionWorkspaceData
+  disabled: boolean
+  prompt: string
+  onChange: (value: string) => void
+}) {
+  const { stage } = data.edit
+  if (stage === 'screenshots') return null
+  const actions = [
+    ...(stage === 'sample'
+      ? [
+          ['暖白', '全段改为暖白配色'],
+          ['冷白', '全段改为冷白配色'],
+          ['深色', '全段改为深色配色'],
+        ]
+      : []),
+    ['放大字幕', '全段放大字幕'],
+    ['缩小字幕', '全段缩小字幕'],
+    ['加快动效', '全段加快已有动效'],
+    ['放慢动效', '全段放慢已有动效'],
+    ...(stage === 'final' ? illustrationChoices(data) : []),
+  ] as [string, string][]
+  const preset = actions.some(([, text]) => text === prompt)
+  return (
+    <div className={styles.field}>
+      <span>画面调整</span>
+      <div className={styles.actions}>
+        {actions.map(([label, text]) => (
+          <button
+            key={label}
+            type="button"
+            className="os-button os-button--ghost"
+            aria-pressed={prompt === text}
+            disabled={disabled}
+            onClick={() => onChange(!prompt || preset ? text : prompt + '，' + text)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <span className={styles.note}>
+        只填入改片说明。局部调速请注明秒数，原声和片长保持不变。
+        {stage === 'final' ? '隐藏插画需单独提交。' : ''}
+      </span>
+    </div>
+  )
+}
+
 function PatchPromptControls({
   limit,
   canWrite,
@@ -271,15 +333,7 @@ export function RevisionPatchPanel(props: Props) {
   const s = usePatchDraft(props)
   return (
     <section className={styles.panel} id="cy-preview" tabIndex={-1} data-testid="rev-patch-panel">
-      <div className={styles.panelHead}>
-        <div>
-          <p className={styles.eyebrow}>02 · 预览后确认</p>
-          <h2>改片预览</h2>
-        </div>
-        <span className={styles.badge} data-testid="rev-patch-count">
-          {data.patches.length} 个方案
-        </span>
-      </div>
+      <PreviewHeading count={data.patches.length} />
       <PatchConfigSelectors
         data={data}
         templateId={s.templateId}
@@ -299,6 +353,9 @@ export function RevisionPatchPanel(props: Props) {
       />
       <AnnotationCheckboxes data={data} selected={s.selectedAnnotations} onToggle={s.toggleAnnotation} />
       {canWrite && s.frameControl}
+      {canWrite && (
+        <LookChoices data={data} disabled={busy !== null} prompt={s.prompt} onChange={s.setPrompt} />
+      )}
       <PatchPromptControls
         limit={data.patchInputVersion === 2 ? 14_000 : 4000}
         canWrite={canWrite}
@@ -322,5 +379,19 @@ export function RevisionPatchPanel(props: Props) {
         ))}
       </ul>
     </section>
+  )
+}
+
+function PreviewHeading({ count }: { count: number }) {
+  return (
+    <div className={styles.panelHead}>
+      <div>
+        <p className={styles.eyebrow}>02 · 预览后确认</p>
+        <h2>改片预览</h2>
+      </div>
+      <span className={styles.badge} data-testid="rev-patch-count">
+        {count} 个方案
+      </span>
+    </div>
   )
 }

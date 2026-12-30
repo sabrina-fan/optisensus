@@ -1,3 +1,4 @@
+import { applyLook, lookDiff, type LookRange, type LookStage } from './look.ts'
 import { isIdentifier } from '../access-policy.ts'
 import { findAnimationRecipe } from '../animation/recipes.ts'
 import { EditRevisionError } from './errors.ts'
@@ -27,8 +28,24 @@ export const RECIPE_PATCH_SCHEMA: Record<string, unknown> = {
         additionalProperties: false,
         required: ['op'],
         properties: {
-          op: { type: 'string', enum: ['set_title', 'set_timeline', 'replace_asset'] },
+          op: {
+            type: 'string',
+            enum: [
+              'set_title',
+              'set_timeline',
+              'replace_asset',
+              'set_captions',
+              'set_motion',
+              'hide_illustration',
+              'set_palette',
+            ],
+          },
           value: { type: 'string', minLength: 1, maxLength: 120 },
+          at: { type: ['number', 'null'], minimum: 0 },
+          nodeId: { type: 'string' },
+          instance: { type: 'string' },
+          fromFrame: { type: 'integer' },
+          toFrame: { type: 'integer' },
           width: { type: 'integer', minimum: 2, maximum: 1920 },
           height: { type: 'integer', minimum: 2, maximum: 1920 },
           fps: { type: 'integer', minimum: 1, maximum: 30 },
@@ -97,8 +114,48 @@ function parseReplaceAsset(record: Record<string, unknown>): RecipePatchOperatio
   return { op: 'replace_asset', assetId: record.assetId, versionId: record.versionId }
 }
 
+function parsePalette(raw: Record<string, unknown>): RecipePatchOperation {
+  parseExactKeys(raw, ['op', 'value'])
+  const { value } = raw
+  if (value !== 'cream' && value !== 'white' && value !== 'dark') invalidPatch('配色不受支持')
+  return { op: 'set_palette', value }
+}
+function parseMotion(raw: Record<string, unknown>): RecipePatchOperation {
+  parseExactKeys(raw, ['op', 'value', 'at'])
+  const { value, at } = raw
+  if (value !== 'faster' && value !== 'slower') invalidPatch('动效速度不受支持')
+  if (at !== null && (typeof at !== 'number' || !Number.isFinite(at) || at < 0)) invalidPatch('标记时间无效')
+  return { op: 'set_motion', value, at }
+}
+function parseHide(raw: Record<string, unknown>): RecipePatchOperation {
+  parseExactKeys(raw, ['op', 'nodeId', 'instance', 'fromFrame', 'toFrame', 'versionId'])
+  const { nodeId, instance, versionId } = raw
+  const fromFrame = optionalInt(raw, 'fromFrame'),
+    toFrame = optionalInt(raw, 'toFrame')
+  if (
+    !isIdentifier(nodeId) ||
+    !isIdentifier(instance) ||
+    !isIdentifier(versionId) ||
+    fromFrame === undefined ||
+    fromFrame < 0 ||
+    !toFrame ||
+    toFrame <= fromFrame
+  )
+    invalidPatch('插画目标无效')
+  return { op: 'hide_illustration', nodeId, instance, versionId, fromFrame, toFrame }
+}
+function parseCaptions(raw: Record<string, unknown>): RecipePatchOperation {
+  parseExactKeys(raw, ['op', 'value'])
+  const { value } = raw
+  if (value !== 'larger' && value !== 'smaller') invalidPatch('字号不受支持')
+  return { op: 'set_captions', value }
+}
 function parseOperation(raw: unknown): RecipePatchOperation {
   if (!isRecord(raw) || typeof raw.op !== 'string') invalidPatch('补丁操作必须为对象且包含 op')
+  if (raw.op === 'set_captions') return parseCaptions(raw)
+  if (raw.op === 'set_motion') return parseMotion(raw)
+  if (raw.op === 'hide_illustration') return parseHide(raw)
+  if (raw.op === 'set_palette') return parsePalette(raw)
   if (raw.op === 'set_title') return parseSetTitle(raw)
   if (raw.op === 'set_timeline') return parseSetTimeline(raw)
   if (raw.op === 'replace_asset') return parseReplaceAsset(raw)
@@ -130,6 +187,7 @@ export function parseRecipePatchOutput(output: unknown): RecipePatchOutput {
     invalidPatch('补丁 operations 须包含 1～5 项受控操作')
   }
   const operations = payload.operations.map(parseOperation)
+  validateCombination(operations)
   return { summary: payload.summary.trim(), operations }
 }
 
@@ -148,6 +206,7 @@ export function assertSelectedAsset(
 }
 
 export type PatchDraft = {
+  look?: NonNullable<RevisionRecipeSnapshot['look']>
   title: string
   output: { width: number; height: number; fps: number; frames: number }
   asset: RevisionAssetSnapshot
@@ -204,6 +263,8 @@ export function applyOperationsToDraft(
   base: RevisionRecipeSnapshot,
   operations: readonly RecipePatchOperation[],
   resolvedAsset?: RevisionAssetSnapshot,
+  stage?: LookStage,
+  range?: LookRange,
 ): PatchDraft {
   let title = base.title
   const output = {
@@ -216,10 +277,13 @@ export function applyOperationsToDraft(
   for (const op of operations) {
     if (op.op === 'set_title') title = op.value
     else if (op.op === 'set_timeline') applyTimelineOp(output, op)
-    else asset = applyReplaceAssetOp(op, resolvedAsset)
+    else if (op.op === 'replace_asset') asset = applyReplaceAssetOp(op, resolvedAsset)
   }
   checkTimelineLimits(output)
-  return { title, output, asset }
+  if (base.look?.original && (output.frames !== base.timeline.frames || output.fps !== base.timeline.fps))
+    invalidPatch('已绑定原声，不能修改时间线帧率或帧数')
+  const look = applyLook(base, operations, stage, range)
+  return { title, output, asset, ...(look ? { look } : {}) }
 }
 
 const TIMELINE_LABELS: Readonly<Record<'width' | 'height' | 'fps' | 'frames', string>> = {
@@ -249,12 +313,15 @@ export function computeRecipePatchDiff(
   base: RevisionRecipeSnapshot,
   operations: readonly RecipePatchOperation[],
   resolvedAsset?: RevisionAssetSnapshot,
+  stage?: LookStage,
+  range?: LookRange,
 ): RecipePatchDiffEntry[] {
-  const draft = applyOperationsToDraft(base, operations, resolvedAsset)
+  const draft = applyOperationsToDraft(base, operations, resolvedAsset, stage, range)
   const diffs: RecipePatchDiffEntry[] = []
   if (draft.title !== base.title) {
     diffs.push({ field: 'title', label: '标题', before: base.title, after: draft.title })
   }
+  diffs.push(...lookDiff(base.look, draft.look))
   diffs.push(...timelineDiffs(base.timeline, draft.output))
   if (draft.asset.versionId !== base.inputAsset.versionId) {
     diffs.push({
@@ -301,4 +368,17 @@ export function assertCanUndo(
     throw new EditRevisionError('EDIT_REVISION_CANNOT_UNDO', '找不到要恢复的上一修订记录')
   }
   return parent
+}
+
+function validateCombination(operations: RecipePatchOperation[]) {
+  const looks = operations.filter((o) =>
+    ['set_palette', 'set_captions', 'set_motion', 'hide_illustration'].includes(o.op),
+  )
+  if (
+    looks.length &&
+    (looks.length !== operations.length ||
+      new Set(looks.map((o) => o.op)).size !== looks.length ||
+      (looks.length > 1 && looks.some((o) => o.op === 'hide_illustration')))
+  )
+    invalidPatch('画面调整不能混入其他操作，隐藏插画须单独提交')
 }

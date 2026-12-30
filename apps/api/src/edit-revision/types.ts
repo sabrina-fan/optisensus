@@ -1,4 +1,9 @@
-import type { AnimationImageType, AnimationScope, AnimationTimeline } from '../animation/types.ts'
+import type {
+  AnimationLook,
+  AnimationImageType,
+  AnimationScope,
+  AnimationTimeline,
+} from '../animation/types.ts'
 import type { ModelUsageView } from '../mp-005-views.ts'
 
 export type EditRevisionScope = AnimationScope
@@ -76,10 +81,11 @@ export type RevisionAssetSnapshot = {
 }
 
 export type RevisionRecipeSnapshot = {
+  look?: AnimationLook
   title: string
   effect: string
   fontFamily: string
-  audioMode: 'silent'
+  audioMode: 'silent' | 'source'
   timeline: AnimationTimeline
   inputAsset: RevisionAssetSnapshot
 }
@@ -110,6 +116,17 @@ export type EditRevisionRecord = {
 }
 
 export type RecipePatchOperation =
+  | { op: 'set_palette'; value: 'cream' | 'white' | 'dark' }
+  | { op: 'set_captions'; value: 'larger' | 'smaller' }
+  | { op: 'set_motion'; value: 'faster' | 'slower'; at: number | null }
+  | {
+      op: 'hide_illustration'
+      nodeId: string
+      instance: string
+      fromFrame: number
+      toFrame: number
+      versionId: string
+    }
   | { op: 'set_title'; value: string }
   | { op: 'set_timeline'; width?: number; height?: number; fps?: number; frames?: number }
   | { op: 'replace_asset'; assetId: string; versionId: string }

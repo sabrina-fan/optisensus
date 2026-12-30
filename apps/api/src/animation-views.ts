@@ -2,6 +2,7 @@ import { AnimationError } from './animation/errors.js'
 import { findAnimationRecipe } from './animation/recipes.js'
 import { validateAnimationSnapshot } from './animation/snapshot.js'
 import type {
+  AnimationLook,
   AnimationRenderRecord,
   AnimationSnapshotPayload,
   AnimationSnapshotRecord,
@@ -17,6 +18,24 @@ function validatedSnapshotOf(record: AnimationSnapshotRecord): AnimationSnapshot
   return payload
 }
 
+export function lookView(look: AnimationLook) {
+  const { palette, captions, motions, editorRevision } = look
+  return {
+    palette,
+    captions,
+    motions,
+    editorRevision,
+    subtitleCount: look.subtitles?.length ?? 0,
+    illustrations:
+      look.illustrations?.map(({ nodeId, instance, fromFrame, toFrame, hidden }) => ({
+        nodeId,
+        instance,
+        fromFrame,
+        toFrame,
+        hidden: Boolean(hidden),
+      })) ?? [],
+  }
+}
 export function snapshotView(record: AnimationSnapshotRecord): Record<string, unknown> {
   const payload = validatedSnapshotOf(record)
   const recipe = findAnimationRecipe(payload.recipe.id, payload.recipe.version)
@@ -32,7 +51,8 @@ export function snapshotView(record: AnimationSnapshotRecord): Record<string, un
     effect: payload.effect,
     title: payload.title,
     font: payload.font,
-    audio: payload.audio,
+    audio: payload.look?.original ? { mode: 'source' } : payload.audio,
+    ...(payload.look ? { look: lookView(payload.look) } : {}),
     input: payload.input,
     timeline: payload.timeline,
     timeoutMs: payload.timeoutMs,

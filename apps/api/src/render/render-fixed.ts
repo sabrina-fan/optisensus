@@ -25,6 +25,7 @@ import {
 } from './scratch.ts'
 
 type RenderIntoStageInput = {
+  lookMedia?: ReadonlyMap<string, Buffer> | undefined
   prepared: PreparedRecipe
   verified: VerifiedInput
   tools: ResolvedTools
@@ -54,6 +55,7 @@ async function renderIntoStage(input: RenderIntoStageInput): Promise<RenderManif
     await materializeFragment(prepared.fragment.source, scratch.inputDir)
   }
   const engineResult = await executeEngine({
+    lookMedia: input.lookMedia,
     prepared,
     verified,
     scratch,
@@ -100,6 +102,7 @@ export async function renderFixedRecipe(options: RenderOptions): Promise<RenderM
   try {
     stage = await createStageTarget(outputPath, { stageRoot: scratch.stageDir })
     return await renderIntoStage({
+      lookMedia: options.lookMedia,
       prepared,
       verified,
       tools,

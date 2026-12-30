@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import {
   CARD_FONT_SELECTOR,
@@ -17,6 +19,7 @@ import type { SandboxScratch } from './scratch.ts'
 type CardTools = MediaToolDeps & { chromiumPath: string }
 
 export type CardRenderInput = {
+  lookMedia?: ReadonlyMap<string, Buffer> | undefined
   recipe: RenderRecipe
   title: string
   fontFamily: string
@@ -42,7 +45,12 @@ function remainingMs(deadline: number): number {
   return remaining
 }
 
-function cardEncodeArgs(recipe: RenderRecipe, framesDir: string, stagePath: string): string[] {
+function cardEncodeArgs(
+  recipe: RenderRecipe,
+  framesDir: string,
+  stagePath: string,
+  original?: string,
+): string[] {
   const fps = recipe.output.fps
   const duration = (recipe.output.frames / fps).toFixed(6)
   return [
@@ -55,10 +63,9 @@ function cardEncodeArgs(recipe: RenderRecipe, framesDir: string, stagePath: stri
     String(fps),
     '-i',
     join(framesDir, 'frame-%05d.jpg'),
-    '-f',
-    'lavfi',
-    '-i',
-    'anullsrc=channel_layout=stereo:sample_rate=48000',
+    ...(original
+      ? ['-protocol_whitelist', 'file', '-f', 'mov', '-i', original, '-map', '0:v:0', '-map', '1:a:0']
+      : ['-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000']),
     '-t',
     duration,
     '-vf',
@@ -128,7 +135,27 @@ async function captureCardPage(input: CardRenderInput, html: string): Promise<Ca
   }
 }
 
+function mediaBytes(input: CardRenderInput, asset: { sha256: string; byteSize: number }) {
+  const bytes = input.lookMedia?.get(asset.sha256)
+  if (
+    !bytes ||
+    bytes.length !== asset.byteSize ||
+    createHash('sha256').update(bytes).digest('hex') !== asset.sha256
+  )
+    renderFail('RENDER_RECIPE_INVALID', '工程素材校验失败')
+  return bytes
+}
+async function originalTrack(input: CardRenderInput) {
+  const look = input.recipe.look
+  for (const item of look?.illustrations ?? []) if (!item.hidden) mediaBytes(input, item)
+  if (!look?.original) return undefined
+  const original = join(input.scratch.inputDir, 'original.mp4')
+  await writeFile(original, mediaBytes(input, look.original), { mode: 0o444, flag: 'wx' })
+  return original
+}
+
 export async function renderCard(input: CardRenderInput): Promise<CardRenderOutput> {
+  const original = await originalTrack(input)
   const html = buildCardHtml({
     width: input.recipe.output.width,
     height: input.recipe.output.height,
@@ -136,6 +163,8 @@ export async function renderCard(input: CardRenderInput): Promise<CardRenderOutp
     fontFamily: input.fontFamily,
     title: input.title,
     layout: input.recipe.layout,
+    look: input.recipe.look,
+    lookMedia: input.lookMedia,
     dataUrl: input.inputDataUrl,
   })
   const captured = await captureCardPage(input, html)
@@ -146,7 +175,7 @@ export async function renderCard(input: CardRenderInput): Promise<CardRenderOutp
   await runSandboxCommand({
     command: input.tools.ffmpegPath,
     toolRole: 'ffmpeg',
-    args: cardEncodeArgs(input.recipe, input.scratch.framesDir, stagePath),
+    args: cardEncodeArgs(input.recipe, input.scratch.framesDir, stagePath, original),
     env: input.env,
     timeoutMs: remainingMs(input.deadline),
     label: 'ffmpeg 静态配方编码',

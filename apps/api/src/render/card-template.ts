@@ -1,3 +1,4 @@
+import type { AnimationLook } from './card-look.ts'
 import { captionFade } from './card-motion.ts'
 import { cardBoxes, type CardLayout } from './card-layout.ts'
 import { MACOS_CJK_FALLBACKS, fontManifestEntry } from './templates.ts'
@@ -27,7 +28,8 @@ const CARD_SCRIPT = `
   window.__RENDER_FN__ = function(frame){
     var n = Number(frame);
     var span = Math.max(1, frames - 1);
-    var x = Math.round((n / span) * (width - __BAR__));
+    __LOOK_CLOCK__
+    var x = Math.round((pose / span) * (width - __BAR__));
     if (bar) bar.style.left = x + 'px';
     __LAYOUT_MOTION__
     if (frameEl) frameEl.textContent = String(n + 1) + '/' + String(frames);
@@ -42,6 +44,8 @@ const CARD_SCRIPT = `
 `
 
 export type CardDocumentOptions = {
+  look?: AnimationLook | undefined
+  lookMedia?: ReadonlyMap<string, Buffer> | undefined
   width: number
   height: number
   frames: number
@@ -75,7 +79,7 @@ function layoutMotion(layout: CardLayout | undefined): string {
   if (!layout || layout.layoutKey === 'atlas-route') return ''
   const { start, end } = captionFade[layout.layoutKey]
   const progress = `
-    var progress = frames === 1 ? 1 : n / span;
+    var progress = frames === 1 ? 1 : pose / span;
     var source = document.getElementById('render-source');
     var caption = document.getElementById('render-caption');
     caption.style.opacity = Math.max(0, Math.min(1, (progress - ${start}) / ${end - start}));
@@ -99,6 +103,7 @@ function layoutMotion(layout: CardLayout | undefined): string {
 function fillScript(options: CardDocumentOptions): string {
   return CARD_SCRIPT.replaceAll('__BAR__', options.layout ? 'width * 0.15' : '24')
     .replaceAll('__LAYOUT_MOTION__', layoutMotion(options.layout))
+    .replaceAll('__LOOK_CLOCK__', lookClock(options.look))
     .replaceAll('__FRAMES__', String(options.frames))
     .replaceAll('__W__', String(options.width))
     .replaceAll('__RENDER_FN__', CARD_RENDER_FUNCTION)
@@ -111,12 +116,12 @@ export function buildCardHtml(options: CardDocumentOptions): string {
   const script = fillScript(options)
   return (
     '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
-    `<title>Optisensus 固定配方渲染</title><style>${style}</style></head><body>` +
+    `<title>Optisensus 固定配方渲染</title><style>${style}${options.look ? lookStyle(options.look, options.width) : ''}</style></head><body>` +
     `<div id="render-stage"><img id="render-source" src="${options.dataUrl}" alt=""/>` +
     `<div id="render-title">${title}</div>` +
     `<div id="render-caption">${CARD_SAMPLE_TEXT}</div>` +
     `<div id="render-frame">1/${String(options.frames)}</div>` +
-    `<div id="render-motion"></div></div><script>${script}</script></body></html>`
+    `<div id="render-motion"></div></div>${options.look ? lookLayers(options, options.look) : ''}<script>${script}</script></body></html>`
   )
 }
 
@@ -181,8 +186,79 @@ function layoutHtml(options: CardDocumentOptions, layout: CardLayout): string {
     background:${stage ? background + 'cc' : 'transparent'};color:${foreground}}
   #render-motion{position:absolute;bottom:0;width:15%;height:4%;background:${accent}}
   `
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${style}</style></head>
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${style}${options.look ? lookStyle(options.look, options.width) : ''}</style></head>
   <body><img id="render-source" src="${options.dataUrl}" alt="">
   <div id="render-caption">${escapeHtml(options.title)}</div><div id="render-motion"></div>
-  <script>${fillScript(options)}</script></body></html>`
+  ${options.look ? lookLayers(options, options.look) : ''}<script>${fillScript(options)}</script></body></html>`
+}
+
+const palettes = {
+  cream: ['#fff3d9', '#382517'],
+  white: ['#f7fbff', '#152844'],
+  dark: ['#101828', '#f8fafc'],
+} as const
+
+function lookStyle(look: AnimationLook, width: number) {
+  const size = Math.round(
+    width * (look.captions === 'larger' ? 0.078 : look.captions === 'smaller' ? 0.04 : 0.055),
+  )
+  const caption =
+    '.revision-caption{position:absolute;z-index:3;bottom:7%;left:4%;right:4%;text-align:center;color:white;font:bold ' +
+    size +
+    'px/1.2 sans-serif;text-shadow:0 1px 3px black;overflow-wrap:anywhere}'
+  if (!look.palette) return caption
+  const [bg, fg] = palettes[look.palette]
+  return (
+    caption +
+    'body,#render-stage{background:' +
+    bg +
+    '}#render-title,#render-caption,.revision-caption{background:' +
+    bg +
+    ';color:' +
+    fg +
+    ';text-shadow:none}'
+  )
+}
+function lookLayers(options: CardDocumentOptions, look: AnimationLook) {
+  const captions = (look.subtitles ?? []).map(
+    (s) =>
+      '<div class="revision-caption" data-from="' +
+      s.fromFrame +
+      '" data-to="' +
+      s.toFrame +
+      '">' +
+      escapeHtml(s.text) +
+      '</div>',
+  )
+  const art = (look.illustrations ?? [])
+    .filter((i) => !i.hidden)
+    .map((i) => {
+      const bytes = options.lookMedia?.get(i.sha256)
+      if (!bytes) renderFail('RENDER_RECIPE_INVALID', '插画素材不可用')
+      return (
+        '<img style="position:absolute;left:5%;top:5%;width:40%;height:40%;object-fit:contain" data-from="' +
+        i.fromFrame +
+        '" data-to="' +
+        i.toFrame +
+        '" src="data:' +
+        i.contentType +
+        ';base64,' +
+        bytes.toString('base64') +
+        '">'
+      )
+    })
+  return [...art, ...captions].join('')
+}
+function lookClock(look: AnimationLook | undefined) {
+  if (!look) return 'var pose=n;'
+  const speeds = (look.motions ?? [])
+    .filter((m) => m.speed)
+    .map((m) => [m.fromFrame, m.toFrame, m.speed === 'faster' ? 0.72 : 1.4])
+  return `
+ document.querySelectorAll('[data-from]').forEach(function(el){el.hidden=n<Number(el.dataset.from)||n>=Number(el.dataset.to);});
+ var pose=n;
+ ${JSON.stringify(speeds)}.forEach(function(m){
+ if(n>=m[0]&&n<m[1])pose=Math.min(m[1]-1,m[0]+(n-m[0])/m[2]);
+ });
+ `
 }

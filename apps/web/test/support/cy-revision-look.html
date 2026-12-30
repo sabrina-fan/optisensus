@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>CY · 改片预览</title>
+    <style>
+      body {
+        background: #f4f5f7;
+        color: #17212b;
+        font: 16px/1.6 system-ui;
+        margin: 0;
+      }
+      main {
+        margin: 10vh auto;
+        width: min(90%, 36rem);
+        padding: 2rem;
+        background: white;
+        border: 1px solid #dcdfe4;
+        border-radius: 12px;
+      }
+      header {
+        font-size: 14px;
+        color: #505b72;
+      }
+      button,
+      input {
+        font: inherit;
+        padding: 0.55rem 0.8rem;
+        border: 1px solid #929aa8;
+        border-radius: 6px;
+      }
+      input {
+        width: 65%;
+      }
+      button {
+        background: #273953;
+        color: white;
+      }
+      button:disabled {
+        opacity: 0.55;
+      }
+      output {
+        display: block;
+        margin: 1rem 0;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>CY · Studio　/　取帧批注与改片</header>
+      <h1>改片预览</h1>
+      <form>
+        <label>改片说明<br /><input required maxlength="4000" value="全段改为暖白配色" /></label>
+        <button disabled>生成方案</button>
+      </form>
+      <output role="status">正在读取修订…</output>
+    </main>
+    <script type="module">
+      import { editRevision, editRevisionRetry, cyAttempt } from './cy.js'
+      const params = new URLSearchParams(location.search)
+      const base = editRevision.editRevisionBasePath(
+        params.get('workspaceId'),
+        params.get('projectId'),
+        params.get('editId'),
+      )
+      const output = document.querySelector('output')
+      const button = document.querySelector('button')
+      const actor = await cyAttempt.currentCyActor()
+      let data = await editRevision.fetchRevisionWorkspace(base)
+      function show() {
+        output.textContent = [
+          '当前 R' + data.currentRevision.revision,
+          ...data.patches.flatMap((p) => p.diff.map((d) => d.label + '　' + d.before + ' → ' + d.after)),
+        ].join('\n')
+      }
+      show()
+      button.disabled = false
+      document.querySelector('form').onsubmit = async (e) => {
+        e.preventDefault()
+        if (button.disabled) return
+        button.disabled = true
+        const { templateId, templateVersion, revision } = data.currentRevision
+        try {
+          const result = await editRevisionRetry.submitRevisionDraft(
+            actor,
+            base,
+            {
+              templateId,
+              templateVersion,
+              profileKey: data.selectedPatchProfileKey || data.modelProfiles[0].profileKey,
+              prompt: document.querySelector('input').value,
+              annotationIds: [],
+              expectedRevision: revision,
+              expectedFlowVersion: data.edit.version,
+            },
+            data,
+          )
+          data = result.workspace ?? result
+          show()
+        } catch (error) {
+          output.textContent = error.message
+        } finally {
+          button.disabled = false
+        }
+      }
+    </script>
+  </body>
+</html>

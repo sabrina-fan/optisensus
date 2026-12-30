@@ -1,3 +1,5 @@
+import { authorizeLook, loadLookMedia } from './animation/editor-look.js'
+import { AssetDatabaseService } from './asset-database.service.js'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { AnimationDatabaseService } from './animation-database.service.js'
@@ -63,6 +65,7 @@ function assertVerifiedOutput(verification: AnimationVerification, approvedOutpu
 @Injectable()
 export class AnimationRenderService {
   constructor(
+    @Inject(AssetDatabaseService) private readonly assets: AssetDatabaseService,
     @Inject(AnimationDatabaseService) private readonly database: AnimationDatabaseService,
     @Inject(AnimationPlatformService) private readonly platform: AnimationPlatformService,
     @Inject(SandboxAnimationRenderer) private readonly renderer: SandboxAnimationRenderer,
@@ -83,6 +86,8 @@ export class AnimationRenderService {
     }
     const plan = renderPlanForSnapshot(snapshot.snapshot, snapshot.snapshotDigest, layout)
     const caller = this.platform.callerOf(scope)
+    const look = plan.payload.look
+    if (look) await authorizeLook(await this.assets.store(), scope, look)
     const inputBytes = await this.platform.downloadInput(
       caller,
       plan.payload.input.asset.versionId,
@@ -90,11 +95,13 @@ export class AnimationRenderService {
     )
     verifyInputBytes(plan.payload, inputBytes)
     const rendered = await this.renderer.render({
+      ...(look ? { lookMedia: await loadLookMedia(this.platform, scope, look) } : {}),
       mode,
       snapshot: plan.payload,
       recipe: plan.recipe,
       inputBytes,
     })
+    if (plan.payload.look) await authorizeLook(await this.assets.store(), scope, plan.payload.look)
     const verification = verifyAnimationRender({
       plan,
       manifest: rendered.manifest,
@@ -154,6 +161,7 @@ export class AnimationRenderService {
       throw new AnimationError('ANIMATION_RENDER_NOT_FOUND', '动画渲染结果不存在或无权访问')
     }
     const plan = renderPlanForSnapshot(snapshot.snapshot, snapshot.snapshotDigest, record.manifest.layout)
+    if (plan.payload.look) await authorizeLook(await this.assets.store(), scope, plan.payload.look)
     const outputBytes = await this.platform.downloadOutput(
       this.platform.callerOf(scope),
       record.outputVersionId,

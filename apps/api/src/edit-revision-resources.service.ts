@@ -1,3 +1,4 @@
+import { authorizeLook } from './animation/editor-look.js'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { AnimationDatabaseService } from './animation-database.service.js'
@@ -122,6 +123,15 @@ export class EditRevisionResourcesService {
     }
   }
 
+  async checkLook(
+    scope: EditApprovalHttpScope,
+    look: import('./animation/types.js').AnimationLook | undefined,
+  ) {
+    if (!look) return
+    await authorizeLook(await this.assets.store(), scope, look).catch(() => {
+      throw new EditRevisionError('EDIT_REVISION_ASSET_UNAVAILABLE', '工程素材已撤权或版本不可用')
+    })
+  }
   async resolveImageAsset(
     scope: EditApprovalHttpScope,
     target: { assetId: string; versionId: string },
@@ -169,6 +179,7 @@ export class EditRevisionResourcesService {
     scope: EditApprovalHttpScope,
     template: TemplateVersion,
     draft: {
+      look?: import('./animation/types.js').AnimationLook
       title: string
       output: { width: number; height: number; fps: number; frames: number }
       asset: RevisionAssetSnapshot
@@ -193,6 +204,7 @@ export class EditRevisionResourcesService {
         byteSize: draft.asset.byteSize,
       },
       output: draft.output,
+      ...(draft.look ? { look: draft.look } : {}),
     })
     const animStore = await this.animations.store()
     const storedSnapshot = await animStore.createSnapshot({

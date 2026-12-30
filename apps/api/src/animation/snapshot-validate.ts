@@ -136,7 +136,7 @@ export function validateAnimationSnapshot(value: unknown): ValidatedAnimationSna
   if (timeline.durationSeconds !== raw.timeline.durationSeconds) {
     snapshotInvalid('动画快照时长不一致')
   }
-  const assembled = assembleSnapshot({ recipe, document, template: meta, asset, timeline })
+  const assembled = assembleSnapshot({ recipe, document, template: meta, asset, timeline, look: raw.look })
   const digest = snapshotDigestOf(assembled)
   if (digest !== snapshotDigestOf(value)) snapshotInvalid('动画快照内容不一致')
   return { payload: assembled, digest }
@@ -172,7 +172,8 @@ function renderRecipeFromPlan(
       fps: payload.timeline.fps,
       frames: payload.timeline.frames,
     },
-    audio: { mode: whitelist.audio.mode },
+    audio: { mode: payload.look?.original ? 'source' : whitelist.audio.mode },
+    ...(payload.look ? { look: payload.look } : {}),
     timeoutMs: whitelist.timeoutMs,
     font: { family: whitelist.font.family },
     title: payload.title,

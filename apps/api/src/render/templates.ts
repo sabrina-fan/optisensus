@@ -21,7 +21,7 @@ export const RENDER_TEMPLATES: readonly RenderTemplate[] = [
     version: 1,
     engine: 'chromium-static',
     inputKind: 'image',
-    audioModes: ['silent'],
+    audioModes: ['silent', 'source'],
     requiresFont: true,
     titleRequired: true,
     fragmentAllowed: true,

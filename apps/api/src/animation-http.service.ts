@@ -1,3 +1,5 @@
+import { editorLook } from './animation/editor-look.js'
+import { EditorDatabaseService } from './editor-database.service.js'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
@@ -115,6 +117,7 @@ async function readAnimationTemplate(
 @Injectable()
 export class AnimationHttpService {
   constructor(
+    @Inject(EditorDatabaseService) private readonly editor: EditorDatabaseService,
     @Inject(AnimationContextService) private readonly context: AnimationContextService,
     @Inject(AnimationRenderService) private readonly renders: AnimationRenderService,
     @Inject(AnimationPlatformService) private readonly platform: AnimationPlatformService,
@@ -142,6 +145,16 @@ export class AnimationHttpService {
     })
   }
 
+  private snapshotLook(assets: AssetStore, scope: AnimationHttpScope, input: CreateAnimationSnapshotInput) {
+    return input.look
+      ? editorLook(
+          { editor: this.editor, assets, platform: this.platform },
+          scope,
+          input.look.editorRevision,
+          input.output,
+        )
+      : undefined
+  }
   createSnapshot(route: AnimationRoute, body: unknown): Promise<AccessResult> {
     return this.context.run(route, 'create_animation_snapshot', true, async (scope) => {
       const started = Date.now()
@@ -156,6 +169,7 @@ export class AnimationHttpService {
       const template = await readAnimationTemplate(templates, scope, input.template)
       const asset = await resolveAsset(assets, scope, input.asset)
       const snapshot = buildAnimationSnapshot({
+        look: await this.snapshotLook(assets, scope, input),
         template: {
           templateId: template.templateId,
           version: template.version,

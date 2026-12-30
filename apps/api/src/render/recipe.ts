@@ -1,3 +1,4 @@
+import { parseCardLook, type AnimationLook } from './card-look.ts'
 import { createHash } from 'node:crypto'
 import { parseCardLayout, type CardLayout } from './card-layout.ts'
 import { renderFail } from './errors.ts'
@@ -55,6 +56,7 @@ export type RenderRecipe = {
   audio: { mode: RenderAudioMode }
   timeoutMs: number
   font?: { family: string }
+  look?: AnimationLook
   layout?: CardLayout
   title?: string
   fragment?: string
@@ -319,12 +321,25 @@ function applyTemplateRules(template: RenderTemplate, parts: SemanticParts): voi
   applyFragmentRule(template, parts)
 }
 
+function recipeLook(
+  record: RecordValue,
+  template: RenderTemplate,
+  frames: number,
+  audio: RenderRecipe['audio'],
+) {
+  const look = record.look === undefined ? undefined : parseCardLook(record.look, frames)
+  if (look && template.id !== 'card') renderFail('RENDER_RECIPE_INVALID', '仅卡片可调整画面')
+  if (template.id === 'card' && (audio.mode === 'source') !== Boolean(look?.original))
+    renderFail('RENDER_RECIPE_INVALID', '原声绑定无效', 'AUDIO_MODE:card')
+  return look
+}
+
 export function parseRecipe(value: unknown): RenderRecipe {
   const record = assertRecord(value, 'recipe')
   assertKeys(
     record,
     ['format', 'version', 'engine', 'template', 'input', 'output', 'audio'],
-    ['font', 'title', 'fragment', 'timeoutMs', 'layout'],
+    ['font', 'title', 'fragment', 'timeoutMs', 'layout', 'look'],
     'recipe',
   )
   const identity = parseIdentity(record)
@@ -336,6 +351,7 @@ export function parseRecipe(value: unknown): RenderRecipe {
   const font = record.font === undefined ? undefined : parseFont(record.font)
   const title = record.title === undefined ? undefined : parseTitle(record.title)
   const fragment = record.fragment === undefined ? undefined : parseFragment(record.fragment)
+  const look = recipeLook(record, template, output.frames, audio)
   applyTemplateRules(template, { input, audio, font, title, fragment })
   return {
     format: RENDER_RECIPE_FORMAT,
@@ -347,6 +363,7 @@ export function parseRecipe(value: unknown): RenderRecipe {
     audio,
     timeoutMs,
     ...(font === undefined ? {} : { font }),
+    ...(look ? { look } : {}),
     ...(record.layout === undefined
       ? {}
       : { layout: parseCardLayout(assertRecord(record.layout, 'layout'), template.id) }),
