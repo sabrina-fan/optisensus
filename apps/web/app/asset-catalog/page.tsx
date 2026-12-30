@@ -38,7 +38,12 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
       navigation={buildShellNavigation(context.workspaces)}
       activeKey={workbenchNavigationKey(detail.workspace.id, detail.workbench)}
     >
-      <Catalog projects={detail.projects} workspaceId={detail.workspace.id} workbench={detail.workbench} />
+      <Catalog
+        canWrite={detail.canWrite}
+        projects={detail.projects}
+        workspaceId={detail.workspace.id}
+        workbench={detail.workbench}
+      />
     </WorkbenchAccessGuard>
   )
 }

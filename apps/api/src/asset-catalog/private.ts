@@ -1,10 +1,10 @@
+import { personalView } from './public-access.js'
 import { randomUUID } from 'node:crypto'
 import { toVersionLinkRecord } from '../asset-records.js'
 import {
   conflict,
   denied,
   digest,
-  entryView,
   fields,
   identifier,
   missing,
@@ -86,7 +86,7 @@ async function original(ctx: CatalogContext, input: ReturnType<typeof saveInput>
 }
 function saved(row: Row, requestDigest: string) {
   if (row.status !== 'active' || row.requestDigest !== requestDigest) conflict()
-  return { status: 201, body: { status: 'ok', entry: entryView(row) } }
+  return { status: 201, body: { status: 'ok', entry: personalView(row) } }
 }
 export async function save(ctx: CatalogContext, value: unknown) {
   const input = saveInput(value)
@@ -119,6 +119,7 @@ export async function save(ctx: CatalogContext, value: unknown) {
           rights: {
             basis: 'uploadId' in originalData.source ? 'own-upload' : 'generation-receipt',
             reference: true,
+            download: true,
             generation: false,
           },
         },
@@ -146,6 +147,7 @@ export async function remove(ctx: CatalogContext, id: string, value: unknown) {
       where: { ...where, status: 'active' },
       data: { status: 'removed' },
     })
+    if (await tx.assetCatalogPublication.findFirst({ where: { entryId: id, status: 'active' } })) conflict()
     if (!change.count || !row.assetVersionId) return
     return releaseRow(
       tx,

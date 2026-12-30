@@ -1,18 +1,10 @@
+import { authorized } from './public-access.js'
+import { lockEntry, lockPublication } from './publications.js'
 import { randomUUID } from 'node:crypto'
-import type { BusinessModels } from '@optisensus/database'
 import { assetLibraryHolderId, referenceHolderId } from '../asset-records.js'
 import { insertAsset, insertReference, insertVersionLink } from '../asset-store-tx.js'
 import { fetchPersonalVersionBytes, uploadPersonalBytes } from '../personal-assets/storage.js'
-import {
-  conflict,
-  denied,
-  digest,
-  fields,
-  identifier,
-  missing,
-  type CatalogContext,
-  type Row,
-} from './policy.js'
+import { conflict, denied, digest, fields, identifier, type CatalogContext, type Row } from './policy.js'
 import { reserve } from './holds.js'
 
 export function sourceFile(row: Row) {
@@ -40,21 +32,6 @@ export function sourceFile(row: Row) {
     updatedAt: '',
   }
 }
-export async function own(ctx: CatalogContext, id: string) {
-  const row = await ctx.db.assetCatalogEntry.findFirst({
-    where: { id, userId: ctx.actor.userId, status: 'active' },
-  })
-  if (!row) missing()
-  if ((row.rights as Row).reference !== true) denied()
-  return row
-}
-export async function lockEntry(tx: BusinessModels, row: Row) {
-  const updated = await tx.assetCatalogEntry.updateMany({
-    where: { id: row.id, userId: row.userId, status: 'active', assetVersionId: row.assetVersionId },
-    data: { status: 'active' },
-  })
-  if (!updated.count) conflict()
-}
 function selectionInput(value: unknown) {
   const body = fields(value, ['projectId', 'purpose'])
   if (body.purpose !== 'reference') denied()
@@ -70,6 +47,8 @@ async function copy(ctx: CatalogContext, row: Row) {
     { ownerNamespace: String(row.ownerNamespace), actorId: String(row.userId) },
     file,
   )
+  if (typeof row.publicationId === 'string')
+    await authorized(ctx.db, ctx.actor.userId, row.publicationId, 'reference')
   return uploadPersonalBytes(
     ctx.platform,
     { ownerNamespace: ctx.actor.ownerNamespace, actorId: ctx.actor.userId },
@@ -112,7 +91,8 @@ async function bindCopy(
     for (const holder of [assetLibraryHolderId(assetId), holderId])
       holds.push(await reserve(ctx, holder, platformVersionId))
     await ctx.db.$transaction(async (tx) => {
-      await lockEntry(tx, row)
+      if (typeof row.publicationId === 'string') await lockPublication(tx, row.publicationId)
+      else await lockEntry(tx, row)
       const now = new Date()
       await insertAsset(tx, input, now)
       await insertVersionLink(tx, input, now)
@@ -129,7 +109,7 @@ export async function select(ctx: CatalogContext, id: string, value: unknown) {
   const { projectId, requestId } = selectionInput(value)
   await ctx.project(projectId)
   const { userId, workspaceId, ownerNamespace } = ctx.actor
-  const row = await own(ctx, id)
+  const row = await authorized(ctx.db, ctx.actor.userId, id, 'reference')
   const referenceId = 'ref_' + digest(userId, requestId).slice(0, 32)
   const assetId = 'ast_' + digest(referenceId, ownerNamespace, projectId, id).slice(0, 32)
   const previous = await ctx.db.assetReference.findFirst({ where: { id: referenceId } })
