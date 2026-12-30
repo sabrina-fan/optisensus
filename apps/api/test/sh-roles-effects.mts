@@ -90,7 +90,7 @@ async function setup(h: ModelHarness) {
 }
 
 type Env = Awaited<ReturnType<typeof setup>>
-export async function snapshot(db: ConnectedBusinessClient, workspaceId: string) {
+async function snapshot(db: ConnectedBusinessClient, workspaceId: string) {
   const args = { where: { workspaceId }, orderBy: { id: 'asc' } }
   return Promise.all(
     [
@@ -303,4 +303,57 @@ export async function roleEffects(t: TestContext) {
   await downgrade(env, cy, cyId)
   assert.equal((await jm.summary()).reservations.length, 0)
   await speechRead(env, cy)
+}
+
+export async function verifyRoleAccess(
+  h: ModelHarness,
+  db: ConnectedBusinessClient,
+  scope: { workspaceId: string; workbench: 'ic' | 'cy' | 'jm'; project: string },
+  role: 'admin' | 'member' | 'viewer' | 'platform',
+  cookie: string,
+) {
+  const { workspaceId, workbench, project } = scope
+  const api = client(h, cookie)
+  const projects = projectsPath(workspaceId, workbench)
+  const root = projects.slice(0, -'/projects'.length)
+  const kinds = { ic: 'workflow', cy: 'editing-style', jm: 'narration' }
+  const upload = { fileName: '合成.png', contentType: 'image/png', byteSize: 24 }
+  const template = { kind: kinds[workbench], name: '共享模板', snapshot: { workbench, revision: 1 } }
+  const effects = async () => ({
+    rows: await snapshot(db, workspaceId),
+    media: h.platform!.requests.length,
+    requests: h.simulator.requests.length,
+    operations: h.simulator.operations.length,
+  })
+  const visible = role !== 'platform'
+  const canWrite = role === 'admin' || role === 'member'
+  if (visible)
+    assert.partialDeepStrictEqual((await api('/v1/workbench/workbenches')).body, {
+      workspaces: [
+        { id: workspaceId, workbenches: [{ workbench, role, canWrite, canConfigure: role === 'admin' }] },
+      ],
+    })
+  if (canWrite) {
+    await api(projects, 201, { name: '合成创作' })
+    await api(project + '/assets/uploads', 201, upload)
+    await api(project + '/tasks', 201, jpegBody('access-' + workbench + '-' + role))
+  }
+  if (role === 'admin') await api(root + '/templates', 201, template)
+  const before = await effects()
+  for (const path of [project, project + '/assets', project + '/tasks', root + '/usage/summary']) {
+    await api(path, visible ? 200 : 403)
+  }
+  if (!canWrite) {
+    await api(projects, 403, { name: '拒绝创建' })
+    await api(project + '/assets/uploads', 403, upload)
+    await api(project + '/tasks', 403, jpegBody('reject-' + workbench + '-' + role))
+  }
+  if (role !== 'admin') await api(root + '/templates', 403, template)
+  assert.deepEqual(await effects(), before, workbench + ' ' + role)
+  if (visible) {
+    await api('/api/auth/sign-out', 200, undefined, 'POST')
+    await api(project, 401)
+    await api(projects, 401, { name: '失效写入' })
+    assert.deepEqual(await effects(), before)
+  }
 }

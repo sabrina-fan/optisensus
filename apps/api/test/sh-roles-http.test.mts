@@ -1,6 +1,5 @@
 import { connectGeneratedClient } from '@optisensus/database'
-import { jpegBody } from './support/tasks-http-harness.mts'
-import { roleEffects, snapshot } from './sh-roles-effects.mts'
+import { roleEffects, verifyRoleAccess } from './sh-roles-effects.mts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { startModelHarness, type ModelHarness } from './support/mp-005-harness.mts'
@@ -304,7 +303,6 @@ test('QA-PROD-ACCESS 三台四角色读写、退出后的旧地址与拒绝副�
   const platform = await harnessAdminSession(h)
   const home = '/v1/workbench/workbenches'
   assert.partialDeepStrictEqual(await api(platform.cookie, home), { workspaces: [] })
-  const kinds = { ic: 'workflow', cy: 'editing-style', jm: 'narration' }
   const oldPaths = []
   for (const workbench of ['ic', 'cy', 'jm'] as const) {
     const sc = await h.newScenario(workbench)
@@ -312,54 +310,15 @@ test('QA-PROD-ACCESS 三台四角色读写、退出后的旧地址与拒绝副�
     const member = await h.addMember(sc)
     const viewer = await h.addViewer(sc)
     const projects = projectsPath(workspaceId, workbench)
-    const root = projects.slice(0, -'/projects'.length)
     const project = projects + '/' + (await h.createProject(sc)).id
     oldPaths.push(project)
-    const upload = { fileName: '合成.png', contentType: 'image/png', byteSize: 24 }
-    const template = { kind: kinds[workbench], name: '共享模板', snapshot: { workbench, revision: 1 } }
-    const effects = async () => ({
-      rows: await snapshot(db, workspaceId),
-      media: h.platform!.requests.length,
-      requests: h.simulator.requests.length,
-      operations: h.simulator.operations.length,
-    })
     for (const [role, { cookie }] of [
       ['admin', account],
       ['member', member],
       ['viewer', viewer],
       ['platform', platform],
     ] as const) {
-      const visible = role !== 'platform'
-      const canWrite = role === 'admin' || role === 'member'
-      if (visible)
-        assert.partialDeepStrictEqual(await api(cookie, home), {
-          workspaces: [
-            { id: workspaceId, workbenches: [{ workbench, role, canWrite, canConfigure: role === 'admin' }] },
-          ],
-        })
-      if (canWrite) {
-        await api(cookie, projects, 201, { name: '合成创作' })
-        await api(cookie, project + '/assets/uploads', 201, upload)
-        await api(cookie, project + '/tasks', 201, jpegBody('access-' + workbench + '-' + role))
-      }
-      if (role === 'admin') await api(cookie, root + '/templates', 201, template)
-      const before = await effects()
-      for (const path of [project, project + '/assets', project + '/tasks', root + '/usage/summary']) {
-        await api(cookie, path, visible ? 200 : 403)
-      }
-      if (!canWrite) {
-        await api(cookie, projects, 403, { name: '拒绝创建' })
-        await api(cookie, project + '/assets/uploads', 403, upload)
-        await api(cookie, project + '/tasks', 403, jpegBody('reject-' + workbench + '-' + role))
-      }
-      if (role !== 'admin') await api(cookie, root + '/templates', 403, template)
-      assert.deepEqual(await effects(), before, workbench + ' ' + role)
-      if (visible) {
-        await api(cookie, '/api/auth/sign-out', 200, undefined, 'POST')
-        await api(cookie, project, 401)
-        await api(cookie, projects, 401, { name: '失效写入' })
-        assert.deepEqual(await effects(), before)
-      }
+      await verifyRoleAccess(h, db, { workspaceId, workbench, project }, role, cookie)
     }
   }
   await api(platform.cookie, '/api/auth/sign-out', 200, undefined, 'POST')
