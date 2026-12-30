@@ -417,3 +417,91 @@ test('IC-003 预览拒绝畸形路径、越权和不合法查询，不请求上�
 test('IC-003 逐块传送，提前关闭取消上游，短读、超长、内部错误在流上安全失败', media.streamLimits)
 test('IC-003 归档预览拒绝危险格式、伪造区间与过量声明，清除私密错误', media.invalidReplies)
 test('IC-003 预览媒体类型和请求头白名单，浏览器中断传给上游', media.abortPreview)
+
+const pngPath = '/api/ic/canvas/ws_1/canvases/prj_1/media/png?expectedVersion=2'
+const pngQuery = pngPath + '&nodeId=crop_1&sha256=' + 'a'.repeat(64) + '&x=-3.25&y=6'
+const tileQuery = pngPath + '&sourceNodeId=source_1'
+const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 255])
+const tileBytes = new Uint8Array([80, 75, 3, 4, 0, 254])
+
+test('IC-002/003 同源单图和成组切图保持二进制、会话、来源与画布版本，撤权拒绝不重发', async (t) => {
+  const network = t.mock.method(
+    globalThis,
+    'fetch',
+    async (_url: string | URL | Request, _init?: RequestInit) =>
+      Response.json({ code: 'ROLE_FORBIDDEN' }, { status: 403 }),
+  )
+  await withUpstream(
+    () => jsonReply(500, {}),
+    async (base) => {
+      const inputs = [
+        [pngQuery, 'image/png', pngBytes, 'image/png'],
+        [pngQuery + '&sourceNodeId=local', 'image/png', pngBytes, 'image/png'],
+        [tileQuery, 'application/zip', tileBytes, 'application/octet-stream'],
+      ] as const
+      for (const [path, contentType, body, forwarded] of inputs) {
+        const headers = { ...writeHeaders(), 'Content-Type': contentType }
+        const response = await proxy(path, { method: 'POST', headers, body })
+        assert.equal(response.status, 403)
+        assert.equal(await errorCodeOf(response), 'ROLE_FORBIDDEN')
+        const args = network.mock.calls.at(-1)?.arguments
+        assert.ok(args?.[1])
+        const [url, request] = args
+        assert.equal(
+          url,
+          base +
+            '/v1/workbench/workspaces/ws_1/workbenches/ic/canvases/prj_1/media/png?' +
+            path.split('?')[1],
+        )
+        assert.equal(request.method, 'POST')
+        assert.equal(request.redirect, 'error')
+        assert.equal(new Headers(request.headers).get('content-type'), forwarded)
+        assert.equal(new Headers(request.headers).get('cookie'), sessionCookie)
+        assert.ok(request.body instanceof ArrayBuffer)
+        assert.deepEqual(new Uint8Array(request.body), body)
+      }
+      assert.equal(network.mock.callCount(), inputs.length)
+    },
+  )
+})
+
+test('IC-002/003 代理拒绝跨域、非法路径和参数、错型或超限图包，零转发', async (t) => {
+  const network = t.mock.method(globalThis, 'fetch', async () => Response.json({}))
+  const headers = { ...writeHeaders(), 'Content-Type': 'image/png' }
+  const upload = { method: 'POST', headers, body: pngBytes }
+  await withUpstream(
+    () => jsonReply(500, {}),
+    async () => {
+      for (const method of ['GET', 'PUT', 'PATCH', 'DELETE']) {
+        const response = await proxy(pngQuery, { method, headers })
+        assert.equal(response.status, 405)
+        assert.equal(response.headers.get('allow'), 'POST')
+      }
+      for (const path of [
+        pngQuery.replace('prj_1', 'archive'),
+        pngQuery + '&x=9',
+        pngQuery + '&url=1',
+        pngPath,
+        pngQuery.replace('Version=2', 'Version=0'),
+        pngQuery.replace('crop_1', 'abc%2Fxyz'),
+        pngQuery.replace('sha256=a', 'sha256=g'),
+        pngQuery.replace('-3.25', 'Infinity'),
+        pngQuery + '&sourceNodeId=crop_1',
+        tileQuery,
+      ])
+        assert.equal((await proxy(path, upload)).status, 400)
+      const post = (extra: Record<string, string>, body = pngBytes, path = pngQuery) =>
+        proxy(path, { ...upload, headers: { ...headers, ...extra }, body })
+      assert.equal(
+        (await post({ Origin: 'https://invalid.example', 'Sec-Fetch-Site': 'cross-site' })).status,
+        403,
+      )
+      assert.equal((await post({ 'Content-Length': String(64 * 1024 * 1024 + 1) })).status, 413)
+      assert.equal((await post({ 'Content-Type': 'application/octet-stream' })).status, 400)
+      assert.equal((await post({ 'Content-Type': 'application/zip' }, tileBytes)).status, 400)
+      assert.equal((await post({ 'Content-Type': 'application/zip' }, pngBytes, tileQuery)).status, 400)
+      assert.equal((await post({}, tileBytes)).status, 400)
+      assert.equal(network.mock.callCount(), 0)
+    },
+  )
+})

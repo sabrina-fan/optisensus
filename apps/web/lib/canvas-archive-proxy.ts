@@ -3,6 +3,7 @@ import { validPageRequest } from './hypit-media.ts'
 import { resolveBusinessApiBase } from './api-base.ts'
 import { isCanvasDeriveInput } from './canvas-archive-client.ts'
 import { proxyCanvasPreview } from './canvas-archive-preview.ts'
+import { canvasPngContentType, canvasPngSignature, isCanvasPng } from './canvas-png-proxy.ts'
 import { jsonError, sameOriginRequest } from './identity-proxy.ts'
 import { readBoundedResponseText, readBoundedStream, requestSignalWithTimeout } from './proxy-body.ts'
 import { resolveWebUploadLimits } from './upload-limits.ts'
@@ -94,7 +95,7 @@ function validAssistantSegments(decoded: readonly string[]): boolean {
 function validMediaSegments(decoded: readonly string[]): boolean {
   if (decoded[3] !== 'media' || reservedCanvasIds.has(decoded[2] ?? '')) return false
   if (decoded[4] === 'frame') return true
-  if (decoded[4] !== 'preview' && decoded[4] !== 'derive') return false
+  if (decoded[4] !== 'preview' && decoded[4] !== 'derive' && !isCanvasPng(decoded)) return false
   return [decoded[0], decoded[2]].every((id) => /^[A-Za-z0-9._:-]+$/u.test(id ?? ''))
 }
 
@@ -174,9 +175,9 @@ function timeoutFor(segments: readonly string[]): number {
 async function readRequestBody(
   request: Request,
   method: string,
+  limit: number,
 ): Promise<{ ok: true; body: ArrayBuffer | undefined } | { ok: false; response: Response }> {
   if (method === 'GET') return { ok: true, body: undefined }
-  const limit = resolveWebUploadLimits().canvasRequestBytes
   const declared = Number(request.headers.get('content-length') ?? '0')
   if (Number.isFinite(declared) && declared > limit) {
     await request.body?.cancel().catch(() => undefined)
@@ -307,7 +308,7 @@ function isPreview(segments: readonly string[]) {
 }
 
 function allowedMethodsFor(segments: readonly string[] | undefined): readonly string[] {
-  if (segments && isDerive(segments)) return ['POST']
+  if (segments && (isDerive(segments) || isCanvasPng(segments))) return ['POST']
   return segments && isPreview(segments) ? ['GET'] : ALLOWED_METHODS
 }
 
@@ -354,12 +355,13 @@ type ForwardInput = {
   method: string
   segments: readonly string[]
   body: ArrayBuffer | undefined
+  headers: Headers
 }
 
 async function forwardCanvasRequest(input: ForwardInput): Promise<Response | undefined> {
   const init: RequestInit = {
     method: input.method,
-    headers: allowedRequestHeaders(input.request),
+    headers: input.headers,
     redirect: 'error',
     cache: 'no-store',
     signal: requestSignalWithTimeout(input.request, timeoutFor(input.segments)),
@@ -382,10 +384,33 @@ async function upstreamResponse(
     return upstreamUnavailable()
   }
   if (resultPage(segments)) return resultResponse(upstream, segments[5])
+  if (isCanvasPng(segments)) return jsonResponse(upstream)
   if (isArchiveExport(method, segments) && upstream.ok) return archiveResponse(upstream)
   const contentType = upstream.headers.get('content-type')?.toLowerCase() ?? ''
   if (upstream.ok && contentType.startsWith('application/zip')) return archiveResponse(upstream)
   return jsonResponse(upstream)
+}
+
+async function readCanvasBody(request: Request, url: URL, segments: readonly string[]) {
+  const headers = allowedRequestHeaders(request)
+  let limit = resolveWebUploadLimits().canvasRequestBytes
+  const invalidImage = () => jsonError(400, safeCode('INVALID_PNG'), '画布图片参数或格式无效')
+  if (isCanvasPng(segments)) {
+    const type = canvasPngContentType(request, url.searchParams)
+    if (!type) return invalidImage()
+    headers.set('Content-Type', type)
+    limit = Math.min(limit, 64 * 1024 * 1024)
+  }
+  const result = await readRequestBody(request, request.method, limit)
+  if (!result.ok) return result.response
+  const { body } = result
+  if (isCanvasPng(segments) && !canvasPngSignature(body, headers.get('content-type') ?? ''))
+    return invalidImage()
+  if (resultPage(segments) && !validPageRequest(request, body))
+    return jsonError(400, 'INVALID_INPUT', '媒体查询参数无效')
+  if (isDerive(segments) && !validDerivation(request, url, body))
+    return jsonError(400, safeCode('INVALID_DERIVATION'), '媒体派生参数无效')
+  return { body, headers }
 }
 
 export async function proxyCanvasArchiveToBusinessApi(request: Request): Promise<Response> {
@@ -398,20 +423,15 @@ export async function proxyCanvasArchiveToBusinessApi(request: Request): Promise
   if (isPreview(guard.segments)) {
     return proxyCanvasPreview(request, baseUrl + upstreamPathOf(guard.segments))
   }
-  const bodyResult = await readRequestBody(request, method)
-  if (!bodyResult.ok) return bodyResult.response
-  if (resultPage(guard.segments) && !validPageRequest(request, bodyResult.body))
-    return jsonError(400, 'INVALID_INPUT', '媒体查询参数无效')
-  if (isDerive(guard.segments) && !validDerivation(request, url, bodyResult.body)) {
-    return jsonError(400, safeCode('INVALID_DERIVATION'), '媒体派生参数无效')
-  }
+  const bodyResult = await readCanvasBody(request, url, guard.segments)
+  if (bodyResult instanceof Response) return bodyResult
   const upstream = await forwardCanvasRequest({
     baseUrl,
     url,
     request,
     method,
     segments: guard.segments,
-    body: bodyResult.body,
+    ...bodyResult,
   })
   if (upstream === undefined) return upstreamUnavailable()
   return upstreamResponse(upstream, method, guard.segments)
