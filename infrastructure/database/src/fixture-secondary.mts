@@ -95,6 +95,7 @@ export function secondaryBatchRows(batch: {
 }): Record<string, Row[]> {
   return {
     ...hypitBatchRows(batch.label),
+    'business.text_usage_orders': [textUsageExample(batch.label)],
     'business.image_order_bindings': [
       {
         id: createHash('sha256')
@@ -129,5 +130,38 @@ export function secondaryBatchRows(batch: {
     ...editApprovalBatchRows(batch.business),
     ...editRevisionBatchRows(batch.business),
     ...projectHistoryBatchRows(batch.business),
+  }
+}
+
+function textUsageExample(label: string) {
+  return {
+    status: 'pending',
+    costState: 'pending',
+    invocationId: null,
+    usageId: null,
+    providerRequestId: null,
+    totalTokens: null,
+    calculatedCny: null,
+    chargedCny: null,
+    refundedCny: null,
+    usage: null,
+    completedAt: null,
+    id: 'meter-' + label,
+    keyDigest: createHash('sha256')
+      .update('meter-' + label)
+      .digest('hex'),
+    workbench: 'ic',
+    workspaceId: 'workspace-' + label,
+    ownerNamespace: 'ns-' + label,
+    projectId: '',
+    userId: 'actor-' + label,
+    purpose: 'text.generate',
+    profileKey: 'fixture',
+    model: 'text-fixture',
+    configVersion: 1,
+    requestDigest: 'b'.repeat(64),
+    inputDigest: 'a'.repeat(64),
+    createdAt: new Date('2026-12-30T04:00:00Z'),
+    updatedAt: new Date('2026-12-30T04:00:00Z'),
   }
 }

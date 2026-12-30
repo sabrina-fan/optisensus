@@ -10,6 +10,7 @@ import type {
   UsageLedgerEntry,
   UsageReservation,
   UsageSummary,
+  TextUsageSummary,
   VersionView,
 } from './integration-types.ts'
 
@@ -241,24 +242,61 @@ function parseLedgerEntry(value: unknown): UsageLedgerEntry | undefined {
   }
 }
 
+function summed(value: unknown, count: number, pattern: RegExp) {
+  return count === 0 ? value === null : typeof value === 'string' && pattern.test(value)
+}
+
+type TextCountKey = 'orders' | 'pending' | 'confirmed' | 'conflicts' | 'tokenReports' | 'estimates'
+function validCounts(row: JsonRecord): row is JsonRecord & Pick<TextUsageSummary, TextCountKey> {
+  return ['orders', 'pending', 'confirmed', 'conflicts', 'tokenReports', 'estimates'].every(
+    (k) => isSafeInt(row[k]) && row[k] >= 0,
+  )
+}
+
+function isTextSummary(value: unknown): value is TextUsageSummary {
+  const row = asRecord(value)
+  if (!row) return false
+  if (!validCounts(row)) return false
+  const { orders, pending, confirmed, conflicts, tokenReports, estimates } = row
+  if (pending + confirmed + conflicts !== orders || Math.max(estimates, tokenReports) > orders) return false
+  return validTextAmounts(row, tokenReports, estimates, confirmed)
+}
+function validTextAmounts(row: JsonRecord, tokenReports: number, estimates: number, confirmed: number) {
+  const money = /^(?:0|[1-9]\d{0,23})\.\d{6}$/u
+  return (
+    summed(row.totalTokens, tokenReports, /^(?:0|[1-9]\d{0,28})$/u) &&
+    summed(row.calculatedCny, estimates, money) &&
+    summed(row.chargedCny, confirmed, money) &&
+    (row.refundedCny === null || summed(row.refundedCny, confirmed, money))
+  )
+}
+
 export function parseUsageSummary(payload: JsonRecord): UsageSummary | undefined {
   if (payload.status !== 'ok') return undefined
+  const { textUsage } = payload
+  if (textUsage !== undefined && !isTextSummary(textUsage)) return undefined
   const totals = parseLegacyTotals(asRecord(payload.totals))
-  const counts = asRecord(payload.counts)
+  const counts = summaryCounts(payload.counts)
   if (!totals || !counts) return undefined
-  const { accounts: accountCount, reservations: reservationCount, ledgerEntries: ledgerCount } = counts
-  if (!isSafeInt(accountCount) || !isSafeInt(reservationCount) || !isSafeInt(ledgerCount)) {
-    return undefined
-  }
   const accounts = parseArray(payload.accounts, parseUsageAccount)
   const reservations = parseArray(payload.reservations, parseUsageReservation)
   const ledgerEntries = parseArray(payload.ledgerEntries, parseLedgerEntry)
   if (!accounts || !reservations || !ledgerEntries) return undefined
   return {
     totals,
-    counts: { accounts: accountCount, reservations: reservationCount, ledgerEntries: ledgerCount },
+    ...(textUsage ? { textUsage } : {}),
+    counts,
     accounts,
     reservations,
     ledgerEntries,
   }
+}
+
+function summaryCounts(raw: unknown) {
+  const counts = asRecord(raw)
+  if (!counts) return
+  const { accounts, reservations, ledgerEntries } = counts
+  if (isSafeInt(accounts) && isSafeInt(reservations) && isSafeInt(ledgerEntries))
+    return { accounts, reservations, ledgerEntries }
+  return undefined
 }

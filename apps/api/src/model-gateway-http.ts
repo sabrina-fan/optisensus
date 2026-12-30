@@ -252,6 +252,8 @@ export class ModelGatewayTransport {
       Authorization: `Bearer ${token}`,
       'X-Trace-Id': resolvedTrace,
     }
+    if (path.startsWith(MP005_PATHS.invocations) && options.scope === 'model.execute')
+      headers['X-MP005-Usage'] = 'token-detail-v1'
     if (options.body !== undefined) headers['Content-Type'] = 'application/json'
     if (options.headers) Object.assign(headers, options.headers)
     let response: Response

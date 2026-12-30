@@ -27,6 +27,7 @@ export type BudgetedCallInput = {
 }
 
 export type BudgetedCallHandle = {
+  readonly text?: TextOrder
   readonly video?: import('./video-order-types.js').VideoOrder
   readonly attemptId?: string
   readonly taskId: string
@@ -53,3 +54,13 @@ export type BudgetedReconcileOutcome =
   | { readonly kind: 'bound' }
   | { readonly kind: 'settled' | 'released' | 'noop' }
   | { readonly kind: 'review'; readonly reason: string }
+
+export type TextOrder = {
+  id: string
+  keyDigest: string
+  userId: string
+  purpose: string
+  profileKey: string
+  configVersion: number
+  model: string
+} & BudgetedCallScope

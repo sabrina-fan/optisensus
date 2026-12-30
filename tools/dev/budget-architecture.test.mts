@@ -62,6 +62,7 @@ test('JM 预算写入在单个事务连接内完成，不维护第二账本', ()
 test('预算异常处理不吞错，待核对与失败可观测', () => {
   for (const path of [
     'apps/api/src/budgeted-call.service.ts',
+    'apps/api/src/budget-reference-binding.ts',
     'apps/api/src/model-gateway-budget.ts',
     'apps/api/src/model-gateway.service.ts',
     'apps/api/src/speech-gateway.service.ts',
@@ -69,9 +70,13 @@ test('预算异常处理不吞错，待核对与失败可观测', () => {
   ]) {
     expect(source(path), path).not.toMatch(/\.catch\(\s*\(\)\s*=>\s*undefined\s*\)/u)
   }
-  expect(source('apps/api/src/budgeted-call.service.ts')).toContain('budget.review_mark_failed')
-  expect(source('apps/api/src/budgeted-call.service.ts')).toContain('budget.reference_bind_failed')
+  const binding = source('apps/api/src/budget-reference-binding.ts')
+  expect(binding).toMatch(/logStructured\('error', 'budget.review_mark_failed'[\s\S]*?throw error/u)
+  expect(binding).toMatch(/logStructured\('error', 'budget.reference_bind_failed'[\s\S]*?throw error/u)
   const budgetedCall = source('apps/api/src/budgeted-call.service.ts')
+  expect(budgetedCall).toContain("from './budget-reference-binding.js'")
+  expect(budgetedCall).toContain('return markReview(await this.store(), handle, reason, reference, now)')
+  expect(budgetedCall).toContain('return bindReference(await this.store(), handle, reference, now)')
   expect(budgetedCall).toMatch(/return reconcileStream\(stream, reconcileCompleted, settleError\)/u)
   expect(source('apps/api/src/budgeted-call-reconcile.ts')).toMatch(
     /export function reconcileStream[\s\S]*finally\s*\{[\s\S]*stream_interrupted/u,

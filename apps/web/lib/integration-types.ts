@@ -93,7 +93,21 @@ export type UsageLedgerEntry = {
   reversedDelta: UsageAmount
 }
 
+export type TextUsageSummary = {
+  orders: number
+  pending: number
+  confirmed: number
+  conflicts: number
+  tokenReports: number
+  totalTokens: string | null
+  estimates: number
+  calculatedCny: string | null
+  chargedCny: string | null
+  refundedCny: string | null
+}
+
 export type UsageSummary = {
+  textUsage?: TextUsageSummary
   totals: UsageTotals<number | null>
   counts: { accounts: number; reservations: number; ledgerEntries: number }
   accounts: UsageAccount[]

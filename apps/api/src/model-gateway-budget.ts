@@ -1,3 +1,5 @@
+import { prepareText } from './text-meter.js'
+import { managedText } from './text-model-policy.js'
 import { isJimengModel } from './jimeng-catalog.ts'
 import { businessProtocol } from './model-gateway-protocol.js'
 import { pricedRequest } from './model-price-binding.js'
@@ -119,7 +121,8 @@ async function bindRequest(
     )
   )
     conflict()
-  await budgeted.bindModelRequest(handle, proof)
+  const first = await budgeted.bindModelRequest(handle, proof)
+  if (first === false) return 'lookup' as const
   // 已按原键明确查无。授权和摘要通过后，由业务持久化唯一补交资格。
   await beforeResubmit?.()
 }
@@ -151,9 +154,13 @@ function replayClient(client: ModelGatewayClient, handle: BudgetedCallHandle, ke
 async function prepareCall(
   budgeted: BudgetedCallService,
   client: ModelGatewayClient,
-  call: BudgetedCallInput & { resubmitting?: boolean },
+  call: BudgetedCallInput & { resubmitting?: boolean; profileKey: string; trace: string },
   beforeNewReservation?: () => Promise<void>,
 ) {
+  if (managedText(call.operation)) {
+    const handle = await prepareText(client, call, call.profileKey, call.trace)
+    return { handle, client, readOnly: false }
+  }
   try {
     const handle = await budgeted.reserve(call, beforeNewReservation)
     return { handle, client, readOnly: false }
@@ -212,6 +219,8 @@ export async function prepareBudgetedStream(
     userId: call.userId,
     taskKind: 'model_invocation',
     operation: request.purpose,
+    profileKey: request.profileKey,
+    trace,
     resolveModel: () => authorizedBudgetModel(client, call.caller, request, trace),
     idempotencyKey: request.idempotencyKey,
   })
@@ -221,8 +230,7 @@ export async function prepareBudgetedStream(
       await budgeted.handleError(handle, error)
       throw error
     })
-    await bindRequest(budgeted, handle, priced)
-    return { handle, priced }
+    if ((await bindRequest(budgeted, handle, priced)) !== 'lookup') return { handle, priced }
   }
   const replayClientForStream = replayClient(client, handle, request.idempotencyKey)
   const { invocation } = await replayClientForStream.submitInvocation(call.caller, request, trace)
@@ -269,6 +277,7 @@ function submissionGateway<T>(
 ) {
   const { handle } = prepared
   const lookupFirst = !input.beforeResubmit && !prepared.readOnly && lostReceipt(handle)
+  let textReplay = false
   let binding = false
   let priced: ModelInvocationInput | undefined
   let boundDigest: string | undefined
@@ -287,7 +296,7 @@ function submissionGateway<T>(
     }
     priced = await pricedRequest(client, handle, request, input.trace)
     binding = true
-    await bindRequest(input.budgeted, handle, priced, input.beforeResubmit)
+    textReplay = (await bindRequest(input.budgeted, handle, priced, input.beforeResubmit)) === 'lookup'
     boundDigest = digest
     binding = false
   }
@@ -299,11 +308,13 @@ function submissionGateway<T>(
       request = await businessProtocol(client, input.context, caller, request, trace)
       await bind(request)
       const order = priced ?? request
+      if (textReplay)
+        return replayClient(client, handle, input.idempotencyKey).submitInvocation(caller, order, trace)
       if (lookupFirst) return authorizedRetry(client, handle, input.idempotencyKey)(caller, order, trace)
       return prepared.client.submitInvocation(caller, order, trace)
     },
   }
-  return { gateway, bind, isBinding: () => binding }
+  return { gateway, bind, isBinding: () => binding || textReplay }
 }
 
 export async function runBudgetedModelCall<T extends { readonly invocation: ModelInvocationView }>(
@@ -319,6 +330,8 @@ export async function runBudgetedModelCall<T extends { readonly invocation: Mode
       userId: input.context.userId,
       taskKind: 'model_invocation',
       operation: input.purpose,
+      profileKey: input.profileKey,
+      trace: input.trace,
       resolveModel:
         input.resolveModel ?? (() => authorizedBudgetModel(client, input.context.caller, input, input.trace)),
       idempotencyKey: input.idempotencyKey,

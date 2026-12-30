@@ -48,7 +48,7 @@ export type {
 
 export const MP005_CONTRACT = {
   version: '0.8.0',
-  sha256: 'b3691652c772c234c3113280a33e55ebebbb2732606ac83eeac0b1cc64d88d90',
+  sha256: 'b90566be3743c58bab2111b3e910cd19733cfb4484849f11126cf84ba386d6c4',
 } as const
 
 export const MP005_CATALOG_ACCEPT = 'application/vnd.mp005.chat+json, application/json'

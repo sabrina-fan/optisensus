@@ -66,6 +66,45 @@ function InvocationMetaGrid({ invocation }: { invocation: ModelInvocation }) {
   )
 }
 
+const beijing = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+})
+
+function InvocationUsage({ usage }: { usage: NonNullable<ModelInvocation['usage']> }) {
+  const d = usage.textDetails
+  if (!d)
+    return (
+      <p className={styles.metaText}>
+        供应商费用 <ModelFee usage={usage} /> · 输入 {usage.inputTokens ?? '—'} / 输出{' '}
+        {usage.outputTokens ?? '—'} / 合计 {usage.totalTokens ?? '—'} Token · 时长 {usage.audioMs ?? '—'} 毫秒
+      </p>
+    )
+  return (
+    <section data-testid="model-text-meter" aria-label="文本用量与费用">
+      <TokenBreakdown usage={usage} details={d} />
+      <p className={styles.metaText}>
+        北京时间 <time dateTime={d.meteredAt}>{beijing.format(new Date(d.meteredAt))}</time>
+        {d.tariffBand && (d.tariffBand === 'peak' ? ' · 忙时' : ' · 闲时')} ·{' '}
+        {d.calculatedFeeCny === undefined ? '暂无法估算' : '估算 ' + d.calculatedFeeCny + ' 元'}
+      </p>
+      {d.tariffVersion && (
+        <details className={styles.metaText}>
+          <summary>每百万 Token 单价</summary>
+          未命中 {d.inputRateCny} 元 · 命中 {d.cacheRateCny} 元 · 输出 {d.outputRateCny} 元
+          <p className={styles.metaText}>价目版本 {d.tariffVersion}</p>
+        </details>
+      )}
+    </section>
+  )
+}
+
 function InvocationCard({
   invocation,
   refreshing,
@@ -90,13 +129,7 @@ function InvocationCard({
     >
       <InvocationHeader invocation={invocation} refreshing={refreshing} onRefresh={onRefresh} />
       <InvocationMetaGrid invocation={invocation} />
-      {invocation.usage && (
-        <p className={styles.metaText}>
-          供应商费用 <ModelFee usage={invocation.usage} /> · 输入 {invocation.usage.inputTokens ?? '—'} / 输出{' '}
-          {invocation.usage.outputTokens ?? '—'} / 合计 {invocation.usage.totalTokens ?? '—'} Token · 时长{' '}
-          {invocation.usage.audioMs ?? '—'} 毫秒
-        </p>
-      )}
+      {invocation.usage && <InvocationUsage usage={invocation.usage} />}
       {invocation.error ? (
         <p className={styles.noticeError} data-testid="model-invocation-error">
           {errorCodeLabel(invocation.error.code)}（{invocation.error.code}）
@@ -146,6 +179,43 @@ export function InvocationHistory({
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+function TokenBreakdown({
+  usage,
+  details: d,
+}: {
+  usage: NonNullable<ModelInvocation['usage']>
+  details: NonNullable<NonNullable<ModelInvocation['usage']>['textDetails']>
+}) {
+  return (
+    <div className={styles.metaGrid}>
+      <div>
+        <strong>输入 {usage.inputTokens ?? '待回传'}</strong>
+        <p className={styles.metaText}>
+          缓存命中 {d.cachedInputTokens ?? '—'} · 未命中 {d.uncachedInputTokens ?? '—'}
+        </p>
+      </div>
+      <div>
+        <strong>输出 {usage.outputTokens ?? '待回传'}</strong>
+        <p className={styles.metaText}>
+          思考 {d.reasoningTokens ?? '—'} · 非思考 {d.nonReasoningOutputTokens ?? '—'}
+        </p>
+      </div>
+      <div>
+        <strong>合计 {usage.totalTokens === undefined ? '待回传' : usage.totalTokens + ' Token'}</strong>
+        <p className={styles.metaText}>
+          {usage.providerFeeCny ? (
+            <>
+              实扣 <ModelFee usage={usage} />
+            </>
+          ) : (
+            '实扣待核对'
+          )}
+        </p>
+      </div>
     </div>
   )
 }

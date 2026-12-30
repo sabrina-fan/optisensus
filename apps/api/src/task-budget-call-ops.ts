@@ -1,3 +1,4 @@
+import { textUsageStore } from './text-usage-store.js'
 import type { ConnectedBusinessClient } from '@optisensus/database'
 import {
   budgetMode,
@@ -37,6 +38,7 @@ type ReferenceInput = {
 }
 
 export type TaskCallBudgetStore = {
+  textUsage: ReturnType<typeof textUsageStore>
   videoOrders: ReturnType<typeof videoOrderStore>
   otherModelOwner(namespace: string, key: string, taskId: string): Promise<boolean>
   bindModelRequest(taskId: string, scope: ReservationScope, input: ModelBinding): Promise<boolean>
@@ -137,6 +139,7 @@ async function reserveCallBudget(
 
 export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCallBudgetStore {
   return {
+    textUsage: textUsageStore(client),
     videoOrders: videoOrderStore(client),
     otherModelOwner: (namespace, key, taskId) => otherModelOwner(client, namespace, key, taskId),
     bindModelRequest: (taskId, scope, input) =>

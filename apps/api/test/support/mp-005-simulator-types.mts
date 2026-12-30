@@ -62,7 +62,7 @@ export type SimParameterField = {
 
 type SimRateLimit = { maxRequests: number; windowMs: number }
 
-export type SimUsageShape = 'full' | 'tokens-only'
+export type SimUsageShape = 'full' | 'tokens-only' | 'text-detail'
 
 export type SimGenerationKind = 'image' | 'video' | 'workflow'
 export type SimGenerationRole =
@@ -180,6 +180,7 @@ type SimInvocationStatus =
 type SimStreamState = { complete: boolean; chunkCount: number }
 
 export type SimUsage = {
+  textDetails?: Record<string, string | number>
   inputTokens: number
   outputTokens: number
   totalTokens: number

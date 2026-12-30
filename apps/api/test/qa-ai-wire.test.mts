@@ -13,7 +13,7 @@ test('IC-006 助手在仅支持默认参数的文本档案下拒绝固定采样�
   t.after(() => h.close())
   const state = await setup(h, { profileKey: 'image-default' }, '合成草稿')
   const { group } = state.sc
-  const model = 'qwen-plus'
+  const model = 'chat-fixture'
   const profileKey = 'bailian-chat-default'
   seedLProfile(h.simulator, group.namespace, {
     profileKey,
@@ -46,7 +46,7 @@ test('MP-005 工作区出口保留多轮逐字输入、零温度和蛇形参数�
   seedLProfile(h.simulator, sc.group.namespace, {
     profileKey,
     provider: 'bailian',
-    modelId: 'qwen-plus',
+    modelId: 'chat-fixture',
     parameters: {
       temperature: { type: 'number', min: 0, max: 2, default: 0.2 },
       top_p: { type: 'number', min: 0, max: 1 },

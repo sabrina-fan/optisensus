@@ -215,6 +215,7 @@ export class UsageService {
         ownerNamespace: authorized.ownerNamespace,
         workbench: authorized.workbench,
       }
+      const visibleProjectIds = await this.visibleProjectIds(authorized)
       const summary = await store.budgetSummary({
         ...(pageSize === undefined
           ? {}
@@ -228,7 +229,7 @@ export class UsageService {
             }),
         ...scope,
         ...filters,
-        visibleProjectIds: await this.visibleProjectIds(authorized),
+        visibleProjectIds,
       })
       const summaryView = manager
         ? summary
@@ -237,7 +238,14 @@ export class UsageService {
             accounts: summary.accounts.filter((account) => account.userId === authorized.userId),
             ...memberLedger(summary.reservations, summary.ledgerEntries),
           }
-      return { status: 200, body: budgetSummaryView(scope, filters, summaryView) }
+      const textUsage = await store.textUsage.summary({
+        ...scope,
+        ...filters,
+        visibleProjectIds,
+        ...(!manager && { userId: authorized.userId }),
+      })
+      const body = budgetSummaryView(scope, filters, summaryView)
+      return { status: 200, body: textUsage ? { ...body, textUsage } : body }
     })
   }
 

@@ -4,6 +4,12 @@
 
 能力查询可显式传 `includeGeneration=true`。仅配置了生成能力的已发布档案返回可选 `generation`，结构见 `GenerationConfig`。不传或 `false` 时响应保持原状。业务方按非空 `resolutions` 校验用户选择并发送 `input.generation.resolution`。空列表省略档位。不得根据模型名称、时长等其他字段猜测，拒绝时不换档重投。该查询不返回草稿、密钥、凭据别名或供应商私有选项。
 
+## 文本用量明细
+
+提交、流式完成、同键查单、详情与取消均可带 `X-MP005-Usage: token-detail-v1`。省略时返回原有字段。旧服务可忽略该头。缺少明细或缓存拆分时不推算缓存命中为零。
+
+`usage.textDetails` 只包含用量与计价信息。输入由缓存命中和未命中组成，输出由思考和非思考组成，禁止将子项重复累计。响应完成时刻 `meteredAt` 使用 UTC，按北京时间确定费率时段。三项快照单价均为每百万 Token 的人民币元，按未命中输入、缓存命中和全部输出分别计价，整笔四舍五入至六位小数。参考费用 `calculatedFeeCny` 不能替代实扣。实扣和退款查询 MP-COST 原账单，缺失时待核。不保存或传输思考正文。
+
 ## MP-SCHEMA 对话模式
 
 管理员在 `config.chatModes` 声明能力。仅支持带 `text.generate` 的百炼 Chat 档案，不能同时配置 `generation` 或 `providerOptions.imageResultOrigins`。七个字段必须齐全。依据和限制各为 1 至 500 个字符，不能全为空白或含控制字符，内容对目录读者可见，请勿填写凭据。以下仅为本机模拟样例。

@@ -66,6 +66,13 @@ test('按幂等键查询调用记录路径与样例固定为 GET 且不提交新
       required: true,
       schema: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' },
     },
+    {
+      in: 'header',
+      name: 'X-MP005-Usage',
+      required: false,
+      description: '显式请求可选的 usage.textDetails。省略时使用原响应。',
+      schema: { type: 'string', const: 'token-detail-v1' },
+    },
   ])
   const found = lookup.responses['200']!.content['application/json'].examples.generationSucceeded!.value as {
     invocation: Record<string, unknown>

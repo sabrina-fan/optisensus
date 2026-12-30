@@ -83,6 +83,13 @@ test('DATA-001 三表限 imports_app 及两处导入存储入口', () => {
   }
 })
 
+const assetTables = new Set([
+  'hypit_build_runs',
+  'hypit_media_runs',
+  'hypit_media_receipts',
+  'text_usage_orders',
+])
+
 test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权一致', () => {
   const current = registry()
   assert.doesNotThrow(() => validateRegistry(current))
@@ -90,8 +97,7 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
   const originalTables = Object.keys(originalCounts).sort()
   assert.equal(originalTables.length, 137)
   for (const entries of [current.tables, OWNERSHIP]) {
-    const hypit = new Set(['hypit_build_runs', 'hypit_media_runs', 'hypit_media_receipts'])
-    for (const name of hypit) {
+    for (const name of assetTables) {
       const runs = entries.filter((item) => item.table === name)
       assert.equal(runs.length, 1)
       assert.equal(runs[0]?.schema, 'business')
@@ -99,7 +105,7 @@ test('真实表登记与 roles.mts、两个 Prisma schema、中央迁移授权�
       assert.equal(runs[0]?.owner, 'platform/assets')
     }
     const namesWithOrders = entries
-      .filter((item) => !hypit.has(item.table))
+      .filter((item) => !assetTables.has(item.table))
       .map(({ schema, table }) => `${schema}.${table}`)
     assert.equal(namesWithOrders.length, 142)
     const allNames = namesWithOrders.filter((name) => name !== 'business.image_order_bindings')

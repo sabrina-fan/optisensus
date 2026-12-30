@@ -3425,3 +3425,36 @@ model HypitMediaReceipt {
   @@map("hypit_media_receipts")
   @@schema("business")
 }
+
+model TextUsageOrder {
+  id String @id
+  keyDigest String @unique @map("key_digest")
+  workspaceId String @map("workspace_id")
+  ownerNamespace String @map("owner_namespace")
+  workbench String
+  projectId String @map("project_id")
+  userId String @map("user_id")
+  purpose String
+  profileKey String @map("profile_key")
+  model String
+  configVersion Int @map("config_version")
+  requestDigest String @map("request_digest")
+  inputDigest String @map("input_digest")
+  invocationId String? @unique @map("invocation_id")
+  usageId String? @unique @map("usage_id")
+  providerRequestId String? @map("provider_request_id")
+  status String @default("pending")
+  usage Json?
+  totalTokens BigInt? @map("total_tokens")
+  calculatedCny Decimal? @db.Decimal(18,6) @map("calculated_cny")
+  chargedCny Decimal? @db.Decimal(18,6) @map("charged_cny")
+  refundedCny Decimal? @db.Decimal(18,6) @map("refunded_cny")
+  costState String @default("pending") @map("cost_state")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  completedAt DateTime? @map("completed_at")
+
+  @@index([workspaceId, ownerNamespace, workbench, userId, createdAt], map: "text_usage_scope_user_idx")
+  @@map("text_usage_orders")
+  @@schema("business")
+}

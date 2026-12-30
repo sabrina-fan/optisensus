@@ -158,10 +158,36 @@ function Breakdown({
   )
 }
 
+function TextTotals({ text }: { text: NonNullable<UsageSummary['textUsage']> }) {
+  return (
+    <section aria-label="通用文本模型" data-testid="admin-text-usage">
+      <strong>通用文本模型 · {text.orders} 笔</strong>
+      <p className={styles.metaText}>
+        {text.totalTokens === null
+          ? '用量待回传'
+          : text.totalTokens + ' Token（已回传 ' + text.tokenReports + ' 笔）'}
+        {' · '}
+        {text.calculatedCny === null
+          ? '暂无法估算'
+          : '估算 ' + text.calculatedCny + ' 元（' + text.estimates + ' 笔）'}
+      </p>
+      <p className={styles.metaText}>
+        {text.chargedCny === null
+          ? '实扣待核对'
+          : '已核实扣 ' + text.chargedCny + ' 元（' + text.confirmed + ' 笔）'}
+        {text.refundedCny !== null && ' · 已退 ' + text.refundedCny + ' 元'}
+        {text.pending > 0 && ' · 待核 ' + text.pending + ' 笔'}
+        {text.conflicts > 0 && ' · 账单冲突 ' + text.conflicts + ' 笔'}
+      </p>
+    </section>
+  )
+}
+
 function UsageBody({ summary, paged }: { summary: AdminUsagePage; paged: boolean }) {
   const accounts = useMemo(() => summary.accounts.map(displayAccount), [summary.accounts])
   return (
     <>
+      {summary.textUsage && <TextTotals text={summary.textUsage} />}
       {summary.totalsByUnit ? (
         <AdminUsageTotals groups={summary.totalsByUnit} />
       ) : (

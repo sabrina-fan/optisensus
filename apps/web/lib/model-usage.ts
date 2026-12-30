@@ -1,8 +1,8 @@
 import { asRecord } from './identity-client.ts'
 import { readCny } from './cny.ts'
-import type { ModelUsage } from './model-settings-types.ts'
+import type { ModelUsage, TextUsage } from './model-settings-types.ts'
 
-function counter(key: string): key is Exclude<keyof ModelUsage, 'providerFeeCny'> {
+function counter(key: string): key is Exclude<keyof ModelUsage, 'providerFeeCny' | 'textDetails'> {
   return (
     key === 'inputTokens' ||
     key === 'outputTokens' ||
@@ -25,8 +25,19 @@ export function parseModelUsage(value: unknown): ModelUsage | null | undefined {
   if (value === null) return null
   const row = asRecord(value)
   if (!row) return undefined
+  const usage = readCounters(row)
+  if (!usage) return undefined
+  if (Object.hasOwn(row, 'textDetails')) {
+    if (!validDetails(row.textDetails, usage)) return undefined
+    usage.textDetails = row.textDetails
+  }
+  return usage
+}
+
+function readCounters(row: Record<string, unknown>) {
   const usage: ModelUsage = {}
   for (const [key, field] of Object.entries(row)) {
+    if (key === 'textDetails') continue
     if (creditObservation(key, field)) continue
     if (key === 'providerFeeCny') {
       const cny = providerFee(field, row.providerFeeMicros)
@@ -39,6 +50,50 @@ export function parseModelUsage(value: unknown): ModelUsage | null | undefined {
     usage[key] = field
   }
   return usage
+}
+
+const rateKeys = ['tariffBand', 'tariffVersion', 'inputRateCny', 'cacheRateCny', 'outputRateCny']
+const textKeys = new Set([
+  'meteredAt',
+  'cachedInputTokens',
+  'uncachedInputTokens',
+  'reasoningTokens',
+  'nonReasoningOutputTokens',
+  'calculatedFeeCny',
+  ...rateKeys,
+])
+function parts(a: unknown, b: unknown, n?: number) {
+  return (a === undefined && b === undefined) || (validCounter(a) && validCounter(b) && a + b === n)
+}
+function decimal(raw: unknown) {
+  return typeof raw === 'string' && /^(0|[1-9][0-9]{0,11})[.][0-9]{6}$/u.test(raw)
+}
+function validMeteringDate(value: unknown) {
+  return (
+    typeof value === 'string' && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value
+  )
+}
+function validDetails(raw: unknown, usage: ModelUsage): raw is TextUsage {
+  const d = asRecord(raw)
+  if (!d || Object.keys(d).some((key) => !textKeys.has(key)) || !validMeteringDate(d.meteredAt)) return false
+  if (
+    !parts(d.cachedInputTokens, d.uncachedInputTokens, usage.inputTokens) ||
+    !parts(d.reasoningTokens, d.nonReasoningOutputTokens, usage.outputTokens)
+  )
+    return false
+  return validRate(d, usage.outputTokens)
+}
+
+function validRate(d: Record<string, unknown>, outputTokens: number | undefined) {
+  if (d.calculatedFeeCny === undefined && rateKeys.every((k) => !(k in d))) return true
+  return (
+    typeof d.tariffVersion === 'string' &&
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/u.test(d.tariffVersion) &&
+    ['peak', 'off_peak'].some((band) => band === d.tariffBand) &&
+    [d.inputRateCny, d.cacheRateCny, d.outputRateCny].every(decimal) &&
+    (d.calculatedFeeCny === undefined ||
+      (decimal(d.calculatedFeeCny) && d.cachedInputTokens !== undefined && outputTokens !== undefined))
+  )
 }
 
 function creditObservation(key: string, field: unknown) {

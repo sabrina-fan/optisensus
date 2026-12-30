@@ -1,3 +1,4 @@
+import { hasTextKey } from './text-usage-store.js'
 import { receiptMetadata, type ModelReceipt } from './task-budget-call-policy.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessModels, BusinessTransaction } from '@optisensus/database'
@@ -380,7 +381,7 @@ export async function otherModelOwner(
     where: { ownerNamespace, metadata: { path: ['modelKeyDigest'], equals: key }, taskId: { not: taskId } },
     select: { id: true },
   })
-  return owner !== null
+  return owner !== null || (await hasTextKey(client, key))
 }
 
 export async function bindModelRequest(

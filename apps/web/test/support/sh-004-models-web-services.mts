@@ -137,11 +137,16 @@ function webEnv(port: number, apiBase: string): NodeJS.ProcessEnv {
 
 type Started = { process: RunningProcess; base: string }
 
-async function startApi(space: TestSpace, simulatorUrl: string, webPort: number): Promise<Started> {
+async function startApi(
+  space: TestSpace,
+  simulatorUrl: string,
+  webPort: number,
+  textModelId?: string,
+): Promise<Started> {
   const started = await startOnFreePort({
     args: [apiEntry],
     cwd: root,
-    env: (port) => apiEnv(port, space, simulatorUrl, webPort),
+    env: (port) => ({ ...apiEnv(port, space, simulatorUrl, webPort), OPTISENSUS_TEXT_MODEL_ID: textModelId }),
     health: (port) => `http://127.0.0.1:${port}/health`,
     label: 'SH-004 业务 API',
   })
@@ -263,7 +268,7 @@ async function startModelSimulator() {
   })
 }
 
-export async function startModelWebServices(): Promise<ModelWebServices> {
+export async function startModelWebServices(textModelId?: string): Promise<ModelWebServices> {
   const simulator = await startModelSimulator()
   const container = await openWebPostgres()
   let api: Started | undefined
@@ -277,7 +282,7 @@ export async function startModelWebServices(): Promise<ModelWebServices> {
       batch: syntheticBatch('sh004web'),
     })
     const webPort = await freePort()
-    api = await startApi(space, simulator.url, webPort)
+    api = await startApi(space, simulator.url, webPort, textModelId)
     web = await startWeb(webPort, api.base)
     const admin = await ensurePlatformAdminSession(api.base)
     const owner = await prepareAccounts(api.base, simulator)

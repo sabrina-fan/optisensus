@@ -1,3 +1,4 @@
+import { managedText } from './text-model-policy.js'
 import { termCny } from './budget-cny.js'
 import type { Cny } from './cny.js'
 import { createHash } from 'node:crypto'
@@ -27,7 +28,7 @@ type FreeBillingTermView = {
 }
 
 export type FreeBillingView = {
-  status: 'blocked' | 'priced' | 'unmetered'
+  status: 'blocked' | 'priced' | 'unmetered' | 'usage_only'
   taskKind: string
   operation: string
   model: string
@@ -108,6 +109,23 @@ export class BookCreationBillingService {
   constructor(@Inject(TaskDatabaseService) private readonly tasks: TaskDatabaseService) {}
 
   async billingFor(scope: FreeBillingScope, model: string): Promise<FreeBillingView> {
+    if (managedText(FREE_BILLING_OPERATION) && model === process.env.OPTISENSUS_TEXT_MODEL_ID) {
+      const base = {
+        taskKind: FREE_BILLING_TASK_KIND,
+        operation: FREE_BILLING_OPERATION,
+        model,
+        status: 'usage_only' as const,
+        pricingRuleId: null,
+        pricingRuleVersion: null,
+        terms: [],
+        description:
+          '按实际用量记录人民币费用，无需个人预算。首次创作调用一次，预检未通过时最多再调用一次修正，分别记账。',
+      }
+      return { ...base, digest: digestOf(base) }
+    }
+    return this.pricedBilling(scope, model)
+  }
+  private async pricedBilling(scope: FreeBillingScope, model: string): Promise<FreeBillingView> {
     const store = await this.tasks.store()
     const rule =
       (await store.findPricingRule(scope, FREE_BILLING_TASK_KIND, FREE_BILLING_OPERATION, model)) ??

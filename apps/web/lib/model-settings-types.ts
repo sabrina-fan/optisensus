@@ -60,7 +60,21 @@ export type ModelAdminProfile = {
   updatedAt: string
 }
 
+export type TextUsage = {
+  meteredAt: string
+  cachedInputTokens?: number
+  uncachedInputTokens?: number
+  reasoningTokens?: number
+  nonReasoningOutputTokens?: number
+  calculatedFeeCny?: string
+  tariffVersion?: string
+  tariffBand?: 'peak' | 'off_peak'
+  inputRateCny?: string
+  cacheRateCny?: string
+  outputRateCny?: string
+}
 export type ModelUsage = {
+  textDetails?: TextUsage
   inputTokens?: number
   outputTokens?: number
   totalTokens?: number

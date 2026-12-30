@@ -24,6 +24,14 @@ async function vendor(s: QaLoadSetup, secret: string) {
   let sent = 0
   const server = createServer((req, res) => {
     req.resume()
+    if (
+      req.method === 'POST' &&
+      req.url === '/chat/completions' &&
+      req.headers.authorization === 'Bearer ' + secret
+    ) {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(textResponse(++sent))
+      return
+    }
     if (req.method === 'GET' && req.url === '/clip.mp4') {
       res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': video.length }).end(video)
       return
@@ -232,5 +240,46 @@ export async function fixture(t: TestContext) {
     )
     assert.partialDeepStrictEqual(result, { code: 'PRICE_CHANGED' })
   }
-  return { caller, client, count, post, stale }
+  const publishText = () => publishTextFixture(post, secret, endpoint)
+  return { caller, client, count, post, stale, publishText }
+}
+
+function textResponse(sent: number) {
+  return JSON.stringify({
+    id: 'synthetic-text-' + sent,
+    choices: [{ message: { content: '合成输出', reasoning_content: '模型内部内容' }, finish_reason: 'stop' }],
+    usage: {
+      prompt_tokens: 43,
+      completion_tokens: 13,
+      total_tokens: 56,
+      prompt_tokens_details: { cached_tokens: 0 },
+      completion_tokens_details: { reasoning_tokens: 10 },
+    },
+  })
+}
+
+async function publishTextFixture(post: ReturnType<typeof controls>, secret: string, endpoint: string) {
+  const credentialAlias = 'text-alias',
+    profileKey = 'test-chat',
+    modelId = 'chat-fixture'
+  await post('credentials', { alias: credentialAlias, provider: 'bailian', mode: 'encrypted', secret }, 201)
+  await post(
+    'profiles',
+    {
+      profileKey,
+      purpose: 'text.generate',
+      displayName: '合成文本计量',
+      config: {
+        provider: 'bailian',
+        credentialAlias,
+        modelId,
+        parameters: {},
+        capabilities: ['text.generate'],
+        providerOptions: { endpoint, timeoutMs: 5000, textPolicy: { effort: 'high' } },
+      },
+    },
+    201,
+  )
+  await post('profiles/' + profileKey + '/publish', {}, 201)
+  return { credentialAlias, profileKey, modelId }
 }

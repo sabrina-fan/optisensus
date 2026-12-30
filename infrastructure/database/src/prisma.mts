@@ -86,6 +86,20 @@ export type BusinessModels = {
   pricingRule: RecordDelegate
   pricingRuleTerm: RecordDelegate
   budgetReservation: RecordDelegate
+  textUsageOrder: RecordDelegate & {
+    groupBy(args: Record<string, unknown>): Promise<
+      {
+        costState: 'pending' | 'confirmed' | 'conflict'
+        _count: { _all: number; totalTokens: number; calculatedCny: number }
+        _sum: {
+          totalTokens: bigint | null
+          calculatedCny: { toFixed: (digits: number) => string } | null
+          chargedCny: { toFixed: (digits: number) => string } | null
+          refundedCny: { toFixed: (digits: number) => string } | null
+        }
+      }[]
+    >
+  }
   ledgerEntry: RecordDelegate
   template: RecordDelegate
   templateVersion: RecordDelegate

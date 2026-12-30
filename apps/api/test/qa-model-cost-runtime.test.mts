@@ -173,3 +173,57 @@ test('MP-COST 业务模型网关与中台真实核价、实扣和账单冲突', 
   const rotation = await rotate(t, f, order, settlement)
   await conflictAndResubmit(f, order, settlement, rotation)
 })
+
+test('MP-COST 无个人预算和渠道价目的文本仍记录分项并支持原单账单对账', async (t) => {
+  const { caller, client, post, count, publishText } = await fixture(t)
+  const profile = await publishText()
+  const request = {
+    purpose: 'text.generate',
+    profileKey: profile.profileKey,
+    idempotencyKey: randomUUID(),
+    parameters: {},
+    input: { prompt: '只读合成内容' },
+    expectedModel: { configVersion: 1, modelId: profile.modelId },
+  }
+  const { invocation } = await client.submitInvocation(caller, request, randomUUID())
+  const { usageId, providerRequestId } = invocation
+  assert.equal(invocation.status, 'succeeded')
+  assert.ok(usageId && providerRequestId)
+  const usage = invocation.usage
+  assert.partialDeepStrictEqual(usage, {
+    inputTokens: 43,
+    outputTokens: 13,
+    totalTokens: 56,
+    textDetails: {
+      cachedInputTokens: 0,
+      uncachedInputTokens: 43,
+      reasoningTokens: 10,
+      nonReasoningOutputTokens: 3,
+    },
+  })
+  assert.equal(usage?.textDetails?.calculatedFeeCny, undefined)
+  assert.equal(JSON.stringify(invocation).includes('模型内部内容'), false)
+  const cost = () => client.getUsageCost(caller, usageId, randomUUID())
+  const pending = await cost()
+  assert.equal(pending.state, 'pending')
+  assert.equal(pending.chargedCny, null)
+  assert.match(pending.priceVersion ?? '', /^text-/u)
+  const original = await client.lookupInvocation(caller, request.idempotencyKey, randomUUID())
+  assert.deepEqual(original.usage, usage)
+  const bill = {
+    credentialAlias: profile.credentialAlias,
+    providerRequestId,
+    billId: randomUUID(),
+    usageId,
+    chargedCny: cny('0.000097'),
+  }
+  await post('cost/bills', bill, 403, false)
+  await post('cost/bills', { ...bill, providerRequestId: 'wrong' }, 409)
+  await Promise.all([post('cost/bills', bill), post('cost/bills', bill)])
+  assert.deepEqual(await cost(), { ...pending, chargedCny: cny('0.000097'), state: 'confirmed' })
+  const detail = await client.getUsageDetail(caller, usageId, randomUUID())
+  assert.equal(detail.receipts.length, 1)
+  assert.equal(detail.state, 'settled')
+  assert.equal(detail.totals.find((row) => row.unit === 'total_tokens')?.measured, 56)
+  assert.equal(count(), 1)
+})

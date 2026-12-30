@@ -1,3 +1,4 @@
+import { visibleModel } from './text-model-policy.js'
 import { scopedVideoCatalog } from './jimeng-catalog.ts'
 import { readModelCost, readModelQuote, type ModelCost, type ModelQuote } from './model-cost.js'
 import { modelStreamIdle } from './model-stream-idle.js'
@@ -71,6 +72,7 @@ function invocationPayload(
 function streamHeaders(token: string, traceId: string): Record<string, string> {
   return {
     Accept: 'text/event-stream',
+    'X-MP005-Usage': 'token-detail-v1',
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
     'X-Trace-Id': traceId,
@@ -108,7 +110,12 @@ export class ModelGatewayClient {
     const profiles = result.status === 200 ? parseCapabilitiesResponse(result.payload) : undefined
     if (profiles === undefined) responseInvalid()
     const { environment, config } = this.transport.contextOf(caller)
-    return scopedVideoCatalog(profiles, environment, config.tenantId, caller.ownerNamespace)
+    return scopedVideoCatalog(
+      profiles.filter(visibleModel),
+      environment,
+      config.tenantId,
+      caller.ownerNamespace,
+    )
   }
 
   async submitInvocation(

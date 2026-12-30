@@ -1,3 +1,4 @@
+import { validTextDetails, type TextDetails } from './mp-005-text-usage.ts'
 import { parseCredits, type CreditObservation } from './jimeng-credits.ts'
 import { chatFields, type ChatModes } from './mp-005-chat.ts'
 import { formatCny, type Cny } from './cny.ts'
@@ -59,6 +60,7 @@ type ModelStreamState = { complete: boolean; chunkCount: number }
 type ModelInvocationErrorView = { code: string; retryable: boolean; reason?: string }
 
 export type ModelUsageView = CreditObservation & {
+  textDetails?: TextDetails
   inputTokens?: number
   outputTokens?: number
   totalTokens?: number
@@ -332,6 +334,7 @@ const usageKeys = ['inputTokens', 'outputTokens', 'totalTokens', 'audioMs', 'pro
 
 const allowedUsageKeys = new Set<string>([
   ...usageKeys,
+  'textDetails',
   'providerFeeCny',
   'creditCount',
   'creditSource',
@@ -348,6 +351,10 @@ function parseUsageView(value: unknown): ModelUsageView | undefined {
     const parsed = parseNonNegativeInt(value[key])
     if (parsed === undefined) return undefined
     usage[key] = parsed
+  }
+  if (Object.hasOwn(value, 'textDetails')) {
+    if (!validTextDetails(value.textDetails, usage)) return undefined
+    usage.textDetails = value.textDetails
   }
   if (!Object.hasOwn(value, 'providerFeeCny')) return usage
   return withProviderFee(usage, value.providerFeeCny)

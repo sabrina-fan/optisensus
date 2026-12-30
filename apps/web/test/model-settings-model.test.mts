@@ -301,7 +301,7 @@ test('调用记录用量允许缺省 providerFeeMicros，且拒绝未知字段�
     profileKey: 'bailian-chat',
     configVersion: 1,
     provider: 'bailian',
-    modelId: 'qwen-plus',
+    modelId: 'chat-fixture',
     credentialAlias: 'bailian-primary',
     parameters: { prompt: '你好' },
     inputDigest: 'sha256:usage',

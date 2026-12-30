@@ -7,24 +7,19 @@ import {
   type SimProfile,
   type SimProfileConfig,
   type SimRequestClaims,
-  type SimUsage,
   type SimulatorState,
 } from './mp-005-simulator-types.mts'
 import { buildModeOutcome, validateInvocationModes } from './mp-005-simulator-modes.mts'
 import { validateGenerationRequest } from './mp-005-simulator-generation.mts'
-import { SYNTHETIC_USAGE, completePendingInvocation, syntheticOutput } from './mp-005-simulator-complete.mts'
+import {
+  shapedUsage,
+  SYNTHETIC_USAGE,
+  completePendingInvocation,
+  syntheticOutput,
+} from './mp-005-simulator-complete.mts'
 import { normalizeParameters, sha256 } from './mp-005-simulator-params.mts'
 import { catalogKeyOf, getCredential, getProfile, requireProfile } from './mp-005-simulator-state.mts'
 import { authorizationOf, capabilityView } from './mp-005-simulator-capability.mts'
-
-function shapedUsage(config: SimProfileConfig, usage: SimUsage | null): SimUsage | null {
-  if (usage === null || config.usageShape !== 'tokens-only') return usage
-  return {
-    inputTokens: usage.inputTokens,
-    outputTokens: usage.outputTokens,
-    totalTokens: usage.totalTokens,
-  }
-}
 
 export type SimSubmitResult = {
   readonly status: 200 | 202

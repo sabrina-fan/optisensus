@@ -1,3 +1,6 @@
+import { markReview, bindReference } from './budget-reference-binding.js'
+import { recordText, recoverText } from './text-meter.js'
+import { managedText } from './text-model-policy.js'
 import { takeApprovedVideo, verifyVideoRequest } from './video-order-confirmation.js'
 import { reconcileVideo } from './video-order-reconcile.js'
 import { settlementBasis } from './budget-model-cost.js'
@@ -50,7 +53,6 @@ import {
   unmeasuredUnitOf,
   type UnifiedUsageDetail,
 } from './unified-usage.js'
-import { logStructured } from './observability-log.js'
 import { TaskError } from './task-policy.js'
 import type { TaskStore } from './task-store.js'
 
@@ -123,6 +125,7 @@ export class BudgetedCallService {
   async bindModelRequest(handle: BudgetedCallHandle, proof: ModelBinding['proof']) {
     if (!handle.active) return
     const store = await this.store()
+    if (handle.text) return store.textUsage.begin(handle.text, proof).catch(mapBudgetError)
     if (!handle.attemptId) throw new TaskError('LEDGER_IDEMPOTENCY_CONFLICT', '缺少模型提交尝试')
     if (handle.video) return verifyVideoRequest(handle.video, proof)
     const bound = await store
@@ -144,48 +147,15 @@ export class BudgetedCallService {
     reason: string,
     reference?: Partial<UsageReference>,
     now = new Date(),
-  ): Promise<void> {
-    const store = await this.store()
-    const input = {
-      executionId: reference?.executionId ?? null,
-      usageId: reference?.usageId ?? null,
-      now,
-    }
-    try {
-      await store.markBudgetReview(handle.taskId, handle.scope, reason, input)
-    } catch (error) {
-      logStructured('error', 'budget.review_mark_failed', {
-        taskId: handle.taskId,
-        reason,
-        errorCode: errorCode(error),
-      })
-      throw error
-    }
+  ) {
+    return markReview(await this.store(), handle, reason, reference, now)
   }
 
-  private async bind(handle: BudgetedCallHandle, reference: UsageReference, now: Date): Promise<boolean> {
+  private async bind(handle: BudgetedCallHandle, reference: UsageReference, now: Date) {
     if (reference.usageId === null && reference.executionId === null && !reference.modelInvocationId)
       return true
-    const store = await this.store()
-    try {
-      await store.bindReservationReferences(handle.taskId, handle.scope, {
-        ...reference,
-        now,
-      })
-      return true
-    } catch (error) {
-      if (error instanceof TaskError && error.code === 'LEDGER_IDEMPOTENCY_CONFLICT') {
-        await this.markReview(handle, 'usage_reference_mismatch', undefined, now)
-        return false
-      }
-      logStructured('error', 'budget.reference_bind_failed', {
-        taskId: handle.taskId,
-        errorCode: errorCode(error),
-      })
-      throw error
-    }
+    return bindReference(await this.store(), handle, reference, now)
   }
-
   private async applyDetail(
     handle: BudgetedCallHandle,
     detail: UnifiedUsageDetail,
@@ -316,6 +286,10 @@ export class BudgetedCallService {
     readonly readDetail: UsageDetailReader | undefined
   }): Promise<BudgetedReconcileOutcome> {
     const store = await this.store()
+    if (managedText(input.invocation.purpose)) {
+      const id = await store.textUsage.find(input, { invocationId: input.invocation.invocationId })
+      if (id) return recordText(store, id, input, input.invocation, input.readDetail)
+    }
     const video = await store.videoOrders?.byInvocation(input, input.invocation.invocationId)
     if (video) return reconcileVideo(store, video.video, input.invocation, input.readDetail)
     const reference = referenceQuery(input.reference)
@@ -334,6 +308,10 @@ export class BudgetedCallService {
   async handleError(handle: BudgetedCallHandle, error: unknown): Promise<BudgetedReconcileOutcome> {
     if (!handle.active) return { kind: 'no_budget' }
     const now = new Date()
+    if (handle.text) {
+      await (await this.store()).textUsage.fail(handle.taskId, isDefiniteRejection(error))
+      return { kind: 'noop' }
+    }
     if (handle.video) {
       const reject = isDefiniteRejection(error)
       const reason = reject
@@ -367,7 +345,12 @@ export class BudgetedCallService {
     lookup: () => Promise<ModelInvocationView>,
     readDetail: UsageDetailReader,
   ): Promise<ModelInvocationView | null> {
-    return recoverReceipt(await this.store(), call, lookup, async (handle, invocation) =>
+    const store = await this.store()
+    if (managedText(call.operation)) {
+      const receipt = await recoverText(store, call, lookup, readDetail)
+      if (receipt) return receipt
+    }
+    return recoverReceipt(store, call, lookup, async (handle, invocation) =>
       this.wrapInvocationResponse({ handle, invocation, readDetail }),
     )
   }
@@ -377,6 +360,14 @@ export class BudgetedCallService {
     readonly invocation: ModelInvocationView
     readonly readDetail: UsageDetailReader | undefined
   }): Promise<BudgetedReconcileOutcome> {
+    if (input.handle.text)
+      return recordText(
+        await this.store(),
+        input.handle.taskId,
+        input.handle,
+        input.invocation,
+        input.readDetail,
+      )
     if (input.handle.video)
       return reconcileVideo(await this.store(), input.handle.video, input.invocation, input.readDetail)
     // 档案可能在查目录和受理之间重新发布。不能把另一模型的回执绑定到原预留。
@@ -408,6 +399,7 @@ export class BudgetedCallService {
     const { handle, stream, readDetail } = input
     const settleError = async (reason: string): Promise<void> => {
       if (!handle.active) return
+      if (handle.text) return (await this.store()).textUsage.fail(handle.taskId, false)
       await this.markReview(handle, reason)
     }
     const reconcileCompleted = (invocation: ModelInvocationView) =>

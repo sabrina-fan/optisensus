@@ -34,6 +34,14 @@ export const USAGE_OWNERSHIP = [
   {
     owner: 'platform/assets',
     schema: 'business',
+    table: 'text_usage_orders',
+    model: 'TextUsageOrder',
+    delegate: 'textUsageOrder',
+    role: 'assets_app',
+  },
+  {
+    owner: 'platform/assets',
+    schema: 'business',
     table: 'ledger_entries',
     model: 'LedgerEntry',
     delegate: 'ledgerEntry',

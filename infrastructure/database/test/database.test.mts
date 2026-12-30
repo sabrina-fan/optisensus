@@ -47,21 +47,23 @@ function total(counts: Record<string, number>) {
   return Object.values(counts).reduce((sum, n) => sum + n, 0)
 }
 
+const extraTables = {
+  'business.hypit_build_runs': 1,
+  'business.hypit_media_runs': 1,
+  'business.hypit_media_receipts': 1,
+  'business.image_order_bindings': 1,
+  'business.text_usage_orders': 1,
+  'business.bundle_batches': 1,
+  'business.bundle_entries': 1,
+  'business.bundle_copies': 1,
+}
+
 function assertFixtureCounts(actualCounts: Record<string, number>) {
-  const {
-    'business.hypit_media_runs': media,
-    'business.hypit_media_receipts': receipts,
-    'business.hypit_build_runs': builds,
-    'business.image_order_bindings': orders,
-    'business.bundle_batches': batches,
-    'business.bundle_entries': entries,
-    'business.bundle_copies': copies,
-    ...previous
-  } = actualCounts
-  assert.equal(builds, 1)
-  assert.deepEqual([media, receipts], [1, 1])
-  assert.equal(orders, 1)
-  assert.deepEqual([batches, entries, copies], [1, 1, 1])
+  const previous = { ...actualCounts }
+  for (const [table, count] of Object.entries(extraTables)) {
+    assert.equal(previous[table], count, table)
+    delete previous[table]
+  }
   assert.equal(total(previous), 163)
   const { 'business.ic_system_prompts': prompts, ...existing } = previous
   assert.deepEqual(existing, originalCounts)
@@ -70,23 +72,18 @@ function assertFixtureCounts(actualCounts: Record<string, number>) {
 }
 
 test('从空库迁移、重复迁移不产生重复数据并读回合成记录', async () => {
-  const counts = {
-    ...originalCounts,
-    'business.ic_system_prompts': 1,
-    'business.hypit_build_runs': 1,
-    'business.hypit_media_runs': 1,
-    'business.hypit_media_receipts': 1,
-    'business.image_order_bindings': 1,
-    'business.bundle_batches': 1,
-    'business.bundle_entries': 1,
-    'business.bundle_copies': 1,
-  }
+  const counts = { ...originalCounts, ...extraTables, 'business.ic_system_prompts': 1 }
   assert.deepEqual(expectedTableCounts(batch), counts)
   const prior =
-    expectedTotal(batch) - counts['business.hypit_media_runs'] - counts['business.hypit_media_receipts']
+    expectedTotal(batch) -
+    total({
+      text: counts['business.text_usage_orders'],
+      runs: counts['business.hypit_media_runs'],
+      receipts: counts['business.hypit_media_receipts'],
+    })
   assert.equal(prior - counts['business.hypit_build_runs'], 167)
   assert.equal(prior, 168)
-  assert.equal(expectedTotal(batch), 170)
+  assert.equal(expectedTotal(batch), 171)
   assert.ok(existsSync(join(packageDirectory(), 'generated/auth/client.ts')))
   assert.ok(existsSync(join(packageDirectory(), 'generated/business/client.ts')))
   const beforeSummary = await summarizeSpace(container.adminUrl, database)

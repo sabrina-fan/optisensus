@@ -2415,7 +2415,19 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-MP005-Usage",
+            "required": false,
+            "description": "显式请求可选的 usage.textDetails。省略时使用原响应。",
+            "schema": {
+              "type": "string",
+              "const": "token-detail-v1"
+            }
+          }
+        ]
       }
     },
     "/v1/models/invocations/stream": {
@@ -2651,7 +2663,19 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-MP005-Usage",
+            "required": false,
+            "description": "显式请求可选的 usage.textDetails。省略时使用原响应。",
+            "schema": {
+              "type": "string",
+              "const": "token-detail-v1"
+            }
+          }
+        ]
       }
     },
     "/v1/models/invocations/lookup": {
@@ -2666,6 +2690,16 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-MP005-Usage",
+            "required": false,
+            "description": "显式请求可选的 usage.textDetails。省略时使用原响应。",
+            "schema": {
+              "type": "string",
+              "const": "token-detail-v1"
             }
           }
         ],
@@ -2799,6 +2833,16 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-MP005-Usage",
+            "required": false,
+            "description": "显式请求可选的 usage.textDetails。省略时使用原响应。",
+            "schema": {
+              "type": "string",
+              "const": "token-detail-v1"
             }
           }
         ],
@@ -3210,6 +3254,16 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-MP005-Usage",
+            "required": false,
+            "description": "显式请求可选的 usage.textDetails。省略时使用原响应。",
+            "schema": {
+              "type": "string",
+              "const": "token-detail-v1"
             }
           }
         ],
@@ -3932,6 +3986,9 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "textDetails": {
+            "$ref": "#/components/schemas/TextUsageDetails"
           }
         }
       },
@@ -6647,6 +6704,121 @@
           "profile",
           "version"
         ]
+      },
+      "TextUsageDetails": {
+        "type": "object",
+        "description": "输入缓存与思考输出为父项的拆分。单价单位为人民币元每百万 Token。估算仅作参考，缺值未知，实扣以已核账单为准。",
+        "additionalProperties": false,
+        "properties": {
+          "meteredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "响应结束时间，UTC。按北京时间选取计价时段。"
+          },
+          "cachedInputTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "uncachedInputTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "reasoningTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "nonReasoningOutputTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "tariffVersion": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$"
+          },
+          "tariffBand": {
+            "type": "string",
+            "enum": [
+              "peak",
+              "off_peak"
+            ]
+          },
+          "inputRateCny": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,11})[.][0-9]{6}$"
+          },
+          "cacheRateCny": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,11})[.][0-9]{6}$"
+          },
+          "outputRateCny": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,11})[.][0-9]{6}$"
+          },
+          "calculatedFeeCny": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,11})[.][0-9]{6}$"
+          }
+        },
+        "required": [
+          "meteredAt"
+        ],
+        "dependentRequired": {
+          "calculatedFeeCny": [
+            "tariffVersion",
+            "tariffBand",
+            "inputRateCny",
+            "cacheRateCny",
+            "outputRateCny",
+            "cachedInputTokens",
+            "uncachedInputTokens"
+          ],
+          "cachedInputTokens": [
+            "uncachedInputTokens"
+          ],
+          "uncachedInputTokens": [
+            "cachedInputTokens"
+          ],
+          "reasoningTokens": [
+            "nonReasoningOutputTokens"
+          ],
+          "nonReasoningOutputTokens": [
+            "reasoningTokens"
+          ],
+          "tariffVersion": [
+            "tariffBand",
+            "inputRateCny",
+            "cacheRateCny",
+            "outputRateCny"
+          ],
+          "tariffBand": [
+            "tariffVersion",
+            "inputRateCny",
+            "cacheRateCny",
+            "outputRateCny"
+          ],
+          "inputRateCny": [
+            "tariffVersion",
+            "tariffBand",
+            "cacheRateCny",
+            "outputRateCny"
+          ],
+          "cacheRateCny": [
+            "tariffVersion",
+            "tariffBand",
+            "inputRateCny",
+            "outputRateCny"
+          ],
+          "outputRateCny": [
+            "tariffVersion",
+            "tariffBand",
+            "inputRateCny",
+            "cacheRateCny"
+          ]
+        }
       }
     }
   }

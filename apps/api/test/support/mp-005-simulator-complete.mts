@@ -92,3 +92,31 @@ export function completePendingInvocation(
   invocation.stream = outcome.stream
   return outcome.status
 }
+
+export function shapedUsage(config: SimProfileConfig, usage: SimUsage | null): SimUsage | null {
+  if (usage && config.usageShape === 'text-detail')
+    return {
+      inputTokens: 43,
+      outputTokens: 13,
+      totalTokens: 56,
+      textDetails: {
+        meteredAt: '2026-12-30T05:00:00.000Z',
+        cachedInputTokens: 0,
+        uncachedInputTokens: 43,
+        reasoningTokens: 10,
+        nonReasoningOutputTokens: 3,
+        tariffBand: 'off_peak',
+        tariffVersion: 'text-fixture-01',
+        inputRateCny: '1.000000',
+        cacheRateCny: '0.020000',
+        outputRateCny: '4.000000',
+        calculatedFeeCny: '0.000095',
+      },
+    }
+  if (usage === null || config.usageShape !== 'tokens-only') return usage
+  return {
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    totalTokens: usage.totalTokens,
+  }
+}

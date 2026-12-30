@@ -371,3 +371,39 @@ test('MP-CNY 旧账户只有微元数时保留原数，不在页面认定人民�
   assert.ok(confirmed)
   assert.equal(displayAccount(confirmed).limitAmount, 100000000)
 })
+
+test('MP-COST 文本用量独立于预算，分开估算、实扣与未知', () => {
+  const data = {
+    orders: 1,
+    pending: 1,
+    confirmed: 0,
+    conflicts: 0,
+    tokenReports: 1,
+    totalTokens: '56',
+    estimates: 1,
+    calculatedCny: '0.000095',
+    chargedCny: null,
+    refundedCny: null,
+  }
+  const parse = (patch: Record<string, unknown>) =>
+    parseUsageSummary({ ...summary, textUsage: { ...data, ...patch } })
+  assert.deepEqual(parse({})?.textUsage, data)
+  const exact = { ...data, pending: 0, confirmed: 1, chargedCny: '0.000000' }
+  assert.deepEqual(parse(exact)?.textUsage, exact)
+  const empty = { ...data, tokenReports: 0, totalTokens: null, estimates: 0, calculatedCny: null }
+  assert.deepEqual(parse(empty)?.textUsage, empty)
+  for (const bad of [
+    { pending: -1 },
+    { confirmed: 1 },
+    { estimates: 2 },
+    { totalTokens: '56.0' },
+    { calculatedCny: null },
+    { chargedCny: '0.000000' },
+    { totalTokens: null },
+    { tokenReports: 0 },
+    { calculatedCny: '1e3' },
+    { refundedCny: '0.000001' },
+  ]) {
+    assert.equal(parse(bad), undefined)
+  }
+})

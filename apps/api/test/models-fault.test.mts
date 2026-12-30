@@ -205,7 +205,7 @@ function seedBailianChat() {
     purpose: 'text.generate',
     profileKey: 'bailian-chat',
     displayName: '合成百炼对话',
-    modelId: 'qwen-plus',
+    modelId: 'chat-fixture',
     provider: 'bailian',
     credentialAlias: 'vendor-bailian',
     capabilities: ['text.generate'],
@@ -227,7 +227,7 @@ test('MP-005 真实百炼三字段用量可解析并走通调用，未知字段�
   )
   assert.equal(billed.status, 'succeeded')
   assert.deepEqual(billed.output, {
-    text: 'synthetic:qwen-plus:v1',
+    text: 'synthetic:chat-fixture:v1',
     parameters: { prompt: '三字段用量' },
   })
   assert.deepEqual(billed.usage, { inputTokens: 4, outputTokens: 2, totalTokens: 6 })

@@ -72,3 +72,25 @@ test('目录媒体类型显式协商，旧响应不增加 chatModes', () => {
   expect(compileBody(legacy.schema)(withModes)).toBe(false)
   expect(compileBody(extended.schema)(legacy.examples.capabilities!.value)).toBe(true)
 })
+
+test('MP-005 用量分项只随协商返回，旧回执、缺分项、明确零和费用待核可区分', () => {
+  const valid = compileNamed('UsageView')
+  const original = { inputTokens: 43, outputTokens: 13, totalTokens: 56 }
+  const details = {
+    meteredAt: '2026-12-30T06:00:00.000Z',
+    cachedInputTokens: 0,
+    uncachedInputTokens: 43,
+    reasoningTokens: 10,
+    nonReasoningOutputTokens: 3,
+  }
+  expect(valid(original)).toBe(true)
+  expect(valid({ ...original, textDetails: details })).toBe(true)
+  expect(valid({ ...original, textDetails: { meteredAt: details.meteredAt } })).toBe(true)
+  for (const extra of [
+    { cachedInputTokens: -1 },
+    { reasoningContent: 'secret' },
+    { inputRateCny: '2' },
+    { calculatedFeeCny: '0.000000' },
+  ])
+    expect(valid({ ...original, textDetails: { ...details, ...extra } })).toBe(false)
+})

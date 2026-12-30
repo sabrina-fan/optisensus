@@ -1,3 +1,4 @@
+import { pinnedTextRequest } from './text-model-policy.js'
 import { canonicalJson, sha256Hex } from './mp-003-contract.js'
 import { accessFail } from './access-policy.js'
 import { FEE_UNIT } from './budget-cny.js'
@@ -25,7 +26,8 @@ export async function pricedRequest(
   request: ModelInvocationInput,
   trace: string,
 ): Promise<ModelInvocationInput> {
-  if (handle.video) return videoRequest(handle.video, request)
+  const pinned = pinnedOrder(handle, request)
+  if (pinned) return pinned
   const fee = handle.reservations.find((row) => row.unit === FEE_UNIT && row.feeCurrency === 'CNY')
   if (!fee) return request
   if (fee.metadata?.modelRequestDigest) return replayPrice(fee.metadata.modelPriceVersion, request)
@@ -51,4 +53,10 @@ export function videoRequest(order: NonNullable<BudgetedCallHandle['video']>, re
   )
     changed()
   return replayPrice(order.priceVersion, request)
+}
+
+function pinnedOrder(handle: BudgetedCallHandle, request: ModelInvocationInput) {
+  if (handle.text) return pinnedTextRequest(handle.text, request)
+  if (handle.video) return videoRequest(handle.video, request)
+  return undefined
 }
