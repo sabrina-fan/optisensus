@@ -2,6 +2,7 @@ import { requiredField, snapshotInvalid } from './snapshot-core.ts'
 import { exactRecord, identifierOf, integerOf, nonEmptyText, recordOf, sha256Of } from './values.ts'
 
 export type RawSnapshot = {
+  look?: unknown
   recipe: { id: string; version: number }
   engine: string
   renderTemplate: { id: string; version: number }
@@ -87,7 +88,7 @@ const STORED_KEYS = [
 ] as const
 
 export function parseStoredShape(value: unknown): RawSnapshot {
-  const root = exactRecord(value, STORED_KEYS)
+  const root = exactRecord(value, STORED_KEYS) ?? exactRecord(value, [...STORED_KEYS, 'look'])
   if (!root || root.formatVersion !== 1) snapshotInvalid()
   const renderTemplate = exactRecord(root.renderTemplate, ['id', 'version'])
   const font = exactRecord(root.font, ['family'])
@@ -96,6 +97,7 @@ export function parseStoredShape(value: unknown): RawSnapshot {
   const templateVersion = requiredField(integerOf(renderTemplate?.version, 1, 1000))
   return {
     recipe: rawRecipe(root),
+    look: root.look,
     engine: requiredField(nonEmptyText(root.engine, 64)),
     renderTemplate: { id: templateId, version: templateVersion },
     effect: requiredField(nonEmptyText(root.effect, 64)),

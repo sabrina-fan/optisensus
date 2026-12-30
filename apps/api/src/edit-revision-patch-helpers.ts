@@ -49,6 +49,7 @@ export function buildPatchPreviewRecord(input: {
     output: draft.output,
     asset: draft.asset,
     snapshot: previewDoc,
+    ...(draft.look ? { look: draft.look } : {}),
   })
   return {
     id: `erp_${randomUUID()}`,
@@ -119,8 +120,9 @@ export function buildAppliedRevisionRecord(input: {
       title: snapshotPayload.title,
       effect: snapshotPayload.effect,
       fontFamily: snapshotPayload.font.family,
-      audioMode: snapshotPayload.audio.mode,
+      audioMode: snapshotPayload.look?.original ? 'source' : snapshotPayload.audio.mode,
       timeline: snapshotPayload.timeline,
+      ...(snapshotPayload.look ? { look: snapshotPayload.look } : {}),
       inputAsset: asset,
     },
     summary: patch.summary,

@@ -1,0 +1,141 @@
+CY-REVISION-LOOK · 649fb5ce69949538cc3d8b77195e826c15f2bed0 · 本地合成离线验证
+摘自 .cache/revision，保留命令、关键断言与测试汇总。
+
+node --test --test-timeout=115000 --test-concurrency=1 apps/api/test/{edit-revision-look,edit-revision-domain,animation-domain,render-engine-card,render-recipe,render-license}.test.mts apps/web/test/{edit-revision-model,web-test-registry}.test.mts
+node --test --test-timeout=230000 --test-concurrency=1 apps/api/test/{edit-revision-http,animation-http}.test.mts
+node --test --test-timeout=280000 apps/web/test/cy-revision-look-browser.test.mts
+node --test --test-timeout=280000 apps/web/test/cy-007-edit-revision-browser.test.mts
+
+doctor.log
+✓ Node.js　26.14.0
+✓ pnpm　11.21.0
+✓ FFmpeg / FFprobe　9.1 / 9.1
+✓ Chromium　161.0.8219.4
+
+browser.log
+  Received string:    "Cannot read properties of undefined (reading 'currentRevision')"
+
+browser2.log
+  locator.click: Timeout 30000ms exceeded.
+    - waiting for getByRole('button', { name: '暖白', exact: true })
+    log: [ "  - waiting for getByRole('button', { name: '暖白', exact: true })" ]
+
+final-unit.log
+✔ 动画配方白名单仅包含已批准配方，模板契约拒绝未授权内容 (1.118792ms)
+✔ 动画参数快照冻结模板、素材与时间线，并拒绝非法时间线和素材 (1.15075ms)
+✔ 声明式快照派生 MP-007 渲染配方，篡改或未授权配方在渲染前被拒绝 (1.290917ms)
+✔ 结果核对通过并拒绝输出字节、配方摘要与时间线不符 (1.117083ms)
+✔ 结果核对拒绝模板版本、字体、许可、存储记录与清单篡改 (0.587833ms)
+✔ 预览与正式渲染一致时核对时间轴、效果、版本与输出摘要 (0.878292ms)
+✔ 预览与正式渲染在输出、模式或模板版本不一致时拒绝 (0.481ms)
+✔ 批注绑定时间码、附件序号与目标修订，历史截图仅作定位 (0.784458ms)
+✔ 目标修订冲突必须先选版本，支持切换当前修订或保留为历史定位 (0.229417ms)
+✔ 移除批注附件同步清理对应标记并重排剩余序号，不留残留标记 (0.458084ms)
+✔ 冲突批注移除历史附件后按目标修订更新历史定位，保留历史修订时仍为历史定位 (0.156125ms)
+✔ 拒绝超出 FRAME-03 上限的附件尺寸与像素 (0.139917ms)
+✔ 拒绝任意 Shell 命令、脚本执行与路径穿越（提示词与模型输出均拦截） (2.3085ms)
+✔ 结构化配方补丁解析、差异计算、过期修订拒绝与撤销前置检查 (0.787333ms)
+✔ CY-REVISION-LOOK 样片配色可预览，成片不可改配色 (3.70175ms)
+✔ 字幕只改字号，缺字幕或样片范围外拒绝 (0.189666ms)
+✔ 动效局部唯一命中，全段调整重置局部，保留时间线 (0.61ms)
+✔ 只隐藏成片既有插画，保留底图，拒绝混合、伪造和错版 (0.3675ms)
+✔ 原声绑定不允许时间线补丁使音轨与画面错位 (0.11825ms)
+✔ 旧稿不改摘要，新快照冻结外观，拒绝客户端指定素材、路径和字节 (2.731ms)
+✔ 同一原声下解码画面随配色、插画、字幕与动效变化，时钟和音轨保持一致 (9345.974916ms)
+✔ 卡片合成：固定字体、帧数、音轨、版本、清理可重复且原片未变 (990.55175ms)
+✔ 缺少 Chromium 与超时都清理临时目录且不产生输出 (101.811834ms)
+✔ 渲染期间原片变化会中止并清理，不发布输出 (933.389709ms)
+✔ 默认许可门禁允许 FFmpeg 与受控 Chromium，阻断 Remotion (0.95225ms)
+✔ 可注入批准配置仍禁止运行 Remotion，且拒绝非法配置 (0.404458ms)
+✔ 环境配置读取批准覆盖与渲染输入目录 (0.124625ms)
+✔ 解析固定配方模板并套用默认超时 (1.965916ms)
+✔ 拒绝格式、配方版本与模板版本不匹配 (0.508166ms)
+✔ 拒绝未知字段、缺失字段与非对象配方 (0.467584ms)
+✔ 拒绝输入路径越界、非法摘要、大小与类型错误 (0.958958ms)
+✔ 拒绝越界输出规格、帧率、帧数与时长 (2.240542ms)
+✔ 校验音轨模式与字体清单 (0.570708ms)
+✔ 校验标题、片段、输入类型与超时范围 (1.535542ms)
+✔ 请求体只接受精确字段 (0.274917ms)
+✔ 草稿移除附件时同步删标记并重排剩余序号，不留残留 (0.824375ms)
+✔ 草稿按工作空间、项目与流程隔离保存并在重开后恢复 (0.229208ms)
+✔ 结构化补丁差异文本清晰展示前后值 (0.05675ms)
+✔ 播放器活动版本与后端当前目标一致：成片优先、其次样片、最后输入素材 (0.059958ms)
+✔ 补丁模板默认跟随当前修订的版本化模板，手动选择后使用所选版本 (0.273291ms)
+✔ Node glob 展开为文件，筛选参数和 Playwright 位置参数不能冒充登记 (3.007875ms)
+✔ Web 测试文件由指定入口各执行一次 (22.415458ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12277.521291
+
+final-http.log
+✔ 创建快照冻结模板与时间线并拒绝未完成的一致性核对 (9251.684292ms)
+✔ 同一快照的预览与正式渲染一致并逐项核对通过 (1461.303333ms)
+✔ 快照详情、结果重新核对与快照列表返回一致记录 (1377.044542ms)
+✔ 模板更新后新快照使用新版本且旧快照结果保持冻结 (1827.971416ms)
+✔ 模板停用后拒绝新快照但仍可按旧快照渲染 (1371.852667ms)
+✔ 未授权配方不执行且不创建快照或发起平台请求 (480.952709ms)
+✔ 动效、字体或音频与白名单不符以及契约不符的模板均被拒绝 (523.83375ms)
+✔ 模板不存在、时间线越界与非法请求体被拒绝 (465.887209ms)
+✔ 视频素材与不存在的素材版本被拒绝 (571.817167ms)
+✔ 只读成员与匿名访问受控 (814.963417ms)
+✔ 跨工程与跨工作台访问受边界约束 (1219.849834ms)
+✔ CY-007 批注绑定、冲突选版、移除无残留、补丁审批应用、替换素材、撤销与权限隔离 (14333.114917ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 35076.588208
+
+final-browser.log
+✔ CY-REVISION-LOOK 独立 HTML 与正式改片页共用样片、补丁与撤销历史 (29541.073584ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30358.374791
+
+legacy-browser.log
+✔ CY-007 批注改片浏览器全流程：附图、重开恢复、移除无残留、冲突选版、Shell拒绝、补丁审批、替换素材与撤销 (19939.865292ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20755.661
+
+build3.log
+$ pnpm --filter @optisensus/database build && pnpm --filter @optisensus/api build && pnpm --filter @optisensus/web build
+✓ Compiled successfully in 460ms
+├ ƒ /workbench/[workbench]/projects/[projectId]/revisions
+
+arch.log
+架构边界通过 · 重复片段对 2493 · 可维护性提醒 18 · 新增重复率 2.82%  .cache/architecture/index.html
+
+arch4.log
+出向依赖增长 apps/api/src/animation 2 → 4
+架构边界通过 · 重复片段对 2493 · 可维护性提醒 0 · 新增重复率 1.89%  .cache/architecture/index.html
+
+checks.log
+$ node tools/dev/tasks.mts test
+84 passed, 65 subtests passed in 7.91s
+ Test Files  57 passed (57)
+      Tests  483 passed (483)
+$ node tools/migration/run.mts gate CY-007
+类型检查通过。
+  4 passed (1.6s)
+
+commit.log
+暂存区检查通过，JS/TS 6075 个，Python 40 个，TS 7.0.2。

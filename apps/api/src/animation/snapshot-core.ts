@@ -1,3 +1,4 @@
+import { parseCardLook } from '../render/card-look.ts'
 import { AnimationError } from './errors.ts'
 import type { AnimationOutputInput } from './policy.ts'
 import type { AnimationRecipe } from './recipes.ts'
@@ -87,6 +88,7 @@ export type SnapshotTemplateMeta = {
 }
 
 type BuildAnimationSnapshotInput = {
+  look?: AnimationSnapshotPayload['look']
   template: SnapshotTemplateMeta
   snapshot: unknown
   asset: {
@@ -107,7 +109,15 @@ export function validAssetSnapshot(asset: AnimationAssetSnapshot, recipe: Animat
   }
 }
 
+function checkedLook(input: unknown, frames: number) {
+  try {
+    return parseCardLook(input, frames)
+  } catch {
+    snapshotInvalid('画面调整参数无效')
+  }
+}
 export function assembleSnapshot(input: {
+  look?: unknown
   recipe: AnimationRecipe
   document: AnimationTemplateDocument
   template: SnapshotTemplateMeta
@@ -118,6 +128,7 @@ export function assembleSnapshot(input: {
   validAssetSnapshot(asset, recipe)
   return {
     formatVersion: 1,
+    ...(input.look === undefined ? {} : { look: checkedLook(input.look, timeline.frames) }),
     recipe: { id: recipe.id, version: recipe.version },
     engine: recipe.engine,
     renderTemplate: { id: recipe.renderTemplate.id, version: recipe.renderTemplate.version },
@@ -193,5 +204,5 @@ export function buildAnimationSnapshot(input: BuildAnimationSnapshotInput): Anim
   if (!type) throw new AnimationError('ANIMATION_ASSET_UNSUPPORTED', '动画素材仅支持 PNG 或 JPEG 图片')
   const asset = assetSnapshotOf(input.asset, type)
   const timeline = timelineOf(input.output, recipe)
-  return assembleSnapshot({ recipe, document, template, asset, timeline })
+  return assembleSnapshot({ recipe, document, template, asset, timeline, look: input.look })
 }

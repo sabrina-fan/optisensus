@@ -11,6 +11,7 @@ import { createRenderWorkRoot } from './render/scratch.js'
 import type { RenderRecipe } from './render/recipe.js'
 
 export type AnimationRenderRequest = {
+  lookMedia?: ReadonlyMap<string, Buffer> | undefined
   mode: AnimationMode
   snapshot: AnimationSnapshotPayload
   recipe: RenderRecipe
@@ -55,6 +56,7 @@ export class SandboxAnimationRenderer {
     try {
       manifest = await renderFixedRecipe({
         recipe: input.recipe,
+        lookMedia: input.lookMedia,
         inputsRoot,
         outputPath,
         scratchRoot,

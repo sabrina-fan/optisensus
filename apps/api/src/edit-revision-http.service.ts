@@ -68,8 +68,9 @@ export class EditRevisionHttpService {
         title: payload.title,
         effect: payload.effect,
         fontFamily: payload.font.family,
-        audioMode: payload.audio.mode,
+        audioMode: payload.look?.original ? 'source' : payload.audio.mode,
         timeline: payload.timeline,
+        ...(payload.look ? { look: payload.look } : {}),
         inputAsset: {
           assetId: asset.assetId,
           versionId: asset.versionId,

@@ -1,3 +1,4 @@
+import { lookView } from './animation-views.js'
 import { supportsPatchFrames } from './edit-revision-frames.js'
 import { annotationForFlow } from './edit-revision/annotations.js'
 import type { AnimationRenderRecord } from './animation/types.js'
@@ -162,7 +163,7 @@ function revisionView(
     assetVersionId: record.assetVersionId,
     assetSha256: record.assetSha256,
     assetFileName: record.assetFileName,
-    recipe: record.recipe,
+    recipe: record.recipe.look ? { ...record.recipe, look: lookView(record.recipe.look) } : record.recipe,
     summary: record.summary,
     createdByUserId: record.createdByUserId,
     createdAt: record.createdAt,

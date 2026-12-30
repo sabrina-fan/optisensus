@@ -71,6 +71,29 @@ function feedbackAttachments(selected: readonly EditAnnotationRecord[], attached
   return { annotations, frames }
 }
 
+function modelRecipe({ recipe }: EditRevisionRecord) {
+  const look = recipe.look
+  if (!look) return recipe
+  const illustrations = look.illustrations
+    ?.filter((i) => !i.hidden)
+    .map(({ nodeId, instance, fromFrame, toFrame, versionId }) => ({
+      nodeId,
+      instance,
+      fromFrame,
+      toFrame,
+      versionId,
+    }))
+  return {
+    ...recipe,
+    look: {
+      palette: look.palette,
+      captions: look.captions,
+      subtitleCount: look.subtitles?.length ?? 0,
+      motions: look.motions,
+      illustrations,
+    },
+  }
+}
 function patchMessages(input: {
   frames?: PatchFrames | undefined
   edit: RevisionEdit
@@ -90,7 +113,7 @@ function patchMessages(input: {
   const context = {
     currentRevision: input.revision.revision,
     template: input.template,
-    recipe: input.revision.recipe,
+    recipe: modelRecipe(input.revision),
     edit: input.frames?.layout
       ? { ...input.edit, slot: input.frames.layout.slot, layoutImage: input.frames.layout.image }
       : input.edit,
@@ -103,7 +126,7 @@ function patchMessages(input: {
     {
       role: 'system',
       content:
-        '你是 CY·Studio 结构化改片配方助手。仅允许输出符合 JSON Schema 的声明式补丁（set_title、set_timeline、replace_asset），严禁输出任何 Shell 命令、脚本或文件路径。',
+        '你是 CY·Studio 结构化改片配方助手。仅允许输出符合 JSON Schema 的声明式补丁（set_title、set_timeline、replace_asset，或画面调整 set_palette(value=cream/white/dark，仅样片全段)、set_captions(value=larger/smaller，全段)、set_motion(value=faster/slower，at 为标记秒数或全段 null)，成片隐藏独立插画须单独使用 hide_illustration 并照录唯一目标的 nodeId、instance、fromFrame、toFrame、versionId，不得猜测目标），严禁输出任何 Shell 命令、脚本或文件路径。',
     },
     {
       role: 'user',

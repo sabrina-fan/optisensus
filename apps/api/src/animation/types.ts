@@ -1,3 +1,5 @@
+import type { AnimationLook } from '../render/card-look.ts'
+export type { AnimationLook } from '../render/card-look.ts'
 import type { RenderManifest } from '../render/engine-types.ts'
 import type { RenderEngineId } from '../render/license.ts'
 
@@ -47,6 +49,7 @@ export type AnimationTemplateDocument = {
 }
 
 export type AnimationSnapshotPayload = {
+  look?: AnimationLook
   formatVersion: 1
   recipe: { id: string; version: number }
   engine: RenderEngineId
