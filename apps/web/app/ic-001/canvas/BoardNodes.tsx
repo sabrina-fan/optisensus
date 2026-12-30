@@ -187,6 +187,20 @@ export function Edges({ nodes, b }: Omit<Props, 'edit'>) {
         return (
           <path
             data-testid="board-edge"
+            tabIndex={0}
+            data-edge={edge.id}
+            aria-label={a.title + ' 到 ' + c.title + ' 的连线'}
+            onKeyDown={(e) => {
+              if (!['Delete', 'Backspace'].includes(e.key)) return
+              e.preventDefault()
+              e.stopPropagation()
+              if (!b.locked)
+                b.commit({
+                  ...b.current,
+                  edges: b.current.edges.filter((item) => item !== edge),
+                  selection: [],
+                })
+            }}
             key={edge.id}
             data-kind={a.type}
             d={path}

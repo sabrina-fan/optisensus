@@ -1,3 +1,5 @@
+import { ImageCommands, useImageTools, type Choose } from './BoardImageTools.tsx'
+import { settingsCopy } from './board-copy.ts'
 import { focusSection } from './CanvasStudio.tsx'
 import { useRef, useState, type RefObject } from 'react'
 import { screenToWorld } from '../../ic-002/canvas-lab/viewport.ts'
@@ -24,17 +26,9 @@ function Tool({
     </button>
   )
 }
-export function Rail({
-  b,
-  g,
-  fit,
-  edit,
-}: {
-  b: Board
-  g: Gestures
-  fit: () => void
-  edit: (id: string) => void
-}) {
+type RailProps = { b: Board; g: Gestures; workspace: string; fit: () => void; edit: (id: string) => void }
+export function Rail({ workspace, b, g, fit, edit }: RailProps) {
+  const images = useImageTools(b, workspace)
   const trigger = useRef<HTMLButtonElement>(null)
   const mapButton = useRef<HTMLButtonElement>(null)
   const [map, show] = useState(false)
@@ -50,7 +44,7 @@ export function Rail({
         <button
           className={styles.primary}
           ref={trigger}
-          aria-expanded={!!g.menu && !g.menu.node}
+          aria-expanded={!!g.menu && !g.menu.node && !g.menu.edge}
           aria-label="新建节点"
           title="新建节点"
           disabled={b.locked}
@@ -77,28 +71,27 @@ export function Rail({
         <Tool name="适应" label="适应画布" onClick={fit} />
       </div>
       {map && <BoardMap b={b} onKeyDown={mapKey} />}
-      {g.menu && <Menu b={b} g={g} edit={edit} trigger={trigger} />}
+      {images.dialog}
+      {g.menu && <Menu choose={images.choose} b={b} g={g} edit={edit} trigger={trigger} />}
     </>
   )
 }
-function Menu({
-  b,
-  g,
-  edit,
-  trigger,
-}: {
+type MenuProps = {
   b: Board
   g: Gestures
   edit: (id: string) => void
+  choose: Choose
   trigger: RefObject<HTMLButtonElement | null>
-}) {
+}
+function Menu({ choose, b, g, edit, trigger }: MenuProps) {
   const panel = useToolPopup(trigger, g.cancel)
   function dismiss() {
     g.cancel()
-    const target = g.menu?.node ? b.surface.current : trigger.current
+    const target = g.menu?.node || g.menu?.edge ? b.surface.current : trigger.current
     target?.focus()
   }
   if (!g.menu) return null
+  const edge = g.menu.edge
   const point = screenToWorld(b.view, g.menu)
   const node = b.current.nodes.find((n) => n.id === g.menu?.node)
   return (
@@ -118,8 +111,22 @@ function Menu({
         top: Math.max(5, Math.min(g.menu.y, b.size().y - 365)),
       }}
     >
-      {node ? (
-        <NodeActions b={b} node={node} edit={edit} close={g.cancel} />
+      {edge ? (
+        <button
+          disabled={b.locked}
+          onClick={() => {
+            g.cancel()
+            b.commit({
+              ...b.current,
+              edges: b.current.edges.filter((item) => item.id !== edge),
+              selection: [],
+            })
+          }}
+        >
+          删除连线
+        </button>
+      ) : node ? (
+        <NodeActions choose={choose} b={b} node={node} edit={edit} close={g.cancel} />
       ) : (
         <Creator b={b} point={point} close={g.cancel} />
       )}
@@ -160,20 +167,18 @@ export function Jump({ name, dirty }: { name: '画布库' | '节点工具'; dirt
   )
 }
 
-function NodeActions({
-  b,
-  node,
-  edit,
-  close,
-}: {
+type NodeActionsProps = {
   b: Board
+  choose: Choose
   node: Board['current']['nodes'][number]
   edit: (id: string) => void
   close: () => void
-}) {
+}
+function NodeActions({ choose, b, node, edit, close }: NodeActionsProps) {
   return (
     <div className={styles.palette} role="group" aria-label="节点操作">
       <button
+        aria-label="节点属性"
         onClick={() => {
           close()
           edit(node.id)
@@ -181,6 +186,26 @@ function NodeActions({
       >
         节点属性
       </button>
+      <ImageCommands
+        b={b}
+        node={node}
+        choose={(selection) => {
+          close()
+          choose(selection)
+        }}
+      />
+      {!['director', 'group'].includes(node.type) && (
+        <button
+          aria-label="复制生成配置"
+          disabled={b.locked}
+          onClick={() => {
+            close()
+            b.append(settingsCopy(node))
+          }}
+        >
+          复制生成配置
+        </button>
+      )}
       <button
         disabled={b.locked}
         onClick={() => {
