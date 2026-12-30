@@ -1,0 +1,47 @@
+.panel {
+  min-width: 0;
+  margin-top: 14px;
+  border-top: 1px solid var(--os-color-border);
+  overflow-wrap: anywhere;
+}
+.panel summary {
+  cursor: pointer;
+  padding-block: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.panel summary:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+}
+.inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 10px;
+}
+.panel label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.panel textarea {
+  resize: vertical;
+}
+.receipt {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  border-radius: 8px;
+}
+.receipt strong {
+  color: var(--os-color-accent-soft-text);
+}
+@media (max-width: 600px) {
+  .panel :is(button, select) {
+    min-height: 44px;
+  }
+}

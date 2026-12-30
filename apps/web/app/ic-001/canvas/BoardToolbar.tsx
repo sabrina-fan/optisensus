@@ -225,7 +225,7 @@ function NodeActions({ images, b, node, edit, close }: NodeActionsProps) {
 function SelectedImage({ b, choose }: { b: Board; choose: Choose }) {
   if (b.current.selection.length !== 1) return null
   const node = b.current.nodes.find((n) => n.id === b.current.selection[0])
-  if (!node || !['image', 'panorama'].includes(node.type)) return null
+  if (!node || !['image', 'panorama', 'video', 'audio'].includes(node.type)) return null
   return <QuickBar b={b} choose={choose} node={node} />
 }
 function ExtraActions({ b, close, node, images, edit }: NodeActionsProps) {

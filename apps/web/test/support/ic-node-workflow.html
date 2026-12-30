@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>画布节点 · 工作流</title>
+  <style>
+    body {
+      margin: 0;
+      background: #eef2f6;
+      color: #1c2b42;
+      font: 15px/1.6 system-ui;
+    }
+    main {
+      max-width: 34rem;
+      margin: 7vh auto;
+      padding: 1.5rem;
+      background: #fbfdff;
+      border: 1px solid #d7dfea;
+      border-radius: 16px;
+    }
+    h1 {
+      font-size: 21px;
+      margin: 0;
+    }
+    p,
+    label {
+      display: grid;
+      gap: 6px;
+      margin: 16px 0;
+    }
+    p {
+      color: #536681;
+      margin-top: 4px;
+    }
+    select,
+    textarea,
+    button {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #a3b4c8;
+      padding: 9px 12px;
+      border-radius: 8px;
+      min-width: 0;
+      background: #f8fafc;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:last-of-type {
+      background: #2754ac;
+      color: #f8faff;
+      border-color: #2754ac;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    output {
+      display: block;
+      margin-top: 16px;
+      color: #204b58;
+      background: #eaf4f5;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-wrap: anywhere;
+      white-space: pre-line;
+    }
+  </style>
+  <main>
+    <h1>节点工作流</h1>
+    <p id="source"></p>
+    <label
+      >工作流版本<select id="version">
+        <option value="">选择已授权的版本</option>
+      </select></label
+    >
+    <label>节点提示词<textarea id="prompt" rows="3"></textarea></label>
+    <button id="save" disabled>保存绑定</button>
+    <button id="run" disabled>运行工作流</button>
+    <output>正在读取工作流…</output>
+  </main>
+  <script type="module">
+    import { canvas, nodeWorkflow } from './ic.js'
+    const [workspaceId, id, nodeId, projectId] = location.hash.slice(1).split('/')
+    const get = (id) => document.getElementById(id)
+    const version = get('version'),
+      prompt = get('prompt'),
+      save = get('save'),
+      run = get('run')
+    const output = document.querySelector('output')
+    async function load(message) {
+      const opened = await canvas.openCanvas(workspaceId, id)
+      if (!opened.ok) throw Error(opened.error.message)
+      const ctx = { workspaceId, projectId, nodeId, canvas: opened.value }
+      const node = ctx.canvas.document.nodes.find((n) => n.id === nodeId)
+      get('source').textContent = node.title + ' · ' + node.id + ' → 提示词与连线素材'
+      const choices = await nodeWorkflow.listNodeWorkflows(workspaceId)
+      const ref = node.metadata.workflowRef
+      prompt.value = node.metadata.composerContent ?? node.metadata.prompt ?? ''
+      version.length = 1
+      for (const [i, choice] of choices.entries()) {
+        const selected =
+          ref?.projectId === projectId && Object.entries(choice.binding).every(([k, v]) => ref[k] === v)
+        version.add(new Option(choice.label, String(i), false, selected))
+      }
+      const bound = version.value
+      output.textContent =
+        message ||
+        (bound
+          ? '已绑定 ' + ref.key + ' ' + ref.version
+          : ref
+            ? '原工作流不可用，请核对授权与版本'
+            : '选择工作流后保存绑定')
+      save.disabled = false
+      run.disabled = !bound
+      version.onchange = prompt.oninput = () => {
+        run.disabled = true
+      }
+      save.onclick = () =>
+        act(async () => {
+          if (!version.value) throw Error('请选择工作流版本')
+          await nodeWorkflow.saveNodeWorkflow(ctx, choices[Number(version.value)], prompt.value)
+          await load()
+        })
+      run.onclick = () =>
+        act(async () => {
+          const result = await nodeWorkflow.runNodeWorkflow(ctx)
+          await load(
+            '来源节点 ' +
+              result.sourceNodeId +
+              ' · ' +
+              result.key +
+              ' ' +
+              result.version +
+              '\n执行 ' +
+              result.invocationId +
+              '\n' +
+              (result.versionId ? '产物版本 ' + result.versionId : result.status),
+          )
+        })
+    }
+    async function act(action) {
+      save.disabled = run.disabled = true
+      try {
+        await action()
+      } catch (error) {
+        output.textContent = error.message
+        save.disabled = false
+      }
+    }
+    act(() => load())
+  </script>
+</html>

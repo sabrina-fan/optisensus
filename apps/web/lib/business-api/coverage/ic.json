@@ -1,5 +1,65 @@
 [
   {
+    "features": ["IC-003"],
+    "operation": "读取已授权节点工作流版本",
+    "entry": "apps/web/app/ic-001/canvas/NodeWorkflow.tsx",
+    "client": "ic.nodeWorkflow.listNodeWorkflows",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose=media.generate",
+    "test": "apps/web/test/ic-node-workflow.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "回读节点输入和画布版本",
+    "entry": "apps/web/app/ic-001/canvas/NodeWorkflow.tsx",
+    "client": "ic.nodeWorkflow.saveNodeWorkflow",
+    "method": "GET",
+    "path": "/api/ic/canvas/{workspaceId}/canvases/{canvasId}",
+    "test": "apps/web/test/ic-node-workflow.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "保存工作流绑定及输入映射",
+    "entry": "apps/web/app/ic-001/canvas/NodeWorkflow.tsx",
+    "client": "ic.nodeWorkflow.saveNodeWorkflow",
+    "method": "PUT",
+    "path": "/api/ic/canvas/{workspaceId}/canvases/{canvasId}/document",
+    "test": "apps/web/test/ic-node-workflow.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "核验节点工作流版本和输入",
+    "entry": "apps/web/app/ic-001/canvas/NodeWorkflow.tsx",
+    "client": "ic.nodeWorkflow.runNodeWorkflow",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/preflight",
+    "test": "apps/web/test/ic-node-workflow.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "提交节点工作流任务",
+    "entry": "apps/web/app/ic-001/canvas/NodeWorkflow.tsx",
+    "client": "ic.nodeWorkflow.runNodeWorkflow",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate",
+    "test": "apps/web/test/ic-node-workflow.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "查回工作流原单和输出",
+    "entry": "apps/web/app/ic-001/canvas/NodeWorkflow.tsx",
+    "client": "ic.nodeWorkflow.runNodeWorkflow",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/{invocationId}?kind=workflow&count=1",
+    "test": "apps/web/test/ic-node-workflow.spec.mts",
+    "kind": "api"
+  },
+  {
     "features": ["IC-001"],
     "operation": "画布列表",
     "entry": "apps/web/app/ic-001/canvas/use-canvas-collection.ts",
@@ -497,6 +557,26 @@
     "method": "GET",
     "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose={purpose}",
     "test": "apps/web/test/qa-icwire-nodes.test.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "登记和恢复节点原单并写回固定版本",
+    "entry": "apps/web/app/ic-001/canvas/canvas-node-generation.tsx",
+    "client": "ic.nodeWriteback.nodeOrder",
+    "method": "POST",
+    "path": "/api/ic/canvas/{workspaceId}/canvases/{canvasId}/node-orders",
+    "test": "apps/web/test/ic-node-writeback.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-003"],
+    "operation": "原位替换节点素材版本",
+    "entry": "apps/web/app/ic-001/canvas/NodeMediaReplace.tsx",
+    "client": "ic.nodeMediaEdit.replaceNodeMedia",
+    "method": "POST",
+    "path": "/api/ic/canvas/{workspaceId}/canvases/{canvasId}/node-media",
+    "test": "apps/web/test/ic-node-media-edit.spec.mts",
     "kind": "api"
   },
   {

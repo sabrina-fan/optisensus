@@ -84,7 +84,13 @@ function qualify(entry: OwnedTable): string {
 }
 
 function retainsRows(entry: OwnedTable) {
-  return entry.table === 'generation_history' || entry.table === 'generation_history_events'
+  return [
+    'generation_history',
+    'generation_history_events',
+    'asset_catalog_entries',
+    'asset_catalog_publications',
+    'canvas_node_orders',
+  ].includes(entry.table)
 }
 
 async function assertProtectedOperations(client: Client, entry: OwnedTable) {

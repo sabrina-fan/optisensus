@@ -52,9 +52,9 @@ function generationResolvers(
     ...(expectedModel && { expectedModel }),
     input: await generationInput(),
   })
-  const preflightNewVideo = async () => {
+  const preflightNewGeneration = async () => {
     const profile = await loadProfile()
-    if (!isVideoAdapter(profile.provider)) return
+    if (parsed.kind === 'video' && !isVideoAdapter(profile.provider)) return
     const mediaTypes = (await generationInput()).generation.references.map(
       (reference) => reference.sample.mediaType,
     )
@@ -67,7 +67,9 @@ function generationResolvers(
   return {
     resolve,
     resolveModel: async () => authorizedModelOf(await loadProfile()),
-    ...(parsed.kind === 'video' ? { beforeNewReservation: preflightNewVideo } : {}),
+    ...(parsed.kind === 'video' || parsed.kind === 'workflow'
+      ? { beforeNewReservation: preflightNewGeneration }
+      : {}),
   }
 }
 

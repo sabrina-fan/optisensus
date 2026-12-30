@@ -1,0 +1,77 @@
+.file-intake {
+  margin-block: 16px;
+  min-width: 0;
+  color: var(--os-color-text, #282a32);
+  overflow-wrap: anywhere;
+}
+.file-intake .intake-picker,
+.file-intake li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.file-intake .intake-picker {
+  border: 1px dashed var(--os-color-text-muted, #697387);
+  border-radius: 12px;
+  background: #8296cd0c;
+}
+.file-intake .intake-picker:is(:focus-within, [data-over='true']) {
+  background: #8296cd20;
+  border-color: var(--os-color-primary, #3647a2);
+}
+.file-intake small,
+.file-intake span {
+  display: block;
+  color: var(--os-color-text-muted, #586276);
+  font-size: 14px;
+}
+.file-intake div button {
+  flex: none;
+  min-height: 44px;
+  border: 1px solid currentColor;
+  color: var(--os-color-primary, #3647a2);
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.file-intake button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.file-intake ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.file-intake li {
+  border-bottom: 1px solid #858ea44d;
+}
+.file-intake li[data-error='true'] span {
+  color: var(--os-color-danger, #ae3423);
+}
+.file-intake progress {
+  width: min(100%, 240px);
+  accent-color: var(--os-color-primary, #3647a2);
+}
+.file-intake input[hidden],
+.file-intake progress[hidden] {
+  display: none;
+}
+@media (max-width: 560px) {
+  .file-intake .intake-picker,
+  .file-intake li {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .file-intake div button {
+    width: 100%;
+    text-align: center;
+  }
+}

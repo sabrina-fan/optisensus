@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>个人库 · Optisensus</title>
+    <link rel="stylesheet" href="./catalog.css" />
+    <link rel="stylesheet" href="../file-intake/intake.css" />
+  </head>
+  <body>
+    <main class="catalog">
+      <header>Optisensus　/　素材中心</header>
+      <h1>个人库</h1>
+      <div role="status">请从已登录的工作台打开此页。</div>
+      <div id="tools" hidden>
+        <input type="search" aria-label="搜索素材" placeholder="搜索标题、分类或标签" />
+        <div class="actions" id="save" hidden>
+          <select aria-label="来源项目"></select>
+          <button id="browse">查看项目素材</button>
+          <select aria-label="项目素材"></select>
+          <input aria-label="素材分类" placeholder="分类（可选）" />
+          <button id="store" disabled>另存到个人库</button>
+        </div>
+        <div id="intake"></div>
+        <output></output>
+      </div>
+      <section>
+        <nav aria-label="素材"></nav>
+        <article aria-live="polite"></article>
+      </section>
+    </main>
+    <script id="context" type="application/json">
+      null
+    </script>
+    <script type="module">
+      import { bindBusinessHost } from './host.js'
+      import { assetCatalog, integration, fileIntake } from './shared.js'
+      const context = document.querySelector('#context')
+      const scope = JSON.parse(context.textContent)
+      context.remove()
+      const list = document.querySelector('nav')
+      const panel = document.querySelector('article')
+      const status = document.querySelector('[role=status]')
+      function element(tag, text) {
+        const node = document.createElement(tag)
+        node.textContent = text
+        return node
+      }
+      function clear() {
+        for (const node of [list, panel, status]) node.replaceChildren()
+      }
+      function mount() {
+        let dispose
+        const host = bindBusinessHost({
+          ...scope,
+          clear: () => {
+            dispose?.()
+            clear()
+            document.querySelector('#tools').replaceChildren()
+          },
+          onLoss: () => {
+            status.textContent = '访问已变化，请重新打开工作台。'
+          },
+        })
+        const { workspace, workbench } = scope.detail
+        const api = { workspaceId: workspace.id, workbench }
+        const tools = document.querySelector('#tools')
+        const output = tools.querySelector('output')
+        const search = tools.querySelector('input[type=search]')
+        const source = tools.querySelector('select')
+        const assets = tools.querySelector('[aria-label="项目素材"]')
+        const category = tools.querySelector('[aria-label="素材分类"]')
+        const store = tools.querySelector('#store')
+        const projects = scope.detail.projects.filter((item) => item.canWrite)
+        const intent = assetCatalog.createIntent()
+        let available = []
+        let entries = []
+        let busy = false
+        tools.hidden = false
+        const options = () => projects.map((project) => new Option(project.name, project.id))
+        if (projects.length) {
+          tools.querySelector('#save').hidden = false
+          source.replaceChildren(...options())
+          source.value = projects.some((p) => p.id === scope.projectId) ? scope.projectId : projects[0].id
+        }
+        function resetAssets() {
+          available = []
+          store.disabled = true
+          assets.replaceChildren()
+        }
+        function attach() {
+          dispose?.()
+          if (source.value)
+            dispose = fileIntake.mountFileIntake(
+              tools.querySelector('#intake'),
+              { ...api, projectId: source.value },
+              load,
+            )
+        }
+        attach()
+        source.onchange = () => {
+          resetAssets()
+          attach()
+        }
+        tools.querySelector('#browse').onclick = () => {
+          resetAssets()
+          const projectId = source.value
+          host.run(
+            (signal) => integration.loadAssetPanel({ ...api, projectId }, signal),
+            (result) => {
+              if (source.value !== projectId) return
+              if (result.kind !== 'data') {
+                output.textContent = '项目素材读取失败，请重试'
+                return
+              }
+              available = result.data.assets.filter((item) => item.currentVersion)
+              assets.replaceChildren(...available.map((item) => new Option(item.name, item.id)))
+              store.disabled = !available.length
+              output.textContent = available.length ? '' : '项目暂无可保存的素材'
+            },
+            assets,
+          )
+        }
+        function write(key, call, message, refresh) {
+          if (busy) return
+          busy = true
+          output.textContent = '正在处理…'
+          host.run(
+            (signal) => call(intent.for(key), signal),
+            (result) => {
+              busy = false
+              if (result.ok) {
+                intent.reset()
+                if (refresh) load()
+              }
+              output.textContent = result.ok ? message : result.message
+            },
+            output,
+          )
+        }
+        store.onclick = () => {
+          const item = available.find((x) => x.id === assets.value)
+          if (!item) return
+          const data = {
+            projectId: source.value,
+            assetId: item.id,
+            version: item.currentVersion.versionId,
+            title: item.name,
+            category: category.value,
+          }
+          write(
+            data,
+            (requestId, signal) => assetCatalog.save(api, { ...data, requestId }, signal),
+            '已保存到个人库',
+            true,
+          )
+        }
+        function actions(item) {
+          if (!item.managed || !projects.length) return
+          const target = element('select', '')
+          target.setAttribute('aria-label', '目标项目')
+          target.replaceChildren(...options())
+          const pick = element('button', '选用固定版本')
+          pick.onclick = () => {
+            const projectId = target.value
+            write(
+              ['select', item.id, projectId],
+              (key, signal) => assetCatalog.select(api, item.id, projectId, key, signal),
+              '已加入目标项目',
+              false,
+            )
+          }
+          const remove = element('button', '移出个人库')
+          remove.onclick = () => {
+            if (confirm('将「' + item.title + '」移出个人库？已有项目副本会保留。'))
+              write(
+                ['remove', item.id],
+                (key, signal) => assetCatalog.remove(api, item.id, key, signal),
+                '已移出个人库',
+                true,
+              )
+          }
+          panel.append(target, pick, remove)
+        }
+        function failure(target, message, retry) {
+          const button = element('button', '重试')
+          button.onclick = retry
+          target.replaceChildren(message, button)
+        }
+        function open(item, button) {
+          panel.textContent = '正在读取详情…'
+          for (const row of list.children) row.setAttribute('aria-pressed', String(row === button))
+          host.run(
+            (signal) => assetCatalog.detail(workspace.id, workbench, item.id, signal),
+            (result) => {
+              if (!button.isConnected) return
+              if (!result.ok) return failure(panel, result.message, () => open(item, button))
+              const detail = result.data
+              panel.replaceChildren(
+                element('small', assetCatalog.sourceLabel(detail)),
+                element('h2', detail.title),
+                element('p', detail.content ?? '文件版本 ' + detail.version),
+              )
+              actions(detail)
+            },
+            panel,
+          )
+        }
+        search.oninput = render
+        function render() {
+          const filtered = assetCatalog.filterEntries(entries, search.value)
+          list.replaceChildren()
+          for (const item of filtered) {
+            const button = element('button', item.title)
+            button.setAttribute('aria-label', item.title)
+            button.append(element('small', assetCatalog.describeEntry(item)))
+            button.onclick = () => open(item, button)
+            list.append(button)
+          }
+          panel.textContent = filtered.length
+            ? '选择左侧素材查看详情'
+            : '个人库暂无素材，请先在工作台加入素材。'
+        }
+        function load() {
+          entries = []
+          clear()
+          status.textContent = '正在读取个人库…'
+          host.run(
+            (signal) => assetCatalog.list(workspace.id, workbench, signal),
+            (result) => {
+              if (!result.ok) return failure(status, result.message, load)
+              entries = result.data.entries
+              const { preflight } = result.data
+              status.textContent =
+                entries.length +
+                ' 项 · 仅自己可见' +
+                (preflight.unresolved ? ' · ' + preflight.unresolved + ' 项归属待核实' : '')
+              render()
+            },
+          )
+        }
+        load()
+      }
+      if (scope) mount()
+    </script>
+  </body>
+</html>

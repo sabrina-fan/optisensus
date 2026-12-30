@@ -62,9 +62,10 @@ function decodeSegment(raw: string): string | undefined {
 function validFourthSegment(third: string, fourth: string): boolean {
   if (third === 'archive') return fourth === 'import'
   if (third === 'import' || third === 'export') return false
-  return fourth === 'archive' || fourth === 'document' || fourth === 'copy'
+  return nodePosts.has(fourth) || ['archive', 'document', 'copy'].includes(fourth)
 }
 
+const nodePosts = new Set(['node-media', 'node-orders'])
 const reservedCanvasIds = new Set(['archive', 'import', 'export'])
 const assistantListActions = new Set(['grants', 'run', 'changes', 'audit', 'history'])
 const assistantChangeVerbs = new Set(['confirm', 'undo', 'reject'])
@@ -302,9 +303,11 @@ function isPreview(segments: readonly string[]) {
 }
 
 function allowedMethodsFor(segments: readonly string[] | undefined): readonly string[] {
-  if (segments?.[2] === 'clipboard') return ['POST']
-  if (segments && (isDerive(segments) || isCanvasPng(segments))) return ['POST']
-  return segments && isPreview(segments) ? ['GET'] : ALLOWED_METHODS
+  if (!segments) return ALLOWED_METHODS
+  if (nodePosts.has(segments[3] ?? '')) return ['POST']
+  if (segments[2] === 'clipboard') return ['POST']
+  if (isDerive(segments) || isCanvasPng(segments)) return ['POST']
+  return isPreview(segments) ? ['GET'] : ALLOWED_METHODS
 }
 
 function guardCanvasRequest(

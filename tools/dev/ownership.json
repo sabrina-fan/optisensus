@@ -374,6 +374,13 @@
     {
       "owner": "platform/canvas",
       "schema": "business",
+      "table": "canvas_node_orders",
+      "model": "canvasNodeOrder",
+      "role": "canvas_app"
+    },
+    {
+      "owner": "platform/canvas",
+      "schema": "business",
       "table": "canvas_clipboard_snapshots",
       "model": "canvasClipboardSnapshot",
       "role": "canvas_app"
@@ -642,6 +649,20 @@
       "schema": "business",
       "table": "asset_draft_render_requests",
       "model": "assetDraftRenderRequest",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "asset_catalog_entries",
+      "model": "assetCatalogEntry",
+      "role": "assets_app"
+    },
+    {
+      "owner": "platform/assets",
+      "schema": "business",
+      "table": "asset_catalog_publications",
+      "model": "assetCatalogPublication",
       "role": "assets_app"
     },
     {
@@ -1103,6 +1124,7 @@
       "apps/api/src/asset-store-generation-history.ts",
       "apps/api/src/asset-store-generation-receipt.ts",
       "apps/api/test/generation-history-http.test.mts",
+      "apps/api/test/asset-catalog-http.test.mts",
       "apps/api/test/generation-receipt.mts",
       "apps/api/src/task-store.ts",
       "apps/api/src/budget-access.ts",
@@ -1116,12 +1138,14 @@
       "apps/api/src/usage-store.ts",
       "apps/api/src/executor-store.ts",
       "apps/api/src/draft-store.ts",
+      "apps/api/src/asset-catalog/",
       "apps/api/src/personal-assets/",
       "apps/api/src/task-store-worker.ts"
     ],
     "platform/templates": ["apps/api/src/template-store.ts"],
     "platform/canvas": [
       "apps/api/src/canvas-store.ts",
+      "apps/api/src/canvas-node-orders.ts",
       "apps/api/src/canvas-store-transactions.ts",
       "apps/api/src/canvas-clipboard-store.ts",
       "apps/api/src/remake-store.ts",

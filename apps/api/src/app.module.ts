@@ -1,3 +1,4 @@
+import { AssetCatalogController } from './asset-catalog/controller.js'
 import { VideoOrderWorker } from './video-order-worker.js'
 import { VideoOrderApi } from './video-order-api.js'
 import { Module } from '@nestjs/common'
@@ -68,6 +69,7 @@ import { BookStudioViewService } from './book-studio-view.service.js'
 import { CanvasDatabaseService } from './canvas-database.service.js'
 import { CanvasAssistantDatabaseService } from './canvas-assistant-database.service.js'
 import { CanvasAssistantService } from './canvas-assistant-http.service.js'
+import { CanvasNodeService } from './canvas-node.service.ts'
 import { CanvasService } from './canvas-http.service.js'
 import { McpCanvasService } from './mcp-canvas.service.js'
 import { PromptDatabaseService } from './prompt-database.service.js'
@@ -160,7 +162,7 @@ import { WorkflowService } from './workflows/workflow.service.js'
 import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
 
 @Module({
-  controllers: APP_CONTROLLERS,
+  controllers: [...APP_CONTROLLERS, AssetCatalogController],
   providers: [
     IdentityService,
     AccessDatabaseService,
@@ -184,6 +186,7 @@ import { WorkflowTaskRunner } from './workflows/workflow-task-runner.js'
     CanvasDatabaseService,
     CanvasAssistantDatabaseService,
     CanvasAssistantService,
+    CanvasNodeService,
     CanvasService,
     DepthDatabaseService,
     DepthService,

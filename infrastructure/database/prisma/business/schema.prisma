@@ -238,6 +238,31 @@ model CanvasProject {
   @@schema("business")
 }
 
+model CanvasNodeOrder {
+  id             String   @id
+  workspaceId    String   @map("workspace_id")
+  ownerNamespace String   @map("owner_namespace")
+  userId         String   @map("user_id")
+  projectId      String   @map("project_id")
+  canvasId       String   @map("canvas_id")
+  nodeId         String   @map("node_id")
+  kind           String
+  requestKey     String   @map("request_key")
+  sourceDigest   String   @map("source_digest")
+  sourceVersion  Int      @map("source_version")
+  snapshot       Json
+  taskId         String?  @map("task_id")
+  appliedVersion Int?     @map("applied_version")
+  appliedOutputs Json     @default("[]") @map("applied_outputs")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([workspaceId, ownerNamespace, userId, canvasId, requestKey], map: "canvas_order_request")
+  @@unique([workspaceId, ownerNamespace, canvasId, taskId], map: "canvas_order_task")
+  @@index([workspaceId, ownerNamespace, userId, canvasId, appliedVersion], map: "canvas_order_pending")
+  @@map("canvas_node_orders")
+  @@schema("business")
+}
+
 model CanvasClipboardSnapshot {
   id             String    @id
   workspaceId    String    @map("workspace_id")
@@ -1632,6 +1657,56 @@ model WorkflowStepRun {
   @@unique([runId, stepId])
   @@index([workspaceId, ownerNamespace, workbench, projectId, runId])
   @@map("workflow_step_runs")
+  @@schema("business")
+}
+
+model AssetCatalogEntry {
+  id              String     @id
+  userId          String     @map("user_id")
+  workspaceId     String     @map("workspace_id")
+  requestId       String     @map("request_id")
+  requestDigest   String     @map("request_digest")
+  ownerNamespace  String     @map("owner_namespace")
+  workbench       String
+  kind            String
+  title           String
+  category        String?
+  content         String?
+  assetVersionId  String?    @map("asset_version_id")
+  source          Json
+  rights          Json
+  publicationId   String?    @map("publication_id")
+  status          String
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([userId, requestId])
+  @@index([userId, status])
+  @@index([publicationId])
+  @@map("asset_catalog_entries")
+  @@schema("business")
+}
+
+model AssetCatalogPublication {
+  id              String     @id
+  userId          String     @map("user_id")
+  workspaceId     String     @map("workspace_id")
+  requestId       String     @map("request_id")
+  requestDigest   String     @map("request_digest")
+  entryId         String     @map("entry_id")
+  version         String
+  snapshot        Json
+  rights          Json
+  sourceDigest    String     @map("source_digest")
+  withdrawnAt     DateTime?  @map("withdrawn_at") @db.Timestamptz(3)
+  status          String
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([userId, requestId])
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@map("asset_catalog_publications")
   @@schema("business")
 }
 

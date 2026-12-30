@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { attempted, runImageOrders, type Batch, type ImageOrder } from './canvas-image-orders.ts'
+import { attempted, retryImage, runImageOrders, type Batch, type ImageOrder } from './canvas-image-orders.ts'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import type { ImageProfile } from '../../../lib/image-creation-capabilities.ts'
 import { imageOrderPlan } from '../../../lib/image-order-plan.ts'
@@ -47,12 +47,29 @@ function useBatch(props: Props) {
       running.current = false
     }
   }
-  return { running, confirm, setConfirm, sent, execute, error, items }
+  async function retry(item: ImageOrder) {
+    if (locked || running.current) return
+    running.current = true
+    setBusy(true)
+    setError('')
+    try {
+      const next = await retryImage(props, item)
+      if (!active.current) return
+      setItems((rows) => rows.map((row) => (row.id === item.id ? next : row)))
+      if (next.status === 'succeeded') await props.run.onWritten?.()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '重试失败')
+    } finally {
+      running.current = false
+      setBusy(false)
+    }
+  }
+  return { retry, running, confirm, setConfirm, sent, execute, error, items }
 }
 
 export function ImageBatchActions(props: Props) {
   const { locked, run } = props
-  const { running, confirm, setConfirm, sent, execute, error, items } = useBatch(props)
+  const { retry, running, confirm, setConfirm, sent, execute, error, items } = useBatch(props)
   if (sent < 0) return <p role="alert">分张记录损坏，请核对原单</p>
   return (
     <div>
@@ -95,6 +112,11 @@ export function ImageBatchActions(props: Props) {
           第 {index + 1} 张 · {item.id} · {item.status}
           {'\n'}
           {item.output}
+          {run.writeback && item.status === 'failed' && (
+            <button disabled={locked} onClick={() => void retry(item)}>
+              重试第 {index + 1} 张
+            </button>
+          )}
         </div>
       ))}
     </div>

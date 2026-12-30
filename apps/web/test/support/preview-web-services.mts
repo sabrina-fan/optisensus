@@ -9,7 +9,6 @@ import { promisify } from 'node:util'
 import {
   provisionTestSpace,
   syntheticBatch,
-  type RolePasswords,
   type TestSpace,
 } from '../../../../infrastructure/database/src/index.mts'
 import {
@@ -319,12 +318,14 @@ type PlatformStack = {
   gateway: PlatformGateway
 }
 
-async function startPlatformStack(parts: CloseParts): Promise<PlatformStack> {
+async function startPlatformStack(parts: CloseParts, playable: boolean): Promise<PlatformStack> {
+  let host = ''
   const platform = await startAssetsPlatformStub({
     ...identity,
     environment: 'test',
     publicKey: keyPair.publicKey,
-    partSizeBytes: 8,
+    partSizeBytes: playable ? 65536 : 8,
+    ...(playable && { readGrantHost: () => host, cors: true }),
   })
   parts.platform = platform
   const simulator = await startMp003Simulator({ allowLoopbackHttpGrants: true })
@@ -336,28 +337,29 @@ async function startPlatformStack(parts: CloseParts): Promise<PlatformStack> {
     ],
     fallback: platform.url,
   })
+  host = new URL(gateway.url).host
   parts.gateway = gateway
   return { platform, simulator, gateway }
 }
 
 export async function startPreviewWebServices(
   startDatabase = startTestPostgres,
+  playable = false,
 ): Promise<PreviewWebServices> {
   await mkdir(screenshotDir, { recursive: true })
   const playbackProxy = await generatePreviewProxy()
-  const sourceBytes = syntheticSourceBytes()
+  const sourceBytes = playable ? playbackProxy.bytes : syntheticSourceBytes()
   const parts: CloseParts = {}
   try {
-    const { platform, simulator, gateway } = await startPlatformStack(parts)
+    const { platform, simulator, gateway } = await startPlatformStack(parts, playable)
     const cacheDir = await mkdtemp(join(tmpdir(), 'optisensus-preview-web-'))
     parts.cacheDir = cacheDir
     const container = await startDatabase()
     parts.container = container
-    const passwords: RolePasswords = createRolePasswords()
     const space = await provisionTestSpace({
       adminUrl: container.adminUrl,
       database: databaseName(),
-      passwords,
+      passwords: createRolePasswords(),
       batch: syntheticBatch('sh002web'),
     })
     const webPort = await freePort()
