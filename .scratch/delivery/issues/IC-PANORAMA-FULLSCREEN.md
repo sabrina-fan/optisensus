@@ -4,7 +4,7 @@
 
 **Blocked by:** IC-004
 
-**Status:** in-progress
+**Status:** done
 
 **负责人**　t1fz（work/parity-pano）
 

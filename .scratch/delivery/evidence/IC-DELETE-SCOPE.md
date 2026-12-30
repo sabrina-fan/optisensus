@@ -20,3 +20,5 @@ pnpm --dir apps/web exec playwright test -c playwright.config.mts ic-delete-scop
 - 使用 pstack 行为测试、幂等与产物核验、Matt implement/tdd、finesse-ui 和 verify-optisensus，frame-smith 仅参考动效。只用合成账号、隔离工作空间和本机平台模拟，拦截外联。未回放原版，未连真实 COS，未用生产或付费服务。仅本地提交，留组合全量验证及业务签收，未推送或运行远端 CI。
 
 两票组合　`pnpm architecture` 初次超时，复验发现 CanvasBatch 函数过长，拆分后通过，可维护性提醒 0，新增重复率 0.00%。`pnpm affected --plan` 指向全量验证，按 t1fx 分工由组合批次统一跑 `pnpm verify`。
+
+组合验收　`31f49e006` 的 `pnpm affected` 触发全量验证，通过记录 `c679290737d745dd95e7956d08b83132`。使用隔离环境和合成数据，未回放原版或联调生产渠道。

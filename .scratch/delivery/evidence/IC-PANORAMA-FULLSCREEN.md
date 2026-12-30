@@ -6,7 +6,7 @@
 
 复跑　见下方复跑命令。
 
-结果　前端与客户端 11 项、后端 4 项通过，待组合全量验证。
+结果　前端与客户端 11 项、后端 4 项通过。
 
 ## 复现与决定
 
@@ -47,3 +47,5 @@ pnpm migration:gate IC-004
 - `pnpm affected --plan` 选择全量。`pnpm affected` 触发的 verify 运行 `d82b0d4012274656b26d3867ae30f791` 中四域清单检查超时。契约单跑该项通过，服务端边界用例超时。组合全量由 t1fx 统一验收。
 - 读取 pstack 入口及 principle-test-behavior-not-implementation、principle-prove-it-works，按 Matt implement、tdd 从公开行为复现并检查产物。finesse-ui 用于界面与焦点，frame-smith 仅参考动效，verify-optisensus 用于离线复验，按 code-review 自查范围和规范。
 - 串行复验 `pnpm exec vitest run tools/dev/business-api.test.mts -t '服务端边界仅支持服务端行|四域清单与实际浏览器分包'`，两项通过，耗时 26.15 秒。该次只运行这两项，未重跑完整 verify。
+
+组合验收　`31f49e006` 的 `pnpm affected` 触发全量验证，通过记录 `c679290737d745dd95e7956d08b83132`。使用隔离环境和合成数据，未回放原版或联调生产渠道。

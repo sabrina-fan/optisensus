@@ -21,3 +21,7 @@ pnpm --dir apps/web exec playwright test -c playwright.config.mts ui-ic-canvas-a
 - 仅本地提交。原版只读核对，未运行原版、真实 COS、生产或付费服务。类型及提交钩子通过。全量验证、组合签收、推送及远端 CI 均不在这份离线结论内。
 
 两票组合　`pnpm architecture` 初次超时，复验发现 CanvasBatch 函数过长，拆分后通过，可维护性提醒 0，新增重复率 0.00%。`pnpm affected --plan` 指向全量验证，按 t1fx 分工由组合批次统一跑 `pnpm verify`。
+
+多选导出与 ZIP 回导重开通过。取件后撤权、换号和版本变化均阻止下载，增量复跑 5/5。JSON 清单回导仍仅覆盖独立页。
+
+组合验收　`31f49e006` 的 `pnpm affected` 触发全量验证，通过记录 `c679290737d745dd95e7956d08b83132`。使用隔离环境和合成数据，未回放原版或联调生产渠道。

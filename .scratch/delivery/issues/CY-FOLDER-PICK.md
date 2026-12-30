@@ -4,7 +4,9 @@
 
 **Blocked by:** CY-002
 
-**Status:** in-progress
+**Status:** done
+
+**验收证据**　evidence/CY-FOLDER-PICK.md
 
 **负责人**　t1g0（work/parity-folder）
 
