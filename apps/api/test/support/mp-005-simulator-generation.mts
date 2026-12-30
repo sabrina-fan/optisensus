@@ -130,7 +130,6 @@ function generationUnsupported(): never {
 export function validateGenerationRequest(
   config: SimGenerationConfig | undefined,
   provider: SimProfileConfig['provider'],
-  capabilities: readonly string[],
   input: Record<string, unknown>,
   parameters: Record<string, unknown>,
 ): void {
@@ -142,12 +141,8 @@ export function validateGenerationRequest(
   if (provider === 'bailian') generationUnsupported()
   validateGenerationCombination(config, generation)
   if (provider !== 'seedance') return
-  if (
-    !capabilities.includes(`generation.${String(generation.kind)}`) ||
-    !capabilities.includes('generation.video')
-  ) {
-    generationUnsupported()
-  }
+  // The gateway checks the provider adapter here. Profile labels can differ from its video support.
+  if (generation.kind !== 'video') generationUnsupported()
   validateSeedanceGeneration(generation, parameters)
 }
 
