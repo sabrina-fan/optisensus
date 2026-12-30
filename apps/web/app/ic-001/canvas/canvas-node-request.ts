@@ -156,8 +156,7 @@ function publishedSize(
   return { resolution, ...(aspectRatio ? { aspectRatio } : {}) }
 }
 
-function seedanceSize(meta: Meta, parameters: Meta, refs: Plan['references'], count: number) {
-  if (count !== 1) throw new Error('直连视频仅支持单份')
+function seedanceResolution(meta: Meta, parameters: Meta) {
   const size = dimensions(meta)
   const quality = field(meta.vquality).replace(/p$/u, '')
   const resolution = quality ? quality + 'p' : size.resolution
@@ -165,6 +164,12 @@ function seedanceSize(meta: Meta, parameters: Meta, refs: Plan['references'], co
   if (!resolution || !['480p', '720p', '1080p'].includes(resolution))
     throw new Error('请选择有效的视频分辨率')
   if (quality && size.resolution && resolution !== size.resolution) throw new Error('节点分辨率冲突')
+  return { resolution, size }
+}
+
+function seedanceSize(meta: Meta, parameters: Meta, refs: Plan['references'], count: number) {
+  if (count !== 1) throw new Error('直连视频仅支持单份')
+  const { resolution, size } = seedanceResolution(meta, parameters)
   const frames = videoFrames('seedance', refs, size.aspectRatio, ['adaptive'])
   if (frames?.error) throw new Error(frames.error)
   return { resolution, aspectRatio: frames ? frames.aspectRatio : size.aspectRatio }

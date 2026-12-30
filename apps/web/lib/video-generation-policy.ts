@@ -87,13 +87,19 @@ export function videoFrames(
 ) {
   const frames = refs.map((r) => r.role).filter((r) => r === 'first_frame' || r === 'last_frame')
   if (!frames.length) return
-  if (frames.length !== refs.length) return { error: '首尾帧和普通参考输入不能混用' }
-  if (new Set(frames).size !== frames.length) return { error: '首帧和尾帧各限一张图片' }
-  if (provider !== 'happywan' && !frames.includes('first_frame')) return { error: '当前模型需要首帧图片' }
+  const issue = frameRoleIssue(provider, refs, frames)
+  if (issue) return { error: issue }
   if (ratio && ratio !== 'adaptive') return { error: '首尾帧仅支持自适应比例' }
   if (!ratio && implicitAdaptive(provider, ratios)) return { aspectRatio: undefined }
   if (!ratios.includes('adaptive')) return { error: '模型不支持该比例' }
   return { aspectRatio: 'adaptive' }
+}
+
+function frameRoleIssue(provider: string | undefined, refs: readonly { role: string }[], frames: string[]) {
+  if (frames.length !== refs.length) return '首尾帧和普通参考输入不能混用'
+  if (new Set(frames).size !== frames.length) return '首帧和尾帧各限一张图片'
+  if (provider !== 'happywan' && !frames.includes('first_frame')) return '当前模型需要首帧图片'
+  return undefined
 }
 
 function referenceTaskError(

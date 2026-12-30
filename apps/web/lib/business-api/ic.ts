@@ -18,6 +18,8 @@ export * as videoAccess from '../../app/workbench/[workbench]/projects/[projectI
 export * as videoRequests from '../../app/workbench/[workbench]/projects/[projectId]/video/video-request-control.ts'
 export * as promptLibrary from '../prompt-library-client.ts'
 export * as generationPrompt from '../ic-generation-prompt.ts'
+export * as generationHistory from '../generation-history-client.ts'
+export * as voiceClone from '../voice-clone-client.ts'
 export * as assistant from '../../app/ic-010/assistant-lab/assistant-api.ts'
 export * as hypitBuild from '../../app/ic-010/assistant-lab/hypit-build-client.ts'
 export * as hypitFile from '../../app/ic-010/assistant-lab/hypit-file.ts'

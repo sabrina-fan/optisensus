@@ -82,6 +82,13 @@ test.beforeAll(() => {
   execFileSync('../../node_modules/.bin/vite', ['build', dir], { timeout: 30000, stdio: 'pipe' })
 })
 
+function historyRoute(route: Route, path: string) {
+  if (path === '/api/workbench') return route.fulfill({ json: { status: 'ok', user: { id: 'account-a' } } })
+  if (path.endsWith('/generation-history/visibility'))
+    return route.fulfill({ json: { status: 'ok', excludedIds: [] } })
+  return route.fulfill({ json: { status: 'ok', canManage: true, items: [], nextCursor: null } })
+}
+
 function preflightResponse(body: Record<string, unknown>) {
   return {
     status: 'ok',
@@ -129,11 +136,7 @@ async function setup(page: Page) {
           systemPrompts: { video: '统一', text: '', image: '', workflow: '', workflowAgent: '' },
         },
       })
-    if (path === '/api/workbench') return route.fulfill({ json: { status: 'ok', user: { id: 'account-a' } } })
-    if (path.endsWith('/generation-history/visibility'))
-      return route.fulfill({ json: { status: 'ok', excludedIds: [] } })
-    if (path.endsWith('/generation-history'))
-      return route.fulfill({ json: { status: 'ok', canManage: true, items: [], nextCursor: null } })
+    if (path === '/api/workbench' || path.includes('/generation-history')) return historyRoute(route, path)
     if (path.endsWith('/assets')) return route.fulfill({ json: { status: 'ok', assets } })
     return handleGeneration(route, path)
   })
