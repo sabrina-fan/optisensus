@@ -35,6 +35,13 @@ export class CanvasController {
     )
   }
 
+  @Post(base + '/:canvasId/node-media')
+  editNodeMedia(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'canvases.request_failed', () =>
+      this.nodes.editNodeMedia(routeOf(request), routeParam(request, 'canvasId'), request.body),
+    )
+  }
+
   @Get(base)
   listCanvases(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'canvases.request_failed', () =>

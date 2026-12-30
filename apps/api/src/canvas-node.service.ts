@@ -3,7 +3,7 @@ import { runCanvasOrder } from './canvas-node-run.ts'
 import { ModelGatewayService } from './model-gateway.service.js'
 import { VideoOrderApi } from './video-order-api.js'
 import { SpeechGatewayService } from './speech-gateway.service.js'
-import { type NodeContext } from './canvas-node-binding.ts'
+import { editNodeMedia, type NodeContext } from './canvas-node-binding.ts'
 import { Inject, Injectable } from '@nestjs/common'
 import type { AccessResult } from './access-policy.js'
 import { AccessGuard } from './access-guard.js'
@@ -32,6 +32,14 @@ export class CanvasNodeService {
   @Inject(ModelGatewayService) private readonly models!: ModelGatewayService
   @Inject(VideoOrderApi) private readonly video!: VideoOrderApi
   @Inject(SpeechGatewayService) private readonly speech!: SpeechGatewayService
+
+  async editNodeMedia(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
+    return this.write(route, async (scope) => {
+      const canvas = await editNodeMedia(await this.nodeContext(route, scope, canvasId), body)
+
+      return { status: 200, body: { status: 'ok', canvas } }
+    })
+  }
 
   async nodeOrders(route: CanvasRoute, canvasId: string, body: unknown): Promise<AccessResult> {
     return this.write(route, async (scope) => {

@@ -10,7 +10,7 @@ export async function nodePage(
   page: Page,
   check: (scene: Awaited<ReturnType<typeof setup>>) => Promise<void>,
 ) {
-  const s = await startPreviewWebServices()
+  const s = await startPreviewWebServices(undefined, true)
   try {
     const scene = await setup(s, page)
     await check(scene)
@@ -49,7 +49,7 @@ async function setup(s: Awaited<ReturnType<typeof startPreviewWebServices>>, pag
   })
   expect(saved.status).toBe(200)
   const blocked: string[] = []
-  await blockExternal(page, s.webBase, blocked)
+  await blockExternal(page, s.webBase, blocked, [new URL(s.platform.url).origin])
   await loginBrowserAccount(page, s.webBase, s.email)
   const url = s.webBase + '/ic-001/canvas?workspaceId=' + s.workspaceId + '&canvasId=' + canvas.id
   await page.goto(url)
