@@ -1,4 +1,5 @@
 import type { ModelCapabilityView, ModelParameterFieldView } from '../mp-005-views.js'
+import type { GenerationKind } from './generation-fields.js'
 import { authorized } from './media-fields.js'
 import { currentTraceId } from '../observability-context.js'
 import { platformTraceId } from '../mp-005-contract.js'
@@ -8,9 +9,8 @@ import type { AssistantScope } from './types.js'
 function publicName(value: string) {
   return !/^(?:sk-|bearer|https?:|data:|localhost[:.]|127[.])|[/]{2}|:.*@/iu.test(value)
 }
-function usable(profile: ModelCapabilityView, purpose: string) {
+function usable(profile: ModelCapabilityView) {
   return (
-    profile.purpose === purpose &&
     publicName(profile.modelId) &&
     publicName(profile.profileKey) &&
     profile.available &&
@@ -18,6 +18,58 @@ function usable(profile: ModelCapabilityView, purpose: string) {
     authorized(profile.authorization)
   )
 }
+type Gateway = Pick<PlatformGatewayService, 'listCapabilities'>
+
+const purposes: Record<GenerationKind, string[]> = {
+  image: ['media.generate'],
+  video: ['media.generate', 'video.generate'],
+  audio: ['speech.synthesize'],
+}
+
+export function supportsGeneration(profile: ModelCapabilityView, kind: GenerationKind) {
+  const { purpose, capabilities, generation } = profile
+  if (!purposes[kind].includes(purpose)) return false
+  if (kind === 'audio')
+    return capabilities.includes('speech.synthesize') || capabilities.includes('audio.synthesize')
+  if (!generation?.kinds.includes(kind)) return false
+  if (kind === 'image') return capabilities.includes('generation.image')
+  return capabilities.includes('generation.video') || capabilities.includes('video.generate')
+}
+
+async function listProfiles(gateway: Gateway, scope: AssistantScope, requested: string[]) {
+  const traceId = platformTraceId(currentTraceId())
+  const groups = await Promise.all(
+    requested.map(async (purpose) => {
+      const profiles = await gateway.listCapabilities(scope, scope.userId, { purpose }, traceId)
+      return profiles.filter((p) => p.purpose === purpose)
+    }),
+  )
+  return groups.flat().sort((a, b) => a.profileKey.localeCompare(b.profileKey))
+}
+
+export async function selectedProfile(
+  gateway: Gateway,
+  scope: AssistantScope,
+  kind: GenerationKind,
+  key: string,
+) {
+  const profiles = await listProfiles(gateway, scope, purposes[kind])
+  return generationProfiles(profiles, kind).find((p) => p.profileKey === key)
+}
+
+function generationProfiles(profiles: ModelCapabilityView[], kind: GenerationKind) {
+  // 确认请求没有用途字段，同一档案键不能在多个候选中猜选。
+  const unique = new Map<string, ModelCapabilityView | null>()
+  for (const profile of profiles) {
+    if (!purposes[kind].includes(profile.purpose)) continue
+    const key = profile.profileKey
+    unique.set(key, unique.has(key) ? null : profile)
+  }
+  return [...unique.values()].filter(
+    (p): p is ModelCapabilityView => !!p && usable(p) && supportsGeneration(p, kind),
+  )
+}
+
 function option(value: unknown) {
   return typeof value === 'string' && /^[\p{L}\d][\p{L}\d._:-]{0,63}$/u.test(value) && publicName(value)
 }
@@ -43,38 +95,28 @@ function profileView(profile: ModelCapabilityView, keys: string[]) {
   return { profileKey, modelId, configVersion, settings }
 }
 function mediaViews(profiles: ModelCapabilityView[], kind: 'image' | 'video') {
-  return profiles.flatMap((p) => {
+  return generationProfiles(profiles, kind).flatMap((p) => {
     const g = p.generation
-    if (!g?.kinds.includes(kind) || !p.capabilities.includes('generation.' + kind)) return []
+    if (!g) return []
     const { aspectRatios, resolutions, maxCount, referenceRoles, maxReferences } = g
     const fields = ['quality', 'size', 'resolution', 'aspectRatio']
     if (kind === 'video') fields.push('durationSec', 'seconds', 'generateAudio', 'watermark', 'fps')
     return [{ ...profileView(p, fields), aspectRatios, resolutions, maxCount, referenceRoles, maxReferences }]
   })
 }
-export async function generationConfig(
-  gateway: Pick<PlatformGatewayService, 'listCapabilities'>,
-  scope: AssistantScope,
-) {
-  const traceId = platformTraceId(currentTraceId())
-  async function list(purpose: string) {
-    const profiles = await gateway.listCapabilities(scope, scope.userId, { purpose }, traceId)
-    return profiles.filter((p) => usable(p, purpose)).sort((a, b) => a.profileKey.localeCompare(b.profileKey))
-  }
-  const [text, media, audio] = await Promise.all([
-    list('text.generate'),
-    list('media.generate'),
-    list('speech.synthesize'),
-  ])
+export async function generationConfig(gateway: Gateway, scope: AssistantScope) {
+  const requested = new Set(['text.generate', ...Object.values(purposes).flat()])
+  const profiles = await listProfiles(gateway, scope, [...requested])
+  const text = profiles.filter((p) => p.purpose === 'text.generate' && usable(p))
   return {
     ok: true,
     imageCount: 1,
     autoGenerateMedia: false,
     text: text.filter((p) => p.capabilities.includes('text.generate')).map((p) => profileView(p, [])),
-    image: mediaViews(media, 'image'),
-    video: mediaViews(media, 'video'),
-    audio: audio
-      .filter((p) => p.capabilities.includes('speech.synthesize'))
-      .map((p) => profileView(p, ['voice', 'language', 'format', 'speed', 'rate'])),
+    image: mediaViews(profiles, 'image'),
+    video: mediaViews(profiles, 'video'),
+    audio: generationProfiles(profiles, 'audio').map((p) =>
+      profileView(p, ['voice', 'language', 'format', 'speed', 'rate']),
+    ),
   }
 }

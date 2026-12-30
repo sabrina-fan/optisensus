@@ -1,6 +1,8 @@
+import { accessFail } from '../access-policy.js'
 import type { GeneratedRegistration } from '../model-gateway-generation.js'
 import { parseGenerationOutput } from '../mp-005-generation.js'
 import type { ModelInvocationView, ModelParameterFieldView } from '../mp-005-views.js'
+import { supportsGeneration } from './generation-config.js'
 import { assistantFail } from './errors.js'
 import type { GenerationInput, GenerationPlan, GenerationExecution } from './generation-types.js'
 
@@ -111,7 +113,7 @@ export function submission(input: GenerationInput) {
   const { kind, profile, req } = input
   if (kind === 'audio') invalid('不支持的媒体类型')
   const config = profile.generation
-  if (profile.purpose !== 'media.generate' || !config?.kinds.includes(kind)) invalid('模型未发布该生成能力')
+  if (!config || !supportsGeneration(profile, kind)) invalid('模型未发布该生成能力')
   const count = generationCount(input, config.maxCount)
   validateReferences(input, config)
   const options = visualOptions(input)
@@ -126,7 +128,7 @@ export function submission(input: GenerationInput) {
   return {
     kind,
     count,
-    purpose: 'media.generate',
+    purpose: profile.purpose,
     profileKey: profile.profileKey,
     expectedModel: { modelId: profile.modelId, configVersion: profile.configVersion },
     ...options,
@@ -141,7 +143,10 @@ async function videoReceipt(req: GenerationInput['req'], body: ReturnType<typeof
     const receipt = await api.resume(req.route, body.purpose, body.idempotencyKey)
     if (receipt) return receipt
   }
-  return api.submit(req.route, { ...body, confirmation: req.options.confirmation })
+  const { confirmation } = req.options
+  if (typeof confirmation !== 'string' || !confirmation)
+    accessFail('PRICE_CHANGED', '请先核对并确认视频费用', 409, 'video_confirmation_required')
+  return api.submit(req.route, { ...body, confirmation })
 }
 
 export async function prepareVisual(input: GenerationInput): Promise<GenerationPlan> {

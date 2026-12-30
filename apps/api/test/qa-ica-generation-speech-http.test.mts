@@ -47,16 +47,22 @@ function json(text: string) {
 function setup() {
   const ns = sc.group.namespace
   seedLProfile(h.simulator, ns, { profileKey: 'speech-chat', modelId: 'chat-local' })
-  seedLProfile(h.simulator, ns, {
-    profileKey: speechKey,
-    modelId: expectedModel.modelId,
-    purpose: 'speech.synthesize',
-    parameters: {
-      voice: { type: 'enum', required: true, enum: ['voice-a', voice], default: 'voice-a' },
-      instructions: { type: 'string', maxLength: 100 },
-      rate: { type: 'number', required: true, min: 0.5, max: 2 },
-    },
-  })
+  for (const [profileKey, capability] of [
+    [speechKey, 'speech.synthesize'],
+    ['audio-current', 'audio.synthesize'],
+    ['audio-invalid', 'video.generate'],
+  ] as const)
+    seedLProfile(h.simulator, ns, {
+      profileKey,
+      capabilities: [capability],
+      modelId: expectedModel.modelId,
+      purpose: 'speech.synthesize',
+      parameters: {
+        voice: { type: 'enum', required: true, enum: ['voice-a', voice], default: 'voice-a' },
+        instructions: { type: 'string', maxLength: 100 },
+        rate: { type: 'number', required: true, min: 0.5, max: 2 },
+      },
+    })
 }
 function seed(label: string) {
   const versionId = 'av_voice_' + label
@@ -375,4 +381,23 @@ test('IC-010 审批后送达合成端前同型号热发布，拒绝换版且不�
   assert.deepEqual(calls.slice(start), ['POST ' + synth])
   assert.deepEqual(h.platform?.activeHolds(media.versionId), [])
   assert.deepEqual(await listChanges(h, sc, p.id), [])
+})
+
+test('IC-010 音频合成能力仍按语音用途下单，错能力和撤权均零送单', async () => {
+  seed('current')
+  const plan = await propose('voice-current')
+  const start = calls.length
+  const profileKey = 'audio-current'
+  assert.equal((await plan.decide({ profileKey: 'audio-invalid' })).status, 403)
+  h.simulator.setAuthorization(sc.group.namespace, profileKey, 'revoked', null)
+  assert.equal((await plan.decide({ profileKey })).status, 403)
+  h.simulator.setAuthorization(sc.group.namespace, profileKey, 'active', null)
+  assert.equal(calls.length, start)
+  const done = await plan.decide({ profileKey })
+  assert.equal(done.status, 200, done.text)
+  assert.partialDeepStrictEqual(done.body, { result: { status: 'succeeded' } })
+  assert.deepEqual((await plan.decide({ profileKey })).body, done.body)
+  assert.deepEqual(calls.slice(start), ['POST ' + synth])
+  const sent = record(h.simulator.requests.filter((r) => r.path === synth).at(-1)?.body)
+  assert.partialDeepStrictEqual(sent.model, { profileKey, purpose: 'speech.synthesize', expectedModel })
 })

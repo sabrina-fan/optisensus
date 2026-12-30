@@ -1,3 +1,4 @@
+import * as profiles from './support/qa-ica-generation-profiles.mts'
 import { fundVideo, videoPrice } from './support/ic-video-price.mts'
 import { openingIdFor } from './support/permissions-http-flow.mts'
 import { readApplied } from './support/ic-010-query-applied.mts'
@@ -15,7 +16,7 @@ import { test } from 'node:test'
 import { configureTestModelBudget } from './support/model-budget-test-api.mts'
 import { seedVisualProfile } from './support/ic-010-generation-profiles.mts'
 import { seedLProfile } from './support/mp-005-l-fixtures.mts'
-import { modelSubmitBody } from './support/script-video-http-model-helpers.mts'
+import { modelSubmitBody, modelRequests } from './support/script-video-http-model-helpers.mts'
 import {
   apiCall,
   revokeGrant,
@@ -25,8 +26,8 @@ import {
 } from './support/canvas-assistant-http.mts'
 import { startImageProposals } from './support/ic-010-image-proposals.mts'
 
-const { fx, h, sc, ns, sim, projectId, profileKey, prompt, image, generated, imageArgs, proposal } =
-  await startImageProposals()
+const suite = await startImageProposals()
+const { fx, h, sc, ns, sim, projectId, profileKey, prompt, image, generated, imageArgs, proposal } = suite
 const video = seedVisualProfile(sim, ns, 'video')
 type Plan = Awaited<ReturnType<typeof proposal>>
 type Decision = {
@@ -355,3 +356,43 @@ for (const generationMode of ['execute', 'draft']) {
     assert.equal(generated().length, count)
   })
 }
+
+for (const [provider, resolution] of [
+  ['happywan', '720p'],
+  ['seedance', '1080p'],
+] as const) {
+  test('IC-010 仅专用视频档案按真实用途核价、确认与重放，不向通用媒体送单 ' + provider, async () => {
+    const { group, choice, p, purpose } = await profiles.portraitProposal(suite, provider)
+    const start = modelRequests(sim).length
+    const preview = await p.decide({ ...choice, generationMode: 'quote' })
+    assert.equal(preview.status, 200, preview.text)
+    const { quote } = preview.body as { quote: { confirmation: string } }
+    assert.partialDeepStrictEqual(quote, { estimate: 100, priceVersion: 'known-1', overrunRisk: false })
+    const execute = { ...choice, generationMode: 'execute' }
+    assert.equal((await p.decide(execute)).status, 409)
+    assert.equal(modelRequests(sim).length, start)
+    const pending = await p.decide({ ...execute, confirmation: quote.confirmation })
+    assert.equal(pending.status, 202, pending.text)
+    const original = (pending.body as Decision).result
+    assert.ok(original.taskId)
+    const recover = { ...choice, generationMode: 'recover' }
+    sim.setAuthorization(group.namespace, choice.profileKey, 'revoked', null)
+    assert.equal((await p.decide(recover)).status, 403)
+    sim.setAuthorization(group.namespace, choice.profileKey, 'active', null)
+    const done = await complete(p, recover)
+    assert.equal(done.result.taskId, original.taskId)
+    assert.equal(done.result.status, 'succeeded')
+    assert.deepEqual(await complete(p, recover), done)
+    await profiles.assertSingleSettlement(h, group, done.result.usageId)
+    const sent = modelRequests(sim).slice(start).map(modelSubmitBody)
+    assert.equal(sent.length, 1)
+    assert.partialDeepStrictEqual(sent[0], {
+      ...choice,
+      purpose,
+      input: { generation: { kind: 'video', aspectRatio: '9:16', resolution } },
+    })
+  })
+}
+
+test('IC-010 标准单图档案支持文生图和授权引用编辑，按来源版本编辑且重放不重复', () =>
+  profiles.checkSingleImage(suite))

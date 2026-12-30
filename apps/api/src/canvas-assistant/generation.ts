@@ -1,6 +1,7 @@
 import { assistantFail } from './errors.js'
 import { asset } from './media-assets.js'
-import { authorized, fields, identifier, invalidMedia } from './media-fields.js'
+import { selectedProfile } from './generation-config.js'
+import { fields, identifier, invalidMedia } from './media-fields.js'
 import { generationArgs, generationSources, type GenerationKind } from './generation-fields.js'
 import type { MediaRequest, Outcome } from './media-action.js'
 import type { GenerationInput } from './generation-types.js'
@@ -26,16 +27,8 @@ function decision(options: MediaRequest['options'], kind: GenerationKind) {
 }
 async function selection({ scope, services, options }: MediaRequest, kind: GenerationKind) {
   const { split, profileKey, modelId, configVersion, draft } = decision(options, kind)
-  const purpose = kind === 'audio' ? 'speech.synthesize' : 'media.generate'
-  const profiles = await services.gateway.listCapabilities(scope, scope.userId, { purpose })
-  const [profile, duplicate] = profiles.filter((p) => p.purpose === purpose && p.profileKey === profileKey)
-  if (
-    duplicate ||
-    !profile?.available ||
-    profile.modelId !== modelId ||
-    profile.configVersion !== configVersion ||
-    !authorized(profile.authorization)
-  )
+  const profile = await selectedProfile(services.gateway, scope, kind, profileKey)
+  if (!profile || profile.modelId !== modelId || profile.configVersion !== configVersion)
     return assistantFail('ASSISTANT_TARGET_FORBIDDEN', '生成档案不可用或版本变化')
   return { profile, split, draft }
 }
