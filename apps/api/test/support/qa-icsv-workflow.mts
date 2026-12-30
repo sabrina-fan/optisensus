@@ -30,3 +30,28 @@ export function seedWorkflow(sim: Mp005Simulator, namespace: string, modelId = m
     },
   })
 }
+
+export function seedDirectVideo(sim: Mp005Simulator, namespace: string, provider: 'happywan' | 'seedance') {
+  seedLProfile(sim, namespace, {
+    purpose: 'video.generate',
+    profileKey: provider,
+    provider,
+    credentialAlias: 'synthetic-' + provider,
+    modelId: 'synthetic-' + provider,
+    capabilities: ['video.generate', provider === 'seedance' ? 'media.generate' : 'generation.video'],
+    parameters: {
+      prompt: { type: 'string', required: true },
+      durationSec: { type: 'integer' },
+      generateAudio: { type: 'boolean' },
+    },
+    generation: {
+      kinds: ['video'],
+      aspectRatios: ['9:16'],
+      resolutions: provider === 'seedance' ? ['480p', '720p', '1080p'] : ['480p', '720p'],
+      maxCount: 1,
+      referenceRoles: [],
+      maxReferences: 0,
+      workflows: [],
+    },
+  })
+}

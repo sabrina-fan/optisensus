@@ -1,4 +1,4 @@
-import { authorizedModelOf } from '../model-gateway-budget.js'
+import { ordinaryProfile, scriptProfile } from './video-profiles.ts'
 import { ModelTaskError, unknownReceipt, uncertain, RECEIPT_UNKNOWN, CANCELLED } from './model-errors.ts'
 export { ModelTaskError, CANCELLED, RECEIPT_UNKNOWN } from './model-errors.ts'
 import { VideoOrderApi } from '../video-order-api.js'
@@ -14,12 +14,12 @@ import { platformTraceId } from '../mp-005-contract.js'
 import { currentTraceId } from '../observability-context.js'
 import type { ScriptVideoHttpScope, ScriptVideoRoute } from './http-support.ts'
 import { storyboardMessages, videoPrompt } from './prompts.ts'
-import type { ScriptSnapshot, ScriptRow, ScriptSettings, TaskResult } from './types.ts'
+import type { ScriptSnapshot, ScriptRow, ScriptSettings, TaskResult, VideoPurpose } from './types.ts'
 
 const TERMINAL_WAIT_MS = 15_000
 const POLL_MS = 40
 const STORYBOARD_PURPOSE = 'script.storyboard'
-const VIDEO_PURPOSE = 'media.generate'
+const MEDIA_PURPOSE = 'media.generate'
 
 type InvocationBody = { invocation: ModelInvocationView }
 type GenerationBody = InvocationBody & {
@@ -145,6 +145,7 @@ function videoParameters(
 }
 
 type ModelRequest = {
+  videoPurpose: VideoPurpose
   confirmation?: string
   route: ScriptVideoRoute
   scope: ScriptVideoHttpScope
@@ -184,17 +185,16 @@ export class ScriptVideoModelService {
     @Inject(PlatformGatewayService) private readonly gateway: PlatformGatewayService,
   ) {}
 
-  async listProfiles(route: ScriptVideoRoute, purpose?: string): Promise<ModelCapabilityView[]> {
-    const query = purpose === undefined ? {} : { purpose }
-    const result: AccessResult = await this.models.capabilities(route, query)
+  async listProfiles(route: ScriptVideoRoute, purpose: string): Promise<ModelCapabilityView[]> {
+    const result: AccessResult = await this.models.capabilities(route, { purpose })
     const body = result.body as { profiles?: ModelCapabilityView[] }
-    return body.profiles ?? []
+    return (body.profiles ?? []).filter((profile) => scriptProfile(profile, purpose))
   }
 
   private async waitInvocation(
     input: ModelRequest,
     invocation: ModelInvocationView,
-    operation: typeof STORYBOARD_PURPOSE | typeof VIDEO_PURPOSE,
+    operation: typeof STORYBOARD_PURPOSE | VideoPurpose,
   ): Promise<ModelInvocationView> {
     let cancelSent = false
     let current = invocation
@@ -207,7 +207,7 @@ export class ScriptVideoModelService {
       try {
         const cancel = !cancelSent && (await input.shouldStop())
         if (cancel) cancelSent = true
-        if (operation === VIDEO_PURPOSE) {
+        if (operation !== STORYBOARD_PURPOSE) {
           current =
             input.settings.videoWorkflowRef === null
               ? (await this.videoOrders.read(input.route, { invocationId: current.invocationId }, cancel))
@@ -282,7 +282,7 @@ export class ScriptVideoModelService {
   async checkWorkflow(route: ScriptVideoRoute, snapshot: ScriptSnapshot, retryProfile?: string) {
     const { settings, rows } = snapshot
     if (!settings.autoGenerate) return
-    const profiles = await this.listProfiles(route, VIDEO_PURPOSE)
+    const profiles = await this.listProfiles(route, MEDIA_PURPOSE)
     const matches = profiles.filter((item) => item.profileKey === (retryProfile ?? settings.videoProfileKey))
     const profile = matches[0]
     if (settings.videoWorkflowRef === null) {
@@ -315,17 +315,19 @@ export class ScriptVideoModelService {
       return result.invocation
     } catch (error) {
       if (!uncertain(error)) throw error
-      return this.recoverOrder(input, VIDEO_PURPOSE)
+      return this.recoverOrder(input, MEDIA_PURPOSE)
     }
   }
 
-  async ordinaryVideo(input: ModelRequest & { storyboard: string | undefined }) {
-    const profile = await this.selectedProfile(input, VIDEO_PURPOSE)
-    authorizedModelOf(profile)
-    if (workflowOnly(profile)) unresolved()
+  async ordinaryVideo(input: ModelRequest & { storyboard: string | undefined }, pinned?: VideoPurpose) {
+    const profile = await ordinaryProfile(
+      (purpose) => this.listProfiles(input.route, purpose),
+      input.profileKey,
+      pinned,
+    )
     const parameters = videoParameters(profile.parameters, input.row, input.settings, input.storyboard)
     return {
-      purpose: VIDEO_PURPOSE,
+      purpose: profile.purpose,
       expectedModel: { modelId: profile.modelId, configVersion: profile.configVersion },
       profileKey: input.profileKey,
       idempotencyKey: input.idempotencyKey,
@@ -337,18 +339,18 @@ export class ScriptVideoModelService {
     }
   }
   resumeVideo(input: ModelRequest) {
-    return this.videoOrders.resume(input.route, VIDEO_PURPOSE, input.idempotencyKey)
+    return this.videoOrders.resume(input.route, input.videoPurpose, input.idempotencyKey)
   }
   async quoteVideo(input: ModelRequest & { storyboard: string | undefined }) {
-    return this.videoOrders.quote(input.route, await this.ordinaryVideo(input))
+    return this.videoOrders.quote(input.route, await this.ordinaryVideo(input, input.videoPurpose))
   }
   private async videoOrder(
     input: ModelRequest & { storyboard: string | undefined },
   ): Promise<GenerationBody> {
     if (input.settings.videoWorkflowRef !== null) {
       if (input.recovering)
-        return { invocation: await this.recoverOrder(input, VIDEO_PURPOSE), generation: null, registered: [] }
-      const profile = await this.selectedProfile(input, VIDEO_PURPOSE)
+        return { invocation: await this.recoverOrder(input, MEDIA_PURPOSE), generation: null, registered: [] }
+      const profile = await this.selectedProfile(input, MEDIA_PURPOSE)
       const parameters = videoParameters(profile.parameters, input.row, input.settings, input.storyboard)
       const invocation = await this.submitWorkflow(input, profile, parameters)
       return { invocation, generation: null, registered: [] }
@@ -357,11 +359,11 @@ export class ScriptVideoModelService {
     try {
       if (input.recovering)
         return await orders.recover(input.route, {
-          operation: VIDEO_PURPOSE,
+          operation: input.videoPurpose,
           idempotencyKey: input.idempotencyKey,
         })
       return await orders.submit(input.route, {
-        ...(await this.ordinaryVideo(input)),
+        ...(await this.ordinaryVideo(input, input.videoPurpose)),
         confirmation: input.confirmation,
       })
     } catch (error) {
@@ -392,7 +394,7 @@ export class ScriptVideoModelService {
   ): Promise<TaskResult> {
     try {
       let body = original ?? (await this.videoOrder(input))
-      let invocation = await this.waitInvocation(input, body.invocation, VIDEO_PURPOSE)
+      let invocation = await this.waitInvocation(input, body.invocation, input.videoPurpose)
       const workflow = input.settings.videoWorkflowRef !== null
       if (invocation.status === 'succeeded' && (workflow || !isTerminal(body.invocation))) {
         body = await this.collectVideo(input.route, invocation, workflow)

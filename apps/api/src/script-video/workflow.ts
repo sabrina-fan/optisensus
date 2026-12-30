@@ -4,7 +4,7 @@ import { preflightGeneration } from '../mp-005-generation-preflight.js'
 import { ScriptVideoError } from './errors.ts'
 import type { ScriptRow, ScriptSettings } from './types.ts'
 
-function authorized(profile: ModelCapabilityView) {
+export function authorized(profile: ModelCapabilityView) {
   const { authorization } = profile
   return (
     profile.available &&
