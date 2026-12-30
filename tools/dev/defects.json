@@ -166,5 +166,70 @@
     "red": "历史首败日志待补，按修复差异追溯 23ba8202",
     "green": "见工程质量报告 REG-012",
     "caseDigest": "7db5d842ec4d44f4057f9fbb43703fd9afb745e8f9cf37e01c26c51e852572f9"
+  },
+  {
+    "id": "REG-013",
+    "module": "IC-008",
+    "fix": "f46fc383",
+    "trigger": "HappyWan 授权尾帧无自适应选项，Seedance 单尾帧发出后报参数不合法",
+    "cause": "项目和画布分别校验首尾帧，未共用服务端比例与角色约定",
+    "impact": "项目视频和画布视频核价提交",
+    "related": "HappyWan 缺省比例、Seedance 首帧、固定比例拒绝",
+    "test": "apps/web/test/ic-008-project-frames.spec.mts",
+    "anchor": "IC-008 项目视频按授权档案核对尾帧、比例和最终单号",
+    "red": "qa06-fix-frame10-project-red2 真页 HappyWan 缺选项、Seedance 已发预检，旧画布帧比例专测 2/5 失败",
+    "green": "qa06-fix-frame10-project-green2 真页 16/16；frame10-canvas-green 5/5；frame10-unit-green 19/19"
+  },
+  {
+    "id": "REG-014",
+    "module": "IC-003",
+    "fix": "b42538fc",
+    "trigger": "声音复刻成功回执只有音频版本，无法从原结果试听",
+    "cause": "缺少按原单与版本核权后签发的受控试听入口",
+    "impact": "复刻成品播放入口",
+    "related": "原单回读、错版、撤权、切号零新增派单",
+    "test": "apps/api/test/voice-clone-http.test.mts",
+    "anchor": "IC-003 本人显式试听只签原单 WAV",
+    "red": "无法在不接受客户端版本的前提下签试听授权；详见 t1d8 b42538fc 原树 .cache/clonepreview10",
+    "green": "qa06-fix-listen10-one 双仓签名 HTTP 合成 WAV 原单试听与错版撤权通过，API 7/7"
+  },
+  {
+    "id": "REG-015",
+    "module": "IC-003",
+    "fix": "d93170b3",
+    "trigger": "复刻结果只显示音频版本，用户不能播放成品",
+    "cause": "结果面板未接本人原单试听及安全清理",
+    "impact": "复刻成品播放、切号与撤权",
+    "related": "单次授权、重复点击、错版过期与旧单回读",
+    "test": "apps/web/test/ic-003-voice-clone.spec.mts",
+    "anchor": "IC-003 非默认样本重开，改文案语速后旧回执不得冒充新结果",
+    "red": "t1d6 实页首败缺少试听按钮；见原树 .cache/listenclone10/red.log",
+    "green": "d93170b3 原树 Chromium 7/7、合成 WAV 播放 0.661s/0.275s，证据 .cache/listenclone10"
+  },
+  {
+    "id": "REG-016",
+    "module": "JM-001/007",
+    "fix": "2b808d41",
+    "trigger": "新建口播回执损坏后重试生成两条任务",
+    "cause": "每次创建新 ID，缺少可持久化核对的创建意图",
+    "impact": "新任务和默认素材库套用",
+    "related": "并发、改稿、删除重建、旧无键请求",
+    "test": "apps/api/test/jm-create-replay-http.mts",
+    "anchor": "JM-001/007 创建回执丢失、并发与删除重放",
+    "red": "t1d3 原树 .cache/jmcreate10 重启实落两行；合成四角色实页亦验旧缺口",
+    "green": "2b808d41 JM 30/30、专测 8/8；t1cy 真实 Chromium+PG 通过，一次套库、生成 0"
+  },
+  {
+    "id": "REG-017",
+    "module": "IC-007/008",
+    "fix": "94929b7a",
+    "trigger": "真实模型成品成功但计算用量缺失账单待核，下载按钮被禁用",
+    "cause": "成品可读性误依赖账单待核状态，未按逐件 transfer 权限核验成品",
+    "impact": "生成历史成品下载",
+    "related": "待核账单保护、隐藏回收、逐件版本与撤权",
+    "test": "apps/web/test/ic-generation-history-joined.spec.mts",
+    "anchor": "IC-007 模型出图但旧账缺计算用量时",
+    "red": "qa06-fix-gh10-real-web5 真 PG+Web 按钮 0 应 2；原始测试 34/34 已通过且限制旧实现",
+    "green": "qa06-fix-gh10-real-web6 34/34；qa06-fix-join10-reg-final2 API 45/45 且提交钩子通过"
   }
 ]

@@ -93,6 +93,7 @@ function seedUpload(seed: JmSeed, ownerNamespace: string): Row {
 function seedTask(seed: JmSeed, ownerNamespace: string): Row {
   return {
     id: `jm-task-${seed.label}`,
+    createRequestDigest: null,
     workspaceId: seed.workspaceId,
     ownerNamespace,
     workbench: 'jm',
