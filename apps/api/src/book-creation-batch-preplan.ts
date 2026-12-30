@@ -28,6 +28,7 @@ export function batchDigestOf(body: CreationBatchBody): string {
     Buffer.from(
       canonicalJson({
         enroll: body.enroll,
+        ...(body.concurrency !== undefined && { concurrency: body.concurrency }),
         items: body.items.map((item) => ({
           draftId: item.draftId,
           request: item.request.original,

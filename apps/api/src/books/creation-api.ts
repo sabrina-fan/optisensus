@@ -7,7 +7,7 @@ const CONFIRM_KEYS = ['confirmationId', 'billingDigest', 'confirmed'] as const
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/u
 const ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/u
 const BATCH_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/u
-const BATCH_KEYS = ['batchId', 'items', 'enroll'] as const
+const BATCH_KEYS = ['batchId', 'items', 'enroll', 'concurrency'] as const
 const RETRY_KEYS = ['items'] as const
 const ITEM_KEYS = [
   'draftId',
@@ -39,6 +39,7 @@ type CreationBatchItem = {
 
 export type CreationBatchBody = {
   batchId: string
+  concurrency?: number
   items: CreationBatchItem[]
   enroll: boolean
 }
@@ -99,6 +100,13 @@ function parseBatchItem(raw: unknown, batchId: string, index: number): CreationB
   return { draftId: raw.draftId, request }
 }
 
+function parseConcurrency(concurrency: unknown): Pick<CreationBatchBody, 'concurrency'> {
+  if (concurrency === undefined) return {}
+  if (typeof concurrency !== 'number' || !Number.isSafeInteger(concurrency) || concurrency < 1)
+    throw new BookError('INVALID_BOOK_INPUT', '同时制作数量须为正整数。')
+  return { concurrency }
+}
+
 export function parseCreationBatchBody(raw: unknown): CreationBatchBody {
   if (!isRecord(raw)) throw invalidInput()
   assertKeys(raw, BATCH_KEYS)
@@ -110,7 +118,12 @@ export function parseCreationBatchBody(raw: unknown): CreationBatchBody {
   }
   if (raw.enroll !== undefined && typeof raw.enroll !== 'boolean') throw invalidInput()
   const items = raw.items.map((item, index) => parseBatchItem(item, raw.batchId as string, index))
-  return { batchId: raw.batchId, items, enroll: raw.enroll ?? true }
+  return {
+    batchId: raw.batchId,
+    items,
+    ...parseConcurrency(raw.concurrency),
+    enroll: raw.enroll ?? true,
+  }
 }
 
 function parseRetryItems(raw: unknown): number[] | undefined {

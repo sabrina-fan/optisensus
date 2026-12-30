@@ -2,7 +2,11 @@ import { requirePlannedStyle } from './book-creation-catalog.js'
 import { withBatchLease } from './book-creation-batch-lease.js'
 import type { LoadedStudio } from './book-studio-runtime.js'
 import { randomHexId } from './books/studio.js'
-import type { BatchItemRecord, CreationBatchRecord } from './books/creation-batch-types.js'
+import {
+  effectiveConcurrency,
+  type BatchItemRecord,
+  type CreationBatchRecord,
+} from './books/creation-batch-types.js'
 import type { CreationPlan, CreationRunRecord } from './books/creation-types.js'
 import { normalizeCreationRequest } from './books/creation-request.js'
 import { BookError } from './books/errors.js'
@@ -314,7 +318,7 @@ async function executeItem(
   retry: boolean,
 ): Promise<void> {
   if (await recoveredItem(base, item, batch)) return
-  const release = item.mode === 'free' ? undefined : await creationScheduler().acquireSlot()
+  const release = await creationScheduler().acquireSlot()
   try {
     const { plan } = planOrNull(item)
     const runId = await startItem(base, item, plan, retry)
@@ -333,7 +337,7 @@ async function executeItem(
       await runNonFree(base, item, batch, runId, plan)
     }
   } finally {
-    release?.()
+    release()
   }
 }
 
@@ -360,13 +364,30 @@ async function runSelected(
   const removed = await base.store.removedRunIds(bookScopeOf(base.scope), base.bookId, batch.id)
   if (selected.some((item) => item.runId && removed.has(item.runId)))
     throw new BookError('BOOK_CREATION_RUN_NOT_FOUND', '创作记录不存在。')
+  // 自动模式沿用全局排队。手动模式只限制本批送入全局调度器的条目数。
+  const limit =
+    batch.summary.requestedConcurrency === undefined
+      ? undefined
+      : effectiveConcurrency(batch.summary, creationScheduler().maxParallel)
+  const active = new Set<Promise<void>>()
+  async function execute(item: BatchItemRecord) {
+    if (limit === undefined) return executeItem(base, item, batch, retry)
+    while (active.size >= limit) await Promise.race(active)
+    const task = executeItem(base, item, batch, retry).catch(() => undefined)
+    active.add(task)
+    try {
+      await task
+    } finally {
+      active.delete(task)
+    }
+  }
   const lanes = new Map<string, Promise<void>>()
   const tasks: Promise<void>[] = []
   for (const item of selected) {
     const previous = lanes.get(item.draftId) ?? Promise.resolve()
     const task = previous
       .catch(() => undefined)
-      .then(() => executeItem(base, item, batch, retry))
+      .then(() => execute(item))
       .catch(() => undefined)
     lanes.set(item.draftId, task)
     tasks.push(task)

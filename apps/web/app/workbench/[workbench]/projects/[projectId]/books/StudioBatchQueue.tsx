@@ -1,4 +1,5 @@
 'use client'
+import { StudioBatchControls } from './StudioBatchControls.tsx'
 import { soundProfileLabel } from '../../../../../../lib/sound-model.ts'
 import { useLayoutEffect, useRef } from 'react'
 import type { CreationCatalog } from '../../../../../../lib/book-studio-creation-client.ts'
@@ -125,7 +126,7 @@ function BatchControls({
         type="button"
         className="os-button os-button--secondary"
         data-testid="creation-batch-submit"
-        disabled={locked || batch.entries.length === 0}
+        disabled={locked || batch.overLimit || batch.entries.length === 0}
         onClick={onSubmit}
       >
         {busy ? '批量处理中…' : '提交批量创作'}
@@ -196,6 +197,7 @@ export function BatchPanel({
       ) : (
         <BatchQueue onRemove={remove} catalog={catalog} batch={batch} busy={busy} />
       )}
+      <StudioBatchControls batch={batch} locked={locked} />
       <BatchControls
         addRef={add}
         onClear={clear}

@@ -91,6 +91,8 @@ export type CreationBatchItem = {
 }
 
 export type CreationBatchSummary = {
+  requestedConcurrency?: number
+  effectiveConcurrency: number
   total: number
   completed: number
   failed: number
@@ -140,6 +142,24 @@ export type CreationBatchResult = {
   batch: CreationBatch
 }
 
+function positiveLimit(value: unknown, fallback: string) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) throw invalidResponse(fallback)
+  return value
+}
+
+export function batchLimitLabel(summary: CreationBatchSummary) {
+  const mode = summary.requestedConcurrency === undefined ? '自动' : '手动 ' + summary.requestedConcurrency
+  return (
+    mode +
+    ' · 本批上限 ' +
+    summary.effectiveConcurrency +
+    ' · 制作中 ' +
+    summary.running +
+    ' · 排队 ' +
+    summary.pending
+  )
+}
+
 function parseBatch(value: unknown, fallback: string): CreationBatch {
   const batch = recordOf(value)
   if (
@@ -152,10 +172,19 @@ function parseBatch(value: unknown, fallback: string): CreationBatch {
     throw invalidResponse(fallback)
   }
   const summary = recordOf(batch.summary)!
+  return { ...batch, summary: parseBatchCounts(summary, fallback) } as unknown as CreationBatch
+}
+
+function parseBatchCounts(summary: JsonRecord, fallback: string) {
+  if (summary.requestedConcurrency !== undefined) positiveLimit(summary.requestedConcurrency, fallback)
+  const effectiveConcurrency = positiveLimit(
+    summary.effectiveConcurrency ?? recordOf(summary.concurrency)?.maxParallel,
+    fallback,
+  )
   const cancelled = summary.cancelled ?? 0
   if (typeof cancelled !== 'number' || !Number.isSafeInteger(cancelled) || cancelled < 0)
     throw invalidResponse(fallback)
-  return { ...batch, summary: { ...summary, cancelled } } as unknown as CreationBatch
+  return { ...summary, cancelled, effectiveConcurrency }
 }
 
 function parseBatchResult(payload: JsonRecord, fallback: string): CreationBatchResult {
@@ -190,6 +219,7 @@ function parseBatchStatus(value: unknown): CreationBatchStatus {
   ) {
     throw invalidResponse('批处理状态响应无效')
   }
+  positiveLimit(recordOf(status.scheduler)?.maxParallel, '制作上限无效')
   return status as unknown as CreationBatchStatus
 }
 

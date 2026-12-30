@@ -50,6 +50,7 @@ export type BatchLease = {
 }
 
 export type BatchSummary = {
+  requestedConcurrency?: number
   lease?: BatchLease
   total: number
   completed: number
@@ -160,6 +161,9 @@ export function summariseBatch(input: {
     ? Math.max(0, input.now.getTime() - new Date(input.createdAt).getTime())
     : Math.max(0, input.now.getTime() - new Date(input.createdAt).getTime())
   return {
+    ...(input.previous.requestedConcurrency !== undefined && {
+      requestedConcurrency: input.previous.requestedConcurrency,
+    }),
     ...(input.previous.lease && { lease: input.previous.lease }),
     total: input.items.length,
     completed: counts.completed,
@@ -178,7 +182,11 @@ export function summariseBatch(input: {
   }
 }
 
-export function batchView(batch: CreationBatchRecord): Record<string, unknown> {
+export function effectiveConcurrency(summary: BatchSummary, maximum: number) {
+  return Math.min(summary.requestedConcurrency ?? maximum, maximum)
+}
+
+export function batchView(batch: CreationBatchRecord, maximum: number): Record<string, unknown> {
   const summary = { ...batch.summary }
   delete summary.lease
   return {
@@ -191,6 +199,7 @@ export function batchView(batch: CreationBatchRecord): Record<string, unknown> {
     summary: {
       ...summary,
       cancelled: summary.cancelled ?? 0,
+      effectiveConcurrency: effectiveConcurrency(summary, maximum),
       concurrency: { ...batch.summary.concurrency },
       cas: batch.summary.cas === null ? null : { ...batch.summary.cas },
     },

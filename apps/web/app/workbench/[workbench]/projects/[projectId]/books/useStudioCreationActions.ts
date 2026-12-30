@@ -157,6 +157,7 @@ async function submitBatchAction(ctx: CreationActionContext, current: CurrentChe
       batchId,
       items,
       enroll: ctx.batch.enroll,
+      ...(ctx.batch.concurrency !== undefined && { concurrency: ctx.batch.concurrency }),
     })
     if (!current()) return
     ctx.onApplyBook(result.book)
@@ -172,7 +173,10 @@ async function submitBatchAction(ctx: CreationActionContext, current: CurrentChe
     ctx.catalogState.refresh()
     void ctx.batchState.refreshStatus()
   } catch (caught) {
-    if (current()) ctx.feedback.setError(errorText(caught))
+    if (current()) {
+      ctx.feedback.setError(errorText(caught))
+      void ctx.batchState.refreshStatus()
+    }
   } finally {
     if (current()) ctx.feedback.setBusy(null)
   }

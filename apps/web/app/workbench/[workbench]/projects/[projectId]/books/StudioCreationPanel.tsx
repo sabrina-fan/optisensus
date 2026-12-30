@@ -201,8 +201,8 @@ function useCreationPanelController(props: PanelProps) {
   const catalogState = useCreationCatalog(base, book)
   const selection = useCreationSelection(catalogState.catalog, book, draft, props.projectId)
   const feedback = useCreationFeedback()
-  const batch = useCreationBatch()
   const batchState = useCreationBatchState(base, book.id, catalogState.catalog)
+  const batch = useCreationBatch(book.id, batchState.status?.scheduler.maxParallel)
   const actions = useCreationActions({
     base,
     book,

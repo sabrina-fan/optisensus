@@ -55,7 +55,12 @@ async function batchResponse(
   }
   return {
     status: 200,
-    body: { status: 'ok', book, creations, batch: batchView({ ...batch, items }) },
+    body: {
+      status: 'ok',
+      book,
+      creations,
+      batch: batchView({ ...batch, items }, creationScheduler().maxParallel),
+    },
   }
 }
 
@@ -127,6 +132,7 @@ function newBatchRecord(input: {
   const now = new Date().toISOString()
   const items = preplan.items.map((planned) => itemRecordOf({ planned, request: planned.request }))
   const summary = emptySummary(items.length, now)
+  if (parsed.concurrency !== undefined) summary.requestedConcurrency = parsed.concurrency
   summary.concurrency = { ...creationScheduler().summary() }
   return {
     id: parsed.batchId,
@@ -188,6 +194,10 @@ export async function creationBatchOperation(
       const existing = await store.findBatch(bookScopeOf(scope), bookId, parsed.batchId)
       if (existing !== null) {
         return duplicateResult(services, scope, existing, batchDigestOf(parsed))
+      }
+      const maximum = creationScheduler().maxParallel
+      if (parsed.concurrency !== undefined && parsed.concurrency > maximum) {
+        throw new BookError('INVALID_BOOK_INPUT', `同时制作数量超出上限，当前最多 ${maximum} 条。`)
       }
       return createAndRun(runtime, scope, bookId, parsed, services)
     })

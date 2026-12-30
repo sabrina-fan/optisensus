@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  batchLimitLabel,
   type CreationBatch,
   type CreationBatchItem,
   type CreationBatchStatus,
@@ -74,7 +75,7 @@ function BatchMetrics({ summary }: { summary: CreationBatchSummary }) {
   return (
     <div className={batchStyles.batchMetrics} data-testid="creation-batch-metrics">
       <span>
-        并发上限 {concurrency.maxParallel} · 峰值在跑 {concurrency.peakActive} · 峰值排队{' '}
+        记录时平台并发上限 {concurrency.maxParallel} · 峰值在跑 {concurrency.peakActive} · 峰值排队{' '}
         {concurrency.peakQueued} · 峰值预留 {reserved}
       </span>
       <span>CAS：{casTextOf(summary.cas)}</span>
@@ -371,6 +372,9 @@ export function StudioCreationBatchView(props: BatchViewProps) {
           data-batch-id={batch.id}
           data-status={batch.status}
         >
+          <strong role="status" data-testid="creation-batch-live">
+            {batchLimitLabel(batch.summary)}
+          </strong>
           <BatchCounts summary={batch.summary} />
           {batch.summary.total > batch.items.length && (
             <p className={styles.note}>汇总包含已移除的 {batch.summary.total - batch.items.length} 项。</p>

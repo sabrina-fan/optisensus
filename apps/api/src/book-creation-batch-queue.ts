@@ -1,3 +1,4 @@
+import { creationScheduler } from './book-creation-scheduler.js'
 import type { AccessResult } from './access-policy.js'
 import { mutateBatch, type BatchContext } from './book-creation-batch-sync.js'
 import { bookScopeOf } from './book-http-support.js'
@@ -7,7 +8,10 @@ import { BookError } from './books/errors.js'
 
 async function visibleBatch(ctx: BatchContext, batch: CreationBatchRecord) {
   const removed = await ctx.store.removedRunIds(bookScopeOf(ctx.scope), ctx.bookId, batch.id)
-  return batchView({ ...batch, items: batch.items.filter((item) => !item.runId || !removed.has(item.runId)) })
+  return batchView(
+    { ...batch, items: batch.items.filter((item) => !item.runId || !removed.has(item.runId)) },
+    creationScheduler().maxParallel,
+  )
 }
 
 export function creationBatchListOperation(
