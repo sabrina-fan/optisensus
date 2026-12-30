@@ -1,42 +1,21 @@
 'use client'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { projectHistoryBasePath } from '../../../../../../lib/project-history-client.ts'
-import { safeErrorMessage, readJsonRecord } from '../../../../../../lib/identity-client.ts'
+import {
+  projectHistoryBasePath,
+  fetchProjectHistoryTasks,
+  closeProjectHistoryTask,
+  reopenProjectHistoryTask,
+  deleteProjectHistoryTask,
+  type ProjectHistoryTaskKey as Task,
+  type ProjectHistoryTask as Recent,
+} from '../../../../../../lib/project-history-client.ts'
 import { cyProjectLink } from '../../../../cy-start/cy-links.ts'
 import styles from './history.module.css'
 
 type Scope = { workspaceId: string; projectId: string }
-type Task = { id: string; kind: 'edit' | 'book'; version: number; updatedAt: string }
-type Recent = Task & { closed: boolean; stage: string; bookId: string | null }
 const Project = createContext<Scope | null>(null)
 export function TaskProject({ workspaceId, projectId, children }: Scope & { children: ReactNode }) {
   return <Project.Provider value={{ workspaceId, projectId }}>{children}</Project.Provider>
-}
-
-async function request(scope: Scope, signal: AbortSignal, change?: { task: Task; action: string }) {
-  const base = projectHistoryBasePath(scope.workspaceId, scope.projectId) + '/tasks'
-  const path = change
-    ? base + '/' + change.task.kind + '/' + encodeURIComponent(change.task.id) + '/' + change.action
-    : base
-  const result = await fetch(path, {
-    signal,
-    cache: 'no-store',
-    ...(change
-      ? {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            confirmed: true,
-            version: change.task.version,
-            updatedAt: change.task.updatedAt,
-          }),
-        }
-      : {}),
-  })
-  const data = await readJsonRecord(result)
-  if (!result.ok || data?.status !== 'ok')
-    throw new Error(safeErrorMessage(data, '任务状态无法确认，请刷新后重试。'))
-  return data
 }
 
 function taskUrl(scope: Scope, task: Recent) {
@@ -55,7 +34,7 @@ function useTaskChange(scope: Scope | null) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => () => controller.current?.abort(), [])
-  async function change(task: Task, action: string, destination: string) {
+  async function change(task: Task, operation: typeof closeProjectHistoryTask, destination: string) {
     if (controller.current || !scope) return
     const url = location.href
     const pending = new AbortController()
@@ -63,7 +42,7 @@ function useTaskChange(scope: Scope | null) {
     setBusy(true)
     setError('')
     try {
-      await request(scope, pending.signal, { task, action })
+      await operation(projectHistoryBasePath(scope.workspaceId, scope.projectId), task, pending.signal)
       if (!pending.signal.aborted && location.href === url) location.assign(destination)
     } catch (reason) {
       if (!pending.signal.aborted && location.href === url)
@@ -87,7 +66,11 @@ export function CloseTask({ task, disabled }: { task: Task; disabled: boolean })
         disabled={disabled || busy}
         onClick={() => {
           if (window.confirm('关闭任务 #' + task.id.slice(-8) + '？进度会保留，可从历史的最近任务重新打开。'))
-            void change(task, 'close', cyProjectLink(scope.workspaceId, scope.projectId, 'history'))
+            void change(
+              task,
+              closeProjectHistoryTask,
+              cyProjectLink(scope.workspaceId, scope.projectId, 'history'),
+            )
         }}
       >
         关闭任务
@@ -116,11 +99,11 @@ function useRecentTasks({ workspaceId, projectId }: Scope) {
       pending = controller
       setTasks([])
       if (document.hidden) return
-      void request({ workspaceId, projectId }, controller.signal)
+      void fetchProjectHistoryTasks(projectHistoryBasePath(workspaceId, projectId), controller.signal)
         .then((data) => {
           if (controller.signal.aborted) return
           setFailure('')
-          if (Array.isArray(data.tasks)) setTasks(data.tasks as Recent[])
+          setTasks(data)
         })
         .catch(() => {
           if (!controller.signal.aborted) setFailure('最近任务暂不可用。')
@@ -162,7 +145,7 @@ export function RecentTasks(props: Scope & { canWrite: boolean }) {
                   type="button"
                   className="os-button os-button--secondary"
                   disabled={busy}
-                  onClick={() => void change(task, 'reopen', taskUrl(props, task))}
+                  onClick={() => void change(task, reopenProjectHistoryTask, taskUrl(props, task))}
                 >
                   重新打开
                 </button>
@@ -176,7 +159,7 @@ export function RecentTasks(props: Scope & { canWrite: boolean }) {
                         '确认删除任务 #' + task.id.slice(-8) + '？删除后无法重开，素材和成片会保留。',
                       )
                     )
-                      void change(task, 'delete', location.href)
+                      void change(task, deleteProjectHistoryTask, location.href)
                   }}
                 >
                   删除任务

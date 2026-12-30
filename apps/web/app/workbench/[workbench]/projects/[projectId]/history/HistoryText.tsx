@@ -1,54 +1,9 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { readJsonRecord } from '../../../../../../lib/identity-client.ts'
+import { fetchProjectHistoryFullText } from '../../../../../../lib/project-history-client.ts'
 import styles from './history.module.css'
 
 type Target = { base: string; historyId: string; versionNo: number }
-const invalid = '全文校验失败，请重新展开。'
-
-async function readPart(path: string, i: number, historyId: string, versionNo: number, signal: AbortSignal) {
-  const response = await fetch(path + '?part=' + i, { signal, cache: 'no-store' })
-  if (response.status === 410) throw new Error('此版本未保存正文，不可恢复。')
-  if (response.status === 413) throw new Error('正文超过 120000 字上限，无法展开。')
-  if (!response.ok) throw new Error('未找到此版本或当前账号无权查看。')
-  const data = await readJsonRecord(response)
-  if (
-    data?.historyId !== historyId ||
-    data.versionNo !== versionNo ||
-    data.part !== i ||
-    typeof data.text !== 'string' ||
-    data.type !== 'subtitle-srt'
-  )
-    throw new Error(invalid)
-  return { text: data.text, sha256: data.sha256, length: data.length, parts: data.parts }
-}
-function checkedCount(count: unknown) {
-  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > 4)
-    throw new Error(invalid)
-  return count
-}
-async function loadText({ base, historyId, versionNo }: Target, signal: AbortSignal) {
-  const path = base + '/' + encodeURIComponent(historyId) + '/fulltext/' + versionNo
-  let text = ''
-  let digest: unknown
-  let length: unknown
-  let parts = 1
-  for (let i = 0; i < parts; i++) {
-    const data = await readPart(path, i, historyId, versionNo, signal)
-    if (i === 0) {
-      digest = data.sha256
-      length = data.length
-      parts = checkedCount(data.parts)
-    }
-    if (parts !== data.parts || digest !== data.sha256 || length !== data.length) throw new Error(invalid)
-    text += data.text
-  }
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  const actual = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
-  if (actual !== digest || Array.from(text).length !== length) throw new Error(invalid)
-  return text
-}
-
 function useHistoryText(target: Target) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
@@ -80,7 +35,12 @@ function useHistoryText(target: Target) {
     setLoading(true)
     setError('')
     try {
-      const value = await loadText(target, current.signal)
+      const value = await fetchProjectHistoryFullText(
+        target.base,
+        target.historyId,
+        target.versionNo,
+        current.signal,
+      )
       if (!current.signal.aborted) setText(value)
     } catch (reason) {
       if (current.signal.aborted) return
