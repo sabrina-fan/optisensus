@@ -20,7 +20,7 @@ function costOf(order: VideoOrder, i: ModelInvocationView, cost: ModelCost) {
     legacyMicros(cost.estimatedCny, undefined) !== order.estimate
   )
     return { review: 'price_mismatch' }
-  return confirmedCost(cost)
+  return { ...confirmedCost(cost), ...(order.meterOnly && { calculatedCny: cost.calculatedCny }) }
 }
 function confirmedCost(cost: ModelCost) {
   const gross = legacyMicros(cost.chargedCny, undefined)

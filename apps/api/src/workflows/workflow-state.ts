@@ -1,3 +1,4 @@
+import { modelMeterOnly } from '../budget-policy.js'
 import {
   isRecord,
   type StepAttempt,
@@ -97,6 +98,7 @@ export function runView(
     failed: ordered.filter((step) => step.status === 'failed').length,
   }
   return {
+    ...(modelMeterOnly(run.workbench) && { meterOnly: true }),
     runId: run.id,
     workflowId: run.workflowId,
     workflowVersion: run.workflowVersion,

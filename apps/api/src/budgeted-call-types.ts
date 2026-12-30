@@ -40,6 +40,7 @@ export type BudgetedCallHandle = {
 export type UsageReference = {
   readonly modelInvocationId?: string
   readonly modelRequestDigest?: string
+  readonly modelReceipt?: Record<string, unknown>
   readonly usageId: string | null
   readonly executionId: string | null
 }

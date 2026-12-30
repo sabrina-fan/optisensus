@@ -1,6 +1,9 @@
+import { meterEvidence, type MeterEvidence } from './model-meter-receipt.js'
+import { metered } from './model-meter-account.js'
 import { textUsageStore } from './text-usage-store.js'
 import type { ConnectedBusinessClient } from '@optisensus/database'
 import {
+  writeMeter,
   budgetMode,
   lockedBudget,
   listReservationsInScope,
@@ -38,6 +41,7 @@ type ReferenceInput = {
 }
 
 export type TaskCallBudgetStore = {
+  observeMeter: (row: BudgetReservationRecord, evidence: MeterEvidence) => Promise<void>
   textUsage: ReturnType<typeof textUsageStore>
   videoOrders: ReturnType<typeof videoOrderStore>
   otherModelOwner(namespace: string, key: string, taskId: string): Promise<boolean>
@@ -90,6 +94,7 @@ async function callBudgetState(
     // 重放沿用原预留，不再要求一份可用余额。
     return 'existing'
   }
+  if (metered(input)) return 'required'
   if (!(await hasBudgetAccounts(client, scope))) return 'unmetered'
   await requirePayableRule(client, scope, userId, request)
   return 'required'
@@ -139,6 +144,11 @@ async function reserveCallBudget(
 
 export function taskCallBudgetMethods(client: ConnectedBusinessClient): TaskCallBudgetStore {
   return {
+    observeMeter: (row, evidence) =>
+      lockedBudget(client, row.taskId, async (tx) => {
+        const rows = await listReservationsInScope(tx, row.taskId, row)
+        await writeMeter(tx, meterEvidence(rows, row, evidence))
+      }),
     textUsage: textUsageStore(client),
     videoOrders: videoOrderStore(client),
     otherModelOwner: (namespace, key, taskId) => otherModelOwner(client, namespace, key, taskId),

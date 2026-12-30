@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { ModelReceipt, receiptMetadata } from './task-budget-call-policy.js'
 import type { BudgetReservationRecord, MeasuredUsageInput } from './budget-records.js'
 import type { ReservationScope } from './budget-scope.js'
@@ -99,12 +100,7 @@ export function modelReceiptUpdate(
   if (row.status !== 'reserved') return
   const executionId = row.executionId ?? input.executionId
   const usageId = row.usageId ?? input.usageId
-  if (
-    executionId === row.executionId &&
-    usageId === row.usageId &&
-    metadata.modelInvocationId === row.metadata?.modelInvocationId &&
-    metadata.modelRequestDigest === row.metadata?.modelRequestDigest
-  )
+  if (executionId === row.executionId && usageId === row.usageId && isDeepStrictEqual(metadata, row.metadata))
     return
   return { metadata, executionId, usageId, updatedAt: input.now }
 }

@@ -1,7 +1,9 @@
+import { metered } from './model-meter-account.js'
 import { randomUUID } from 'node:crypto'
 import type { BusinessTransaction, ConnectedBusinessClient } from '@optisensus/database'
 import { accessFail } from './access-policy.js'
 import {
+  meterAccount,
   canReserve,
   listReservations,
   videoAccount,
@@ -92,6 +94,19 @@ async function budget(tx: BusinessTransaction, price: VideoPrice) {
   const key = 'pricing:' + JSON.stringify({ workspaceId, ownerNamespace, workbench, ...request })
   await tx.$queryRaw`VALUES (pg_advisory_xact_lock_shared(hashtext(${key})::bigint)::text)`
   const input = { scope, userId, model, request, taskId, now: new Date() }
+  if (metered(input)) {
+    const entitlementId = await videoOpening(tx, price)
+    const account = await meterAccount(tx, input, model, false)
+    const rule = dynamicRule(await confirmedRule(tx, input), price.estimate)
+    const proof: VideoProof = {
+      ...price,
+      meterOnly: true,
+      entitlementId,
+      accountId: account.id,
+      pricingRuleId: rule.id,
+    }
+    return { input, rule, proof, available: account.available }
+  }
   const account = await videoAccount(tx, price)
   const entitlementId = await videoOpening(tx, price)
   if (!canReserve(account, Math.max(1, price.estimate ?? 1)))

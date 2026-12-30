@@ -22,6 +22,7 @@ import { ModelGatewayClient, type ModelGatewayCaller } from './model-gateway.cli
 import type { ModelCapabilitiesQuery, ModelInvocationInput } from './mp-005-contract.js'
 import type { ModelCapabilityView, ModelInvocationSubmitResult, ModelInvocationView } from './mp-005-views.js'
 import {
+  speechDetail,
   verifySpeechOrder,
   newSpeechAttempt,
   type SpeechResult,
@@ -277,7 +278,7 @@ export class PlatformGatewayService {
       scope: bound.scope,
       submitted: handle,
       view,
-      readDetail: (usageId) => bound.client.getUsageDetail(effective, usageId, trace),
+      readDetail: speechDetail(bound.client, effective, trace, () => this.modelClient()),
     })
     return view
   }
@@ -307,7 +308,7 @@ export class PlatformGatewayService {
           scope: bound.scope,
           requestedId,
           view,
-          readDetail: (usageId) => bound.client.getUsageDetail(effective, usageId, trace),
+          readDetail: speechDetail(bound.client, effective, trace, () => this.modelClient()),
         })
       } catch (error) {
         logBudgetReconcileFailure('budget.speech_read_reconcile_failed', error)
@@ -341,7 +342,7 @@ export class PlatformGatewayService {
           scope: bound.scope,
           replay: { userId: effective.actorId, idempotencyKey: input.idempotencyKey },
           view,
-          readDetail: (usageId) => bound.client.getUsageDetail(effective, usageId, trace),
+          readDetail: speechDetail(bound.client, effective, trace, () => this.modelClient()),
         })
         return view
       }

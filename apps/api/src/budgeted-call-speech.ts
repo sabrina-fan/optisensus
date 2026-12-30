@@ -148,9 +148,12 @@ export async function prepareSpeechSettlement(store: SpeechStore, input: SpeechO
   if (!stored && !(await store.claimSpeechUsage(handle.scope, handle.taskId, usageId))) return
   return {
     handle,
-    reference: { usageId, ...receipt.identity },
+    reference: speechReference(handle, usageId, receipt),
     terminal,
-    readDetail: async () => receipt.detail,
+    readDetail: Object.assign(
+      async () => receipt.detail,
+      input.readDetail.readCost ? { readCost: input.readDetail.readCost } : {},
+    ),
   }
 }
 
@@ -297,4 +300,29 @@ async function recoverSpeechOrder<T extends SpeechResult>(
     )
     accessFail(error.code, '原语音任务待核对，请勿重新提交', error.status, error.reason)
   }
+}
+
+function speechReference(
+  handle: BudgetedCallHandle,
+  usageId: string,
+  receipt: NonNullable<Awaited<ReturnType<typeof verifiedDetail>>>,
+) {
+  return {
+    usageId,
+    ...receipt.identity,
+    ...(receipt.detail.subjectKind === 'model_invocation' &&
+      handle.reservations.some((r) => r.metadata?.meterOnly) && {
+        modelInvocationId: receipt.detail.subjectId,
+      }),
+  }
+}
+export function speechDetail(
+  client: import('./speech-gateway.client.js').SpeechGatewayClient,
+  effective: import('./speech-gateway.client.js').SpeechGatewayCaller,
+  trace: string,
+  model: () => import('./model-gateway.client.js').ModelGatewayClient,
+) {
+  return Object.assign((usageId: string) => client.getUsageDetail(effective, usageId, trace), {
+    readCost: (usageId: string) => model().getUsageCost(effective, usageId, trace),
+  })
 }

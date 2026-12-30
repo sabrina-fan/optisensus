@@ -1,3 +1,4 @@
+import { refreshable, closedReservations } from './model-meter-receipt.js'
 import { markReview, bindReference } from './budget-reference-binding.js'
 import { recordText, recoverText } from './text-meter.js'
 import { managedText } from './text-model-policy.js'
@@ -240,14 +241,16 @@ export class BudgetedCallService {
     }
     const store = await this.store()
     const reservations = await store.listScopedReservations(handle.taskId, handle.scope)
-    if (reservations.length > 0 && reservations.every((entry) => entry.status !== 'reserved')) {
+    const closed = closedReservations(reservations)
+    if (closed && !refreshable(reservations)) {
       return { kind: 'noop' }
     }
     const { usageId } = groupReference(reference, reservations)
     if (usageId === null) return this.finishWithoutUsage(handle, reference, terminal, now)
     if (!terminal) return { kind: 'bound' }
     const bound = { ...reference, usageId }
-    const basis = await settlementBasis(bound, reservations, readDetail)
+    const basis = await settlementBasis(bound, reservations, readDetail, store.observeMeter)
+    if (closed) return { kind: 'noop' }
     if (typeof basis === 'string') return this.reviewWithReason(handle, basis, bound, now)
     return this.applyDetail(handle, basis, bound, terminal, now)
   }
@@ -383,6 +386,14 @@ export class BudgetedCallService {
       input.handle,
       {
         modelInvocationId: input.invocation.invocationId,
+        ...(input.handle.reservations.some((row) => row.metadata?.meterOnly) && {
+          modelReceipt: {
+            provider: input.invocation.provider,
+            configVersion: input.invocation.configVersion,
+            calledAt: input.invocation.createdAt,
+            usage: input.invocation.usage,
+          },
+        }),
         usageId: input.invocation.usageId,
         executionId: input.invocation.providerRequestId,
       },

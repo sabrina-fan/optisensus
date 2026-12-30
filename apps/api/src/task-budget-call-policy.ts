@@ -1,21 +1,12 @@
+import type { ReserveInput } from './budget-policy.js'
+import { metered, meterRule } from './model-meter-account.js'
 import type { BusinessModels } from '@optisensus/database'
 import type { TaskScope } from './task-records.js'
 import type { BudgetReservationRecord, PricingRuleRecord } from './budget-records.js'
 import { findActivePricingRule } from './budget-access.js'
 import { TaskError } from './task-policy.js'
 
-export interface ReserveInput {
-  readonly attemptId?: string
-  readonly modelKeyDigest?: string
-  readonly scope: TaskScope
-  readonly userId: string
-  readonly taskId: string
-  readonly request: { readonly taskKind: string; readonly operation: string }
-  readonly model?: string | null
-  readonly expectedRuleId?: string | null
-  readonly now: Date
-}
-
+export type { ReserveInput } from './budget-policy.js'
 export function reservationBase(scope: TaskScope, userId: string, rule: PricingRuleRecord, taskId: string) {
   return {
     workspaceId: scope.workspaceId,
@@ -40,6 +31,7 @@ export async function confirmedRule(client: BusinessModels, input: ReserveInput)
           input.request.operation,
           input.model,
         )
+  if (metered(input)) return meterRule(input, rule)
   if (input.expectedRuleId !== undefined && input.expectedRuleId !== rule?.id) {
     throw new TaskError('PRICING_RULE_CHANGED', '确认的定价规则已变化')
   }
@@ -52,6 +44,7 @@ export async function confirmedRule(client: BusinessModels, input: ReserveInput)
 export type ModelReceipt = {
   modelInvocationId: string
   modelRequestDigest?: string
+  modelReceipt?: Record<string, unknown>
   executionId: string | null
   usageId: string | null
   now: Date
@@ -74,6 +67,7 @@ export function receiptMetadata(row: BudgetReservationRecord, input: ModelReceip
   return {
     ...row.metadata,
     modelInvocationId: input.modelInvocationId,
+    ...(input.modelReceipt && { modelReceipt: input.modelReceipt }),
     ...(input.modelRequestDigest && { modelRequestDigest: input.modelRequestDigest }),
   }
 }

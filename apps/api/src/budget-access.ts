@@ -1,3 +1,5 @@
+import { meterIdentity, meterBalance } from './model-meter-account.js'
+import type { ReserveInput } from './budget-policy.js'
 import { summaryPage } from './usage-summary-page.js'
 import type { BusinessTransaction } from '@optisensus/database'
 import type { VideoOwner, VideoOrder, VideoPrice } from './video-order-types.js'
@@ -407,4 +409,19 @@ export async function budgetSummary(
     reservations: reservations.map(toReservation),
     ledgerEntries: ledger.map(toLedgerEntry),
   }
+}
+
+// 报价只读。并发确认使用唯一账户键，绝不更新已有账户的额度。
+export async function meterAccount(
+  client: BusinessModels,
+  input: ReserveInput,
+  model: string,
+  create: boolean,
+) {
+  const { id, key, account } = meterIdentity(input, model)
+  if (create) {
+    const insert = { data: [account], skipDuplicates: true }
+    await client.budgetAccount.createMany(insert)
+  }
+  return meterBalance(await client.budgetAccount.findFirst({ where: key }), id, create)
 }

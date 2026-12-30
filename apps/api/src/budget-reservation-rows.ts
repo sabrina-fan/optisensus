@@ -1,3 +1,4 @@
+import { metered } from './model-meter-account.js'
 import { randomUUID } from 'node:crypto'
 import { reservationBase, type ReserveInput } from './task-budget-call-policy.js'
 import {
@@ -30,12 +31,7 @@ export function reservationRows(
     id: reservationId,
     accountId,
     ...base,
-    ...(input.attemptId && {
-      metadata: {
-        pendingSubmissions: [input.attemptId],
-        ...(input.modelKeyDigest && { modelKeyDigest: input.modelKeyDigest }),
-      },
-    }),
+    ...reservationMetadata(input),
     unit: term.unit,
     feeCurrency: term.feeCurrency ?? null,
     status: 'reserved',
@@ -94,5 +90,22 @@ export function releaseEntry(
     reason,
     createdAt: now,
     ...(reviewActionId ? { reviewActionId } : {}),
+  }
+}
+
+function reservationMetadata(input: ReserveInput) {
+  const meterOnly = metered(input)
+  return {
+    ...((input.attemptId || meterOnly) && {
+      metadata: {
+        ...(meterOnly && {
+          meterOnly: true,
+          operation: input.request.operation,
+          taskKind: input.request.taskKind,
+        }),
+        ...(input.attemptId && { pendingSubmissions: [input.attemptId] }),
+        ...(input.modelKeyDigest && { modelKeyDigest: input.modelKeyDigest }),
+      },
+    }),
   }
 }
