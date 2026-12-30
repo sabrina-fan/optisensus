@@ -1,3 +1,4 @@
+import { freeFilmSound } from './book-creation-free-sound.ts'
 import { withFreeClaim, FreeClaimLost } from './book-creation-free-claim.js'
 import { FreeInvocationPending } from './book-studio-gateway-text.js'
 import { renderBookPages } from './book-studio-pages.js'
@@ -323,7 +324,7 @@ async function prepareFreeRender(ctx: CreationContext, run: CreationRunRecord): 
 async function renderFreeArtifact(
   input: FreeRenderContext,
   prepared: FreePrepared,
-): Promise<FreeSandboxOutput> {
+): Promise<{ rendered: FreeSandboxOutput; film: FreeFilm }> {
   try {
     const { ctx, film } = input
     if (!film?.length) throw new BookError('BOOK_CREATION_RENDER_FAILED', '缺少书页分镜。')
@@ -333,7 +334,8 @@ async function renderFreeArtifact(
       prepared.current.detail,
       film.map((shot) => shot.scene.page),
     )
-    return await ctx.runtime.renderer.renderFreeFragment({
+    const mix = await freeFilmSound(input, prepared, film)
+    const rendered = await ctx.runtime.renderer.renderFreeFragment({
       film,
       pages,
       title: input.output.name,
@@ -344,10 +346,9 @@ async function renderFreeArtifact(
       fps: prepared.locked.fps,
       width: STUDIO_WIDTH,
       height: STUDIO_HEIGHT,
-      audio: prepared.audioBytes,
-      audioContentType: prepared.draft.audio!.contentType,
-      audioFileName: prepared.draft.audio!.fileName,
+      ...mix.track,
     })
+    return { rendered, film: mix.film }
   } catch (error) {
     const code = error instanceof BookError ? error.code : 'BOOK_CREATION_RENDER_FAILED'
     return recordFreeFailure(input.ctx, input.run, 'sandbox', error, {
@@ -365,8 +366,8 @@ async function renderAndFinalizeFree(
   input: FreeRenderContext,
   prepared: FreePrepared,
 ): Promise<ConfirmedCreation> {
-  const rendered = await renderFreeArtifact(input, prepared)
-  return finalizeFreeRender(input, prepared, rendered)
+  const { rendered, film } = await renderFreeArtifact(input, prepared)
+  return finalizeFreeRender({ ...input, film }, prepared, rendered)
 }
 
 export async function confirmFreeCreation(

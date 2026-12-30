@@ -1,0 +1,48 @@
+import { test } from 'node:test'
+import { chromium, expect } from '@playwright/test'
+import { blockExternal } from './support/identity-web-support.mts'
+import { openStudio, startStudioWebServices, uploadPdf } from './support/cy-011-book-studio-flow.mts'
+import { prepareDraft } from './support/cy-015-book-studio-batch-flow.mts'
+
+test('CY-014 首片音效独立入队，关闭停检，断网回退与重开', { timeout: 150000 }, async (t) => {
+  const s = await startStudioWebServices({ apiEnv: { OPTISENSUS_CY_CC0_SEARCH: 'fixture-offline' } })
+  t.after(() => s.close())
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
+  const blocked: string[] = []
+  await blockExternal(p, s.webBase, blocked, s.allowedOrigins)
+  await openStudio(p, s)
+  await uploadPdf(p)
+  await prepareDraft(p)
+  const by = (id: string) => p.getByTestId(id)
+  const profile = by('creation-sound-profile')
+  const online = by('creation-sound-online')
+  await expect(profile).toHaveValue('')
+  await profile.selectOption('natural')
+  await expect(online).not.toBeChecked()
+  await online.check()
+  await by('creation-batch-add').click()
+  await expect(by('creation-batch-item')).toContainText('音效自动')
+  await profile.selectOption('off')
+  await expect(online).toHaveCount(0)
+  await by('creation-plan').click()
+  await expect(by('creation-plan-request')).toContainText('"soundOnline":false')
+  await profile.selectOption('soft')
+  await expect(by('creation-plan-result')).toHaveCount(0)
+  await expect(online).not.toBeChecked()
+  await online.check()
+  await expect(by('creation-batch-item')).toContainText('音效自动')
+  await by('creation-plan').click()
+  await expect(by('creation-plan-request')).toContainText('"soundProfile":"soft"')
+  await expect(by('creation-plan-request')).toContainText('"soundOnline":true')
+  await by('creation-submit').click()
+  const sound = by('book-studio-film-sound')
+  await expect(sound).toContainText('动作音效轻柔', { timeout: 90000 })
+  await expect(sound).toContainText('检索失败，已回退本地')
+  await p.reload()
+  await expect(sound).toContainText('动作音效轻柔')
+  await expect(sound).toContainText('检索失败，已回退本地')
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(blocked).toEqual([])
+})

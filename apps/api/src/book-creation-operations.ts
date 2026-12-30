@@ -1,3 +1,4 @@
+import { cc0PreviewEnabled } from './book-creation-cc0.ts'
 import { confirmedVersion } from './cy-task-removal.js'
 import { batchKeyOf, isBatchLocked, batchRunning } from './book-creation-batch-sync.js'
 import { creationCatalogStyles } from './book-creation-catalog.ts'
@@ -95,6 +96,7 @@ export async function creationCatalogOperation(
         creation: {
           bookId,
           modes: catalogModes(),
+          cc0Preview: cc0PreviewEnabled(),
           styles,
           effectCount,
           layoutCount: new Set(styles.map((style) => style.layoutName)).size,

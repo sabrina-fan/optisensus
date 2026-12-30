@@ -49,7 +49,13 @@ export type StudioLock = {
   created: string
 }
 
+export type CreationSound = {
+  profile: 'natural' | 'soft' | 'off'
+  search: 'disabled' | 'unavailable' | 'offline' | 'fixture'
+  externalSounds: import('../sound/types.ts').SoundResolvedExternal[]
+}
 export type StudioScene = {
+  creationSound?: CreationSound
   id: string
   from: number
   to: number

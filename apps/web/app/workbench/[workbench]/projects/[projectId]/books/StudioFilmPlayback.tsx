@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { StudioExport } from '../../../../../../lib/book-studio-client.ts'
+import { FilmSoundSummary } from './StudioCreationSound.tsx'
 import { asRecord } from '../../../../../../lib/identity-client.ts'
 import { useWorkbenchSession } from '../../../../WorkbenchSessionProvider.tsx'
 import { downloadExport, readExport, type DownloadKind, type FilmScope } from './studio-export-download.ts'
@@ -177,8 +178,10 @@ export function StudioFilmPlayback({ entry, scope }: { entry: StudioExport; scop
   return (
     <>
       <div data-testid="book-studio-film-sound">
-        <strong>{hasOriginalVoice(entry) ? '自动混音方案 · 原配音已绑定' : '成片声音'}</strong>
-        <p className={styles.hint}>配乐与动作音效的实际使用情况未记录。</p>
+        <FilmSoundSummary
+          bound={!!hasOriginalVoice(entry)}
+          value={'creationSound' in entry ? entry.creationSound : null}
+        />
       </div>
       {url ? (
         <FilmPlayer entry={current} onError={() => setUrl(null)} />

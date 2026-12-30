@@ -1,3 +1,4 @@
+import { freezeCreationSound } from './book-creation-foley.ts'
 import { sha256Hex } from './book-http-support.js'
 import { bookScopeOf } from './book-http-support.js'
 import type { CreationContext } from './book-creation-planner.js'
@@ -130,6 +131,19 @@ type ProductionInput = {
 
 type ProductionProgress = { stage: string }
 
+function creationScenes(lockedDraft: StudioDraft, input: ProductionInput) {
+  if (!lockedDraft.locked) throw new BookError('BOOK_CREATION_SOURCE_UNAVAILABLE', '无法绑定当前配音。')
+  let scenes: StudioScene[]
+  if (input.plan.mode === 'follow' && input.plan.source !== undefined) {
+    scenes = remapFollowScenes(input.plan.source, lockedDraft.locked, lockedDraft.pageRefs)
+  } else {
+    const result = buildScenes(lockedDraft.locked, lockedDraft.pageRefs)
+    if (!result.ok) throw new BookError(result.code, result.message)
+    scenes = result.value
+  }
+  return scenes
+}
+
 async function produceCreation(
   ctx: CreationContext,
   input: ProductionInput,
@@ -147,24 +161,21 @@ async function produceCreation(
   })
   const index = ctx.runtime.draftIndex(current.state, input.draftId)
   const lockedDraft = current.state.drafts[index]!
-  if (!lockedDraft.locked) throw new BookError('BOOK_CREATION_SOURCE_UNAVAILABLE', '无法绑定当前配音。')
-  let scenes: StudioScene[]
-  if (input.plan.mode === 'follow' && input.plan.source !== undefined) {
-    scenes = remapFollowScenes(input.plan.source, lockedDraft.locked, lockedDraft.pageRefs)
-  } else {
-    const result = buildScenes(lockedDraft.locked, lockedDraft.pageRefs)
-    if (!result.ok) throw new BookError(result.code, result.message)
-    scenes = result.value
-  }
+  const scenes = creationScenes(lockedDraft, input)
   progress.stage = 'layouts'
   current = await layoutsCore(ctx.runtime, ctx.store, ctx.scope, current, {
     draftId: input.draftId,
     // 预览、成片和缓存摘要共同使用同一组分镜。
-    scenes: scenes.map((scene) => ({
-      ...scene,
-      creationLayout: input.plan.layoutName,
-      creationStyle: input.plan.styleId,
-    })),
+    scenes: await freezeCreationSound(
+      ctx,
+      lockedDraft,
+      scenes.map((scene) => ({
+        ...scene,
+        creationLayout: input.plan.layoutName,
+        creationStyle: input.plan.styleId,
+      })),
+      input.request.original,
+    ),
   })
   progress.stage = 'approve'
   const layoutDraft = current.state.drafts[index]!

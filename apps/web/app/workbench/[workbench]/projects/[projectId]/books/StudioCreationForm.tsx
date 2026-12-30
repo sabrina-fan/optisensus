@@ -3,6 +3,7 @@
 import type { CreationCatalog, CreationPlan } from '../../../../../../lib/book-studio-creation-client.ts'
 import type { StudioBookDetail, StudioDraft } from '../../../../../../lib/book-studio-client.ts'
 import { FollowPicker, FreeControls, FreeSummary, ModeTabs, StylePicker } from './StudioCreationModes.tsx'
+import { CreationSoundControls } from './StudioCreationSound.tsx'
 import { BatchPanel } from './StudioBatchQueue.tsx'
 import { billingSummary, modeLabelOf } from './studio-creation-model.ts'
 import type {
@@ -233,6 +234,7 @@ export function StudioCreationForm(props: CreationFormProps) {
         selection={selection}
         locked={locked}
       />
+      <CreationSoundControls selection={selection} disabled={locked} preview={catalog.cc0Preview === true} />
       <PlanPreview plan={selection.plan} catalog={catalog} />
       <CreationActions mode={selection.mode} busy={feedback.busy} locked={locked} actions={actions} />
       <BatchPanel
