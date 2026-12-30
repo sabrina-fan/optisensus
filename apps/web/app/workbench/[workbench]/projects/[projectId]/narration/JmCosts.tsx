@@ -5,7 +5,7 @@ import type {
   JmTaskBudgetRequest as Request,
 } from '../../../../../../lib/narration-budget-types.ts'
 import { yuan } from '../../../../../../lib/jm-cny.ts'
-import { segmentIssue } from '../../../../../../lib/narration-segment-budget.ts'
+import { preflightIssue, segmentIssue } from '../../../../../../lib/narration-segment-budget.ts'
 import styles from './narration.module.css'
 
 function pendingIssue(row: Row) {
@@ -17,6 +17,7 @@ function pendingIssue(row: Row) {
     (row.cost_state === 'confirmed' && !row.charged_cny)
   )
     return '费用待对账，暂停提交'
+  if (row.state === 'settled' && row.can_reserve !== true) return '本段已结算'
   return null
 }
 
@@ -34,11 +35,10 @@ function unknownIssue(budget: Budget, row: Row) {
 }
 
 export function cnyIssue(budget: Budget, row: Row) {
-  const issue = pendingIssue(row)
+  const issue = pendingIssue(row) ?? preflightIssue(row)
   if (issue) return issue
   if (!budget.task_budget_cny || !budget.available_amount_cny) return '人民币预算或报价待核对'
   if (row.can_reserve === undefined) return '本段准入待核对'
-  if (row.state === 'settled' && !row.can_reserve && !row.pause_reason) return '本段已结算'
   if (row.price_source === 'unknown') return unknownIssue(budget, row)
   if (!row.estimated_amount_cny) return '人民币预算或报价待核对'
   return segmentIssue(budget, row)

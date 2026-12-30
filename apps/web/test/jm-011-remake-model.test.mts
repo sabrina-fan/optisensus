@@ -323,3 +323,69 @@ test('JM-012 尾帧换版提示指向复核片段，其他参考错误保留原�
   assert.doesNotMatch(preview.blockers[0]!.message, /上传编号/)
   assert.deepEqual(preview.blockers[1], other)
 })
+
+const yuan = (amount: string) => ({ currency: 'CNY', amount })
+
+function unpricedCost() {
+  return {
+    ...costOf(),
+    price_source: 'unknown',
+    pricingStatus: 'unverified',
+    additionalEstimatedAmount: null,
+    remainingAfter: null,
+    accountAvailableAfter: null,
+    additional_estimated_amount_cny: null,
+    rate_per_second_cny: yuan('0.000100'),
+    task_budget_cny: yuan('0.005000'),
+    committed_amount_cny: yuan('0.000000'),
+    remaining_before_cny: yuan('0.005000'),
+    remaining_after_cny: null,
+    account_available_before_cny: yuan('5.000000'),
+    account_available_after_cny: null,
+    shortfall_cny: null,
+    account_shortfall_cny: null,
+  }
+}
+
+test('JM-CNY 未知报价保留待核，拒绝非零或单边缺失的差额', () => {
+  const cost = unpricedCost()
+  const parsed = parsePreviewWith({ cost })
+  assert.ok(parsed)
+  assert.match(remakeCostText(parsed.cost), /费用未知/u)
+  assert.match(remakeBudgetText(parsed.cost), /重做后剩余 待核价/u)
+  for (const invalid of [
+    { shortfall: 1 },
+    { accountShortfall: 1 },
+    { shortfall_cny: yuan('0.000000') },
+    { account_shortfall_cny: undefined },
+    { task_budget_cny: yuan('0.005001') },
+    { additionalEstimatedAmount: 0, additional_estimated_amount_cny: yuan('0.000000') },
+  ]) {
+    assert.equal(parsePreviewWith({ cost: { ...cost, ...invalid } }), undefined)
+  }
+})
+
+test('JM-CNY 渠道明确报价为零时显示零元，拒绝空差额', () => {
+  const cost = unpricedCost()
+  const zero = yuan('0.000000')
+  const known = {
+    ...cost,
+    price_source: 'provider',
+    pricingStatus: 'configured',
+    additionalEstimatedAmount: 0,
+    additional_estimated_amount_cny: zero,
+    remainingAfter: 5000,
+    remaining_after_cny: cost.remaining_before_cny,
+    accountAvailableAfter: 5_000_000,
+    account_available_after_cny: cost.account_available_before_cny,
+    shortfall_cny: zero,
+    account_shortfall_cny: zero,
+  }
+  const free = parsePreviewWith({ cost: known })
+  assert.ok(free)
+  assert.match(remakeCostText(free.cost), /新增预计消耗：0\.000000 元/u)
+  assert.equal(
+    parsePreviewWith({ cost: { ...known, shortfall_cny: null, account_shortfall_cny: null } }),
+    undefined,
+  )
+})

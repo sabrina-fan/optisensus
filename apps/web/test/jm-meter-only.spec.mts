@@ -101,6 +101,127 @@ async function checkRejectedSubmissions(id: string) {
   services.simulator.setAuthorization(services.namespace, WEB_GEN_PROFILE, 'active', null)
 }
 
+test('JM-009/010 仅计量先说明缺少素材与撤权，刷新和重开均不派单', async ({ page }) => {
+  const base = `/v1/workbench/workspaces/${services.workspaceId}/workbenches/jm/projects/${services.projectId}/jm/tasks`
+  const created = await ownerApi(services, 'POST', base, {
+    kind: 'narration',
+    name: '缺少授权素材',
+    script: WEB_GEN_SEGMENT_1,
+    budget_cny: { amount: '1.000000', currency: 'CNY' },
+    modelProfileKey: WEB_GEN_PROFILE,
+    modelParameters: { prompt: '合成默认提示', durationSec: 5 },
+    segments: [{ text: WEB_GEN_SEGMENT_1, duration: 5 }],
+  })
+  expect(created.status).toBe(201)
+  const { id } = created.body.task as { id: string }
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+  await loginNarration(page, services)
+  await openNarrationPage(page, services, true)
+  await openGenerationTask(page, services, id)
+  await page.getByRole('button', { name: /API 预算/ }).click()
+  const row = page.getByTestId('narration-budget-row-1')
+  const refresh = page.getByTestId('narration-budget-refresh')
+  const check = async (reason: string, message: RegExp) => {
+    expect(await getBudgetViaApi(services, id)).toMatchObject({
+      meter_only: true,
+      rows: [{ pause_reason: reason, can_reserve: false }],
+      requests: [],
+      ledger_entries: [],
+    })
+    await expect(row).toBeVisible()
+    await row.screenshot({ path: test.info().outputPath(reason + '.png') })
+    await expect(row).toContainText(message)
+    await expect(page.getByTestId('narration-budget-reserve-1')).toBeDisabled()
+    await expect(page.getByTestId('narration-generation-submit-1')).toBeDisabled()
+  }
+  await check('MATERIAL_REQUIRED', /套用.*人物.*音色/u)
+  services.simulator.setAuthorization(services.namespace, WEB_GEN_PROFILE, 'revoked', null)
+  try {
+    await refresh.click()
+    await expect(refresh).toBeEnabled()
+    await check('AUTHORIZATION_REVOKED', /授权已撤销.*选择/u)
+  } finally {
+    services.simulator.setAuthorization(services.namespace, WEB_GEN_PROFILE, 'active', null)
+  }
+  await reloadAndOpenGenerationTask(page, services, id)
+  await page.getByRole('button', { name: /API 预算/ }).click()
+  await check('MATERIAL_REQUIRED', /套用.*人物.*音色/u)
+  expect(bill.submitted).toEqual([])
+  expect(blocked).toEqual([])
+})
+
+const preflightCases = [
+  ['MODEL_REQUIRED', /选择.*模型/u],
+  ['MATERIAL_REQUIRED', /套用.*人物.*音色/u],
+  ['MATERIAL_UNAVAILABLE', /素材不可用.*重新套用/u],
+  ['AUTHORIZATION_REVOKED', /授权已撤销.*选择/u],
+  ['AUTHORIZATION_EXPIRED', /授权已过期.*更新/u],
+  ['AUTHORIZATION_DENIED', /授权.*不允许.*更换/u],
+  ['MODEL_DISABLED', /停用.*选择/u],
+  ['MODEL_UNAVAILABLE', /模型不可用.*刷新模型与预算/u],
+  ['MODEL_CONFIG_CHANGED', /配置.*重新保存/u],
+  ['MODEL_PARAMETERS_INVALID', /模型参数.*保存/u],
+  ['GENERATION_NOT_READY', /检查.*分段.*参考素材/u],
+  ['QUOTE_PENDING', /轮到本段.*核价/u],
+  ['QUOTE_UNAVAILABLE', /报价.*联系管理员/u],
+] as const
+
+test('JM-009/010 无价无账户时分段前置原因优先，保留原单状态', async ({ page }) => {
+  const id = await createGenerationTaskViaApi(services, {
+    name: '合成前置原因',
+    profileKey: WEB_GEN_PROFILE,
+    segments: [{ text: WEB_GEN_SEGMENT_1, duration: 5 }],
+  })
+  const blocked: string[] = []
+  await blockExternal(page, services.webBase, blocked, [services.assetsBase])
+  await loginNarration(page, services)
+  await openNarrationPage(page, services, true)
+  await openGenerationTask(page, services, id)
+  const submit = page.getByTestId('narration-generation-submit-1')
+  await expect(submit).toBeEnabled()
+  await page.getByRole('button', { name: /API 预算/ }).click()
+  const row = page.getByTestId('narration-budget-row-1')
+  const refresh = page.getByTestId('narration-budget-refresh')
+  const source = await ownerApi(
+    services,
+    'GET',
+    generationPath(services, id).replace(/generation$/u, 'budget'),
+  )
+  const budget = source.body.budget as { rows: Record<string, unknown>[] }
+  expect(budget).toMatchObject({ meter_only: true, account: null, rows: [{ price_source: 'unknown' }] })
+  const patch = { can_reserve: false, pause_reason: '', state: 'draft' }
+  await page.route(services.webBase + '/**/jm/tasks/' + id + '/budget', (route) =>
+    route.fulfill({
+      json: { ...source.body, budget: { ...budget, rows: [{ ...budget.rows[0], ...patch }] } },
+    }),
+  )
+  const check = async (expected: RegExp) => {
+    await refresh.click()
+    await expect(refresh).toBeEnabled()
+    await expect(row).toContainText(expected)
+    await expect(row).not.toContainText(/余额不足|本段暂不可提交/u)
+    await expect(submit).toBeDisabled()
+    await expect(page.getByTestId('narration-budget-reserve-1')).toBeDisabled()
+  }
+  for (const [reason, expected] of preflightCases) {
+    patch.pause_reason = reason
+    await check(expected)
+    await expect(page.getByTestId('jm-price-1')).toContainText(expected)
+  }
+  for (const [state, expected] of [
+    ['reserved', /本段已预留/u],
+    ['settled', /本段已结算/u],
+    ['review_required', /费用待对账/u],
+  ] as const) {
+    patch.state = state
+    await check(expected)
+    await expect(row).not.toContainText('联系管理员')
+  }
+  expect(bill.submitted).toEqual([])
+  expect(blocked).toEqual([])
+})
+
 test('JM-009/010/012 无账户缺价，超出任务上限后续段和确认重做', async ({ page }) => {
   const id = await createGenerationTaskViaApi(services, {
     name: '合成计量',
