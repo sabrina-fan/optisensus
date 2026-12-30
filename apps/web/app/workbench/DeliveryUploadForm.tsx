@@ -155,19 +155,19 @@ function DeliveryFormFooter({ error, disabled, busy }: { error: string; disabled
   )
 }
 
-export function DeliveryUploadForm({
-  basePath,
-  workbench,
-  config,
-  disabled,
-  onCreated,
-}: {
+type DeliveryUploadProps = {
   basePath: string
   workbench: DeliveryWorkbenchKind
   config: DeliveryWorkbenchConfig
   disabled: boolean
   onCreated: (archive: DeliveryArchiveView, reused: boolean) => void
-}) {
+}
+
+export function DeliveryUploadForm(props: DeliveryUploadProps) {
+  return <ProjectUploadForm key={props.basePath} {...props} />
+}
+
+function ProjectUploadForm({ basePath, workbench, config, disabled, onCreated }: DeliveryUploadProps) {
   // 服务端已显示表单时，客户端可能尚未接管日期、标识及文件选择。
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
