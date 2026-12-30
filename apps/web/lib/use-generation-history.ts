@@ -119,19 +119,76 @@ function conflictMessage(error: unknown) {
     : '未能确认操作结果，请核对最新记录。'
 }
 
+export type HistoryDownload = { row: HistoryItem; file: HistoryOutput }
+type BatchDownload = { files: HistoryDownload[]; onSent: (item: HistoryDownload) => void }
+type Command = { action: HistoryAction; rows: HistoryItem[] } | HistoryDownload | BatchDownload
+
+function batchCounts(files: HistoryDownload[], sent: number) {
+  return '已发起下载 ' + sent + ' 项，未完成 ' + (files.length - sent) + ' 项。'
+}
+
+function batchMessage(command: HistoryDownload | BatchDownload, sent: number) {
+  if ('row' in command) return '已开始下载。'
+  const { files } = command
+  const remaining = files.length - sent
+  const counts = batchCounts(files, sent)
+  return remaining ? counts + '下载已停止，未完成项仍处于选中状态。' : counts + '请在浏览器下载列表中确认。'
+}
+
+// Chromium 快速连续下载 12 件时实收仅 10 件。逐件留出间隔，在下一次鉴权之前等待。
+function nextDownload(signal: AbortSignal) {
+  signal.throwIfAborted()
+  return new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', cancel)
+      resolve()
+    }, 150)
+    function cancel() {
+      window.clearTimeout(timer)
+      reject(signal.reason)
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+  })
+}
+
+async function transfer(
+  scope: HistoryScope,
+  command: HistoryDownload | BatchDownload,
+  signal: AbortSignal,
+  progress: (sent: number) => void,
+) {
+  if ('row' in command) {
+    await downloadHistory(scope, command.row, command.file, signal)
+    return
+  }
+  let sent = 0
+  for (const entry of command.files) {
+    if (sent) await nextDownload(signal)
+    signal.throwIfAborted()
+    await downloadHistory(scope, entry.row, entry.file, signal)
+    signal.throwIfAborted()
+    command.onSent(entry)
+    progress(++sent)
+  }
+}
+
 function useCommands(scope: HistoryScope, state: ReturnType<typeof usePage>) {
   const { current, location, move, refresh, load, channel, active, set, key } = state
   const lock = useRef(false)
   const [busy, setBusy] = useState(false)
-  function failure(error: unknown, download: boolean) {
-    if (denied(error)) set({ key, denied: true })
-    else if (error instanceof HistoryFailure && error.status === 409) load(conflictMessage(error))
-    else if (download) set({ ...current, key, feedback: '下载失败，请核对文件与授权后重试。' })
-    else load(conflictMessage(error))
+  function failure(error: unknown, command: Command, sent: number) {
+    if (denied(error)) return set({ key, denied: true })
+    const batch = 'files' in command
+    if (error instanceof HistoryFailure && error.status === 409) {
+      const counts = batch ? batchCounts(command.files, sent) : ''
+      return load(counts + conflictMessage(error))
+    }
+    if ('action' in command) return load(conflictMessage(error))
+    const feedback = batch ? batchMessage(command, sent) : '下载失败，请核对文件与授权后重试。'
+    set({ ...current, key, feedback })
   }
-  async function run(
-    command: { action: HistoryAction; rows: HistoryItem[] } | { row: HistoryItem; file: HistoryOutput },
-  ) {
+  async function run(command: Command) {
+    let sent = 0
     const signal = active.current?.signal
     if (!current || !signal || signal.aborted || lock.current) return
     lock.current = true
@@ -143,12 +200,17 @@ function useCommands(scope: HistoryScope, state: ReturnType<typeof usePage>) {
         channel.current?.postMessage('refresh')
         load('记录已更新。')
       } else {
-        await downloadHistory(scope, command.row, command.file, signal)
+        const progress = (count: number) => {
+          sent = count
+          set({ ...current, feedback: '已发起下载 ' + count + ' 项，继续核对下一项…' })
+        }
+        await transfer(scope, command, signal, progress)
         signal.throwIfAborted()
-        set({ ...current, feedback: '已开始下载。' })
+        const feedback = batchMessage(command, sent)
+        set({ ...current, feedback })
       }
     } catch (error) {
-      if (!signal.aborted) failure(error, 'file' in command)
+      if (!signal.aborted) failure(error, command, sent)
     } finally {
       lock.current = false
       setBusy(false)

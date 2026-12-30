@@ -71,3 +71,27 @@
 .file span {
   flex: 1;
 }
+.panel .batch {
+  margin-bottom: 8px;
+}
+.picker {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.choice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  cursor: pointer;
+  padding: 12px 8px;
+  border-top: 1px solid var(--os-color-border);
+}
+.choice:has(:checked) {
+  background: color-mix(in srgb, var(--os-color-accent) 8%, transparent);
+}
+.choice small {
+  display: block;
+  color: var(--os-color-text-muted);
+}
