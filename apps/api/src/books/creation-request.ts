@@ -5,6 +5,8 @@ import type { CreationMode, CreationRequest } from './creation-types.ts'
 
 const ALLOWED_KEYS = [
   'mode',
+  'soundProfile',
+  'soundOnline',
   'brief',
   'styleIds',
   'sourceExportId',
@@ -84,7 +86,14 @@ function originalOf(record: Record<string, unknown>, mode: CreationMode): Record
   const original: Record<string, unknown> = { mode }
   if (typeof record.brief === 'string') original.brief = record.brief
   if (Array.isArray(record.styleIds)) original.styleIds = [...(record.styleIds as unknown[])]
-  for (const key of ['sourceExportId', 'profileKey', 'batchId', 'batchIndex'] as const) {
+  for (const key of [
+    'sourceExportId',
+    'profileKey',
+    'batchId',
+    'batchIndex',
+    'soundProfile',
+    'soundOnline',
+  ] as const) {
     if (record[key] !== undefined) original[key] = record[key]
   }
   return original
@@ -97,6 +106,7 @@ export function normalizeCreationRequest(raw: unknown): CreationRequest {
   }
   const mode = parseMode(raw)
   assertModeFields(mode, raw)
+  assertSound(raw)
   const batch = parseBatch(raw)
   const request: CreationRequest = { mode, original: originalOf(raw, mode), ...batch }
   if (mode === 'pick') request.styleIds = parseStyleIds(raw.styleIds)
@@ -106,4 +116,15 @@ export function normalizeCreationRequest(raw: unknown): CreationRequest {
     if (raw.profileKey !== undefined) request.profileKey = parseKey(raw.profileKey, 'INVALID_BOOK_INPUT')
   }
   return request
+}
+
+function assertSound(raw: Record<string, unknown>) {
+  const profile = raw.soundProfile
+  if (profile !== undefined && profile !== 'natural' && profile !== 'soft' && profile !== 'off')
+    throw invalidInput()
+  if (
+    raw.soundOnline !== undefined &&
+    (typeof raw.soundOnline !== 'boolean' || profile === undefined || (profile === 'off' && raw.soundOnline))
+  )
+    throw invalidInput()
 }

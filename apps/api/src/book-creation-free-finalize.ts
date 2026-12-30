@@ -1,3 +1,5 @@
+import { recheckCreationSound } from './book-creation-foley.ts'
+import { voiceSource } from './book-creation-voice.ts'
 import type { FreeFilm } from './books/free-film.js'
 import type { CreationRunRecord, FreeModelOutput, StudioCreationExport } from './books/creation-types.js'
 import { PALETTES, randomHexId, type StudioDraft, type StudioScene } from './books/studio.js'
@@ -103,7 +105,9 @@ function freeExportEntryOf(args: FreeEntryInput): {
     draft: baseDraft,
     palette: PALETTES[0]!,
     audioVersionId: prepared.draft.audio!.versionId,
-    rendered,
+    rendered: scene.creationSound
+      ? { ...rendered, initialSound: voiceSource(prepared.draft.audio!) }
+      : rendered,
     unique: new Set(baseDraft.scenes.map((s) => s.motion)).size,
     srtBytes: upload.srtBytes,
     zipBytes: upload.zipBytes,
@@ -150,6 +154,7 @@ export async function finalizeFreeRender(
   const { ctx, run } = input
   const now = new Date()
   const { baseDraft, scene } = freeBaseDraft(input, prepared, now)
+  await recheckCreationSound(ctx, baseDraft)
   const upload = await uploadFreeBundle(ctx, run, baseDraft, rendered, prepared.audioBytes)
   const { entry, creation } = freeExportEntryOf({
     input,

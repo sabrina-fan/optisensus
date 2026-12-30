@@ -1,3 +1,4 @@
+import { decodeEffects } from './book-creation-effect-audio.ts'
 import type { PageSlot } from './book-studio-pages.js'
 import type { CreationVoice } from './book-creation-voice.js'
 import { writeFile } from 'node:fs/promises'
@@ -221,6 +222,9 @@ export function buildExportEntry(input: {
     file: input.names.film,
     srt: input.names.srt,
     source: input.audioVersionId,
+    ...(draft.scenes[0]?.creationSound && input.rendered.initialSound
+      ? { creationSound: draft.scenes[0].creationSound }
+      : {}),
     ...(input.rendered.initialSound ? { initialSound: input.rendered.initialSound } : {}),
     project: input.names.project,
     created: input.now.toISOString(),
@@ -245,10 +249,9 @@ export function buildExportEntry(input: {
   }
 }
 
-export async function creationFilmAudio(
-  request: FilmRenderInput,
-  plan: SoundSnapshot,
-): Promise<FilmRenderInput> {
+export async function creationFilmAudio<
+  T extends Pick<FilmRenderInput, 'audio' | 'audioContentType' | 'audioFileName'>,
+>(request: T, plan: SoundSnapshot, effects: ReadonlyMap<string, Buffer>, explicit: boolean): Promise<T> {
   const workspace = await openMediaWorkspace()
   try {
     const path = join(workspace.media.inputRoot, 'voice.bin')
@@ -258,8 +261,12 @@ export async function creationFilmAudio(
       maxOutputBytes: pcmCap(plan.timeline.durationSeconds),
       errorCode: 'SOUND_VOICE_MISSING',
     })
-    if (!voice.some((sample) => sample !== 0)) return request
-    const { mixed } = mixSound({ plan, voice, externalTracks: new Map() })
+    if (!voice.some((sample) => sample !== 0)) {
+      if (explicit) throw new BookError('BOOK_RENDER_FAILED', '配音为空，无法核对混音。')
+      return request
+    }
+    const externalTracks = await decodeEffects(workspace.media, plan, effects)
+    const { mixed } = mixSound({ plan, voice, externalTracks })
     return {
       ...request,
       audio: encodeWavPcm16(mixed, SAMPLE_RATE, CHANNELS),

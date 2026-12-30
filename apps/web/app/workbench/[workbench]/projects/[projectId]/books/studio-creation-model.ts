@@ -10,7 +10,12 @@ import type {
   CreationRun,
 } from '../../../../../../lib/book-studio-creation-client.ts'
 
+export type CreationAudio = {
+  profile: import('../../../../../../lib/sound-types.ts').SoundProfile | ''
+  online: boolean
+}
 export type CreationFormValues = {
+  audio?: CreationAudio
   mode: CreationModeId
   styleIds: string[]
   sourceExportId: string
@@ -25,6 +30,16 @@ function validBrief(brief: string) {
 }
 
 export function buildCreationRequest(values: CreationFormValues, maxStyles: number): RequestBuild {
+  const result = buildModeRequest(values, maxStyles)
+  if (!result.ok || !values.audio?.profile) return result
+  const { profile, online } = values.audio
+  return {
+    ok: true,
+    request: { ...result.request, soundProfile: profile, soundOnline: profile !== 'off' && online },
+  }
+}
+
+function buildModeRequest(values: CreationFormValues, maxStyles: number): RequestBuild {
   if (values.mode === 'pick') {
     if (values.styleIds.length < 1 || values.styleIds.length > maxStyles) {
       return { ok: false, message: `请从风格图鉴中选择 1 至 ${maxStyles} 款不同风格。` }

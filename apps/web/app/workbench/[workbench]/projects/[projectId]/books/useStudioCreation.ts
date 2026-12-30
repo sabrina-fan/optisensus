@@ -9,7 +9,12 @@ import {
 } from '../../../../../../lib/book-studio-creation-client.ts'
 import type { StudioBookDetail, StudioDraft } from '../../../../../../lib/book-studio-client.ts'
 import { errorText } from './book-studio-format.ts'
-import { buildCreationRequest, type CreationFormValues, type RequestBuild } from './studio-creation-model.ts'
+import {
+  buildCreationRequest,
+  type CreationAudio,
+  type CreationFormValues,
+  type RequestBuild,
+} from './studio-creation-model.ts'
 
 export type CreationBatchEntry = {
   key: string
@@ -20,6 +25,7 @@ export type CreationBatchEntry = {
 }
 
 type SelectionState = {
+  audio: CreationAudio
   mode: CreationModeId
   styleIds: string[]
   sourceExportId: string
@@ -30,6 +36,7 @@ type SelectionState = {
 }
 
 type SelectionAction =
+  | { type: 'audio'; audio: CreationAudio }
   | { type: 'mode'; mode: CreationModeId }
   | { type: 'toggle-style'; styleId: string; styles: CreationCatalog['styles']; maxStyles: number }
   | { type: 'toggle-all'; styles: CreationCatalog['styles']; maxStyles: number }
@@ -53,6 +60,7 @@ function defaultProfileOf(catalog: CreationCatalog): string {
 function initialSelection(book: StudioBookDetail, draft: StudioDraft | null): SelectionState {
   return {
     mode: 'smart',
+    audio: { profile: '', online: false },
     styleIds: [],
     sourceExportId: '',
     brief: '',
@@ -81,12 +89,18 @@ function syncedCatalog(state: SelectionState, catalog: CreationCatalog): Selecti
   const sourceExportId = catalog.sources.some((entry) => entry.exportId === state.sourceExportId)
     ? state.sourceExportId
     : ''
-  return { ...state, profileKey, sourceExportId }
+  const audio = state.audio.online && !catalog.cc0Preview ? { ...state.audio, online: false } : state.audio
+  return { ...state, profileKey, sourceExportId, audio }
 }
 
 type SelectionActionOf<T extends SelectionAction['type']> = Extract<SelectionAction, { type: T }>
 
 const SELECTION_REDUCERS = {
+  audio: (state: SelectionState, action: SelectionActionOf<'audio'>) => ({
+    ...state,
+    audio: action.audio,
+    plan: null,
+  }),
   mode: (state: SelectionState, action: SelectionActionOf<'mode'>) => ({
     ...state,
     mode: action.mode,
@@ -155,6 +169,7 @@ function selectionHandlers(
 ) {
   const styles = catalog?.styles ?? []
   return {
+    chooseAudio: (audio: CreationAudio) => dispatch({ type: 'audio', audio }),
     chooseMode: (mode: CreationModeId) => dispatch({ type: 'mode', mode }),
     toggleStyle: (styleId: string) => dispatch({ type: 'toggle-style', styleId, styles, maxStyles }),
     toggleAllStyles: () => dispatch({ type: 'toggle-all', styles, maxStyles }),
@@ -183,12 +198,13 @@ export function useCreationSelection(
   const values = useMemo<CreationFormValues>(
     () => ({
       mode: state.mode,
+      audio: state.audio,
       styleIds: state.styleIds,
       sourceExportId: state.sourceExportId,
       brief: state.brief,
       profileKey: state.profileKey,
     }),
-    [state.mode, state.styleIds, state.sourceExportId, state.brief, state.profileKey],
+    [state.audio, state.mode, state.styleIds, state.sourceExportId, state.brief, state.profileKey],
   )
   const requestBuild = useMemo<RequestBuild>(
     () => buildCreationRequest(values, maxStyles),

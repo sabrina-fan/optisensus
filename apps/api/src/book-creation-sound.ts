@@ -20,23 +20,26 @@ function lockedSource(draft: CreationSoundDraft) {
   return { audio, locked }
 }
 
+function hasSound(first: CreationSoundDraft['scenes'][number]) {
+  return 'creationLayout' in first || !!first.creationSound
+}
 export function creationSoundPlan(
   draft: CreationSoundDraft,
-  profile: SoundProfile = 'natural',
+  profile?: SoundProfile,
   mutedShots: number[] = [],
 ) {
   const { scenes } = draft
   const first = scenes[0]
-  if (!first || !('creationLayout' in first)) return null
+  if (!first || !hasSound(first)) return null
   const { audio, locked } = lockedSource(draft)
   if (scenes.some((scene, index) => scene.from !== (scenes[index - 1]?.to ?? 0))) {
     throw new BookError('BOOK_CREATION_SOURCE_UNAVAILABLE', '成片分镜不连续。')
   }
   return buildSoundSnapshot({
     editorRevision: 0,
-    profile,
+    profile: profile ?? first.creationSound?.profile ?? 'natural',
     mutedShots,
-    externalSounds: [],
+    externalSounds: first.creationSound?.externalSounds ?? [],
     timeline: {
       assetId: audio.id,
       versionId: audio.versionId,

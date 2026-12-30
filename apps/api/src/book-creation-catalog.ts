@@ -161,7 +161,7 @@ export async function creationCatalogStyles(runtime: BookStudioRuntime, context:
   return { styles, automatic, effectCount }
 }
 
-async function requireWriteAccess(runtime: BookStudioRuntime, scope: ServiceScope) {
+export async function requireWriteAccess(runtime: BookStudioRuntime, scope: ServiceScope) {
   const access = await runtime.access.store()
   const [raw, entitlement] = await Promise.all([
     access.membershipFor(scope.workspaceId, scope.userId),

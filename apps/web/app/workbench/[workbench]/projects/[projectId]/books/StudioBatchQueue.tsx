@@ -1,4 +1,5 @@
 'use client'
+import { soundProfileLabel } from '../../../../../../lib/sound-model.ts'
 import { useLayoutEffect, useRef } from 'react'
 import type { CreationCatalog } from '../../../../../../lib/book-studio-creation-client.ts'
 import type { CreationBatchController } from './useStudioCreation.ts'
@@ -50,6 +51,15 @@ function BatchQueue({
           <span>
             {index + 1}. {entry.label}{' '}
             {entry.revision !== undefined && <span className={styles.unit}>入队时 v{entry.revision}</span>}
+            {(entry.request.soundProfile === 'natural' ||
+              entry.request.soundProfile === 'soft' ||
+              entry.request.soundProfile === 'off') && (
+              <span>
+                {' '}
+                · 音效{soundProfileLabel(entry.request.soundProfile)}
+                {entry.request.soundOnline === true ? ' · CC0 离线模拟' : ''}
+              </span>
+            )}
             <Rotation catalog={catalog} request={entry.request} index={index} />
           </span>
           <button

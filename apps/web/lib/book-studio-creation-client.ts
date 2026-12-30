@@ -126,6 +126,7 @@ export type CreationRun = {
 }
 
 export type CreationCatalog = {
+  cc0Preview?: boolean
   bookId: string
   modes: CreationMode[]
   styles: CreationStyle[]

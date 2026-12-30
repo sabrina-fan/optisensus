@@ -9,7 +9,16 @@ const ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/u
 const BATCH_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/u
 const BATCH_KEYS = ['batchId', 'items', 'enroll'] as const
 const RETRY_KEYS = ['items'] as const
-const ITEM_KEYS = ['draftId', 'mode', 'brief', 'styleIds', 'sourceExportId', 'profileKey'] as const
+const ITEM_KEYS = [
+  'draftId',
+  'mode',
+  'brief',
+  'styleIds',
+  'sourceExportId',
+  'profileKey',
+  'soundProfile',
+  'soundOnline',
+] as const
 const MAX_BATCH_ITEMS = 30
 const PAIR_KEYS = ['audios', 'scripts', 'inserts', 'choices'] as const
 const PAIR_FILE_KEYS = ['id', 'name', 'byteSize'] as const

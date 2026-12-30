@@ -62,7 +62,11 @@ function sourceOf(ctx: CreationContext, request: CreationRequest) {
 }
 
 function seedSourceOf(bookId: string, draftId: string, request: CreationRequest): string {
-  return canonicalJson({ bookId, draftId, request: request.original })
+  // 仅改声音不应改变随机风格或镜头。
+  const visual = { ...request.original }
+  delete visual.soundProfile
+  delete visual.soundOnline
+  return canonicalJson({ bookId, draftId, request: visual })
 }
 
 export type PlanOverrides = {
