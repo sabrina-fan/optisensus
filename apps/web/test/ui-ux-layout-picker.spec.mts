@@ -10,6 +10,7 @@ import {
   createWorkspace,
   grantEntitlement,
   inviteMember,
+  permissionApiRequest,
   removeMember,
 } from './support/permissions-web-api.mts'
 
@@ -76,6 +77,31 @@ test('长项目名展开后跨主题与宽度保留选择和焦点', async ({ pa
 
 type RevokeFixture = Pick<Awaited<ReturnType<typeof setupJm>>, 'space' | 'a' | 'b' | 'owner'>
 
+async function seedReadOnlyTasks(api: string, { owner, space, a, b }: RevokeFixture) {
+  for (const [project, script] of [
+    [a, '山谷来信。'],
+    [b, '暮色降临。'],
+  ] as const) {
+    const url = `/v1/workbench/workspaces/${space}/workbenches/jm/projects/${project.id}/jm/tasks`
+    const created = await permissionApiRequest(api, url, {
+      method: 'POST',
+      cookie: owner.cookie,
+      body: { name: script, kind: 'narration', script, budget_cny: { currency: 'CNY', amount: '1.000000' } },
+    })
+    expect(created.status).toBe(201)
+  }
+}
+
+async function openReadOnlyTask(page: Page, script: string) {
+  await expect(page.getByRole('heading', { name: '选择任务查看作品' })).toBeVisible()
+  const field = page.getByTestId('narration-task-script')
+  await expect(field).toHaveCount(0)
+  await page.getByTestId('narration-task-item').click()
+  await expect(field).toHaveValue(script)
+  await expect(field).toBeDisabled()
+  await expect(page.getByTestId('narration-task-save')).toBeDisabled()
+}
+
 async function assertReadOnly(page: Page, api: string, { owner, space, a, b }: RevokeFixture) {
   const viewer = await createSessionAccount(api, 'reader@example.test', '只读成员')
   await acceptInvitation(
@@ -87,20 +113,23 @@ async function assertReadOnly(page: Page, api: string, { owner, space, a, b }: R
   const url = (id: string) =>
     web + '/workbench/jm?workspaceId=' + space + '&projectId=' + id + '&view=work&tag=a&tag=b#scene'
   await loginBrowserAccount(page, web, viewer.email)
-  await page.goto(url(a.id))
-  const readOnly = picker(page)
-  const field = page.getByTestId('narration-task-script')
-  await expect(field).toBeDisabled()
-  await expect(page.getByRole('button', { name: '新建项目' })).toHaveCount(0)
   const readOnlyWrites: string[] = []
   const onReadOnlyRequest = (request: import('@playwright/test').Request) => {
     if (!['GET', 'HEAD'].includes(request.method()))
       readOnlyWrites.push(request.method() + ' ' + new URL(request.url()).pathname)
   }
   page.on('request', onReadOnlyRequest)
-  await readOnly.selectOption(b.id)
+  await page.goto(url(a.id))
+  const field = page.getByTestId('narration-task-script')
+  await expect(page.getByRole('heading', { name: '项目里还没有任务' })).toBeVisible()
+  await expect(field).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '新建项目' })).toHaveCount(0)
+  await seedReadOnlyTasks(api, { owner, space, a, b })
+  await page.reload()
+  await openReadOnlyTask(page, '山谷来信。')
+  await picker(page).selectOption(b.id)
   await expect(page).toHaveURL(url(b.id))
-  await expect(field).toBeDisabled()
+  await openReadOnlyTask(page, '暮色降临。')
   await removeMember(api, owner.cookie, space, viewer.userId)
   await page.reload()
   await expect(picker(page)).toHaveCount(0)

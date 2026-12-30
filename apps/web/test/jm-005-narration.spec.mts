@@ -267,8 +267,9 @@ test('只读角色可查看分段与校准证据，所有编辑和校准入口�
   await loginNarration(page, services, services.viewerEmail)
   await openNarration(page, services, false)
   await expect(page.getByTestId('narration-readonly-note')).toBeVisible()
-  for (const testId of [
-    'narration-task-new',
+  await expect(page.getByTestId('narration-task-new')).toBeDisabled()
+  await expect(page.getByRole('heading', { name: '选择任务查看作品' })).toBeVisible()
+  const editingControls = [
     'narration-task-save',
     'narration-task-generate',
     'narration-apply-library',
@@ -277,13 +278,13 @@ test('只读角色可查看分段与校准证据，所有编辑和校准入口�
     'narration-segments-save',
     'narration-duration-source',
     'narration-expected-seconds',
-  ]) {
-    await expect(page.getByTestId(testId)).toBeDisabled()
-  }
+  ]
+  for (const testId of editingControls) await expect(page.getByTestId(testId)).toHaveCount(0)
   const item = page.getByTestId('narration-task-item').first()
   const taskId = await item.getAttribute('data-task-id')
   expect(taskId).toBeTruthy()
   await clickAndAwait(page, item, 'GET', `/jm/tasks/${taskId}`, 200)
+  for (const testId of editingControls) await expect(page.getByTestId(testId)).toBeDisabled()
   await expect(page.getByTestId('narration-task-name')).toBeDisabled()
   await expect(page.getByTestId('narration-segment-text-0')).toBeDisabled()
   await expect(page.getByTestId('narration-segment-duration-0')).toBeDisabled()

@@ -135,9 +135,15 @@ test('UI-004 脏画布取消退出不发请求，确认后断网仍留在原画�
 for (const surface of ['首页', '画布']) {
   test('UI-003 ' + surface + ' 会话过期时明确提示重新登录', async ({ page }) => {
     if (surface === '画布') await openCanvas(page)
-    await page.context().clearCookies()
-    await page.route(endpoint, (route) => route.fulfill({ status: 401 }), { times: 1 })
+    // 把会话过期固定在退出请求上，避免首页的身份复核先卸载退出按钮。
+    await page.route(endpoint, async (route) => {
+      await page.context().clearCookies()
+      await route.fulfill({ status: 401 })
+    })
+    const expired = page.waitForResponse(endpoint)
     await logout(page).click()
+    expect((await expired).status()).toBe(401)
+    expect((await expired).request().method()).toBe('POST')
     await expect(page).toHaveURL(services.webBase + '/login?reason=session-expired')
     await expect(page.getByTestId('session-expired-notice')).toContainText('会话已过期')
   })

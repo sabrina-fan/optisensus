@@ -87,14 +87,25 @@ test('UI-UX-ALL 详情导航沿用本次授权目录，失效项目不代开', a
 
 test('UI-UX-ALL 详情读取失败原地重试，撤权后不再显示项目或重试', async ({ page }, info) => {
   mode = 'failed'
+  const checks: string[] = []
+  const scope = origin + projects.replace('/v1/', '/api/')
+  page.on('request', (request) => {
+    if (request.url() === scope) checks.push(request.method())
+  })
+  const details = () => reads.filter((r) => r === 'GET ' + projects)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(origin + route)
   await expect(page.getByTestId('workbench-detail-unavailable')).toBeVisible()
   await page.screenshot({ path: info.outputPath('unavailable.png') })
   const retry = page.getByRole('link', { name: '重试' })
   await expect(retry).toBeVisible()
+  expect(details()).toHaveLength(1)
+  expect(checks).toEqual([])
   mode = 'ready'
+  const checked = page.waitForResponse(scope)
   await retry.press('Enter')
+  expect((await checked).status()).toBe(200)
+  expect(checks).toEqual(['GET'])
   await expect(page).toHaveURL(origin + route)
   await expect(page.getByTestId('detail-project-empty')).toBeVisible()
   await expect(page.getByText(/该项目不可用/)).toBeVisible()
@@ -105,6 +116,8 @@ test('UI-UX-ALL 详情读取失败原地重试，撤权后不再显示项目或�
   await expect(retry).toHaveCount(0)
   await expect(page.getByText(workspace.name)).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('denied.png') })
-  expect(reads.filter((r) => r === 'GET ' + projects)).toHaveLength(3)
+  // 失败、重试、撤权各渲染一次，只有重试成功后浏览器另行复核一次权限。
+  expect(checks).toEqual(['GET'])
+  expect(details().length - checks.length).toBe(3)
   expect(reads.filter((r) => !r.startsWith('GET '))).toEqual([])
 })
