@@ -11,6 +11,7 @@ import { PlatformMediaClient } from '../mp-003-client.js'
 import { probeMediaSource, type MediaPrimitiveFailure } from '../media-primitives.js'
 import { recognizeFrame, type OcrFrame } from './ocr-dispatch.ts'
 import { platformTraceId } from '../mp-006-contract.ts'
+import type { ModelCapabilityView } from '../mp-005-views.js'
 import type { SpeechAnalysisView } from '../mp-006-analysis-views.ts'
 import { currentTraceId } from '../observability-context.js'
 import { PopostPlatformService } from '../popost/platform.service.ts'
@@ -22,10 +23,19 @@ import { RemakePlanError } from './errors.ts'
 import type { RemakeReferenceRecord } from '../remake-store.js'
 import type { RemakePlanScope, RemakeShotReplacement, RemakeSpeechAnalysisSnapshot } from './types.ts'
 
-function matchesSpeechPurpose(purpose: string, frozenPurpose?: string) {
+function matchesSpeechProfile(profile: ModelCapabilityView, frozenPurpose?: string) {
+  const { purpose, capabilities, provider, modelId } = profile
+  if (frozenPurpose !== undefined && purpose !== frozenPurpose) return false
+  if (purpose === 'speech.vad') {
+    return (
+      provider === 'volcengine-mediakit' &&
+      modelId === 'detect-voice-activity' &&
+      capabilities.includes('speech.vad')
+    )
+  }
   return (
     (purpose === 'speech.analyze' || purpose === 'speech.analysis') &&
-    (frozenPurpose === undefined || purpose === frozenPurpose)
+    capabilities.includes('speech.analysis')
   )
 }
 
@@ -226,8 +236,7 @@ export class RemakePlanPlatformService {
     if (
       matches.length !== 1 ||
       !profile ||
-      !matchesSpeechPurpose(profile.purpose, frozenPurpose) ||
-      !profile.capabilities.includes('speech.analysis') ||
+      !matchesSpeechProfile(profile, frozenPurpose) ||
       !profile.authorization.authorized ||
       profile.authorization.state !== 'active' ||
       (profile.authorization.expiresAt !== null &&
