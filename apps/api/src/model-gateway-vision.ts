@@ -12,7 +12,6 @@ import {
 import { imageProof, matchesImage, openImageOrder, orderConflict } from './model-gateway-image-order.js'
 import { recoverImageOrder } from './model-gateway-image-recovery.js'
 import { parseVisionBody, resolveVisionInput } from './mp-005-vision.js'
-import { managedText } from './text-model-policy.js'
 import type { PinnedModelInput } from './mp-005-contract.js'
 
 async function visionRequest(
@@ -45,8 +44,7 @@ export async function projectVision(
   budgeted: BudgetedCallService,
   client: ModelGatewayClient,
   call: ModelCallContext,
-  body: unknown,
-  recover: boolean,
+  { body, recover }: { body: unknown; recover: boolean },
 ) {
   const trace = modelTrace()
   const request = await visionRequest(store, client, call, body, trace)
@@ -71,7 +69,7 @@ export async function projectVision(
       resolveModel: async () => request.expectedModel.modelId,
       async execute(gateway, traceId, { handle, bind }) {
         // 文本用量单在首次绑定时已持久化提交资格。旧入口也要覆盖无预留模式。
-        if (managedText(purpose) && !binding) return gateway.submitInvocation(call.caller, request, traceId)
+        if (handle.text && !binding) return gateway.submitInvocation(call.caller, request, traceId)
         if (!binding && handle.reservations.some((row) => row.metadata?.modelRequestDigest)) return read()
         const opened = await openImageOrder(store, client, call, request, {
           metered: handle.active,

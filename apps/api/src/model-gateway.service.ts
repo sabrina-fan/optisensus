@@ -205,7 +205,10 @@ export class ModelGatewayService {
   ): Promise<AccessResult> {
     const { call } = await authorizeProjectCall(this.workbench, route, 'models.invocations.vision')
     return submissionResponse(
-      await projectVision(await this.assets.store(), this.budgeted, this.modelClient(), call, body, recover),
+      await projectVision(await this.assets.store(), this.budgeted, this.modelClient(), call, {
+        body,
+        recover,
+      }),
     )
   }
 
