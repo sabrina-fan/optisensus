@@ -1,63 +1,23 @@
+import { login } from './support/qa-ica-browser.mts'
+import { expect, test, type Page } from '@playwright/test'
+import {
+  fixtures,
+  services,
+  open,
+  picture,
+  button,
+  tool,
+  save,
+  graph,
+  read,
+} from './support/ic-002-board-tools.mts'
 import {
   createSessionAccount,
   assignMemberByEmail,
   updateMemberRole,
 } from './support/permissions-web-api.mts'
-import { asRecord, parseCanvas } from '../lib/canvas-archive-wire.ts'
-import { expect, test, type Page } from '@playwright/test'
-import { owner, create } from './support/ic-005-services.mts'
-import { startWebServices } from './support/identity-web-services.mts'
-import { blockExternal } from './support/identity-web-support.mts'
-import { login } from './support/qa-ica-browser.mts'
-
+fixtures()
 test.use({ actionTimeout: 5000, viewport: { width: 1440, height: 900 }, trace: 'off', video: 'off' })
-let services: Awaited<ReturnType<typeof startWebServices>>
-test.beforeAll(async () => {
-  services = await startWebServices()
-})
-test.afterAll(async () => {
-  await services?.close()
-})
-
-async function open(page: Page, name: string) {
-  const blocked: string[] = []
-  await blockExternal(page, services.webBase, blocked)
-  const user = await owner(services.apiBase, name)
-  const doc = await create(user, '光影练习', false)
-  await login(page, services.webBase, user.headers.Cookie)
-  await page.goto(services.webBase + '/ic-001/canvas?workspaceId=' + user.workspace + '&canvasId=' + doc.id)
-  await expect(page.getByTestId('board')).toBeVisible()
-  return { user, doc, blocked }
-}
-async function picture(page: Page, noise = false) {
-  const bytes = await page.evaluate((noise) => {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = noise ? 320 : 821
-    const ctx = canvas.getContext('2d')!
-    const img = ctx.createImageData(canvas.width, canvas.height)
-    let seed = 7
-    for (let y = 0; y < canvas.height; y++)
-      for (let x = 0; x < canvas.width; x++) {
-        const index = (y * canvas.width + x) * 4
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-        const color = noise
-          ? [seed >>> 24, (seed >>> 16) & 255, (seed >>> 8) & 255]
-          : [30 + Math.floor(x / 4), 30 + Math.floor(y / 4), x < 411 ? (y < 411 ? 200 : 96) : 50]
-        img.data.set([...color, 255], index)
-      }
-    ctx.putImageData(img, 0, 0)
-    return canvas.toDataURL().split(',')[1]!
-  }, noise)
-  const buffer = Buffer.from(bytes, 'base64')
-  expect(buffer.length).toBeLessThanOrEqual(512 * 1024)
-  const chooser = page.waitForEvent('filechooser', { timeout: 5000 })
-  await page.getByRole('button', { name: /导入素材$/u }).click()
-  await (await chooser).setFiles({ name: '晨光.png', mimeType: 'image/png', buffer })
-  const source = page.getByTestId('board-node').first()
-  await expect(source.locator('img')).toBeVisible()
-  return source
-}
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 test('IC-003 原图菜单及键盘入口', async ({ page }) => {
   const { blocked } = await open(page, 'ictools-menu')
   const source = await picture(page)
@@ -72,24 +32,6 @@ test('IC-003 原图菜单及键盘入口', async ({ page }) => {
   expect(blocked).toEqual([])
 })
 
-async function tool(page: Page, label: string) {
-  await page.getByTestId('board-node').first().click({ button: 'right' })
-  await button(page, label).click()
-  return page.getByRole('dialog', { name: label, exact: true })
-}
-async function save(page: Page) {
-  const saved = page.waitForResponse((r) => r.url().endsWith('/document') && r.request().method() === 'PUT', {
-    timeout: 7000,
-  })
-  await page.getByTestId('board-save').click()
-  expect((await saved).status()).toBe(200)
-  await expect(page.getByTestId('board-status')).toContainText('已保存')
-  await page.reload()
-}
-async function graph(page: Page, nodes: number, edges: number) {
-  await expect(page.getByTestId('board-node')).toHaveCount(nodes)
-  await expect(page.getByTestId('board-edge')).toHaveCount(edges)
-}
 test('IC-003 821² 切图一笔撤销、重做和重开逐像素回读', async ({ page }) => {
   const { blocked } = await open(page, 'ictools-split')
   const source = await picture(page)
@@ -208,14 +150,6 @@ test('IC-002 反推连入文本配置，连线菜单撤销，复制配置不复�
   expect(writes).toEqual(['PUT'])
   expect(blocked).toEqual([])
 })
-async function read(user: Awaited<ReturnType<typeof owner>>, id: string) {
-  const response = await fetch(user.base + '/' + id, { headers: user.headers })
-  expect(response.status).toBe(200)
-  const data: unknown = await response.json()
-  const canvas = parseCanvas(asRecord(data)?.canvas)
-  if (!canvas) throw Error('画布回读失败')
-  return canvas.document
-}
 test('IC-003 裁剪精确选区，键盘取消和应用，双击只创建一份', async ({ page }) => {
   const { blocked } = await open(page, 'ictools-crop')
   await picture(page)

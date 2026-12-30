@@ -7,6 +7,8 @@ import type { Board } from './use-board.ts'
 import { imageLabels, processImage, reversePrompt, type Process, type ImageTool } from './board-image.ts'
 import type { CanvasNode } from '../../../lib/canvas-archive-types.ts'
 import { ImageDialog } from './BoardImageDialog.tsx'
+import { downloadGroup } from './board-download.ts'
+import { useArchiveSources } from './BoardArchiveMedia.tsx'
 
 type Selection = { node: CanvasNode; tool: ImageTool; src: string }
 export type Choose = (selection: Selection) => void
@@ -69,6 +71,7 @@ function useOperation(b: Board, workspace: string) {
 }
 export function useImageTools(b: Board, workspace: string) {
   const state = useOperation(b, workspace)
+  const sources = useArchiveSources()
   const { active, busy, error } = state
   async function run(selection: Selection, edit?: { img: HTMLImageElement; op: Process }) {
     if (state.job.current || b.locked) return
@@ -107,6 +110,12 @@ export function useImageTools(b: Board, workspace: string) {
   }
   return {
     choose,
+    download: (node: CanvasNode) => {
+      const controller = new AbortController()
+      void downloadGroup(b, node, sources, () => state.verify(node, controller.signal)).catch((e: unknown) =>
+        b.report(errorOf(e)),
+      )
+    },
     dialog: active && (
       <ImageDialog
         selection={active}

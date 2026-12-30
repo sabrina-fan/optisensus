@@ -1,3 +1,4 @@
+import { FontTools, Resize, textSize } from './BoardQuick.tsx'
 import { useContext } from 'react'
 import { DirectorEntry } from '../../ic-005/director-lab/CanvasDirectors.tsx'
 import { BoardIcon } from './BoardIcon.tsx'
@@ -74,12 +75,14 @@ function needsThumbnail(node: CanvasNode, k: number) {
   return node.width * scale < 162 || node.height * scale < 100 || k < 0.55
 }
 
-function nodeLayout({ position, width, height }: CanvasNode, k: number) {
+function nodeLayout(node: CanvasNode, k: number) {
+  const { position, width, height } = node
   return {
     left: position.x,
     top: position.y,
     width,
     height,
+    '--text-size': node.type === 'text' ? textSize(node) + 'px' : undefined,
     '--edit-size': 24 / k + 'px',
     '--node-center': height / 2 + 'px',
     '--icon-size': Math.min(18 / k, width * 0.5, height * 0.8) + 'px',
@@ -137,6 +140,7 @@ export function Nodes({ b, nodes, edit }: Props) {
             <Ports node={node} b={b} />
           </>
         )}
+        {selected && canResize(node, compact) && <Resize b={b} node={node} />}
         <Actions b={b} node={node} edit={edit} />
       </article>
     )
@@ -146,6 +150,7 @@ export function Nodes({ b, nodes, edit }: Props) {
 function Actions({ node, b, edit }: Omit<Props, 'nodes'> & { node: CanvasNode }) {
   return (
     <div className={styles.hover + ' ' + zoom.tools}>
+      {node.type === 'text' && <FontTools b={b} node={node} />}
       <button aria-label="属性" title="属性" onClick={() => edit(node.id)}>
         <BoardIcon name="属性" />
       </button>
@@ -232,4 +237,8 @@ function useDirectorActivation(b: Board, edit: (id: string) => void) {
     origin.focus({ preventScroll: true })
     director.current(origin, node.id, b.report)
   }
+}
+
+function canResize(node: CanvasNode, compact: boolean) {
+  return !compact && ['image', 'panorama'].includes(node.type)
 }

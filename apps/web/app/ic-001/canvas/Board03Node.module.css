@@ -65,7 +65,7 @@
   overflow-wrap: anywhere;
   overflow: hidden;
   line-height: 1.7;
-  font-size: 16px;
+  font-size: var(--text-size, 16px);
   margin: 8px 0;
 }
 .node :is(img, video, audio) {
