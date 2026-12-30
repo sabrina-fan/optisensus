@@ -74,7 +74,7 @@ export type CreationBatchItem = {
   index: number
   draftId: string
   mode: CreationModeId
-  status: 'pending' | 'running' | 'completed' | 'failed' | 'awaiting-confirmation'
+  status: 'cancelled' | 'pending' | 'running' | 'completed' | 'failed' | 'awaiting-confirmation'
   runId: string | null
   styleId: string | null
   layoutOption: 0 | 1 | 2 | null
@@ -95,6 +95,7 @@ export type CreationBatchSummary = {
   completed: number
   failed: number
   awaitingConfirmation: number
+  cancelled: number
   pending: number
   running: number
   enrolled: number
@@ -150,7 +151,11 @@ function parseBatch(value: unknown, fallback: string): CreationBatch {
   ) {
     throw invalidResponse(fallback)
   }
-  return batch as unknown as CreationBatch
+  const summary = recordOf(batch.summary)!
+  const cancelled = summary.cancelled ?? 0
+  if (typeof cancelled !== 'number' || !Number.isSafeInteger(cancelled) || cancelled < 0)
+    throw invalidResponse(fallback)
+  return { ...batch, summary: { ...summary, cancelled } } as unknown as CreationBatch
 }
 
 function parseBatchResult(payload: JsonRecord, fallback: string): CreationBatchResult {
@@ -251,4 +256,30 @@ export async function pairStudioBatch(
     '批量配对失败',
   )
   return parsePairing(payload.pairing)
+}
+
+export async function listStudioCreationBatches(base: string, bookId: string): Promise<CreationBatch[]> {
+  const payload = await requestCreation(
+    bookPath(base, bookId, '/creation/batches'),
+    undefined,
+    '批次列表加载失败',
+  )
+  if (!Array.isArray(payload.batches)) throw invalidResponse('批次列表响应无效')
+  return payload.batches.map((value) => parseBatch(value, '批次响应无效'))
+}
+
+export async function cancelStudioCreationBatchPending(base: string, bookId: string, batchId: string) {
+  const path = bookPath(base, bookId, `/creation/batches/${encodeURIComponent(batchId)}/cancel-pending`)
+  const payload = await requestCreation(path, jsonInit('POST', {}), '取消排队项失败')
+  const batch = parseBatch(payload.batch, '取消批次响应无效')
+  const cancelled = payload.cancelled
+  if (
+    batch.id !== batchId ||
+    typeof cancelled !== 'number' ||
+    !Number.isSafeInteger(cancelled) ||
+    cancelled < 0 ||
+    cancelled > batch.summary.cancelled
+  )
+    throw invalidResponse('取消数量无效')
+  return { batch, cancelled }
 }

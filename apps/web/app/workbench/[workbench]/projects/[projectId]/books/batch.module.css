@@ -209,3 +209,31 @@ details.batchMetrics > span {
     align-items: flex-start;
   }
 }
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--os-space-3);
+}
+.filter label {
+  display: grid;
+  gap: var(--os-space-1);
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+.filter select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  color: inherit;
+  font: inherit;
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  padding-inline: 0.6rem;
+  border-radius: var(--os-radius-sm);
+}
+.filter select:focus-visible {
+  outline: 2px solid var(--os-color-focus);
+  outline-offset: 2px;
+}

@@ -2,7 +2,7 @@ import type { CreationMode } from './creation-types.ts'
 
 export type BatchStatus = 'running' | 'awaiting-confirmation' | 'completed' | 'partial' | 'failed'
 
-type BatchItemStatus = 'pending' | 'running' | 'completed' | 'failed' | 'awaiting-confirmation'
+type BatchItemStatus = 'cancelled' | 'pending' | 'running' | 'completed' | 'failed' | 'awaiting-confirmation'
 
 export type BatchEnrollView = {
   status: 'skipped' | 'enrolled' | 'failed'
@@ -55,6 +55,7 @@ export type BatchSummary = {
   completed: number
   failed: number
   awaitingConfirmation: number
+  cancelled: number
   pending: number
   running: number
   enrolled: number
@@ -93,6 +94,7 @@ export function emptySummary(total: number, now: string): BatchSummary {
     completed: 0,
     failed: 0,
     awaitingConfirmation: 0,
+    cancelled: 0,
     pending: total,
     running: 0,
     enrolled: 0,
@@ -113,6 +115,7 @@ export function emptySummary(total: number, now: string): BatchSummary {
 
 function countStatus(items: readonly BatchItemRecord[]): Record<BatchItemStatus, number> {
   const counts: Record<BatchItemStatus, number> = {
+    cancelled: 0,
     pending: 0,
     running: 0,
     completed: 0,
@@ -137,6 +140,7 @@ export function statusOfItems(items: readonly BatchItemRecord[]): BatchStatus {
   const counts = countStatus(items)
   if (counts.running > 0 || counts.pending > 0) return 'running'
   if (counts['awaiting-confirmation'] > 0) return 'awaiting-confirmation'
+  if (counts.cancelled > 0) return 'partial'
   if (counts.failed === 0) return 'completed'
   return counts.completed > 0 ? 'partial' : 'failed'
 }
@@ -161,6 +165,7 @@ export function summariseBatch(input: {
     completed: counts.completed,
     failed: counts.failed,
     awaitingConfirmation: counts['awaiting-confirmation'],
+    cancelled: counts.cancelled,
     pending: counts.pending,
     running: counts.running,
     enrolled: enrolled.enrolled,
@@ -185,6 +190,7 @@ export function batchView(batch: CreationBatchRecord): Record<string, unknown> {
     items: batch.items.map((item) => ({ ...item, enroll: item.enroll === null ? null : { ...item.enroll } })),
     summary: {
       ...summary,
+      cancelled: summary.cancelled ?? 0,
       concurrency: { ...batch.summary.concurrency },
       cas: batch.summary.cas === null ? null : { ...batch.summary.cas },
     },

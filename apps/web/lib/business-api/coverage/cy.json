@@ -3261,6 +3261,26 @@
   },
   {
     "features": ["CY-015"],
+    "operation": "按图书列出制作批次",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationBatchState.ts",
+    "client": "cy.bookBatch.listStudioCreationBatches",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/batches",
+    "test": "apps/web/test/cy-batch-queue-browser.test.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["CY-015"],
+    "operation": "仅取消本批待制作项",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationBatchState.ts",
+    "client": "cy.bookBatch.cancelStudioCreationBatchPending",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/batches/{batchId}/cancel-pending",
+    "test": "apps/web/test/cy-batch-queue-browser.test.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["CY-015"],
     "operation": "查询逐条结果和工程交接",
     "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationBatchState.ts",
     "client": "cy.bookBatch.getStudioCreationBatch",

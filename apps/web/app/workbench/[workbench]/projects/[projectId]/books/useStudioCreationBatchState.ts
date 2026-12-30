@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   getStudioCreationBatch,
+  listStudioCreationBatches,
+  cancelStudioCreationBatchPending,
   getStudioCreationBatchStatus,
   type CreationBatch,
   type CreationBatchStatus,
@@ -158,6 +160,96 @@ function useBatchOperationContext(input: BatchOperationInput, refs: BatchRequest
   )
 }
 
+function useBatchHistory(
+  context: BatchOperationContext,
+  batch: CreationBatch | null,
+  latestBatchId: string | null,
+  loading: boolean,
+) {
+  const [history, setHistory] = useState<CreationBatch[]>([])
+  const [all, setAll] = useState(false)
+  const [notice, setNotice] = useState('')
+  const batches = useMemo(() => {
+    if (!batch) return history
+    const others = history.filter((row) => row.id !== batch.id)
+    return [batch, ...others].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }, [batch, history])
+
+  const refresh = useCallback(
+    async (preferred?: string) => {
+      const { base, bookId, mounted, identityRef, identity, seq } = context
+      const { setLoading, setBatchValue, setError } = context
+      if (!isBatchCurrent(mounted, identityRef, identity)) return false
+      const mine = ++seq.current
+      const active = () => mine === seq.current && isBatchCurrent(mounted, identityRef, identity)
+      setLoading(true)
+      try {
+        const rows = await listStudioCreationBatches(base, bookId)
+        if (!active()) return false
+        setHistory(rows)
+        setBatchValue(rows.find((row) => row.id === preferred) ?? rows[0] ?? null)
+        setError(null)
+        setNotice('')
+        return true
+      } catch (caught) {
+        if (active()) setError(errorText(caught))
+        return false
+      } finally {
+        if (active()) setLoading(false)
+      }
+    },
+    [context],
+  )
+
+  useEffect(() => {
+    setHistory([])
+    setAll(false)
+    setNotice('')
+    void refresh()
+  }, [refresh])
+  useEffect(() => {
+    if (
+      latestBatchId &&
+      latestBatchId !== context.suppressLatest.current &&
+      latestBatchId !== batch?.id &&
+      !loading &&
+      history.length > 0 &&
+      !history.some((row) => row.id === latestBatchId)
+    ) {
+      context.suppressLatest.current = latestBatchId
+      void refresh(latestBatchId)
+    }
+  }, [latestBatchId, batch?.id, history, loading, refresh, context])
+
+  return { batches, all, setAll, notice, setNotice, refresh, setHistory }
+}
+
+async function cancelPending(
+  context: BatchOperationContext,
+  history: ReturnType<typeof useBatchHistory>,
+  batch: CreationBatch,
+) {
+  const { base, bookId, seq, identityRef, identity, mounted, setLoading, setBatchValue, setError } = context
+  const { setNotice, setHistory } = history
+  const mine = ++seq.current
+  const active = () => mine === seq.current && isBatchCurrent(mounted, identityRef, identity)
+  setLoading(true)
+  setNotice('')
+  try {
+    const result = await cancelStudioCreationBatchPending(base, bookId, batch.id)
+    if (!active()) return
+    setBatchValue(result.batch)
+    setHistory((rows) => rows.map((row) => (row.id === result.batch.id ? result.batch : row)))
+    setError(null)
+    setNotice('本次取消 ' + result.cancelled + ' 条排队任务，制作中的视频继续完成。')
+    void refreshOwnedStatus(context)
+  } catch (caught) {
+    if (active()) setError(errorText(caught))
+  } finally {
+    if (active()) setLoading(false)
+  }
+}
+
 export function useCreationBatchState(base: string, bookId: string, catalog: CreationCatalog | null) {
   const [batch, setBatchValue] = useState<CreationBatch | null>(null)
   const [status, setStatus] = useState<CreationBatchStatus | null>(null)
@@ -177,16 +269,6 @@ export function useCreationBatchState(base: string, bookId: string, catalog: Cre
     { mounted, identityRef, seq, statusSeq, suppressLatest },
   )
 
-  const setBatch = useCallback(
-    (next: CreationBatch) => {
-      if (!isBatchCurrent(mounted, identityRef, identity)) return
-      suppressLatest.current = latestBatchId
-      seq.current += 1
-      setBatchValue(next)
-      setError(null)
-    },
-    [identity, identityRef, latestBatchId, mounted, seq, setBatchValue, setError, suppressLatest],
-  )
   const load = useCallback((batchId: string) => loadOwnedBatch(context, batchId), [context])
   const refreshStatus = useCallback(() => refreshOwnedStatus(context), [context])
 
@@ -194,11 +276,39 @@ export function useCreationBatchState(base: string, bookId: string, catalog: Cre
     void refreshStatus()
   }, [refreshStatus])
 
-  useEffect(() => {
-    if (latestBatchId === null || latestBatchId === suppressLatest.current) return
-    suppressLatest.current = null
-    if (latestBatchId !== batch?.id) void load(latestBatchId)
-  }, [latestBatchId, batch?.id, load, suppressLatest])
+  const history = useBatchHistory(context, batch, latestBatchId, loading)
+  const { batches, all, setAll, notice, setNotice, refresh, setHistory } = history
+  function select(id: string) {
+    const next = batches.find((row) => row.id === id)
+    setNotice('')
+    if (next) apply(next)
+    else setAll(true)
+  }
 
-  return { batch, status, error, loading, setBatch, load, refreshStatus }
+  const cancel = () => (batch && !loading && !all ? cancelPending(context, history, batch) : undefined)
+  function apply(next: CreationBatch) {
+    if (!isBatchCurrent(mounted, identityRef, identity)) return
+    setHistory([next, ...batches.filter((row) => row.id !== next.id)])
+    setAll(false)
+    suppressLatest.current = latestBatchId
+    seq.current++
+    setBatchValue(next)
+    setLoading(false)
+    setError(null)
+  }
+  return {
+    batch: all ? null : batch,
+    batches,
+    all,
+    select,
+    cancel,
+    notice,
+    refresh,
+    status,
+    error,
+    loading,
+    setBatch: apply,
+    load,
+    refreshStatus,
+  }
 }
