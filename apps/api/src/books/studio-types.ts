@@ -49,10 +49,19 @@ export type StudioLock = {
   created: string
 }
 
+// 图书只冻结已审核的 CC0 动作音效，不接受剪辑器的其他授权类型或配乐替换。
+type BookEffect = Pick<StudioAudio, 'versionId' | 'fileName' | 'contentType' | 'sha256' | 'byteSize'> & {
+  actionId: string
+  assetId: string
+  source: string
+  author: string
+  license: 'CC0-1.0'
+}
+
 export type CreationSound = {
   profile: 'natural' | 'soft' | 'off'
   search: 'disabled' | 'unavailable' | 'offline' | 'fixture'
-  externalSounds: import('../sound/types.ts').SoundResolvedExternal[]
+  externalSounds: BookEffect[]
 }
 export type StudioScene = {
   creationSound?: CreationSound

@@ -9,7 +9,7 @@ import type { BookStudioRuntime, ServiceScope } from './book-studio-runtime.ts'
 import { BookError } from './books/errors.ts'
 import type { StudioDraft, StudioScene, CreationSound } from './books/studio-types.ts'
 import { SOUND_MAX_EXTERNAL_SOUNDS } from './sound/constants.ts'
-import type { SoundResolvedExternal, SoundSnapshot } from './sound/types.ts'
+import type { SoundSnapshot } from './sound/types.ts'
 import { isApprovedProfile } from './sound/values.ts'
 
 type Context = { runtime: BookStudioRuntime; scope: ServiceScope }
@@ -18,7 +18,7 @@ function unavailable(): never {
   throw new BookError('BOOK_CREATION_SOURCE_UNAVAILABLE', '原选音效已变更或不再可用，请重新创作。')
 }
 
-function snapshot(c: Clip, actionId: string): SoundResolvedExternal {
+function snapshot(c: Clip, actionId: string): CreationSound['externalSounds'][number] {
   return {
     actionId,
     assetId: c.id,
@@ -40,7 +40,7 @@ async function catalog({ runtime, scope }: Context, plan: SoundSnapshot, ids?: S
 }
 
 function match(plan: SoundSnapshot, clips: Clip[], hits: Set<string>) {
-  const chosen: SoundResolvedExternal[] = []
+  const chosen: CreationSound['externalSounds'] = []
   const used = new Map<string, number>()
   for (const cue of plan.cues) {
     const rank = (c: Clip) =>
