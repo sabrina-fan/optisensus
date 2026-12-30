@@ -1,10 +1,13 @@
+import { recoverLegacyAnalysis } from './support/jm-013-asr-review.mts'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { analysis, transcription, calls, intercept, recoveryProxy } from './support/qa-spjm-proxy.mts'
 import { after, before, test, type TestContext } from 'node:test'
-import { createApiClient } from './support/identity-http-client.mts'
-import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
-import { startApiHttpTestEnvironment, type ApiHttpTestEnvironment } from './support/api-http-test-env.mts'
+import {
+  createTestFlowContext,
+  startApiHttpTestEnvironment,
+  type ApiHttpTestEnvironment,
+} from './support/api-http-test-env.mts'
 import * as permissions from './support/permissions-http-flow.mts'
 import { publishPaceLanguage } from './support/jm-005-http-pace-scenarios.mts'
 import { taskOf } from './support/jm-http-flow.mts'
@@ -47,17 +50,7 @@ after(async () => {
   await env?.stop()
 })
 function context(): permissions.PermissionContext {
-  return {
-    client: createApiClient(env.base),
-    authUrl: env.space.runtimeEnv.OPTISENSUS_AUTH_DATABASE_URL!,
-    identityUrl: env.space.runtimeEnv.OPTISENSUS_IDENTITY_DATABASE_URL!,
-    identity: { ...identityConfig, environment: 'test' },
-    probes: [],
-    output: () => env.running.output(),
-    adminToken,
-    sessionSecret,
-    privatePem,
-  }
+  return createTestFlowContext(env)
 }
 
 type Base = Pick<SegmentBase, 'group' | 'ctx'>
@@ -417,4 +410,12 @@ test('JM-005 标量语言校速已受理但丢号，改档后按原参数只查�
     [original.id],
   )
   assert.equal(after.totals.settledAmount, 500)
+})
+
+test('JM-013 改为百炼后旧分析仍按原参数查回，不得以新配置再派转写', async (t) => {
+  const { base } = await reviewFixture(t, 'jm-old-asr')
+  const start = calls.length
+  await recoverLegacyAnalysis(base, env, extraEnv)
+  assertSinglePair(start)
+  assert.equal((await summary(base)).totals.settledAmount, 620)
 })

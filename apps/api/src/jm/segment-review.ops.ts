@@ -1,4 +1,5 @@
 import {
+  LOCAL_SILENCE,
   recoveryStatus,
   reviewOrders,
   resolveReviewModels,
@@ -56,11 +57,9 @@ export async function requireSegmentReviewReady(
     deps.store.segmentConfirmationsForTask(task.id, context.scope),
   ])
   const state = segmentStateForTask(task, versions, reviews, confirmations)
-  if (task.segments.length > 0 && !state.ready) {
-    throw new JmError(
-      'JM_SEGMENT_REVIEW_REQUIRED',
-      state.blockers.map((blocker) => blocker.message).join('；'),
-    )
+  const blockers = state.blockers.filter((blocker) => blocker.code !== 'missing_video')
+  if (task.segments.length > 0 && blockers.length > 0) {
+    throw new JmError('JM_SEGMENT_REVIEW_REQUIRED', blockers.map((blocker) => blocker.message).join('；'))
   }
   return state
 }
@@ -105,8 +104,8 @@ async function beginReviewRecord(input: BeginReviewWork): Promise<JmSegmentRevie
     versionId: input.active.id,
     profileKey: input.models.transcription.profileKey,
     modelParameters: input.models.transcription.parameters,
-    analysisProfileKey: input.models.analysis.profileKey,
-    analysisParameters: input.models.analysis.parameters,
+    analysisProfileKey: input.models.analysis?.profileKey ?? LOCAL_SILENCE,
+    analysisParameters: input.models.analysis?.parameters ?? {},
     reviewTrigger: 'manual',
     createdByUserId: input.context.userId,
     now: input.deps.now(),
@@ -158,12 +157,13 @@ function interruptedReview(view: JmSegmentReviewSegmentView, previous?: JmSegmen
 
 function reviewProgress(
   resume: ReviewExecution['resume'],
+  models: ReviewModelPair,
   previous?: JmSegmentReviewRecord,
 ): ReviewExecution['progress'] {
   return {
     pending: resume,
     transcriptionId: previous?.platformTranscriptionId ?? null,
-    analysisId: previous?.platformAnalysisId ?? null,
+    analysisId: models.analysis ? (previous?.platformAnalysisId ?? null) : null,
   }
 }
 
@@ -182,6 +182,13 @@ function checkReviewOwner(
     throw new JmError('JM_TASK_CONFLICT', '复核记录已变化，请刷新核对。')
 }
 
+function completedLocalReview(view: JmSegmentReviewSegmentView, input: ReviewInput) {
+  const review = view.latestReview
+  return (
+    review?.analysisProfileKey === LOCAL_SILENCE && review.check?.assessment_version && !input.resumeReviewId
+  )
+}
+
 export async function startSegmentReview(
   deps: JmOperationDeps,
   context: JmProjectContext,
@@ -197,9 +204,12 @@ export async function startSegmentReview(
   const history = bundle.reviews.filter(
     (row) => row.versionId === active.id && row.createdByUserId === context.userId,
   )
+  if (completedLocalReview(segmentView, input))
+    return { state: withRecovery(bundle, context.userId), review: segmentView.latestReview }
   const {
     models,
     latest: previous,
+    lookupOnly,
     orders,
     resume,
   } = await resolveReviewModels(deps, context, input, history)
@@ -225,10 +235,10 @@ export async function startSegmentReview(
     reviews: bundle.reviews,
     models,
     sourceGrant,
-    lookupOnly: Boolean(input.resumeReviewId) && resume !== 'awaitingAnalysis',
+    lookupOnly,
     orders: reviewOrders(review.id, orders, resume),
     resume,
-    progress: reviewProgress(resume, previous),
+    progress: reviewProgress(resume, models, previous),
   }
   await recordReviewOutcome({ deps, context, taskId, reviewId: review.id, execution })
   const state = await readSegmentReviews(deps, context, taskId)
