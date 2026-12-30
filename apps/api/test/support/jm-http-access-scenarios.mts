@@ -209,6 +209,13 @@ async function assertViewerDenied(state: AccessState, asViewer: ScopedRequest): 
       body: { libraryId: library.id },
     },
   ]
+  for (const expectedVersion of [task.version, task.version - 1]) {
+    calls.push({
+      method: 'POST',
+      path: `${jmTaskPath(group, project.id)}/${task.id}/apply-library`,
+      body: { libraryId: library.id, expectedVersion },
+    })
+  }
   for (const call of calls) {
     const response = await asViewer(call.method, call.path, call.body)
     assertJmError(response, group, 403, 'ROLE_FORBIDDEN')

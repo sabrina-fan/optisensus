@@ -398,11 +398,16 @@ export function parseGenerateTaskBody(body: unknown): JmParsed<GenerateTaskInput
   return { ok: true, value: { expectedVersion: record.expectedVersion } }
 }
 
-export function parseApplyLibraryBody(body: unknown): JmParsed<string> {
+export function parseApplyLibraryBody(
+  body: unknown,
+): JmParsed<{ libraryId: string; expectedVersion?: number }> {
   const record = recordOf(body)
   if (!record) return failure()
-  const shape = checkAllowed(record, ['libraryId'])
+  const shape = checkAllowed(record, ['libraryId', 'expectedVersion'])
   if (!shape.ok) return failure(shape.tampered)
-  if (!isIdentifier(record.libraryId)) return failure()
-  return { ok: true, value: record.libraryId }
+  const { libraryId, expectedVersion } = record
+  if (!isIdentifier(libraryId)) return failure()
+  if (expectedVersion === undefined) return { ok: true, value: { libraryId } }
+  if (!validPositiveInteger(expectedVersion)) return failure()
+  return { ok: true, value: { libraryId, expectedVersion } }
 }
