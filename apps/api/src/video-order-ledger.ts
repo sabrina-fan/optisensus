@@ -11,7 +11,7 @@ import { FEE_UNIT } from './budget-cny.js'
 import { releaseBudget, settleStep, settleVideoHold } from './budget-lifecycle.js'
 import { bindModelReceipt } from './budget-reservation-refs.js'
 import { planSettlement } from './budget-scope.js'
-import { LedgerAbort, type BudgetReservationRecord } from './budget-records.js'
+import { LedgerAbort, type BudgetAccountRecord, type BudgetReservationRecord } from './budget-records.js'
 import type { VideoOrder } from './video-order-types.js'
 import type { ModelInvocationView } from './mp-005-views.js'
 import type { BudgetedReconcileOutcome } from './budgeted-call-types.js'
@@ -107,6 +107,12 @@ function checkHoldState(order: VideoOrder, row: BudgetReservationRecord) {
     mismatch()
 }
 
+function exceedsLimit(order: VideoOrder, account: BudgetAccountRecord, net: number) {
+  // 自动创建的计量账户用零表示未设限，已有额度仍按净支出告警。
+  if (order.meterOnly && account.id.startsWith('meter_') && account.limitAmount === 0) return false
+  return net > account.limitAmount
+}
+
 async function post(
   tx: BusinessTransaction,
   order: VideoOrder,
@@ -125,7 +131,11 @@ async function post(
   order.gross = bill.gross
   order.refunded = bill.refunded
   if (!first && !refund) return
-  order.overBudget = account.settledAmount + debit - account.reversedAmount - refund > account.limitAmount
+  order.overBudget = exceedsLimit(
+    order,
+    account,
+    account.settledAmount + debit - account.reversedAmount - refund,
+  )
   order.balanceBefore = account.settledAmount
   if (row) await settleVideoHold(tx, row, order, now)
   await writeVideoOrder(tx, order)
