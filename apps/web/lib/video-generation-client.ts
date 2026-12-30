@@ -7,10 +7,10 @@ import {
   parseModelInvocation,
   type ModelCapability,
 } from './model-settings-model.ts'
-import { fetchModelCapabilities } from './model-settings-client.ts'
+import { deriveVideoPolicy } from './video-generation-model.ts'
 import { parseVideoGenerationOutput, parseVideoRegistrations } from './video-generation-tasks.ts'
 import {
-  VIDEO_PURPOSE,
+  isVideoPurpose,
   type VideoAsset,
   type VideoGenerationOutput,
   type VideoGenerationRequestBody,
@@ -40,14 +40,24 @@ function invalidResponse(status: number): VideoGenerationClientError {
   return new VideoGenerationClientError('VIDEO_RESPONSE_INVALID', '业务服务响应异常，请稍后重试', status)
 }
 
-export async function fetchVideoModels(workspaceId: string): Promise<ModelCapability[]> {
-  return fetchModelCapabilities(videoModelsBase(workspaceId), VIDEO_PURPOSE)
+export { fetchVideoCreationModels as fetchVideoModels }
+
+function selectable(profile: ModelCapability) {
+  const { authorized, state, expiresAt } = profile.authorization
+  return (
+    profile.available &&
+    profile.unavailableReason === null &&
+    authorized &&
+    state === 'active' &&
+    (expiresAt === null || Date.parse(expiresAt) > Date.now()) &&
+    !!deriveVideoPolicy(profile)
+  )
 }
 
 // The common settings parser intentionally projects away generation. Keep it only in IC-008.
 export async function fetchVideoCreationModels(workspaceId: string, wb: VideoWorkbench = 'ic') {
   const { payload, status } = await send(
-    videoModelsBase(workspaceId, wb) + '/capabilities?purpose=' + VIDEO_PURPOSE,
+    videoModelsBase(workspaceId, wb) + '/capabilities?generation=video',
     'GET',
     undefined,
     '视频模型读取失败',
@@ -55,12 +65,15 @@ export async function fetchVideoCreationModels(workspaceId: string, wb: VideoWor
   const profiles = parseCapabilitiesEnvelope(payload)
   const raw = payload.profiles
   if (!profiles || !Array.isArray(raw)) throw invalidResponse(status)
-  return profiles.map((profile, index) => {
+  const unique = new Map<string, ModelCapability | null>()
+  profiles.forEach((profile, index) => {
+    const key = profile.profileKey
     const fields = asRecord(raw[index])
-    return fields && Object.hasOwn(fields, 'generation')
-      ? { ...profile, generation: fields.generation }
-      : profile
+    const model =
+      fields && Object.hasOwn(fields, 'generation') ? { ...profile, generation: fields.generation } : profile
+    unique.set(key, unique.has(key) ? null : model)
   })
+  return [...unique.values()].filter((p): p is ModelCapability => p !== null && selectable(p))
 }
 
 function assetHeaderValid(record: Record<string, unknown>): boolean {
@@ -275,6 +288,7 @@ export async function recoverVideoGeneration(
   path: string,
   body: { purpose: string; idempotencyKey: string },
 ): Promise<VideoSubmitResult> {
+  if (!isVideoPurpose(body.purpose)) throw invalidResponse(400)
   const { status, payload } = await send(
     path + '/video/recover',
     'POST',
@@ -282,7 +296,9 @@ export async function recoverVideoGeneration(
     '原单尚未查到',
     SUBMIT_TIMEOUT_MS,
   )
-  return { ...parseGenerationPayload(payload, status, true), replayed: true }
+  const result = parseGenerationPayload(payload, status, true)
+  if (result.invocation.purpose !== body.purpose) throw invalidResponse(status)
+  return { ...result, replayed: true }
 }
 export async function collectVideoGeneration(
   workspaceId: string,
@@ -325,6 +341,8 @@ export async function videoHistory(path: string) {
       typeof row.idempotencyKey !== 'string'
     )
       throw invalidResponse(status)
+    const operation = row.operation === undefined ? 'media.generate' : row.operation
+    if (!isVideoPurpose(operation)) throw invalidResponse(status)
     return {
       taskId: row.taskId,
       cancellable: row.cancellable !== false,
@@ -334,8 +352,7 @@ export async function videoHistory(path: string) {
       invocationId: typeof row.invocationId === 'string' ? row.invocationId : null,
       status: String(row.invocationStatus ?? row.state),
       waitingLogin: waitingForLogin(row),
-      operation:
-        row.operation === 'video.generate' ? ('video.generate' as const) : ('media.generate' as const),
+      operation,
     }
   })
 }

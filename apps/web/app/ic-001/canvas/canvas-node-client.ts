@@ -15,7 +15,6 @@ import {
 import { parseInvocationSubmitEnvelope } from '../../../lib/model-settings-envelopes.ts'
 import type { ModelCapability, ModelInvocation } from '../../../lib/model-settings-types.ts'
 import { fetchVideoCreationModels } from '../../../lib/video-generation-client.ts'
-import { deriveVideoPolicy } from '../../../lib/video-generation-model.ts'
 import { jimengIssue } from '../../../lib/video-generation-tasks.ts'
 import { nodeVideo } from './canvas-node-video.ts'
 import { appendTextResult, field, planNode, textTargetCount } from './canvas-node-plan.ts'
@@ -53,14 +52,13 @@ async function imageProfiles(workspaceId: string) {
   return reply.value
 }
 
-export async function nodeProfiles(workspaceId: string, kind: string) {
+export async function nodeProfiles(workspaceId: string, kind: string): Promise<ImageProfile[]> {
+  if (kind === 'video') return fetchVideoCreationModels(workspaceId)
   const purpose = nodePurpose(kind)
   const profiles: ImageProfile[] =
     kind === 'image'
       ? await imageProfiles(workspaceId)
-      : kind === 'video'
-        ? await fetchVideoCreationModels(workspaceId)
-        : await fetchModelCapabilities(modelSettingsBase(workspaceId, 'ic'), purpose)
+      : await fetchModelCapabilities(modelSettingsBase(workspaceId, 'ic'), purpose)
   return profiles.filter(
     (p) =>
       p.purpose === purpose &&
@@ -68,9 +66,7 @@ export async function nodeProfiles(workspaceId: string, kind: string) {
       p.authorization.authorized &&
       p.authorization.state === 'active' &&
       (p.authorization.expiresAt === null || Date.parse(p.authorization.expiresAt) > Date.now()) &&
-      (kind === 'video'
-        ? !!deriveVideoPolicy(p)
-        : purpose !== 'media.generate' || p.capabilities.includes('generation.' + kind)),
+      (purpose !== 'media.generate' || p.capabilities.includes('generation.' + kind)),
   )
 }
 
@@ -170,7 +166,8 @@ async function dispatch(
 
 async function authorizedProfile({ workspaceId, profile, part }: NodeRun, kind: string) {
   const current = (await nodeProfiles(workspaceId, kind)).find((p) => p.profileKey === profile.profileKey)
-  if (!current || !sameModel(current, profile)) throw new Error('模型授权或版本已变化，请重新选择')
+  if (!current || !sameModel(current, profile) || (kind === 'video' && current.purpose !== profile.purpose))
+    throw new Error('模型授权或版本已变化，请重新选择')
   if (part && current.imageLimit !== profile.imageLimit) throw new Error('单笔上限已变化，请刷新核对')
   return current
 }

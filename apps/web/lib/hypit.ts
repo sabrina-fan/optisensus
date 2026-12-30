@@ -7,6 +7,7 @@ import {
   type PersonalAssetEntryView,
   type PersonalAssetListResult,
 } from './personal-assets-model.ts'
+import { isVideoPurpose } from './video-generation-types.ts'
 import { fetchVideoAssets, fetchVideoModels } from './video-generation-client.ts'
 import { initialVideoDraft, validateVideoDraft, videoPoliciesOf } from './video-generation-model.ts'
 import { newVideoIdempotencyKey } from './video-generation-tasks.ts'
@@ -153,7 +154,14 @@ function registrationOf(value: unknown): VideoRegistration | undefined {
 function taskOf(value: unknown): Task | null {
   const raw = record(value)
   const request = record(raw?.request)
-  if (!raw || !request || request.purpose !== 'media.generate' || typeof raw.status !== 'string') return null
+  if (
+    !raw ||
+    !request ||
+    !isVideoPurpose(request.purpose) ||
+    request.kind !== 'video' ||
+    typeof raw.status !== 'string'
+  )
+    return null
   const result = registrationOf(raw.result)
   return {
     request: request as VideoGenerationRequestBody,
@@ -296,7 +304,7 @@ export function isTerminalHypitFailure(error: unknown): boolean {
 }
 
 function durationField(policy: VideoModelPolicy | undefined): ModelParameterField | undefined {
-  return policy?.profile.parameters.duration
+  return policy?.profile.parameters.duration ?? policy?.profile.parameters.durationSec
 }
 
 function positiveInteger(value: unknown): number | null {
@@ -369,15 +377,23 @@ function selectedDuration(
   return fallback === null ? (field.type === 'enum' ? (field.enum?.[0] ?? '') : '') : String(fallback)
 }
 
+function videoForm(policy: VideoModelPolicy, draft: Draft, prompt: string) {
+  const form = initialVideoDraft(policy)
+  form.parameterValues.prompt = prompt
+  const key = policy.profile.parameters.duration ? 'duration' : 'durationSec'
+  if (durationField(policy))
+    form.parameterValues[key] = selectedDuration(draft, policy, form.parameterValues[key])
+  // Hypit 没有分辨率选择器，优先使用档案默认值，否则按发布顺序取首项，由核价框确认。
+  if (!form.parameterValues.resolution && policy.resolutions?.[0])
+    form.parameterValues.resolution = policy.resolutions[0]
+  if (draft.ratio) form.aspectRatio = draft.ratio
+  return form
+}
+
 export function requestVideo(draft: Draft, items: Catalog) {
   const policy = items.policies.find((item) => item.profile.profileKey === draft.model)
   if (!policy || !draft.plan || !draft.source) throw new Error('请先选择视频模型和原片')
-  const form = initialVideoDraft(policy)
-  form.parameterValues.prompt = draft.plan.prompt
-  const duration = selectedDuration(draft, policy, form.parameterValues.duration)
-  if (durationField(policy)) form.parameterValues.duration = duration
-  else delete form.parameterValues.duration
-  if (draft.ratio) form.aspectRatio = draft.ratio
+  const form = videoForm(policy, draft, draft.plan.prompt)
   if (draft.reference) {
     const source = draft.source
     if (!items.assets.some((asset) => asset.id === source.assetId && asset.versionId === source.versionId)) {

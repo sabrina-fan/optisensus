@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import { deriveVideoPolicy, initialVideoDraft, validateVideoDraft } from '../lib/video-generation-model.ts'
 import { createSubmittingTask, parseVideoTasks, serializeVideoTasks } from '../lib/video-generation-tasks.ts'
 import type { ModelCapability } from '../lib/model-settings-model.ts'
+import { fetchVideoCreationModels, recoverVideoGeneration } from '../lib/video-generation-client.ts'
+import { nodeProfiles } from '../app/ic-001/canvas/canvas-node-client.ts'
+import { nodeRequest } from '../app/ic-001/canvas/canvas-node-request.ts'
+import { emptyCatalog, initial, migrateDraft, requestVideo } from '../lib/hypit.ts'
 
 const generation = {
   kinds: ['video'],
@@ -208,4 +212,120 @@ test('IC-008 编辑和延长按实际视频判断，编辑必须原时长，草�
     },
   }
   assert.equal(validateVideoDraft(expired, draft, assets, 'key').ok, false)
+})
+
+const direct = ['seedance', 'happywan'].map((profileKey, i) => ({
+  ...profile,
+  profileKey,
+  purpose: 'video.generate',
+  capabilities: ['video.generate', i ? 'generation.video' : 'media.generate'],
+  generation: {
+    ...generation,
+    aspectRatios: ['9:16'],
+    resolutions: i ? generation.resolutions : [...generation.resolutions, '1080p'],
+  },
+  parameters: { ...profile.parameters, generateAudio: { type: 'boolean' as const, required: false } },
+}))
+
+test('IC-008 IC、CY 和画布各一次读取授权视频目录，拒绝歧义、过期和错型', async (t) => {
+  const old = { ...profile, capabilities: ['generation.video'] }
+  const profiles = [
+    ...direct,
+    old,
+    { ...old, profileKey: 'same' },
+    { ...direct[0], profileKey: 'same' },
+    { ...old, profileKey: 'wrong', purpose: 'text.generate' },
+    { ...old, profileKey: 'still', generation: { ...generation, kinds: ['image'] } },
+    {
+      ...old,
+      profileKey: 'expired',
+      authorization: { ...old.authorization, expiresAt: '2000-01-01T00:00:00Z' },
+    },
+    { ...old, profileKey: 'revoked', authorization: { ...old.authorization, authorized: false } },
+  ]
+  const calls: string[] = []
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    calls.push(init.method + ' ' + path)
+    return Response.json({ status: 'ok', profiles })
+  })
+  const lists = [
+    await fetchVideoCreationModels('w'),
+    await fetchVideoCreationModels('w', 'cy'),
+    await nodeProfiles('w', 'video'),
+  ]
+  assert.deepEqual(
+    calls,
+    ['ic', 'cy', 'ic'].map(
+      (wb) => 'GET /api/workbench/workspaces/w/workbenches/' + wb + '/models/capabilities?generation=video',
+    ),
+  )
+  for (const list of lists)
+    assert.deepEqual(
+      list.map((p) => p.profileKey),
+      ['seedance', 'happywan', 'clip'],
+    )
+})
+
+for (const model of direct)
+  test('IC-008 ' + model.profileKey + ' 项目及画布按真实用途和规格生成，刷新只查原键', async (t) => {
+    const policy = deriveVideoPolicy(model)
+    assert.ok(policy)
+    const draft = initialVideoDraft(policy)
+    draft.parameterValues = { prompt: '风声', durationSec: '5', generateAudio: false, resolution: '720p' }
+    const result = validateVideoDraft(policy, draft, [], 'key')
+    assert.ok(result.ok)
+    const body = result.body
+    assert.equal(body.purpose, 'video.generate')
+    assert.equal(body.parameters.generateAudio, false)
+    const plan = { kind: 'video' as const, prompt: '风声', inputs: [], references: [] }
+    const canvas = nodeRequest(plan, { seconds: '5', size: '720x1280', generateAudio: 'false' }, model)
+    assert.equal(canvas.purpose, body.purpose)
+    assert.equal(canvas.resolution, '720p')
+    assert.deepEqual(canvas.parameters, body.parameters)
+    assert.throws(() => nodeRequest(plan, {}, { ...model, purpose: 'image.generate' }))
+    const task = createSubmittingTask({
+      request: body,
+      now: new Date().toISOString(),
+      profileDisplayName: '合成',
+    })
+    const restored = parseVideoTasks(serializeVideoTasks([task]))[0]
+    assert.ok(restored)
+    assert.deepEqual(restored.request, body)
+    const calls: unknown[] = []
+    t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+      assert.ok(typeof init.body === 'string')
+      calls.push([path, JSON.parse(init.body)])
+      return Response.json({ code: 'VIDEO_ORDER_NOT_FOUND' }, { status: 404 })
+    })
+    await assert.rejects(recoverVideoGeneration('/generate', restored.request), {
+      code: 'VIDEO_ORDER_NOT_FOUND',
+    })
+    assert.deepEqual(calls, [
+      ['/generate/video/recover', { operation: 'video.generate', idempotencyKey: 'key' }],
+    ])
+  })
+
+test('IC-008 Hypit 使用已发布规格并保留原单用途，同键换用途不能复用旧草稿', () => {
+  const model = direct[0]!
+  const policy = deriveVideoPolicy(model)
+  assert.ok(policy)
+  const previous = deriveVideoPolicy({ ...model, purpose: 'media.generate' })
+  assert.ok(previous)
+  const form = initialVideoDraft(previous)
+  form.parameterValues = { prompt: '树影', durationSec: '5', resolution: '720p' }
+  assert.equal(validateVideoDraft(policy, form, [], 'key').ok, false)
+  const request = requestVideo(
+    {
+      ...initial,
+      model: model.profileKey,
+      source: { assetId: 'source', versionId: 'v1' },
+      plan: { prompt: '树影', brief: '', timeline: '', transcript: '', cuts: [] },
+      videoSeconds: 6,
+    },
+    { ...emptyCatalog, policies: [policy] },
+  )
+  assert.equal(request.purpose, 'video.generate')
+  assert.equal(request.parameters.durationSec, 6)
+  assert.equal(request.resolution, model.generation.resolutions[0])
+  assert.deepEqual(migrateDraft({ task: { request, status: 'pending' } }).task?.request, request)
 })

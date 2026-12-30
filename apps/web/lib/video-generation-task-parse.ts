@@ -2,6 +2,7 @@ import { resolutionPattern } from './video-generation-policy.ts'
 import { asRecord } from './identity-client.ts'
 import { parseModelInvocation, type ModelInvocation } from './model-settings-model.ts'
 import {
+  isVideoPurpose,
   VIDEO_REFERENCE_ROLES,
   type VideoGenerationArtifact,
   type VideoGenerationOutput,
@@ -71,9 +72,12 @@ function parseReferences(value: unknown): VideoGenerationReference[] | undefined
   return parsed
 }
 
-function requestHeaderValid(record: Record<string, unknown>): boolean {
+function requestHeaderValid(
+  record: Record<string, unknown>,
+): record is Record<string, unknown> &
+  Pick<VideoGenerationRequestBody, 'purpose' | 'profileKey' | 'idempotencyKey' | 'kind'> {
   return (
-    record.purpose === 'media.generate' &&
+    isVideoPurpose(record.purpose) &&
     record.kind === 'video' &&
     isText(record.profileKey, 128) &&
     isText(record.idempotencyKey, 128)
@@ -101,10 +105,10 @@ function parseRequest(value: unknown): VideoGenerationRequestBody | undefined {
     if (references === undefined) return undefined
   }
   return {
-    purpose: 'media.generate',
-    profileKey: record.profileKey as string,
+    purpose: record.purpose,
+    profileKey: record.profileKey,
     ...pinned(record.expectedModel),
-    idempotencyKey: record.idempotencyKey as string,
+    idempotencyKey: record.idempotencyKey,
     parameters,
     kind: 'video',
     count: record.count as number,
@@ -267,7 +271,7 @@ function parseTask(value: unknown): VideoTaskRecord | undefined {
   if (parts.request.idempotencyKey !== record.idempotencyKey) return undefined
   return {
     id: record.id as string,
-    idempotencyKey: record.idempotencyKey as string,
+    idempotencyKey: record.idempotencyKey,
     createdAt: record.createdAt as string,
     updatedAt: record.updatedAt as string,
     status,
