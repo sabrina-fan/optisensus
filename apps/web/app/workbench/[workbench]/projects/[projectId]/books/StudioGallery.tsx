@@ -1,6 +1,6 @@
 'use client'
 import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
-import { saveStyle, readMedia, projectMedia } from '../../../../gallery/cy-assets.ts'
+import { saveStyle, readMedia, projectMedia } from '../../../../../../lib/cy-assets.ts'
 import { useEffect, useState } from 'react'
 import type { BookGallery, StudioDraft } from '../../../../../../lib/book-studio-client.ts'
 import {

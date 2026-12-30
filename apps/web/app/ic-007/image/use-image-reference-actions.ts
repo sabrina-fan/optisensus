@@ -1,8 +1,7 @@
 'use client'
 
 import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { asRecord } from '../../../lib/identity-client.ts'
-import { requestImageJson } from '../../../lib/image-creation-http.ts'
+import { currentActor } from '../../../lib/image-creation-upload.ts'
 import { uploadImageReference } from '../../../lib/image-creation-upload.ts'
 import type {
   ImageCreationAsset,
@@ -30,12 +29,6 @@ function referenceOf(asset: ImageCreationAsset): ImageCreationReference {
     name: asset.name,
     contentType: asset.contentType,
   }
-}
-
-async function currentActor() {
-  const session = await requestImageJson('/api/auth/get-session')
-  const id = session.ok && asRecord(session.payload.user)?.id
-  return typeof id === 'string' && id.trim() ? id : undefined
 }
 
 async function uploadFiles(

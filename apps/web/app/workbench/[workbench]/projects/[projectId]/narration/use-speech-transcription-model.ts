@@ -4,7 +4,7 @@ import {
   initialMemberValues,
   type ModelCapability,
 } from '../../../../../../lib/model-settings-model.ts'
-import { fetchModelCapabilities, modelSettingsBase } from '../../../../../../lib/model-settings-client.ts'
+import { fetchSpeechModels } from '../../../../../../lib/jm-speech-models.ts'
 import {
   defaultTranscriptionMode,
   speechEditableFields,
@@ -52,7 +52,7 @@ function useSpeechProfiles(workspaceId: string) {
     const ticket = requests.begin()
     setLoading(true)
     setError(null)
-    fetchModelCapabilities(modelSettingsBase(workspaceId, 'jm'), 'speech.transcribe')
+    fetchSpeechModels(workspaceId, 'speech.transcribe')
       .then((loaded) => {
         if (!requests.isCurrent(ticket)) return
         setProfiles(loaded)

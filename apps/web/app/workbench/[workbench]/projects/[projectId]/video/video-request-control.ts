@@ -1,3 +1,4 @@
+import { triggerBrowserDownload } from '../../../../../../lib/delivery-download.ts'
 import { send } from '../../../../../../lib/video-generation-http.ts'
 import { confirmVideo, parseVideoQuote } from '../../../../../../lib/video-price.ts'
 import type {
@@ -55,4 +56,22 @@ export async function quoteAndConfirmVideo(
 
   const quote = parseVideoQuote(payload.quote)
   return confirmVideo(quote, body.profileKey, body.resolution, signal)
+}
+
+export async function downloadFromGrant(url: string, fileName: string, signal: AbortSignal): Promise<void> {
+  const combined = AbortSignal.any([signal, AbortSignal.timeout(60_000)])
+  let response: Response
+  try {
+    response = await fetch(url, { cache: 'no-store', signal: combined })
+  } catch (caught) {
+    if (signal.aborted) throw caught
+    throw new Error('视频文件下载失败，请稍后重试')
+  }
+  throwIfAborted(signal)
+  if (!response.ok) throw new Error(`视频文件下载失败（${response.status}）`)
+  const blob = await awaitWithSignal(response.blob(), signal)
+  throwIfAborted(signal)
+  const blobUrl = URL.createObjectURL(blob)
+  triggerBrowserDownload(blobUrl, fileName)
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
 }

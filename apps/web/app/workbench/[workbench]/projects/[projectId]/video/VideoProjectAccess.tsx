@@ -1,48 +1,17 @@
 'use client'
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { asRecord, readJsonRecord } from '../../../../../../lib/identity-client.ts'
+import { checkVideoProject, type VideoScope } from './video-access.ts'
 import { useSessionAccess, useWorkbenchSession } from '../../../../WorkbenchSessionProvider.tsx'
 import { sessionAccountKey } from '../../../../../../lib/workbench-session-identity.ts'
 import type { ScopeCheck } from '../../../../use-session-revalidation.ts'
 
-type VideoAccessProps = {
+type VideoAccessProps = VideoScope & {
   accountId: string
-  workspaceId: string
-  workbench: string
-  projectId: string
-  role: string
-  entitlementId: string
-  canWrite: boolean
   children: ReactNode
 }
 
 const visible = { display: 'contents' }
-
-function matchesProject(
-  detail: Record<string, unknown> | undefined,
-  {
-    workspaceId,
-    workbench,
-    entitlementId,
-    projectId,
-    canWrite,
-  }: Omit<VideoAccessProps, 'accountId' | 'children' | 'role'>,
-) {
-  if (
-    detail?.status !== 'ok' ||
-    asRecord(detail.workspace)?.id !== workspaceId ||
-    detail.workbench !== workbench ||
-    detail.entitlementId !== entitlementId ||
-    !Array.isArray(detail.projects)
-  )
-    return false
-  if (canWrite && detail.canWrite !== true) return false
-  return detail.projects.some((item) => {
-    const project = asRecord(item)
-    return project?.id === projectId && project.canWrite === canWrite
-  })
-}
 
 export function VideoProjectAccess({
   accountId,
@@ -58,19 +27,7 @@ export function VideoProjectAccess({
   const check = useCallback<ScopeCheck>(
     async (account, signal) => {
       if (account.id !== accountId) return 'changed'
-      const path =
-        '/api/workbench/workspaces/' +
-        encodeURIComponent(workspaceId) +
-        '/workbenches/' +
-        workbench +
-        '/projects'
-      const response = await fetch(path, { cache: 'no-store', redirect: 'error', signal })
-      if (response.status >= 500) return 'offline'
-      const detail = response.ok ? await readJsonRecord(response) : undefined
-      return detail?.role === role &&
-        matchesProject(detail, { workspaceId, workbench, entitlementId, projectId, canWrite })
-        ? 'active'
-        : 'changed'
+      return checkVideoProject({ workspaceId, workbench, entitlementId, projectId, canWrite, role }, signal)
     },
     [accountId, workspaceId, workbench, projectId, entitlementId, canWrite, role],
   )

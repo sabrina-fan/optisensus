@@ -1,19 +1,20 @@
 import {
   fetchJmRemakePreview,
   jmGenerationErrorInfo,
-  remakeJmGeneration,
-  replaceJmGeneration,
   stopJmGeneration,
-  submitJmGeneration,
-  type GenerationRemakeInput,
 } from '../../../../../../lib/jm-generation-client.ts'
+import {
+  cancelNarrationRemake,
+  remakeNarrationGeneration,
+  submitNarrationGeneration,
+} from '../../../../../../lib/narration-generation-api.ts'
 import type {
   JmGenerationMode,
   JmGenerationView,
   JmRemakePreview,
 } from '../../../../../../lib/jm-generation-types.ts'
 import { triggerBrowserDownload } from '../../../../../../lib/delivery-download.ts'
-import { issueSegmentTransferGrant } from '../../../../../../lib/jm-review-client.ts'
+import { downloadSegmentArchive } from '../../../../../../lib/jm-downloads.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import { runAuthoringTask, type AuthoringScope } from './authoring-scope.ts'
 import {
@@ -57,53 +58,15 @@ export type GenerationActionDeps = {
   setRemakePreview: (preview: JmRemakePreview | null) => void
 }
 
-type KeyMode = JmGenerationMode | 'remake'
-
-function newKey(): string {
-  const id =
-    typeof globalThis.crypto?.randomUUID === 'function'
-      ? globalThis.crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(16).slice(2)}`
-  return `web-gen:${id}`
-}
-
-function mapKey(deps: GenerationActionDeps, mode: KeyMode, segmentIndex: number): string {
-  return [deps.taskId, deps.options.currentTask?.round_key ?? '', mode, segmentIndex].join('\0')
-}
-
-function takeKey(deps: GenerationActionDeps, mode: KeyMode, segmentIndex: number): string {
-  const key = mapKey(deps, mode, segmentIndex)
-  const existing = deps.keys.get(key)
-  if (existing !== undefined) return existing
-  const created = newKey()
-  deps.keys.set(key, created)
-  return created
-}
-
-function dropKey(deps: GenerationActionDeps, mode: KeyMode, segmentIndex: number): void {
-  deps.keys.delete(mapKey(deps, mode, segmentIndex))
-}
-
-function trackedRequest<T>(
-  request: Promise<T>,
-  deps: GenerationActionDeps,
-  mode: KeyMode,
-  segmentIndex: number,
-): Promise<T> {
-  return request.then(
-    (result) => {
-      dropKey(deps, mode, segmentIndex)
-      return result
-    },
-    (error: unknown) => {
-      if (jmGenerationErrorInfo(error).status !== 0) dropKey(deps, mode, segmentIndex)
-      throw error
-    },
-  )
-}
-
-function expectedTaskVersion(data: JmGenerationView | null, task: JmTask | null): number {
-  return Math.max(data?.taskVersion ?? 0, task?.version ?? 0, 1)
+function generationTarget(deps: GenerationActionDeps) {
+  return {
+    workspaceId: deps.options.workspaceId,
+    projectId: deps.options.projectId,
+    taskId: deps.taskId,
+    task: deps.options.currentTask,
+    generationVersion: deps.dataState.data?.taskVersion ?? 0,
+    keys: deps.keys,
+  }
 }
 
 function blocked(deps: GenerationActionDeps): boolean {
@@ -134,7 +97,6 @@ export function runSubmit(
   expectedPriceVersion?: string,
 ): void {
   if (blocked(deps)) return
-  const request = mode === 'generate' ? submitJmGeneration : replaceJmGeneration
   void runAuthoringTask({
     scope: deps.scope,
     key: `${mode}-${segmentIndex}`,
@@ -143,21 +105,7 @@ export function runSubmit(
       deps.setAction(`${mode}-${segmentIndex}`)
       deps.setNotice(null)
     },
-    work: () => {
-      const idempotencyKey = takeKey(deps, mode, segmentIndex)
-      const input = {
-        ...(expectedPriceVersion ? { expectedPriceVersion } : {}),
-        segmentIndex,
-        expectedVersion: expectedTaskVersion(deps.dataState.data, deps.options.currentTask),
-        idempotencyKey,
-      }
-      return trackedRequest(
-        request(deps.options.workspaceId, deps.options.projectId, deps.taskId, input),
-        deps,
-        mode,
-        segmentIndex,
-      )
-    },
+    work: () => submitNarrationGeneration(generationTarget(deps), mode, segmentIndex, expectedPriceVersion),
     success: async (result) => {
       deps.dataState.setData(result.generation)
       deps.setNotice(attemptNotice(result.attempt, result.replayed, mode))
@@ -219,7 +167,7 @@ export function runPreviewRemake(deps: GenerationActionDeps, segmentIndex: numbe
 
 export function runCancelRemake(deps: GenerationActionDeps, segmentIndex: number): void {
   if (deps.options.busy || deps.action !== null || deps.scope.busy) return
-  dropKey(deps, 'remake', segmentIndex)
+  cancelNarrationRemake(generationTarget(deps), segmentIndex)
   deps.setRemakePreview(null)
   deps.setNotice(null)
 }
@@ -235,21 +183,7 @@ export function runConfirmRemake(deps: GenerationActionDeps, preview: JmRemakePr
       deps.setAction(`remake-${segmentIndex}`)
       deps.setNotice(null)
     },
-    work: () => {
-      const idempotencyKey = takeKey(deps, 'remake', segmentIndex)
-      const input: GenerationRemakeInput = {
-        segmentIndex,
-        expectedVersion: preview.taskVersion,
-        idempotencyKey,
-        previewSignature: preview.previewSignature,
-      }
-      return trackedRequest(
-        remakeJmGeneration(deps.options.workspaceId, deps.options.projectId, deps.taskId, input),
-        deps,
-        'remake',
-        segmentIndex,
-      )
-    },
+    work: () => remakeNarrationGeneration(generationTarget(deps), preview),
     success: async (result) => {
       deps.setRemakePreview(null)
       deps.dataState.setData(result.generation)
@@ -269,25 +203,6 @@ export function runConfirmRemake(deps: GenerationActionDeps, preview: JmRemakePr
   })
 }
 
-async function downloadSegmentArchive(
-  deps: GenerationActionDeps,
-  segmentIndex: number,
-  versionNumber: number | null,
-): Promise<{ blob: Blob; fileName: string }> {
-  const grant = await issueSegmentTransferGrant(
-    deps.options.workspaceId,
-    deps.options.projectId,
-    deps.taskId,
-    segmentIndex - 1,
-  )
-  const response = await fetch(grant.url, { method: grant.method, cache: 'no-store' })
-  if (!response.ok) throw new Error(`成片文件下载失败（${response.status}）`)
-  return {
-    blob: await response.blob(),
-    fileName: `segment-${segmentIndex}-v${versionNumber ?? 'current'}.mp4`,
-  }
-}
-
 export function runDownloadSegment(
   deps: GenerationActionDeps,
   segmentIndex: number,
@@ -302,7 +217,7 @@ export function runDownloadSegment(
       deps.setAction(`download-${segmentIndex}`)
       deps.setNotice(null)
     },
-    work: () => downloadSegmentArchive(deps, segmentIndex, versionNumber),
+    work: () => downloadSegmentArchive(generationTarget(deps), segmentIndex, versionNumber),
     success: ({ blob, fileName }) => {
       const blobUrl = URL.createObjectURL(blob)
       triggerBrowserDownload(blobUrl, fileName)

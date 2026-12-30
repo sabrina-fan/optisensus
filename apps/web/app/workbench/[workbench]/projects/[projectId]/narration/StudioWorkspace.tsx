@@ -3,12 +3,8 @@
 import { WorkspaceLayout } from '../../../../layouts/WorkspaceLayout.tsx'
 import { ProjectChange, ProjectChangeBusy } from './project-change.ts'
 import { useStudioEntry } from './use-studio-entry.ts'
-import { narrationProjectPath } from '../../../../../../lib/narration-client.ts'
-import {
-  bindNarrationAccess,
-  narrationAccess,
-  type AccessLoss,
-} from '../../../../../../lib/narration-access.ts'
+import { openNarrationSession } from '../../../../../../lib/narration-api.ts'
+import type { AccessLoss } from '../../../../../../lib/narration-access.ts'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ModelCapability } from '../../../../../../lib/model-settings-model.ts'
 import type { NarrationNotice } from '../../../../../../lib/narration-types.ts'
@@ -270,10 +266,9 @@ export function StudioWorkspace(props: StudioProps) {
   const [loss, setLoss] = useState<AccessLoss | null>(null)
   const [temporary, setTemporary] = useState(false)
   useLayoutEffect(() => {
-    const access = narrationAccess(actor, setLoss)
-    const release = bindNarrationAccess(narrationProjectPath(workspaceId, projectId), access)
+    const { check: verify, release } = openNarrationSession(workspaceId, projectId, actor, setLoss)
     const check = () => {
-      void access.check().then(
+      void verify().then(
         () => setTemporary(false),
         () => setTemporary(true),
       )

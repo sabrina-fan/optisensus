@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   isTerminalHypitFailure,
-  post,
   type Draft,
   type Plan,
   type Project,
   type Source,
 } from '../../../../../../lib/hypit.ts'
+import { requestAnalysis } from './hypit-client.ts'
 import type { DraftController } from './use-draft.ts'
 
 type AnalysisOperation = Parameters<Parameters<DraftController['action']>[1]>[0]
@@ -21,34 +21,6 @@ type AnalysisAttempt = {
   runId: number
   runRef: { current: number }
   signal: AbortSignal
-}
-
-type AnalysisInput = {
-  project: Project
-  source: Source
-  draft: Draft
-  run: string
-  signal: AbortSignal
-}
-
-function analysisBody(draft: Draft, source: Source, run: string) {
-  return {
-    source,
-    brief: draft.brief,
-    targetSeconds: draft.targetSeconds,
-    language: draft.language,
-    mode: draft.mode,
-    vision: draft.vision,
-    director: draft.director,
-    ...(draft.language ? { speech: draft.speech, speechVersion: draft.speechVersion ?? undefined } : {}),
-    run,
-  }
-}
-
-function requestAnalysis({ project, source, draft, run, signal }: AnalysisInput) {
-  return post<{ plan?: Plan; stage?: string }>(project, 'analyze', analysisBody(draft, source, run), {
-    signal,
-  })
 }
 
 function analysisSpeechVersion(state: DraftController, draft: Draft) {

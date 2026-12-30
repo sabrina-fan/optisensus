@@ -1,3 +1,4 @@
+import { previewBase } from './canvas-media.ts'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { CanvasNode, CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import styles from './Board.module.css'
@@ -22,18 +23,6 @@ function matchesFormat(node: CanvasNode, mime: string) {
   return formats.test(mime) && mime.toLowerCase().startsWith(kind + '/')
 }
 
-function previewBase(workspace: string, canvas: CanvasProject) {
-  if (!workspace || !canvas.id || !Number.isSafeInteger(canvas.version) || canvas.version < 1) return
-  return (
-    '/api/ic/canvas/' +
-    encodeURIComponent(workspace) +
-    '/canvases/' +
-    encodeURIComponent(canvas.id) +
-    '/media/preview?version=' +
-    canvas.version +
-    '&nodeId='
-  )
-}
 export function ArchiveScope({
   workspace,
   canvas,

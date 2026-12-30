@@ -4,11 +4,16 @@ import { useEffect, useRef, useState } from 'react'
 import type { StudioExport } from '../../../../../../lib/book-studio-client.ts'
 import { asRecord } from '../../../../../../lib/identity-client.ts'
 import { useWorkbenchSession } from '../../../../WorkbenchSessionProvider.tsx'
-import { downloadExport, readExport, type DownloadKind, type FilmScope } from './studio-export-download.ts'
+import {
+  downloadExport,
+  readExport,
+  type DownloadKind,
+  type FilmScope,
+} from '../../../../../../lib/book-studio-download.ts'
 import styles from './book-studio.module.css'
 import previewStyles from './preview.module.css'
 
-export type { FilmScope } from './studio-export-download.ts'
+export type { FilmScope } from '../../../../../../lib/book-studio-download.ts'
 
 function validAudioSize(size: unknown) {
   return typeof size === 'number' && Number.isInteger(size) && size > 0 && size <= 100_000_000

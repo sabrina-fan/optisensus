@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { generateStudioIdeas } from '../../../../../../lib/book-studio-client.ts'
-import { asRecord, readJsonRecord } from '../../../../../../lib/identity-client.ts'
+import { studioIdeaActor } from '../../../../../../lib/cy-attempt.ts'
 import { fetchModelSelections } from '../../../../../../lib/model-settings-client.ts'
 import type { StudioRun } from './useBookStudio.ts'
 import styles from './book-studio.module.css'
@@ -16,17 +16,10 @@ type Props = {
   run: StudioRun
 }
 
-async function actor() {
-  const response = await fetch('/api/auth/get-session', { cache: 'no-store', credentials: 'same-origin' })
-  const id = asRecord((await readJsonRecord(response))?.user)?.id
-  if (!response.ok || typeof id !== 'string' || !id) throw new Error('请重新登录后核对选稿权限。')
-  return id
-}
-
 type Order = { user: string; slot: string; key: string | null }
 
 async function pendingOrder(base: string, bookId: string, round: string): Promise<Order> {
-  const user = await actor()
+  const user = await studioIdeaActor()
   const slot = JSON.stringify(['book-ideas', user, base, bookId, round])
   return { user, slot, key: sessionStorage.getItem(slot) }
 }
@@ -62,7 +55,7 @@ function useGeneration({ base, bookId, researchRun, busy, canWrite, run }: Props
       async () => {
         const selections = await fetchModelSelections(base.replace(/\/books$/u, '/models'))
         const configured = selections.some((row) => row.purpose === 'book.ideas')
-        if ((await actor()) !== order.user) throw new Error('当前账号已变化，请刷新图书页。')
+        if ((await studioIdeaActor()) !== order.user) throw new Error('当前账号已变化，请刷新图书页。')
         const key = sessionStorage.getItem(order.slot) ?? 'book-ideas-ui-' + crypto.randomUUID()
         sessionStorage.setItem(order.slot, key)
         setOrder({ ...order, key })

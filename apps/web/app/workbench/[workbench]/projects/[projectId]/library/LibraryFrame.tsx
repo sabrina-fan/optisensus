@@ -3,15 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   listStudioAssets,
-  studioSourceVideoUrl,
   type StudioAsset,
   type StudioAssetVersion,
 } from '../../../../../../lib/frame-studio-api.ts'
 import type { LibraryItem } from '../../../../../../lib/library-types.ts'
-import { readBoundedStream } from '../../../../../../lib/proxy-body.ts'
+import { readVideoPrefix, videoPrefixLimit } from '../../../../../../lib/library-video.ts'
 import styles from './frame.module.css'
-
-const limit = 512 * 1024
 
 type Source = { base: string; version: StudioAssetVersion; deny: () => void }
 
@@ -54,30 +51,6 @@ export function useVideoVersions(base: string, items: readonly LibraryItem[]) {
   return index?.items === items ? index.versions : undefined
 }
 
-async function prefix({ base, version: v, deny }: Source, signal: AbortSignal) {
-  const length = Math.min(limit, v.byteSize)
-  const response = await fetch(studioSourceVideoUrl(base, v.versionId), {
-    headers: { Range: 'bytes=0-' + (length - 1) },
-    signal,
-    cache: 'no-store',
-    redirect: 'error',
-    mode: 'same-origin',
-    referrerPolicy: 'no-referrer',
-  })
-  if (
-    response.status !== 206 ||
-    response.headers.get('content-range') !== 'bytes 0-' + (length - 1) + '/' + v.byteSize ||
-    response.headers.get('content-type') !== v.contentType
-  ) {
-    if (response.status === 401 || response.status === 403) deny()
-    await response.body?.cancel()
-    return
-  }
-  const result = await readBoundedStream(response.body, length)
-  if (!result.ok || result.bytes.length !== length) return
-  return new Blob([new Uint8Array(result.bytes)], { type: v.contentType })
-}
-
 async function draw(canvas: HTMLCanvasElement, blob: Blob, signal: AbortSignal) {
   signal.throwIfAborted()
   const video = document.createElement('video')
@@ -106,13 +79,13 @@ async function draw(canvas: HTMLCanvasElement, blob: Blob, signal: AbortSignal) 
 }
 
 async function preview(source: Source, canvas: HTMLCanvasElement, signal: AbortSignal) {
-  const blob = await prefix(source, signal)
+  const blob = await readVideoPrefix(source, signal)
   if (!blob) return '预览不可用'
   try {
     await draw(canvas, blob, signal)
     return ''
   } catch {
-    if (signal.aborted || source.version.byteSize > limit) return '未取得首帧'
+    if (signal.aborted || source.version.byteSize > videoPrefixLimit) return '未取得首帧'
     return '浏览器无法解码，请检查文件或编码'
   }
 }

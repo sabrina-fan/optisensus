@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { bundleClient, type BundleSummary } from '../../../../../../lib/bundles.ts'
-import { readMedia } from '../../../../gallery/cy-assets.ts'
+import { readMedia } from '../../../../../../lib/cy-assets.ts'
 import type {
   CreationCatalog,
   CreationExportMeta,

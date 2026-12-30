@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { scriptPairingBasePath } from '../lib/script-pairing-client.ts'
 import {
   draftStatusText,
   formatTime,
@@ -267,4 +268,11 @@ test('文案选择下拉值解析：自动、不使用与指定文案，非法�
   assert.deepEqual(parseChoiceSelectValue('script:abc'), { choice: 'script', scriptId: 'abc' })
   assert.equal(parseChoiceSelectValue('script:'), undefined)
   assert.equal(parseChoiceSelectValue('overwrite'), undefined)
+})
+
+test('CY-004 配稿路径分别编码空间和项目', () => {
+  assert.equal(
+    scriptPairingBasePath('w/1', 'p#2'),
+    '/api/workbench/workspaces/w%2F1/workbenches/cy/projects/p%232/script-pairings',
+  )
 })

@@ -5,7 +5,7 @@ import { CyBundlePicker } from './CyBundlePicker.tsx'
 import type { BundleResource } from '../../../lib/bundles.ts'
 import css from './styles.module.css'
 import parts from '../CatalogParts.module.css'
-import { saveStyle } from './cy-assets.ts'
+import { saveStyle } from '../../../lib/cy-assets.ts'
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {

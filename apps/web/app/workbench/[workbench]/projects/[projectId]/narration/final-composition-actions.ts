@@ -1,3 +1,4 @@
+import { downloadFinalComposition } from '../../../../../../lib/jm-downloads.ts'
 import type { Dispatch, SetStateAction } from 'react'
 import { triggerBrowserDownload } from '../../../../../../lib/delivery-download.ts'
 import {
@@ -133,12 +134,6 @@ export async function runPreviewAction(
   })
 }
 
-async function fetchGrantBlob(url: string, method: string): Promise<Blob> {
-  const response = await fetch(url, { method, cache: 'no-store' })
-  if (!response.ok) throw new Error(`成片文件下载失败（${response.status}）`)
-  return response.blob()
-}
-
 export async function runDownloadAction(
   runtime: FinalCompositionRuntime,
   compositionId: string,
@@ -153,16 +148,7 @@ export async function runDownloadAction(
       runtime.setAction(`download-${compositionId}`)
       runtime.setNotice(null)
     },
-    work: async () => {
-      const grant = await issueFinalCompositionReadGrant(
-        runtime.workspaceId,
-        runtime.projectId,
-        runtime.taskId,
-        compositionId,
-        'transfer',
-      )
-      return fetchGrantBlob(grant.url, 'GET')
-    },
+    work: () => downloadFinalComposition(runtime, compositionId),
     success: (blob) => {
       const blobUrl = URL.createObjectURL(blob)
       triggerBrowserDownload(blobUrl, fileName)

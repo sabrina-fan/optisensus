@@ -1,9 +1,9 @@
 'use client'
 
+import { createNarrationApi } from '../../../../../../lib/narration-api.ts'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
 import {
-  fetchNarrationEditScript,
   restartNarrationTask,
   saveNarrationAsTemplate,
 } from '../../../../../../lib/narration-round-client.ts'
@@ -14,11 +14,8 @@ import type {
 } from '../../../../../../lib/narration-round-types.ts'
 import type { JmTask, NarrationNotice } from '../../../../../../lib/narration-types.ts'
 import { runAuthoringTask, type AuthoringLease, type AuthoringScope } from './authoring-scope.ts'
-import {
-  prepareRoundMediaDownload,
-  prepareRoundRecordDownload,
-  triggerBlobDownload,
-} from './narration-round-downloads.ts'
+import { prepareRoundMediaDownload, prepareRoundRecordDownload } from '../../../../../../lib/jm-downloads.ts'
+import { triggerBlobDownload } from './narration-round-downloads.ts'
 import { newRequestKey, restartBodyOf } from './narration-round-request.ts'
 import { useAuthoringScope } from './use-authoring-scope.ts'
 
@@ -39,7 +36,7 @@ function currentTaskOf(ctx: RoundActionContext): JmTask {
 
 function fetchTaskScript(ctx: RoundActionContext): Promise<JmEditScript> {
   const task = currentTaskOf(ctx)
-  return fetchNarrationEditScript(ctx.workspaceId, ctx.projectId, task.id)
+  return createNarrationApi(ctx.workspaceId, ctx.projectId).editScript(task)
 }
 
 function saveTaskTemplate(ctx: RoundActionContext) {

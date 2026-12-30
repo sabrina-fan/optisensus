@@ -1,5 +1,6 @@
 'use client'
 
+import { readSession } from '../../lib/workspace-client.ts'
 import { useEffect, useState, type RefObject } from 'react'
 import { asRecord, readJsonRecord } from '../../lib/identity-client.ts'
 import { sessionIdentity, type SessionIdentity } from '../../lib/workbench-session-identity.ts'
@@ -111,15 +112,7 @@ export function useSessionRevalidation(
     const source = scope.current ? undefined : legacy((request) => void accept(request))
     async function wake() {
       const read = source?.read ?? window.fetch
-      await accept(
-        read('/api/workbench', {
-          cache: 'no-store',
-          credentials: 'same-origin',
-          redirect: 'error',
-          headers: { Accept: 'application/json' },
-          signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
-        }),
-      )
+      await accept(readSession(signal, read))
     }
     listen(
       async () => {

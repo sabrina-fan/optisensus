@@ -1,0 +1,19 @@
+{
+  "IC-001": ["canvas", "canvasAccess", "canvasBundle"],
+  "IC-002": [],
+  "IC-003": ["canvas", "canvasMedia", "canvasNodes"],
+  "IC-004": [],
+  "IC-005": ["director", "directorActor", "directorModels", "panorama", "canvas"],
+  "IC-006": ["imageWorkflow", "workflowBatch"],
+  "IC-007": ["image", "imageProfiles", "imageEdit", "imageUpload", "generationPrompt"],
+  "IC-008": ["video", "videoAccess", "videoRequests", "generationPrompt"],
+  "IC-009": ["promptLibrary", "generationPrompt"],
+  "IC-010": ["assistant", "hypitBuild", "hypitFile", "hypitTransfer"],
+  "IC-011": ["shared.personalAssets", "shared.personalPreviews", "shared.bundles", "shared.upload"],
+  "IC-012": ["shared.auth", "shared.admin", "shared.models", "shared.budgetReview"],
+  "IC-013": ["hypit", "hypitStudio", "hypitBuild", "hypitFile", "hypitTransfer", "video"],
+  "IC-014": ["popost", "popostHandoff"],
+  "IC-015": ["remake", "remakeUpload", "remakePlan"],
+  "IC-016": ["depth", "depthSource"],
+  "IC-017": ["scriptVideo"]
+}

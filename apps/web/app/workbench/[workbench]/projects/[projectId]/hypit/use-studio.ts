@@ -1,7 +1,8 @@
 'use client'
 
 import { useRouter } from 'next/navigation.js'
-import { post, selectVideoModel, type Project } from '../../../../../../lib/hypit.ts'
+import { writeCanvas } from './hypit-client.ts'
+import { selectVideoModel, type Project } from '../../../../../../lib/hypit.ts'
 import { saveHypitPopostHandoff } from '../../../../../../lib/hypit-popost-handoff.ts'
 import { useAnalysis } from './use-analysis.ts'
 import { useDraft, type DraftController } from './use-draft.ts'
@@ -18,13 +19,13 @@ function saveCanvas(project: Project, state: DraftController, canvasId: string):
   const result = draft.task?.result
   const canvas = items.canvases.find((item) => item.id === canvasId)
   return action('正在写入画布', async (operation) => {
-    const response = await post<{ canvas: { name: string } }>(project, 'canvas', {
-      ...plan,
+    const response = await writeCanvas(
+      project,
+      plan,
       source,
-      canvasId,
-      expectedVersion: canvas?.version,
-      result: result && { assetId: result.assetId, versionId: result.version.versionId },
-    })
+      { canvasId, expectedVersion: canvas?.version },
+      result,
+    )
     if (!operation.isActive()) return
     operation.show('已写入画布 · ' + response.canvas.name)
     await reload(operation.isActive)

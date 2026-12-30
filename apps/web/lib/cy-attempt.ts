@@ -1,4 +1,12 @@
 import { sha256HexOf } from './upload-stream.ts'
+import { asRecord, readJsonRecord } from './identity-client.ts'
+
+export async function studioIdeaActor() {
+  const response = await fetch('/api/auth/get-session', { cache: 'no-store', credentials: 'same-origin' })
+  const id = asRecord((await readJsonRecord(response))?.user)?.id
+  if (!response.ok || typeof id !== 'string' || !id) throw new Error('请重新登录后核对选稿权限。')
+  return id
+}
 
 export async function currentCyActor(): Promise<string> {
   const response = await fetch('/api/auth/get-session', {

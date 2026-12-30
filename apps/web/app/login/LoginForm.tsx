@@ -1,5 +1,6 @@
 'use client'
 
+import { signIn } from '../../lib/auth-client.ts'
 import {
   ActionButton,
   FormMessage,
@@ -38,13 +39,7 @@ export function LoginForm({ sessionExpired = false }: { sessionExpired?: boolean
     await run('submit', async () => {
       setError('')
       try {
-        const response = await fetch('/api/auth/sign-in/email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ email, password }),
-          cache: 'no-store',
-          credentials: 'same-origin',
-        })
+        const response = await signIn(email, password)
         const payload = await readJsonRecord(response)
         if (!response.ok) {
           setError(safeErrorMessage(payload, '邮箱或密码错误'))

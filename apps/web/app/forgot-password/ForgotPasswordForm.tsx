@@ -1,5 +1,6 @@
 'use client'
 
+import { forgotPassword } from '../../lib/auth-client.ts'
 import { ActionButton, FormMessage, TextField, usePendingActions } from '@optisensus/ui'
 import { useState, type FormEvent } from 'react'
 import { AuthShell } from '../../lib/auth-shell.tsx'
@@ -14,13 +15,7 @@ export function ForgotPasswordForm() {
     event.preventDefault()
     await run('submit', async () => {
       try {
-        const response = await fetch('/api/auth/forgot-password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ email }),
-          cache: 'no-store',
-          credentials: 'same-origin',
-        })
+        const response = await forgotPassword(email)
         setStatus(response.status === 202 ? 'accepted' : 'error')
       } catch {
         setStatus('error')
