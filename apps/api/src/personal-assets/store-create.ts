@@ -78,6 +78,7 @@ export async function createEntriesOp(
   client: { $transaction<T>(fn: (tx: BusinessTransaction) => Promise<T>): Promise<T> },
   input: {
     scope: PersonalAssetScope
+    beforeCreate?: (tx: BusinessTransaction) => Promise<void>
     entries: PersonalAssetEntryWrite[]
     now: Date
     receiptId: string
@@ -85,6 +86,7 @@ export async function createEntriesOp(
 ): Promise<CreateEntriesResult> {
   try {
     return await client.$transaction(async (tx) => {
+      await input.beforeCreate?.(tx)
       await lockPersonalScope(tx, input.scope)
       const versions = versionRowsOf(input.scope, input.entries, input.now)
       for (const row of versions) {

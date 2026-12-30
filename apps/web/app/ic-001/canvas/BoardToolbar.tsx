@@ -1,3 +1,4 @@
+import { BoardLibrary } from './BoardLibrary.tsx'
 import { QuickBar } from './BoardQuick.tsx'
 import { ImageCommands, useImageTools, type Choose } from './BoardImageTools.tsx'
 import { settingsCopy } from './board-copy.ts'
@@ -69,6 +70,7 @@ export function Rail({ workspace, b, g, fit, edit }: RailProps) {
         >
           <BoardIcon name="地图" />
         </button>
+        <BoardLibrary b={b} hidden={!!g.menu} />
         <Tool name="适应" label="适应画布" onClick={fit} />
       </div>
       {map && <BoardMap b={b} onKeyDown={mapKey} />}

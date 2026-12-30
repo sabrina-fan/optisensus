@@ -505,6 +505,16 @@
     "kind": "api"
   },
   {
+    "features": ["IC-011"],
+    "operation": "保存本人画布节点固定版本",
+    "entry": "apps/web/app/ic-001/canvas/BoardLibrary.tsx",
+    "client": "ic.canvasLibrary.saveNode",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/canvas-library/{canvasId}/nodes/{nodeId}",
+    "test": "apps/web/test/ic-lib-node.spec.mts",
+    "kind": "api"
+  },
+  {
     "features": ["IC-003"],
     "operation": "生成文本节点",
     "entry": "apps/web/app/ic-001/canvas/canvas-node-generation.tsx",

@@ -1,3 +1,4 @@
+import { CanvasLibraryController } from './canvas-library/controller.js'
 import { RolesController } from './access-roles.controller.js'
 import { AppController } from './app.controller.js'
 import { IdentityController } from './identity.controller.js'
@@ -68,6 +69,7 @@ export const APP_CONTROLLERS = [
   ExtensionsController,
   TemplateController,
   CanvasController,
+  CanvasLibraryController,
   DepthController,
   CanvasAssistantController,
   McpCanvasController,
