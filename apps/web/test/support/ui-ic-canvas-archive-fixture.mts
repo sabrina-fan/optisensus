@@ -17,6 +17,7 @@ export type ArchiveFixture = {
 }
 
 export type ArchiveFixtureOptions = {
+  readThroughPlatform?: boolean
   email: string
   accountName: string
   workspaceName: string
@@ -132,7 +133,7 @@ export async function seedWorkspace(fixture: ArchiveFixture, prefix: string, cou
 }
 
 async function startArchiveFixture(options: ArchiveFixtureOptions) {
-  const services = await startWebServices()
+  const services = await startWebServices({ readThroughPlatform: options.readThroughPlatform ?? false })
   const account = await createSessionAccount(services.apiBase, options.email, options.accountName)
   const workspaceId = await createWorkspace(services.apiBase, account.email, options.workspaceName)
   await grantEntitlement(services.apiBase, account.cookie, workspaceId, 'ic')

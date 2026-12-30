@@ -1,5 +1,5 @@
 {
-  "IC-001": ["canvas", "canvasAccess", "canvasBundle", "shared.bundles"],
+  "IC-001": ["canvas", "canvasAccess", "canvasBundle", "canvasPackage", "shared.bundles"],
   "IC-002": ["canvasMedia"],
   "IC-003": [
     "canvas",

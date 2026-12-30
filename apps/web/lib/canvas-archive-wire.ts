@@ -9,6 +9,38 @@ import type {
   CanvasLayout,
   CanvasResult,
 } from './canvas-archive-types.ts'
+import { sha256HexOf } from './upload-stream.ts'
+
+const pendingImports = new Set<string>()
+
+export async function withCanvasImport<T>(
+  workspaceId: string,
+  identity: string,
+  write: () => Promise<CanvasResult<T>>,
+): Promise<CanvasResult<T>> {
+  const slot = 'ic-import:' + sha256HexOf(new TextEncoder().encode(workspaceId + '\n' + identity))
+  const busy = {
+    ok: false as const,
+    error: {
+      code: 'CANVAS_PACKAGE_IMPORT_IN_PROGRESS',
+      message: '同一份画布正在导入，请等待原操作完成',
+      status: 409,
+    },
+  }
+  if (pendingImports.has(slot)) return busy
+  pendingImports.add(slot)
+  try {
+    const locks = globalThis.navigator?.locks
+    if (!locks) return await write()
+    return await locks.request(slot, { ifAvailable: true }, (lock) => (lock ? write() : busy))
+  } finally {
+    pendingImports.delete(slot)
+  }
+}
+
+export function canvasArchiveBase(workspaceId: string): string {
+  return `/api/ic/canvas/${encodeURIComponent(workspaceId)}`
+}
 
 export function asRecord(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -130,7 +162,7 @@ function hasCanvasCollections(document: Record<string, unknown>): boolean {
   return collections.every((item) => Array.isArray(item))
 }
 
-function isCanvasDocument(value: unknown): value is CanvasDocument {
+export function isCanvasDocument(value: unknown): value is CanvasDocument {
   const document = asRecord(value)
   if (!document || !hasCanvasCollections(document)) return false
   return isBackgroundMode(document.backgroundMode) && isCanvasViewport(document.viewport)
@@ -142,6 +174,16 @@ export function parseCanvas(value: unknown): CanvasProject | undefined {
   const summary = parseSummary(record)
   if (!summary || !isCanvasDocument(record.document)) return undefined
   return { ...summary, document: record.document }
+}
+
+export function parseImportedCanvases(items: unknown[], status: number): CanvasResult<CanvasProject[]> {
+  const canvases: CanvasProject[] = []
+  for (const item of items) {
+    const canvas = parseCanvas(item)
+    if (!canvas) return invalidResponse(status)
+    canvases.push(canvas)
+  }
+  return { ok: true, value: canvases }
 }
 
 function redirectForFailure(failure: CanvasFailure): void {

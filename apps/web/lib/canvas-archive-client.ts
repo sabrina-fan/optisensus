@@ -15,23 +15,22 @@ import type {
 import {
   asRecord,
   base64Of,
+  canvasArchiveBase,
   failureOf,
   fileNameFromDisposition,
   invalidResponse,
   networkFailure,
   parseCanvas,
+  parseImportedCanvases,
   parseSummary,
   parseSummaries,
   readPayload,
   requestJson,
   sha256Hex,
+  withCanvasImport,
 } from './canvas-archive-wire.ts'
 
 export type * from './canvas-archive-types.ts'
-
-function canvasArchiveBase(workspaceId: string): string {
-  return `/api/ic/canvas/${encodeURIComponent(workspaceId)}`
-}
 
 export async function listCanvases(
   workspaceId: string,
@@ -191,16 +190,6 @@ export async function captureCanvasFrame(
   return { ok: true, value: { canvas, frame } }
 }
 
-function parseImportedCanvases(items: unknown[], status: number): CanvasResult<CanvasProject[]> {
-  const canvases: CanvasProject[] = []
-  for (const item of items) {
-    const canvas = parseCanvas(item)
-    if (!canvas) return invalidResponse(status)
-    canvases.push(canvas)
-  }
-  return { ok: true, value: canvases }
-}
-
 function readFailure(): { ok: false; error: { status: number; code: string; message: string } } {
   return {
     ok: false,
@@ -218,16 +207,28 @@ export async function importCanvasArchive(
 ): Promise<CanvasResult<CanvasArchiveImportValue>> {
   let archiveSha256: string
   let archiveBase64: string
+  const fileName = file.name
   try {
-    archiveSha256 = await sha256Hex(file.bytes)
-    archiveBase64 = base64Of(file.bytes)
+    const bytes = new Uint8Array(file.bytes)
+    archiveSha256 = await sha256Hex(bytes)
+    archiveBase64 = base64Of(bytes)
   } catch {
     return readFailure()
   }
+  return withCanvasImport(workspaceId, archiveSha256, () =>
+    writeArchive(workspaceId, { fileName, archiveSha256, archiveBase64 }),
+  )
+}
+
+async function writeArchive(
+  workspaceId: string,
+  body: { fileName: string; archiveSha256: string; archiveBase64: string },
+): Promise<CanvasResult<CanvasArchiveImportValue>> {
   const result = await requestJson(`${canvasArchiveBase(workspaceId)}/canvases/archive/import`, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ archiveBase64, fileName: file.name, archiveSha256 }),
+    body: JSON.stringify(body),
   })
   if (!result.ok) return result
   const payload = result.payload
@@ -256,6 +257,7 @@ export async function exportCanvasArchive(
         method: 'GET',
         headers: { Accept: 'application/zip' },
         credentials: 'same-origin',
+        redirect: 'error',
         cache: 'no-store',
       },
     )

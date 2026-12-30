@@ -68,6 +68,35 @@ export type CanvasDocument = {
 
 export type CanvasProject = CanvasProjectSummary & { document: CanvasDocument }
 
+export type CanvasExportPackage = {
+  app: 'infinite-canvas'
+  version: 3
+  exportedAt: string
+  projects: {
+    project: Pick<CanvasProject, 'id' | 'createdAt' | 'updatedAt'> &
+      Omit<CanvasDocument, 'media' | 'edges'> & { title: string; connections: CanvasEdge[] }
+    files: CanvasMediaSummary[]
+  }[]
+}
+
+export type CanvasPackageSelection = {
+  projectIds?: readonly string[]
+  exportedAt?: string
+}
+
+type ExportedProject = CanvasExportPackage['projects'][number]['project']
+
+export type CanvasPackageImport = {
+  package: Omit<CanvasExportPackage, 'projects'> & {
+    projects: readonly {
+      project: Pick<ExportedProject, 'id' | 'title' | 'createdAt' | 'updatedAt' | 'nodes' | 'connections'> &
+        Partial<ExportedProject>
+      files: readonly CanvasMediaSummary[]
+    }[]
+  }
+  mediaDigests?: Readonly<Record<string, string>>
+}
+
 export type CanvasPersonalImport = {
   nodeId: string
   entryId: string
