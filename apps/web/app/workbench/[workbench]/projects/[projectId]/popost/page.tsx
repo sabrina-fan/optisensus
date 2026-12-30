@@ -8,7 +8,8 @@ import {
 import { ProjectToolbar, ProjectContext } from '../../../../blocks/WorkspaceBlocks.tsx'
 import blocks from '../../../../blocks/WorkspaceBlocks.module.css'
 import { hypitSessionKey } from '../../../../../../lib/hypit-session.ts'
-import { loginFingerprint, type Transfer } from './handoff-access.ts'
+import { loginFingerprint } from './handoff-session.ts'
+import type { Transfer } from './handoff-access.ts'
 import type { Metadata } from 'next'
 import { AppShell, StateView } from '@optisensus/ui'
 import { WorkbenchShell } from '../../../../WorkbenchShell.tsx'
@@ -42,7 +43,7 @@ async function handoffScope(
   const handoff = typeof query.handoff === 'string' ? query.handoff : ''
   if (query.from !== 'hypit' || !handoff) return null
   return {
-    login: await loginFingerprint(base, cookie).catch(() => ''),
+    login: await loginFingerprint(base, cookie ? { Cookie: cookie } : {}).catch(() => ''),
     session: hypitSessionKey(cookie, workspaceId, projectId),
     workspaceId,
     projectId,

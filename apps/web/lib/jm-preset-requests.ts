@@ -1,7 +1,7 @@
-import { bundleClient, BundleClientError, type BundleSummary } from '../../../../../../lib/bundles.ts'
-import { narrationPresetAccess } from '../../../../../../lib/narration-access.ts'
-import { consumeWorkbenchReview } from '../../../../../../lib/workbench-review.ts'
-import { narrationProjectPath } from '../../../../../../lib/narration-client.ts'
+import { bundleClient, BundleClientError, type BundleSummary } from './bundles.ts'
+import { narrationPresetAccess } from './narration-access.ts'
+import { consumeWorkbenchReview } from './workbench-review.ts'
+import { narrationProjectPath } from './narration-client.ts'
 
 export function jmPresetClient(workspaceId: string, projectId: string) {
   const bundles = bundleClient(workspaceId, 'jm')

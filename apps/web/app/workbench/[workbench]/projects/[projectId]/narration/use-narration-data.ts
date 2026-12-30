@@ -1,3 +1,4 @@
+import { createNarrationApi } from '../../../../../../lib/narration-api.ts'
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   errorMessageOf,
@@ -57,13 +58,11 @@ type NarrationDataRequests = {
 }
 
 async function loadNarrationData(workspaceId: string, projectId: string): Promise<NarrationDataSnapshot> {
-  const [models, libraryData, tasks, trash] = await Promise.all([
-    fetchNarrationModels(workspaceId),
-    fetchNarrationLibraries(workspaceId),
-    fetchNarrationTasks(workspaceId, projectId),
+  const [data, trash] = await Promise.all([
+    createNarrationApi(workspaceId, projectId).load(),
     fetchNarrationTaskTrash(workspaceId, projectId),
   ])
-  return { models, ...libraryData, tasks, trash }
+  return { ...data, trash }
 }
 
 function useNarrationDataRequests(workspaceId: string, projectId: string, setters: NarrationDataSetters) {

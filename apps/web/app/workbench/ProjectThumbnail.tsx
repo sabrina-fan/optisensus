@@ -2,48 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { deliveryBasePath } from '../../lib/delivery-model.ts'
-import { asRecord, readJsonRecord } from '../../lib/identity-client.ts'
+import { requestCover, type Preview, type Status } from '../../lib/project-cover-client.ts'
 import type { ProjectSummary, WorkbenchKind } from '../../lib/workbench-model.ts'
 import { StudioMark } from './StudioPoster.tsx'
 import styles from './home.module.css'
 
 type Props = { workspaceId: string; kind: WorkbenchKind; project: ProjectSummary }
-type Preview = { src: string; expires: number }
-type Status = '加载预览' | '暂无成品图' | '预览已过期' | '预览不可用' | '预览无权限'
-
-async function requestCover(url: string, signal: AbortSignal): Promise<Preview | Status> {
-  try {
-    const response = await fetch(url, {
-      cache: 'no-store',
-      credentials: 'same-origin',
-      redirect: 'error',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
-    })
-    if (response.status === 401 || response.status === 403) return '预览无权限'
-    if (!response.ok) return '预览不可用'
-    return await parseCover(response)
-  } catch {
-    return '预览不可用'
-  }
-}
-
-async function parseCover(response: Response): Promise<Preview | Status> {
-  const body = await readJsonRecord(response)
-  const cover = asRecord(body?.cover)
-  if (body?.status !== 'ok' || !cover) return '预览不可用'
-  if (cover.state === 'empty') return '暂无成品图'
-  if (cover.state === 'expired') return '预览已过期'
-  if (cover.state !== 'ready') return '预览不可用'
-  return preview(cover)
-}
-
-function preview({ jpeg, expiresAt }: Record<string, unknown>): Preview | Status {
-  if (typeof jpeg !== 'string' || jpeg.length > 160000 || !/^\/9j\/[A-Za-z0-9+/]+=*$/u.test(jpeg))
-    return '预览不可用'
-  const expires = typeof expiresAt === 'string' ? Date.parse(expiresAt) : NaN
-  return expires > Date.now() ? { src: 'data:image/jpeg;base64,' + jpeg, expires } : '预览已过期'
-}
-
 function usePreview(path: string) {
   const ref = useRef<HTMLSpanElement>(null)
   const [value, setValue] = useState<Status | Preview>('加载预览')

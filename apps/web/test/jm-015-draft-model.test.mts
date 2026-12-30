@@ -9,6 +9,7 @@ import { buildNarrationPayload, emptyNarrationForm } from '../lib/narration-form
 import { draftSnapshotToRaw, parseDraftEnvelope, parseDraftSnapshot } from '../lib/narration-draft-parse.ts'
 import { editorBaselineOf, snapshotFromState } from '../lib/narration-draft-model.ts'
 import { buildMergedUpdatePayload } from '../lib/narration-save-merge.ts'
+import { createNarrationApi } from '../lib/narration-api.ts'
 import {
   parseEditScriptEnvelope,
   parseRestartEnvelope,
@@ -330,6 +331,18 @@ test('JM-015 导出只接收当前任务的独立剪辑稿', async (t) => {
   const download = (task: string) => fetchNarrationEditScript('space', 'project', task)
   assert.deepEqual((await download('task-a')).export, script)
   await assert.rejects(download('task-b'), { code: 'NARRATION_RESPONSE_INVALID' })
+  const api = createNarrationApi('space', 'project')
+  const task = taskFixture({ id: 'task-a', version: 3 })
+  assert.deepEqual((await api.editScript(task)).export, script)
+  await assert.rejects(api.editScript({ ...task, version: 2 }), /任务已更新/u)
+})
+
+test('JM-001 共享保存使用已加载的模型，无效预算不发送请求', async (context) => {
+  const requests = context.mock.method(globalThis, 'fetch', async () => Response.error())
+  const api = createNarrationApi('space', 'project')
+  const form = { ...emptyNarrationForm(), name: '合成任务', budgetCny: '1.0000001' }
+  await assert.rejects(api.save(null, form, []), /人民币预算/u)
+  assert.equal(requests.mock.callCount(), 0)
 })
 
 test('JM-015 历史记录下载必须与请求的任务和轮次一致', async (t) => {

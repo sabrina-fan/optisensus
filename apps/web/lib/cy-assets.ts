@@ -1,8 +1,8 @@
-import { galleryBasePath } from '../../../lib/gallery-model.ts'
-import { bundleClient, type BundleResource } from '../../../lib/bundles.ts'
-import { scriptPairingAssetsBase, uploadCyFile } from '../../../lib/script-pairing-upload.ts'
-import { sha256OfBlob } from '../../../lib/upload-stream.ts'
-import { createGalleryTemplate } from '../../../lib/gallery-client.ts'
+import { galleryBasePath } from './gallery-model.ts'
+import { bundleClient, type BundleResource } from './bundles.ts'
+import { scriptPairingAssetsBase, uploadCyFile } from './script-pairing-upload.ts'
+import { sha256OfBlob } from './upload-stream.ts'
+import { createGalleryTemplate } from './gallery-client.ts'
 export async function saveStyle(workspaceId: string, item: BundleResource) {
   const result = await createGalleryTemplate(galleryBasePath(workspaceId), { bundleId: item.id })
   if (!result.ok) throw new Error(result.message)
@@ -48,3 +48,5 @@ export async function projectMedia(
   const result = await uploadCyFile(base, file, category)
   return { ...result, fileName }
 }
+
+export { galleryBasePath, galleryProjectBasePath } from './gallery-model.ts'

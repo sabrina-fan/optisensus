@@ -224,3 +224,5 @@ export function parseEventFrameData(frame: SseFrame): FrameJobEvent | undefined 
     return undefined
   }
 }
+
+export { frameJobsBasePath } from './frame-jobs-model.ts'

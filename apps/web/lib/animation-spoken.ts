@@ -3,7 +3,7 @@ import { editorBasePath, fetchEditorState, saveEditorDraft } from './editor-clie
 import { draftFromSnapshot, parsePauseTrimAnalysis, savePayloadOf } from './editor-model.ts'
 import type { EditorPauseTrimAnalysisView, EditorRevisionDetail } from './editor-types.ts'
 import { asRecord, readJsonRecord, safeErrorMessage } from './identity-client.ts'
-import { fetchScriptPairingBoard } from './script-pairing-client.ts'
+import { fetchScriptPairingBoard, scriptPairingBasePath } from './script-pairing-client.ts'
 import type { ScriptPairingVideoView } from './script-pairing-types.ts'
 
 export type SpokenProject = { workspaceId: string; projectId: string }
@@ -46,13 +46,7 @@ export async function spokenProject({ workspaceId, projectId }: SpokenProject) {
   const base = editorBasePath(workspaceId, projectId)
   const [editor, board] = await Promise.all([
     fetchEditorState(base),
-    fetchScriptPairingBoard(
-      '/api/workbench/workspaces/' +
-        encodeURIComponent(workspaceId) +
-        '/workbenches/cy/projects/' +
-        encodeURIComponent(projectId) +
-        '/script-pairings',
-    ),
+    fetchScriptPairingBoard(scriptPairingBasePath(workspaceId, projectId)),
   ])
   const active = editor.active
   if (!active) return { hint: '先在原片配稿中生成底稿，再用同一原片初始化工程。' }

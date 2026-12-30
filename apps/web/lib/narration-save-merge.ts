@@ -51,11 +51,7 @@ function promptEditsOf(
   return edits.length > 0 ? edits : undefined
 }
 
-type MergeInput = {
-  form: NarrationForm
-  model: ModelCapability | undefined
-  snapshot: NarrationSnapshot | undefined
-  currentTask: JmTask
+export type NarrationEdits = {
   segmentDrafts: readonly NarrationDraftSegment[]
   prompts: JmTaskPrompts | null
   shootingMode: JmShootingMode
@@ -63,9 +59,19 @@ type MergeInput = {
   promptDrafts: Record<number, string>
 }
 
+type MergeInput = {
+  form: NarrationForm
+  model: ModelCapability | undefined
+  snapshot: NarrationSnapshot | undefined
+  currentTask: JmTask
+} & (NarrationEdits | { segmentDrafts?: never })
+
 export function buildMergedUpdatePayload(input: MergeInput): NarrationFormResult<NarrationUpdatePayload> {
   const payload = buildNarrationPayload(input.form, input.model, input.snapshot)
   if (!payload.ok) return payload
+  if (!input.segmentDrafts) {
+    return { ok: true, value: { ...payload.value, expectedVersion: input.currentTask.version } }
+  }
   const extras: {
     expectedVersion: number
     segments?: NarrationSegmentInput[]

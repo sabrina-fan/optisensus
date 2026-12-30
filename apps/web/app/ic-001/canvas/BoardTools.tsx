@@ -15,7 +15,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { asRecord, readJsonRecord, type JsonRecord } from '../../../lib/identity-client.ts'
+import { sourceActor } from './canvas-access.ts'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import { creationLinks, workspaceTools } from '../../workbench/[workbench]/project-links.ts'
 import type { CanvasWorkspaceController } from './use-canvas-workspace.ts'
@@ -159,49 +159,6 @@ export function CanvasSources({
           ),
         )}
     </SourceContext.Provider>
-  )
-}
-
-async function sourceRead(url: string, signal: AbortSignal) {
-  const response = await fetch(url, { cache: 'no-store', signal })
-  if ([401, 403, 404].includes(response.status)) return null
-  if (!response.ok) throw new Error('无法核对权限')
-  return readJsonRecord(response)
-}
-
-async function sourceActor(detail: WorkbenchDetail, signal: AbortSignal, retained: boolean) {
-  const base = '/api/workbench/workspaces/' + encodeURIComponent(detail.workspace.id)
-  const scope = await sourceRead(base + '/workbenches/ic/projects', signal)
-  if (!matchesAccess(scope, detail)) return null
-  // 已访问的面板含本地输入。项目回执可能在撤权后才抵达，重新挂回前核对当前授权和身份。
-  if (retained && !(await currentGrant(detail, signal))) return null
-  const user = asRecord((await sourceRead('/api/auth/get-session', signal))?.user)
-  return typeof user?.id === 'string' ? user.id : null
-}
-
-async function currentGrant(detail: WorkbenchDetail, signal: AbortSignal) {
-  const spaces = (await sourceRead('/api/workbench/workbenches', signal))?.workspaces
-  const space = Array.isArray(spaces) && spaces.map(asRecord).find((item) => item?.id === detail.workspace.id)
-  const entries = space && space.workbenches
-  return (
-    Array.isArray(entries) &&
-    entries.map(asRecord).some((item) => item?.workbench === 'ic' && matchesGrant(item, detail))
-  )
-}
-
-function matchesAccess(scope: JsonRecord | null | undefined, detail: WorkbenchDetail) {
-  return (
-    scope?.status === 'ok' &&
-    asRecord(scope.workspace)?.id === detail.workspace.id &&
-    matchesGrant(scope, detail)
-  )
-}
-function matchesGrant(scope: JsonRecord, detail: WorkbenchDetail) {
-  return (
-    scope.entitlementId === detail.entitlementId &&
-    scope.role === detail.role &&
-    scope.canWrite === detail.canWrite &&
-    scope.canConfigure === detail.canConfigure
   )
 }
 

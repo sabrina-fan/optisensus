@@ -1,5 +1,5 @@
 import { mediaGrant } from './media-tools.ts'
-import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
+import type { CanvasDocument, CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import { parseCanvas } from '../../../lib/canvas-archive-wire.ts'
 import { listCanvases, openCanvas } from '../../../lib/canvas-archive-client.ts'
 import { fetchModelCapabilities, modelSettingsBase } from '../../../lib/model-settings-client.ts'
@@ -15,7 +15,6 @@ import {
   type AssistantParser,
 } from './assistant-parsers.ts'
 import {
-  syntheticCanvasDocument,
   type AssistantAudit,
   type AssistantChange,
   type AssistantChangeDetail,
@@ -120,11 +119,12 @@ export async function loadCanvas(
   return { ok: true, value: opened.value }
 }
 
-export function createSyntheticCanvas(
+export function createCanvas(
   workspaceId: string,
   name: string,
+  document: CanvasDocument,
 ): Promise<AssistantResult<CanvasProject>> {
-  return send(canvasRoot(workspaceId), 'POST', { name, document: syntheticCanvasDocument() }, (record) => {
+  return send(canvasRoot(workspaceId), 'POST', { name, document }, (record) => {
     const canvas = parseCanvas(record.canvas)
     if (!canvas || !IDENTIFIER.test(canvas.id)) return undefined
     return canvas

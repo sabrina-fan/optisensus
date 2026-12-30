@@ -1,8 +1,8 @@
-import { openStudioBook, type StudioExport } from '../../../../../../lib/book-studio-client.ts'
-import { asRecord, readJsonRecord } from '../../../../../../lib/identity-client.ts'
-import { sha256OfBlob } from '../../../../../../lib/upload-stream.ts'
-import { sessionAccountKey } from '../../../../../../lib/workbench-session-identity.ts'
-import { triggerDeliveryDownload } from '../../../../../../lib/editor-delivery-client.ts'
+import { openStudioBook, type StudioExport } from './book-studio-client.ts'
+import { asRecord, readJsonRecord } from './identity-client.ts'
+import { sha256OfBlob } from './upload-stream.ts'
+import { sessionAccountKey } from './workbench-session-identity.ts'
+import { triggerDeliveryDownload } from './editor-delivery-client.ts'
 
 export type FilmScope = { base: string; bookId: string; draftId: string }
 export type DownloadKind = 'film' | 'srt' | 'project'

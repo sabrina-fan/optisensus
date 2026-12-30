@@ -3,7 +3,7 @@ import { bundleClient, type BundleResource } from '../../../../../../lib/bundles
 import { currentCyActor } from '../../../../../../lib/cy-attempt.ts'
 import { referenceAssetKey, videoAssetOptions } from '../../../../../../lib/reference-proposal-model.ts'
 import { fetchPreviewAssets } from '../../../../../../lib/preview-client.ts'
-import { projectMedia, readMedia } from '../../../../gallery/cy-assets.ts'
+import { projectMedia, readMedia } from '../../../../../../lib/cy-assets.ts'
 
 type Scope = { workspaceId: string; projectId: string; actor: string; assetsBase: string }
 function slot(s: Scope) {

@@ -1,0 +1,38 @@
+{
+  "CY-001": ["editor", "editorDelivery", "sound"],
+  "CY-002": ["shared.library", "frameStudio", "libraryVideo"],
+  "CY-003": ["animation", "animationSpoken", "cyAssets", "editor", "scriptPairing"],
+  "CY-004": ["scriptPairing", "scriptPairingUpload"],
+  "CY-005": ["referenceProposal", "cyAttempt", "cyAssets", "editor"],
+  "CY-006": [
+    "editApproval",
+    "editApprovalOriginal",
+    "animation",
+    "editor",
+    "editRevision",
+    "referenceProposal"
+  ],
+  "CY-007": ["editRevision", "editRevisionRetry", "frameJobs", "frameStudio", "cyAttempt"],
+  "CY-008": ["editApproval", "projectHistory"],
+  "CY-009": ["gallery", "cyAssets"],
+  "CY-010": ["bookStudio", "bookPages"],
+  "CY-011": [
+    "cyAttempt",
+    "bookStudio",
+    "bookCreation",
+    "cyAssets",
+    "frameJobs",
+    "frameStudio",
+    "gallery",
+    "scriptPairingUpload"
+  ],
+  "CY-012": ["bookCreation", "bookStudio"],
+  "CY-013": ["manuscript", "editor"],
+  "CY-014": ["sound", "cyAssets"],
+  "CY-015": ["bookBatch", "bookCreation", "bookStudio"],
+  "CY-016": ["editorDelivery", "bookDownload", "editor", "bookStudio"],
+  "CY-017": [],
+  "CY-018": [],
+  "CY-019": [],
+  "CY-020": []
+}

@@ -1,5 +1,6 @@
 'use client'
 
+import { changePassword } from '../../lib/auth-client.ts'
 import { ActionButton, FormMessage, PasswordField, usePasswordPair, usePendingActions } from '@optisensus/ui'
 import { useState, type FormEvent } from 'react'
 import { AuthShell } from '../../lib/auth-shell.tsx'
@@ -64,13 +65,7 @@ export function ChangePasswordForm({
 }
 
 async function submitNewPassword(currentPassword: string, newPassword: string): Promise<string | null> {
-  const response = await fetch('/api/auth/change-password', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ currentPassword, newPassword }),
-    cache: 'no-store',
-    credentials: 'same-origin',
-  })
+  const response = await changePassword(currentPassword, newPassword)
   if (response.ok) return null
   const payload = await readJsonRecord(response)
   return safeErrorMessage(payload, '修改密码失败，请检查输入')

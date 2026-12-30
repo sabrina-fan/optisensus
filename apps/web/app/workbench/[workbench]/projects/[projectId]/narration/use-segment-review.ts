@@ -1,6 +1,6 @@
 import { useCurrentTail } from './use-current-tail.ts'
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import { fetchModelCapabilities, modelSettingsBase } from '../../../../../../lib/model-settings-client.ts'
+import { fetchSpeechModels } from '../../../../../../lib/jm-speech-models.ts'
 import { fetchSegmentReviews, reviewErrorInfo } from '../../../../../../lib/jm-review-client.ts'
 import type { JmSegmentReviewsState } from '../../../../../../lib/jm-review-types.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
@@ -147,10 +147,9 @@ function useSegmentReviewModels(
       return
     }
     const ticket = requests.begin()
-    const base = modelSettingsBase(workspaceId, 'jm')
     Promise.all([
-      fetchModelCapabilities(base, 'speech.transcribe'),
-      key === undefined ? fetchModelCapabilities(base, 'speech.analyze') : [],
+      fetchSpeechModels(workspaceId, 'speech.transcribe'),
+      key === undefined ? fetchSpeechModels(workspaceId, 'speech.analyze') : [],
     ])
       .then(([transcribeProfiles, analysisProfiles]) => {
         if (!requests.isCurrent(ticket)) return

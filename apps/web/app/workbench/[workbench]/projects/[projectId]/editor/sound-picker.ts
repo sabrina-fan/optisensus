@@ -2,7 +2,7 @@ import { bundleClient, type BundleResource, type BundleSummary } from '../../../
 import type { SoundDraft, SoundPreviewCue } from '../../../../../../lib/sound-draft-types.ts'
 import { createExternalDraft, previewCuesOf } from '../../../../../../lib/sound-model.ts'
 import type { SoundSnapshot } from '../../../../../../lib/sound-types.ts'
-import { projectMedia, readMedia } from '../../../../gallery/cy-assets.ts'
+import { projectMedia, readMedia } from '../../../../../../lib/cy-assets.ts'
 
 // The revision limit includes manually registered sounds and the music track.
 const capacity = 40

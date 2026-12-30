@@ -1,19 +1,10 @@
 import type { EditorContext } from './use-editor-core.ts'
 import type { TourEditorState } from './use-tour-state.ts'
 import type { JmTask, NarrationUpdatePayload } from '../../../../../../lib/narration-types.ts'
-import {
-  createNarrationTask,
-  updateNarrationTask,
-  errorMessageOf,
-} from '../../../../../../lib/narration-client.ts'
-import {
-  buildNarrationPayload,
-  formFromTask,
-  selectedModelOf,
-  snapshotOfTask,
-} from '../../../../../../lib/narration-form.ts'
+import { errorMessageOf } from '../../../../../../lib/narration-client.ts'
+import { formFromTask } from '../../../../../../lib/narration-form.ts'
 import { planRowsFromDetail } from '../../../../../../lib/narration-tour-form.ts'
-import { buildMergedUpdatePayload } from '../../../../../../lib/narration-save-merge.ts'
+import { prepareNarrationSave, type NarrationUpdate } from '../../../../../../lib/narration-save-api.ts'
 import { saveTourAndReadBack } from '../../../../../../lib/narration-tour-actions.ts'
 import { initialAppearance } from './jm-presets.ts'
 import type { AuthoringLease } from './authoring-scope.ts'
@@ -59,58 +50,47 @@ export async function saveAction(context: EditorContext, tour: TourEditorState):
   if (!context.canWrite || context.busy) return
   context.setFormError(null)
   context.setNotice(null)
-  const model = selectedModelOf(context.models, context.form.modelProfileKey)
-  const taskBefore = context.currentTask
-  const { form } = context
-  const hadDraft = context.draft.hasDraft()
-  const tourFields = context.form.kind === 'tour' ? { tour_settings: context.form.tourSettings } : {}
-  if (taskBefore) {
-    if (context.promptsState.pendingPromptEdits && !context.draft.retryPrompts) {
-      context.setNotice({ tone: 'error', text: '提示词修改尚未与当前版本核对，请在提示词加载完成后再保存。' })
-      return
-    }
-    const merged = buildMergedUpdatePayload({
-      form,
-      model,
-      snapshot: snapshotOfTask(taskBefore),
-      currentTask: taskBefore,
-      segmentDrafts: context.segmentation.segmentDrafts,
-      prompts: context.promptsState.prompts,
-      shootingMode: context.promptsState.shootingMode,
-      wardrobe: context.promptsState.wardrobe,
-      promptDrafts: context.promptsState.promptDrafts,
-    })
-    if (!merged.ok) {
-      context.setFormError(merged.message)
-      return
-    }
-    await updateDraft(context, tour, taskBefore, hadDraft, {
-      ...merged.value,
-      ...context.draft.retryPrompts,
-      ...tourFields,
-    })
+  const { currentTask, form, models, workspaceId, projectId, promptsState, draft } = context
+  const hadDraft = draft.hasDraft()
+  if (currentTask && promptsState.pendingPromptEdits && !draft.retryPrompts) {
+    context.setNotice({ tone: 'error', text: '提示词修改尚未与当前版本核对，请在提示词加载完成后再保存。' })
     return
   }
-  const created = buildNarrationPayload(form, model, snapshotOfTask(null))
-  if (!created.ok) {
-    context.setFormError(created.message)
-    return
-  }
-  await persistSavedTask(context, null, false, () =>
-    createNarrationTask(context.workspaceId, context.projectId, {
-      ...created.value,
-      ...initialAppearance(context.promptsState),
-      ...tourFields,
-      kind: context.form.kind,
-    }),
+  const prepared = prepareNarrationSave(
+    { workspaceId, projectId },
+    currentTask,
+    form,
+    models,
+    currentTask
+      ? {
+          edits: {
+            segmentDrafts: context.segmentation.segmentDrafts,
+            prompts: promptsState.prompts,
+            shootingMode: promptsState.shootingMode,
+            wardrobe: promptsState.wardrobe,
+            promptDrafts: promptsState.promptDrafts,
+          },
+          retry: draft.retryPrompts,
+        }
+      : { appearance: initialAppearance(promptsState) },
   )
+  if (!prepared.ok) {
+    context.setFormError(prepared.message)
+    return
+  }
+  const request = prepared.value
+  if (request.task === null) {
+    await persistSavedTask(context, null, false, request.save)
+    return
+  }
+  await updateDraft(context, tour, hadDraft, request)
 }
+
 async function updateDraft(
   context: EditorContext,
   tour: TourEditorState,
-  taskBefore: JmTask,
   hadDraft: boolean,
-  payload: NarrationUpdatePayload,
+  { task: taskBefore, payload, save }: NarrationUpdate,
 ) {
   const planChanged = changedPlan(tour, taskBefore)
   if (
@@ -126,12 +106,7 @@ async function updateDraft(
     return
   }
   await persistSavedTask(context, taskBefore, hadDraft, async (lease) => {
-    const update = (expectedVersion: number) =>
-      updateNarrationTask(context.workspaceId, context.projectId, taskBefore.id, {
-        ...payload,
-        expectedVersion,
-      })
-    if (!planChanged) return update(taskBefore.version)
+    if (!planChanged) return save()
     if (tour.detailLoading || tour.detail?.locked || tour.detailError)
       throw new Error('当前路线不可保存，请核对后重试。')
     const saved = await saveTourAndReadBack(context.workspaceId, context.projectId, taskBefore.id, {
@@ -141,7 +116,7 @@ async function updateDraft(
     })
     if (!context.authoring.isActive(lease)) return saved.task
     try {
-      return await update(saved.task.version)
+      return await save(saved.task.version)
     } catch (error) {
       if (context.authoring.isActive(lease)) {
         tour.acceptSavedPlan(saved.task, saved.tour)

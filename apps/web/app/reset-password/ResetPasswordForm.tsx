@@ -1,5 +1,6 @@
 'use client'
 
+import { resetPassword } from '../../lib/auth-client.ts'
 import { ActionButton, FormMessage, usePasswordPair, usePendingActions } from '@optisensus/ui'
 import { useState, type FormEvent } from 'react'
 import { AuthShell } from '../../lib/auth-shell.tsx'
@@ -19,13 +20,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     await run('submit', async () => {
       setError('')
       try {
-        const response = await fetch('/api/auth/reset-password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ token, newPassword }),
-          cache: 'no-store',
-          credentials: 'same-origin',
-        })
+        const response = await resetPassword(token, newPassword)
         const payload = await readJsonRecord(response)
         if (!response.ok) {
           setError(safeErrorMessage(payload, '重置链接无效或已过期'))

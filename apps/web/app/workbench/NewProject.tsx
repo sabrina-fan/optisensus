@@ -1,5 +1,6 @@
 'use client'
 
+import { createProject } from '../../lib/workspace-client.ts'
 import { refreshDeniedAccess } from '../../lib/access-refresh.ts'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { asRecord, readJsonRecord } from '../../lib/identity-client.ts'
@@ -11,15 +12,7 @@ type Target = { workspaceId: string; workbench: WorkbenchKind; workspaceName: st
 
 async function create(target: Target, name: string) {
   const { workspaceId, workbench } = target
-  const url =
-    '/api/workbench/workspaces/' + encodeURIComponent(workspaceId) + '/workbenches/' + workbench + '/projects'
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name }),
-    signal: AbortSignal.timeout(15000),
-    redirect: 'error',
-  })
+  const response = await createProject(workspaceId, workbench, name)
   if (response.status === 401) return { error: '登录已过期，请重新登录。' }
   if (response.status === 403) refreshDeniedAccess(response, await readJsonRecord(response))
   if ([403, 404].includes(response.status)) return { error: '当前工作台已不可写，请刷新后查看权限。' }

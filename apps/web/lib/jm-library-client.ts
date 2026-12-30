@@ -1,11 +1,11 @@
-import { asRecord } from '../../../../../../lib/identity-client.ts'
-import { parseUploadTicketEnvelope } from '../../../../../../lib/jm-transcription-parse.ts'
-import { uploadJmParts } from '../../../../../../lib/jm-upload-part.ts'
-import { requestNarration, type Parser } from '../../../../../../lib/narration-client.ts'
-import { parseReadGrantEnvelope } from '../../../../../../lib/narration-prompt-parse.ts'
-import type { JmRole } from '../../../../../../lib/narration-types.ts'
-import { UploadPartError, uploadFailure } from '../../../../../../lib/upload-grant.ts'
-import { sha256OfBlob } from '../../../../../../lib/upload-stream.ts'
+import { asRecord } from './identity-client.ts'
+import { parseUploadTicketEnvelope } from './jm-transcription-parse.ts'
+import { uploadJmParts } from './jm-upload-part.ts'
+import { requestNarration, type Parser } from './narration-client.ts'
+import { parseReadGrantEnvelope } from './narration-prompt-parse.ts'
+import type { JmRole } from './narration-types.ts'
+import { UploadPartError, uploadFailure } from './upload-grant.ts'
+import { sha256OfBlob } from './upload-stream.ts'
 
 function entry(value: unknown) {
   const item = asRecord(value)

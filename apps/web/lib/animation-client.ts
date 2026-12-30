@@ -1,3 +1,4 @@
+import type { BundleResource } from './bundles.ts'
 import {
   parseAnimationConsistencyPayload,
   parseAnimationRecipes,
@@ -18,7 +19,7 @@ import type {
   AnimationTemplateSummary,
   AnimationVerification,
 } from './animation-types.ts'
-import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 
 export class AnimationApiError extends Error {
   override readonly name = 'AnimationApiError'
@@ -160,4 +161,33 @@ export function animationErrorText(cause: unknown, fallback: string): string {
   if (cause instanceof AnimationApiError) return `${cause.message}（${cause.code}）`
   if (cause instanceof Error && cause.message.length > 0) return cause.message
   return fallback
+}
+
+export async function createCardTemplate(
+  ws: string,
+  r: Pick<BundleResource, 'key' | 'version'>,
+  title: string,
+) {
+  const response = await fetch(animationTemplatesBasePath(ws), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(30000),
+    body: JSON.stringify({
+      kind: 'editing-style',
+      name: r.key + ' v' + r.version + ' · ' + title.slice(0, 24) + ' · ' + crypto.randomUUID().slice(0, 8),
+      snapshot: {
+        format: 'optisensus.animation-template@1',
+        recipe: { id: 'card-motion', version: 1 },
+        effect: 'motion-bar',
+        title,
+        font: { family: 'Noto Sans CJK SC' },
+        audio: { mode: 'silent' },
+      },
+    }),
+  })
+  if (!response.ok) throw new Error('无法新建卡片模板，请核对项目权限和标题')
+  const template = asRecord((await readJsonRecord(response))?.template)
+  if (typeof template?.templateId !== 'string' || template.version !== 1) throw new Error('模板版本异常')
+  return { templateId: String(template.templateId), version: 1 }
 }

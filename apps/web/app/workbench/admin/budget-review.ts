@@ -1,3 +1,4 @@
+import { listWorkspaces } from '../../../lib/workspace-client.ts'
 import { asRecord, readJsonRecord, type JsonRecord } from '../../../lib/identity-client.ts'
 import {
   rawQuantity,
@@ -147,6 +148,10 @@ async function request(url: string, signal: AbortSignal, body?: object) {
     ...(body ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
   })
+  return reviewResponse(response)
+}
+
+async function reviewResponse(response: Response) {
   if ([401, 403, 404].includes(response.status)) throw new ReviewError('denied')
   if (response.status === 409) throw new ReviewError('conflict')
   if (!response.ok)
@@ -158,7 +163,7 @@ async function request(url: string, signal: AbortSignal, body?: object) {
 
 // 待核读接口也允许成员查询本人记录。展开前核对当前工作台，并绑定服务端签发的授权。
 export async function manager(scope: Scope, signal: AbortSignal) {
-  const data = await request('/api/workbench/workbenches', signal)
+  const data = await reviewResponse(await listWorkspaces(signal))
   requireValid(data.status === 'ok' && Array.isArray(data.workspaces))
   const space = data.workspaces.map(asRecord).find((w) => w?.id === scope.workspaceId)
   const entries = space?.workbenches

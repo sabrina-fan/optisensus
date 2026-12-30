@@ -9,6 +9,7 @@ import {
   renameScriptPairingScript,
   saveScriptPairingCorrections,
   saveScriptPairingManuscript,
+  scriptPairingBasePath,
   scriptPairingErrorText,
   transcribeScriptPairingVideo,
 } from '../../../../../../lib/script-pairing-client.ts'
@@ -285,7 +286,7 @@ export function useScriptPairingWorkspace(
   projectId: string,
   canWrite: boolean,
 ): ScriptPairingWorkspaceState {
-  const base = `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/cy/projects/${encodeURIComponent(projectId)}/script-pairings`
+  const base = scriptPairingBasePath(workspaceId, projectId)
   const operation = usePairingOperation(`${workspaceId}\0${projectId}\0${base}`)
   const { board, setBoard, loading, loadError } = useScriptPairingBoard(base)
   const model = useScriptPairingModel(workspaceId, canWrite)

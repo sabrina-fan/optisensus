@@ -1,5 +1,6 @@
 'use client'
 
+import { signOut } from '../../lib/auth-client.ts'
 import { AppShell, FormMessage, type ShellUser, type ShellWorkspaceGroup } from '@optisensus/ui'
 import { useRouter } from 'next/navigation.js'
 import {
@@ -25,12 +26,7 @@ const overview = { key: overviewNavigationKey(), label: '工作空间总览', hr
 
 async function requestSignOut() {
   try {
-    const response = await fetch('/api/auth/sign-out', {
-      method: 'POST',
-      headers: { Accept: 'application/json' },
-      credentials: 'same-origin',
-      signal: AbortSignal.timeout(10000),
-    })
+    const response = await signOut()
     if (response.status === 401) return 'expired'
     if (response.ok && (await readJsonRecord(response))?.success === true) return 'signed-out'
     return 'failed'

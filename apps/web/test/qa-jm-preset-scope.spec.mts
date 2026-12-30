@@ -1,6 +1,6 @@
 import { recordWorkbenchReview, consumeWorkbenchReview } from '../lib/workbench-review.ts'
 import { expect, test } from '@playwright/test'
-import { jmPresetClient } from '../app/workbench/[workbench]/projects/[projectId]/narration/jm-preset-requests.ts'
+import { jmPresetClient } from '../lib/jm-preset-requests.ts'
 import { bundleClient } from '../lib/bundles.ts'
 import { bindNarrationAccess, narrationAccess, withNarrationAccess } from '../lib/narration-access.ts'
 import { narrationProjectPath } from '../lib/narration-client.ts'

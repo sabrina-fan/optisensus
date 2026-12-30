@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
 import {
-  createSyntheticCanvas,
+  createCanvas as createAssistantCanvas,
   loadCanvas,
   loadCanvasList,
   type CanvasProjectSummaryLite,
 } from './assistant-api.ts'
-import type { AssistantGrant } from './assistant-types.ts'
+import { syntheticCanvasDocument, type AssistantGrant } from './assistant-types.ts'
 
 async function fetchActiveCanvases(workspaceId: string): Promise<{
   canvases: CanvasProjectSummaryLite[]
@@ -182,9 +182,10 @@ function useCanvasCreation(
   async function createCanvas(): Promise<void> {
     setCreating(true)
     setError(null)
-    const created = await createSyntheticCanvas(
+    const created = await createAssistantCanvas(
       workspaceId,
       `合成画布助手 ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`,
+      syntheticCanvasDocument(),
     )
     setCreating(false)
     if (!created.ok) {

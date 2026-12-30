@@ -2,41 +2,19 @@
 
 import type { ShellWorkspaceGroup } from '@optisensus/ui'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { asRecord, readJsonRecord } from '../../../lib/identity-client.ts'
+import { checkCanvas } from './canvas-access.ts'
 import {
   WorkbenchSessionProvider,
   useSessionAccess,
   type WorkbenchSessionUser,
 } from '../../workbench/WorkbenchSessionProvider.tsx'
-import type { ScopeCheck, Access } from '../../workbench/use-session-revalidation.ts'
+import type { ScopeCheck } from '../../workbench/use-session-revalidation.ts'
 import type { CanvasWorkspaceOption } from './canvas-archive-model.ts'
 import { CanvasArchiveWorkspace } from './CanvasArchiveWorkspace.tsx'
 
 export type { CanvasWorkspaceOption } from './canvas-archive-model.ts'
 
 const ready = { display: 'contents' }
-
-async function checkCanvas(workspace: CanvasWorkspaceOption, signal: AbortSignal): Promise<Access> {
-  const url = '/api/workbench/workspaces/' + encodeURIComponent(workspace.id) + '/workbenches/ic/projects'
-  const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal })
-  if (response.status >= 500) return 'offline'
-  const scope = response.ok ? await readJsonRecord(response) : undefined
-  return sameGrant(workspace, scope) ? 'active' : 'changed'
-}
-
-function sameGrant(workspace: CanvasWorkspaceOption, scope: Record<string, unknown> | undefined) {
-  const detail = workspace.detail
-  if (!detail || scope?.status !== 'ok' || asRecord(scope.workspace)?.id !== workspace.id) return false
-  const fields = [
-    'workbench',
-    'entitlementId',
-    'role',
-    'canWrite',
-    'canConfigure',
-    'canManageMembers',
-  ] as const
-  return fields.every((field) => scope[field] === detail[field])
-}
 
 type CanvasProps = {
   navigation?: readonly ShellWorkspaceGroup[] | undefined

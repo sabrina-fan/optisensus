@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { jmPresetClient } from './jm-preset-requests.ts'
+import { jmPresetClient } from '../../../../../../lib/jm-preset-requests.ts'
 import type { BundleSummary } from '../../../../../../lib/bundles.ts'
 import { directory, imageURL, groups } from './jm-presets.ts'
 import { ToolButton } from './StudioTool.tsx'

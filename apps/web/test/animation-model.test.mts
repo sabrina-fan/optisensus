@@ -5,6 +5,7 @@ import {
   animationBasePath,
   animationErrorText,
   animationTemplatesBasePath,
+  createCardTemplate,
 } from '../lib/animation-client.ts'
 import {
   activeAnimationTemplates,
@@ -187,4 +188,21 @@ test('快照请求构造与核对文案、标签和格式化', () => {
   assert.equal(formatDuration(1), '1s')
   assert.equal(formatDuration(1.23456), '1.235s')
   assert.equal(formatTimestamp('not-a-date'), 'not-a-date')
+})
+
+test('CY-003 保存卡片动画模板并取得模板版本', async (t) => {
+  let request: { url: string; method?: string; body: unknown } | undefined
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.ok(typeof init.body === 'string')
+    request = { url, method: init.method ?? 'GET', body: JSON.parse(init.body) }
+    return Response.json({ template: { templateId: 'card', version: 1 } })
+  })
+  const result = await createCardTemplate('w/1', { key: 'paper', version: 2 }, '读书')
+  assert.deepEqual(result, { templateId: 'card', version: 1 })
+  assert.equal(request?.url, '/api/workbench/workspaces/w%2F1/workbenches/cy/templates')
+  assert.equal(request?.method, 'POST')
+  assert.partialDeepStrictEqual(request?.body, {
+    kind: 'editing-style',
+    snapshot: { title: '读书', effect: 'motion-bar' },
+  })
 })

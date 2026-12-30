@@ -1,11 +1,10 @@
 'use client'
-import { asRecord, readJsonRecord } from '../../../../../../lib/identity-client.ts'
 import { useState } from 'react'
 import type { BundleResource } from '../../../../../../lib/bundles.ts'
 import { assetSelectionKey } from '../../../../../../lib/animation-model.ts'
-import { animationTemplatesBasePath } from '../../../../../../lib/animation-client.ts'
+import { createCardTemplate } from '../../../../../../lib/animation-client.ts'
 import { CyBundlePicker } from '../../../../gallery/CyBundlePicker.tsx'
-import { projectMedia, readMedia } from '../../../../gallery/cy-assets.ts'
+import { projectMedia, readMedia } from '../../../../../../lib/cy-assets.ts'
 import type { useAnimationWorkspace } from './use-animation-workspace.ts'
 import type { useAnimationSelection } from './use-animation-selection.ts'
 
@@ -47,30 +46,6 @@ async function artwork(ws: string, r: BundleResource, title: string) {
   return new Promise<Blob>((ok, fail) =>
     canvas.toBlob((blob) => (blob ? ok(blob) : fail(new Error('封面转换失败'))), 'image/png'),
   )
-}
-async function template(ws: string, r: BundleResource, title: string) {
-  const response = await fetch(animationTemplatesBasePath(ws), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    redirect: 'error',
-    signal: AbortSignal.timeout(30000),
-    body: JSON.stringify({
-      kind: 'editing-style',
-      name: r.key + ' v' + r.version + ' · ' + title.slice(0, 24) + ' · ' + crypto.randomUUID().slice(0, 8),
-      snapshot: {
-        format: 'optisensus.animation-template@1',
-        recipe: { id: 'card-motion', version: 1 },
-        effect: 'motion-bar',
-        title,
-        font: { family: 'Noto Sans CJK SC' },
-        audio: { mode: 'silent' },
-      },
-    }),
-  })
-  if (!response.ok) throw new Error('无法新建卡片模板，请核对项目权限和标题')
-  const template = asRecord((await readJsonRecord(response))?.template)
-  if (typeof template?.templateId !== 'string' || template.version !== 1) throw new Error('模板版本异常')
-  return { templateId: String(template.templateId), version: 1 }
 }
 type Props = {
   workspaceId: string
@@ -114,7 +89,7 @@ export function BundleAnimation({ workspaceId, projectId, canWrite, state, selec
                   if (/[<>]/u.test(label)) throw new Error('请调整标题')
                   const image = await artwork(workspaceId, r, label)
                   const { assetId, versionId } = await projectMedia(workspaceId, projectId, r, image, 'image')
-                  const ref = await template(workspaceId, r, label)
+                  const ref = await createCardTemplate(workspaceId, r, label)
                   await state.refresh()
                   if (
                     !(await state.create({

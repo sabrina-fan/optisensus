@@ -1,4 +1,4 @@
-import type { jmPresetClient } from './jm-preset-requests.ts'
+import type { jmPresetClient } from '../../../../../../lib/jm-preset-requests.ts'
 import type { BundleResource, BundleSummary } from '../../../../../../lib/bundles.ts'
 import type { NarrationForm } from '../../../../../../lib/narration-form.ts'
 import type { TourSettingsField } from '../../../../../../lib/narration-tour-types.ts'

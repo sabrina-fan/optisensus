@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { studioIdeaActor } from '../lib/cy-attempt.ts'
+import { loadSourcePageImage } from '../lib/book-page-client.ts'
 import {
   billingSummary,
   buildCreationRequest,
@@ -152,4 +154,27 @@ test('CY-012 预检摘要区分预留额和实际结算倍率', () => {
   )
   const allowed = { ...quote, status: 'unmetered' as const, description: '不预留、不扣减预算' }
   assert.equal(billingSummary(allowed), allowed.description)
+})
+
+test('CY-010 原页读取保留图片和错误信息', async (t) => {
+  const responses = [
+    new Response('page', { headers: { 'content-type': 'image/png' } }),
+    Response.json({ code: 'PAGE_MISSING', message: '没有原页' }, { status: 404 }),
+  ]
+  const paths: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    paths.push(url)
+    return responses.shift()
+  })
+  const load = () => loadSourcePageImage('/books', 'a/b', 3, new AbortController().signal)
+  const result = await load()
+  assert.equal(result.kind, 'ready')
+  assert.equal(await result.blob.text(), 'page')
+  assert.equal(paths[0], '/books/a%2Fb/pages/3/image')
+  assert.deepEqual(await load(), { kind: 'error', message: 'PAGE_MISSING（HTTP 404）：没有原页' })
+})
+
+test('CY-011 选稿前拒绝没有账号的会话', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ user: {} }))
+  await assert.rejects(studioIdeaActor(), /重新登录/)
 })

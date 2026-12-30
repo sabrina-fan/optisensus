@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchStatus } from '../lib/diagnostics-client.ts'
 import styles from './status.module.css'
 import { ActionButton, AppShell } from '@optisensus/ui'
 import { useCallback, useEffect, useState } from 'react'
@@ -168,7 +169,7 @@ function parsePayload(value: unknown): StatusPayload | undefined {
 async function readStatus(): Promise<{ view: View; body: StatusPayload }> {
   let response: Response
   try {
-    response = await fetch('/api/status', { cache: 'no-store' })
+    response = await fetchStatus()
   } catch {
     return {
       view: {

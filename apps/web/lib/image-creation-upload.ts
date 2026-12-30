@@ -291,3 +291,9 @@ export async function uploadImageReference(
     return { ok: false, error: { code: 'IMAGE_UPLOAD_FAILED', message: '参考图上传中断' } }
   }
 }
+
+export async function currentActor() {
+  const session = await requestImageJson('/api/auth/get-session')
+  const id = session.ok && asRecord(session.payload.user)?.id
+  return typeof id === 'string' && id.trim() ? id : undefined
+}

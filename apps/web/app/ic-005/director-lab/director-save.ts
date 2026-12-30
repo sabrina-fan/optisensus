@@ -2,7 +2,8 @@ import { openCanvas, saveCanvasDocument, type CanvasProject } from '../../../lib
 import { rememberWriter, watchAccess } from './director-offline.ts'
 import { errorMessage } from './capture.ts'
 import { asRecord } from '../../../lib/canvas-archive-wire.ts'
-import { checkWriter, directorUser, directorWriter, type DirectorDraft } from './director-draft.ts'
+import { checkWriter, directorUser } from './director-access.ts'
+import { directorWriter, type DirectorDraft } from './director-draft.ts'
 import type { LabDocument } from './model.ts'
 
 export const writeBlocks = {

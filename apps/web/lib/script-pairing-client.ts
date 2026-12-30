@@ -6,6 +6,10 @@ import type {
   ScriptSpeechModel,
 } from './script-pairing-types.ts'
 
+export function scriptPairingBasePath(workspaceId: string, projectId: string) {
+  return `/api/workbench/workspaces/${encodeURIComponent(workspaceId)}/workbenches/cy/projects/${encodeURIComponent(projectId)}/script-pairings`
+}
+
 export class ScriptPairingApiError extends Error {
   override readonly name = 'ScriptPairingApiError'
   readonly code: string
