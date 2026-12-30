@@ -134,9 +134,11 @@ async function singleFrame(page: Page, runtime: VideoRuntime, scene: Scene) {
   const sim = runtime.services.modelSimulator
   const before = sim.operations.length
   const panel = page.getByTestId('canvas-node-generation')
+  await expect(page.getByTestId('canvas-version')).toHaveText('v' + (scene.version + 4))
+  await expect(panel.getByLabel('生成节点')).toHaveValue(scene.clip)
   await panel.getByLabel('尾帧', { exact: true }).selectOption('')
   await panel.getByRole('button', { name: '保存首尾帧' }).click()
-  await expect(page.getByTestId('canvas-version')).toHaveText('v' + (scene.version + 4))
+  await expect(page.getByTestId('canvas-version')).toHaveText('v' + (scene.version + 5))
   await page.reload()
   await choose(page, scene, runtime)
   await expect(panel.getByLabel('首帧', { exact: true })).toHaveValue('sea')

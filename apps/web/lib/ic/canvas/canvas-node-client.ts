@@ -46,7 +46,7 @@ export type NodeRun = {
   splitTotal?: number
   part?: ImagePart
   writeback?: boolean
-  onWritten?: () => void | Promise<void>
+  onWritten?: (version?: number) => void | Promise<void>
   regeneration?: string
   projectId: string
 }

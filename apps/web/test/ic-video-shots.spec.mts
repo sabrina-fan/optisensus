@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { resolve } from 'node:path'
+import { login } from './support/qa-ica-browser.mts'
 import { root } from './support/identity-fixtures.mts'
 import { setupVideoRuntime, submitInvocationsOf } from './support/ic-008-video-runtime.mts'
 import { createVideoScene, seedControls, openVideo, videoCanvas } from './support/ic-video-draft.mts'
@@ -51,6 +52,7 @@ test('IC-VIDEO-SHOTS 逐镜增删、拖动、重开与实收时长', async ({ pa
     })
     await rejectLimits(runtime)
     await editShots(page, runtime, scene)
+    await switchDuringLookup(page, runtime)
   } finally {
     await runtime.close()
   }
@@ -119,6 +121,7 @@ async function editShots(
   await editor.screenshot({ path: resolve(root, '.cache/config/shots-react.png') })
   await panel.getByRole('button', { name: '提交生成' }).click()
   await page.getByRole('button', { name: '确认生成', exact: true }).click()
+  await expect(page.getByTestId('canvas-version')).toHaveText('v5')
   await expect(panel).toContainText('succeeded')
   const sim = runtime.services.modelSimulator
   expect(submitInvocationsOf(sim)).toHaveLength(2)
@@ -133,4 +136,29 @@ async function editShots(
     },
     parameters: { durationSec: 6 },
   })
+}
+
+async function switchDuringLookup(page: import('@playwright/test').Page, runtime: Runtime) {
+  const panel = page.getByTestId('canvas-node-generation')
+  const path = '**/models/generate/video/collect'
+  await page.route(
+    path,
+    async (route) => {
+      const response = await route.fetch()
+      expect(response.status()).toBe(200)
+      await page.context().clearCookies()
+      await login(page, runtime.services.webBase, runtime.viewer.cookie)
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await expect(page.getByText('账号或画布权限已变化。', { exact: false })).toBeVisible()
+      await route.fulfill({ response })
+    },
+    { times: 1 },
+  )
+  const late = page.waitForResponse(path, { timeout: 15000 })
+  const task = panel.getByRole('group', { name: '当前节点生成任务' })
+  await task.getByRole('button', { name: '查询原单', exact: true }).click()
+  await late
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByText('船尾', { exact: false })).toHaveCount(0)
+  expect(submitInvocationsOf(runtime.services.modelSimulator)).toHaveLength(2)
 }

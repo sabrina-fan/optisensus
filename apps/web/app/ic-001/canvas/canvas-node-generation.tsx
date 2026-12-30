@@ -29,7 +29,7 @@ type Props = {
   canvas: CanvasProject
   projects: readonly CanvasProjectOption[]
   disabled: boolean
-  onSaved: () => void | Promise<void>
+  onSaved: (writtenVersion?: number) => void | Promise<void>
 }
 
 function preview(
@@ -252,7 +252,7 @@ function SingleActions({ state }: { state: FormState }) {
   const { busy, plan, media, submit, error, result } = state
   const disabled = cannotSubmit(state)
   return (
-    <div>
+    <div role="group" aria-label="当前节点生成任务">
       <div className={styles.inlineControls}>
         <button
           type="button"
@@ -292,17 +292,18 @@ function SingleActions({ state }: { state: FormState }) {
 }
 
 export function CanvasNodeGeneration(props: Props) {
-  const [id, select] = useState('')
-  return (
-    <GenerationPanel
-      id={id}
-      select={select}
-      key={JSON.stringify([props.workspaceId, props.canvas.id, props.canvas.version])}
-      {...props}
-    />
-  )
+  const { version } = props.canvas
+  const [write, setWrite] = useState<{ key: number; from: number; to: number }>()
+  // 只在本次任务写回的相邻版本保留当前表单。其他版本仍从文档重新读取。
+  const key = write && (version === write.from || version === write.to) ? write.key : version
+  function onSaved(writtenVersion?: number) {
+    if (writtenVersion === version + 1) setWrite({ key, from: version, to: writtenVersion })
+    return props.onSaved()
+  }
+  return <GenerationPanel key={key} {...props} onSaved={onSaved} />
 }
-function GenerationPanel({ id, select, ...props }: Props & { id: string; select: (id: string) => void }) {
+function GenerationPanel(props: Props) {
+  const [id, select] = useState('')
   const editFor = useNodeEdits(props.canvas)
   const nodes = props.canvas.document.nodes.filter((n) =>
     ['config', 'text', 'video', 'image', 'audio'].includes(n.type),

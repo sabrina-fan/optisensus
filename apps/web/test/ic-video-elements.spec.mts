@@ -140,7 +140,36 @@ async function editElements(
   await editor.screenshot({ path: resolve(root, '.cache/config/elements-react.png') })
   await panel.getByRole('button', { name: '提交生成' }).click()
   await page.getByRole('button', { name: '确认生成', exact: true }).click()
-  await expect(panel).toContainText('succeeded')
+  await expect(saved).toHaveText('v5')
+  const task = panel.getByRole('group', { name: '当前节点生成任务' })
+  await expect(task).toContainText('succeeded')
+  await task.getByRole('button', { name: '查询原单', exact: true }).click()
+  await expect(task.getByRole('button', { name: '查询原单', exact: true })).toBeEnabled()
+  await expect(saved).toHaveText('v5')
+  await expect(task).toContainText('succeeded')
+  await task.screenshot({ path: resolve(root, '.cache/config/elements-written.png') })
+  verifyScene(sim)
+  await editor.getByText('解绑元素').click()
+  await editor.getByText('保存元素').click()
+  await expect(saved).toHaveText('v6')
+  await page.reload()
+  await open()
+  await expect(editor.locator('summary')).toContainText('0 / 2')
+  verifyHistorical(runtime)
+}
+function verifyHistorical(runtime: Runtime) {
+  const sim = runtime.services.modelSimulator
+  const first = submitInvocationsOf(sim)[0]
+  if (!first) throw Error('缺首笔任务')
+  expect(sim.invocation(runtime.namespace, first.invocationId)?.generation).toMatchObject({
+    elements: [
+      { name: '旅行箱', role: 'product', references: [{ sample: { assetVersionId: grid.versionId } }] },
+    ],
+  })
+}
+
+function verifyScene(sim: Runtime['services']['modelSimulator']) {
+  const { tail } = IC008_ASSETS
   expect(submitInvocationsOf(sim)).toHaveLength(2)
   const calls = sim.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/invocations'))
   expect(calls[1]?.body).toMatchObject({
@@ -158,21 +187,4 @@ async function editElements(
     },
   })
   expect(JSON.stringify(calls[1]?.body)).not.toContain(tail.assetId)
-  await editor.getByText('解绑元素').click()
-  await editor.getByText('保存元素').click()
-  await expect(saved).toHaveText('v5')
-  await page.reload()
-  await open()
-  await expect(editor.locator('summary')).toContainText('0 / 2')
-  verifyHistorical(runtime)
-}
-function verifyHistorical(runtime: Runtime) {
-  const sim = runtime.services.modelSimulator
-  const first = submitInvocationsOf(sim)[0]
-  if (!first) throw Error('缺首笔任务')
-  expect(sim.invocation(runtime.namespace, first.invocationId)?.generation).toMatchObject({
-    elements: [
-      { name: '旅行箱', role: 'product', references: [{ sample: { assetVersionId: grid.versionId } }] },
-    ],
-  })
 }

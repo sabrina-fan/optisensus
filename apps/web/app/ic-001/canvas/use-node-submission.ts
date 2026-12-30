@@ -1,8 +1,5 @@
 import { useState } from 'react'
 import { runNodes, nodeErrorMessage as message, type NodeRun } from './canvas-node-client.ts'
-function hasWritten(rows: Awaited<ReturnType<typeof runNodes>>, version: number) {
-  return rows.some((row) => 'version' in row && typeof row.version === 'number' && row.version > version)
-}
 function bindChange(clear: (value: undefined) => void, setError: (value: string) => void) {
   return function change<T>(setter: (value: T) => void) {
     return (value: T) => {
@@ -51,5 +48,10 @@ export function useSubmission(disabled: boolean) {
 }
 
 async function refreshWritten(run: NodeRun, rows: Awaited<ReturnType<typeof runNodes>>) {
-  if (hasWritten(rows, run.canvas.version)) await run.onWritten?.()
+  for (const row of rows) {
+    if ('version' in row && typeof row.version === 'number' && row.version > run.canvas.version) {
+      await run.onWritten?.(row.version)
+      return
+    }
+  }
 }

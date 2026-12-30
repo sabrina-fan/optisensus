@@ -31,6 +31,9 @@ async function mediaOrder(
   const path = base + '/' + canvas.id
   const post = (body: unknown) => h.request(path + '/node-orders', { method: 'POST', cookie, body })
   return {
+    get version() {
+      return canvas.version
+    },
     async reserve(parameters: unknown) {
       const response = await post({
         action: 'reserve',
@@ -102,13 +105,16 @@ test('IC-NODE-WRITEBACK 视频按原始两份输出顺序重开，保留任务�
     202,
   )
   await h.restart()
+  const before = scene.version
   const saved = await scene.reopen()
+  assert.equal(scene.version, before + 1)
   assert.equal(saved.edges.length, 2)
   assert.deepEqual(
     saved.nodes.slice(1).map((n) => (n.metadata.assetReference as { versionId: string }).versionId),
     result.registered.map((r) => r.version.versionId),
   )
   assert.deepEqual(await scene.reopen(), saved)
+  assert.equal(scene.version, before + 1)
 })
 
 test('IC-NODE-WRITEBACK 合成语音丢失回执，重开只查询一次并绑定固定版本', { timeout: 130000 }, async (t) => {

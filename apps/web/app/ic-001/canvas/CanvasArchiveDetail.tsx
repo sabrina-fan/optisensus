@@ -259,7 +259,7 @@ function CanvasDetailPanel(props: {
       <CanvasExportRow canvasId={canvas.id} busy={busy} exported={exported} />
       <CanvasDirectors key={JSON.stringify([props.workspaceId, canvas.id, canvas.version])} {...generation} />
       <CanvasMaskPanel key={'mask-' + canvas.id + '-' + canvas.version} {...generation} />
-      <CanvasNodeGeneration key={JSON.stringify([canvas.id, canvas.version])} {...generation} />
+      <CanvasNodeGeneration key={JSON.stringify([props.workspaceId, canvas.id])} {...generation} />
       {canWrite && (
         <VoiceCloneEntry
           key={JSON.stringify([props.workspaceId, canvas.id, canvas.version])}
