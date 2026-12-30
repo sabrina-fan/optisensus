@@ -5,6 +5,7 @@
     "canvas",
     "canvasMedia",
     "canvasNodes",
+    "nodeWorkflow",
     "nodeWriteback",
     "nodeMediaEdit",
     "canvasPng",

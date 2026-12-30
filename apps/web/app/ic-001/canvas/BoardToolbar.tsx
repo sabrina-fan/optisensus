@@ -1,3 +1,4 @@
+import { sourceAsset, videoEdit } from './video-edit.ts'
 import { QuickBar } from './BoardQuick.tsx'
 import { ImageCommands, useImageTools, type Choose } from './BoardImageTools.tsx'
 import { settingsCopy } from './board-copy.ts'
@@ -198,7 +199,7 @@ function NodeActions({ images, b, node, edit, close }: NodeActionsProps) {
           images.choose(selection)
         }}
       />
-      <ExtraActions b={b} close={close} node={node} images={images} />
+      <ExtraActions edit={edit} b={b} close={close} node={node} images={images} />
       <button
         disabled={b.locked}
         onClick={() => {
@@ -227,10 +228,25 @@ function SelectedImage({ b, choose }: { b: Board; choose: Choose }) {
   if (!node || !['image', 'panorama', 'video', 'audio'].includes(node.type)) return null
   return <QuickBar b={b} choose={choose} node={node} />
 }
-function ExtraActions({ b, close, node, images }: Omit<NodeActionsProps, 'edit'>) {
+function ExtraActions({ b, close, node, images, edit }: NodeActionsProps) {
+  function startEdit() {
+    if (b.locked) return
+    close()
+    try {
+      const next = videoEdit(b.current, node)
+      b.commit(next)
+      edit(next.selection[0]!)
+    } catch (error) {
+      b.report(error instanceof Error ? error.message : '视频编辑失败')
+    }
+  }
   return (
     <>
-      {' '}
+      {sourceAsset(node) && (
+        <button type="button" aria-label="编辑视频" disabled={b.locked} onClick={startEdit}>
+          编辑视频
+        </button>
+      )}
       {node.type === 'group' && (
         <button
           aria-label="下载整组"

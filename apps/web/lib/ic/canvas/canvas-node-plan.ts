@@ -102,7 +102,7 @@ function resource(n: CanvasNode) {
   return reference(n, image(n) ? 'reference' : n.type === 'audio' ? 'audio_reference' : 'video_reference')
 }
 
-export function planNode(doc: Graph, id: string, draft?: string) {
+export function nodeInputs(doc: Graph, id: string, draft?: string) {
   const node = doc.nodes.find((n) => n.id === id)
   if (!node) throw new Error('请选择生成节点')
   const meta = node.metadata
@@ -117,8 +117,13 @@ export function planNode(doc: Graph, id: string, draft?: string) {
   const result = composer
     ? compose(inputs, source, ordered, kind === 'image', frameMap)
     : plain(node, inputs, source, frameMap)
-  if (!result.prompt) throw new Error('请填写提示词或连接文本')
   return { kind, prompt: result.prompt, inputs, references: [...frameMap.values(), ...result.references] }
+}
+
+export function planNode(doc: Graph, id: string, draft?: string) {
+  const result = nodeInputs(doc, id, draft)
+  if (!result.prompt) throw new Error('请填写提示词或连接文本')
+  return result
 }
 
 function mentionsInOrder(inputs: CanvasNode[], source: string, ordered: boolean) {

@@ -194,12 +194,38 @@ function workflowFailure(
   }
   if (submission.workflow === undefined) return combinationUnsupported()
   if (!profile.capabilities.includes('generation.workflow')) return combinationUnsupported()
+  const { key, version } = submission.workflow
+  const published = profile.generation
+  if (
+    !published?.kinds.includes('workflow') ||
+    !published.workflows.some((entry) => entry.key === key && entry.versions.includes(version))
+  ) {
+    return failure(422, 'MODEL_GENERATION_COMBINATION_UNSUPPORTED', '工作流版本未发布或已下线')
+  }
+  return workflowLimits(published, submission) ?? workflowToken(profile, key, version)
+}
+
+function workflowLimits(
+  published: NonNullable<ModelCapabilityView['generation']>,
+  submission: ModelGenerationSubmission,
+) {
+  const { aspectRatio, resolution, count } = submission
+  if (
+    (count ?? 1) > published.maxCount ||
+    (aspectRatio && !published.aspectRatios.includes(aspectRatio)) ||
+    (resolution ? !published.resolutions.includes(resolution) : published.resolutions.length > 0)
+  )
+    return combinationUnsupported()
+  return undefined
+}
+
+function workflowToken(profile: ModelCapabilityView, key: string, version: string) {
   const enumerated = profile.capabilities.filter(
     (capability) =>
       capability.startsWith(WORKFLOW_TOKEN_PREFIX) && capability.length > WORKFLOW_TOKEN_PREFIX.length,
   )
   if (enumerated.length === 0) return undefined
-  const token = `${WORKFLOW_TOKEN_PREFIX}${submission.workflow.key}.${submission.workflow.version}`
+  const token = `${WORKFLOW_TOKEN_PREFIX}${key}.${version}`
   return profile.capabilities.includes(token) ? undefined : combinationUnsupported()
 }
 
@@ -303,6 +329,7 @@ function optionsFailure(
 ): GenerationPreflightResult | undefined {
   const count = countFailure(profile, submission.count)
   if (count !== undefined) return count
+  if (submission.kind === 'workflow') return workflowFailure(profile, submission)
   const ratio = ratioFailure(profile, submission.aspectRatio)
   if (ratio !== undefined) return ratio
   return workflowFailure(profile, submission)
@@ -380,7 +407,8 @@ function sceneFailure(
     if (typeof parameters.prompt !== 'string' || !parameters.prompt.trim()) return invalidParameters()
     return bailianImageFailure(profile, submission, mediaTypes)
   }
-  return optionsFailure(profile, submission) ?? referencesFailure(profile, submission, mediaTypes)
+  const generation = submission.kind === 'workflow' ? profile.generation : undefined
+  return optionsFailure(profile, submission) ?? referencesFailure(profile, submission, mediaTypes, generation)
 }
 
 export function preflightGeneration(
