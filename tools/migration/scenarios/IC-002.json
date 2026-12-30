@@ -85,5 +85,42 @@
         "expected": [5, 6, 5, 6]
       }
     ]
+  },
+  {
+    "behavior": "IC-CLIPBOARD-CROSS 仅粘贴选中节点及内部连线并在目标视口居中",
+    "kind": "added",
+    "basis": "公开版 7db82413 references/InfiniteCanvas/upstream/web/src/app/(user)/canvas/[id]/canvas-client-page.tsx:1521,1559,1646。按 .scratch/delivery/issues/IC-CLIPBOARD-CROSS.md:13,19–28,39 扩展到跨画布。源节点每隔 200，宽 180、高 100，目标中心世界坐标 (300,200)。仅核对快照与目标文档，不代替授权和跨标签页验收。",
+    "samples": [
+      {
+        "name": "跨画布三个配置和图片节点保留新提示词，剔除任务和外部连线",
+        "input": {
+          "copy": ["A", "B", "C"]
+        },
+        "expected": {
+          "nodes": [
+            ["A", 10, 150, "新稿 A", "idle"],
+            ["B", 210, 150, "新稿 B", "idle"],
+            ["C", 410, 150, "新稿 C", "idle"]
+          ],
+          "edges": [
+            [0, 1],
+            [1, 2]
+          ],
+          "freshIds": true,
+          "taskCopied": false,
+          "sourceUnchanged": true
+        }
+      },
+      {
+        "name": "选择夹带不存在的节点时拒绝整次复制",
+        "input": {
+          "copy": ["A", "missing"]
+        },
+        "expected": {
+          "error": "CANVAS_CLIPBOARD_SELECTION_INVALID",
+          "sourceUnchanged": true
+        }
+      }
+    ]
   }
 ]

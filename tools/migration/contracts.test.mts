@@ -13,6 +13,7 @@ import {
   output,
   probes,
   replay,
+  resolveMigrationId,
   run,
   validate,
   type Suites,
@@ -40,6 +41,33 @@ test('功能、后端能力和待定范围单独核算', () => {
   }
   assert.throws(() => validate(tasks, { ...suites, 'IC-006': [] }), /空样例/)
   assert.throws(() => validate(tasks, { ...suites, 'IC-006': [sample, sample] }), /重复/)
+})
+
+test('增量工单只按本项实际样例进入所属编号的全组验收', () => {
+  const resolve = (id?: string, data = suites) => resolveMigrationId(id, tasks, data)
+  assert.equal(resolve(), undefined)
+  assert.equal(resolve('CY-008'), 'CY-008')
+  assert.throws(() => resolve('CY-HISTORY'), /无此编号/)
+  for (const [ticket, id] of [
+    ['IC-CLIPBOARD-CROSS', 'IC-002'],
+    ['CY-HISTORY-REOPEN', 'CY-008'],
+    ['CY-HISTORY-FULLTEXT', 'CY-008'],
+    ['CY-CC0-CATALOG', 'CY-014'],
+  ] as const) {
+    const group = suites[id]!
+    const others = group.filter((entry) => !entry.behavior.startsWith(ticket + ' '))
+    const missing = { ...suites, [id]: others }
+    assert.throws(() => resolve(ticket, missing), /缺少增量样例/)
+    const replayOnly = {
+      ...sample,
+      behavior: ticket + ' 历史',
+      kind: 'historical' as const,
+      replay: true as const,
+    }
+    assert.throws(() => resolve(ticket, { ...suites, [id]: [replayOnly] }), /缺少增量样例/)
+    assert.throws(() => resolve(ticket, { ...missing, 'PL-001': group }), /缺少增量样例/)
+    assert.equal(resolve(ticket), id)
+  }
 })
 
 test('丢行、多行、次序和类型差异均不能通过', () => {

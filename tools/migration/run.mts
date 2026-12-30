@@ -16,6 +16,7 @@ import {
   output,
   probes,
   reportCommandFailure,
+  resolveMigrationId,
   run,
   runAsync,
   targetPath,
@@ -124,7 +125,7 @@ function options() {
   return { command, id }
 }
 
-export async function runMigration({ command, id }: ReturnType<typeof options>) {
+export async function runMigration({ command, id: requested }: ReturnType<typeof options>) {
   mkdirSync(output, { recursive: true })
   const verify = command !== 'plan'
   const artifacts = ['plan.json', 'dependencies.json', 'references.json']
@@ -136,11 +137,8 @@ export async function runMigration({ command, id }: ReturnType<typeof options>) 
   const tasks = catalog()
   const suites = readSuites()
   validate(tasks, suites)
-  if (id)
-    assert(
-      tasks.some((t) => t.id === id),
-      `无此编号 ${id}`,
-    )
+  const id = resolveMigrationId(requested, tasks, suites)
+  if (id !== requested) console.log(`增量工单 ${requested} 随 ${id} 全组核对，仅覆盖已登记样例。`)
   const importers = await inspect(verify, snapshot.tree)
   const plan = buildPlan(tasks, suites, importers)
   save('plan', { snapshot, plan })

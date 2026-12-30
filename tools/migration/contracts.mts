@@ -126,6 +126,30 @@ export function catalog() {
 
 export type Task = ReturnType<typeof catalog>[number]
 
+const increments = new Map([
+  ['IC-CLIPBOARD-CROSS', 'IC-002'],
+  ['CY-HISTORY-REOPEN', 'CY-008'],
+  ['CY-HISTORY-FULLTEXT', 'CY-008'],
+  ['CY-CC0-CATALOG', 'CY-014'],
+])
+
+export function resolveMigrationId(requested: string | undefined, tasks: Task[], suites: Suites) {
+  if (requested === undefined) return
+  const id = increments.get(requested) ?? requested
+  assert(
+    tasks.some((task) => task.id === id),
+    '无此编号 ' + requested,
+  )
+  if (id !== requested) {
+    const current = suites[id]?.some(
+      (sample) =>
+        !sample.replay && sample.kind !== 'historical' && sample.behavior.startsWith(requested + ' '),
+    )
+    assert(current, id + ' 缺少增量样例 ' + requested)
+  }
+  return id
+}
+
 export const probes: Readonly<Record<string, Readonly<{ path: string; digest: string; fn: string }>>> =
   Object.freeze({
     'IC-006': {

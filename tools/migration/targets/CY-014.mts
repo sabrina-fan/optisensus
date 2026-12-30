@@ -1,4 +1,10 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { runAdapter } from '../adapter.mts'
+import { CyCc0CacheStore } from '../../../apps/api/src/cy-cc0/store.ts'
+import { CyCc0CatalogSynchronizer } from '../../../apps/api/src/cy-cc0/synchronizer.ts'
+import { audio, memoryRepository, mixedSource } from '../../../apps/api/test/support/cy-cc0-sources.mts'
 import { buildSoundSnapshot } from '../../../apps/api/src/sound/plan.ts'
 import { compareDecodedAudio } from '../../../apps/api/src/sound/verify.ts'
 import { mixSound } from '../../../apps/api/src/sound/mix.ts'
@@ -69,7 +75,63 @@ function compareVoices(
   return { identical, diffLocalized, dominantShot, samplesCompared }
 }
 
-await runAdapter((input: Input) => {
+type Catalog = 'refresh' | 'rateLimit' | 'offline'
+
+async function syncCatalog(mode: Catalog) {
+  const root = await mkdtemp(join(tmpdir(), 'migration-cc0-'))
+  try {
+    const repository = memoryRepository()
+    let limited = mode === 'offline'
+    const { fetcher } = mixedSource(() => limited)
+    const requests: URL[] = []
+    let now = new Date('2026-12-01T00:00:00Z')
+    const catalog = new CyCc0CatalogSynchronizer({
+      mode: 'fixture',
+      cache: new CyCc0CacheStore(root),
+      repository,
+      source: {
+        get(url) {
+          requests.push(new URL(url))
+          return fetcher.get(url)
+        },
+      },
+      probeAudio: async (bytes) => {
+        if (!bytes.equals(audio)) throw new Error('合成音效不匹配')
+        return { durationSeconds: 0.01 }
+      },
+      now: () => now,
+    })
+    const first = await catalog.sync()
+    const previous = requests.length
+    now = new Date('2026-12-07T23:59:59Z')
+    if (first.state === 'ready') await catalog.sync()
+    const cacheRequests = first.state === 'ready' ? requests.length - previous : null
+    limited = mode !== 'refresh'
+    const next = await catalog.sync({ force: true })
+    const words = requests.flatMap((url) => url.searchParams.getAll('keys'))
+    return {
+      fixture: next.fixture,
+      onlineEnabled: next.onlineEnabled,
+      terms: [...new Set(words)].sort(),
+      states: [first.state, next.state],
+      rejected: first.rejectedCount,
+      entries: repository.entries.map((item) => [
+        item.pageUrl,
+        item.author,
+        item.license,
+        item.format,
+        item.kinds,
+      ]),
+      writes: repository.replacements,
+      cacheRequests,
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+await runAdapter((input: Input | { catalog: Catalog }) => {
+  if ('catalog' in input) return syncCatalog(input.catalog)
   const { profile, mutedShots = [], voiceSamples = 96000, license } = input
   const externalSounds = soundsFor(license)
   try {

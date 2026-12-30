@@ -151,5 +151,60 @@
         ]
       }
     ]
+  },
+  {
+    "behavior": "CY-CC0-CATALOG 受控音效目录拒绝不合格来源并保留离线回退",
+    "kind": "adjusted",
+    "basis": "CY·Studio 1.3.0 references/CY-Studio/app/book_sound_online.py:22,42,72 和 .scratch/delivery/issues/CY-CC0-CATALOG.md:19–28。合成网页和 WAV、内存目录、独立缓存。固定检索词，拒绝非 CC0、缺作者、摘要不符、损坏和超限五条。仅核对离线同步，不代表真实外联、解码或出片。",
+    "samples": [
+      {
+        "name": "重复同步有效音效只入库一次且七日内复用缓存",
+        "input": {
+          "catalog": "refresh"
+        },
+        "expected": {
+          "fixture": true,
+          "onlineEnabled": false,
+          "terms": ["interface", "mouse", "swish"],
+          "entries": [["https://opengameart.org/content/mouse-good", "Good", "CC0-1.0", "wav", ["tap"]]],
+          "writes": 1,
+          "states": ["ready", "ready"],
+          "rejected": 5,
+          "cacheRequests": 0
+        }
+      },
+      {
+        "name": "已验证的目录遇到 429 仍能离线读取",
+        "input": {
+          "catalog": "rateLimit"
+        },
+        "expected": {
+          "fixture": true,
+          "onlineEnabled": false,
+          "terms": ["interface", "mouse", "swish"],
+          "entries": [["https://opengameart.org/content/mouse-good", "Good", "CC0-1.0", "wav", ["tap"]]],
+          "writes": 1,
+          "states": ["ready", "offline"],
+          "rejected": 5,
+          "cacheRequests": 0
+        }
+      },
+      {
+        "name": "首次同步即遇 429 不创建目录素材",
+        "input": {
+          "catalog": "offline"
+        },
+        "expected": {
+          "fixture": true,
+          "onlineEnabled": false,
+          "terms": ["interface", "mouse", "swish"],
+          "entries": [],
+          "writes": 0,
+          "states": ["offline", "offline"],
+          "rejected": 0,
+          "cacheRequests": null
+        }
+      }
+    ]
   }
 ]

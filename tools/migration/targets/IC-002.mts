@@ -1,4 +1,5 @@
-import { runAdapter } from '../adapter.mts'
+import { isDeepStrictEqual } from 'node:util'
+import { runAdapter, useCompiledApi } from '../adapter.mts'
 import { insertTextAtCenter } from '../../../apps/web/app/ic-002/canvas-lab/editing.ts'
 import { initialCanvasLabDocument } from '../../../apps/web/app/ic-002/canvas-lab/document.ts'
 import { boundsFromPoints, nodesInBounds } from '../../../apps/web/app/ic-002/canvas-lab/geometry.ts'
@@ -24,7 +25,79 @@ type Input = { pan: Point; anchor: Point; scale: number; start: Point; end: Poin
 function members(doc: CanvasLabSnapshot, id: string) {
   return doc.nodes.filter((n) => n.metadata.groupId === id).map((n) => n.id)
 }
-await runAdapter((input: Input | { pasteText: string }) => {
+useCompiledApi()
+const { CanvasError, createEmptyCanvasDocument, parseCanvasDocument } =
+  await import('../../../apps/api/src/canvas/index.ts')
+const { createClipboardSnapshot, parseClipboardSnapshotPayload } =
+  await import('../../../apps/api/src/canvas-clipboard-snapshot.ts')
+const { pasteClipboardSnapshot } = await import('../../../apps/api/src/canvas-clipboard-paste.ts')
+
+function linkedNodes() {
+  const ids = ['A', 'B', 'C', 'D']
+  const nodes = ids.map((id, index) => ({
+    id,
+    title: id,
+    type: index % 2 ? 'image' : 'config',
+    position: { x: 200 * index, y: 0 },
+    width: 180,
+    height: 100,
+    ports: [
+      { id: 'in', direction: 'input', mediaType: 'any' },
+      { id: 'out', direction: 'output', mediaType: 'any' },
+    ],
+    metadata: {
+      ...(index % 2 ? { prompt: '新稿 ' + id } : { prompt: '旧稿 ' + id, composerContent: '新稿 ' + id }),
+      status: 'running',
+      taskId: 'task-' + id,
+    },
+  }))
+  const edges = ids.slice(1).map((toNodeId, index) => ({
+    id: 'edge-' + index,
+    fromNodeId: ids[index],
+    toNodeId,
+    fromPortId: 'out',
+    toPortId: 'in',
+  }))
+  return parseCanvasDocument({ ...createEmptyCanvasDocument(), nodes, edges })
+}
+
+function copyAcross(selection: string[]) {
+  const source = linkedNodes()
+  const before = structuredClone(source)
+  try {
+    const payload = createClipboardSnapshot(source, selection)
+    const snapshot = parseClipboardSnapshotPayload(JSON.parse(JSON.stringify(payload)))
+    const { document } = pasteClipboardSnapshot({
+      snapshot,
+      target: createEmptyCanvasDocument(),
+      viewport: { x: 0, y: 0, k: 2, width: 1200, height: 800 },
+      resolved: new Map(),
+    })
+    const { nodes, edges } = parseCanvasDocument(JSON.parse(JSON.stringify(document)))
+    const ids = nodes.map((node) => node.id)
+    const originals = new Set([...before.nodes, ...before.edges].map((item) => item.id))
+    const copies = [...ids, ...edges.map((edge) => edge.id)]
+    return {
+      nodes: nodes.map(({ title, position, metadata }) => [
+        title,
+        position.x,
+        position.y,
+        metadata.prompt,
+        metadata.status,
+      ]),
+      edges: edges.map((edge) => [ids.indexOf(edge.fromNodeId), ids.indexOf(edge.toNodeId)]),
+      freshIds: new Set(copies).size === copies.length && copies.every((id) => !originals.has(id)),
+      taskCopied: [...snapshot.nodes, ...nodes].some((node) => Object.hasOwn(node.metadata, 'taskId')),
+      sourceUnchanged: isDeepStrictEqual(source, before),
+    }
+  } catch (error) {
+    if (!(error instanceof CanvasError)) throw error
+    return { error: error.code, sourceUnchanged: isDeepStrictEqual(source, before) }
+  }
+}
+
+await runAdapter((input: Input | { pasteText: string } | { copy: string[] }) => {
+  if ('copy' in input) return copyAcross(input.copy)
   if ('pasteText' in input) {
     const text = input.pasteText
     const original = initialCanvasLabDocument()
