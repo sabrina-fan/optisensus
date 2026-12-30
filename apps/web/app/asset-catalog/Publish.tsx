@@ -86,7 +86,7 @@ function Declaration({ item, tools }: Props) {
     </form>
   )
 }
-export function Publication({ item, tools }: Props) {
+function Publication({ item, tools }: Props) {
   const { api, run } = tools
   const id = item.publishedId || (item.mine && item.public ? item.id : null)
   function revoke() {

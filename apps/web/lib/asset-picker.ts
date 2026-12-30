@@ -52,7 +52,7 @@ function findProject(projects: unknown, projectId: string) {
 function writable(detail: Record<string, unknown>, project: Record<string, unknown>) {
   return detail.canWrite === true && detail.role !== 'viewer' && project.canWrite === true
 }
-export async function checkTarget(target: PickerTarget, signal: AbortSignal) {
+async function checkTarget(target: PickerTarget, signal: AbortSignal) {
   const { workspaceId, workbench, projectId } = target
   const response = await workspace.readWorkbenchDetail(workspaceId, workbench, signal)
   const detail = await identity.readJsonRecord(response)

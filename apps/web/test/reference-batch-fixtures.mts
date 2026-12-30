@@ -70,7 +70,7 @@ export const street = [
   '',
   '一碗热汤，一天的开始。',
 ]
-export const samples = [
+const samples = [
   shore,
   street,
   shore,
