@@ -9,7 +9,10 @@
   <body>
     <main class="catalog">
       <header>Optisensus　/　素材中心</header>
-      <h1>个人库</h1>
+      <h1>素材中心</h1>
+      <div class="actions" id="tabs">
+        <button aria-pressed="true">个人库</button><button aria-pressed="false">平台公共库</button>
+      </div>
       <div role="status">请从已登录的工作台打开此页。</div>
       <div id="tools" hidden>
         <input type="search" aria-label="搜索素材" placeholder="搜索标题、分类或标签" />
@@ -72,6 +75,20 @@
         let available = []
         let entries = []
         let busy = false
+        let library = 'private'
+        const tabs = document.querySelector('#tabs')
+        const saves = tools.querySelector('#save')
+        Array.from(tabs.children).forEach((button, i) => {
+          button.onclick = () => {
+            if (host.signal.aborted || busy) return
+            library = i ? 'public' : 'private'
+            search.value = ''
+            output.textContent = ''
+            saves.hidden = i || !projects.length
+            for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab === button))
+            load()
+          }
+        })
         tools.hidden = false
         const options = () => projects.map((project) => new Option(project.name, project.id))
         if (projects.length) {
@@ -139,7 +156,32 @@
           )
         }
         function actions(item) {
-          if (!item.managed || !projects.length) return
+          if (item.description) panel.append(element('p', item.description))
+          if (item.rights?.download) download(item)
+          if (!scope.detail.canWrite) return
+          const published = item.publishedId || (item.mine && item.public ? item.id : null)
+          if (published) {
+            const withdraw = element('button', '撤回发布')
+            withdraw.onclick = () =>
+              write(
+                ['withdraw', published],
+                (key, signal) => assetCatalog.withdraw(api, published, key, signal),
+                '已撤回发布',
+                true,
+              )
+            panel.append(withdraw)
+          } else if (item.canPublish) publisher(item)
+          if (item.public && !item.mine) {
+            const collect = element('button', '加入个人库')
+            collect.onclick = () =>
+              write(
+                ['collect', item.id],
+                (key, signal) => assetCatalog.collect(api, item.id, key, signal),
+                '已收藏到个人库',
+                false,
+              )
+            panel.append(collect)
+          }
           const target = element('select', '')
           target.setAttribute('aria-label', '目标项目')
           target.replaceChildren(...options())
@@ -163,7 +205,79 @@
                 true,
               )
           }
-          panel.append(target, pick, remove)
+          if (projects.length && item.rights?.reference) panel.append(target, pick)
+          if (item.managed && !published) panel.append(remove)
+        }
+        function download(item) {
+          const button = element('button', '获取下载授权')
+          const grant = element('span', '')
+          button.onclick = () => {
+            grant.replaceChildren()
+            host.run(
+              (signal) => assetCatalog.read(api, item.id, crypto.randomUUID(), signal),
+              (result) => {
+                if (!button.isConnected) return
+                if (!result.ok) {
+                  grant.textContent = result.message
+                  return
+                }
+                const link = element('a', '下载文件')
+                link.href = result.data.url
+                link.rel = 'noreferrer'
+                link.target = '_blank'
+                grant.append(link, ' 有效至 ' + new Date(result.data.expiresAt).toLocaleTimeString())
+              },
+              grant,
+            )
+          }
+          panel.append(button, grant)
+        }
+        function publisher(item) {
+          const open = element('button', '发布到平台公共库')
+          panel.append(open)
+          open.onclick = () => {
+            const form = element('form', '')
+            const add = (label, check = false) => {
+              const field = element('input', '')
+              field.type = check ? 'checkbox' : 'text'
+              const box = element('label', label)
+              box.append(field)
+              form.append(box)
+              return field
+            }
+            form.append(
+              element('small', '来源：' + (item.sourceLabel ?? '本人上传')),
+              element('small', '版本：' + item.version),
+            )
+            const title = add('公开标题')
+            title.value = item.title
+            const description = add('公开说明')
+            const download = item.isReference ? null : add('允许下载', true)
+            const agree = add('我有权公开此版本', true)
+            const confirm = element('button', '确认发布')
+            confirm.disabled = true
+            agree.onchange = () => {
+              confirm.disabled = !agree.checked
+            }
+            form.append(confirm)
+            form.onsubmit = (e) => {
+              e.preventDefault()
+              const data = {
+                version: item.version,
+                title: title.value,
+                description: description.value,
+                declareRights: agree.checked,
+                download: download?.checked ?? false,
+              }
+              write(
+                [item.id, data],
+                (requestId, signal) => assetCatalog.publish(api, item.id, { ...data, requestId }, signal),
+                '已发布到平台公共库',
+                true,
+              )
+            }
+            open.replaceWith(form)
+          }
         }
         function failure(target, message, retry) {
           const button = element('button', '重试')
@@ -202,22 +316,24 @@
           }
           panel.textContent = filtered.length
             ? '选择左侧素材查看详情'
-            : '个人库暂无素材，请先在工作台加入素材。'
+            : library === 'public'
+              ? '公共库暂无素材'
+              : '个人库暂无素材，请先在工作台加入素材。'
         }
         function load() {
           entries = []
           clear()
-          status.textContent = '正在读取个人库…'
+          status.textContent = '正在读取素材…'
           host.run(
-            (signal) => assetCatalog.list(workspace.id, workbench, signal),
+            (signal) => assetCatalog.list(workspace.id, workbench, signal, library),
             (result) => {
               if (!result.ok) return failure(status, result.message, load)
               entries = result.data.entries
               const { preflight } = result.data
               status.textContent =
                 entries.length +
-                ' 项 · 仅自己可见' +
-                (preflight.unresolved ? ' · ' + preflight.unresolved + ' 项归属待核实' : '')
+                (library === 'public' ? ' 项 · 平台用户可见' : ' 项 · 仅自己可见') +
+                (preflight?.unresolved ? ' · ' + preflight.unresolved + ' 项归属待核实' : '')
               render()
             },
           )

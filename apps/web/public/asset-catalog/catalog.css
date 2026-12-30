@@ -131,3 +131,33 @@
 .catalog article > * {
   margin: 4px 8px 12px 0;
 }
+.catalog form {
+  display: grid;
+  gap: 10px;
+  margin-block: 14px;
+  padding: 16px;
+  background: #8892bb12;
+  border-radius: 12px;
+}
+.catalog label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.catalog form input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+.catalog form button,
+.catalog .actions button[aria-pressed='true'] {
+  background: #444d9c;
+  color: #fdfdff;
+}
+.catalog form button {
+  text-align: center;
+}
+.catalog article a {
+  color: inherit;
+  text-decoration: underline;
+}

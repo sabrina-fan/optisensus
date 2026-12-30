@@ -7,7 +7,11 @@ import type { AssetSummary } from '../../lib/integration-types.ts'
 import type { ProjectSummary } from '../../lib/workbench-model.ts'
 
 type Action = (requestId: string, signal: AbortSignal) => Promise<CatalogResult<unknown>>
-export function useActions(api: CatalogScope, projects: ProjectSummary[], refresh: () => void) {
+export function useActions(
+  api: CatalogScope & { canWrite: boolean },
+  projects: ProjectSummary[],
+  refresh: () => void,
+) {
   const [message, report] = useState('')
   const [intent] = useState(createIntent)
   const current = useRef<AbortController | null>(null)
@@ -81,7 +85,7 @@ export function SavePanel({ tools }: { tools: Tools }) {
 export function Actions({ item, tools }: { item: CatalogEntry; tools: Tools }) {
   const { api, projects, run } = tools
   const [project, choose] = useState(projects[0]?.id ?? '')
-  if (!item.managed || !projects.length) return null
+  if (!api.canWrite) return null
   function useItem() {
     void run(
       ['select', item.id, project],
@@ -96,11 +100,15 @@ export function Actions({ item, tools }: { item: CatalogEntry; tools: Tools }) {
   }
   return (
     <>
-      <select aria-label="目标项目" value={project} onChange={(e) => choose(e.target.value)}>
-        {options(projects)}
-      </select>
-      <button onClick={useItem}>选用固定版本</button>
-      <button onClick={drop}>移出个人库</button>
+      {projects.length > 0 && item.rights?.reference && (
+        <>
+          <select aria-label="目标项目" value={project} onChange={(e) => choose(e.target.value)}>
+            {options(projects)}
+          </select>
+          <button onClick={useItem}>选用固定版本</button>
+        </>
+      )}
+      {item.managed && !item.publishedId && <button onClick={drop}>移出个人库</button>}
     </>
   )
 }

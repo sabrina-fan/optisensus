@@ -1,9 +1,10 @@
-import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import { request, catalogPath } from './asset-catalog-transport.ts'
+import { asRecord, type JsonRecord } from './identity-client.ts'
 import type { WorkbenchKind } from './workbench-model.ts'
 import type {
   CatalogEntry,
   CatalogList,
-  CatalogResult,
+  PublishInput,
   CatalogScope,
   SaveInput,
 } from './asset-catalog-types.ts'
@@ -21,7 +22,9 @@ function isEntry(value: unknown): value is CatalogEntry {
     typeof item.title === 'string' &&
     typeof item.kind === 'string' &&
     Object.hasOwn(labels, item.kind) &&
-    ['ic', 'cy', 'jm'].includes(String(item.source)) &&
+    typeof item.source === 'string' &&
+    ['ic', 'cy', 'jm'].includes(item.source) &&
+    validRights(item) &&
     validContent(item)
   )
 }
@@ -40,46 +43,16 @@ function parseList(body: JsonRecord): CatalogList | undefined {
     return
   return { entries, preflight: { entries: count, versions, holds, unresolved } }
 }
-async function request<T>(
-  path: string,
+export function list(
+  workspaceId: string,
+  workbench: WorkbenchKind,
   signal: AbortSignal,
-  parse: (body: JsonRecord) => T | undefined,
-  input?: unknown,
-): Promise<CatalogResult<T>> {
-  try {
-    const response = await fetch(path, {
-      method: input ? 'POST' : 'GET',
-      ...(input ? { body: JSON.stringify(input), headers: { 'Content-Type': 'application/json' } } : {}),
-      cache: 'no-store',
-      credentials: 'same-origin',
-      redirect: 'error',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-    })
-    const body = await readJsonRecord(response)
-    if (!response.ok)
-      return {
-        ok: false,
-        message: safeErrorMessage(body, '素材读取失败，请重试'),
-        ...(typeof body?.code === 'string' ? { code: body.code } : {}),
-      }
-    const data = body?.status === 'ok' ? parse(body) : undefined
-    if (data !== undefined) return { ok: true, data }
-    return { ok: false, message: '素材信息不完整，请重试' }
-  } catch {
-    return { ok: false, message: '暂时无法连接素材库，请重试' }
-  }
-}
-function catalogPath(workspaceId: string, workbench: WorkbenchKind) {
-  return (
-    '/api/workbench/workspaces/' +
-    encodeURIComponent(workspaceId) +
-    '/workbenches/' +
-    encodeURIComponent(workbench) +
-    '/asset-catalog'
+  scope: 'private' | 'public' = 'private',
+) {
+  if (scope === 'private') return request(catalogPath(workspaceId, workbench), signal, parseList)
+  return request<CatalogList>(catalogPath(workspaceId, workbench) + '?scope=public', signal, (body) =>
+    Array.isArray(body.entries) && body.entries.every(isEntry) ? { entries: body.entries } : undefined,
   )
-}
-export function list(workspaceId: string, workbench: WorkbenchKind, signal: AbortSignal) {
-  return request(catalogPath(workspaceId, workbench), signal, parseList)
 }
 export function detail(workspaceId: string, workbench: WorkbenchKind, id: string, signal: AbortSignal) {
   return request(catalogPath(workspaceId, workbench) + '/' + encodeURIComponent(id), signal, (body) =>
@@ -92,9 +65,7 @@ function validContent(item: JsonRecord) {
     (item.category === null || typeof item.category === 'string') &&
     Array.isArray(item.tags) &&
     item.tags.every((tag) => typeof tag === 'string') &&
-    (item.kind === 'text'
-      ? typeof item.content === 'string' && item.version === null
-      : typeof item.version === 'string' && item.content === null)
+    (item.kind === 'text' ? textContent(item) : typeof item.version === 'string' && item.content === null)
   )
 }
 
@@ -140,6 +111,8 @@ export function filterEntries(entries: CatalogEntry[], query: string) {
   )
 }
 export function sourceLabel(item: CatalogEntry) {
+  if (item.unavailable) return '发布已撤回'
+  if (item.public || item.favorite) return '平台公共库 · ' + (item.sourceLabel ?? '已发布')
   return { ic: '无限画布', cy: 'CY·Studio', jm: '即梦' }[item.source] + ' · 仅自己可见'
 }
 export function createIntent() {
@@ -158,4 +131,48 @@ export function createIntent() {
       id = ''
     },
   }
+}
+
+function textContent(item: JsonRecord) {
+  if (item.unavailable === true) return item.content === null
+  return typeof item.content === 'string' && (item.version === null || typeof item.version === 'string')
+}
+function parseEntry(body: JsonRecord) {
+  return isEntry(body.entry) ? body.entry : undefined
+}
+export function publish(scope: CatalogScope, id: string, input: PublishInput, signal: AbortSignal) {
+  return request(actionPath(scope, id) + '/publish', signal, parseEntry, input)
+}
+export function withdraw(scope: CatalogScope, id: string, requestId: string, signal: AbortSignal) {
+  return request(actionPath(scope, id) + '/withdraw', signal, (body) => (body.id === id ? id : undefined), {
+    requestId,
+  })
+}
+export function collect(scope: CatalogScope, id: string, requestId: string, signal: AbortSignal) {
+  return request(actionPath(scope, id) + '/collect', signal, parseEntry, { requestId })
+}
+function parseDownload(body: JsonRecord) {
+  const grant = asRecord(body.grant)
+  if (typeof grant?.url !== 'string' || typeof grant.expiresAt !== 'string') return
+  const url = new URL(grant.url)
+  if (
+    url.protocol !== 'https:' &&
+    !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))
+  )
+    return
+  if (url.username || url.password || !(Date.parse(grant.expiresAt) > Date.now())) return
+  return { url: url.href, expiresAt: grant.expiresAt }
+}
+export function read(scope: CatalogScope, id: string, requestId: string, signal: AbortSignal) {
+  return request(actionPath(scope, id) + '/read-grants', signal, parseDownload, { requestId })
+}
+
+function validRights(item: JsonRecord) {
+  const rights = asRecord(item.rights)
+  if (item.contentType != null && typeof item.contentType !== 'string') return false
+  if (item.rights === undefined) return !item.public && !item.managed
+  return (
+    !!rights &&
+    ['reference', 'download', 'generation', 'republish'].every((key) => typeof rights[key] === 'boolean')
+  )
 }

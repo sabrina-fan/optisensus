@@ -42,19 +42,6 @@ export function title(value: unknown) {
 export function digest(...values: unknown[]) {
   return sha256Hex(JSON.stringify(values))
 }
-export function entryView(row: Row) {
-  return {
-    id: row.id,
-    title: row.title,
-    kind: row.kind,
-    source: row.workbench,
-    category: row.category,
-    content: row.content,
-    version: row.assetVersionId,
-    tags: [],
-    managed: true,
-  }
-}
 export function matches(row: Row, q: string, category: string) {
   const tags: unknown[] = Array.isArray(row.tags) ? row.tags : []
   return (

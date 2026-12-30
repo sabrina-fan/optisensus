@@ -219,3 +219,119 @@ async function linkedPage(page: Page, webBase: string, scope: unknown) {
   })
   return address
 }
+
+async function publishUi(page: Page) {
+  await page.getByRole('button', { name: '夏日海报', exact: true }).click({ timeout: 8000 })
+  await page.getByRole('button', { name: '发布到平台公共库' }).click({ timeout: 5000 })
+  await expect(page.getByText('来源：本人上传')).toBeVisible()
+  await page.getByLabel('公开标题').fill('夏日海报公开版')
+  await page.getByLabel('公开说明').fill('仅作场景参考')
+  await page.getByLabel('允许下载').check()
+  const confirm = page.getByRole('button', { name: '确认发布' })
+  await expect(confirm).toBeDisabled()
+  await page.getByLabel('我有权公开此版本').check()
+  await confirm.click()
+  await expect(page.getByText('已发布到平台公共库')).toBeVisible()
+}
+async function downloadFile(reader: Page) {
+  const link = reader.getByRole('link', { name: '下载文件' })
+  const url = new URL((await link.getAttribute('href'))!)
+  expect(url.hostname).toBe('127.0.0.1')
+  const context = reader.context()
+  await context.route(
+    (u) => u.href === url.href,
+    async (route) => {
+      const response = await route.fetch({ maxRedirects: 0, timeout: 5000 })
+      await route.fulfill({
+        status: response.status(),
+        contentType: 'text/plain',
+        body: (await response.body()).toString('hex'),
+      })
+    },
+    { times: 1 },
+  )
+  const [popup] = await Promise.all([reader.waitForEvent('popup', { timeout: 7000 }), link.click()])
+  await expect(popup.locator('body')).toHaveText('89504e470d0a1a0a' + '08'.repeat(88))
+  await popup.close()
+}
+async function publicWindows(owner: Page, reader: Page) {
+  await publishUi(owner)
+  await reader.getByRole('button', { name: '平台公共库', exact: true }).click()
+  await reader.getByRole('button', { name: '夏日海报公开版' }).click()
+  await expect(reader.getByText('仅作场景参考')).toBeVisible()
+  await expect(reader.getByRole('button', { name: '撤回发布' })).toHaveCount(0)
+  await reader.getByRole('button', { name: '加入个人库' }).click()
+  await expect(reader.getByText('已收藏到个人库')).toBeVisible()
+  await reader.getByRole('button', { name: '获取下载授权' }).click()
+  await expect(reader.getByRole('link', { name: '下载文件' })).toBeVisible()
+  await downloadFile(reader)
+  const suffix = owner.url().includes('index.html') ? 'html' : 'react'
+  await reader.screenshot({ path: '../../.cache/asset-catalog/public-' + suffix + '.png' })
+  await owner.getByRole('button', { name: '夏日海报', exact: true }).click()
+  await owner.getByRole('button', { name: '撤回发布' }).click()
+  await expect(owner.getByText('已撤回发布')).toBeVisible()
+  await reader.getByRole('button', { name: '获取下载授权' }).click()
+  await expect(reader.getByText(/素材不存在或已移除/)).toBeVisible()
+  await expect(reader.getByRole('link', { name: '下载文件' })).toHaveCount(0)
+  await reader.reload()
+  await reader.getByRole('button', { name: '平台公共库', exact: true }).click()
+  await expect(reader.getByText(/公共库暂无素材/)).toBeVisible()
+}
+test('SH-LIB-PUBLISH 同源两端双窗核对公开、收藏、撤回和旧页拒绝', async ({ page, browser }) => {
+  const services = await startWebServices()
+  const reader = await browser.newPage({ serviceWorkers: 'block' })
+  try {
+    const { apiBase, webBase, blocked } = services
+    const { accounts, workspaces, projects } = await prepareWebPermissions(apiBase)
+    const { cookie } = accounts.cy
+    const asset = await uploadCyAsset(apiBase, cookie, workspaces.cy, projects.cy.id, {
+      bytes: Buffer.from('89504e470d0a1a0a' + '08'.repeat(88), 'hex'),
+      fileName: 'summer.png',
+      name: '海边',
+      category: 'image',
+      purpose: 'source',
+      contentType: 'image/png',
+    })
+    const saved = await permissionApiRequest(
+      apiBase,
+      '/v1/workbench/workspaces/' + workspaces.cy + '/workbenches/cy/asset-catalog/entries',
+      {
+        method: 'POST',
+        cookie,
+        body: {
+          assetId: asset.assetId,
+          version: asset.versionId,
+          requestId: 'summer',
+          title: '夏日海报',
+          projectId: projects.cy.id,
+        },
+      },
+    )
+    expect(saved.status, saved.text).toBe(201)
+    const pages = [page, reader] as const
+    const links: string[][] = []
+    for (const [i, wb] of (['cy', 'jm'] as const).entries()) {
+      const current = pages[i]!
+      const account = accounts[wb]
+      await blockExternal(current, webBase, blocked, [])
+      await loginBrowserAccount(current, webBase, account.email)
+      const path = '/v1/workbench/workspaces/' + workspaces[wb] + '/workbenches/' + wb + '/projects'
+      const detail = await permissionApiRequest(apiBase, path, { method: 'GET', cookie: account.cookie })
+      const actor = createHash('sha256').update(account.userId).digest('hex')
+      const address = await linkedPage(current, webBase, {
+        actor,
+        detail: detail.body,
+        projectId: projects[wb].id,
+      })
+      links.push([address, webBase + '/asset-catalog?workbench=' + wb + '&workspaceId=' + workspaces[wb]])
+    }
+    for (const step of [0, 1]) {
+      await Promise.all(pages.map((current, i) => current.goto(links[i]![step]!)))
+      await publicWindows(page, reader)
+    }
+    expect(blocked).toEqual([])
+  } finally {
+    await reader.close()
+    await services.close()
+  }
+})

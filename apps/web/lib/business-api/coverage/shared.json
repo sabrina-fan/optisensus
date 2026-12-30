@@ -1253,6 +1253,58 @@
   },
   {
     "features": ["SH-002"],
+    "operation": "公开本人指定版本",
+    "entry": "apps/web/app/asset-catalog/Catalog.tsx",
+    "client": "shared.assetCatalog.publish",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/publish",
+    "test": "apps/web/test/asset-catalog.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
+    "operation": "撤回本人发布",
+    "entry": "apps/web/app/asset-catalog/Catalog.tsx",
+    "client": "shared.assetCatalog.withdraw",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/withdraw",
+    "test": "apps/web/test/asset-catalog.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
+    "operation": "将公开版本加入个人库",
+    "entry": "apps/web/app/asset-catalog/Catalog.tsx",
+    "client": "shared.assetCatalog.collect",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/collect",
+    "test": "apps/web/test/asset-catalog.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
+    "operation": "申请指定用途的短期读取授权",
+    "entry": "apps/web/app/asset-catalog/Catalog.tsx",
+    "client": "shared.assetCatalog.read",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/read-grants",
+    "test": "apps/web/test/asset-catalog.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["SH-002"],
+    "operation": "打开素材目录短期下载授权",
+    "entry": "apps/web/app/asset-catalog/Publish.tsx",
+    "client": "shared.assetCatalog.read",
+    "method": "GET",
+    "path": "{grantUrl}",
+    "test": "apps/web/test/asset-catalog.spec.mts",
+    "kind": "api",
+    "mediaLine": 30,
+    "reason": "点击下载文件后浏览器在新窗口读取刚签发的固定版本，签发操作单独登记。"
+  },
+  {
+    "features": ["SH-002"],
     "operation": "读取本人素材与引用",
     "entry": "apps/web/lib/personal-assets-state.ts",
     "client": "shared.personalAssets.listPersonalAssets",
