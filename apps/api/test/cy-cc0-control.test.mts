@@ -264,3 +264,22 @@ test('多轮排队后释放名额，DNS 挂起也受总超时约束', async () =
   })
   await assert.rejects(stalled.get(url), { code: 'total_timeout' })
 })
+
+test('OpenGameArt 解析到 198.18.0.0/15 时，在建立 HTTPS 连接前拒绝', async () => {
+  const sent: string[] = []
+  for (const address of ['198.18.0.0', '198.18.2.125', '198.19.255.255']) {
+    const source = new ControlledCyCc0Source(
+      client(
+        async (request) => {
+          sent.push(request.url.href)
+          return response(200, 'unexpected')
+        },
+        { dnsLookup: async () => [{ address, family: 4 }] },
+      ),
+    )
+    await assert.rejects(source.get('https://opengameart.org/art-search-advanced?keys=mouse'), {
+      code: 'address_not_public',
+    })
+  }
+  assert.deepEqual(sent, [])
+})

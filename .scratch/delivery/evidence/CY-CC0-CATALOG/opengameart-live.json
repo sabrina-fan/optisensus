@@ -1,0 +1,49 @@
+{
+  "testedCommit": "72ac89001b0046e11657352617ae9d8cf39dbfe4",
+  "client": "ControlledHttpsClient.production()",
+  "method": "GET",
+  "fixture": false,
+  "scope": "Public search only",
+  "outcome": "blocked_before_https",
+  "dnsDiagnostic": {
+    "host": "opengameart.org",
+    "method": "node:dns/promises.lookup({all:true,verbatim:true})",
+    "observedAfterAttempt": [
+      "198.18.2.125"
+    ],
+    "excludedSubnet": "198.18.0.0/15"
+  },
+  "httpRequestsSent": 0,
+  "receivedResponses": 0,
+  "parserExecuted": false,
+  "parsedEntries": 0,
+  "requests": [
+    {
+      "at": "2026-12-30T14:56:00.205Z",
+      "url": "https://opengameart.org/art-search-advanced?keys=mouse&field_art_type_tid%5B%5D=13&field_art_licenses_tid%5B%5D=4",
+      "http": null,
+      "bytes": null,
+      "sha256": null,
+      "parsed": 0,
+      "reason": "address_not_public"
+    },
+    {
+      "at": "2026-12-30T14:56:00.212Z",
+      "url": "https://opengameart.org/art-search-advanced?keys=swish&field_art_type_tid%5B%5D=13&field_art_licenses_tid%5B%5D=4",
+      "http": null,
+      "bytes": null,
+      "sha256": null,
+      "parsed": 0,
+      "reason": "address_not_public"
+    },
+    {
+      "at": "2026-12-30T14:56:00.217Z",
+      "url": "https://opengameart.org/art-search-advanced?keys=interface&field_art_type_tid%5B%5D=13&field_art_licenses_tid%5B%5D=4",
+      "http": null,
+      "bytes": null,
+      "sha256": null,
+      "parsed": 0,
+      "reason": "address_not_public"
+    }
+  ]
+}
