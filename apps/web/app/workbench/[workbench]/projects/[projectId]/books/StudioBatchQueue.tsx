@@ -166,7 +166,7 @@ export function BatchPanel({
       id="queue"
       tabIndex={-1}
       aria-labelledby="queue-title"
-      className={`${styles.block} ${batchStyles.queue}`}
+      className={`${styles.block} ${batchStyles.queue} ${styles.batchQueueCard}`}
       data-testid="creation-batch"
     >
       <div className={`${styles.cardHead} ${batchStyles.batchHead}`}>

@@ -33,6 +33,29 @@ function SceneList({ scenes, fps }: { scenes: StudioScene[]; fps: number }) {
   )
 }
 
+type LayoutCardProps = {
+  layout: StudioLayout
+  selected: boolean
+  approved: boolean
+  busy: string | null
+  canWrite: boolean
+  onChoose: (option: number) => void
+  onOpenPreview: (option: number) => void
+}
+
+type LayoutPanelProps = {
+  draft: StudioDraft
+  layoutStale: boolean
+  chosenOption: number | null
+  chosenLayout: StudioLayout | null
+  busy: string | null
+  canWrite: boolean
+  onChoose: (option: number) => void
+  onGenerate: () => void
+  onApprove: (option: number) => void
+  onOpenPreview: (option: number) => void
+}
+
 function LayoutCard({
   layout,
   selected,
@@ -40,14 +63,8 @@ function LayoutCard({
   busy,
   canWrite,
   onChoose,
-}: {
-  layout: StudioLayout
-  selected: boolean
-  approved: boolean
-  busy: string | null
-  canWrite: boolean
-  onChoose: (option: number) => void
-}) {
+  onOpenPreview,
+}: LayoutCardProps) {
   return (
     <article
       className={previewStyles.layoutCard}
@@ -57,13 +74,23 @@ function LayoutCard({
       data-approved={String(approved)}
     >
       {layout.previewUrl ? (
-        <img
-          className={previewStyles.layoutPreview}
-          data-testid="book-studio-layout-preview"
+        <button
+          type="button"
+          className={previewStyles.previewButton}
+          data-testid="book-studio-open-layout-preview"
           data-option={layout.option}
-          src={layout.previewUrl}
-          alt={`${layout.label}预览`}
-        />
+          aria-label={`放大查看${layout.label}预览`}
+          onClick={() => onOpenPreview(layout.option)}
+        >
+          <img
+            className={previewStyles.layoutPreview}
+            data-testid="book-studio-layout-preview"
+            data-option={layout.option}
+            src={layout.previewUrl}
+            alt={`${layout.label}预览`}
+          />
+          <span aria-hidden="true">放大</span>
+        </button>
       ) : (
         <div className={previewStyles.previewFallback}>暂无预览图</div>
       )}
@@ -95,12 +122,14 @@ function LayoutsGrid({
   busy,
   canWrite,
   onChoose,
+  onOpenPreview,
 }: {
   draft: StudioDraft
   chosenOption: number | null
   busy: string | null
   canWrite: boolean
   onChoose: (option: number) => void
+  onOpenPreview: (option: number) => void
 }) {
   return (
     <div className={previewStyles.layoutGrid} data-testid="book-studio-layouts">
@@ -113,6 +142,7 @@ function LayoutsGrid({
           busy={busy}
           canWrite={canWrite}
           onChoose={onChoose}
+          onOpenPreview={onOpenPreview}
         />
       ))}
     </div>
@@ -186,7 +216,7 @@ function ApproveBar({
     if (chosenOption !== null) onApprove(chosenOption)
   }
   return (
-    <>
+    <div className={previewStyles.approvalBox}>
       <div className={previewStyles.approval}>
         {chosenLayout && <ChoiceSummary draft={draft} layout={chosenLayout} />}
         <button
@@ -215,7 +245,7 @@ function ApproveBar({
           尚未确认排版，当前版本不能渲染发布。
         </p>
       )}
-    </>
+    </div>
   )
 }
 
@@ -229,20 +259,11 @@ export function LayoutPanel({
   onChoose,
   onGenerate,
   onApprove,
-}: {
-  draft: StudioDraft
-  layoutStale: boolean
-  chosenOption: number | null
-  chosenLayout: StudioLayout | null
-  busy: string | null
-  canWrite: boolean
-  onChoose: (option: number) => void
-  onGenerate: () => void
-  onApprove: (option: number) => void
-}) {
+  onOpenPreview,
+}: LayoutPanelProps) {
   const canGenerate = canWrite && draft.locked !== null && !layoutStale
   return (
-    <div className={styles.subPanel} data-testid="book-studio-layout-panel">
+    <div className={`${styles.subPanel} ${styles.layoutSurface}`} data-testid="book-studio-layout-panel">
       <LayoutHeader
         reference={Boolean(draft.referenceVideo)}
         busy={busy}
@@ -261,6 +282,7 @@ export function LayoutPanel({
           busy={busy}
           canWrite={canWrite}
           onChoose={onChoose}
+          onOpenPreview={onOpenPreview}
         />
       ) : (
         <p className={styles.note} data-testid="book-studio-no-layouts">

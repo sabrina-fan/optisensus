@@ -1,13 +1,17 @@
 .ideaList {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--os-space-3);
 }
 
 .ideaCard {
   display: grid;
   gap: 0.6rem;
-  padding-block: 1rem;
-  border-top: 1px solid var(--os-color-border);
+  align-content: start;
+  padding: 1rem;
+  border: 1px solid var(--os-color-border);
+  border-radius: var(--os-radius-md);
+  background: var(--os-color-surface-raised);
 }
 
 .ideaCard strong {
@@ -29,7 +33,9 @@
 
 .scriptPreview {
   margin: 0;
-  padding: 10px 12px;
+  max-height: 9rem;
+  overflow: auto;
+  padding: 0.7rem 0.8rem;
   border-radius: var(--os-radius-sm);
   background: var(--os-color-surface-muted);
   font-size: var(--os-text-caption);
@@ -61,15 +67,27 @@
 
 .draftTabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--os-space-2);
+  flex-wrap: nowrap;
+  gap: 0.1rem;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  padding: 0;
+  overflow-x: auto;
+  border: 0;
+  background: transparent;
+  scrollbar-width: none;
+}
+
+.draftTabs::-webkit-scrollbar {
+  display: none;
 }
 
 .draftBody {
   --workspace-gap: clamp(1.5rem, 4cqi, 4rem);
   --workspace-rail: calc((100% - var(--workspace-gap)) / 2);
   display: grid;
-  gap: 14px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -93,10 +111,6 @@
   grid-column: 1 / -1;
 }
 
-.scriptHeading {
-  flex: 1 1 18rem;
-}
-
 .manuscript {
   display: grid;
   min-width: 0;
@@ -107,27 +121,57 @@
   min-width: 0;
   border: none;
   color: var(--os-color-text);
-  font: 500 1.28rem/1.55 var(--os-font-serif);
+  font: 500 1.2rem/1.4 var(--os-font-serif);
   background: none;
   width: 100%;
   padding: 0;
 }
 
 .manuscript textarea {
-  padding: 1rem 1.25rem;
+  min-height: 8.5rem;
+  max-height: 24rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid var(--os-color-border);
   background: var(--os-color-surface);
   resize: vertical;
-  font-size: 1.1rem;
-  line-height: 1.9;
-  border-radius: var(--os-radius-xs);
+  font-size: 0.96rem;
+  line-height: 1.72;
+  border-radius: var(--os-radius-sm);
 }
 
 .draftTabs > button {
-  padding: 0.6rem 0;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.35rem 0.55rem;
+  overflow: hidden;
   font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: left;
 }
 
 .draftTabs > button[data-active='true'] {
+  border-color: transparent;
+  border-bottom-color: var(--os-color-accent);
+  background: transparent;
+  color: var(--os-color-accent-soft-text);
   font-weight: 650;
+}
+
+@container (min-width: 960px) {
+  .ideaList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 560px) {
+  .ideaCard {
+    padding: 0.8rem;
+  }
+
+  .manuscript textarea {
+    min-height: 7rem;
+    padding: 0.6rem 0.65rem;
+    font-size: 0.92rem;
+  }
 }

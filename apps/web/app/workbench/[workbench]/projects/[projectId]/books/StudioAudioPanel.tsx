@@ -100,7 +100,7 @@ export function AudioPanel({
   onLock: () => void
 }) {
   return (
-    <div className={styles.subPanel} data-testid="book-studio-audio-panel">
+    <div className={`${styles.subPanel} ${styles.audioSurface}`} data-testid="book-studio-audio-panel">
       <div className={styles.cardHead}>
         <div>
           <h3>配音与逐词字幕对齐</h3>

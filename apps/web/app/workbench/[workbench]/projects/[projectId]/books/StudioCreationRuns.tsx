@@ -197,7 +197,7 @@ function RunCard({
 }) {
   return (
     <article
-      className={styles.record}
+      className={`${styles.record} ${styles.runCard}`}
       data-testid="creation-run"
       data-run-id={run.id}
       data-mode={run.mode}
@@ -240,7 +240,7 @@ export function StudioCreationRuns(props: RunsProps) {
   const { runs, catalog, batch, feedback, canWrite, actions } = props
   const ordered = [...runs].reverse()
   return (
-    <div className={statusStyles.creationRunList} data-testid="creation-runs">
+    <div className={`${statusStyles.creationRunList} ${styles.outputCard}`} data-testid="creation-runs">
       <div className={styles.blockHead}>
         <strong>创作记录</strong>
         <span data-testid="creation-runs-count">共 {ordered.length} 条</span>

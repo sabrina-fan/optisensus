@@ -273,7 +273,10 @@ export function StudioCreationBatchView(props: BatchViewProps) {
   const batch = batchState.batch
   const locked = !canWrite || busy
   return (
-    <section className={statusStyles.creationRunList} data-testid="creation-batch-view">
+    <section
+      className={`${statusStyles.creationRunList} ${styles.outputCard}`}
+      data-testid="creation-batch-view"
+    >
       <div className={styles.blockHead}>
         <strong>
           最近批次{batch ? ` ${batch.id}` : ''}
@@ -290,7 +293,7 @@ export function StudioCreationBatchView(props: BatchViewProps) {
       ) : null}
       {batch ? (
         <div
-          className={styles.record}
+          className={`${styles.record} ${styles.batchCard}`}
           data-testid="creation-batch-summary"
           data-batch-id={batch.id}
           data-status={batch.status}

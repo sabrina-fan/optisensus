@@ -31,7 +31,7 @@ function IdeaCard({
 }) {
   return (
     <article
-      className={copyStyles.ideaCard}
+      className={`${copyStyles.ideaCard} ${styles.ideaSurface}`}
       data-testid="book-studio-idea"
       data-idea-id={idea.id}
       data-generator={idea.generator}
@@ -192,9 +192,15 @@ export function StudioIdeasPanel(props: IdeasProps) {
     })
   }
   return (
-    <section className={styles.panel} id="ideas" tabIndex={-1} data-testid="book-studio-ideas-panel">
+    <section
+      className={`${styles.panel} ${styles.ideasPanel}`}
+      id="ideas"
+      tabIndex={-1}
+      data-testid="book-studio-ideas-panel"
+    >
       <div className={styles.cardHead}>
         <div>
+          <span className={styles.eyebrow}>选题池</span>
           <h2>选题与稿件</h2>
           <p className={styles.hint}>
             {mode === 'ai' ? '可参考本书最近 10 条登记。' : '从第 4 页起选取正文与实操步骤。'}

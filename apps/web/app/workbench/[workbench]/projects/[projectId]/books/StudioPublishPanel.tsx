@@ -12,11 +12,14 @@ function focusFilmHistory(panel: HTMLDivElement | null) {
   panel.scrollIntoView({ block: 'start' })
 }
 
-function PublishHeader() {
+function PublishHeader({ count }: { count: number }) {
   return (
     <div className={styles.cardHead}>
       <div>
-        <h3>渲染出片</h3>
+        <span className={styles.eyebrow}>审批与交付</span>
+        <h3>
+          渲染出片 <small>{count > 0 ? `${count} 条成片` : '尚无成片'}</small>
+        </h3>
         <p className={styles.hint}>一键出片将自动锁定、生成排版并确认默认纸感版。</p>
       </div>
     </div>
@@ -86,13 +89,13 @@ export function StudioPublishPanel({
 }: PublishPanelProps) {
   return (
     <div
-      className={styles.subPanel}
+      className={`${styles.subPanel} ${styles.publishSurface}`}
       id="films"
       ref={focusFilmHistory}
       tabIndex={-1}
       data-testid="book-studio-publish-panel"
     >
-      <PublishHeader />
+      <PublishHeader count={draft.exports.length} />
       <PublishActions
         draft={draft}
         busy={busy}
