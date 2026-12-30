@@ -123,7 +123,7 @@ async function generate(
   const count = Number(body.count)
   if (body.kind === 'video') {
     const result = await nodeVideo(run, body, id, async () => {
-      await preflight(path, body, profile)
+      if (!body.shots) await preflight(path, body, profile)
       await authorizedProfile(run, 'video')
       await currentCanvas(run)
       await reserve()
@@ -430,3 +430,5 @@ function receiptText(invocation: ModelInvocation, output: string) {
 }
 
 export { promotionRequest, promoteDraft } from './canvas-node-draft.ts'
+
+export { saveVideoField } from './canvas-node-video.ts'

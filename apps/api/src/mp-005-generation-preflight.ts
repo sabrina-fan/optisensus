@@ -1,3 +1,4 @@
+import { controlIssue, type VideoInput } from './mp-005-video-controls.ts'
 import { isVideoAdapter } from './mp-005-video-preflight.ts'
 import { videoSceneFailure } from './mp-005-video-preflight.ts'
 import {
@@ -18,8 +19,7 @@ type GenerationPreflightReference = {
   readonly mediaType: string
 }
 
-type GenerationPreflightPlan = {
-  readonly sourceDraft?: ModelGenerationSubmission['sourceDraft']
+type GenerationPreflightPlan = VideoInput & {
   readonly profileKey: string
   readonly configVersion: number
   readonly kind: ModelGenerationKind
@@ -326,6 +326,7 @@ function buildPlan(
       profileKey: profile.profileKey,
       configVersion: profile.configVersion,
       kind: submission.kind,
+      ...(submission.shots && { shots: submission.shots }),
       ...(submission.sourceDraft && { sourceDraft: submission.sourceDraft }),
       parameters,
       references: submission.references.map((reference, index) => ({
@@ -398,6 +399,8 @@ export function preflightGeneration(
   const unavailable = profileFailure(profile, submission, video)
   if (unavailable !== undefined) return unavailable
   if (submission.sourceDraft) return promotionPlan(profile, submission)
+  const issue = controlIssue(profile.generation?.videoControls, submission)
+  if (issue) return failure(422, 'MODEL_GENERATION_COMBINATION_UNSUPPORTED', issue)
   const parameters = normalizePreflightParameters(profile.parameters, submission.parameters)
   if (parameters === undefined) return invalidParameters()
   if (mediaTypes.length !== submission.references.length) return combinationUnsupported()

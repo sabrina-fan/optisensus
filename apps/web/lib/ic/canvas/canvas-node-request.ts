@@ -1,3 +1,4 @@
+import { shotRequest } from './canvas-node-shots.ts'
 import { speech } from './canvas-node-audio.ts'
 export { audioFields } from './canvas-node-audio.ts'
 import { isVideoPurpose } from '../../video-generation-types.ts'
@@ -36,8 +37,9 @@ function visual(plan: Plan, meta: Meta, profile: Profile, system: string) {
   else if (meta.quality) parameters.quality = field(meta.quality)
   const count = Number(meta.count ?? 1)
   if (!Number.isSafeInteger(count) || count < 1 || count > 10) throw new Error('生成数量无效')
+  const control = shotRequest(meta, profile, references, parameters)
   const size = visualSize(plan, profile, meta, parameters, count)
-  return { kind, count, parameters, references, ...size }
+  return { kind, count, parameters, references, ...size, ...control }
 }
 
 function visualSize(plan: Plan, profile: Profile, meta: Meta, parameters: Meta, count: number) {
@@ -81,6 +83,7 @@ export function nodeRequest(
   const purpose = kind === 'video' ? videoPurpose(profile) : nodePurpose(kind)
   const model = { purpose, profileKey: profile.profileKey }
   validateOptions(meta)
+  if (meta.shots !== undefined && kind !== 'video') throw Error('分镜只能用于视频')
   if (kind === 'text') return { ...model, ...textRequest(plan, profile, systemPrompt.trim()) }
   if (kind === 'audio') {
     checkSpeechReferences(meta, references)
@@ -237,8 +240,9 @@ export function videoChoices(fields: ModelCapability['parameters']) {
 }
 
 function videoSettings(meta: Meta, options: VideoOptions | undefined, profile: Profile) {
-  if (!options) return meta
   const settings = { ...meta }
+  if (meta.shots !== undefined) delete settings.seconds
+  if (!options) return settings
   const choices = videoChoices(profile.parameters ?? {})
   for (const [key, value] of Object.entries(options)) {
     if (!value) continue

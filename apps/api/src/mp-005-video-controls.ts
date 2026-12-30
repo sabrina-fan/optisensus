@@ -21,7 +21,8 @@ export type VideoControls = {
   shots?: ShotLimits
   elements?: ElementLimits
 }
-export type VideoInput = { sourceDraft?: DraftSource }
+export type Shot = { prompt: string; durationSec: number }
+export type VideoInput = { sourceDraft?: DraftSource; shots?: Shot[] }
 
 function draftSource(value: Record<string, unknown>): DraftSource | undefined {
   const { invocationId, platformVersionId } = value
@@ -112,9 +113,12 @@ function promotionOptions(body: Record<string, unknown>) {
   )
 }
 export function parseVideoInput(body: Record<string, unknown>): VideoInput | undefined {
-  if (!Object.hasOwn(body, 'sourceDraft')) return {}
+  const fields = controlKeys.filter((k) => Object.hasOwn(body, k))
+  if (!fields.length) return {}
+  if (fields.length !== 1) return
   if (body.kind !== 'video' || !body.expectedModel || body.workflow !== undefined || (body.count ?? 1) !== 1)
     return
+  if (fields[0] === 'shots') return parseShots(body.shots)
   return parseSource(body)
 }
 function parseSource(body: Record<string, unknown>) {
@@ -139,6 +143,7 @@ const GENERATION_ALLOWED = new Set([
   'count',
   'workflow',
   'sourceDraft',
+  'shots',
 ])
 export function hasGenerationBodyKeys(body: Record<string, unknown>): boolean {
   return (
@@ -207,4 +212,44 @@ export function validPromotionReceipt(invocation: Record<string, unknown>) {
     isRecord(items[0]) &&
     items[0].platformVersionId === promotion.platformVersionId
   )
+}
+
+function parseShots(raw: unknown) {
+  if (!Array.isArray(raw) || !raw.length) return
+  const shots: Shot[] = []
+  for (const row of raw) {
+    if (!isRecord(row) || !hasExactKeys(row, ['prompt', 'durationSec'])) return
+    if (typeof row.prompt !== 'string' || !row.prompt.trim() || !positive(row.durationSec)) return
+    shots.push({ prompt: row.prompt, durationSec: row.durationSec })
+  }
+  return { shots }
+}
+function videoMode(refs: readonly { role: string }[]) {
+  if (!refs.length) return 'text2video'
+  const first = refs.some((r) => r.role === 'first_frame')
+  const last = refs.some((r) => r.role === 'last_frame')
+  if (!first && !last) return 'multimodal2video'
+  if (!first || refs.length !== (last ? 2 : 1)) return ''
+  return last ? 'frames2video' : 'image2video'
+}
+type ControlledVideo = VideoInput & {
+  references: readonly { role: string }[]
+  parameters: Record<string, unknown>
+}
+export function controlIssue(controls: VideoControls | undefined, input: ControlledVideo) {
+  if (!input.shots) return
+  const limits = controls?.shots
+  if (!limits || !limits.modes.includes(videoMode(input.references))) return '当前档案或参考模式未授权分镜'
+  return shotIssue(input.shots, limits, input.parameters.durationSec)
+}
+function shotIssue(shots: Shot[], limits: ShotLimits, total: unknown) {
+  if (shots.length > limits.maxCount) return '分镜数量超出上限'
+  let sum = 0
+  for (const [i, shot] of shots.entries()) {
+    if (shot.durationSec < limits.minDurationSec || shot.durationSec > limits.maxDurationSec)
+      return '第 ' + (i + 1) + ' 镜时长超出档案范围'
+    sum += shot.durationSec
+  }
+  if (sum > limits.maxTotalDurationSec || sum !== total) return '镜头时长之和超限或与视频总时长不一致'
+  return undefined
 }

@@ -61,7 +61,7 @@ export function seedControls(runtime: VideoRuntime, controls: Record<string, unk
     chargedCny: amount,
   })
 }
-export async function openVideo(page: Page, runtime: VideoRuntime, name: string) {
+export async function openVideo(page: Page, runtime: VideoRuntime, name: string, scene = '') {
   const { webBase } = runtime.services
   await blockLocal(page, runtime)
   await loginBrowserAccount(page, webBase, runtime.ownerEmail)
@@ -70,10 +70,12 @@ export async function openVideo(page: Page, runtime: VideoRuntime, name: string)
   await page.route(webBase + '/' + name + '.html', (r) =>
     r.fulfill({ path: resolve(root, 'apps/web/test/support/ic-video-' + name + '.html') }),
   )
-  await page.goto(webBase + '/' + name + '.html#' + runtime.workspaceId + '/' + runtime.projectId)
+  await page.goto(
+    webBase + '/' + name + '.html#' + runtime.workspaceId + '/' + runtime.projectId + '/' + scene,
+  )
 }
 
-export async function videoCanvas(page: Page, runtime: VideoRuntime) {
+export async function createVideoScene(runtime: VideoRuntime) {
   const { workspaceId, owner, ownerEmail, services } = runtime
   const user = {
     workspace: workspaceId,
@@ -93,11 +95,19 @@ export async function videoCanvas(page: Page, runtime: VideoRuntime) {
     }),
   })
   expect(reply.status).toBe(200)
-  await page.goto(services.webBase + '/ic-001/canvas?workspaceId=' + workspaceId + '&canvasId=' + canvas.id)
+  return {
+    id: canvas.id,
+    nodeId: clip.id,
+    url: services.webBase + '/ic-001/canvas?workspaceId=' + workspaceId + '&canvasId=' + canvas.id,
+  }
+}
+export async function videoCanvas(page: Page, runtime: VideoRuntime, scene = createVideoScene(runtime)) {
+  const { url, nodeId } = await scene
+  await page.goto(url)
   return async () => {
     await page.getByRole('button', { name: '节点工具', exact: true }).click()
     const panel = page.getByTestId('canvas-node-generation')
-    await panel.getByLabel('生成节点').selectOption(clip.id)
+    await panel.getByLabel('生成节点').selectOption(nodeId)
     await panel.getByLabel('模型档案').selectOption('video-test')
     await panel.getByLabel('归档项目').selectOption(runtime.projectId)
     return panel

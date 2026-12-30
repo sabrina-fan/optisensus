@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ShotPanel } from './canvas-video-shots.tsx'
 import { DraftPanel } from './canvas-video-draft.tsx'
 import { VideoFrames, type FrameEditor } from './canvas-video-frames.tsx'
 import { nodeDraft } from './canvas-node-plan.ts'
@@ -31,14 +33,30 @@ type VideoState = {
 }
 
 export function VideoSettings({ state, ...props }: FrameEditor & { state: VideoState }) {
+  const [editing, setEditing] = useState('')
+  function editor(key: string) {
+    return {
+      ...props,
+      disabled: props.disabled || state.busy || Boolean(editing && editing !== key),
+      onDirty: (value: boolean) => {
+        setEditing(value ? key : '')
+        props.onDirty(value)
+      },
+    }
+  }
   if (state.kind !== 'video' || !state.profile) return null
   return (
     <>
       <VideoFrames
-        {...props}
+        {...editor('frames')}
         profile={state.profile}
-        disabled={props.disabled || state.busy}
         promptDirty={state.draft !== nodeDraft(props.node)}
+      />
+      <ShotPanel
+        {...editor('shots')}
+        key={JSON.stringify([props.canvas.version, props.node.id, state.profile.profileKey])}
+        profile={state.profile}
+        projectId={state.projectId}
       />
       <DraftPanel
         key={JSON.stringify([
@@ -50,7 +68,7 @@ export function VideoSettings({ state, ...props }: FrameEditor & { state: VideoS
         workspaceId={props.workspaceId}
         projectId={state.projectId}
         profile={state.profile}
-        disabled={props.disabled || state.busy}
+        disabled={state.locked}
       />
       <VideoFields
         profile={state.profile}

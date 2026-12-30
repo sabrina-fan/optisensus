@@ -324,6 +324,7 @@ function pinned(value: unknown) {
 }
 
 function readControls(record: Record<string, unknown>) {
+  if (record.shots !== undefined) return restoredShots(record)
   const source = asRecord(record.sourceDraft)
   if (record.sourceDraft !== undefined && !validDraft(record, source)) return
   return {
@@ -350,4 +351,36 @@ function requestSize(record: Record<string, unknown>) {
     ...(typeof record.resolution === 'string' ? { resolution: record.resolution } : {}),
     ...(record.aspectRatio === undefined ? {} : { aspectRatio: record.aspectRatio as string }),
   }
+}
+
+function restoredShots(record: Record<string, unknown>) {
+  if (
+    record.sourceDraft !== undefined ||
+    !pinned(record.expectedModel).expectedModel ||
+    !Array.isArray(record.shots) ||
+    !record.shots.length
+  )
+    return
+  const shots = []
+  for (const item of record.shots) {
+    const row = readShot(item)
+    if (!row) return
+    shots.push({ prompt: row.prompt, durationSec: row.durationSec })
+  }
+  if (shots.reduce((total, s) => total + s.durationSec, 0) !== asRecord(record.parameters)?.durationSec)
+    return
+  return { shots }
+}
+
+function readShot(item: unknown) {
+  const row = asRecord(item)
+  if (
+    !row ||
+    Object.keys(row).length !== 2 ||
+    typeof row.prompt !== 'string' ||
+    !row.prompt.trim() ||
+    !isPositiveInt(row.durationSec)
+  )
+    return
+  return { prompt: row.prompt, durationSec: row.durationSec }
 }

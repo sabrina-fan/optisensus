@@ -294,7 +294,7 @@ export class ModelGatewayService {
     const parsed = parseGenerationBody(body)
     if (parsed === undefined) invalidInput()
     const store = await this.assets.store()
-    if (parsed.sourceDraft) invalidInput()
+    if (parsed.sourceDraft || parsed.shots) invalidInput()
     const result = await submitProjectGeneration(store, this.budgeted, this.modelClient(), call, parsed)
     const { generation, registered } = await this.registerGeneration(
       result.invocation,

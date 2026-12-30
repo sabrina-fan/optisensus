@@ -65,6 +65,7 @@ export async function resolveGenerationInput(
   return {
     generation: {
       kind: submission.kind,
+      ...(submission.shots && { shots: submission.shots }),
       ...(submission.sourceDraft && { sourceDraft: submission.sourceDraft }),
       references,
       ...(submission.aspectRatio === undefined ? {} : { aspectRatio: submission.aspectRatio }),

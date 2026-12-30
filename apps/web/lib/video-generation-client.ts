@@ -235,7 +235,9 @@ export async function preflightVideoGeneration(
   const plan = parsePreflight(payload)
   if (plan === undefined) throw invalidResponse(status)
   const raw = asRecord(payload.preflight)
-  const matches = JSON.stringify(raw?.sourceDraft) === JSON.stringify(body.sourceDraft)
+  const matches =
+    JSON.stringify(raw?.shots) === JSON.stringify(body.shots) &&
+    JSON.stringify(raw?.sourceDraft) === JSON.stringify(body.sourceDraft)
   if (
     !matches ||
     !matchingPlan(plan, body) ||
