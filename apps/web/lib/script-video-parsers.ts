@@ -90,6 +90,7 @@ function renderStatusOf(value: unknown): ScriptRenderStatus | undefined {
 
 const STRING_RESULT_KEYS = [
   'batchKey',
+  'videoPurpose',
   'promptText',
   'invocationId',
   'modelId',
@@ -212,48 +213,63 @@ export function parseCopyEnvelope(payload: unknown): ScriptCopyDetail | undefine
   return parseCopyDetail(payload)
 }
 
-export function parseProfilesEnvelope(payload: unknown): ScriptModelProfile[] | undefined {
-  if (!isRec(payload) || payload.status !== 'ok') return undefined
-  return parseArray(payload.profiles, parseProfile)
+export function parseProfilesEnvelope(payload: unknown, purpose: string): ScriptModelProfile[] | undefined {
+  if (!isRec(payload) || payload.status !== 'ok' || !Array.isArray(payload.profiles)) return undefined
+  const profiles: ScriptModelProfile[] = []
+  for (const value of payload.profiles) {
+    if (!isRec(value) || value.purpose !== purpose) continue
+    const profile = parseProfile(value, purpose)
+    if (profile) profiles.push(profile)
+  }
+  return profiles
 }
 
-function workflowFields(value: Record<string, unknown>) {
-  const workflowOptions = parseArray(value.workflowOptions, parseWorkflow) ?? []
-  const kinds = isRec(value.generation) ? value.generation.kinds : undefined
-  const workflowOnly = Array.isArray(kinds) && kinds.includes('workflow') && !kinds.includes('video')
-  return { workflowOptions, workflowOnly }
+function authorizedVideo(value: Record<string, unknown>) {
+  if (value.available !== true || value.unavailableReason !== null) return false
+  const auth = value.authorization
+  if (!isRec(auth) || auth.authorized !== true || auth.state !== 'active') return false
+  return auth.expiresAt === null || Date.parse(str(auth.expiresAt) ?? '') > Date.now()
 }
 
-function parseProfile(value: unknown): ScriptModelProfile | undefined {
-  if (!isRec(value)) return undefined
-  const profileKey = str(value.profileKey)
-  const purpose = str(value.purpose)
-  const displayName = str(value.displayName)
-  const provider = str(value.provider)
-  const modelId = str(value.modelId)
-  const available = bool(value.available)
-  const unavailableReason = nullableStr(value.unavailableReason)
-  if (
-    profileKey === undefined ||
-    purpose === undefined ||
-    displayName === undefined ||
-    provider === undefined ||
-    modelId === undefined ||
-    available === undefined ||
-    unavailableReason === undefined
-  ) {
-    return undefined
+function generationFields(value: Record<string, unknown>, purpose: string) {
+  if (purpose === 'script.storyboard') return { resolutions: [] }
+  if (!authorizedVideo(value)) return
+  // 新目录以 kinds 为准，旧目录没有 generation 时才看显式视频能力。
+  if (value.generation === undefined) {
+    if (Array.isArray(value.capabilities) && value.capabilities.includes('generation.video'))
+      return { resolutions: [] }
+    return
   }
-  return {
-    profileKey,
-    purpose,
-    displayName,
-    provider,
-    modelId,
-    available,
-    unavailableReason,
-    ...workflowFields(value),
+  return publishedGeneration(value.generation, value.workflowOptions, purpose)
+}
+
+function publishedGeneration(generation: unknown, options: unknown, purpose: string) {
+  if (!isRec(generation)) return
+  const kinds = parseArray(generation.kinds, str)
+  const resolutions = parseArray(generation.resolutions, str)
+  if (!kinds || !resolutions) return
+  const workflowOptions =
+    purpose === 'media.generate' && kinds.includes('workflow')
+      ? (parseArray(options, parseWorkflow) ?? [])
+      : []
+  const workflowOnly = !kinds.includes('video')
+  if (workflowOnly && !workflowOptions.length) return
+  return { resolutions, workflowOnly, workflowOptions }
+}
+
+function parseProfile(value: Record<string, unknown>, purpose: string): ScriptModelProfile | undefined {
+  const fields = {
+    profileKey: str(value.profileKey),
+    displayName: str(value.displayName),
+    provider: str(value.provider),
+    configVersion: intAtLeast(value.configVersion, 1),
+    modelId: str(value.modelId),
+    available: bool(value.available),
+    unavailableReason: nullableStr(value.unavailableReason),
   }
+  if (!allDefined(fields) || !fields.profileKey) return
+  const generation = generationFields(value, purpose)
+  return generation && { ...fields, purpose, ...generation }
 }
 
 export function parseRendersEnvelope(payload: unknown): ScriptRenderView[] | undefined {

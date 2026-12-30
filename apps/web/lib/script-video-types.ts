@@ -117,6 +117,7 @@ export type ScriptVersionDetail = ScriptVersionSummary & {
 }
 
 export type ScriptTaskResult = {
+  videoPurpose?: string
   batchKey?: string
   modelId?: string
   promptText?: string
@@ -229,6 +230,8 @@ export type ScriptCopyDetail = {
 }
 
 export type ScriptModelProfile = {
+  configVersion: number
+  resolutions: string[]
   workflowOptions?: ScriptWorkflow[]
   workflowOnly?: boolean
   profileKey: string

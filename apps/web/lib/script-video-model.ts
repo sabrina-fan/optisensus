@@ -73,6 +73,17 @@ export function effectiveTitle(row: ScriptRow, setting: ScriptRowSetting): strin
   return setting.title !== undefined && setting.title.trim().length > 0 ? setting.title : row.title
 }
 
+// 保存接口只接收 profileKey，跨用途重名时不能按列表顺序选一个。
+export function uniqueVideoProfiles(profiles: ScriptModelProfile[]) {
+  const counts = new Map<string, number>()
+  for (const { profileKey } of profiles) counts.set(profileKey, (counts.get(profileKey) ?? 0) + 1)
+  return profiles.filter(({ profileKey }) => counts.get(profileKey) === 1)
+}
+
+export function supportsQuality(profile: ScriptModelProfile | undefined, quality: ScriptVideoQuality) {
+  return !profile?.resolutions.length || profile.resolutions.includes(quality)
+}
+
 export function profileLabel(profile: ScriptModelProfile): string {
   const state = profile.available ? '' : '（不可用）'
   return `${profile.displayName} · ${profile.modelId}${state}`

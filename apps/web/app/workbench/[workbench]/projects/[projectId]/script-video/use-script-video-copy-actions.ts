@@ -171,7 +171,7 @@ function useRetryTasksAction(controller: ScriptVideoStateController) {
         task: async ({ patch }) => {
           if (board) patch({ activeBoard: board })
           if (target?.kind === 'video' && target.status === 'pending') {
-            const value = await confirmScriptVideo(base, copyId, target)
+            const value = await confirmScriptVideo(base, copyId, target, current.videoProfiles)
             const remaining = value.tasks.filter((task) => task.status === 'failed').length
             return {
               notice: remaining

@@ -1,6 +1,10 @@
 'use client'
 
-import { profileLabel, SCRIPT_VIDEO_QUALITIES } from '../../../../../../lib/script-video-model.ts'
+import {
+  profileLabel,
+  SCRIPT_VIDEO_QUALITIES,
+  supportsQuality,
+} from '../../../../../../lib/script-video-model.ts'
 import type { ScriptModelProfile, ScriptVideoQuality } from '../../../../../../lib/script-video-types.ts'
 import type { ScriptVideoDraft } from '../../../../../../lib/script-video-model.ts'
 import detailStyles from './script-video-detail.module.css'
@@ -13,6 +17,26 @@ function nextProfileKey(
 ): string | null {
   if (!checked || current !== null) return current
   return profiles[0]?.profileKey ?? null
+}
+
+function profileOptions(profiles: readonly ScriptModelProfile[]) {
+  return profiles.map((profile) => (
+    <option key={profile.profileKey} value={profile.profileKey}>
+      {profileLabel(profile)}
+    </option>
+  ))
+}
+
+function ProfileGroups({ profiles }: { profiles: readonly ScriptModelProfile[] }) {
+  const media = profiles.filter((p) => p.purpose === 'media.generate')
+  const videos = profiles.filter((p) => p.purpose === 'video.generate')
+  return (
+    <>
+      {profileOptions(profiles.filter((p) => p.purpose === 'script.storyboard'))}
+      {media.length > 0 && <optgroup label="媒体生成与工作流">{profileOptions(media)}</optgroup>}
+      {videos.length > 0 && <optgroup label="视频生成">{profileOptions(videos)}</optgroup>}
+    </>
+  )
 }
 
 function ProfileSelect({
@@ -41,11 +65,12 @@ function ProfileSelect({
         onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
       >
         <option value="">请选择模型配置</option>
-        {profiles.map((profile) => (
-          <option key={profile.profileKey} value={profile.profileKey}>
-            {profileLabel(profile)}
+        {value && !profiles.some((p) => p.profileKey === value) && (
+          <option disabled value={value}>
+            {value}（不可用或重名）
           </option>
-        ))}
+        )}
+        <ProfileGroups profiles={profiles} />
       </select>
     </label>
   )
@@ -96,7 +121,7 @@ function StoryboardToggle({
             })
           }}
         />
-        <span>自动生成（逐段确认视频费用）</span>
+        <span>自动生成视频</span>
       </label>
     </div>
   )
@@ -125,6 +150,21 @@ function workflowSelection(
   const missing = value !== null && selected < 0
   const label = workflowLabel(value)
   return { options, required, selected, missing, label }
+}
+
+export function videoSetup(settings: ScriptVideoDraft['settings'], profiles: readonly ScriptModelProfile[]) {
+  if (!settings.autoGenerate) return { notice: '自动生成未开启。', ready: true }
+  const profile = profiles.find((item) => item.profileKey === settings.videoProfileKey)
+  if (!profile) return { notice: '请选择可用且配置标识唯一的视频模型，或关闭自动生成。', ready: false }
+  const workflow = workflowSelection(profile, settings.videoWorkflowRef)
+  if (workflow?.missing || (workflow?.required && workflow.selected < 0))
+    return { notice: '请核对视频工作流版本。', ready: false }
+  if (!supportsQuality(profile, settings.videoQuality))
+    return { notice: '当前模型不支持所选清晰度，请重新选择。', ready: false }
+  const action = settings.videoWorkflowRef
+    ? '保存后将调用工作流，可能产生费用。'
+    : '保存后请在生成任务中逐段核价确认。'
+  return { notice: profileLabel(profile) + ' · ' + action, ready: true }
 }
 
 function WorkflowSelect({
@@ -180,6 +220,7 @@ function ModelAndQualityFields({
   onSettings,
   onQuality,
 }: ModelFieldsProps) {
+  const selected = videoProfiles.find((item) => item.profileKey === settings.videoProfileKey)
   return (
     <div className={detailStyles.formGrid}>
       <ProfileSelect
@@ -199,7 +240,7 @@ function ModelAndQualityFields({
         onChange={(videoProfileKey) => onSettings({ videoProfileKey })}
       />
       <WorkflowSelect
-        profile={videoProfiles.find((item) => item.profileKey === settings.videoProfileKey)}
+        profile={selected}
         value={settings.videoWorkflowRef}
         onChange={(videoWorkflowRef) => onSettings({ videoWorkflowRef })}
       />
@@ -212,7 +253,7 @@ function ModelAndQualityFields({
           onChange={(event) => onQuality(event.target.value as ScriptVideoQuality)}
         >
           {SCRIPT_VIDEO_QUALITIES.map((quality) => (
-            <option key={quality} value={quality}>
+            <option key={quality} value={quality} disabled={!supportsQuality(selected, quality)}>
               {quality}
             </option>
           ))}

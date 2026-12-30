@@ -140,7 +140,7 @@ export function fetchScriptProfiles(base: string, purpose: string): Promise<Scri
   const query = new URLSearchParams({ purpose })
   return parseOrThrow(
     requestObject(`${base}/model-profiles?${query.toString()}`, undefined, '模型配置加载失败'),
-    parseProfilesEnvelope,
+    (payload) => parseProfilesEnvelope(payload, purpose),
     '模型配置响应异常',
   )
 }
@@ -197,7 +197,12 @@ export function stopScriptTasks(
   )
 }
 
-export async function confirmScriptVideo(base: string, copyId: string, task: ScriptTaskView) {
+export async function confirmScriptVideo(
+  base: string,
+  copyId: string,
+  task: ScriptTaskView,
+  profiles: ScriptModelProfile[],
+) {
   const url = base + '/' + encodeURIComponent(copyId) + '/tasks/retry'
   const request = { version: task.version, taskId: task.taskId }
   const preview = await requestObject(
@@ -206,9 +211,20 @@ export async function confirmScriptVideo(base: string, copyId: string, task: Scr
     '视频核价失败',
   )
   if (!preview.quote) return parseOrThrow(Promise.resolve(preview), parseCopyEnvelope, '脚本副本响应异常')
+  // 先让服务端按原键恢复。只有新报价才需要当前可用的档案，旧任务默认 media.generate。
+  const purpose = task.result.videoPurpose ?? 'media.generate'
+  const profile = profiles.find((p) => p.profileKey === task.profileKey && p.purpose === purpose)
+  if (!profile || profile.workflowOnly) throw new Error('原视频配置不可用或重名，请刷新后核对。未提交生成。')
+  const current = (await fetchScriptProfiles(base, purpose)).filter((p) => p.profileKey === task.profileKey)
+  if (
+    current.length !== 1 ||
+    current[0]?.configVersion !== profile.configVersion ||
+    current[0].modelId !== profile.modelId
+  )
+    throw new Error('视频配置已更新，请刷新页面后重新核价。未提交生成。')
   const confirmation = await confirmVideo(
     parseVideoQuote(preview.quote),
-    task.profileKey,
+    profile.displayName + ' · ' + profile.modelId,
     '第 ' + task.itemKey + ' 段',
   )
   return parseOrThrow(

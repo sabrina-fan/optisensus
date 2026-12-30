@@ -4,7 +4,7 @@ import { StopStoryboard } from './StopStoryboard.tsx'
 import { shortDigest } from '../../../../../../lib/script-video-model.ts'
 import type { ScriptCopyDetail, ScriptGraph } from '../../../../../../lib/script-video-types.ts'
 import type { ScriptVideoDraft } from '../../../../../../lib/script-video-model.ts'
-import { CopySettingsFields } from './CopySettingsFields.tsx'
+import { CopySettingsFields, videoSetup } from './CopySettingsFields.tsx'
 import { GraphPreview } from './GraphPreview.tsx'
 import { RowSettingsEditor } from './RowSettingsEditor.tsx'
 import type { ScriptVideoWorkspaceController } from './use-script-video-workspace.ts'
@@ -238,6 +238,7 @@ function CopyEditorBody({
   const state = controller.state
   const busy = state.busy !== null
   const disabled = !canWrite || busy
+  const video = videoSetup(draft.settings, state.videoProfiles)
   return (
     <section
       className={styles.panel}
@@ -254,11 +255,11 @@ function CopyEditorBody({
           {canWrite && <StopStoryboard controller={controller} />}
           <p className={styles.note}>
             {draft.settings.aiStoryboard ? '保存后将调用分镜模型，可能产生费用。' : 'AI 分镜未开启。'}
-            {draft.settings.autoGenerate ? '视频需逐条核价确认。' : '自动生成未开启。'}
+            {video.notice}
           </p>
           <EditorActions
             busy={busy}
-            canWrite={canWrite}
+            canWrite={canWrite && video.ready}
             onPreview={() => void controller.preview()}
             onSave={() => void controller.save()}
           />

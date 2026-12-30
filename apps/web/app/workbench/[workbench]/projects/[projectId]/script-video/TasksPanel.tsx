@@ -29,8 +29,8 @@ function AssetSummary({ task }: { task: ScriptTaskView }) {
   return (
     <div className={detailStyles.taskResult} data-testid="script-video-task-asset">
       <div className={styles.small}>
-        素材 {result.assetId} · 版本 {result.assetVersionId ?? '—'} ·{' '}
-        {result.width && result.height ? `${result.width}x${result.height} · ` : ''}
+        模型 {result.modelId ?? task.profileKey} · 素材 {result.assetId} · 版本 {result.assetVersionId ?? '—'}{' '}
+        · {result.width && result.height ? `${result.width}x${result.height} · ` : ''}
         {result.byteSize ? `${result.byteSize} B · ` : ''}
         sha {shortDigest(result.digest, 12)}
       </div>
@@ -100,7 +100,7 @@ function RetryTaskButton({
       disabled={busy || !canWrite}
       onClick={() => onRetry(task)}
     >
-      重试此项
+      {task.errorCode === 'SCRIPT_VIDEO_RECEIPT_UNKNOWN' ? '查询原单' : '重试此项'}
     </button>
   )
 }
