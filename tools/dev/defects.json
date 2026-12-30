@@ -348,5 +348,31 @@
     "anchor": "IC-NODE-WORKFLOW 未发布版本预检及直接送单在预算预留前拒绝",
     "red": "仅发布 v1 时 v2 预检 200，直投被拒仍发生预留",
     "green": "无效版本拒绝且零新增预留，换版后原单可查回"
+  },
+  {
+    "id": "REG-027",
+    "module": "MP-005 / IC-008",
+    "fix": "08825c7e8bd516c16421c0aa35faf86ac9ea99ef",
+    "trigger": "视频元素含图片，档案缺少相应图片计价",
+    "cause": "报价未覆盖元素内图片",
+    "impact": "可能接受缺少价格的请求",
+    "related": "报价、提交、按键查回及账单",
+    "test": "platform/api/src/models/video-controls.test.ts",
+    "anchor": "IC-VIDEO-ELEMENTS 核对素材类型、摘要、数量、角色和图片报价",
+    "red": "缺少图片价格仍受理",
+    "green": "缺价拒绝，合法 1080pimage 请求计量一次"
+  },
+  {
+    "id": "REG-028",
+    "module": "MP-005 / IC-008",
+    "fix": "08825c7e8bd516c16421c0aa35faf86ac9ea99ef",
+    "trigger": "已授权档案接收 0.8 草稿，业务以 0.9 回读",
+    "cause": "草稿归档缺少转正回执",
+    "impact": "无法锁定原草稿和有效期",
+    "related": "报价、提交、按键查回及账单",
+    "test": "platform/api/src/models/video-controls.test.ts",
+    "anchor": "IC-VIDEO-DRAFT 0.8 草稿与 0.9 正片分开归档，锁定身份和有效期",
+    "red": "草稿输出为空，未取得 draftPromotion",
+    "green": "回执匹配原调用和固定版本，独立正片重放不重复计量"
   }
 ]

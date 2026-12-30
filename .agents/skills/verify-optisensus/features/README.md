@@ -34,6 +34,9 @@
 | SH-REF-ENTRY 对标资料 | 录入链接、文字和本人图像，仅公开获准摘要并验证撤回 | Web `reference-entry.spec.mts` |
 | SH-REF-BATCH 批量登记 | 预览三种文件，重试失败行并核对回执和私有范围 | Web `reference-batch-linked.spec.mts` |
 | SH-REF-ANALYZE 对标分析 | 以本人资料发起分析，断线后查回原单，跨工作台保存建议稿并重开 | Web `sh-ref-analyze.spec.mts` |
+| IC-VIDEO-DRAFT 草稿转正 | 选择同档案的 480p 草稿转 1080p，重开核对两张原单 | Web `ic-video-draft.spec.mts` |
+| IC-VIDEO-SHOTS 分镜 | 拖动镜头后重开，逐镜核对提示词、顺序和时长 | Web `ic-video-shots.spec.mts` |
+| IC-VIDEO-ELEMENTS 元素 | 从商品改绑为场景，换素材、解绑并查回历史版本 | Web `ic-video-elements.spec.mts` |
 | [统一验证与复验](cli.md) | pnpm verify | .cache/verify/ 下的运行记录 |
 | [筛选与检查行为对照](report.md) | pnpm migration:verify | .cache/migration/report.png |
 | [本地媒体代理与下载截图](player.md) | pnpm test:media 和 pnpm migration:verify | .cache/migration/player.png |
