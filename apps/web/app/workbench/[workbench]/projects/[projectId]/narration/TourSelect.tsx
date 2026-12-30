@@ -5,12 +5,14 @@ type SettingsSelectProps = {
   testId: string
   value: string
   options: readonly TourOption[]
+  disabledOption?: string | undefined
   invalid?: boolean
   disabled: boolean
   onChange: (value: string) => void
 }
 
 export function TourSelect({
+  disabledOption,
   invalid,
   label,
   testId,
@@ -32,7 +34,7 @@ export function TourSelect({
         onChange={(event) => onChange(event.target.value)}
       >
         {options.map(({ value: id, label: text }) => (
-          <option key={id} value={id}>
+          <option key={id} value={id} disabled={disabledOption === id}>
             {text}
           </option>
         ))}

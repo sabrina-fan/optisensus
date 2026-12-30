@@ -108,6 +108,7 @@ export function applyArea(editor: PresetEditor, row: BundleResource, position: n
     tour.detail?.frozen_segments.includes(position)
   )
     throw new Error('分镜已变化，请重新选择。')
+  if (tour.planRows[position].area === info.area) return
   tour.setPlanField(position, 'area', info.area)
   const outfit = info.destination.outfits[0]
   if (outfit) tour.setPlanField(position, 'outfit_mode', outfit)

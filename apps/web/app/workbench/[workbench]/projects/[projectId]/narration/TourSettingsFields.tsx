@@ -33,7 +33,11 @@ function StyleFields({ form, catalog, disabled, onTourFieldChange }: SettingsFie
           value={settings.theme}
           options={tourThemeOptions(catalog)}
           disabled={disabled}
-          onChange={change('theme')}
+          onChange={(theme) => {
+            onTourFieldChange('theme', theme)
+            onTourFieldChange('style', 'natural')
+            onTourFieldChange('route', 'theme')
+          }}
         />
         <TourSelect
           label="视觉风格"
@@ -68,6 +72,12 @@ function StyleFields({ form, catalog, disabled, onTourFieldChange }: SettingsFie
           onChange={change('camera')}
         />
       </div>
+      <p className={styles.metaText} data-testid="tour-camera-hint">
+        {settings.camera === 'selfie'
+          ? '手持前置镜头，保持眼高平拍，随脚步轻微起伏。'
+          : '他拍采用眼高平拍，人物居中，画面到膝盖附近，跟随脚步轻微移动。'}
+        换主题后恢复自然风格，只在该主题内安排区域。
+      </p>
     </div>
   )
 }
@@ -118,13 +128,13 @@ function PlanOptionFields({ form, catalog, disabled, onTourFieldChange }: Settin
       </div>
       <div className={ui.pair}>
         <TourChoice
-          label="镜头节奏"
+          label="段内活动节奏"
           testId="tour-rhythm"
           value={settings.rhythm}
           options={[
             { value: 'auto', label: '自动' },
-            { value: 'long', label: '偏长镜头' },
-            { value: 'short', label: '偏短镜头' },
+            { value: 'long', label: '舒缓' },
+            { value: 'short', label: '活跃' },
           ]}
           disabled={disabled}
           onChange={change('rhythm')}
@@ -134,8 +144,8 @@ function PlanOptionFields({ form, catalog, disabled, onTourFieldChange }: Settin
           testId="tour-shot-pacing"
           value={settings.shot_pacing}
           options={[
-            { value: 'adaptive', label: '自适应节奏' },
-            { value: 'continuous', label: '连续长镜' },
+            { value: 'adaptive', label: '自动规划 · 每分钟约 3 镜' },
+            { value: 'continuous', label: '连续长镜 · 每段一镜' },
           ]}
           disabled={disabled}
           onChange={change('shot_pacing')}
@@ -205,6 +215,9 @@ export function TourSettingsFields({
       <details className={ui.summary} open={!drawer}>
         <summary>风格说明、服装与拍摄要求</summary>
         <StyleSummary form={form} catalog={catalog} />
+        <p className={styles.metaText} data-testid="tour-available-areas">
+          可选区域　{catalog?.themes[form.tourSettings.theme]?.areas.map((area) => area.title).join('、')}
+        </p>
         <PlanOptionFields {...props} />
         <SettingsTextFields {...props} />
       </details>

@@ -123,17 +123,19 @@ export function TaskSettings({ form, disabled, kindLocked, onFieldChange }: Basi
           onChange={(event) => onFieldChange('budgetCny', event.target.value)}
         />
       </label>
-      <label className={styles.field}>
-        <span>场景描述</span>
-        <textarea
-          className={styles.textarea}
-          data-testid="narration-task-scene"
-          rows={3}
-          value={form.scene}
-          disabled={disabled}
-          onChange={(event) => onFieldChange('scene', event.target.value)}
-        />
-      </label>
+      {form.kind === 'narration' && (
+        <label className={styles.field}>
+          <span>场景描述</span>
+          <textarea
+            className={styles.textarea}
+            data-testid="narration-task-scene"
+            rows={3}
+            value={form.scene}
+            disabled={disabled}
+            onChange={(event) => onFieldChange('scene', event.target.value)}
+          />
+        </label>
+      )}
     </div>
   )
 }

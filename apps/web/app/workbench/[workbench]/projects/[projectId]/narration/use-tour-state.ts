@@ -37,6 +37,7 @@ type TourLastResult = {
 }
 
 export type TourEditorState = {
+  settings: NarrationForm['tourSettings']
   catalog: TourCatalog | null
   catalogError: string | null
   detail: JmTourDetail | null
@@ -294,6 +295,18 @@ function optimizeGuard(
   return { state: 'ok', task: currentTask }
 }
 
+function editPlan(setRows: DetailState['setPlanRows']): TourEditorState['setPlanField'] {
+  return (index, field, value) => {
+    setRows((previous) => {
+      const next = setTourPlanField(previous, index, field, value)
+      const row = next[index]
+      if (row && (field === 'area' || field === 'camera'))
+        next[index] = cameraRow(row, fixedCamera(row.area) ?? row.camera)
+      return next
+    })
+  }
+}
+
 export function useTourState(options: TourStateOptions): TourEditorState {
   const { workspaceId, projectId, currentTask, form, canWrite, busy } = options
   const { catalog, catalogError } = useTourCatalog(form.kind === 'tour', workspaceId, projectId)
@@ -338,6 +351,7 @@ export function useTourState(options: TourStateOptions): TourEditorState {
   }
 
   return {
+    settings: form.tourSettings,
     catalog,
     catalogError,
     detail,
@@ -345,15 +359,7 @@ export function useTourState(options: TourStateOptions): TourEditorState {
     detailError: state.error,
     planRows,
     lastResult: state.lastResult,
-    setPlanField: (index, field, value) => {
-      setPlanRows((previous) => {
-        const next = setTourPlanField(previous, index, field, value)
-        const row = next[index]
-        if (row && (field === 'area' || field === 'camera'))
-          next[index] = cameraRow(row, fixedCamera(row.area) ?? row.camera)
-        return next
-      })
-    },
+    setPlanField: editPlan(setPlanRows),
     acceptSavedPlan: (task, tour) => applyLoadedTour(state, tour, `${task.id}:${task.version}`),
     savePlan,
     optimize,

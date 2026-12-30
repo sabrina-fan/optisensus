@@ -31,7 +31,7 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   services = await startNarrationWebServices({
-    screenshotDir: '.scratch/delivery/evidence/JM-007',
+    screenshotDir: test.info().outputDir,
     label: 'JM-007',
     batch: 'jm007web',
     email: 'web-jm-007-owner@example.test',
@@ -58,7 +58,15 @@ function taskBody(result: { body?: unknown }): Record<string, unknown> {
 
 async function createTourDraft(page: Page): Promise<string> {
   await page.getByTestId('narration-task-new').click()
-  await page.getByTestId('narration-task-kind').selectOption('tour')
+  const scene = page.getByTestId('narration-task-scene')
+  const kind = page.getByTestId('narration-task-kind')
+  await scene.fill('合成带看场景')
+  await kind.selectOption('tour')
+  await expect(scene).toBeHidden()
+  await kind.selectOption('narration')
+  await expect(scene).toHaveValue('合成带看场景')
+  await kind.selectOption('tour')
+  await expect(scene).toBeHidden()
   await expect(page.getByTestId('tour-settings-panel')).toBeVisible()
   await expect(page.getByTestId('tour-theme')).toHaveValue('factory')
   await expect(page.getByTestId('tour-style')).toHaveValue('natural')
@@ -68,7 +76,6 @@ async function createTourDraft(page: Page): Promise<string> {
   await page.getByTestId('tour-notes').fill('合成带看拍摄要求')
   await page.getByTestId('narration-task-name').fill('合成场景带看网页任务')
   await page.getByTestId('narration-task-script').fill(TOUR_SCRIPT)
-  await page.getByTestId('narration-task-scene').fill('合成带看场景')
   await page.getByTestId('narration-task-speed').fill('2')
   await page.getByTestId('narration-task-budget').fill('300')
   await clickAndAwait(page, page.getByTestId('narration-task-save'), 'POST', '/jm/tasks', 201)
@@ -79,6 +86,7 @@ async function createTourDraft(page: Page): Promise<string> {
   await expect(item).toHaveAttribute('data-kind', 'tour')
   const taskId = await item.getAttribute('data-task-id')
   expect(taskId).toBeTruthy()
+  expect(taskBody(await getTourTaskApi(services, taskId ?? '')).scene).toBe('合成带看场景')
   await services.screenshot(page, '01-tour-draft-v1.png')
   return taskId ?? ''
 }
