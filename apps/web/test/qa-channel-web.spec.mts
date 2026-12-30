@@ -11,8 +11,8 @@ import {
   quotePayload,
   resultPayload,
   unknownFee,
-} from './ui-project-video-foundation-fixtures.spec.mts'
-import { openVideo, setupHarness, setScope } from './ui-project-video-foundation-harness.spec.mts'
+} from './ui-project-video-foundation-fixtures.mts'
+import { openVideo, setupHarness, setScope } from './ui-project-video-foundation-harness.mts'
 
 const quote = { ...quotePayload().quote, source: 'unknown', estimate: null, available: null }
 test.beforeAll(() => prepareHarness())

@@ -6,13 +6,8 @@ import {
   prepareHarness,
   quotePayload,
   type Traffic,
-} from './ui-project-video-foundation-fixtures.spec.mts'
-import {
-  openVideo,
-  setScope,
-  setupHarness,
-  storedTasks,
-} from './ui-project-video-foundation-harness.spec.mts'
+} from './ui-project-video-foundation-fixtures.mts'
+import { openVideo, setScope, setupHarness, storedTasks } from './ui-project-video-foundation-harness.mts'
 
 test.beforeAll(() => prepareHarness())
 

@@ -10,7 +10,7 @@ import {
 } from './support/ic-008-video-runtime.mts'
 import { loginBrowserAccount } from './support/permissions-web-browser.mts'
 import { screenSizes } from './support/ui-ux-block-sizes.mts'
-import { deferred, succeededTask } from './ui-project-video-foundation-fixtures.spec.mts'
+import { deferred, succeededTask } from './ui-project-video-foundation-fixtures.mts'
 
 async function inspect(page: Page, writer: boolean) {
   await page.addStyleTag({ content: 'body { font-family: "Missing QA", sans-serif }' })

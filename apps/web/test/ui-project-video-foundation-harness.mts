@@ -20,7 +20,7 @@ import {
   type Scope,
   type Stub,
   type Traffic,
-} from './ui-project-video-foundation-fixtures.spec.mts'
+} from './ui-project-video-foundation-fixtures.mts'
 
 type ParsedRequest = { context: RequestContext; parts: string[]; tail: string }
 

@@ -2,7 +2,7 @@ import { removeMember } from './support/permissions-web-api.mts'
 import { createHash } from 'node:crypto'
 import { SESSION_COOKIE_NAME } from '../lib/api-base.ts'
 import { serializeVideoTasks, videoTasksStorageKey } from '../lib/video-generation-tasks.ts'
-import { recoveringTask, succeededTask } from './ui-project-video-foundation-fixtures.spec.mts'
+import { recoveringTask, succeededTask } from './ui-project-video-foundation-fixtures.mts'
 
 import { expect, test, type Page } from '@playwright/test'
 import { addReference, fillPrompt, loginOwner, selectModel } from './support/ic-008-video-flow.mts'

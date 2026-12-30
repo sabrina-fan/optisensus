@@ -11,7 +11,7 @@ import {
 } from './support/ic-008-video-runtime.mts'
 import { addReference, fillPrompt, selectModel } from './support/ic-008-video-flow.mts'
 import { loginBrowserAccount } from './support/permissions-web-browser.mts'
-import { assetsPayload, deferred } from './ui-project-video-foundation-fixtures.spec.mts'
+import { assetsPayload, deferred } from './ui-project-video-foundation-fixtures.mts'
 
 let runtime: VideoRuntime
 let cyId: string

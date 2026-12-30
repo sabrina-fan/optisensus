@@ -12,7 +12,7 @@ import {
   resultPayload,
   succeededTask,
   unknownFee,
-} from './ui-project-video-foundation-fixtures.spec.mts'
+} from './ui-project-video-foundation-fixtures.mts'
 import {
   expectModel,
   openVideo,
@@ -20,7 +20,7 @@ import {
   setScope,
   setupHarness,
   storedTasks,
-} from './ui-project-video-foundation-harness.spec.mts'
+} from './ui-project-video-foundation-harness.mts'
 
 test.beforeAll(() => prepareHarness())
 
