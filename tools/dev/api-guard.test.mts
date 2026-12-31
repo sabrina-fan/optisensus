@@ -170,3 +170,20 @@ test('相同地址换参数追加一次、已登记函数内拼接新地址均�
   const changed = prior.replace('return', "requestJson(base+'/unknown'); return")
   assert.ok(inspectSource(client, changed, [{ ...registered, locations: [client + ':2'] }], prior).length)
 })
+
+test('路由类型声明不发请求，运行时字面量仍需登记', () => {
+  const source = "interface Contract {route:'GET /v1/example'}"
+  assert.deepEqual(inspectSource(client, source, []), [])
+  assert.ok(inspectSource(client, source + "; const url='/v1/example'", []).length)
+})
+
+test('只接受已登记服务端目的地迁移到单一 BFF 转发，拒绝重复或改址', () => {
+  const file = 'apps/web/lib/library-proxy.ts'
+  const url = '`${input.baseUrl}${path}${input.url.search}`'
+  const old = 'function run(){return fetch(' + url + ', streamingInit(options))}'
+  const now = 'function run(){return forwardBusiness({send: (init) => fetch(' + url + ', init)})}'
+  assert.deepEqual(inspectSource(file, now, [], old), [])
+  for (const change of [now + now, now.replace('baseUrl', 'other'), now.replace(', init)', ', options)')])
+    assert.ok(inspectSource(file, change, [], old).length)
+  assert.ok(inspectSource(page, now, [], old).length)
+})

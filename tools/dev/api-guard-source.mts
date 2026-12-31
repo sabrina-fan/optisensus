@@ -95,6 +95,25 @@ function exceptions(path: string, source: string) {
   }
 }
 
+function movedForwarder(call: SgNode, prior: SgNode) {
+  const target = call
+    .field('arguments')
+    ?.children()
+    .find((part) => part.isNamed())
+    ?.text()
+  if (!target || call.parent()?.parent()?.text() !== 'send: (init) => fetch(' + target + ', init)')
+    return false
+  const wrapper = call.ancestors().find((part) => part.kind() === 'call_expression')
+  if (wrapper?.field('function')?.text() !== 'forwardBusiness') return false
+  return references(prior).some((ref) => {
+    const old = directCall(ref)
+      ?.field('arguments')
+      ?.children()
+      .find((part) => part.isNamed())
+    return old?.text() === target
+  })
+}
+
 function inspectRequests(path: string, root: SgNode, prior: SgNode, rows: Binding[]) {
   const refs = references(root)
   if (!refs.length) return []
@@ -116,6 +135,7 @@ function inspectRequests(path: string, root: SgNode, prior: SgNode, rows: Bindin
       if (allowed.has(line(ref)) || adapter(path, ref)) continue
       if (bound.length && (call || ref.parent()?.kind() === 'required_parameter')) continue
     }
+    if (call && allowed.has(line(ref)) && path.endsWith('-proxy.ts') && movedForwarder(call, prior)) continue
     const matched = call && bound.length && literalRequest(call, bound)
     if (
       matched &&
@@ -165,6 +185,7 @@ function paths(root: SgNode) {
   return nodes(root, 'string_fragment').filter(
     (n) =>
       endpoint.test(n.text()) &&
+      n.parent()?.parent()?.kind() !== 'literal_type' &&
       !['import_statement', 'export_statement'].includes(String(n.parent()?.parent()?.kind())),
   )
 }
