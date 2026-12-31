@@ -1,0 +1,41 @@
+{
+  "revision": "63c8fd45bdfb169d263b0f9927978bdd9157828b",
+  "snapshot": "13cb4e562e47ce09a02cb095b57251642fe2fd78",
+  "separateGates": [
+    {
+      "id": "IC-006",
+      "name": "图片工作流",
+      "replayCount": 5,
+      "replayPlanned": 5,
+      "state": "matched",
+      "source": "references/InfiniteCanvas/upstream/web/src/lib/comfy-workflow-json.ts",
+      "exit": 0,
+      "time": "2026-12-31T02:15:52.677Z",
+      "resultsSHA256": "edc4390243e6fd50bac0ff8aa635ed9521e646b60734b302daf76b1543cae076"
+    },
+    {
+      "id": "CY-011",
+      "name": "图书剪辑与一键出片",
+      "replayCount": 5,
+      "replayPlanned": 5,
+      "state": "matched",
+      "source": "references/CY-Studio/app/book_browser.py",
+      "exit": 0,
+      "time": "2026-12-31T02:16:23.033Z",
+      "resultsSHA256": "80d7c6a5e5e078ad25cd03929e3bc27c85cfa87eb2c16ca39221da637c7e9a8c"
+    },
+    {
+      "id": "JM-005",
+      "name": "语速校准与均衡分段",
+      "replayCount": 6,
+      "replayPlanned": 6,
+      "state": "matched",
+      "source": "references/即梦自动生成工作台/app/balanced_segments.py",
+      "exit": 0,
+      "time": "2026-12-31T02:16:48.492Z",
+      "resultsSHA256": "b96cbaf0dfe53436bfce1cf3310b543b89d918556bb85b9af5e6d564ab8bf73e"
+    }
+  ],
+  "matchedAcrossRuns": 74,
+  "totalReplayed": 16
+}
