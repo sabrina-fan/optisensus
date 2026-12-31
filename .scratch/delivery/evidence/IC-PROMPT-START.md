@@ -4,6 +4,12 @@
 
 原版只读核对 `InfiniteCanvas/upstream/web/src/app/(user)/page.tsx` 第 178–194 行。原版创建后交接助手请求。按第三批决定 D 保留空白新建，多行需求只在当前标签页按账号、空间和画布暂存，成功后清除原文，地址只含空间与画布 ID。
 
+版本　首页创作 `d300f2302`，JM 只读回归 `58955d1d7`，组合 `63e4c4efb`。
+
+复跑　在 apps/web 运行 `pnpm exec playwright test --workers=1 --global-timeout=265000 ic-prompt-start.spec.mts ui-p0-ic-entry.spec.mts`。
+
+结果　多行原文、并发建项、丢回执恢复、切号与跨空间共 9 项，首页及窄屏导航 2 项通过。恢复请求逐次核对画布、动作与空响应，创建和保存各写入一次。
+
 ## 首败与复验
 
 独立 HTML 和正式 React 均找不到「创作需求」。旧接口对两个带请求键的并发创建均返回 400。日志在本工作树 `.cache/prompt/red.log` 和 `create-red.log`。

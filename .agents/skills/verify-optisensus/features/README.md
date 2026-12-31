@@ -2,6 +2,11 @@
 
 | 场景 | 驱动 | 证据 |
 |---|---|---|
+| IC-MANIFEST-IMPORT 清单回导 | 从项目列表和画布库选择 v3 清单中的一张画布，重开核对媒体版本与连线，丢回执后仅恢复原副本 | Web `ic-manifest-import.spec.mts`，API `ic-manifest-import.test.mts` |
+| PL-HISTORY-IMPORT 历史工程 | IC、CY、JM 各选一个历史 ZIP，预检缺失媒体，确认后回查报告并重开，核对撤权和重复确认 | Web `history-import.spec.mts` |
+| CY-BOOK-SETTINGS 图书资料 | 展开书页摘录，编辑书名、封面页、关键词和每日开关与时间，切书重开，核对双窗口冲突、只读和异常回执 | Web `cy-book-settings.test.mts` |
+| IC-PROMPT-START 首页创作 | 从首页发送多行需求，核对画布与助手原文，丢回执后查原单，切号或切空间后检查迟到响应 | Web `ic-prompt-start.spec.mts` |
+| IC-HYPIT-DOWNLOAD 成片下载 | 在隔离 HTTPS 站点从画布助手下载成片，核对版本、大小和摘要，过期后重新取件，取消时检查落盘次数 | Web `ic-hypit-download.spec.mts`，API `ic-013-hypit-runs-http.test.mts` |
 | IC-BOARD-QUICKADD 画布新建 | 缩放平移后双击空白处，取消后再建节点，重开核对落点；只读时拒绝 | Web `ic-board-quickadd.spec.mts` |
 | IC-PANORAMA-FULLSCREEN 全景查看 | 在全景节点进入沉浸查看，旋转后按 Esc 返回，撤权时清除像素 | Web `ic-003-board-panorama.spec.mts` |
 | IC-ARCHIVE-MULTI 多选归档 | 项目列表与画布库按顺序选两张，导出带媒体的 ZIP 并逐张导回重开 | Web `ic-archive-multi.spec.mts` |
