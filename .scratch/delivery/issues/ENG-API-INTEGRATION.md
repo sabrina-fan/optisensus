@@ -4,7 +4,13 @@
 
 **Blocked by:** 无
 
-**Status:** ready-for-agent
+**Status:** in-progress
+
+**负责人**　t1gf 负责本票核查和实施，t192 负责主线合入、架构门禁与最终复核。
+
+**复用核对**　沿用第三批正式入口和 t1cy 历史差异核查，已交代码路径见 [changes.tsv](../evidence/ENG-API-INTEGRATION/changes.tsv)。本批仅写工单及独立证据。
+
+**写入文件**　Optisensus/.scratch/delivery/issues/ENG-API-INTEGRATION.md、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/README.md、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/actor.png、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/behavior.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/cases.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/changes.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/gaps.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/identity.png、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/receipt-11.png、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/receipt-15.png、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/red-image.png、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/remaining.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/requests.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/review.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/routes.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/staticOnly.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/task-preview.png、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/trees.tsv、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/vision.png、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/voice-preview.png、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/wire-confirm.png、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/wire-recovered.png、Optisensus/.scratch/delivery/evidence/ENG-API-INTEGRATION/wire-stopped.png
 
 **原任务归属**　ENG-API-INTEGRATION
 
@@ -31,3 +37,11 @@
 - [ ] 对每个修复先记录原失败，再从公开入口复跑。覆盖正常操作、无权和撤权、切换账号或工作空间、超时回查、重复提交与版本冲突。涉及计费的验证不重复派单或扣费。双端适用时以相同输入核对结果和副作用。
 - [ ] 在最终合入版本执行 `pnpm affected --plan`、`pnpm affected` 和 `pnpm verify`，回归受影响工作台、架构边界与操作登记。按实际变化追加契约、容器权限、迁移或形式化验证。自动化限测试环境和合成数据，拦截外联，真实外联及付费另行授权。
 - [ ] 在本票留存版本、文件清单、首次失败、修复前后差异、运行编号、日志、页面截图或无法截图原因、例外依据和回退步骤。分列离线验证、真实联调、业务签收和未验范围，交 [QA-FINAL](QA-FINAL.md) 核对。
+
+## 2026-12-30 独立交付
+
+t1gf 在 work/api-integration-1230 交 [核查记录与回退](../evidence/ENG-API-INTEGRATION/README.md)、[逐树处置](../evidence/ENG-API-INTEGRATION/trees.tsv)、[操作矩阵](../evidence/ENG-API-INTEGRATION/matrix.tsv)、[挂载路由](../evidence/ENG-API-INTEGRATION/routes.tsv)、[原 21 项及新 17 项去向](../evidence/ENG-API-INTEGRATION/gaps.tsv)和[实测索引](../evidence/ENG-API-INTEGRATION/cases.tsv)。t192 已合代码 ed77d913c 至 b52e2b2e9。三台操作前身份、IC-003 正文与分张回执、JM-002 任务副本预览、JM-003 服务端拒绝见 REG-033～037。
+
+组合双向检查 62 功能、118 命名空间、1236 操作、15 项缺口、0 错误。保留 27 文件及 36 条扫描表达式、547 个静态方法和 147 个复核项。操作级证据强度见各表，未取得完整行为凭证的条目尚未签收。真实取件、真人模型与成片对照由 t192 的 QA-REAL-ACCEPTANCE 分工。CY 图书开工后停止、JM 库组语速、识别前时长和备份下载四项待用户确认，未扩接口。
+
+同版 affected 全量 8a6ce466bfbe42799db2cfeaca6c879a 通过，独立 verify 6337be1009fa470da39799b3aeec030c 在架构诊断 JSON 空输出失败。t192 负责门禁修复与组合复核。保留 Remotion、在途增量及 QA-FINAL 阻塞，验收框未勾选。

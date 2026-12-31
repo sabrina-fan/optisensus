@@ -1,0 +1,28 @@
+路径	调用行	边界类型	核对依据
+apps/web/app/admin/roles/access.ts	20	server	管理角色页服务端请求，仅由当前会话访问管理路径，普通成员不走浏览器管理员直连。核 access.ts 与 platform-admin-web.test.mts
+apps/web/app/change-password/page.tsx	31	server	改密页在服务端读取 get-session 决定登录或改密分支。只取会话，不代理创作命令。核 identity-route
+apps/web/app/ic-001/canvas/BoardMedia.tsx	23	local	BoardMedia.tsx:13–23 先限 data: 媒体 MIME 和 base64，波形只解码该数据，切源取消
+apps/web/app/ic-001/canvas/use-panorama-pixels.ts	40	local	全景内联图转换为 Blob，signal 取消迟到像素读取，非素材授权路径。核 ic-003-board-panorama
+apps/web/app/ic-003/media-lab/audio-trim-runtime.ts	24	fixture	音频裁切实验固定 FIXTURES.audio。仅本机夹具，核 ic-003-audio-trim-browser
+apps/web/app/ic-003/media-lab/use-waveform.ts	32	local	波形分析只读已有媒体并解析采样，不创建任务。核 ic-003-waveform-browser
+apps/web/app/ic-005/director-lab/director-offline.ts	13	offline-shell	导演离线壳加载 omit 凭据且拒绝跳转。模型和账号不从壳内取得。核 ic-005-director-failure-browser
+apps/web/app/ic-013/hypit-lab/export-preview.ts	64	fixture	export-preview.ts:48–68 对 FIXTURE_BASE 下选定文件算摘要，不取正式成片
+apps/web/app/ic-013/hypit-lab/fixture-probe.ts	10	fixture	fixture-probe 固定 /ic-013/fixtures/*.mp4 探测夹具，不走任务取件
+apps/web/app/ic-013/hypit-lab/source-policy.ts	138	reference-media	source-policy 用户参考片按策略限定来源。与 263–264 成片 transfer 区分，核 ic-013-hypit-reject
+apps/web/app/ic-013/hypit-lab/use-compile-lab.ts	58	fixture	use-compile-lab 本地 fixtures/project 文件，实验编译不签发生产任务
+apps/web/app/workbench/WorkbenchSessionProvider.tsx	34,68,71,72,91,96,96	session-adapter	保存浏览器原始 fetch 引用，不发请求。business-host.spec.mts:29 恢复原引用 | 保存本次挂载的基准引用，不调用上游。business-host:29 | 委派当前 fetch 以复核会话。business-guard.spec.mts:120 切号拒绝 | 只比较包装器是否挂起，无网络。business-host:29 | 安装会话观察器，原业务调用仍由原客户端发送。business-contract.spec.mts:139 响应副本 | 清理时比较当前包装器，避免覆盖新宿主。business-host:29 | 同一清理行在仍为本人包装器时恢复原引用。原扫描两条均保留，无第二次网络
+apps/web/app/workbench/[workbench]/WorkbenchAccessGuard.tsx	121	session-adapter	WorkbenchAccessGuard 保存绑定后的原生引用，focus/pageshow/可见触发切号核查。business-guard:120
+apps/web/app/workbench/use-session-revalidation.ts	114	session-adapter	重验选择宿主提供的读函数或 fetch，拒绝后清屏，卸载不再发。business-guard:99
+apps/web/app/workbench/workbench-read.ts	11	server	服务端只 GET 身份或授权列表，no-store、禁止跳转。JM-003 服务端组件失败断言
+apps/web/lib/book-page-image-proxy.ts	118	server	书页图 Web 路由转 /v1，同空间书页消费，非书籍封面独立 GET。矩阵661
+apps/web/lib/bundle-media-proxy.ts	74	server	随包媒体转 /v1，调用方只用绑定清单的媒体地址。business-fields-shared-bundles
+apps/web/lib/canvas-archive-preview.ts	146	server	画布预览在服务端验证版本及范围，原生播放器不持平台会话。canvas-archive-route
+apps/web/lib/canvas-archive-proxy.ts	369	server	画布归档代理按 segments 派发，导入清单摘要或原版下载，priority 24、canvas-archive-route
+apps/web/lib/depth-video-proxy.ts	277	server	深度视频流代理传递已校验上游路径，取消与范围响应见 depth-video-proxy-stream
+apps/web/lib/editor-delivery-proxy.ts	197	server	导出代理只读已解析目标，保留范围、失败与撤销，editor-delivery-route
+apps/web/lib/frame-jobs-proxy.ts	233,272,362	server	frame-jobs-proxy:232–233 普通分片先 POST grant，浏览器不能指定任意上游。矩阵589 | frame-jobs-proxy:272–276 使用该授权向指定片 PUT，不重复创建上传。frame-jobs-route:209 | 帧任务通用代理传递已校验路由与 SSE，断开传播，frame-jobs-route
+apps/web/lib/ic-director-access.ts	41,93	server	导演项目准入服务端验证 workspace、canvas，GET 且拒绝重定向，未获权不进入 | 导演服务端使用当前会话查询身份，拒绝与上游错误分离，business-actor:23 另核浏览器
+apps/web/lib/identity-proxy.ts	378	server	身份代理按已登记身份路由转发，登录和改密不新增工作台业务路径。identity-route
+apps/web/lib/library-proxy.ts	180	server	CY 库文件代理限制上游路由。上传和选镜仍由 CY 客户端发起，w7-upload-proxy-hardening
+apps/web/lib/project-history-proxy.ts	197	server	历史受权访问 GET 按 grantId 转发，633和639–641核预览、下载与撤销。project-history-route
+apps/web/lib/workbench-access.ts	48	server	服务端工作空间和工作台准入，401登录、改密跳转、无权不回退到其他空间。ui-navigation
