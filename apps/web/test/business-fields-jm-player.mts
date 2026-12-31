@@ -67,12 +67,13 @@ export async function openPlayerPage(page: Page, services: NarrationWebServices,
   return blocked
 }
 
-export async function prepareStudioFilm(services: NarrationWebServices) {
+export async function prepareStudioFilm(services: NarrationWebServices, voiceWav?: Buffer) {
   seedGenerationWebProfiles(services)
   seedTourProgressProfile(services)
   await seedGenerationWebUsage(services)
   const tourLibrary = await createLibrary(services.apiBase, services.ownerCookie, services.workspaceId, {
     name: '分镜人物',
+    ...(voiceWav ? { voiceWav } : {}),
     validUntil: null,
     tourPortrait: singlePortrait(),
   })

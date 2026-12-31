@@ -21,11 +21,11 @@ test.use({ actionTimeout: 8000 })
 test('JM-002/013 分镜从人物参考切到当前片段，每次只签发一次并读取对应视频', async ({ page }, info) => {
   const s = await startPlayerServices(info, 'jmclips', true)
   try {
-    const { tourLibrary, personTask, clipTask } = await prepareStudioFilm(s)
+    const { personTask, clipTask } = await prepareStudioFilm(s)
     const blocked = await openPlayerPage(page, s, true)
     const { writes, reads } = trackStudioTraffic(page)
     const video = page.getByRole('region', { name: '分镜预览' }).locator('video')
-    const person = '/jm/library/' + tourLibrary + '/media/person/read-grants'
+    const person = '/jm/tasks/' + personTask + '/media/person/read-grants'
     const segment = '/jm/tasks/' + clipTask + '/segments/1/read-grants'
     const personItem = page.locator('[data-task-id="' + personTask + '"][data-testid="narration-task-item"]')
     await Promise.all([

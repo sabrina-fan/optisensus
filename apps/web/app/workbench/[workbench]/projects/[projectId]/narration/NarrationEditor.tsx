@@ -1,4 +1,5 @@
 'use client'
+import { taskMediaSnapshot } from '../../../../../../lib/jm-library-client.ts'
 import { yuan } from '../../../../../../lib/jm-cny.ts'
 
 import { EditorHeader } from './EditorHeader.tsx'
@@ -239,17 +240,6 @@ function EditorFieldsTail(props: EditorFieldsProps) {
   )
 }
 
-function referenceLibrary({ currentTask, libraries, canWrite, references }: NarrationEditorProps) {
-  if (!canWrite || references.locked) return undefined
-  const person = currentTask?.media.person
-  return libraries.find(
-    (item) =>
-      item.ready &&
-      item.id === person?.sourceLibraryId &&
-      item.assetRevision === person.sourceLibraryRevision &&
-      item.media.person?.sha256 === person.sha256,
-  )?.id
-}
 function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
   const { form, currentTask } = props
   const planned = form.script === currentTask?.script && props.segmentDrafts.length > 0
@@ -270,7 +260,9 @@ function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled
         tour={form.kind === 'tour'}
         script={form.script}
         planned={planned}
-        person={referenceLibrary(props)}
+        person={
+          props.canWrite && !props.references.locked ? taskMediaSnapshot(currentTask, 'person') : undefined
+        }
         scenes={props.tour.detail?.task_id === currentTask?.id ? props.tour.detail?.segments : undefined}
         drafts={props.segmentDrafts}
         disabled={disabled}

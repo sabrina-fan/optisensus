@@ -7,7 +7,7 @@ import type { FinalCompositionState } from './use-final-composition.ts'
 import type { SegmentReviewState } from './use-segment-review.ts'
 import type { JmTask } from '../../../../../../lib/narration-types.ts'
 import { issueSegmentPreviewGrant } from '../../../../../../lib/jm-review-client.ts'
-import { libraryApi } from '../../../../../../lib/jm-library-client.ts'
+import { previewTaskMedia, taskMediaSnapshot } from '../../../../../../lib/jm-library-client.ts'
 import { runAuthoringTask } from './authoring-scope.ts'
 import { useAuthoringScope } from './use-authoring-scope.ts'
 import { STATE_LABELS } from './segment-review-format.ts'
@@ -128,6 +128,8 @@ export function SegmentScreen({ workspaceId, projectId, currentTask, review }: S
   ) : (
     <Clip
       key={[
+        workspaceId,
+        projectId,
         currentTask.id,
         currentTask.version,
         currentTask.round_key,
@@ -140,6 +142,7 @@ export function SegmentScreen({ workspaceId, projectId, currentTask, review }: S
       taskId={currentTask.id}
       index={slot.index}
       person={slot.person}
+      voice={slot.person ? taskMediaSnapshot(currentTask, 'voice') : undefined}
       version={version}
       status={version ? 'v' + segment.versionNumber + ' · ' + STATE_LABELS[segment.state] : '本段暂无视频'}
     />
@@ -151,6 +154,7 @@ type ClipProps = Pick<ScreenProps, 'workspaceId' | 'projectId'> & {
   taskId: string
   index: number
   person: string | undefined
+  voice: string | undefined
   version: string | null | undefined
   status: string
 }
@@ -160,7 +164,7 @@ async function clipUrl({ workspaceId, projectId, taskId, index, person, version 
     return grant.url
   }
   if (!person) throw new Error()
-  return libraryApi(workspaceId).preview(person, 'person')
+  return previewTaskMedia(workspaceId, projectId, taskId, 'person', person)
 }
 function Clip(props: ClipProps) {
   const { workspaceId, projectId, taskId, index, person, version, status } = props
@@ -169,44 +173,60 @@ function Clip(props: ClipProps) {
   const [url, setUrl] = useState('')
   const [failed, setFailed] = useState(false)
   const label = version ? '播放第 ' + (index + 1) + ' 段' : '查看人物参考'
+  const [audioUrl, setAudioUrl] = useState('')
+  function close() {
+    setAudioUrl('')
+    setUrl('')
+  }
+  function fail() {
+    close()
+    setFailed(true)
+  }
+  const task = {
+    scope,
+    key: 'preview-' + index,
+    exclusive: true,
+    start: () => {
+      setBusy(true)
+      setFailed(false)
+      close()
+    },
+    failure: fail,
+    finish: () => setBusy(false),
+  }
   function open() {
+    void runAuthoringTask({ ...task, work: () => clipUrl(props), success: setUrl })
+  }
+  function listen() {
+    const snapshot = props.voice
+    if (!snapshot) return
     void runAuthoringTask({
-      scope,
-      key: 'preview-' + index,
-      exclusive: true,
-      start: () => {
-        setBusy(true)
-        setFailed(false)
-        setUrl('')
-      },
-      work: () => clipUrl(props),
-      success: setUrl,
-      failure: () => setFailed(true),
-      finish: () => setBusy(false),
+      ...task,
+      work: () => previewTaskMedia(workspaceId, projectId, taskId, 'voice', snapshot),
+      success: setAudioUrl,
     })
   }
+  const playing = url || audioUrl
   return (
     <>
       <div className={css.controls}>
         <strong>{status}</strong>
         {(version || person) && (
-          <button type="button" disabled={busy} onClick={url ? () => setUrl('') : open}>
-            {busy ? '正在申请授权…' : url ? '关闭预览' : label}
+          <button type="button" disabled={busy} onClick={playing ? close : open}>
+            {busy ? '正在申请授权…' : playing ? '关闭预览' : label}
+          </button>
+        )}
+        {props.voice && !playing && (
+          <button type="button" disabled={busy} onClick={listen}>
+            试听音色参考
           </button>
         )}
       </div>
       {failed && <span role="alert">无法播放，请核对素材与授权后再试。</span>}
-      {url ? (
-        <video
-          aria-label={label}
-          controls
-          playsInline
-          src={url}
-          onError={() => {
-            setUrl('')
-            setFailed(true)
-          }}
-        />
+      {audioUrl ? (
+        <audio aria-label="任务音色参考" controls src={audioUrl} onError={fail} />
+      ) : url ? (
+        <video aria-label={label} controls playsInline src={url} onError={fail} />
       ) : (
         !version && <small>可先按时长试读，或在复核片段中上传视频。</small>
       )}

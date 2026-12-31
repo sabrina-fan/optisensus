@@ -290,7 +290,7 @@ export async function createLibrary(
   apiBase: string,
   cookie: string,
   workspaceId: string,
-  input: { name: string; validUntil: string | null; tourPortrait?: Buffer },
+  input: { name: string; validUntil: string | null; tourPortrait?: Buffer; voiceWav?: Buffer },
 ): Promise<string> {
   const created = await permissionApiRequest(apiBase, libraryPath(workspaceId), {
     method: 'POST',
@@ -311,9 +311,9 @@ export async function createLibrary(
   })
   await uploadMedia(apiBase, cookie, workspaceId, libraryId, {
     role: 'voice',
-    fileName: '合成音色.mp3',
-    contentType: 'audio/mpeg',
-    bytes: Buffer.from('synthetic-jm-voice-web-0001', 'utf8'),
+    fileName: input.voiceWav ? '合成音色.wav' : '合成音色.mp3',
+    contentType: input.voiceWav ? 'audio/wav' : 'audio/mpeg',
+    bytes: input.voiceWav ?? Buffer.from('synthetic-jm-voice-web-0001', 'utf8'),
   })
   return libraryId
 }

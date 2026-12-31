@@ -365,26 +365,38 @@
   },
   {
     "features": ["JM-002"],
-    "operation": "人物镜头申请素材预览",
+    "operation": "分镜申请任务人物或音色副本预览",
     "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/narration/StudioFilm.tsx",
-    "client": "jm.library.libraryApi.preview",
+    "client": "jm.library.previewTaskMedia",
     "method": "POST",
-    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}/media/{role}/read-grants",
-    "test": "apps/web/test/jm-business-api.spec.mts",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/media/{role}/read-grants",
+    "test": "apps/web/test/business-jm-task-preview.spec.mts",
     "kind": "api",
-    "reason": "按来源选择预览授权"
+    "reason": "按任务副本签发，不读取同名素材库，不申请传输授权"
   },
   {
     "features": ["JM-002"],
     "operation": "分镜播放器读取人物参考授权视频",
     "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/narration/StudioFilm.tsx",
-    "client": "jm.library.libraryApi.preview",
+    "client": "jm.library.previewTaskMedia",
     "method": "GET",
     "path": "{grantUrl}",
     "test": "apps/web/test/business-fields-jm-player.spec.mts",
     "kind": "api",
-    "mediaLine": 204,
-    "reason": "与签发共用 StudioFilm.tsx:204；人物参考播放器解码时长为 3 秒，切换当前段后清屏"
+    "mediaLine": 229,
+    "reason": "与签发共用 StudioFilm.tsx:229；人物参考播放器解码时长为 3 秒，切换当前段后清屏"
+  },
+  {
+    "features": ["JM-002"],
+    "operation": "分镜播放器读取音色参考授权音频",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/narration/StudioFilm.tsx",
+    "client": "jm.library.previewTaskMedia",
+    "method": "GET",
+    "path": "{grantUrl}",
+    "test": "apps/web/test/business-jm-task-preview.spec.mts",
+    "kind": "api",
+    "mediaLine": 227,
+    "reason": "任务音色只消费签发的预览地址，原副本 2 秒，同名替换 4 秒，拒绝时无音频"
   },
   {
     "features": ["JM-002"],
@@ -430,14 +442,14 @@
   },
   {
     "features": ["JM-002"],
-    "operation": "申请任务快照中的人物或音色授权",
-    "entry": "",
-    "client": "",
-    "method": "",
-    "path": "",
-    "test": "apps/api/test/jm-http.test.mts",
-    "kind": "server",
-    "reason": "POST /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/media/{role}/read-grants。服务端按任务快照授权，页面人物预览使用素材库授权"
+    "operation": "预览挂载前回读任务快照",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/narration/StudioFilm.tsx",
+    "client": "jm.library.previewTaskMedia",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}",
+    "test": "apps/web/test/business-jm-task-preview.spec.mts",
+    "kind": "api",
+    "reason": "回读任务版本、角色、来源和摘要。仅 preview，禁止 transfer。"
   },
   {
     "features": ["JM-002"],
@@ -2099,7 +2111,7 @@
     "path": "{grantUrl}",
     "test": "apps/web/test/business-fields-jm-player.spec.mts",
     "kind": "api",
-    "mediaLine": 204,
+    "mediaLine": 229,
     "reason": "与片段签发共用同一 video；切换至第二段后只申请一次，播放器采用本次授权地址并解码 4 秒蓝色片段，零派单"
   },
   {
