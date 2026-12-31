@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>导入历史工程 · Optisensus</title>
+    <link rel="stylesheet" href="./history.css" />
+  </head>
+  <body>
+    <main class="history-import">
+      <h1>导入历史工程</h1>
+      <p>请从已开通的工作台进入。</p>
+    </main>
+    <script id="context" type="application/json">
+      null
+    </script>
+    <script type="module">
+      import { historyImport } from './shared.js'
+      import { bindBusinessHost } from './host.js'
+      const root = document.querySelector('main')
+      const initial = document.querySelector('#context')
+      const scope = JSON.parse(initial.textContent)
+      initial.remove()
+      if (scope) {
+        const host = bindBusinessHost({
+          ...scope,
+          clear: () => root.replaceChildren(),
+          onLoss: () => {
+            root.textContent = '访问权限已变化，请从工作台重新打开。'
+          },
+        })
+        historyImport.mountHistoryImport(root, { detail: scope.detail, run: host.run, api: historyImport })
+      }
+    </script>
+  </body>
+</html>

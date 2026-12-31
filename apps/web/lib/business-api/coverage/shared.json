@@ -2430,13 +2430,32 @@
   {
     "features": ["PL-006"],
     "operation": "预检历史工程并生成缺失媒体报告",
-    "entry": "",
-    "client": "",
-    "method": "",
-    "path": "",
-    "test": "",
-    "kind": "gap",
-    "reason": "未发现历史工程预检、缺失媒体报告及迁移入口，资料批次预检与个人素材包导入另计。"
+    "entry": "apps/web/app/history-import/HistoryImport.tsx",
+    "client": "shared.historyImport.preflight",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/imports/preflight",
+    "test": "apps/web/test/history-import.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["PL-006"],
+    "operation": "确认导入历史工程",
+    "entry": "apps/web/app/history-import/HistoryImport.tsx",
+    "client": "shared.historyImport.confirm",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/imports/confirm",
+    "test": "apps/web/test/history-import.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["PL-006"],
+    "operation": "回读历史工程导入报告",
+    "entry": "apps/web/app/history-import/HistoryImport.tsx",
+    "client": "shared.historyImport.getImport",
+    "method": "GET",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/imports/{importId}",
+    "test": "apps/web/test/history-import.spec.mts",
+    "kind": "api"
   },
   {
     "features": ["SH-003"],
