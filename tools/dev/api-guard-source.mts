@@ -6,6 +6,8 @@ import { matches } from './business-api-probes.mts'
 export type Binding = { locations: string[]; client: string; method: string; path: string }
 const transport = /^(?:fetch|XMLHttpRequest|EventSource|WebSocket|sendBeacon|WebTransport|axios)$/u
 const endpoint = /\/(?:api|v1)(?:\/|[?#]|$)/u
+const generatedContracts = 'apps/web/lib/business-api/generated/contracts.ts'
+const generatedHeader = '// 由 node tools/dev/api-types.mts --write 生成。'
 const line = (node: SgNode) => node.range().start.line + 1
 const value = (node: SgNode) => node.text().slice(1, -1)
 
@@ -221,6 +223,8 @@ export function inspectSource(
   before = '',
   legacy: string[] = [],
 ) {
+  if (path === generatedContracts)
+    return source.trimStart().startsWith(generatedHeader) ? [] : [path + ':1 生成的类型契约缺少来源声明']
   if (/\.html?$/iu.test(path)) return htmlErrors(path, source)
   const lang = path.endsWith('x') ? Lang.Tsx : Lang.TypeScript
   const root = parse(lang, source).root()

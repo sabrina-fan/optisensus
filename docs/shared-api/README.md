@@ -81,12 +81,13 @@ export function listTasks(workspaceId, projectId) {
 
 [模型金额](../../apps/web/lib/model-money.ts) 仅对匹配的生成和调用路径设置 X-Optisensus-Money 为 CNY。区分报价、预留、实耗、释放和冲正。按原订单、调用和用量标识对账，实扣未知保留待核，不记零元。见[历史 JM 证据](../../.scratch/delivery/evidence/QA-JM.md)和[回环故障模拟](../../.scratch/delivery/evidence/BACK-recovery/README.md)。[真实验收](../../.scratch/delivery/evidence/QA-REAL-ACCEPTANCE.md)仍需 IC-013 同版桶对象与原单、JM-003 真人授权和生产回执、JM-013 同版成片、台词时间轴及识别原件。当前离线记录不足以签收。
 
-## 再生成
+## 再生成与门禁
 
-仓库根目录使用锁定依赖和已安装的 Playwright Chromium。第一条只写本目录的地图、四域和路由六份 Markdown。第二条比较生成结果。两条都从本手册提取并执行示例，临时构建写入 .cache/back-apidocs，浏览器请求由本地夹具拦截。最后一条单独核对成功契约，无需写入 SDK。
+仓库根目录使用锁定依赖和已安装的 Playwright Chromium。`api:docs:write` 只写本目录的地图、四域和路由六份 Markdown，`api:docs` 比较生成结果并从本手册提取示例，临时构建写入 .cache/back-apidocs，浏览器请求由本地夹具拦截。`api:types` 核对控制器投影与生成契约；`api:guard` 以固定提交 `b52e2b2e9` 重建隔离基线，检查新增绕行、重复实现、缺口和覆盖倒退。`pnpm verify full` 串行运行三项，CI 保留完整 Git 历史以取得基线对象。
 
 ```sh
-node tools/dev/api-docs.mts --write
-node tools/dev/api-docs.mts --check
-node tools/dev/api-types.mts --check
+pnpm api:docs:write
+pnpm api:docs
+pnpm api:types
+pnpm api:guard
 ```

@@ -414,7 +414,7 @@ API 费用估算与预算上限
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.load`](jm.md#fn519) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/models` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listModels](routes.md#r65) · 仅模板匹配 · 合成探针 fetch
+[JmController.listModels](routes.md#r65) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-data.ts) · [用例](../../apps/web/test/jm-001-narration.spec.mts) · [旧表 759 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L760)
 
@@ -426,7 +426,7 @@ API 费用估算与预算上限
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.load`](jm.md#fn519) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listLibraries](routes.md#r62) · 仅模板匹配 · 合成探针 fetch
+[JmController.listLibraries](routes.md#r62) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-data.ts) · [用例](../../apps/web/test/ui-006-jm.spec.mts) · [旧表 760 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L761)
 
@@ -436,7 +436,7 @@ API 费用估算与预算上限
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.load`](jm.md#fn519) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listTasks](routes.md#r134) · 仅模板匹配 · 合成探针 fetch
+[JmController.listTasks](routes.md#r134) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-data.ts) · [用例](../../apps/web/test/jm-001-narration.spec.mts) · [旧表 761 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L762)
 
@@ -446,7 +446,7 @@ API 费用估算与预算上限
 
 [`jm.tasks.fetchNarrationTasks`](jm.md#fn584) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listTasks](routes.md#r134) · 仅模板匹配 · 仅静态
+[JmController.listTasks](routes.md#r134) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-data.ts) · [用例](../../apps/web/test/jm-001-narration.spec.mts) · [旧表 762 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L763)
 
@@ -456,7 +456,7 @@ API 费用估算与预算上限
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.list`](jm.md#fn518) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listTasks](routes.md#r134) · 仅模板匹配 · 示例读回通过
+[JmController.listTasks](routes.md#r134) · 成功 DTO 已绑定 · 示例读回通过
 
 [入口](../../apps/web/lib/narration-api.ts) · [用例](../../apps/web/test/business-session.spec.mts) · [旧表 763 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L764) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L121)
 
@@ -468,7 +468,7 @@ API 费用估算与预算上限
 
 [`jm.tasks.fetchNarrationTask`](jm.md#fn583) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getTask](routes.md#r135) · 仅模板匹配 · 仅静态
+[JmController.getTask](routes.md#r135) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-draft-task-ops.ts) · [用例](../../apps/web/test/jm-015-draft-reuse.spec.mts) · [旧表 764 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L765)
 
@@ -478,7 +478,7 @@ API 费用估算与预算上限
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.task`](jm.md#fn526) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getTask](routes.md#r135) · 仅模板匹配 · 仅静态
+[JmController.getTask](routes.md#r135) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/narration-api.ts) · [用例](../../apps/web/test/business-jm-apply-http.spec.mts) · [旧表 765 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L766)
 
@@ -490,7 +490,7 @@ task(id) 与 React 打开同一版本，冲突后回读胜方素材
 
 [`jm.tasks.createNarrationTask`](jm.md#fn576) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.createTask](routes.md#r448) · 仅模板匹配 · 仅静态
+[JmController.createTask](routes.md#r448) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/save-narration.ts) · [用例](../../apps/web/test/jm-001-narration.spec.mts) · [旧表 766 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L767)
 
@@ -502,7 +502,7 @@ save-narration 准备新建表单。带看与口播均从编辑器保存入口�
 
 [`jm.tasks.createNarrationTask`](jm.md#fn576) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.createTask](routes.md#r448) · 仅模板匹配 · 仅静态
+[JmController.createTask](routes.md#r448) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/save-narration.ts) · [用例](../../apps/web/test/business-narration-create.spec.mts) · [旧表 767 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L768) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L122)
 
@@ -514,7 +514,7 @@ save-narration 准备新建表单。带看与口播均从编辑器保存入口�
 
 [`jm.tasks.createNarrationTask`](jm.md#fn576) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.createTask](routes.md#r448) · 仅模板匹配 · 仅静态
+[JmController.createTask](routes.md#r448) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/save-narration.ts) · [用例](../../apps/web/test/business-narration-create.spec.mts) · [旧表 768 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L769) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L123)
 
@@ -526,7 +526,7 @@ save-narration 准备新建表单。带看与口播均从编辑器保存入口�
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.save`](jm.md#fn522) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.createTask](routes.md#r448) · 仅模板匹配 · 仅静态
+[JmController.createTask](routes.md#r448) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/narration-api.ts) · [用例](../../apps/web/test/business-session.spec.mts) · [旧表 769 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L770) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L124)
 
@@ -538,7 +538,7 @@ save(null, form, models) 在同一实例合并在途意图。另见 apps/web/tes
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.save`](jm.md#fn522) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.createTask](routes.md#r448) · 仅模板匹配 · 仅静态
+[JmController.createTask](routes.md#r448) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/narration-api.ts) · [用例](../../apps/web/test/business-narration-create.spec.mts) · [旧表 770 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L771) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L125)
 
@@ -550,7 +550,7 @@ createNarrationApi.save(null,…) 走同一意图键。HTML 入口切号、原�
 
 [`jm.tasks.updateNarrationTask`](jm.md#fn597) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.updateTask](routes.md#r605) · 仅模板匹配 · 仅静态
+[JmController.updateTask](routes.md#r605) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/save-narration.ts) · [用例](../../apps/web/test/jm-015-draft-reuse.spec.mts) · [旧表 771 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L772)
 
@@ -562,7 +562,7 @@ prepareNarrationSave 合并手改分段与提示词，按 expectedVersion 保存
 
 [`jm.tasks.updateNarrationTask`](jm.md#fn597) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.updateTask](routes.md#r605) · 仅模板匹配 · 仅静态
+[JmController.updateTask](routes.md#r605) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/save-narration.ts) · [用例](../../apps/web/test/business-narration-create.spec.mts) · [旧表 772 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L773) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L126)
 
@@ -574,7 +574,7 @@ prepareNarrationSave 合并手改分段与提示词，按 expectedVersion 保存
 
 [`jm.tasks.updateNarrationTask`](jm.md#fn597) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.updateTask](routes.md#r605) · 仅模板匹配 · 仅静态
+[JmController.updateTask](routes.md#r605) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/save-narration.ts) · [用例](../../apps/web/test/business-fields-jm-editor.spec.mts) · [旧表 773 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L774) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L127)
 
@@ -586,7 +586,7 @@ prepareNarrationSave 合并手改分段与提示词，按 expectedVersion 保存
 
 [`jm.tasks.updateNarrationTask`](jm.md#fn597) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.updateTask](routes.md#r605) · 仅模板匹配 · 仅静态
+[JmController.updateTask](routes.md#r605) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/save-narration.ts) · [用例](../../apps/web/test/qa-jm-tour-options.spec.mts) · [旧表 774 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L775)
 
@@ -598,7 +598,7 @@ prepareNarrationSave 合并手改分段与提示词，按 expectedVersion 保存
 
 [`jm.tasks.applyNarrationLibrary`](jm.md#fn572) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/apply-library` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.applyLibrary](routes.md#r449) · 仅模板匹配 · 仅静态
+[JmController.applyLibrary](routes.md#r449) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-editor-actions.ts) · [用例](../../apps/web/test/jm-005-parity.spec.mts) · [旧表 775 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L776)
 
@@ -610,7 +610,7 @@ prepareNarrationSave 合并手改分段与提示词，按 expectedVersion 保存
 
 [`jm.tasks.applyNarrationLibrary`](jm.md#fn572) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/apply-library` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.applyLibrary](routes.md#r449) · 仅模板匹配 · 仅静态
+[JmController.applyLibrary](routes.md#r449) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-editor-actions.ts) · [用例](../../apps/web/test/business-jm-apply-http.spec.mts) · [旧表 776 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L777)
 
@@ -622,7 +622,7 @@ prepareNarrationSave 合并手改分段与提示词，按 expectedVersion 保存
 
 [`jm.tasks.applyNarrationLibrary`](jm.md#fn572) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/apply-library` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.applyLibrary](routes.md#r449) · 仅模板匹配 · 仅静态
+[JmController.applyLibrary](routes.md#r449) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-editor-actions.ts) · [用例](../../apps/web/test/business-material.spec.mts) · [旧表 777 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L778) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L128)
 
@@ -634,7 +634,7 @@ prepareNarrationSave 合并手改分段与提示词，按 expectedVersion 保存
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.apply`](jm.md#fn512) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/apply-library` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.applyLibrary](routes.md#r449) · 仅模板匹配 · 仅静态
+[JmController.applyLibrary](routes.md#r449) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/narration-api.ts) · [用例](../../apps/web/test/business-jm-apply-http.spec.mts) · [旧表 778 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L779)
 
@@ -670,7 +670,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.tasks.fetchNarrationLibraries`](jm.md#fn580) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listLibraries](routes.md#r62) · 仅模板匹配 · 仅静态
+[JmController.listLibraries](routes.md#r62) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-data.ts) · [用例](../../apps/web/test/ui-006-jm.spec.mts) · [旧表 782 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L783)
 
@@ -680,7 +680,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.trash`](jm.md#fn506) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/trash` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listTrash](routes.md#r64) · 仅模板匹配 · 合成探针 fetch
+[JmController.listTrash](routes.md#r64) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/jm-business-api.spec.mts) · [旧表 783 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L784) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L129)
 
@@ -690,7 +690,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.create`](jm.md#fn500) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.createLibrary](routes.md#r324) · 仅模板匹配 · 合成探针 fetch
+[JmController.createLibrary](routes.md#r324) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/ui-006-jm.spec.mts) · [旧表 784 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L785)
 
@@ -700,7 +700,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.rename`](jm.md#fn503) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}/rename` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.renameLibrary](routes.md#r327) · 仅模板匹配 · 合成探针 fetch
+[JmController.renameLibrary](routes.md#r327) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/ui-006-jm.spec.mts) · [旧表 785 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L786)
 
@@ -710,7 +710,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.setDefault`](jm.md#fn505) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/default` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.setDefaultLibrary](routes.md#r332) · 仅模板匹配 · 合成探针 fetch
+[JmController.setDefaultLibrary](routes.md#r332) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/ui-006-jm.spec.mts) · [旧表 786 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L787)
 
@@ -720,7 +720,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.setDefault`](jm.md#fn505) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/default` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.setDefaultLibrary](routes.md#r332) · 仅模板匹配 · 合成探针 fetch
+[JmController.setDefaultLibrary](routes.md#r332) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/jm-business-api.spec.mts) · [旧表 787 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L788) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L130)
 
@@ -732,7 +732,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.remove`](jm.md#fn502) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.deleteLibrary](routes.md#r325) · 仅模板匹配 · 合成探针 fetch
+[JmController.deleteLibrary](routes.md#r325) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/ui-006-jm.spec.mts) · [旧表 788 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L789)
 
@@ -742,7 +742,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.restore`](jm.md#fn504) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}/restore` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.restoreLibrary](routes.md#r328) · 仅模板匹配 · 合成探针 fetch
+[JmController.restoreLibrary](routes.md#r328) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/ui-006-jm.spec.mts) · [旧表 789 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L790)
 
@@ -752,7 +752,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.preview`](jm.md#fn501) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}/media/{role}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.issueLibraryReadGrant](routes.md#r326) · 仅模板匹配 · 合成探针 fetch
+[JmController.issueLibraryReadGrant](routes.md#r326) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/ui-006-jm.spec.mts) · [旧表 790 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L791)
 
@@ -790,7 +790,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.previewTaskMedia`](jm.md#fn508) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/media/{role}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.issueTaskReadGrant](routes.md#r473) · 仅模板匹配 · 仅静态
+[JmController.issueTaskReadGrant](routes.md#r473) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/StudioFilm.tsx) · [用例](../../apps/web/test/business-jm-task-preview.spec.mts) · [旧表 793 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L794) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L131)
 
@@ -830,7 +830,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.upload`](jm.md#fn507) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.createUpload](routes.md#r329) · 仅模板匹配 · 仅静态
+[JmController.createUpload](routes.md#r329) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/ui-006-jm.spec.mts) · [旧表 796 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L797)
 
@@ -840,7 +840,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.upload`](jm.md#fn507) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}/uploads/{uploadId}/grant` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.renewUploadGrant](routes.md#r331) · 仅模板匹配 · 仅静态
+[JmController.renewUploadGrant](routes.md#r331) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/jm-business-api.spec.mts) · [旧表 797 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L798) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L132)
 
@@ -852,7 +852,7 @@ prepareNarrationSave在构造请求前校验
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.upload`](jm.md#fn507) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.completeUpload](routes.md#r330) · 仅模板匹配 · 仅静态
+[JmController.completeUpload](routes.md#r330) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/ui-006-jm.spec.mts) · [旧表 798 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L799)
 
@@ -872,7 +872,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}
 
 [`jm.library.previewTaskMedia`](jm.md#fn508) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getTask](routes.md#r135) · 仅模板匹配 · 仅静态
+[JmController.getTask](routes.md#r135) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/StudioFilm.tsx) · [用例](../../apps/web/test/business-jm-task-preview.spec.mts) · [旧表 800 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L801) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L133)
 
@@ -932,7 +932,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}
 
 [`jm.library.libraryApi`](jm.md#fn499) → [`jm.library.libraryApi.trash`](jm.md#fn506) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/trash` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listTrash](routes.md#r64) · 仅模板匹配 · 合成探针 fetch
+[JmController.listTrash](routes.md#r64) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/LibraryManager.tsx) · [用例](../../apps/web/test/ui-006-jm.spec.mts) · [旧表 805 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L806)
 
@@ -944,7 +944,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}
 
 [`jm.tasks.fetchNarrationModels`](jm.md#fn581) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/jm/models` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listModels](routes.md#r65) · 仅模板匹配 · 仅静态
+[JmController.listModels](routes.md#r65) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-data.ts) · [用例](../../apps/web/test/jm-001-narration.spec.mts) · [旧表 806 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L807)
 
@@ -956,7 +956,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/jm/library/{libraryId}
 
 [`jm.narration.openNarrationSession`](jm.md#fn527) → [`jm.narration.openNarrationSession.check`](jm.md#fn528) · `GET /api/workbench` · [BFF](../../apps/web/app/api/workbench/route.ts)
 
-[IdentityController.workbench](routes.md#r20) · 仅模板匹配 · 合成探针 fetch
+[IdentityController.workbench](routes.md#r20) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/StudioWorkspace.tsx) · [用例](../../apps/web/test/qa-jm-preset-scope.spec.mts) · [旧表 807 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L808)
 
@@ -984,7 +984,7 @@ jm.narration.openNarrationSession.release 仅解除本地绑定，旧回执不�
 
 [`jm.presets.jmPresetClient`](jm.md#fn531) → [`jm.presets.jmPresetClient.run`](jm.md#fn533) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listTasks](routes.md#r134) · 仅模板匹配 · 仅静态
+[JmController.listTasks](routes.md#r134) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-jm-presets.ts) · [用例](../../apps/web/test/qa-jm-preset-scope.spec.mts) · [旧表 810 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L811)
 
@@ -1014,7 +1014,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.presets.jmPresetClient`](jm.md#fn531) → [`jm.presets.jmPresetClient.run`](jm.md#fn533) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listTasks](routes.md#r134) · 仅模板匹配 · 仅静态
+[JmController.listTasks](routes.md#r134) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-jm-presets.ts) · [用例](../../apps/web/test/qa-jm-preset-scope.spec.mts) · [旧表 813 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L814)
 
@@ -1026,7 +1026,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.tasks.fetchNarrationTask`](jm.md#fn583) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getTask](routes.md#r135) · 仅模板匹配 · 仅静态
+[JmController.getTask](routes.md#r135) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-editor-actions.ts) · [用例](../../apps/web/test/jm-004-transcription.spec.mts) · [旧表 814 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L815)
 
@@ -1036,7 +1036,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.models.fetchSpeechModels`](jm.md#fn510) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/models/capabilities?purpose=speech.transcribe` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-speech-transcription-model.ts) · [用例](../../apps/web/test/jm-004-transcription.spec.mts) · [旧表 815 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L816)
 
@@ -1046,7 +1046,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.transcription.uploadBenchmarkFile`](jm.md#fn612) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-transcription-upload.ts) · [用例](../../apps/web/test/jm-004-transcription.spec.mts) · [旧表 816 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L817)
 
@@ -1056,7 +1056,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.transcription.uploadBenchmarkFile`](jm.md#fn612) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/benchmark/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.createBenchmarkUpload](routes.md#r451) · 仅模板匹配 · 仅静态
+[JmController.createBenchmarkUpload](routes.md#r451) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-transcription-upload.ts) · [用例](../../apps/web/test/jm-004-transcription.spec.mts) · [旧表 817 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L818)
 
@@ -1066,7 +1066,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.transcription.uploadBenchmarkFile`](jm.md#fn612) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/benchmark/uploads/{uploadId}/grant` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.renewBenchmarkUpload](routes.md#r453) · 仅模板匹配 · 仅静态
+[JmController.renewBenchmarkUpload](routes.md#r453) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-transcription-upload.ts) · [用例](../../apps/web/test/jm-004-transcription.spec.mts) · [旧表 818 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L819)
 
@@ -1076,7 +1076,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.transcription.uploadBenchmarkFile`](jm.md#fn612) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/benchmark/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.completeBenchmarkUpload](routes.md#r452) · 仅模板匹配 · 仅静态
+[JmController.completeBenchmarkUpload](routes.md#r452) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-transcription-upload.ts) · [用例](../../apps/web/test/jm-004-transcription.spec.mts) · [旧表 819 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L820)
 
@@ -1086,7 +1086,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.transcription.fetchTranscriptionState`](jm.md#fn608) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/transcription` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getTranscription](routes.md#r151) · 仅模板匹配 · 仅静态
+[JmController.getTranscription](routes.md#r151) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-transcription-state.ts) · [用例](../../apps/web/test/jm-004-transcription.spec.mts) · [旧表 820 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L821)
 
@@ -1096,7 +1096,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.transcription.fetchTranscriptionState`](jm.md#fn608) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/transcription` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getTranscription](routes.md#r151) · 仅模板匹配 · 仅静态
+[JmController.getTranscription](routes.md#r151) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-transcription-state.ts) · [用例](../../apps/web/test/jm-004-transcription.spec.mts) · [旧表 821 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L822)
 
@@ -1106,7 +1106,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.transcription.startTranscription`](jm.md#fn610) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/transcribe` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.transcribeTask](routes.md#r498) · 仅模板匹配 · 仅静态
+[JmController.transcribeTask](routes.md#r498) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-transcription-run.ts) · [用例](../../apps/web/test/jm-004-transcription.spec.mts) · [旧表 822 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L823)
 
@@ -1116,7 +1116,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.transcription.fetchPunctuationPreview`](jm.md#fn607) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/transcription/punctuation-preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.previewPunctuation](routes.md#r499) · 仅模板匹配 · 仅静态
+[JmController.previewPunctuation](routes.md#r499) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-punctuation-preview.ts) · [用例](../../apps/web/test/jm-004-transcription.spec.mts) · [旧表 823 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L824)
 
@@ -1126,7 +1126,7 @@ GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、�
 
 [`jm.transcription.issuePreviewReadGrant`](jm.md#fn609) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/benchmark/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.issueBenchmarkReadGrant](routes.md#r450) · 仅模板匹配 · 仅静态
+[JmController.issueBenchmarkReadGrant](routes.md#r450) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-transcription-state.ts) · [用例](../../apps/web/test/jm-004-transcription.spec.mts) · [旧表 824 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L825)
 
@@ -1224,7 +1224,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.calibrateNarrationPace`](jm.md#fn573) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/pace-measurements` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.measurePace](routes.md#r474) · 仅模板匹配 · 仅静态
+[JmController.measurePace](routes.md#r474) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-editor-actions.ts) · [用例](../../apps/web/test/jm-005-parity.spec.mts) · [旧表 833 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L834)
 
@@ -1234,7 +1234,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.calibrateNarrationPace`](jm.md#fn573) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/calibrate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.calibratePace](routes.md#r459) · 仅模板匹配 · 仅静态
+[JmController.calibratePace](routes.md#r459) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-segmentation.ts) · [用例](../../apps/web/test/jm-005-narration.spec.mts) · [旧表 834 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L835)
 
@@ -1244,7 +1244,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.planNarrationTask`](jm.md#fn590) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/plan` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.planTask](routes.md#r475) · 仅模板匹配 · 仅静态
+[JmController.planTask](routes.md#r475) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-segmentation.ts) · [用例](../../apps/web/test/jm-005-narration.spec.mts) · [旧表 835 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L836)
 
@@ -1254,7 +1254,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.saveNarrationSegments`](jm.md#fn595) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.saveSegments](routes.md#r608) · 仅模板匹配 · 仅静态
+[JmController.saveSegments](routes.md#r608) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-segmentation.ts) · [用例](../../apps/web/test/jm-005-narration.spec.mts) · [旧表 836 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L837)
 
@@ -1282,7 +1282,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.fetchNarrationPrompts`](jm.md#fn582) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getPrompts](routes.md#r144) · 仅模板匹配 · 仅静态
+[JmController.getPrompts](routes.md#r144) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-prompts.ts) · [用例](../../apps/web/test/jm-006-long-prompts.spec.mts) · [旧表 839 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L840)
 
@@ -1292,7 +1292,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.saveNarrationPrompts`](jm.md#fn594) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.savePrompts](routes.md#r607) · 仅模板匹配 · 仅静态
+[JmController.savePrompts](routes.md#r607) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-prompts.ts) · [用例](../../apps/web/test/jm-006-prompts.spec.mts) · [旧表 840 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L841)
 
@@ -1302,7 +1302,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.saveNarrationPrompts`](jm.md#fn594) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.savePrompts](routes.md#r607) · 仅模板匹配 · 仅静态
+[JmController.savePrompts](routes.md#r607) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-prompts.ts) · [用例](../../apps/web/test/jm-006-prompts.spec.mts) · [旧表 841 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L842)
 
@@ -1314,7 +1314,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.createFirstSegmentUpload`](jm.md#fn575) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/first-segment/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.createFirstSegmentUpload](routes.md#r466) · 仅模板匹配 · 仅静态
+[JmController.createFirstSegmentUpload](routes.md#r466) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-prompts.ts) · [用例](../../apps/web/test/jm-006-prompts.spec.mts) · [旧表 842 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L843)
 
@@ -1324,7 +1324,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.completeFirstSegmentUpload`](jm.md#fn574) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/first-segment/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.completeFirstSegmentUpload](routes.md#r465) · 仅模板匹配 · 仅静态
+[JmController.completeFirstSegmentUpload](routes.md#r465) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-prompts.ts) · [用例](../../apps/web/test/jm-006-prompts.spec.mts) · [旧表 843 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L844)
 
@@ -1334,7 +1334,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.completeFirstSegmentUpload`](jm.md#fn574) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/first-segment/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.completeFirstSegmentUpload](routes.md#r465) · 仅模板匹配 · 仅静态
+[JmController.completeFirstSegmentUpload](routes.md#r465) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-current-tail.ts) · [用例](../../apps/web/test/qa-jm-tail-current.test.mts) · [旧表 844 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L845)
 
@@ -1344,7 +1344,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.extractNarrationTailFrame`](jm.md#fn578) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/tail-frame` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.extractTailFrame](routes.md#r495) · 仅模板匹配 · 仅静态
+[JmController.extractTailFrame](routes.md#r495) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-prompts.ts) · [用例](../../apps/web/test/jm-006-prompts.spec.mts) · [旧表 845 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L846)
 
@@ -1354,7 +1354,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.extractNarrationTailFrame`](jm.md#fn578) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/tail-frame` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.extractTailFrame](routes.md#r495) · 仅模板匹配 · 仅静态
+[JmController.extractTailFrame](routes.md#r495) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-current-tail.ts) · [用例](../../apps/web/test/qa-jm-tail-current.test.mts) · [旧表 846 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L847)
 
@@ -1364,7 +1364,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.fetchTailFrameReadGrant`](jm.md#fn585) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/tail-frame/read-grant` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.issueTailFrameReadGrant](routes.md#r496) · 仅模板匹配 · 仅静态
+[JmController.issueTailFrameReadGrant](routes.md#r496) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-prompts.ts) · [用例](../../apps/web/test/jm-006-prompts.spec.mts) · [旧表 847 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L848)
 
@@ -1450,7 +1450,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.fetchNarrationPrompts`](jm.md#fn582) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getPrompts](routes.md#r144) · 仅模板匹配 · 仅静态
+[JmController.getPrompts](routes.md#r144) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-prompts.ts) · [用例](../../apps/web/test/jm-006-prompts.spec.mts) · [旧表 854 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L855)
 
@@ -1462,7 +1462,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tasks.fetchNarrationPrompts`](jm.md#fn582) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getPrompts](routes.md#r144) · 仅模板匹配 · 仅静态
+[JmController.getPrompts](routes.md#r144) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-prompts.ts) · [用例](../../apps/web/test/jm-006-prompts.spec.mts) · [旧表 855 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L856)
 
@@ -1474,7 +1474,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tour.fetchTourCatalog`](jm.md#fn598) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tour/catalog` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.tourCatalog](routes.md#r153) · 仅模板匹配 · 仅静态
+[JmController.tourCatalog](routes.md#r153) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-tour-state.ts) · [用例](../../apps/web/test/qa-jm-tour-options.spec.mts) · [旧表 856 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L857)
 
@@ -1494,7 +1494,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tour.fetchTourDetail`](jm.md#fn599) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/tour?history=summary` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.readTour](routes.md#r149) · 仅模板匹配 · 仅静态
+[JmController.readTour](routes.md#r149) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-tour-state.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 858 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L859) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L134)
 
@@ -1506,7 +1506,7 @@ GET /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/j
 
 [`jm.tour.saveTourPlan`](jm.md#fn602) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/tour?history=summary` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.saveTourPlan](routes.md#r609) · 仅模板匹配 · 仅静态
+[JmController.saveTourPlan](routes.md#r609) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-tour-state.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 859 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L860) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L135)
 
@@ -1518,7 +1518,7 @@ saveTourAndReadBack 提交 v2 路线一次，核对新备注和重开结果
 
 [`jm.tourActions.saveTourAndReadBack`](jm.md#fn605) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/tour?history=summary` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.saveTourPlan](routes.md#r609) · 仅模板匹配 · 仅静态
+[JmController.saveTourPlan](routes.md#r609) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-tour-state.ts) · [用例](../../apps/web/test/qa-jm-tour-options.spec.mts) · [旧表 860 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L861)
 
@@ -1530,7 +1530,7 @@ saveTourAndReadBack 提交 v2 路线一次，核对新备注和重开结果
 
 [`jm.tour.optimizeTourPending`](jm.md#fn601) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/tour/optimize?history=summary` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.optimizeTourPending](routes.md#r497) · 仅模板匹配 · 仅静态
+[JmController.optimizeTourPending](routes.md#r497) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-tour-state.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 861 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L862) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L136)
 
@@ -1542,7 +1542,7 @@ optimizeTourAndReadBack 提交 v4 一次，首段冻结且保持原路线
 
 [`jm.tour.fetchTourDetail`](jm.md#fn599) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/tour?history=summary` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.readTour](routes.md#r149) · 仅模板匹配 · 仅静态
+[JmController.readTour](routes.md#r149) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-tour-state.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 862 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L863) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L137)
 
@@ -1554,7 +1554,7 @@ optimizeTourAndReadBack 提交 v4 一次，首段冻结且保持原路线
 
 [`jm.tour.fetchTourHistory`](jm.md#fn600) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/tour/history?history=summary` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.readTourHistory](routes.md#r150) · 仅模板匹配 · 仅静态
+[JmController.readTourHistory](routes.md#r150) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-tour-state.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 863 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L864) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L138)
 
@@ -1566,7 +1566,7 @@ optimizeTourAndReadBack 提交 v4 一次，首段冻结且保持原路线
 
 [`jm.presets.jmPresetClient`](jm.md#fn531) → [`jm.presets.jmPresetClient.run`](jm.md#fn533) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/bundles` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.list](routes.md#r38) · 仅模板匹配 · 仅静态
+[BundleController.list](routes.md#r38) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/StudioLooks.tsx) · [用例](../../apps/web/test/qa-jm-preset-scope.spec.mts) · [旧表 864 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L865)
 
@@ -1578,7 +1578,7 @@ run回调调用list
 
 [`jm.presets.jmPresetClient`](jm.md#fn531) → [`jm.presets.jmPresetClient.run`](jm.md#fn533) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/bundles` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.list](routes.md#r38) · 仅模板匹配 · 仅静态
+[BundleController.list](routes.md#r38) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-jm-presets.ts) · [用例](../../apps/web/test/qa-jm-preset-revocation.spec.mts) · [旧表 865 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L866)
 
@@ -1590,7 +1590,7 @@ run回调调用directory
 
 [`jm.presets.jmPresetClient`](jm.md#fn531) → [`jm.presets.jmPresetClient.run`](jm.md#fn533) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/bundles/{id}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.item](routes.md#r39) · 仅模板匹配 · 仅静态
+[BundleController.item](routes.md#r39) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-jm-presets.ts) · [用例](../../apps/web/test/qa-jm-preset-revocation.spec.mts) · [旧表 866 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L867)
 
@@ -1602,7 +1602,7 @@ run回调调用detail
 
 [`jm.presets.jmPresetClient`](jm.md#fn531) → [`jm.presets.jmPresetClient.run`](jm.md#fn533) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/bundles/{id}/copy` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.copy](routes.md#r282) · 仅模板匹配 · 仅静态
+[BundleController.copy](routes.md#r282) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-jm-presets.ts) · [用例](../../apps/web/test/jm-data.spec.mts) · [旧表 867 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L868)
 
@@ -1614,7 +1614,7 @@ run回调调用detail
 
 [`jm.presets.jmPresetClient`](jm.md#fn531) → [`jm.presets.jmPresetClient.mediaURL`](jm.md#fn532) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/bundles/{id}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 url
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 合成探针 url
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/jm-presets.ts) · [用例](../../apps/web/test/qa-jm-preset-revocation.spec.mts) · [旧表 868 · url](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L869)
 
@@ -1658,7 +1658,7 @@ run回调调用detail
 
 [`jm.presets.jmPresetClient`](jm.md#fn531) → [`jm.presets.jmPresetClient.run`](jm.md#fn533) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/bundles/{id}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.item](routes.md#r39) · 仅模板匹配 · 仅静态
+[BundleController.item](routes.md#r39) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-jm-presets.ts) · [用例](../../apps/web/test/qa-jm-preset-revocation.spec.mts) · [旧表 873 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L874)
 
@@ -1670,7 +1670,7 @@ run回调调用detail，解码后复核项目
 
 [`jm.tourActions.saveTourAndReadBack`](jm.md#fn605) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/tour?history=summary` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.saveTourPlan](routes.md#r609) · 仅模板匹配 · 仅静态
+[JmController.saveTourPlan](routes.md#r609) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-tour-state.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 874 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L875) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L139)
 
@@ -1682,7 +1682,7 @@ run回调调用detail，解码后复核项目
 
 [`jm.tourActions.optimizeTourAndReadBack`](jm.md#fn604) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/tour/optimize?history=summary` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.optimizeTourPending](routes.md#r497) · 仅模板匹配 · 仅静态
+[JmController.optimizeTourPending](routes.md#r497) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-tour-state.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 875 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L876) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L140)
 
@@ -1694,7 +1694,7 @@ run回调调用detail，解码后复核项目
 
 [`jm.references.fetchReferenceState`](jm.md#fn545) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.readReferences](routes.md#r145) · 仅模板匹配 · 仅静态
+[JmReferenceController.readReferences](routes.md#r145) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-load.ts) · [用例](../../apps/web/test/jm-010-generation.spec.mts) · [旧表 876 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L877)
 
@@ -1706,7 +1706,7 @@ run回调调用detail，解码后复核项目
 
 [`jm.references.createReferenceUpload`](jm.md#fn541) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/references/{role}/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.createReferenceUpload](routes.md#r480) · 仅模板匹配 · 仅静态
+[JmReferenceController.createReferenceUpload](routes.md#r480) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-role-actions.ts) · [用例](../../apps/web/test/business-reference-upload.spec.mts) · [旧表 877 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L878) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L141)
 
@@ -1718,7 +1718,7 @@ createReferenceUploadAction 首次执行调用 createReferenceUpload，核对角
 
 [`jm.references.createReferenceUploadAction`](jm.md#fn542) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/references/{role}/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.createReferenceUpload](routes.md#r480) · 仅模板匹配 · 合成探针 fetch
+[JmReferenceController.createReferenceUpload](routes.md#r480) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-role-actions.ts) · [用例](../../apps/web/test/business-reference-upload.spec.mts) · [旧表 878 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L879) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L142)
 
@@ -1782,7 +1782,7 @@ createReferenceUploadAction 首次执行调用 createReferenceUpload，核对角
 
 [`jm.references.completeReferenceUpload`](jm.md#fn539) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/references/{role}/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.completeReferenceUpload](routes.md#r481) · 仅模板匹配 · 仅静态
+[JmReferenceController.completeReferenceUpload](routes.md#r481) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-role-actions.ts) · [用例](../../apps/web/test/business-reference-upload.spec.mts) · [旧表 883 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L884) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L143)
 
@@ -1794,7 +1794,7 @@ createReferenceUploadAction 首次执行调用 createReferenceUpload，核对角
 
 [`jm.references.createReferenceUploadAction`](jm.md#fn542) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/references/{role}/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.completeReferenceUpload](routes.md#r481) · 仅模板匹配 · 合成探针 fetch
+[JmReferenceController.completeReferenceUpload](routes.md#r481) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-role-actions.ts) · [用例](../../apps/web/test/business-reference-upload.spec.mts) · [旧表 884 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L885) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L144)
 
@@ -1808,7 +1808,7 @@ createReferenceUploadAction 首次执行调用 createReferenceUpload，核对角
 
 [`jm.references.attachReference`](jm.md#fn538) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/references/{role}/attach` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.attachReference](routes.md#r477) · 仅模板匹配 · 仅静态
+[JmReferenceController.attachReference](routes.md#r477) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-role-actions.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 885 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L886) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L145)
 
@@ -1820,7 +1820,7 @@ createReferenceUploadAction 首次执行调用 createReferenceUpload，核对角
 
 [`jm.references.removeReference`](jm.md#fn548) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/references/{role}/remove` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.removeReference](routes.md#r479) · 仅模板匹配 · 仅静态
+[JmReferenceController.removeReference](routes.md#r479) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-role-actions.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 886 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L887) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L146)
 
@@ -1832,7 +1832,7 @@ createReferenceUploadAction 首次执行调用 createReferenceUpload，核对角
 
 [`jm.references.reconfirmReferences`](jm.md#fn547) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/references/reconfirm` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.reconfirmReferences](routes.md#r482) · 仅模板匹配 · 仅静态
+[JmReferenceController.reconfirmReferences](routes.md#r482) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-reconfirm.ts) · [用例](../../apps/web/test/jm-010-generation.spec.mts) · [旧表 887 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L888)
 
@@ -1844,7 +1844,7 @@ createReferenceUploadAction 首次执行调用 createReferenceUpload，核对角
 
 [`jm.references.fetchReferenceReadGrant`](jm.md#fn544) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/references/{role}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.issueReferenceReadGrant](routes.md#r478) · 仅模板匹配 · 仅静态
+[JmReferenceController.issueReferenceReadGrant](routes.md#r478) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-role-actions.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 888 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L889) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L147)
 
@@ -1884,7 +1884,7 @@ createReferenceUploadAction 首次执行调用 createReferenceUpload，核对角
 
 [`jm.references.extractWardrobe`](jm.md#fn543) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/wardrobe/extract` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.extractWardrobe](routes.md#r500) · 仅模板匹配 · 仅静态
+[JmReferenceController.extractWardrobe](routes.md#r500) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-wardrobe-actions.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 891 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L892) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L148)
 
@@ -1896,7 +1896,7 @@ createReferenceUploadAction 首次执行调用 createReferenceUpload，核对角
 
 [`jm.references.fetchWardrobeReadGrant`](jm.md#fn546) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/wardrobe/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.issueWardrobeReadGrant](routes.md#r501) · 仅模板匹配 · 仅静态
+[JmReferenceController.issueWardrobeReadGrant](routes.md#r501) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-wardrobe-actions.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 892 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L893) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L149)
 
@@ -1922,7 +1922,7 @@ createReferenceUploadAction 首次执行调用 createReferenceUpload，核对角
 
 [`jm.references.copyAppearance`](jm.md#fn540) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/copy-appearance` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmReferenceController.copyAppearance](routes.md#r460) · 仅模板匹配 · 仅静态
+[JmReferenceController.copyAppearance](routes.md#r460) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-reference-copy.ts) · [用例](../../apps/web/test/business-fields-jm-tour.spec.mts) · [旧表 894 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L895) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L150)
 
@@ -1990,7 +1990,7 @@ createReferenceUploadAction 调用 sendUploadPart。摘要冲突时不绑定，�
 
 [`jm.tasks.fetchNarrationTask`](jm.md#fn583) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getTask](routes.md#r135) · 仅模板匹配 · 仅静态
+[JmController.getTask](routes.md#r135) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-editor-actions.ts) · [用例](../../apps/web/test/jm-010-generation.spec.mts) · [旧表 900 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L901)
 
@@ -2002,7 +2002,7 @@ createReferenceUploadAction 调用 sendUploadPart。摘要冲突时不绑定，�
 
 [`jm.tasks.fetchNarrationBudget`](jm.md#fn579) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/budget` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmBudgetController.getTaskBudget](routes.md#r137) · 仅模板匹配 · 仅静态
+[JmBudgetController.getTaskBudget](routes.md#r137) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-budget.ts) · [用例](../../apps/web/test/jm-009-budget.spec.mts) · [旧表 901 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L902)
 
@@ -2012,7 +2012,7 @@ createReferenceUploadAction 调用 sendUploadPart。摘要冲突时不绑定，�
 
 [`jm.tasks.updateNarrationBudgetCap`](jm.md#fn596) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/budget` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmBudgetController.updateTaskBudget](routes.md#r606) · 仅模板匹配 · 仅静态
+[JmBudgetController.updateTaskBudget](routes.md#r606) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-budget.ts) · [用例](../../apps/web/test/jm-009-budget.spec.mts) · [旧表 902 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L903)
 
@@ -2024,7 +2024,7 @@ createReferenceUploadAction 调用 sendUploadPart。摘要冲突时不绑定，�
 
 [`jm.tasks.updateNarrationBudgetCap`](jm.md#fn596) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/budget` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmBudgetController.updateTaskBudget](routes.md#r606) · 仅模板匹配 · 仅静态
+[JmBudgetController.updateTaskBudget](routes.md#r606) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-budget.ts) · [用例](../../apps/web/test/jm-009-credit-budget.spec.mts) · [旧表 903 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L904)
 
@@ -2036,7 +2036,7 @@ createReferenceUploadAction 调用 sendUploadPart。摘要冲突时不绑定，�
 
 [`jm.tasks.updateNarrationTask`](jm.md#fn597) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.updateTask](routes.md#r605) · 仅模板匹配 · 仅静态
+[JmController.updateTask](routes.md#r605) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/save-narration.ts) · [用例](../../apps/web/test/jm-009-credit-budget.spec.mts) · [旧表 904 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L905)
 
@@ -2048,7 +2048,7 @@ createReferenceUploadAction 调用 sendUploadPart。摘要冲突时不绑定，�
 
 [`jm.tasks.reserveNarrationSegmentBudget`](jm.md#fn593) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/budget/reserve` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmBudgetController.reserveBudget](routes.md#r458) · 仅模板匹配 · 仅静态
+[JmBudgetController.reserveBudget](routes.md#r458) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-budget.ts) · [用例](../../apps/web/test/jm-009-budget.spec.mts) · [旧表 905 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L906)
 
@@ -2058,7 +2058,7 @@ createReferenceUploadAction 调用 sendUploadPart。摘要冲突时不绑定，�
 
 [`jm.tasks.releaseNarrationSegmentBudget`](jm.md#fn591) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/budget/requests/{requestId}/release` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmBudgetController.releaseBudget](routes.md#r455) · 仅模板匹配 · 仅静态
+[JmBudgetController.releaseBudget](routes.md#r455) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-budget.ts) · [用例](../../apps/web/test/jm-009-budget.spec.mts) · [旧表 906 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L907)
 
@@ -2122,7 +2122,7 @@ POST /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/
 
 [`jm.tasks.generateNarrationTask`](jm.md#fn586) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.generateTask](routes.md#r467) · 仅模板匹配 · 仅静态
+[JmController.generateTask](routes.md#r467) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-editor-actions.ts) · [用例](../../apps/web/test/jm-001-narration.spec.mts) · [旧表 913 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L914)
 
@@ -2132,7 +2132,7 @@ POST /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/
 
 [`jm.tasks.generateNarrationTask`](jm.md#fn586) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.generateTask](routes.md#r467) · 仅模板匹配 · 仅静态
+[JmController.generateTask](routes.md#r467) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-editor-actions.ts) · [用例](../../apps/web/test/ui-p0-jm-channel.spec.mts) · [旧表 914 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L915)
 
@@ -2144,7 +2144,7 @@ POST /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/
 
 [`jm.generation.fetchJmGeneration`](jm.md#fn486) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.readGeneration](routes.md#r141) · 仅模板匹配 · 仅静态
+[JmGenerationController.readGeneration](routes.md#r141) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-generation.ts) · [用例](../../apps/web/test/jm-010-generation.spec.mts) · [旧表 915 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L916)
 
@@ -2154,7 +2154,7 @@ POST /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/
 
 [`jm.generation.submitJmGeneration`](jm.md#fn498) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/submit` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.submitGeneration](routes.md#r472) · 仅模板匹配 · 仅静态
+[JmGenerationController.submitGeneration](routes.md#r472) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-generation-actions.ts) · [用例](../../apps/web/test/jm-010-generation.spec.mts) · [旧表 916 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L917)
 
@@ -2166,7 +2166,7 @@ submitNarrationGeneration 选择 generate，核对实际生成参数和产物，
 
 [`jm.generation.replaceJmGeneration`](jm.md#fn496) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/replace` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.replaceGeneration](routes.md#r470) · 仅模板匹配 · 仅静态
+[JmGenerationController.replaceGeneration](routes.md#r470) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-generation-actions.ts) · [用例](../../apps/web/test/jm-010-generation.spec.mts) · [旧表 917 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L918)
 
@@ -2178,7 +2178,7 @@ submitNarrationGeneration的替换模式
 
 [`jm.generation.submitJmGeneration`](jm.md#fn498) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/submit` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.submitGeneration](routes.md#r472) · 仅模板匹配 · 仅静态
+[JmGenerationController.submitGeneration](routes.md#r472) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-generation-actions.ts) · [用例](../../apps/web/test/ui-p0-jm-delivery.spec.mts) · [旧表 918 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L919)
 
@@ -2190,7 +2190,7 @@ submitNarrationGeneration的替换模式
 
 [`jm.submissions.submitNarrationGeneration`](jm.md#fn570) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/submit` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.submitGeneration](routes.md#r472) · 仅模板匹配 · 仅静态
+[JmGenerationController.submitGeneration](routes.md#r472) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-generation-actions.ts) · [用例](../../apps/web/test/business-retry.spec.mts) · [旧表 919 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L920) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L151)
 
@@ -2204,7 +2204,7 @@ submitNarrationGeneration的替换模式
 
 [`jm.submissions.submitNarrationGeneration`](jm.md#fn570) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/replace` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.replaceGeneration](routes.md#r470) · 仅模板匹配 · 仅静态
+[JmGenerationController.replaceGeneration](routes.md#r470) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-generation-actions.ts) · [用例](../../apps/web/test/business-retry.spec.mts) · [旧表 920 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L921) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L152)
 
@@ -2218,7 +2218,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.review.issueSegmentPreviewGrant`](jm.md#fn551) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments/{index}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.issueSegmentReadGrant](routes.md#r489) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.issueSegmentReadGrant](routes.md#r489) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/GenerationResult.tsx) · [用例](../../apps/web/test/jm-011-recovery-remake.spec.mts) · [旧表 921 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L922)
 
@@ -2244,7 +2244,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.tasks.fetchNarrationTask`](jm.md#fn583) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getTask](routes.md#r135) · 仅模板匹配 · 仅静态
+[JmController.getTask](routes.md#r135) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-editor-actions.ts) · [用例](../../apps/web/test/jm-010-generation.spec.mts) · [旧表 923 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L924)
 
@@ -2256,7 +2256,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.submissions.submitQuotedNarrationGeneration`](jm.md#fn571) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/submit` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.submitGeneration](routes.md#r472) · 仅模板匹配 · 仅静态
+[JmGenerationController.submitGeneration](routes.md#r472) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/narration-api.ts) · [用例](../../apps/web/test/jm-business-api.spec.mts) · [旧表 924 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L925) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L153)
 
@@ -2268,7 +2268,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.submit`](jm.md#fn525) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/submit` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.submitGeneration](routes.md#r472) · 仅模板匹配 · 仅静态
+[JmGenerationController.submitGeneration](routes.md#r472) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/narration-api.ts) · [用例](../../apps/web/test/business-session.spec.mts) · [旧表 925 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L926) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L154)
 
@@ -2280,7 +2280,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.submissions.submitQuotedNarrationGeneration`](jm.md#fn571) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/submit` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.submitGeneration](routes.md#r472) · 仅模板匹配 · 仅静态
+[JmGenerationController.submitGeneration](routes.md#r472) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/narration-api.ts) · [用例](../../apps/web/test/business-fields-jm-orders.spec.mts) · [旧表 926 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L927) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L155)
 
@@ -2292,7 +2292,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.generation.fetchJmGeneration`](jm.md#fn486) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.readGeneration](routes.md#r141) · 仅模板匹配 · 仅静态
+[JmGenerationController.readGeneration](routes.md#r141) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-generation-progress.ts) · [用例](../../apps/web/test/jm-011-recovery-remake.spec.mts) · [旧表 927 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L928)
 
@@ -2302,7 +2302,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.submissions.submitQuotedNarrationGeneration`](jm.md#fn571) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.readGeneration](routes.md#r141) · 仅模板匹配 · 仅静态
+[JmGenerationController.readGeneration](routes.md#r141) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/narration-generation-api.ts) · [用例](../../apps/web/test/business-fields-jm-orders.spec.mts) · [旧表 928 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L929) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L156)
 
@@ -2314,7 +2314,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.submissions.submitQuotedNarrationGeneration`](jm.md#fn571) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.readGeneration](routes.md#r141) · 仅模板匹配 · 仅静态
+[JmGenerationController.readGeneration](routes.md#r141) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/narration-generation-api.ts) · [用例](../../apps/web/test/business-retry.spec.mts) · [旧表 929 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L930) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L157)
 
@@ -2326,7 +2326,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.generation.refreshJmGeneration`](jm.md#fn494) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/refresh` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.refreshGeneration](routes.md#r468) · 仅模板匹配 · 仅静态
+[JmGenerationController.refreshGeneration](routes.md#r468) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-generation-progress.ts) · [用例](../../apps/web/test/jm-011-recovery-remake.spec.mts) · [旧表 930 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L931)
 
@@ -2336,7 +2336,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.generation.stopJmGeneration`](jm.md#fn497) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/stop` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.stopGeneration](routes.md#r471) · 仅模板匹配 · 仅静态
+[JmGenerationController.stopGeneration](routes.md#r471) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-generation-actions.ts) · [用例](../../apps/web/test/jm-011-recovery-remake.spec.mts) · [旧表 931 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L932)
 
@@ -2346,7 +2346,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.review.issueSegmentTransferGrant`](jm.md#fn552) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments/{index}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.issueSegmentReadGrant](routes.md#r489) · 仅模板匹配 · 合成探针 fetch
+[JmSegmentReviewController.issueSegmentReadGrant](routes.md#r489) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-generation-actions.ts) · [用例](../../apps/web/test/jm-business-api.spec.mts) · [旧表 932 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L933) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L158)
 
@@ -2380,7 +2380,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.generation.fetchJmRemakePreview`](jm.md#fn487) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/remake-preview?segmentIndex={segmentIndex}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.previewRemake](routes.md#r142) · 仅模板匹配 · 仅静态
+[JmGenerationController.previewRemake](routes.md#r142) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-generation-actions.ts) · [用例](../../apps/web/test/jm-011-recovery-remake.spec.mts) · [旧表 935 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L936)
 
@@ -2390,7 +2390,7 @@ replace 与 generate 分开记录，换段或换轮不复用
 
 [`jm.generation.remakeJmGeneration`](jm.md#fn495) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/remake` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.remakeGeneration](routes.md#r469) · 仅模板匹配 · 仅静态
+[JmGenerationController.remakeGeneration](routes.md#r469) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-generation-actions.ts) · [用例](../../apps/web/test/jm-011-recovery-remake.spec.mts) · [旧表 936 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L937)
 
@@ -2418,7 +2418,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.submissions.remakeNarrationGeneration`](jm.md#fn569) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/generation/remake` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmGenerationController.remakeGeneration](routes.md#r469) · 仅模板匹配 · 仅静态
+[JmGenerationController.remakeGeneration](routes.md#r469) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-generation-actions.ts) · [用例](../../apps/web/test/jm-011-recovery-remake.spec.mts) · [旧表 939 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L940)
 
@@ -2430,7 +2430,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.models.fetchSpeechModels`](jm.md#fn510) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/models/capabilities?purpose=speech.transcribe` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-segment-review.ts) · [用例](../../apps/web/test/jm-013-segment-review.spec.mts) · [旧表 940 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L941)
 
@@ -2442,7 +2442,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.models.fetchSpeechModels`](jm.md#fn510) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/models/capabilities?purpose=speech.analyze` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-segment-review.ts) · [用例](../../apps/web/test/jm-business-api.spec.mts) · [旧表 941 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L942) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L159)
 
@@ -2456,7 +2456,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.review.fetchSegmentReviews`](jm.md#fn550) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segment-reviews` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.readSegmentReviews](routes.md#r148) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.readSegmentReviews](routes.md#r148) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-segment-review.ts) · [用例](../../apps/web/test/jm-013-segment-review.spec.mts) · [旧表 942 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L943)
 
@@ -2466,7 +2466,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.review.fetchSegmentReviews`](jm.md#fn550) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segment-reviews` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.readSegmentReviews](routes.md#r148) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.readSegmentReviews](routes.md#r148) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-segment-review.ts) · [用例](../../apps/web/test/jm-013-asr-web.spec.mts) · [旧表 943 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L944)
 
@@ -2478,7 +2478,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.review.uploadSegmentClip`](jm.md#fn556) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments/{index}/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.createSegmentUpload](routes.md#r492) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.createSegmentUpload](routes.md#r492) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/segment-review-actions.ts) · [用例](../../apps/web/test/jm-013-segment-review.spec.mts) · [旧表 944 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L945)
 
@@ -2488,7 +2488,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.review.uploadSegmentClip`](jm.md#fn556) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments/{index}/uploads/{uploadId}/grant` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.renewSegmentUpload](routes.md#r494) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.renewSegmentUpload](routes.md#r494) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/segment-review-actions.ts) · [用例](../../apps/web/test/jm-business-api.spec.mts) · [旧表 945 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L946) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L160)
 
@@ -2502,7 +2502,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.review.uploadSegmentClip`](jm.md#fn556) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments/{index}/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.completeSegmentUpload](routes.md#r493) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.completeSegmentUpload](routes.md#r493) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/segment-review-actions.ts) · [用例](../../apps/web/test/jm-013-segment-review.spec.mts) · [旧表 946 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L947)
 
@@ -2512,7 +2512,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.review.startSegmentReview`](jm.md#fn555) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments/{index}/review` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.startSegmentReview](routes.md#r491) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.startSegmentReview](routes.md#r491) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/segment-review-actions.ts) · [用例](../../apps/web/test/jm-013-segment-review.spec.mts) · [旧表 947 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L948)
 
@@ -2522,7 +2522,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.review.startSegmentReview`](jm.md#fn555) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments/{index}/review` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.startSegmentReview](routes.md#r491) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.startSegmentReview](routes.md#r491) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/segment-review-actions.ts) · [用例](../../apps/web/test/jm-013-asr-web.spec.mts) · [旧表 948 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L949)
 
@@ -2534,7 +2534,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.review.confirmSegmentVersion`](jm.md#fn549) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments/{index}/confirm` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.confirmSegment](routes.md#r488) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.confirmSegment](routes.md#r488) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/segment-review-actions.ts) · [用例](../../apps/web/test/jm-013-segment-review.spec.mts) · [旧表 949 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L950)
 
@@ -2544,7 +2544,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.review.restoreSegmentVersion`](jm.md#fn553) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments/{index}/restore` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.restoreSegmentVersion](routes.md#r490) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.restoreSegmentVersion](routes.md#r490) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/segment-review-actions.ts) · [用例](../../apps/web/test/jm-013-segment-review.spec.mts) · [旧表 950 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L951)
 
@@ -2554,7 +2554,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.review.issueSegmentPreviewGrant`](jm.md#fn551) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments/{index}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.issueSegmentReadGrant](routes.md#r489) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.issueSegmentReadGrant](routes.md#r489) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/segment-review-actions.ts) · [用例](../../apps/web/test/jm-013-segment-review.spec.mts) · [旧表 951 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L952)
 
@@ -2578,7 +2578,7 @@ jm.submissions.cancelNarrationRemake 取消时清除本地重做键，重新确�
 
 [`jm.review.issueSegmentPreviewGrant`](jm.md#fn551) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/segments/{index}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmSegmentReviewController.issueSegmentReadGrant](routes.md#r489) · 仅模板匹配 · 仅静态
+[JmSegmentReviewController.issueSegmentReadGrant](routes.md#r489) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/StudioFilm.tsx) · [用例](../../apps/web/test/ui-jm-visual-player.spec.mts) · [旧表 953 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L954)
 
@@ -2680,7 +2680,7 @@ POST /v1/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/
 
 [`jm.tasks.fetchNarrationTask`](jm.md#fn583) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.getTask](routes.md#r135) · 仅模板匹配 · 仅静态
+[JmController.getTask](routes.md#r135) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-editor-actions.ts) · [用例](../../apps/web/test/jm-013-segment-review.spec.mts) · [旧表 962 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L963)
 
@@ -2750,7 +2750,7 @@ purpose为preview
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.readGrant`](jm.md#fn521) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/final-compositions/{compositionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmFinalCompositionController.issueFinalCompositionReadGrant](routes.md#r464) · 仅模板匹配 · 仅静态
+[JmFinalCompositionController.issueFinalCompositionReadGrant](routes.md#r464) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/narration-api.ts) · [用例](../../apps/web/test/business-fields-jm-orders.spec.mts) · [旧表 968 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L969) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L161)
 
@@ -2774,7 +2774,7 @@ downloadFinalComposition 内部申请 transfer，403 不读取媒体
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.readGrant`](jm.md#fn521) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/final-compositions/{compositionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmFinalCompositionController.issueFinalCompositionReadGrant](routes.md#r464) · 仅模板匹配 · 仅静态
+[JmFinalCompositionController.issueFinalCompositionReadGrant](routes.md#r464) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/narration-api.ts) · [用例](../../apps/web/test/business-fields-jm-orders.spec.mts) · [旧表 970 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L971) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L163)
 
@@ -2834,7 +2834,7 @@ readGrant(id, compositionId, 'download') 转为 transfer，授权与下载分开
 
 [`jm.rounds.fetchNarrationDraft`](jm.md#fn557) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/draft` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.readDraft](routes.md#r138) · 仅模板匹配 · 仅静态
+[JmRoundController.readDraft](routes.md#r138) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-draft-task-ops.ts) · [用例](../../apps/web/test/jm-015-draft-reuse.spec.mts) · [旧表 975 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L976)
 
@@ -2844,7 +2844,7 @@ readGrant(id, compositionId, 'download') 转为 transfer，授权与下载分开
 
 [`jm.rounds.saveNarrationDraft`](jm.md#fn564) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/draft` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.saveDraft](routes.md#r462) · 仅模板匹配 · 仅静态
+[JmRoundController.saveDraft](routes.md#r462) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-draft-runtime.ts) · [用例](../../apps/web/test/jm-015-draft-reuse.spec.mts) · [旧表 976 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L977)
 
@@ -2854,7 +2854,7 @@ readGrant(id, compositionId, 'download') 转为 transfer，授权与下载分开
 
 [`jm.rounds.saveNarrationDraft`](jm.md#fn564) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/draft` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.saveDraft](routes.md#r462) · 仅模板匹配 · 仅静态
+[JmRoundController.saveDraft](routes.md#r462) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/narration-draft-runtime.ts) · [用例](../../apps/web/test/jm-015-draft-reuse.spec.mts) · [旧表 977 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L978)
 
@@ -2864,7 +2864,7 @@ readGrant(id, compositionId, 'download') 转为 transfer，授权与下载分开
 
 [`jm.rounds.restartNarrationTask`](jm.md#fn562) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/restart` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.restart](routes.md#r483) · 仅模板匹配 · 仅静态
+[JmRoundController.restart](routes.md#r483) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/task-round-actions.ts) · [用例](../../apps/web/test/jm-015-draft-reuse.spec.mts) · [旧表 978 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L979)
 
@@ -2874,7 +2874,7 @@ readGrant(id, compositionId, 'download') 转为 transfer，授权与下载分开
 
 [`jm.rounds.fetchNarrationRounds`](jm.md#fn561) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/rounds` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.listRounds](routes.md#r146) · 仅模板匹配 · 仅静态
+[JmRoundController.listRounds](routes.md#r146) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/TaskRoundPanel.tsx) · [用例](../../apps/web/test/jm-015-draft-reuse.spec.mts) · [旧表 979 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L980)
 
@@ -2884,7 +2884,7 @@ readGrant(id, compositionId, 'download') 转为 transfer，授权与下载分开
 
 [`jm.rounds.fetchNarrationRoundRecord`](jm.md#fn560) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/rounds/{roundKey}/record` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.readRoundRecord](routes.md#r147) · 仅模板匹配 · 仅静态
+[JmRoundController.readRoundRecord](routes.md#r147) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/task-round-actions.ts) · [用例](../../apps/web/test/jm-015-draft-model.test.mts) · [旧表 980 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L981)
 
@@ -2896,7 +2896,7 @@ prepareRoundRecordDownload将回执转换为JSON文件
 
 [`jm.rounds.fetchNarrationRoundReadGrant`](jm.md#fn559) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/rounds/{roundKey}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.issueRoundReadGrant](routes.md#r485) · 仅模板匹配 · 合成探针 fetch
+[JmRoundController.issueRoundReadGrant](routes.md#r485) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/task-round-actions.ts) · [用例](../../apps/web/test/jm-015-draft-reuse.spec.mts) · [旧表 981 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L982)
 
@@ -2908,7 +2908,7 @@ kind为full_video
 
 [`jm.rounds.fetchNarrationRoundReadGrant`](jm.md#fn559) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/rounds/{roundKey}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.issueRoundReadGrant](routes.md#r485) · 仅模板匹配 · 合成探针 fetch
+[JmRoundController.issueRoundReadGrant](routes.md#r485) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/task-round-actions.ts) · [用例](../../apps/web/test/jm-015-draft-reuse.spec.mts) · [旧表 982 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L983)
 
@@ -2930,7 +2930,7 @@ kind为segment并携带segment_index
 
 [`jm.narration.createNarrationApi`](jm.md#fn511) → [`jm.narration.createNarrationApi.editScript`](jm.md#fn515) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/edit-script` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.exportEditScript](routes.md#r139) · 仅模板匹配 · 仅静态
+[JmRoundController.exportEditScript](routes.md#r139) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/task-round-actions.ts) · [用例](../../apps/web/test/jm-015-draft-model.test.mts) · [旧表 984 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L985)
 
@@ -2942,7 +2942,7 @@ kind为segment并携带segment_index
 
 [`jm.rounds.saveNarrationAsTemplate`](jm.md#fn563) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/save-as-template` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.saveAsTemplate](routes.md#r486) · 仅模板匹配 · 仅静态
+[JmRoundController.saveAsTemplate](routes.md#r486) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/task-round-actions.ts) · [用例](../../apps/web/test/jm-015-draft-reuse.spec.mts) · [旧表 985 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L986)
 
@@ -2952,7 +2952,7 @@ kind为segment并携带segment_index
 
 [`jm.rounds.saveNarrationAsTemplate`](jm.md#fn563) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/save-as-template` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.saveAsTemplate](routes.md#r486) · 仅模板匹配 · 仅静态
+[JmRoundController.saveAsTemplate](routes.md#r486) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/task-round-actions.ts) · [用例](../../apps/web/test/business-fields-jm-editor.spec.mts) · [旧表 986 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L987) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L164)
 
@@ -2988,7 +2988,7 @@ kind为segment并携带segment_index
 
 [`jm.rounds.fetchNarrationEditScript`](jm.md#fn558) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/edit-script` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmRoundController.exportEditScript](routes.md#r139) · 仅模板匹配 · 仅静态
+[JmRoundController.exportEditScript](routes.md#r139) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/task-round-actions.ts) · [用例](../../apps/web/test/jm-015-draft-reuse.spec.mts) · [旧表 990 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L991)
 
@@ -3000,7 +3000,7 @@ kind为segment并携带segment_index
 
 [`jm.recycle.fetchNarrationTaskTrash`](jm.md#fn535) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/trash` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listTaskTrash](routes.md#r152) · 仅模板匹配 · 仅静态
+[JmController.listTaskTrash](routes.md#r152) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-data.ts) · [用例](../../apps/web/test/jm-016-recycle.spec.mts) · [旧表 991 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L992)
 
@@ -3010,7 +3010,7 @@ kind为segment并携带segment_index
 
 [`jm.recycle.deleteNarrationTask`](jm.md#fn534) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.deleteTask](routes.md#r461) · 仅模板匹配 · 仅静态
+[JmController.deleteTask](routes.md#r461) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-recycle.ts) · [用例](../../apps/web/test/jm-016-recycle.spec.mts) · [旧表 992 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L993)
 
@@ -3020,7 +3020,7 @@ kind为segment并携带segment_index
 
 [`jm.recycle.restoreNarrationTask`](jm.md#fn537) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/restore` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.restoreTask](routes.md#r484) · 仅模板匹配 · 仅静态
+[JmController.restoreTask](routes.md#r484) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-recycle.ts) · [用例](../../apps/web/test/jm-016-recycle.spec.mts) · [旧表 993 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L994)
 
@@ -3030,7 +3030,7 @@ kind为segment并携带segment_index
 
 [`jm.recycle.purgeNarrationTask`](jm.md#fn536) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/{taskId}/purge` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.purgeTask](routes.md#r476) · 仅模板匹配 · 仅静态
+[JmController.purgeTask](routes.md#r476) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-recycle.ts) · [用例](../../apps/web/test/jm-016-recycle.spec.mts) · [旧表 994 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L995)
 
@@ -3058,7 +3058,7 @@ kind为segment并携带segment_index
 
 [`jm.recycle.fetchNarrationTaskTrash`](jm.md#fn535) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/jm/projects/{projectId}/jm/tasks/trash` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[JmController.listTaskTrash](routes.md#r152) · 仅模板匹配 · 仅静态
+[JmController.listTaskTrash](routes.md#r152) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/narration/use-narration-data.ts) · [用例](../../apps/web/test/jm-016-recycle.spec.mts) · [旧表 997 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L998)
 

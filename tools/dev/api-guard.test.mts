@@ -26,6 +26,22 @@ test('React 与独立页面可复用共享层，注释、文案和数据块不�
   )
 })
 
+test('仅声明接口类型的生成契约不按可执行业务地址误报，同名手写文件和相邻文件仍检查', () => {
+  const generated = 'apps/web/lib/business-api/generated/contracts.ts'
+  const source =
+    '// 由 node tools/dev/api-types.mts --write 生成。\ndeclare namespace Contracts {\n' +
+    'type Route = "/v1/workbench/workspaces/:workspaceId"\n}'
+  assert.deepEqual(inspectSource(generated, source, []), [])
+  assert.ok(inspectSource(generated, source.split('\n').slice(1).join('\n'), []).length)
+  assert.ok(
+    inspectSource(
+      generated.replace('contracts.ts', 'other.ts'),
+      'const route = "/v1/workbench/workspaces/:workspaceId"',
+      [],
+    ).length,
+  )
+})
+
 test('从实际调用定位绕行，包括别名、事件流和独立脚本', () => {
   for (const [file, source] of [
     [page, "const run = globalThis['fetch']; run(path)"],

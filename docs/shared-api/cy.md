@@ -522,7 +522,7 @@
 
 [`cy.editor.fetchEditorState`](cy.md#fn105) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorController.getEditor](routes.md#r101) · 仅模板匹配 · 示例读回通过
+[EditorController.getEditor](routes.md#r101) · 成功 DTO 已绑定 · 示例读回通过
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-workspace.ts) · [用例](../../apps/web/test/cy-001-editor-browser.test.mts) · [旧表 423 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L424)
 
@@ -532,7 +532,7 @@
 
 [`cy.editor.fetchEditorRevision`](cy.md#fn104) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/revisions/{revision}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorController.getRevision](routes.md#r107) · 仅模板匹配 · 仅静态
+[EditorController.getRevision](routes.md#r107) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-workspace.ts) · [用例](../../apps/web/test/cy-001-editor-browser.test.mts) · [旧表 424 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L425)
 
@@ -542,7 +542,7 @@
 
 [`cy.editor.initializeEditor`](cy.md#fn106) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/init` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorController.initEditor](routes.md#r392) · 仅模板匹配 · 仅静态
+[EditorController.initEditor](routes.md#r392) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-workspace.ts) · [用例](../../apps/web/test/cy-001-editor-browser.test.mts) · [旧表 425 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L426)
 
@@ -552,7 +552,7 @@
 
 [`cy.editor.saveEditorDraft`](cy.md#fn108) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/revisions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorController.saveRevision](routes.md#r394) · 仅模板匹配 · 仅静态
+[EditorController.saveRevision](routes.md#r394) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-workspace.ts) · [用例](../../apps/web/test/cy-001-editor-browser.test.mts) · [旧表 426 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L427)
 
@@ -562,7 +562,7 @@
 
 [`cy.editor.saveEditorDraft`](cy.md#fn108) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/revisions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorController.saveRevision](routes.md#r394) · 仅模板匹配 · 仅静态
+[EditorController.saveRevision](routes.md#r394) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-workspace.ts) · [用例](../../apps/web/test/editor-copy.spec.mts) · [旧表 427 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L428)
 
@@ -574,7 +574,7 @@
 
 [`cy.editor.createEditorPauseTrimAnalysis`](cy.md#fn101) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/pause-trim/analyses` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorController.createPauseTrimAnalysis](routes.md#r393) · 仅模板匹配 · 仅静态
+[EditorController.createPauseTrimAnalysis](routes.md#r393) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-pause-trim.ts) · [用例](../../apps/web/test/cy-001-b-editor-browser.test.mts) · [旧表 428 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L429)
 
@@ -584,7 +584,7 @@
 
 [`cy.editor.fetchEditorPauseTrimAnalysis`](cy.md#fn103) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/pause-trim/analyses/{analysisId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorController.getPauseTrimAnalysis](routes.md#r106) · 仅模板匹配 · 仅静态
+[EditorController.getPauseTrimAnalysis](routes.md#r106) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-pause-trim.ts) · [用例](../../apps/web/test/cy-001-b-editor-browser.test.mts) · [旧表 429 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L430)
 
@@ -594,7 +594,7 @@
 
 [`cy.editor.requestEditorAssetReadUrl`](cy.md#fn107) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-grants.ts) · [用例](../../apps/web/test/cy-001-editor-browser.test.mts) · [旧表 430 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L431)
 
@@ -632,7 +632,7 @@ requestEditorAssetReadUrl 按素材版本 POST 签发 preview 授权。浏览器
 
 [`shared.preview.fetchPreviewAssets`](shared.md#fn742) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-workspace.ts) · [用例](../../apps/web/test/cy-001-editor-browser.test.mts) · [旧表 433 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L434)
 
@@ -642,7 +642,7 @@ requestEditorAssetReadUrl 按素材版本 POST 签发 preview 授权。浏览器
 
 [`shared.preview.ensurePreviewProxy`](shared.md#fn741) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/{assetId}/versions/{versionId}/preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.ensurePreviewProxy](routes.md#r365) · 仅模板匹配 · 仅静态
+[AssetController.ensurePreviewProxy](routes.md#r365) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-preview.ts) · [用例](../../apps/web/test/ui-ux-cy-editor.spec.mts) · [旧表 434 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L435)
 
@@ -666,7 +666,7 @@ ensurePreviewProxy 按源版本 POST 获取代理和播放授权。代理就绪�
 
 [`cy.editor.requestEditorAssetReadUrl`](cy.md#fn107) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/cy-start/AssetPicture.tsx) · [用例](../../apps/web/test/business-fields-cy-source-media.spec.mts) · [旧表 436 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L437) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L115)
 
@@ -706,7 +706,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`cy.editorDelivery.createEditorExport`](cy.md#fn109) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/exports` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorDeliveryController.createExport](routes.md#r389) · 仅模板匹配 · 仅静态
+[EditorDeliveryController.createExport](routes.md#r389) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-delivery.ts) · [用例](../../apps/web/test/cy-016-delivery-browser.test.mts) · [旧表 439 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L440)
 
@@ -716,7 +716,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`cy.editorDelivery.createEditorExport`](cy.md#fn109) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/exports` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorDeliveryController.createExport](routes.md#r389) · 仅模板匹配 · 仅静态
+[EditorDeliveryController.createExport](routes.md#r389) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-delivery.ts) · [用例](../../apps/web/test/ui-005-editor-export.spec.mts) · [旧表 440 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L441)
 
@@ -728,7 +728,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`cy.editorDelivery.fetchEditorExports`](cy.md#fn112) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/exports` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorDeliveryController.listExports](routes.md#r102) · 仅模板匹配 · 仅静态
+[EditorDeliveryController.listExports](routes.md#r102) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-delivery.ts) · [用例](../../apps/web/test/ui-005-editor-export.spec.mts) · [旧表 441 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L442)
 
@@ -756,7 +756,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`shared.library.listLibraryItems`](shared.md#fn713) · `GET /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/items` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.listItems](routes.md#r154) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/useLibraryData.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 444 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L445)
 
@@ -766,7 +766,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`shared.library.compareLibraryFiles`](shared.md#fn710) · `POST /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/selection/compare` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.compareSelection](routes.md#r503) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/local-selection-model.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 445 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L446)
 
@@ -776,7 +776,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`shared.library.uploadLibraryFile`](shared.md#fn716) · `POST /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/items` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.uploadItem](routes.md#r502) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/local-selection-model.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 446 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L447)
 
@@ -786,7 +786,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`shared.library.deleteLibraryItem`](shared.md#fn711) · `DELETE /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/items/{itemId}` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.deleteItem](routes.md#r5) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/useLibraryData.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 447 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L448)
 
@@ -796,7 +796,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`shared.library.prepareLibrarySelection`](shared.md#fn714) · `POST /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/selection/prepare` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.prepareSelection](routes.md#r506) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/selection-model.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 448 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L449)
 
@@ -806,7 +806,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`shared.library.transitionLibraryJob`](shared.md#fn715) · `POST /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/selection/jobs/{jobId}/commit` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.commitJob](routes.md#r505) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/useSelectionController.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 449 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L450)
 
@@ -816,7 +816,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`shared.library.transitionLibraryJob`](shared.md#fn715) · `POST /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/selection/jobs/{jobId}/cancel` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.cancelJob](routes.md#r504) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/useSelectionController.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 450 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L451)
 
@@ -826,7 +826,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`cy.frameStudio.listStudioAssets`](cy.md#fn134) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/assets` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/LibraryFrame.tsx) · [用例](../../apps/web/test/ui-005-cy-library-browser.test.mts) · [旧表 451 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L452)
 
@@ -836,7 +836,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`cy.libraryVideo.readVideoPrefix`](cy.md#fn161) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/sources/{versionId}/video` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameStudioController.readSourceVideo](routes.md#r123) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/LibraryFrame.tsx) · [用例](../../apps/web/test/ui-005-cy-library-browser.test.mts) · [旧表 452 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L453)
 
@@ -868,7 +868,7 @@ EditorTimeline 和 AnimationWorkspace 的图片均不传 playback。requestEdito
 
 [`cy.editor.requestEditorAssetReadUrl`](cy.md#fn107) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/SpokenPreview.tsx) · [用例](../../apps/web/test/cy-003-animation-spoken-browser.test.mts) · [旧表 456 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L457)
 
@@ -892,7 +892,7 @@ requestEditorAssetReadUrl 按原片版本 POST 签发 preview 授权。浏览器
 
 [`shared.preview.fetchPreviewAssets`](shared.md#fn742) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/use-animation-store.ts) · [用例](../../apps/web/test/cy-003-animation-browser.test.mts) · [旧表 458 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L459)
 
@@ -902,7 +902,7 @@ requestEditorAssetReadUrl 按原片版本 POST 签发 preview 授权。浏览器
 
 [`cy.animation.fetchAnimationRecipes`](cy.md#fn8) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/recipes` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.recipes](routes.md#r84) · 仅模板匹配 · 仅静态
+[AnimationController.recipes](routes.md#r84) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/use-animation-store.ts) · [用例](../../apps/web/test/cy-003-animation-browser.test.mts) · [旧表 459 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L460)
 
@@ -912,7 +912,7 @@ requestEditorAssetReadUrl 按原片版本 POST 签发 preview 授权。浏览器
 
 [`cy.animation.fetchAnimationTemplates`](cy.md#fn11) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/templates?kind={kind}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[TemplateController.listTemplates](routes.md#r204) · 仅模板匹配 · 仅静态
+[TemplateController.listTemplates](routes.md#r204) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/use-animation-store.ts) · [用例](../../apps/web/test/cy-003-animation-browser.test.mts) · [旧表 460 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L461)
 
@@ -922,7 +922,7 @@ requestEditorAssetReadUrl 按原片版本 POST 签发 preview 授权。浏览器
 
 [`cy.animation.fetchAnimationSnapshots`](cy.md#fn10) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/snapshots` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.listSnapshots](routes.md#r86) · 仅模板匹配 · 仅静态
+[AnimationController.listSnapshots](routes.md#r86) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/use-animation-store.ts) · [用例](../../apps/web/test/cy-003-animation-browser.test.mts) · [旧表 461 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L462)
 
@@ -932,7 +932,7 @@ requestEditorAssetReadUrl 按原片版本 POST 签发 preview 授权。浏览器
 
 [`cy.animation.fetchAnimationSnapshots`](cy.md#fn10) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/snapshots` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.listSnapshots](routes.md#r86) · 仅模板匹配 · 仅静态
+[AnimationController.listSnapshots](routes.md#r86) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/use-animation-actions.ts) · [用例](../../apps/web/test/cy-003-animation-browser.test.mts) · [旧表 462 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L463)
 
@@ -942,7 +942,7 @@ requestEditorAssetReadUrl 按原片版本 POST 签发 preview 授权。浏览器
 
 [`cy.animation.createAnimationSnapshot`](cy.md#fn5) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/snapshots` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.createSnapshot](routes.md#r358) · 仅模板匹配 · 仅静态
+[AnimationController.createSnapshot](routes.md#r358) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/use-animation-actions.ts) · [用例](../../apps/web/test/cy-003-animation-browser.test.mts) · [旧表 463 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L464)
 
@@ -952,7 +952,7 @@ requestEditorAssetReadUrl 按原片版本 POST 签发 preview 授权。浏览器
 
 [`cy.animation.fetchAnimationSnapshotDetail`](cy.md#fn9) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/snapshots/{snapshotId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.getSnapshot](routes.md#r87) · 仅模板匹配 · 仅静态
+[AnimationController.getSnapshot](routes.md#r87) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/use-animation-store.ts) · [用例](../../apps/web/test/cy-003-animation-browser.test.mts) · [旧表 464 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L465)
 
@@ -962,7 +962,7 @@ requestEditorAssetReadUrl 按原片版本 POST 签发 preview 授权。浏览器
 
 [`cy.animation.renderAnimationSnapshot`](cy.md#fn12) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/snapshots/{snapshotId}/preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.renderPreview](routes.md#r359) · 仅模板匹配 · 仅静态
+[AnimationController.renderPreview](routes.md#r359) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/use-animation-actions.ts) · [用例](../../apps/web/test/cy-003-animation-browser.test.mts) · [旧表 465 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L466)
 
@@ -972,7 +972,7 @@ requestEditorAssetReadUrl 按原片版本 POST 签发 preview 授权。浏览器
 
 [`cy.animation.renderAnimationSnapshot`](cy.md#fn12) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/snapshots/{snapshotId}/render` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.renderFinal](routes.md#r360) · 仅模板匹配 · 仅静态
+[AnimationController.renderFinal](routes.md#r360) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/use-animation-actions.ts) · [用例](../../apps/web/test/cy-003-animation-browser.test.mts) · [旧表 466 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L467)
 
@@ -996,7 +996,7 @@ renderAnimationSnapshot 分别提交预览和正式渲染，fetchAnimationSnapsh
 
 [`cy.animation.verifyAnimationRenderResult`](cy.md#fn13) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/renders/{renderId}/verify` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.verifyRender](routes.md#r357) · 仅模板匹配 · 仅静态
+[AnimationController.verifyRender](routes.md#r357) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/use-animation-actions.ts) · [用例](../../apps/web/test/cy-003-animation-browser.test.mts) · [旧表 468 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L469)
 
@@ -1006,7 +1006,7 @@ renderAnimationSnapshot 分别提交预览和正式渲染，fetchAnimationSnapsh
 
 [`cy.animation.fetchAnimationConsistency`](cy.md#fn7) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/snapshots/{snapshotId}/consistency` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.consistency](routes.md#r88) · 仅模板匹配 · 仅静态
+[AnimationController.consistency](routes.md#r88) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/use-animation-consistency.ts) · [用例](../../apps/web/test/cy-003-animation-browser.test.mts) · [旧表 469 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L470)
 
@@ -1016,7 +1016,7 @@ renderAnimationSnapshot 分别提交预览和正式渲染，fetchAnimationSnapsh
 
 [`cy.animation.createCardTemplate`](cy.md#fn6) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/templates` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[TemplateController.createTemplate](routes.md#r587) · 仅模板匹配 · 仅静态
+[TemplateController.createTemplate](routes.md#r587) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/BundleAnimation.tsx) · [用例](../../apps/web/test/animation-model.test.mts) · [旧表 470 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L471)
 
@@ -1028,7 +1028,7 @@ renderAnimationSnapshot 分别提交预览和正式渲染，fetchAnimationSnapsh
 
 [`cy.animationSpoken.spokenProject`](cy.md#fn16) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorController.getEditor](routes.md#r101) · 仅模板匹配 · 仅静态
+[EditorController.getEditor](routes.md#r101) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/AnimationSpoken.tsx) · [用例](../../apps/web/test/cy-003-animation-spoken-browser.test.mts) · [旧表 471 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L472)
 
@@ -1038,7 +1038,7 @@ renderAnimationSnapshot 分别提交预览和正式渲染，fetchAnimationSnapsh
 
 [`cy.animationSpoken.spokenProject`](cy.md#fn16) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/script-pairings` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptPairingController.board](routes.md#r179) · 仅模板匹配 · 仅静态
+[ScriptPairingController.board](routes.md#r179) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/AnimationSpoken.tsx) · [用例](../../apps/web/test/cy-003-animation-spoken-browser.test.mts) · [旧表 472 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L473)
 
@@ -1048,7 +1048,7 @@ renderAnimationSnapshot 分别提交预览和正式渲染，fetchAnimationSnapsh
 
 [`cy.animationSpoken.prepareSpoken`](cy.md#fn15) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/spoken/prepare` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.prepareSpoken](routes.md#r361) · 仅模板匹配 · 仅静态
+[AnimationController.prepareSpoken](routes.md#r361) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/AnimationSpoken.tsx) · [用例](../../apps/web/test/cy-003-animation-spoken-browser.test.mts) · [旧表 473 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L474)
 
@@ -1058,7 +1058,7 @@ renderAnimationSnapshot 分别提交预览和正式渲染，fetchAnimationSnapsh
 
 [`cy.animationSpoken.confirmSpoken`](cy.md#fn14) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/revisions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorController.saveRevision](routes.md#r394) · 仅模板匹配 · 仅静态
+[EditorController.saveRevision](routes.md#r394) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/AnimationSpoken.tsx) · [用例](../../apps/web/test/cy-003-animation-spoken-browser.test.mts) · [旧表 474 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L475)
 
@@ -1068,7 +1068,7 @@ renderAnimationSnapshot 分别提交预览和正式渲染，fetchAnimationSnapsh
 
 [`cy.animationSpoken.confirmSpoken`](cy.md#fn14) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/spoken/prepare` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.prepareSpoken](routes.md#r361) · 仅模板匹配 · 仅静态
+[AnimationController.prepareSpoken](routes.md#r361) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/AnimationSpoken.tsx) · [用例](../../apps/web/test/cy-003-animation-spoken-browser.test.mts) · [旧表 475 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L476)
 
@@ -1078,7 +1078,7 @@ renderAnimationSnapshot 分别提交预览和正式渲染，fetchAnimationSnapsh
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.list`](shared.md#fn660) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.list](routes.md#r38) · 仅模板匹配 · 合成探针 fetch
+[BundleController.list](routes.md#r38) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/gallery/CyBundlePicker.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 476 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L477)
 
@@ -1088,7 +1088,7 @@ renderAnimationSnapshot 分别提交预览和正式渲染，fetchAnimationSnapsh
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.detail`](shared.md#fn659) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles/{bundleId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[BundleController.item](routes.md#r39) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/gallery/CyBundlePicker.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 477 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L478)
 
@@ -1098,7 +1098,7 @@ renderAnimationSnapshot 分别提交预览和正式渲染，fetchAnimationSnapsh
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.mediaURL`](shared.md#fn661) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles/{bundleId}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 url
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 合成探针 url
 
 [入口](../../apps/web/app/workbench/gallery/CyBundlePicker.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 478 · url](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L479)
 
@@ -1110,7 +1110,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.cyAssets.readMedia`](cy.md#fn61) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles/{bundleId}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/BundleAnimation.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 479 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L480)
 
@@ -1120,7 +1120,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.cyAssets.projectMedia`](cy.md#fn60) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/BundleAnimation.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 480 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L481)
 
@@ -1130,7 +1130,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.cyAssets.projectMedia`](cy.md#fn60) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/BundleAnimation.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 481 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L482)
 
@@ -1194,7 +1194,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairingUpload.uploadCyFile`](cy.md#fn209) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/BundleAnimation.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 487 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L488)
 
@@ -1206,7 +1206,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairingUpload.uploadCyFile`](cy.md#fn209) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/animation/BundleAnimation.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 488 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L489)
 
@@ -1218,7 +1218,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairing.fetchScriptPairingBoard`](cy.md#fn199) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/script-pairings` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptPairingController.board](routes.md#r179) · 仅模板匹配 · 仅静态
+[ScriptPairingController.board](routes.md#r179) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-workspace.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 489 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L490)
 
@@ -1228,7 +1228,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairing.addScriptPairingVideo`](cy.md#fn197) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/script-pairings/videos` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptPairingController.addVideo](routes.md#r549) · 仅模板匹配 · 仅静态
+[ScriptPairingController.addVideo](routes.md#r549) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-uploads.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 490 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L491)
 
@@ -1238,7 +1238,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairing.addScriptPairingScript`](cy.md#fn196) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/script-pairings/scripts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptPairingController.addScript](routes.md#r546) · 仅模板匹配 · 仅静态
+[ScriptPairingController.addScript](routes.md#r546) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-uploads.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 491 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L492)
 
@@ -1248,7 +1248,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairing.renameScriptPairingScript`](cy.md#fn202) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/script-pairings/scripts/{scriptId}/rename` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptPairingController.renameScript](routes.md#r548) · 仅模板匹配 · 仅静态
+[ScriptPairingController.renameScript](routes.md#r548) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-workspace.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 492 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L493)
 
@@ -1258,7 +1258,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairing.removeScriptPairingScript`](cy.md#fn201) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/script-pairings/scripts/{scriptId}/remove` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptPairingController.removeScript](routes.md#r547) · 仅模板匹配 · 仅静态
+[ScriptPairingController.removeScript](routes.md#r547) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-workspace.ts) · [用例](../../apps/web/test/script-pairing-model.test.mts) · [旧表 493 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L494)
 
@@ -1270,7 +1270,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairing.chooseScriptPairing`](cy.md#fn198) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/script-pairings/videos/{videoId}/choice` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptPairingController.setChoice](routes.md#r550) · 仅模板匹配 · 仅静态
+[ScriptPairingController.setChoice](routes.md#r550) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-workspace.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 494 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L495)
 
@@ -1280,7 +1280,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairing.saveScriptPairingManuscript`](cy.md#fn204) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/script-pairings/videos/{videoId}/manuscript` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptPairingController.saveManuscript](routes.md#r553) · 仅模板匹配 · 仅静态
+[ScriptPairingController.saveManuscript](routes.md#r553) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-workspace.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 495 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L496)
 
@@ -1290,7 +1290,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairing.transcribeScriptPairingVideo`](cy.md#fn207) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/script-pairings/videos/{videoId}/transcriptions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptPairingController.transcribe](routes.md#r554) · 仅模板匹配 · 仅静态
+[ScriptPairingController.transcribe](routes.md#r554) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-workspace.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 496 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L497)
 
@@ -1300,7 +1300,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairing.refreshScriptPairingDraft`](cy.md#fn200) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/script-pairings/videos/{videoId}/draft/refresh` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptPairingController.refreshDraft](routes.md#r552) · 仅模板匹配 · 仅静态
+[ScriptPairingController.refreshDraft](routes.md#r552) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-workspace.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 497 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L498)
 
@@ -1310,7 +1310,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairing.saveScriptPairingCorrections`](cy.md#fn203) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/script-pairings/videos/{videoId}/draft/corrections` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptPairingController.saveCorrections](routes.md#r551) · 仅模板匹配 · 仅静态
+[ScriptPairingController.saveCorrections](routes.md#r551) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-workspace.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 498 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L499)
 
@@ -1320,7 +1320,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`shared.models.fetchModelCapabilities`](shared.md#fn718) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/models/capabilities?purpose=speech.transcribe` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-model.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 499 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L500)
 
@@ -1330,7 +1330,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairingUpload.uploadCyVideoFile`](cy.md#fn210) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-uploads.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 500 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L501)
 
@@ -1340,7 +1340,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.scriptPairingUpload.uploadCyVideoFile`](cy.md#fn210) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-uploads.ts) · [用例](../../apps/web/test/cy-004-script-pairing-browser.test.mts) · [旧表 501 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L502)
 
@@ -1362,7 +1362,7 @@ bundleClient(workspaceId, 'cy') 返回客户端，mediaURL 仅构造地址，由
 
 [`cy.editor.requestEditorAssetReadUrl`](cy.md#fn107) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/ReferenceMonitor.tsx) · [用例](../../apps/web/test/business-fields-cy-source-media.spec.mts) · [旧表 504 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L505) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L116)
 
@@ -1388,7 +1388,7 @@ requestEditorAssetReadUrl 按监视器当前素材版本 POST 签发 preview 授
 
 [`shared.preview.fetchPreviewAssets`](shared.md#fn742) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-documents.ts) · [用例](../../apps/web/test/cy-005-reference-browser.test.mts) · [旧表 506 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L507)
 
@@ -1398,7 +1398,7 @@ requestEditorAssetReadUrl 按监视器当前素材版本 POST 签发 preview 授
 
 [`shared.preview.fetchPreviewAssets`](shared.md#fn742) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/gallery-reference.ts) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 507 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L508)
 
@@ -1408,7 +1408,7 @@ requestEditorAssetReadUrl 按监视器当前素材版本 POST 签发 preview 授
 
 [`shared.models.fetchModelCapabilities`](shared.md#fn718) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/models/capabilities?purpose=style.propose` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-documents.ts) · [用例](../../apps/web/test/cy-005-reference-browser.test.mts) · [旧表 508 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L509)
 
@@ -1418,7 +1418,7 @@ requestEditorAssetReadUrl 按监视器当前素材版本 POST 签发 preview 授
 
 [`shared.models.fetchModelCapabilities`](shared.md#fn718) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/models/capabilities?purpose=text.generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-vision.ts) · [用例](../../apps/web/test/qa-cyref-browser.test.mts) · [旧表 509 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L510)
 
@@ -1428,7 +1428,7 @@ requestEditorAssetReadUrl 按监视器当前素材版本 POST 签发 preview 授
 
 [`cy.referenceProposal.fetchReferenceOverview`](cy.md#fn190) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.overview](routes.md#r164) · 仅模板匹配 · 仅静态
+[ReferenceController.overview](routes.md#r164) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-documents.ts) · [用例](../../apps/web/test/cy-005-reference-browser.test.mts) · [旧表 510 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L511)
 
@@ -1438,7 +1438,7 @@ requestEditorAssetReadUrl 按监视器当前素材版本 POST 签发 preview 授
 
 [`cy.referenceProposal.fetchReferenceOverview`](cy.md#fn190) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.overview](routes.md#r164) · 仅模板匹配 · 仅静态
+[ReferenceController.overview](routes.md#r164) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-actions.ts) · [用例](../../apps/web/test/cy-005-reference-browser.test.mts) · [旧表 511 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L512)
 
@@ -1448,7 +1448,7 @@ requestEditorAssetReadUrl 按监视器当前素材版本 POST 签发 preview 授
 
 [`cy.referenceProposal.fetchReferenceAnalysis`](cy.md#fn189) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals/analyses/{analysisId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.getAnalysis](routes.md#r165) · 仅模板匹配 · 仅静态
+[ReferenceController.getAnalysis](routes.md#r165) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-documents.ts) · [用例](../../apps/web/test/cy-005-reference-browser.test.mts) · [旧表 512 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L513)
 
@@ -1458,7 +1458,7 @@ requestEditorAssetReadUrl 按监视器当前素材版本 POST 签发 preview 授
 
 [`cy.referenceProposal.analyzeReference`](cy.md#fn185) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals/analyses` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.analyze](routes.md#r526) · 仅模板匹配 · 仅静态
+[ReferenceController.analyze](routes.md#r526) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-actions.ts) · [用例](../../apps/web/test/cy-005-reference-browser.test.mts) · [旧表 513 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L514)
 
@@ -1482,7 +1482,7 @@ analyzeReference 或 fetchReferenceAnalysis 返回帧授权。服务端按帧版
 
 [`cy.referenceProposal.createReferenceProposal`](cy.md#fn187) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals/analyses/{analysisId}/proposals` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.createProposal](routes.md#r527) · 仅模板匹配 · 仅静态
+[ReferenceController.createProposal](routes.md#r527) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-actions.ts) · [用例](../../apps/web/test/cy-005-reference-browser.test.mts) · [旧表 515 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L516)
 
@@ -1492,7 +1492,7 @@ analyzeReference 或 fetchReferenceAnalysis 返回帧授权。服务端按帧版
 
 [`cy.referenceProposal.createReferenceLayoutProposal`](cy.md#fn186) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals/layout-proposals` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.createLayoutProposal](routes.md#r528) · 仅模板匹配 · 仅静态
+[ReferenceController.createLayoutProposal](routes.md#r528) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-actions.ts) · [用例](../../apps/web/test/cy-005-reference-browser.test.mts) · [旧表 516 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L517)
 
@@ -1502,7 +1502,7 @@ analyzeReference 或 fetchReferenceAnalysis 返回帧授权。服务端按帧版
 
 [`cy.referenceProposal.editReferenceProposal`](cy.md#fn188) · `PATCH /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals/proposals/{proposalId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.editProposal](routes.md#r217) · 仅模板匹配 · 仅静态
+[ReferenceController.editProposal](routes.md#r217) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-actions.ts) · [用例](../../apps/web/test/cy-005-reference-browser.test.mts) · [旧表 517 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L518)
 
@@ -1512,7 +1512,7 @@ analyzeReference 或 fetchReferenceAnalysis 返回帧授权。服务端按帧版
 
 [`cy.referenceProposal.activateReferenceProposal`](cy.md#fn184) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals/proposals/{proposalId}/activate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.activateProposal](routes.md#r529) · 仅模板匹配 · 仅静态
+[ReferenceController.activateProposal](routes.md#r529) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-actions.ts) · [用例](../../apps/web/test/cy-005-reference-browser.test.mts) · [旧表 518 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L519)
 
@@ -1522,7 +1522,7 @@ analyzeReference 或 fetchReferenceAnalysis 返回帧授权。服务端按帧版
 
 [`cy.referenceProposal.visionRequest`](cy.md#fn194) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals/vision` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.visionHistory](routes.md#r167) · 仅模板匹配 · 合成探针 fetch
+[ReferenceController.visionHistory](routes.md#r167) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-vision.ts) · [用例](../../apps/web/test/qa-cyref-browser.test.mts) · [旧表 519 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L520)
 
@@ -1532,7 +1532,7 @@ analyzeReference 或 fetchReferenceAnalysis 返回帧授权。服务端按帧版
 
 [`cy.referenceProposal.visionRequest`](cy.md#fn194) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals/vision/{id}/frames` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.visionFrames](routes.md#r168) · 仅模板匹配 · 合成探针 fetch
+[ReferenceController.visionFrames](routes.md#r168) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/ReferenceVision.tsx) · [用例](../../apps/web/test/qa-cyref-browser.test.mts) · [旧表 520 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L521)
 
@@ -1556,7 +1556,7 @@ visionRequest 请求研究记录的 frames，服务端鉴权并通过 framePlayb
 
 [`cy.referenceProposal.visionRequest`](cy.md#fn194) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals/vision` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.vision](routes.md#r530) · 仅模板匹配 · 合成探针 fetch
+[ReferenceController.vision](routes.md#r530) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-vision.ts) · [用例](../../apps/web/test/qa-cyref-browser.test.mts) · [旧表 522 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L523)
 
@@ -1566,7 +1566,7 @@ visionRequest 请求研究记录的 frames，服务端鉴权并通过 framePlayb
 
 [`cy.cyAttempt.currentCyActor`](cy.md#fn63) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/use-reference-vision.ts) · [用例](../../apps/web/test/qa-cyref-browser.test.mts) · [旧表 523 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L524)
 
@@ -1576,7 +1576,7 @@ visionRequest 请求研究记录的 frames，服务端鉴权并通过 framePlayb
 
 [`cy.cyAttempt.currentCyActor`](cy.md#fn63) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/gallery-reference.ts) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 524 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L525)
 
@@ -1586,7 +1586,7 @@ visionRequest 请求研究记录的 frames，服务端鉴权并通过 framePlayb
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.detail`](shared.md#fn659) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles/{bundleId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[BundleController.item](routes.md#r39) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/gallery-reference.ts) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 525 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L526)
 
@@ -1596,7 +1596,7 @@ visionRequest 请求研究记录的 frames，服务端鉴权并通过 framePlayb
 
 [`cy.cyAssets.readMedia`](cy.md#fn61) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles/{bundleId}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/gallery-reference.ts) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 526 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L527)
 
@@ -1606,7 +1606,7 @@ visionRequest 请求研究记录的 frames，服务端鉴权并通过 framePlayb
 
 [`cy.cyAssets.projectMedia`](cy.md#fn60) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/gallery-reference.ts) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 527 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L528)
 
@@ -1616,7 +1616,7 @@ visionRequest 请求研究记录的 frames，服务端鉴权并通过 framePlayb
 
 [`cy.cyAssets.projectMedia`](cy.md#fn60) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/reference-proposals/gallery-reference.ts) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 528 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L529)
 
@@ -1632,7 +1632,7 @@ visionRequest 请求研究记录的 frames，服务端鉴权并通过 framePlayb
 
 [`cy.editor.requestEditorAssetReadUrl`](cy.md#fn107) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/SnapshotInputs.tsx) · [用例](../../apps/web/test/business-fields-cy-media.spec.mts) · [旧表 530 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L531)
 
@@ -1672,7 +1672,7 @@ SourceImage 经 usePreview 调用 requestEditorAssetReadUrl，按快照的素材
 
 [`cy.editor.fetchEditorState`](cy.md#fn105) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorController.getEditor](routes.md#r101) · 仅模板匹配 · 示例读回通过
+[EditorController.getEditor](routes.md#r101) · 成功 DTO 已绑定 · 示例读回通过
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/ApprovalSource.tsx) · [用例](../../apps/web/test/cy-006-edit-approval-browser.test.mts) · [旧表 533 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L534)
 
@@ -1682,7 +1682,7 @@ SourceImage 经 usePreview 调用 requestEditorAssetReadUrl，按快照的素材
 
 [`cy.animation.fetchAnimationSnapshots`](cy.md#fn10) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/animations/snapshots` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AnimationController.listSnapshots](routes.md#r86) · 仅模板匹配 · 仅静态
+[AnimationController.listSnapshots](routes.md#r86) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/SnapshotInputs.tsx) · [用例](../../apps/web/test/cy-006-edit-approval-browser.test.mts) · [旧表 534 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L535)
 
@@ -1692,7 +1692,7 @@ SourceImage 经 usePreview 调用 requestEditorAssetReadUrl，按快照的素材
 
 [`cy.editApproval.fetchEditApprovalOptions`](cy.md#fn74) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/options` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.options](routes.md#r115) · 仅模板匹配 · 仅静态
+[EditApprovalController.options](routes.md#r115) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-documents.ts) · [用例](../../apps/web/test/cy-006-edit-approval-browser.test.mts) · [旧表 535 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L536)
 
@@ -1702,7 +1702,7 @@ SourceImage 经 usePreview 调用 requestEditorAssetReadUrl，按快照的素材
 
 [`cy.editApproval.fetchEditApprovalFlows`](cy.md#fn73) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.list](routes.md#r112) · 仅模板匹配 · 仅静态
+[EditApprovalController.list](routes.md#r112) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-documents.ts) · [用例](../../apps/web/test/cy-006-edit-approval-browser.test.mts) · [旧表 536 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L537)
 
@@ -1712,7 +1712,7 @@ SourceImage 经 usePreview 调用 requestEditorAssetReadUrl，按快照的素材
 
 [`cy.editApproval.fetchEditApprovalDetail`](cy.md#fn72) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.detail](routes.md#r113) · 仅模板匹配 · 仅静态
+[EditApprovalController.detail](routes.md#r113) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-documents.ts) · [用例](../../apps/web/test/cy-008-pause-history-browser.test.mts) · [旧表 537 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L538)
 
@@ -1722,7 +1722,7 @@ SourceImage 经 usePreview 调用 requestEditorAssetReadUrl，按快照的素材
 
 [`cy.editApproval.createEditApprovalFlow`](cy.md#fn69) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.create](routes.md#r398) · 仅模板匹配 · 仅静态
+[EditApprovalController.create](routes.md#r398) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-actions.ts) · [用例](../../apps/web/test/cy-006-edit-approval-browser.test.mts) · [旧表 538 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L539)
 
@@ -1774,7 +1774,7 @@ approveEditScreenshots 生成 sample 样片，approveEditSample 生成 final 成
 
 [`cy.editApproval.approveEditScreenshots`](cy.md#fn68) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/approvals` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.approvals](routes.md#r401) · 仅模板匹配 · 仅静态
+[EditApprovalController.approvals](routes.md#r401) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-actions.ts) · [用例](../../apps/web/test/cy-006-edit-approval-browser.test.mts) · [旧表 542 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L543)
 
@@ -1784,7 +1784,7 @@ approveEditScreenshots 生成 sample 样片，approveEditSample 生成 final 成
 
 [`cy.editApproval.approveEditSample`](cy.md#fn67) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/approvals` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.approvals](routes.md#r401) · 仅模板匹配 · 仅静态
+[EditApprovalController.approvals](routes.md#r401) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-actions.ts) · [用例](../../apps/web/test/cy-006-edit-approval-browser.test.mts) · [旧表 543 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L544)
 
@@ -1794,7 +1794,7 @@ approveEditScreenshots 生成 sample 样片，approveEditSample 生成 final 成
 
 [`cy.editApproval.rejectEditStage`](cy.md#fn77) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/approvals` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.approvals](routes.md#r401) · 仅模板匹配 · 仅静态
+[EditApprovalController.approvals](routes.md#r401) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-actions.ts) · [用例](../../apps/web/test/cy-006-edit-approval-browser.test.mts) · [旧表 544 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L545)
 
@@ -1804,7 +1804,7 @@ approveEditScreenshots 生成 sample 样片，approveEditSample 生成 final 成
 
 [`cy.editApproval.rechooseEditCandidates`](cy.md#fn76) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/rechoose` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.rechoose](routes.md#r407) · 仅模板匹配 · 仅静态
+[EditApprovalController.rechoose](routes.md#r407) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-actions.ts) · [用例](../../apps/web/test/cy-006-edit-approval-browser.test.mts) · [旧表 545 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L546)
 
@@ -1814,7 +1814,7 @@ approveEditScreenshots 生成 sample 样片，approveEditSample 生成 final 成
 
 [`cy.editApproval.revokeEditApproval`](cy.md#fn81) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/revoke` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.revoke](routes.md#r412) · 仅模板匹配 · 仅静态
+[EditApprovalController.revoke](routes.md#r412) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-actions.ts) · [用例](../../apps/web/test/cy-006-edit-approval-browser.test.mts) · [旧表 546 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L547)
 
@@ -1824,7 +1824,7 @@ approveEditScreenshots 生成 sample 样片，approveEditSample 生成 final 成
 
 [`cy.editApproval.reviseEditFlow`](cy.md#fn80) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/revise` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.revise](routes.md#r410) · 仅模板匹配 · 仅静态
+[EditApprovalController.revise](routes.md#r410) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-actions.ts) · [用例](../../apps/web/test/cy-006-edit-approval-browser.test.mts) · [旧表 547 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L548)
 
@@ -1834,7 +1834,7 @@ approveEditScreenshots 生成 sample 样片，approveEditSample 生成 final 成
 
 [`cy.editApproval.removeEditTask`](cy.md#fn78) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/remove` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.remove](routes.md#r408) · 仅模板匹配 · 仅静态
+[EditApprovalController.remove](routes.md#r408) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-documents.ts) · [用例](../../apps/web/test/cy-008-pause-history-browser.test.mts) · [旧表 548 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L549)
 
@@ -1844,7 +1844,7 @@ approveEditScreenshots 生成 sample 样片，approveEditSample 生成 final 成
 
 [`cy.editApprovalOriginal.fetchEditApprovalOriginals`](cy.md#fn83) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/original-source-state.ts) · [用例](../../apps/web/test/cy-006-original-browser.test.mts) · [旧表 549 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L550)
 
@@ -1854,7 +1854,7 @@ approveEditScreenshots 生成 sample 样片，approveEditSample 生成 final 成
 
 [`cy.editApprovalOriginal.fetchEditApprovalOriginals`](cy.md#fn83) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/{assetId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.getAsset](routes.md#r90) · 仅模板匹配 · 仅静态
+[AssetController.getAsset](routes.md#r90) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/original-source-state.ts) · [用例](../../apps/web/test/cy-006-original-browser.test.mts) · [旧表 550 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L551)
 
@@ -1864,7 +1864,7 @@ approveEditScreenshots 生成 sample 样片，approveEditSample 生成 final 成
 
 [`cy.editApprovalOriginal.fetchProposalReferenceAsset`](cy.md#fn84) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/reference-proposals` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ReferenceController.overview](routes.md#r164) · 仅模板匹配 · 仅静态
+[ReferenceController.overview](routes.md#r164) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/original-source-state.ts) · [用例](../../apps/web/test/cy-005-parity-browser.test.mts) · [旧表 551 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L552)
 
@@ -1874,7 +1874,7 @@ approveEditScreenshots 生成 sample 样片，approveEditSample 生成 final 成
 
 [`cy.editApprovalOriginal.fetchEditApprovalOriginalPreview`](cy.md#fn82) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/original-source-state.ts) · [用例](../../apps/web/test/cy-006-original-browser.test.mts) · [旧表 552 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L553)
 
@@ -1898,7 +1898,7 @@ fetchEditApprovalOriginalPreview 按原片版本 POST 签发 preview 授权。�
 
 [`cy.editRevision.prepareLayout`](cy.md#fn93) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/layout-preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.layoutPreview](routes.md#r402) · 仅模板匹配 · 仅静态
+[EditRevisionController.layoutPreview](routes.md#r402) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/LayoutDisplay.tsx) · [用例](../../apps/web/test/cy-007-parity-browser.test.mts) · [旧表 554 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L555)
 
@@ -1938,7 +1938,7 @@ prepareLayout 返回排版帧版本与授权。浏览器原生 GET result.previe
 
 [`cy.editRevision.chooseDisplayFrame`](cy.md#fn88) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/layout-preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.layoutPreview](routes.md#r402) · 仅模板匹配 · 仅静态
+[EditRevisionController.layoutPreview](routes.md#r402) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/LayoutDisplay.tsx) · [用例](../../apps/web/test/cy-007-parity-browser.test.mts) · [旧表 557 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L558)
 
@@ -1954,7 +1954,7 @@ prepareLayout 返回排版帧版本与授权。浏览器原生 GET result.previe
 
 [`cy.editRevision.chooseDisplayFrame`](cy.md#fn88) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/layout-preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.layoutPreview](routes.md#r402) · 仅模板匹配 · 仅静态
+[EditRevisionController.layoutPreview](routes.md#r402) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/LayoutDisplay.tsx) · [用例](../../apps/web/test/cy-007-parity-browser.test.mts) · [旧表 559 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L560)
 
@@ -1964,7 +1964,7 @@ prepareLayout 返回排版帧版本与授权。浏览器原生 GET result.previe
 
 [`cy.cyAttempt.currentCyActor`](cy.md#fn63) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/use-edit-revision-workspace.ts) · [用例](../../apps/web/test/cy-007-parity-browser.test.mts) · [旧表 560 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L561)
 
@@ -1974,7 +1974,7 @@ prepareLayout 返回排版帧版本与授权。浏览器原生 GET result.previe
 
 [`cy.editRevision.fetchRevisionWorkspace`](cy.md#fn91) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/revisions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.workspace](routes.md#r114) · 仅模板匹配 · 仅静态
+[EditRevisionController.workspace](routes.md#r114) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/use-edit-revision-workspace.ts) · [用例](../../apps/web/test/cy-007-edit-revision-browser.test.mts) · [旧表 561 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L562)
 
@@ -1998,7 +1998,7 @@ fetchRevisionWorkspace 携带各输出版本的播放授权。优先 finalPlayba
 
 [`cy.editRevision.createRevisionAnnotation`](cy.md#fn89) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/annotations` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.createAnnotation](routes.md#r399) · 仅模板匹配 · 仅静态
+[EditRevisionController.createAnnotation](routes.md#r399) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/use-edit-revision-workspace.ts) · [用例](../../apps/web/test/cy-007-edit-revision-browser.test.mts) · [旧表 563 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L564)
 
@@ -2008,7 +2008,7 @@ fetchRevisionWorkspace 携带各输出版本的播放授权。优先 finalPlayba
 
 [`cy.editRevision.removeRevisionAttachment`](cy.md#fn95) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/annotations/{annotationId}/attachments/{attachmentId}/remove` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.removeAttachment](routes.md#r400) · 仅模板匹配 · 仅静态
+[EditRevisionController.removeAttachment](routes.md#r400) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/use-edit-revision-workspace.ts) · [用例](../../apps/web/test/cy-007-edit-revision-browser.test.mts) · [旧表 564 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L565)
 
@@ -2018,7 +2018,7 @@ fetchRevisionWorkspace 携带各输出版本的播放授权。优先 finalPlayba
 
 [`cy.editRevision.generateRevisionPatch`](cy.md#fn92) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/patches/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.generatePatch](routes.md#r405) · 仅模板匹配 · 仅静态
+[EditRevisionController.generatePatch](routes.md#r405) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/use-edit-revision-workspace.ts) · [用例](../../apps/web/test/cy-007-edit-revision-browser.test.mts) · [旧表 565 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L566)
 
@@ -2030,7 +2030,7 @@ fetchRevisionWorkspace 携带各输出版本的播放授权。优先 finalPlayba
 
 [`cy.editRevision.applyRevisionPatch`](cy.md#fn87) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/patches/{patchId}/apply` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.applyPatch](routes.md#r403) · 仅模板匹配 · 仅静态
+[EditRevisionController.applyPatch](routes.md#r403) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/use-edit-revision-workspace.ts) · [用例](../../apps/web/test/cy-007-edit-revision-browser.test.mts) · [旧表 566 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L567)
 
@@ -2040,7 +2040,7 @@ fetchRevisionWorkspace 携带各输出版本的播放授权。优先 finalPlayba
 
 [`cy.editRevision.rejectRevisionPatch`](cy.md#fn94) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/patches/{patchId}/reject` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.rejectPatch](routes.md#r404) · 仅模板匹配 · 仅静态
+[EditRevisionController.rejectPatch](routes.md#r404) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/use-edit-revision-workspace.ts) · [用例](../../apps/web/test/cy-007-edit-revision-browser.test.mts) · [旧表 567 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L568)
 
@@ -2050,7 +2050,7 @@ fetchRevisionWorkspace 携带各输出版本的播放授权。优先 finalPlayba
 
 [`cy.editRevision.undoRevision`](cy.md#fn97) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/revisions/undo` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.undoRevision](routes.md#r411) · 仅模板匹配 · 仅静态
+[EditRevisionController.undoRevision](routes.md#r411) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/use-edit-revision-workspace.ts) · [用例](../../apps/web/test/cy-007-edit-revision-browser.test.mts) · [旧表 568 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L569)
 
@@ -2060,7 +2060,7 @@ fetchRevisionWorkspace 携带各输出版本的播放授权。优先 finalPlayba
 
 [`cy.editRevision.prepareLayout`](cy.md#fn93) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/layout-preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.layoutPreview](routes.md#r402) · 仅模板匹配 · 仅静态
+[EditRevisionController.layoutPreview](routes.md#r402) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/RevisionLayoutPreview.tsx) · [用例](../../apps/web/test/cy-007-parity-browser.test.mts) · [旧表 569 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L570)
 
@@ -2100,7 +2100,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.editRevisionRetry.submitRevisionDraft`](cy.md#fn99) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/use-edit-revision-workspace.ts) · [用例](../../apps/web/test/cy-007-parity-browser.test.mts) · [旧表 572 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L573)
 
@@ -2110,7 +2110,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.editRevisionRetry.submitRevisionDraft`](cy.md#fn99) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/revisions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.workspace](routes.md#r114) · 仅模板匹配 · 仅静态
+[EditRevisionController.workspace](routes.md#r114) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/use-edit-revision-workspace.ts) · [用例](../../apps/web/test/cy-007-parity-browser.test.mts) · [旧表 573 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L574)
 
@@ -2120,7 +2120,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.editRevisionRetry.submitRevisionDraft`](cy.md#fn99) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/patches/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditRevisionController.generatePatch](routes.md#r405) · 仅模板匹配 · 仅静态
+[EditRevisionController.generatePatch](routes.md#r405) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/use-edit-revision-workspace.ts) · [用例](../../apps/web/test/cy-007-parity-browser.test.mts) · [旧表 574 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L575)
 
@@ -2130,7 +2130,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameJobs.createFrameJobRequest`](cy.md#fn118) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.createFrameJob](routes.md#r417) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-jobs-runtime-submit.ts) · [用例](../../apps/web/test/frame-jobs.spec.mts) · [旧表 575 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L576)
 
@@ -2140,7 +2140,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameJobs.listFrameJobsRequest`](cy.md#fn122) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.listFrameJobs](routes.md#r118) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-jobs-runtime-recovery.ts) · [用例](../../apps/web/test/frame-jobs.spec.mts) · [旧表 576 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L577)
 
@@ -2150,7 +2150,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameJobs.getFrameJobRequest`](cy.md#fn120) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.getFrameJob](routes.md#r119) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-jobs-runtime-recovery.ts) · [用例](../../apps/web/test/frame-jobs.spec.mts) · [旧表 577 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L578)
 
@@ -2160,7 +2160,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameJobs.getFrameJobRequest`](cy.md#fn120) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.getFrameJob](routes.md#r119) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-jobs-runtime-stream.ts) · [用例](../../apps/web/test/frame-jobs.spec.mts) · [旧表 578 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L579)
 
@@ -2170,7 +2170,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameJobs.reconcileFrameJobRequest`](cy.md#fn124) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/reconcile` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.reconcileFrameJob](routes.md#r423) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-jobs-runtime-recovery.ts) · [用例](../../apps/web/test/frame-jobs.spec.mts) · [旧表 579 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L580)
 
@@ -2180,7 +2180,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameJobs.reconcileFrameJobRequest`](cy.md#fn124) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/reconcile` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.reconcileFrameJob](routes.md#r423) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-jobs-runtime-submit.ts) · [用例](../../apps/web/test/frame-jobs.spec.mts) · [旧表 580 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L581)
 
@@ -2190,7 +2190,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameJobs.reconcileFrameJobRequest`](cy.md#fn124) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/reconcile` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.reconcileFrameJob](routes.md#r423) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-jobs-runtime-stream.ts) · [用例](../../apps/web/test/frame-jobs.spec.mts) · [旧表 581 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L582)
 
@@ -2200,7 +2200,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameJobs.listFrameEventsRequest`](cy.md#fn121) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/events` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.listFrameJobEvents](routes.md#r120) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-jobs-runtime-stream.ts) · [用例](../../apps/web/test/frame-jobs.spec.mts) · [旧表 582 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L583)
 
@@ -2212,7 +2212,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameJobs.consumeFrameStream`](cy.md#fn117) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/events/stream` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.streamFrameJobEvents](routes.md#r121) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-jobs-runtime-stream.ts) · [用例](../../apps/web/test/frame-jobs.spec.mts) · [旧表 583 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L584)
 
@@ -2224,7 +2224,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameStudio.listStudioAssets`](cy.md#fn134) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/assets` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-source-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 584 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L585)
 
@@ -2234,7 +2234,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameStudio.createStudioUpload`](cy.md#fn128) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/assets/uploads` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-upload-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 585 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L586)
 
@@ -2244,7 +2244,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameStudio.getStudioUpload`](cy.md#fn132) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/assets/uploads/{uploadId}` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[AssetController.getUpload](routes.md#r91) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-upload-restore.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 586 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L587)
 
@@ -2254,7 +2254,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameStudio.getStudioUpload`](cy.md#fn132) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/assets/uploads/{uploadId}` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[AssetController.getUpload](routes.md#r91) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-upload-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 587 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L588)
 
@@ -2264,7 +2264,7 @@ prepareLayout 返回当前方案的图片授权。浏览器原生 GET current.pr
 
 [`cy.frameStudio.getStudioUpload`](cy.md#fn132) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/assets/uploads/{uploadId}/grant` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[AssetController.renewUploadGrant](routes.md#r373) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-upload-actions.ts) · [用例](../../apps/web/test/eng-cos-direct.test.mts) · [旧表 588 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L589)
 
@@ -2304,7 +2304,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.completeStudioUpload`](cy.md#fn126) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-upload-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 592 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L593)
 
@@ -2314,7 +2314,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.evaluateSourceReadiness`](cy.md#fn129) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/source-readiness` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameStudioController.sourceReadiness](routes.md#r425) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-source-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 593 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L594)
 
@@ -2324,7 +2324,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.evaluateSourceReadiness`](cy.md#fn129) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/source-readiness` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameStudioController.sourceReadiness](routes.md#r425) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-locate-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 594 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L595)
 
@@ -2334,7 +2334,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.evaluateSourceReadiness`](cy.md#fn129) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/source-readiness` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameStudioController.sourceReadiness](routes.md#r425) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-upload-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 595 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L596)
 
@@ -2344,7 +2344,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.studioSourceVideoUrl`](cy.md#fn149) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/sources/{versionId}/video` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 合成探针 url
+[FrameStudioController.readSourceVideo](routes.md#r123) · 成功 DTO 已绑定 · 合成探针 url
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/FrameStudioPlayerPanel.tsx) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 596 · url](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L597)
 
@@ -2354,7 +2354,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.createStudioJob`](cy.md#fn127) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.createFrameJob](routes.md#r417) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-job-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 597 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L598)
 
@@ -2364,7 +2364,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.reconcileStudioJob`](cy.md#fn144) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/reconcile` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.reconcileFrameJob](routes.md#r423) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-job-polling.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 598 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L599)
 
@@ -2374,7 +2374,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.getStudioJob`](cy.md#fn131) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.getFrameJob](routes.md#r119) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-job-history.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 599 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L600)
 
@@ -2384,7 +2384,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.listStudioJobs`](cy.md#fn136) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.listFrameJobs](routes.md#r118) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-job-history.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 600 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L601)
 
@@ -2394,7 +2394,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.listStudioJobs`](cy.md#fn136) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.listFrameJobs](routes.md#r118) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-job-polling.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 601 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L602)
 
@@ -2404,7 +2404,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.renewStudioJobAuthorization`](cy.md#fn145) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/authorization` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.renewFrameJob](routes.md#r418) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-lifecycle-actions.ts) · [用例](../../apps/web/test/frame-05.spec.mts) · [旧表 602 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L603)
 
@@ -2414,7 +2414,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.cancelStudioJob`](cy.md#fn125) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/cancel` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.cancelFrameJob](routes.md#r419) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-lifecycle-actions.ts) · [用例](../../apps/web/test/frame-05.spec.mts) · [旧表 603 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L604)
 
@@ -2426,7 +2426,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.retryStudioJob`](cy.md#fn146) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/retry` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.retryFrameJob](routes.md#r424) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-lifecycle-actions.ts) · [用例](../../apps/web/test/frame-05.spec.mts) · [旧表 604 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L605)
 
@@ -2436,7 +2436,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.listStudioEvents`](cy.md#fn135) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/events` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.listFrameJobEvents](routes.md#r120) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-job-history.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 605 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L606)
 
@@ -2446,7 +2446,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.listStudioEvents`](cy.md#fn135) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/events` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameJobController.listFrameJobEvents](routes.md#r120) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-job-polling.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 606 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L607)
 
@@ -2456,7 +2456,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.issueStudioPreviewLink`](cy.md#fn133) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/preview-links` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameStudioController.issuePreviewLink](routes.md#r420) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-preview-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 607 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L608)
 
@@ -2466,7 +2466,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.issueStudioPreviewLink`](cy.md#fn133) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/preview-links/refresh` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameStudioController.refreshPreviewLink](routes.md#r421) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-preview-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 608 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L609)
 
@@ -2476,7 +2476,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.revokeStudioPreviewLink`](cy.md#fn147) · `POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/preview-revoke` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameStudioController.revokePreviewLink](routes.md#r422) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-preview-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 609 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L610)
 
@@ -2486,7 +2486,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.frameStudio.fetchStudioPreview`](cy.md#fn130) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/{jobId}/preview/{token}` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[FrameStudioController.readPreview](routes.md#r122) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/frame-jobs/frame-studio-preview-actions.ts) · [用例](../../apps/web/test/frame-studio.spec.mts) · [旧表 610 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L611)
 
@@ -2498,7 +2498,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.editRevision.uploadProjectImage`](cy.md#fn98) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/revision-annotation-draft.ts) · [用例](../../apps/web/test/cy-007-parity-browser.test.mts) · [旧表 611 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L612)
 
@@ -2508,7 +2508,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.editRevision.uploadProjectImage`](cy.md#fn98) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/revision-annotation-draft.ts) · [用例](../../apps/web/test/cy-007-parity-browser.test.mts) · [旧表 612 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L613)
 
@@ -2518,7 +2518,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.editRevision.uploadProjectImage`](cy.md#fn98) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/revision-annotation-draft.ts) · [用例](../../apps/web/test/cy-007-edit-revision-browser.test.mts) · [旧表 613 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L614)
 
@@ -2528,7 +2528,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.editRevision.uploadProjectImage`](cy.md#fn98) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/revision-annotation-draft.ts) · [用例](../../apps/web/test/cy-007-edit-revision-browser.test.mts) · [旧表 614 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L615)
 
@@ -2538,7 +2538,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.editRevision.uploadProjectImage`](cy.md#fn98) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/RevisionPatchPanel.tsx) · [用例](../../apps/web/test/cy-007-edit-revision-browser.test.mts) · [旧表 615 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L616)
 
@@ -2548,7 +2548,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.editRevision.uploadProjectImage`](cy.md#fn98) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/revisions/RevisionPatchPanel.tsx) · [用例](../../apps/web/test/cy-007-edit-revision-browser.test.mts) · [旧表 616 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L617)
 
@@ -2576,7 +2576,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.editApproval.pauseEditApproval`](cy.md#fn75) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/pause` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.pause](routes.md#r406) · 仅模板匹配 · 仅静态
+[EditApprovalController.pause](routes.md#r406) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-actions.ts) · [用例](../../apps/web/test/cy-008-pause-history-browser.test.mts) · [旧表 620 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L621)
 
@@ -2586,7 +2586,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.editApproval.resumeEditApproval`](cy.md#fn79) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/edits/{editId}/resume` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditApprovalController.resume](routes.md#r409) · 仅模板匹配 · 仅静态
+[EditApprovalController.resume](routes.md#r409) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/edit-approvals/use-edit-approval-actions.ts) · [用例](../../apps/web/test/cy-008-pause-history-browser.test.mts) · [旧表 621 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L622)
 
@@ -2596,7 +2596,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.projectHistory.fetchProjectHistoryTasks`](cy.md#fn176) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectHistoryController.recent](routes.md#r128) · 仅模板匹配 · 合成探针 fetch
+[ProjectHistoryController.recent](routes.md#r128) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx) · [用例](../../apps/web/test/cy-history-reopen-fulltext.spec.mts) · [旧表 622 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L623)
 
@@ -2608,7 +2608,7 @@ uploadStudioPart 提交至 POST /api/cy/frame-jobs/{workspaceId}/workbenches/cy/
 
 [`cy.projectHistory.closeProjectHistoryTask`](cy.md#fn170) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/edit/{id}/close` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[ProjectHistoryController.changeTask](routes.md#r432) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx) · [用例](../../apps/web/test/cy-history-reopen-fulltext.spec.mts) · [旧表 623 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L624)
 
@@ -2620,7 +2620,7 @@ EditFlowList 的关闭按钮经 CloseTask 确认，提交 confirmed、version �
 
 [`cy.projectHistory.reopenProjectHistoryTask`](cy.md#fn181) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/edit/{id}/reopen` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[ProjectHistoryController.changeTask](routes.md#r432) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx) · [用例](../../apps/web/test/cy-history-reopen-fulltext.spec.mts) · [旧表 624 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L625)
 
@@ -2632,7 +2632,7 @@ EditFlowList 的关闭按钮经 CloseTask 确认，提交 confirmed、version �
 
 [`cy.projectHistory.deleteProjectHistoryTask`](cy.md#fn172) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/edit/{id}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[ProjectHistoryController.changeTask](routes.md#r432) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx) · [用例](../../apps/web/test/cy-history-reopen-fulltext.spec.mts) · [旧表 625 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L626)
 
@@ -2644,7 +2644,7 @@ EditFlowList 的关闭按钮经 CloseTask 确认，提交 confirmed、version �
 
 [`cy.projectHistory.closeProjectHistoryTask`](cy.md#fn170) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/book/{id}/close` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[ProjectHistoryController.changeTask](routes.md#r432) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx) · [用例](../../apps/web/test/cy-history-reopen-fulltext.spec.mts) · [旧表 626 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L627)
 
@@ -2656,7 +2656,7 @@ StudioCreationRuns 的关闭按钮经 CloseTask 确认，提交 confirmed、vers
 
 [`cy.projectHistory.reopenProjectHistoryTask`](cy.md#fn181) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/book/{id}/reopen` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[ProjectHistoryController.changeTask](routes.md#r432) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx) · [用例](../../apps/web/test/cy-history-reopen-fulltext.spec.mts) · [旧表 627 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L628)
 
@@ -2668,7 +2668,7 @@ StudioCreationRuns 的关闭按钮经 CloseTask 确认，提交 confirmed、vers
 
 [`cy.projectHistory.deleteProjectHistoryTask`](cy.md#fn172) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/tasks/book/{id}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[ProjectHistoryController.changeTask](routes.md#r432) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/RecentTasks.tsx) · [用例](../../apps/web/test/cy-history-reopen-fulltext.spec.mts) · [旧表 628 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L629)
 
@@ -2680,7 +2680,7 @@ StudioCreationRuns 的关闭按钮经 CloseTask 确认，提交 confirmed、vers
 
 [`cy.projectHistory.fetchProjectHistoryFullText`](cy.md#fn174) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/{historyId}/fulltext/{versionNo}?part={part}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[ProjectHistoryController.fullText](routes.md#r126) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/HistoryText.tsx) · [用例](../../apps/web/test/cy-history-reopen-fulltext.spec.mts) · [旧表 629 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L630)
 
@@ -2692,7 +2692,7 @@ StudioCreationRuns 的关闭按钮经 CloseTask 确认，提交 confirmed、vers
 
 [`cy.projectHistory.fetchProjectHistoryList`](cy.md#fn175) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectHistoryController.list](routes.md#r124) · 仅模板匹配 · 仅静态
+[ProjectHistoryController.list](routes.md#r124) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/use-history-workspace.ts) · [用例](../../apps/web/test/cy-008-pause-history-browser.test.mts) · [旧表 630 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L631)
 
@@ -2704,7 +2704,7 @@ StudioCreationRuns 的关闭按钮经 CloseTask 确认，提交 confirmed、vers
 
 [`cy.projectHistory.fetchProjectHistoryDetail`](cy.md#fn173) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/{historyId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectHistoryController.detail](routes.md#r125) · 仅模板匹配 · 仅静态
+[ProjectHistoryController.detail](routes.md#r125) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/use-history-workspace.ts) · [用例](../../apps/web/test/cy-008-pause-history-browser.test.mts) · [旧表 631 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L632)
 
@@ -2714,7 +2714,7 @@ StudioCreationRuns 的关闭按钮经 CloseTask 确认，提交 confirmed、vers
 
 [`cy.projectHistory.createProjectHistoryAccess`](cy.md#fn171) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/{historyId}/access` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectHistoryController.createAccess](routes.md#r426) · 仅模板匹配 · 仅静态
+[ProjectHistoryController.createAccess](routes.md#r426) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/history-mutations.ts) · [用例](../../apps/web/test/ui-ux-cy-history.spec.mts) · [旧表 632 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L633)
 
@@ -2726,7 +2726,7 @@ purpose 为 preview。恢复后另发一次 access 请求，核对签发地址�
 
 [`cy.projectHistory.createProjectHistoryAccess`](cy.md#fn171) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/{historyId}/access` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectHistoryController.createAccess](routes.md#r426) · 仅模板匹配 · 仅静态
+[ProjectHistoryController.createAccess](routes.md#r426) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/history-mutations.ts) · [用例](../../apps/web/test/ui-ux-cy-history.spec.mts) · [旧表 633 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L634)
 
@@ -2738,7 +2738,7 @@ purpose 为 download。恢复后签发一次下载链接，文件内容通过返
 
 [`cy.projectHistory.recycleProjectHistory`](cy.md#fn179) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/{historyId}/recycle` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectHistoryController.recycle](routes.md#r427) · 仅模板匹配 · 仅静态
+[ProjectHistoryController.recycle](routes.md#r427) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/history-mutations.ts) · [用例](../../apps/web/test/cy-008-pause-history-browser.test.mts) · [旧表 634 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L635)
 
@@ -2748,7 +2748,7 @@ purpose 为 download。恢复后签发一次下载链接，文件内容通过返
 
 [`cy.projectHistory.restoreProjectHistory`](cy.md#fn182) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/{historyId}/restore` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectHistoryController.restore](routes.md#r430) · 仅模板匹配 · 仅静态
+[ProjectHistoryController.restore](routes.md#r430) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/history-mutations.ts) · [用例](../../apps/web/test/cy-008-pause-history-browser.test.mts) · [旧表 635 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L636)
 
@@ -2758,7 +2758,7 @@ purpose 为 download。恢复后签发一次下载链接，文件内容通过返
 
 [`cy.projectHistory.addProjectHistoryReference`](cy.md#fn169) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/{historyId}/references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectHistoryController.createReference](routes.md#r428) · 仅模板匹配 · 仅静态
+[ProjectHistoryController.createReference](routes.md#r428) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/history-mutations.ts) · [用例](../../apps/web/test/cy-008-pause-history-browser.test.mts) · [旧表 636 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L637)
 
@@ -2768,7 +2768,7 @@ purpose 为 download。恢复后签发一次下载链接，文件内容通过返
 
 [`cy.projectHistory.releaseProjectHistoryReference`](cy.md#fn180) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/history/{historyId}/references/{referenceId}/release` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectHistoryController.releaseReference](routes.md#r429) · 仅模板匹配 · 仅静态
+[ProjectHistoryController.releaseReference](routes.md#r429) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/history/history-mutations.ts) · [用例](../../apps/web/test/cy-008-pause-history-browser.test.mts) · [旧表 637 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L638)
 
@@ -2778,7 +2778,7 @@ purpose 为 download。恢复后签发一次下载链接，文件内容通过返
 
 [`cy.bookCreation.removeStudioRun`](cy.md#fn38) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/runs/{runId}/remove` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationRemove](routes.md#r267) · 仅模板匹配 · 仅静态
+[BookController.creationRemove](routes.md#r267) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationActions.ts) · [用例](../../apps/web/test/cy-008-pause-history-browser.test.mts) · [旧表 638 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L639)
 
@@ -2830,7 +2830,7 @@ createProjectHistoryAccess 为同一 historyId 的第 1 版单独 POST 签发 do
 
 [`cy.gallery.listGalleryEntries`](cy.md#fn154) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/entries` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listEntries](routes.md#r53) · 仅模板匹配 · 仅静态
+[GalleryController.listEntries](routes.md#r53) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 642 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L643)
 
@@ -2842,7 +2842,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.gallery.listGalleryTemplates`](cy.md#fn156) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/templates?includeRetired=true` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listTemplates](routes.md#r59) · 仅模板匹配 · 仅静态
+[GalleryController.listTemplates](routes.md#r59) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 643 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L644)
 
@@ -2854,7 +2854,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.gallery.createGalleryTemplate`](cy.md#fn153) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/templates` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.createTemplate](routes.md#r319) · 仅模板匹配 · 仅静态
+[GalleryController.createTemplate](routes.md#r319) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 644 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L645)
 
@@ -2864,7 +2864,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.gallery.updateGalleryTemplate`](cy.md#fn160) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/templates/{templateId}/update` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.updateTemplate](routes.md#r321) · 仅模板匹配 · 仅静态
+[GalleryController.updateTemplate](routes.md#r321) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 645 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L646)
 
@@ -2874,7 +2874,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.gallery.retireGalleryTemplate`](cy.md#fn159) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/templates/{templateId}/retire` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.retireTemplate](routes.md#r320) · 仅模板匹配 · 仅静态
+[GalleryController.retireTemplate](routes.md#r320) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 646 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L647)
 
@@ -2884,7 +2884,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.gallery.listHistoryClips`](cy.md#fn157) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/history-clips` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listClips](routes.md#r56) · 仅模板匹配 · 仅静态
+[GalleryController.listClips](routes.md#r56) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 647 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L648)
 
@@ -2894,7 +2894,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.gallery.changeHistoryClip`](cy.md#fn151) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/history-clips/{clipId}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.deleteClip](routes.md#r316) · 仅模板匹配 · 仅静态
+[GalleryController.deleteClip](routes.md#r316) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 648 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L649)
 
@@ -2904,7 +2904,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.gallery.changeHistoryClip`](cy.md#fn151) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/history-clips/{clipId}/restore` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.restoreClip](routes.md#r317) · 仅模板匹配 · 仅静态
+[GalleryController.restoreClip](routes.md#r317) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 649 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L650)
 
@@ -2914,7 +2914,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.gallery.listGalleryTasks`](cy.md#fn155) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listTasks](routes.md#r57) · 仅模板匹配 · 仅静态
+[GalleryController.listTasks](routes.md#r57) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 650 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L651)
 
@@ -2924,7 +2924,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.gallery.createGalleryTask`](cy.md#fn152) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.createTask](routes.md#r318) · 仅模板匹配 · 仅静态
+[GalleryController.createTask](routes.md#r318) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 651 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L652)
 
@@ -2934,7 +2934,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.gallery.readGalleryTask`](cy.md#fn158) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.readTask](routes.md#r58) · 仅模板匹配 · 仅静态
+[GalleryController.readTask](routes.md#r58) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 652 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L653)
 
@@ -2944,7 +2944,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.cyAssets.saveStyle`](cy.md#fn62) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/templates` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.createTemplate](routes.md#r319) · 仅模板匹配 · 仅静态
+[GalleryController.createTemplate](routes.md#r319) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/gallery/GalleryPanel.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 653 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L654)
 
@@ -2954,7 +2954,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.mediaURL`](shared.md#fn661) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles/{bundleId}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 url
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 合成探针 url
 
 [入口](../../apps/web/app/workbench/gallery/StyleBrowser.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 654 · url](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L655)
 
@@ -2970,7 +2970,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.bookStudio.listStudioBooks`](cy.md#fn50) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/books` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.listBooks](routes.md#r30) · 仅模板匹配 · 仅静态
+[BookController.listBooks](routes.md#r30) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useBookStudioShelf.ts) · [用例](../../apps/web/test/cy-012-book-studio-creation-browser.test.mts) · [旧表 656 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L657)
 
@@ -2980,7 +2980,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.bookStudio.importStudioPdf`](cy.md#fn49) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.importBook](routes.md#r261) · 仅模板匹配 · 仅静态
+[BookController.importBook](routes.md#r261) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useBookStudio.ts) · [用例](../../apps/web/test/cy-012-book-studio-creation-browser.test.mts) · [旧表 657 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L658)
 
@@ -2990,7 +2990,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.bookStudio.configureStudioBook`](cy.md#fn45) · `PATCH /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.configureBook](routes.md#r211) · 仅模板匹配 · 仅静态
+[BookController.configureBook](routes.md#r211) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useBookStudioShelf.ts) · [用例](../../apps/web/test/cy-book-settings.test.mts) · [旧表 658 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L659)
 
@@ -3000,7 +3000,7 @@ GalleryPanel 经 useGalleryCatalog 不带筛选参数加载，来源与用途筛
 
 [`cy.bookStudio.openStudioBook`](cy.md#fn53) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.openBook](routes.md#r31) · 仅模板匹配 · 仅静态
+[BookController.openBook](routes.md#r31) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useBookStudioShelf.ts) · [用例](../../apps/web/test/cy-012-book-studio-creation-browser.test.mts) · [旧表 659 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L660)
 
@@ -3024,7 +3024,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.bookPages.loadSourcePageImage`](cy.md#fn42) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/pages/{pageNumber}/image` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[BookController.getPageImage](routes.md#r37) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioOriginalPageViewer.tsx) · [用例](../../apps/web/test/studio-creation-model.test.mts) · [旧表 661 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L662)
 
@@ -3042,7 +3042,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`shared.models.fetchModelSelections`](shared.md#fn720) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/models/selections` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.listSelections](routes.md#r72) · 仅模板匹配 · 仅静态
+[ModelSelectionController.listSelections](routes.md#r72) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioIdeaGeneration.tsx) · [用例](../../apps/web/test/cy-011-research.spec.mts) · [旧表 663 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L664)
 
@@ -3052,7 +3052,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.cyAttempt.studioIdeaActor`](cy.md#fn65) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioIdeaGeneration.tsx) · [用例](../../apps/web/test/studio-creation-model.test.mts) · [旧表 664 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L665)
 
@@ -3064,7 +3064,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.frameStudio.listStudioAssets`](cy.md#fn134) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/assets` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioIdeaReferences.tsx) · [用例](../../apps/web/test/cy-011-book-reference-browser.test.mts) · [旧表 665 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L666)
 
@@ -3074,7 +3074,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.frameStudio.listStudioAssets`](cy.md#fn134) · `GET /api/cy/frame-jobs/{workspaceId}/workbenches/cy/projects/{projectId}/frame-jobs/assets` · [BFF](../../apps/web/app/api/cy/frame-jobs/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioReferences.tsx) · [用例](../../apps/web/test/cy-011-book-reference-browser.test.mts) · [旧表 666 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L667)
 
@@ -3084,7 +3084,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.gallery.listGalleryEntries`](cy.md#fn154) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/entries?mode=style` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listEntries](routes.md#r53) · 仅模板匹配 · 仅静态
+[GalleryController.listEntries](routes.md#r53) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioReferences.tsx) · [用例](../../apps/web/test/cy-011-book-reference-browser.test.mts) · [旧表 667 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L668)
 
@@ -3094,7 +3094,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.gallery.listGalleryTemplates`](cy.md#fn156) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/templates` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listTemplates](routes.md#r59) · 仅模板匹配 · 仅静态
+[GalleryController.listTemplates](routes.md#r59) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioGallery.tsx) · [用例](../../apps/web/test/cy-011-book-reference-browser.test.mts) · [旧表 668 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L669)
 
@@ -3106,7 +3106,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.gallery.listHistoryClips`](cy.md#fn157) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/history-clips` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listClips](routes.md#r56) · 仅模板匹配 · 仅静态
+[GalleryController.listClips](routes.md#r56) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioGallery.tsx) · [用例](../../apps/web/test/business-fields-cy-gallery.spec.mts) · [旧表 669 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L670) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L117)
 
@@ -3118,7 +3118,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.gallery.listGalleryTasks`](cy.md#fn155) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listTasks](routes.md#r57) · 仅模板匹配 · 仅静态
+[GalleryController.listTasks](routes.md#r57) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioGallery.tsx) · [用例](../../apps/web/test/business-fields-cy-gallery.spec.mts) · [旧表 670 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L671) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L118)
 
@@ -3130,7 +3130,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.gallery.readGalleryTask`](cy.md#fn158) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.readTask](routes.md#r58) · 仅模板匹配 · 仅静态
+[GalleryController.readTask](routes.md#r58) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioGallery.tsx) · [用例](../../apps/web/test/business-fields-cy-gallery.spec.mts) · [旧表 671 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L672) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L119)
 
@@ -3142,7 +3142,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.bookStudio.updateStudioDraft`](cy.md#fn56) · `PATCH /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.updateDraft](routes.md#r212) · 仅模板匹配 · 仅静态
+[BookController.updateDraft](routes.md#r212) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioReferences.tsx) · [用例](../../apps/web/test/business-fields-cy-gallery.spec.mts) · [旧表 672 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L673) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L120)
 
@@ -3154,7 +3154,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.cyAssets.saveStyle`](cy.md#fn62) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/templates` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.createTemplate](routes.md#r319) · 仅模板匹配 · 仅静态
+[GalleryController.createTemplate](routes.md#r319) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioGallery.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 673 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L674)
 
@@ -3164,7 +3164,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.bookStudio.registerStudioReference`](cy.md#fn54) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.registerReference](routes.md#r280) · 仅模板匹配 · 仅静态
+[BookController.registerReference](routes.md#r280) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioIdeaReferences.tsx) · [用例](../../apps/web/test/cy-011-book-reference-browser.test.mts) · [旧表 674 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L675)
 
@@ -3174,7 +3174,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.bookStudio.generateStudioIdeas`](cy.md#fn47) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/ideas` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.generateIdeas](routes.md#r278) · 仅模板匹配 · 仅静态
+[BookController.generateIdeas](routes.md#r278) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioIdeasPanel.tsx) · [用例](../../apps/web/test/cy-011-book-studio-browser.test.mts) · [旧表 675 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L676)
 
@@ -3186,7 +3186,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.bookStudio.generateStudioIdeas`](cy.md#fn47) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/ideas` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.generateIdeas](routes.md#r278) · 仅模板匹配 · 仅静态
+[BookController.generateIdeas](routes.md#r278) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioIdeaGeneration.tsx) · [用例](../../apps/web/test/cy-011-research.spec.mts) · [旧表 676 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L677)
 
@@ -3196,7 +3196,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.bookStudio.selectStudioIdea`](cy.md#fn55) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/ideas/{ideaId}/select` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.selectIdea](routes.md#r279) · 仅模板匹配 · 仅静态
+[BookController.selectIdea](routes.md#r279) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioIdeasPanel.tsx) · [用例](../../apps/web/test/cy-011-book-studio-browser.test.mts) · [旧表 677 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L678)
 
@@ -3206,7 +3206,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.bookStudio.updateStudioDraft`](cy.md#fn56) · `PATCH /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.updateDraft](routes.md#r212) · 仅模板匹配 · 仅静态
+[BookController.updateDraft](routes.md#r212) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/book-studio-actions.ts) · [用例](../../apps/web/test/cy-011-book-studio-browser.test.mts) · [旧表 678 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L679)
 
@@ -3216,7 +3216,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.bookStudio.updateStudioDraft`](cy.md#fn56) · `PATCH /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.updateDraft](routes.md#r212) · 仅模板匹配 · 仅静态
+[BookController.updateDraft](routes.md#r212) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioReferences.tsx) · [用例](../../apps/web/test/cy-011-book-reference-browser.test.mts) · [旧表 679 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L680)
 
@@ -3226,7 +3226,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.bookStudio.uploadStudioAudio`](cy.md#fn57) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}/audio?revision={revision}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.uploadAudio](routes.md#r271) · 仅模板匹配 · 仅静态
+[BookController.uploadAudio](routes.md#r271) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/book-studio-actions.ts) · [用例](../../apps/web/test/cy-011-book-studio-browser.test.mts) · [旧表 680 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L681)
 
@@ -3236,7 +3236,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.bookStudio.lockStudioDraft`](cy.md#fn51) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}/lock` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.lockDraft](routes.md#r276) · 仅模板匹配 · 仅静态
+[BookController.lockDraft](routes.md#r276) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/book-studio-actions.ts) · [用例](../../apps/web/test/cy-011-book-studio-browser.test.mts) · [旧表 681 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L682)
 
@@ -3246,7 +3246,7 @@ openStudioBook 重开书籍，服务端按 filmVersionId 签发 preview 授权�
 
 [`cy.bookStudio.generateStudioLayouts`](cy.md#fn48) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}/layouts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.generateLayouts](routes.md#r275) · 仅模板匹配 · 仅静态
+[BookController.generateLayouts](routes.md#r275) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/book-studio-actions.ts) · [用例](../../apps/web/test/cy-011-book-studio-browser.test.mts) · [旧表 682 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L683)
 
@@ -3298,7 +3298,7 @@ generateStudioLayouts 携带的 preview 授权由大图复用。浏览器原生 
 
 [`cy.bookStudio.approveStudioDraft`](cy.md#fn43) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}/approve` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.approveDraft](routes.md#r270) · 仅模板匹配 · 仅静态
+[BookController.approveDraft](routes.md#r270) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/book-studio-actions.ts) · [用例](../../apps/web/test/cy-011-book-studio-browser.test.mts) · [旧表 686 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L687)
 
@@ -3308,7 +3308,7 @@ generateStudioLayouts 携带的 preview 授权由大图复用。浏览器原生 
 
 [`cy.bookStudio.finalizeStudioDraft`](cy.md#fn46) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}/final` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.finalizeDraft](routes.md#r274) · 仅模板匹配 · 仅静态
+[BookController.finalizeDraft](routes.md#r274) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/book-studio-actions.ts) · [用例](../../apps/web/test/cy-011-book-studio-browser.test.mts) · [旧表 687 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L688)
 
@@ -3346,7 +3346,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.bookStudio.oneClickStudioDraft`](cy.md#fn52) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}/one-click` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.oneClickDraft](routes.md#r277) · 仅模板匹配 · 仅静态
+[BookController.oneClickDraft](routes.md#r277) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/book-studio-actions.ts) · [用例](../../apps/web/test/cy-011-book-studio-browser.test.mts) · [旧表 690 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L691)
 
@@ -3356,7 +3356,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.list`](shared.md#fn660) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.list](routes.md#r38) · 仅模板匹配 · 合成探针 fetch
+[BundleController.list](routes.md#r38) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StyleCover.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 691 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L692)
 
@@ -3366,7 +3366,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.detail`](shared.md#fn659) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles/{bundleId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[BundleController.item](routes.md#r39) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StyleCover.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 692 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L693)
 
@@ -3376,7 +3376,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.cyAssets.readMedia`](cy.md#fn61) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles/{bundleId}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StyleCover.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 693 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L694)
 
@@ -3386,7 +3386,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.cyAssets.readMedia`](cy.md#fn61) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles/{bundleId}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioGallery.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 694 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L695)
 
@@ -3396,7 +3396,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.cyAssets.projectMedia`](cy.md#fn60) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioGallery.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 695 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L696)
 
@@ -3406,7 +3406,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.cyAssets.projectMedia`](cy.md#fn60) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioGallery.tsx) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 696 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L697)
 
@@ -3416,7 +3416,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.scriptPairingUpload.uploadCyVideoFile`](cy.md#fn210) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioReferences.tsx) · [用例](../../apps/web/test/cy-011-book-reference-browser.test.mts) · [旧表 697 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L698)
 
@@ -3426,7 +3426,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.scriptPairingUpload.uploadCyVideoFile`](cy.md#fn210) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioReferences.tsx) · [用例](../../apps/web/test/cy-011-book-reference-browser.test.mts) · [旧表 698 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L699)
 
@@ -3456,7 +3456,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.bookCreation.getStudioCreationCatalog`](cy.md#fn30) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationCatalog](routes.md#r33) · 仅模板匹配 · 合成探针 fetch
+[BookController.creationCatalog](routes.md#r33) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreation.ts) · [用例](../../apps/web/test/cy-cc0-catalog-browser.test.mts) · [旧表 702 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L703)
 
@@ -3468,7 +3468,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.bookCreation.refreshStudioSoundCatalog`](cy.md#fn37) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/sound-catalog/refresh` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationSoundCatalogRefresh](routes.md#r269) · 仅模板匹配 · 合成探针 fetch
+[BookController.creationSoundCatalogRefresh](routes.md#r269) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreation.ts) · [用例](../../apps/web/test/cy-cc0-catalog-browser.test.mts) · [旧表 703 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L704)
 
@@ -3480,7 +3480,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.bookCreation.getStudioCreationCatalog`](cy.md#fn30) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationCatalog](routes.md#r33) · 仅模板匹配 · 合成探针 fetch
+[BookController.creationCatalog](routes.md#r33) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreation.ts) · [用例](../../apps/web/test/cy-012-book-studio-creation-browser.test.mts) · [旧表 704 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L705)
 
@@ -3490,7 +3490,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.bookCreation.planStudioCreation`](cy.md#fn35) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}/creation/plan` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationPlan](routes.md#r273) · 仅模板匹配 · 仅静态
+[BookController.creationPlan](routes.md#r273) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationActions.ts) · [用例](../../apps/web/test/cy-012-book-studio-creation-browser.test.mts) · [旧表 705 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L706)
 
@@ -3500,7 +3500,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.bookCreation.planStudioCreation`](cy.md#fn35) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}/creation/plan` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationPlan](routes.md#r273) · 仅模板匹配 · 仅静态
+[BookController.creationPlan](routes.md#r273) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationActions.ts) · [用例](../../apps/web/test/cy-014-book-sound.test.mts) · [旧表 706 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L707)
 
@@ -3512,7 +3512,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.bookCreation.createStudioCreation`](cy.md#fn29) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}/creation` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationCreate](routes.md#r272) · 仅模板匹配 · 仅静态
+[BookController.creationCreate](routes.md#r272) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationActions.ts) · [用例](../../apps/web/test/cy-012-book-studio-creation-browser.test.mts) · [旧表 707 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L708)
 
@@ -3522,7 +3522,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.bookCreation.createStudioCreation`](cy.md#fn29) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/drafts/{draftId}/creation` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationCreate](routes.md#r272) · 仅模板匹配 · 仅静态
+[BookController.creationCreate](routes.md#r272) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationActions.ts) · [用例](../../apps/web/test/cy-014-book-sound.test.mts) · [旧表 708 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L709)
 
@@ -3534,7 +3534,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.bookCreation.confirmStudioCreation`](cy.md#fn28) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/runs/{runId}/confirm` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationConfirm](routes.md#r266) · 仅模板匹配 · 仅静态
+[BookController.creationConfirm](routes.md#r266) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationActions.ts) · [用例](../../apps/web/test/cy-012-book-studio-creation-browser.test.mts) · [旧表 709 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L710)
 
@@ -3544,7 +3544,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.bookBatch.batchStudioCreation`](cy.md#fn18) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/batch` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationBatch](routes.md#r262) · 仅模板匹配 · 仅静态
+[BookController.creationBatch](routes.md#r262) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationActions.ts) · [用例](../../apps/web/test/cy-015-book-studio-batch-browser.test.mts) · [旧表 710 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L711)
 
@@ -3554,7 +3554,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.bookBatch.batchStudioCreation`](cy.md#fn18) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/batch` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationBatch](routes.md#r262) · 仅模板匹配 · 仅静态
+[BookController.creationBatch](routes.md#r262) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationActions.ts) · [用例](../../apps/web/test/business-fields-cy-sound.spec.mts) · [旧表 711 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L712)
 
@@ -3580,7 +3580,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.editor.fetchEditorState`](cy.md#fn105) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorController.getEditor](routes.md#r101) · 仅模板匹配 · 示例读回通过
+[EditorController.getEditor](routes.md#r101) · 成功 DTO 已绑定 · 示例读回通过
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/manuscript/use-manuscript-documents.ts) · [用例](../../apps/web/test/cy-013-manuscript-browser.test.mts) · [旧表 714 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L715)
 
@@ -3590,7 +3590,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`shared.preview.fetchPreviewAssets`](shared.md#fn742) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/manuscript/use-manuscript-documents.ts) · [用例](../../apps/web/test/cy-013-manuscript-browser.test.mts) · [旧表 715 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L716)
 
@@ -3662,7 +3662,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.sound.fetchSoundState`](cy.md#fn213) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/sound` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[SoundController.state](routes.md#r108) · 仅模板匹配 · 仅静态
+[SoundController.state](routes.md#r108) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-sound-state.ts) · [用例](../../apps/web/test/cy-014-sound-browser.test.mts) · [旧表 723 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L724)
 
@@ -3672,7 +3672,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.sound.fetchSoundState`](cy.md#fn213) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/sound` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[SoundController.state](routes.md#r108) · 仅模板匹配 · 仅静态
+[SoundController.state](routes.md#r108) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-sound-commands.ts) · [用例](../../apps/web/test/cy-014-sound-browser.test.mts) · [旧表 724 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L725)
 
@@ -3682,7 +3682,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.sound.saveSoundRevision`](cy.md#fn214) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/sound/revisions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[SoundController.save](routes.md#r396) · 仅模板匹配 · 仅静态
+[SoundController.save](routes.md#r396) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-sound-commands.ts) · [用例](../../apps/web/test/cy-014-sound-browser.test.mts) · [旧表 725 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L726)
 
@@ -3692,7 +3692,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.sound.saveSoundRevision`](cy.md#fn214) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/sound/revisions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[SoundController.save](routes.md#r396) · 仅模板匹配 · 仅静态
+[SoundController.save](routes.md#r396) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-sound-commands.ts) · [用例](../../apps/web/test/business-fields-cy-sound.spec.mts) · [旧表 726 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L727)
 
@@ -3704,7 +3704,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.sound.exportSoundRevision`](cy.md#fn212) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/sound/revisions/{revision}/exports` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[SoundController.exportRevision](routes.md#r397) · 仅模板匹配 · 仅静态
+[SoundController.exportRevision](routes.md#r397) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-sound-commands.ts) · [用例](../../apps/web/test/cy-014-sound-browser.test.mts) · [旧表 727 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L728)
 
@@ -3714,7 +3714,7 @@ finalizeStudioDraft 返回按 filmVersionId 签发的 preview 授权。浏览器
 
 [`cy.sound.exportSoundRevision`](cy.md#fn212) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/sound/revisions/{revision}/exports` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[SoundController.exportRevision](routes.md#r397) · 仅模板匹配 · 仅静态
+[SoundController.exportRevision](routes.md#r397) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-sound-commands.ts) · [用例](../../apps/web/test/business-fields-cy-sound.spec.mts) · [旧表 728 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L729)
 
@@ -3740,7 +3740,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.sound.verifySoundExport`](cy.md#fn217) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/sound/exports/{exportId}/verify` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[SoundController.verifyExport](routes.md#r395) · 仅模板匹配 · 仅静态
+[SoundController.verifyExport](routes.md#r395) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-sound-commands.ts) · [用例](../../apps/web/test/cy-014-sound-browser.test.mts) · [旧表 730 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L731)
 
@@ -3750,7 +3750,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.sound.compareSoundExports`](cy.md#fn211) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/sound/compare?left={left}&right={right}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[SoundController.compare](routes.md#r109) · 仅模板匹配 · 仅静态
+[SoundController.compare](routes.md#r109) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-sound-commands.ts) · [用例](../../apps/web/test/cy-014-sound-browser.test.mts) · [旧表 731 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L732)
 
@@ -3760,7 +3760,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.list`](shared.md#fn660) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.list](routes.md#r38) · 仅模板匹配 · 合成探针 fetch
+[BundleController.list](routes.md#r38) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/sound-picker.ts) · [用例](../../apps/web/test/ui-ux-cy-sound-pick.spec.mts) · [旧表 732 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L733)
 
@@ -3770,7 +3770,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.detail`](shared.md#fn659) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles/{bundleId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[BundleController.item](routes.md#r39) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/sound-picker.ts) · [用例](../../apps/web/test/ui-ux-cy-sound-pick.spec.mts) · [旧表 733 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L734)
 
@@ -3780,7 +3780,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.cyAssets.readMedia`](cy.md#fn61) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/bundles/{bundleId}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/sound-picker.ts) · [用例](../../apps/web/test/cy-data.spec.mts) · [旧表 734 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L735)
 
@@ -3790,7 +3790,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.cyAssets.projectMedia`](cy.md#fn60) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/sound-picker.ts) · [用例](../../apps/web/test/ui-ux-cy-sound-pick.spec.mts) · [旧表 735 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L736)
 
@@ -3800,7 +3800,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.cyAssets.projectMedia`](cy.md#fn60) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/sound-picker.ts) · [用例](../../apps/web/test/ui-ux-cy-sound-pick.spec.mts) · [旧表 736 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L737)
 
@@ -3818,7 +3818,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.bookBatch.listStudioCreationBatches`](cy.md#fn22) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/batches` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationBatchList](routes.md#r35) · 仅模板匹配 · 仅静态
+[BookController.creationBatchList](routes.md#r35) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationBatchState.ts) · [用例](../../apps/web/test/cy-batch-queue-browser.test.mts) · [旧表 738 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L739)
 
@@ -3828,7 +3828,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.bookBatch.cancelStudioCreationBatchPending`](cy.md#fn19) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/batches/{batchId}/cancel-pending` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationBatchCancel](routes.md#r264) · 仅模板匹配 · 仅静态
+[BookController.creationBatchCancel](routes.md#r264) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationBatchState.ts) · [用例](../../apps/web/test/cy-batch-queue-browser.test.mts) · [旧表 739 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L740)
 
@@ -3838,7 +3838,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.bookBatch.stopStudioCreationRun`](cy.md#fn25) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/runs/{runId}/stop` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationStop](routes.md#r268) · 仅模板匹配 · 合成探针 fetch
+[BookController.creationStop](routes.md#r268) · 成功 DTO 已绑定 · 合成探针 fetch
 
 — · [用例](../../apps/web/test/cy-book-stop-client.test.mts) · 无精确旧行
 
@@ -3852,7 +3852,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.bookBatch.getStudioCreationBatch`](cy.md#fn20) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/batches/{batchId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationBatchGet](routes.md#r36) · 仅模板匹配 · 仅静态
+[BookController.creationBatchGet](routes.md#r36) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationBatchState.ts) · [用例](../../apps/web/test/cy-015-book-studio-batch-browser.test.mts) · [旧表 740 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L741)
 
@@ -3862,7 +3862,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.bookBatch.retryStudioCreationBatch`](cy.md#fn24) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/batches/{batchId}/retry` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationBatchRetry](routes.md#r265) · 仅模板匹配 · 仅静态
+[BookController.creationBatchRetry](routes.md#r265) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationActions.ts) · [用例](../../apps/web/test/cy-015-book-studio-batch-browser.test.mts) · [旧表 741 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L742)
 
@@ -3872,7 +3872,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.bookBatch.getStudioCreationBatchStatus`](cy.md#fn21) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/batch/status` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationBatchStatus](routes.md#r34) · 仅模板匹配 · 仅静态
+[BookController.creationBatchStatus](routes.md#r34) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationBatchState.ts) · [用例](../../apps/web/test/cy-015-book-studio-batch-browser.test.mts) · [旧表 742 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L743)
 
@@ -3882,7 +3882,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.bookBatch.pairStudioBatch`](cy.md#fn23) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/batch/pair` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.creationBatchPair](routes.md#r263) · 仅模板匹配 · 仅静态
+[BookController.creationBatchPair](routes.md#r263) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationPairing.ts) · [用例](../../apps/web/test/cy-015-book-studio-batch-browser.test.mts) · [旧表 743 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L744)
 
@@ -3906,7 +3906,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.editorDelivery.createEditorHandoff`](cy.md#fn110) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/handoffs` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorDeliveryController.createHandoff](routes.md#r391) · 仅模板匹配 · 仅静态
+[EditorDeliveryController.createHandoff](routes.md#r391) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-delivery.ts) · [用例](../../apps/web/test/cy-016-delivery-browser.test.mts) · [旧表 746 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L747)
 
@@ -3916,7 +3916,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.editorDelivery.fetchEditorHandoffs`](cy.md#fn113) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/handoffs` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorDeliveryController.listHandoffs](routes.md#r105) · 仅模板匹配 · 仅静态
+[EditorDeliveryController.listHandoffs](routes.md#r105) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-delivery.ts) · [用例](../../apps/web/test/cy-016-delivery-browser.test.mts) · [旧表 747 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L748)
 
@@ -3926,7 +3926,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.editorDelivery.retryEditorExportItem`](cy.md#fn114) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/exports/{exportId}/items/{itemId}/retry` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorDeliveryController.retryExportItem](routes.md#r390) · 仅模板匹配 · 仅静态
+[EditorDeliveryController.retryExportItem](routes.md#r390) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-delivery.ts) · [用例](../../apps/web/test/ui-ux-cy-sound-pick.spec.mts) · [旧表 748 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L749)
 
@@ -3936,7 +3936,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.editorDelivery.downloadEditorExportItem`](cy.md#fn111) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/projects/{projectId}/editor/exports/{exportId}/items/{itemId}/download` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[EditorDeliveryController.downloadExportItem](routes.md#r104) · 仅模板匹配 · 仅静态
+[EditorDeliveryController.downloadExportItem](routes.md#r104) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/editor/use-editor-delivery.ts) · [用例](../../apps/web/test/cy-016-delivery-browser.test.mts) · [旧表 749 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L750)
 
@@ -3946,7 +3946,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.bookDownload.readExport`](cy.md#fn41) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.openBook](routes.md#r31) · 仅模板匹配 · 仅静态
+[BookController.openBook](routes.md#r31) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioFilmPlayback.tsx) · [用例](../../apps/web/test/cy-book-card-state.test.mts) · [旧表 750 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L751)
 
@@ -3958,7 +3958,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.bookDownload.downloadExport`](cy.md#fn40) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BookController.openBook](routes.md#r31) · 仅模板匹配 · 仅静态
+[BookController.openBook](routes.md#r31) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioFilmPlayback.tsx) · [用例](../../apps/web/test/cy-016-attachments.spec.mts) · [旧表 751 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L752)
 
@@ -3998,7 +3998,7 @@ exportSoundRevision 返回混音记录，重新打开时 fetchSoundState 回读�
 
 [`cy.bookDownload.downloadExport`](cy.md#fn40) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/books/StudioFilmPlayback.tsx) · [用例](../../apps/web/test/cy-016-attachments.spec.mts) · [旧表 755 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L756)
 

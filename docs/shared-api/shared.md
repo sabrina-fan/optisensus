@@ -363,7 +363,7 @@
 
 [`shared.workspace.readActor`](shared.md#fn799) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/cy-attempt.ts) · [用例](../../apps/web/test/business-actor.spec.mts) · [旧表 998 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L999) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L165)
 
@@ -373,7 +373,7 @@
 
 [`shared.workspace.readSession`](shared.md#fn800) · `GET /api/workbench` · [BFF](../../apps/web/app/api/workbench/route.ts)
 
-[IdentityController.workbench](routes.md#r20) · 仅模板匹配 · 示例读回通过 · 合成探针 fetch
+[IdentityController.workbench](routes.md#r20) · 成功 DTO 已绑定 · 示例读回通过 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/use-session-revalidation.ts) · [用例](../../apps/web/test/ui-ux-shell-identity.spec.mts) · [旧表 999 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1000)
 
@@ -383,7 +383,7 @@
 
 [`shared.workspace.listWorkspaces`](shared.md#fn798) · `GET /api/workbench/workbenches` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listWorkbenches](routes.md#r24) · 仅模板匹配 · 合成探针 fetch
+[AccessController.listWorkbenches](routes.md#r24) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/budget-review.ts) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 1000 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1001)
 
@@ -393,7 +393,7 @@
 
 [`shared.workspace.createProject`](shared.md#fn797) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.createProject](routes.md#r356) · 仅模板匹配 · 合成探针 fetch
+[AccessController.createProject](routes.md#r356) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/project-intent.ts) · [用例](../../apps/web/test/business-workspace.spec.mts) · [旧表 1001 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1002) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L166)
 
@@ -405,7 +405,7 @@
 
 [`shared.projectIntent.createProjectIntent`](shared.md#fn749) → [`shared.projectIntent.createProjectIntent.submit`](shared.md#fn751) · `GET /api/workbench` · [BFF](../../apps/web/app/api/workbench/route.ts)
 
-[IdentityController.workbench](routes.md#r20) · 仅模板匹配 · 合成探针 fetch
+[IdentityController.workbench](routes.md#r20) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/NewProject.tsx) · [用例](../../apps/web/test/business-project.spec.mts) · [旧表 1002 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1003) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L167)
 
@@ -417,7 +417,7 @@
 
 [`shared.projectIntent.createProjectIntent`](shared.md#fn749) → [`shared.projectIntent.createProjectIntent.submit`](shared.md#fn751) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.createProject](routes.md#r356) · 仅模板匹配 · 合成探针 fetch
+[AccessController.createProject](routes.md#r356) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/NewProject.tsx) · [用例](../../apps/web/test/business-project.spec.mts) · [旧表 1003 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1004) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L168)
 
@@ -429,7 +429,7 @@
 
 [`shared.projectIntent.createProjectIntent`](shared.md#fn749) → [`shared.projectIntent.createProjectIntent.submit`](shared.md#fn751) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.createProject](routes.md#r356) · 仅模板匹配 · 合成探针 fetch
+[AccessController.createProject](routes.md#r356) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/NewProject.tsx) · [用例](../../apps/web/test/business-workspace.spec.mts) · [旧表 1004 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1005) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L169)
 
@@ -449,7 +449,7 @@ shared.projectIntent.createProjectIntent.reset。重置表单的本地幂等键�
 
 [`shared.accessGuard.installAccessGuard`](shared.md#fn614) · `GET /api/workbench` · [BFF](../../apps/web/app/api/workbench/route.ts)
 
-[IdentityController.workbench](routes.md#r20) · 仅模板匹配 · 仅静态
+[IdentityController.workbench](routes.md#r20) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/WorkbenchAccessGuard.tsx) · [用例](../../apps/web/test/business-guard.spec.mts) · [旧表 1006 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1007)
 
@@ -459,7 +459,7 @@ shared.projectIntent.createProjectIntent.reset。重置表单的本地幂等键�
 
 [`shared.workspace.readSession`](shared.md#fn800) · `GET /api/workbench` · [BFF](../../apps/web/app/api/workbench/route.ts)
 
-[IdentityController.workbench](routes.md#r20) · 仅模板匹配 · 示例读回通过 · 合成探针 fetch
+[IdentityController.workbench](routes.md#r20) · 成功 DTO 已绑定 · 示例读回通过 · 合成探针 fetch
 
 [入口](../../apps/web/lib/business-api/host.ts) · [用例](../../apps/web/test/business-host.spec.mts) · [旧表 1007 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1008)
 
@@ -469,7 +469,7 @@ shared.projectIntent.createProjectIntent.reset。重置表单的本地幂等键�
 
 [`shared.accessGuard.installAccessGuard`](shared.md#fn614) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 仅静态
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/WorkbenchAccessGuard.tsx) · [用例](../../apps/web/test/business-guard.spec.mts) · [旧表 1008 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1009)
 
@@ -479,7 +479,7 @@ shared.projectIntent.createProjectIntent.reset。重置表单的本地幂等键�
 
 [`shared.workspace.readWorkbenchDetail`](shared.md#fn801) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 合成探针 fetch
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/workbench-access-guard.ts) · [用例](../../apps/web/test/business-workspace.spec.mts) · [旧表 1009 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1010)
 
@@ -493,7 +493,7 @@ shared.projectIntent.createProjectIntent.reset。重置表单的本地幂等键�
 
 [`shared.workspace.readWorkbenchDetail`](shared.md#fn801) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 合成探针 fetch
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/business-api/host.ts) · [用例](../../apps/web/test/business-host.spec.mts) · [旧表 1010 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1011)
 
@@ -511,7 +511,7 @@ bindBusinessHost 管理守卫及会话生命周期，迟到结果不渲染。
 
 [`shared.projectCover.requestCover`](shared.md#fn748) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/cover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.projectCover](routes.md#r95) · 仅模板匹配 · 仅静态
+[DeliveryController.projectCover](routes.md#r95) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/ProjectThumbnail.tsx) · [用例](../../apps/web/test/ui-home-thumbs.spec.mts) · [旧表 1012 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1013)
 
@@ -529,7 +529,7 @@ shared.projectCover.requestCover 从项目 /deliveries/cover 取得内嵌 JPEG�
 
 [`shared.projectCover.requestCover`](shared.md#fn748) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/cover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.projectCover](routes.md#r95) · 仅模板匹配 · 仅静态
+[DeliveryController.projectCover](routes.md#r95) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/ProjectThumbnail.tsx) · [用例](../../apps/web/test/business-workspace.spec.mts) · [旧表 1014 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1015) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L170)
 
@@ -543,7 +543,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.auth.signIn`](shared.md#fn638) · `POST /api/auth/sign-in/email` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[IdentityController.signIn](routes.md#r227) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/login/LoginForm.tsx) · [用例](../../apps/web/test/identity.spec.mts) · [旧表 1015 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1016)
 
@@ -553,7 +553,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.auth.forgotPassword`](shared.md#fn636) · `POST /api/auth/forgot-password` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[IdentityController.forgotPassword](routes.md#r224) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/forgot-password/ForgotPasswordForm.tsx) · [用例](../../apps/web/test/identity.spec.mts) · [旧表 1016 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1017)
 
@@ -563,7 +563,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.auth.resetPassword`](shared.md#fn637) · `POST /api/auth/reset-password` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[IdentityController.resetPassword](routes.md#r226) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/reset-password/ResetPasswordForm.tsx) · [用例](../../apps/web/test/identity.spec.mts) · [旧表 1017 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1018)
 
@@ -573,7 +573,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.auth.changePassword`](shared.md#fn635) · `POST /api/auth/change-password` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[IdentityController.changePassword](routes.md#r223) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/change-password/ChangePasswordForm.tsx) · [用例](../../apps/web/test/identity.spec.mts) · [旧表 1018 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1019)
 
@@ -583,7 +583,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.auth.signOut`](shared.md#fn639) · `POST /api/auth/sign-out` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[IdentityController.signOut](routes.md#r228) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/WorkbenchShell.tsx) · [用例](../../apps/web/test/ui-sign-out.spec.mts) · [旧表 1019 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1020)
 
@@ -593,7 +593,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.admin.fetchAdminUsers`](shared.md#fn620) · `GET /api/workbench/workspaces/{workspaceId}/admin/users` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AdminConsoleController.listUsers](routes.md#r26) · 仅模板匹配 · 仅静态
+[AdminConsoleController.listUsers](routes.md#r26) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminUsersSection.tsx) · [用例](../../apps/web/test/ic-012-admin.spec.mts) · [旧表 1020 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1021)
 
@@ -623,7 +623,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.admin.fetchAdminExtensions`](shared.md#fn616) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/extensions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ExtensionsController.discover](routes.md#r51) · 仅模板匹配 · 仅静态
+[ExtensionsController.discover](routes.md#r51) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminSkillsSection.tsx) · [用例](../../apps/web/test/ic-012-admin.spec.mts) · [旧表 1023 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1024)
 
@@ -633,7 +633,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.admin.fetchAdminLogs`](shared.md#fn617) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/observability/records?limit={limit}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ObservabilityController.listRecords](routes.md#r77) · 仅模板匹配 · 仅静态
+[ObservabilityController.listRecords](routes.md#r77) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminLogsSection.tsx) · [用例](../../apps/web/test/ic-012-admin.spec.mts) · [旧表 1024 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1025)
 
@@ -643,7 +643,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.admin.fetchAdminUsageSummary`](shared.md#fn619) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/summary` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.summary](routes.md#r208) · 仅模板匹配 · 仅静态
+[UsageController.summary](routes.md#r208) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminUsageSection.tsx) · [用例](../../apps/web/test/qa-budget-review-summary.spec.mts) · [旧表 1025 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1026)
 
@@ -655,7 +655,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.budgetReview.manager`](shared.md#fn646) · `GET /api/workbench/workbenches` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listWorkbenches](routes.md#r24) · 仅模板匹配 · 仅静态
+[AccessController.listWorkbenches](routes.md#r24) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminUsageSection.tsx) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 1026 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1027)
 
@@ -665,7 +665,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.budgetReview.listReviews`](shared.md#fn645) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/reviews` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.listReviews](routes.md#r206) · 仅模板匹配 · 仅静态
+[UsageController.listReviews](routes.md#r206) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 1027 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1028)
 
@@ -675,7 +675,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.budgetReview.listReviews`](shared.md#fn645) · `GET /api/workbench/workbenches` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listWorkbenches](routes.md#r24) · 仅模板匹配 · 仅静态
+[AccessController.listWorkbenches](routes.md#r24) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 1028 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1029)
 
@@ -685,7 +685,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.budgetReview.listReviews`](shared.md#fn645) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/reviews?status=all` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.listReviews](routes.md#r206) · 仅模板匹配 · 仅静态
+[UsageController.listReviews](routes.md#r206) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 1029 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1030)
 
@@ -695,7 +695,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.budgetReview.listReviews`](shared.md#fn645) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/reviews?cursor={cursor}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.listReviews](routes.md#r206) · 仅模板匹配 · 仅静态
+[UsageController.listReviews](routes.md#r206) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 1030 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1031)
 
@@ -705,7 +705,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.budgetReview.getReview`](shared.md#fn640) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/reviews/{reviewId}?projectId={projectId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.getReview](routes.md#r207) · 仅模板匹配 · 仅静态
+[UsageController.getReview](routes.md#r207) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 1031 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1032)
 
@@ -715,7 +715,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.budgetReview.submitReview`](shared.md#fn648) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/reviews/{reviewId}/actions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.applyReviewAction](routes.md#r592) · 仅模板匹配 · 仅静态
+[UsageController.applyReviewAction](routes.md#r592) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-live.spec.mts) · [旧表 1032 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1033)
 
@@ -735,7 +735,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.diagnostics.requestProbe`](shared.md#fn675) · `GET /api/workbench/admin/platform-probe` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.probePlatform](routes.md#r21) · 仅模板匹配 · 合成探针 fetch
+[AccessController.probePlatform](routes.md#r21) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/ConnectionDiagnostics.tsx) · [用例](../../apps/web/test/identity.spec.mts) · [旧表 1034 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1035)
 
@@ -745,7 +745,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.fetchModelCapabilities`](shared.md#fn718) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/models/capabilities?purpose=speech.transcribe` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-pairing/use-script-pairing-model.ts) · [用例](../../apps/web/test/ui-ux-cy-library-pairing.spec.mts) · [旧表 1035 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1036)
 
@@ -755,7 +755,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.fetchModelCapabilities`](shared.md#fn718) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/capabilities` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/settings/models/model-settings-data.ts) · [用例](../../apps/web/test/sh-004-models.spec.mts) · [旧表 1036 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1037)
 
@@ -765,7 +765,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.fetchModelCapabilities`](shared.md#fn718) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/capabilities` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/settings/models/model-settings-data.ts) · [用例](../../apps/web/test/business-fields-shared-models.spec.mts) · [旧表 1037 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1038) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L171)
 
@@ -775,7 +775,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.submitModelInvocation`](shared.md#fn726) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/invocations` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.submitInvocation](routes.md#r342) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.submitInvocation](routes.md#r342) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/ModelMemberForm.tsx) · [用例](../../apps/web/test/sh-004-models.spec.mts) · [旧表 1038 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1039)
 
@@ -785,7 +785,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.submitModelInvocation`](shared.md#fn726) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/invocations` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.submitInvocation](routes.md#r342) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.submitInvocation](routes.md#r342) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/ModelMemberForm.tsx) · [用例](../../apps/web/test/business-fields-shared-models.spec.mts) · [旧表 1039 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1040) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L172)
 
@@ -795,7 +795,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.fetchModelInvocation`](shared.md#fn719) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/invocations/{invocationId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.getInvocation](routes.md#r71) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.getInvocation](routes.md#r71) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/ModelMemberPanel.tsx) · [用例](../../apps/web/test/sh-004-models.spec.mts) · [旧表 1040 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1041)
 
@@ -805,7 +805,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.fetchModelSelections`](shared.md#fn720) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/selections` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.listSelections](routes.md#r72) · 仅模板匹配 · 仅静态
+[ModelSelectionController.listSelections](routes.md#r72) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/model-settings-data.ts) · [用例](../../apps/web/test/sh-004-models.spec.mts) · [旧表 1041 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1042)
 
@@ -815,7 +815,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.fetchModelSelections`](shared.md#fn720) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/selections` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.listSelections](routes.md#r72) · 仅模板匹配 · 仅静态
+[ModelSelectionController.listSelections](routes.md#r72) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/model-settings-data.ts) · [用例](../../apps/web/test/business-fields-shared-models.spec.mts) · [旧表 1042 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1043) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L173)
 
@@ -825,7 +825,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.saveModelSelection`](shared.md#fn725) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/selections/{purpose}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.upsertSelection](routes.md#r603) · 仅模板匹配 · 仅静态
+[ModelSelectionController.upsertSelection](routes.md#r603) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/ModelSelectionPanel.tsx) · [用例](../../apps/web/test/sh-004-models.spec.mts) · [旧表 1043 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1044)
 
@@ -835,7 +835,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.saveModelSelection`](shared.md#fn725) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/selections/{purpose}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.upsertSelection](routes.md#r603) · 仅模板匹配 · 仅静态
+[ModelSelectionController.upsertSelection](routes.md#r603) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/ModelSelectionPanel.tsx) · [用例](../../apps/web/test/business-fields-shared-models.spec.mts) · [旧表 1044 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1045) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L174)
 
@@ -845,7 +845,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.resetModelSelection`](shared.md#fn723) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/selections/{purpose}/reset` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.resetSelection](routes.md#r345) · 仅模板匹配 · 仅静态
+[ModelSelectionController.resetSelection](routes.md#r345) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/ModelSelectionPanel.tsx) · [用例](../../apps/web/test/model-settings-model.test.mts) · [旧表 1045 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1046)
 
@@ -857,7 +857,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.resetModelSelection`](shared.md#fn723) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/selections/{purpose}/reset` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.resetSelection](routes.md#r345) · 仅模板匹配 · 仅静态
+[ModelSelectionController.resetSelection](routes.md#r345) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/ModelSelectionPanel.tsx) · [用例](../../apps/web/test/business-fields-shared-models.spec.mts) · [旧表 1046 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1047) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L175)
 
@@ -867,7 +867,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.fetchIcSystemPrompts`](shared.md#fn717) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/system-prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.readSystemPrompts](routes.md#r73) · 仅模板匹配 · 仅静态
+[ModelSelectionController.readSystemPrompts](routes.md#r73) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic-generation-prompt.ts) · [用例](../../apps/web/test/model-settings-model.test.mts) · [旧表 1047 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1048)
 
@@ -879,7 +879,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.fetchIcSystemPrompts`](shared.md#fn717) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/system-prompts?editSkills=1` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.readSystemPrompts](routes.md#r73) · 仅模板匹配 · 仅静态
+[ModelSelectionController.readSystemPrompts](routes.md#r73) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/IcSystemPromptsPanel.tsx) · [用例](../../apps/web/test/qa71-ic-system-prompts.spec.mts) · [旧表 1048 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1049)
 
@@ -889,7 +889,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.saveIcSystemPrompts`](shared.md#fn724) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/models/system-prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.saveSystemPrompts](routes.md#r604) · 仅模板匹配 · 仅静态
+[ModelSelectionController.saveSystemPrompts](routes.md#r604) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/IcSystemPromptsPanel.tsx) · [用例](../../apps/web/test/qa71-ic-system-prompts.spec.mts) · [旧表 1049 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1050)
 
@@ -899,7 +899,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.models.fetchSkillOptions`](shared.md#fn721) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/system-prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.readSystemPrompts](routes.md#r73) · 仅模板匹配 · 仅静态
+[ModelSelectionController.readSystemPrompts](routes.md#r73) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/SystemSkillField.tsx) · [用例](../../apps/web/test/model-settings-model.test.mts) · [旧表 1050 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1051)
 
@@ -911,7 +911,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.fetchWorkflowSample`](shared.md#fn791) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows/samples` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.samples](routes.md#r195) · 仅模板匹配 · 仅静态
+[WorkflowController.samples](routes.md#r195) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/PublishedWorkflows.tsx) · [用例](../../apps/web/test/sh-005-workflows.spec.mts) · [旧表 1051 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1052)
 
@@ -921,7 +921,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.fetchWorkflowSample`](shared.md#fn791) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows/samples` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.samples](routes.md#r195) · 仅模板匹配 · 仅静态
+[WorkflowController.samples](routes.md#r195) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/workflows/workflow-control.ts) · [用例](../../apps/web/test/sh-005-workflows.spec.mts) · [旧表 1052 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1053)
 
@@ -931,7 +931,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.fetchWorkflowRuns`](shared.md#fn790) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows/runs` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.listRuns](routes.md#r193) · 仅模板匹配 · 仅静态
+[WorkflowController.listRuns](routes.md#r193) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/workflows/workflow-control.ts) · [用例](../../apps/web/test/sh-005-workflows.spec.mts) · [旧表 1053 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1054)
 
@@ -941,7 +941,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.createWorkflow`](shared.md#fn787) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.createWorkflow](routes.md#r569) · 仅模板匹配 · 仅静态
+[WorkflowController.createWorkflow](routes.md#r569) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/workflows/workflow-control.ts) · [用例](../../apps/web/test/sh-005-workflows.spec.mts) · [旧表 1054 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1055)
 
@@ -951,7 +951,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.createWorkflowRun`](shared.md#fn788) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows/{workflowId}/runs` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.createRun](routes.md#r570) · 仅模板匹配 · 仅静态
+[WorkflowController.createRun](routes.md#r570) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/workflows/workflow-control.ts) · [用例](../../apps/web/test/sh-005-workflows.spec.mts) · [旧表 1055 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1056)
 
@@ -961,7 +961,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.createWorkflowRun`](shared.md#fn788) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows/{workflowId}/runs` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.createRun](routes.md#r570) · 仅模板匹配 · 仅静态
+[WorkflowController.createRun](routes.md#r570) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/PublishedWorkflows.tsx) · [用例](../../apps/web/test/sh-workflow-run.spec.mts) · [旧表 1056 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1057)
 
@@ -971,7 +971,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.advanceWorkflowRun`](shared.md#fn786) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows/runs/{runId}/advance` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.advanceRun](routes.md#r572) · 仅模板匹配 · 仅静态
+[WorkflowController.advanceRun](routes.md#r572) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/workflows/workflow-control.ts) · [用例](../../apps/web/test/sh-005-workflows.spec.mts) · [旧表 1057 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1058)
 
@@ -981,7 +981,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.resumeWorkflowRun`](shared.md#fn795) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows/runs/{runId}/resume` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.resumeRun](routes.md#r573) · 仅模板匹配 · 仅静态
+[WorkflowController.resumeRun](routes.md#r573) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/workflows/workflow-control.ts) · [用例](../../apps/web/test/sh-005-workflows.spec.mts) · [旧表 1058 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1059)
 
@@ -991,7 +991,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.decideWorkflowStep`](shared.md#fn789) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows/runs/{runId}/steps/{stepId}/decision` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.decideStep](routes.md#r574) · 仅模板匹配 · 仅静态
+[WorkflowController.decideStep](routes.md#r574) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/workflows/workflow-control.ts) · [用例](../../apps/web/test/sh-005-workflows.spec.mts) · [旧表 1059 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1060)
 
@@ -1001,7 +1001,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.listPublished`](shared.md#fn792) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.listWorkflows](routes.md#r191) · 仅模板匹配 · 仅静态
+[WorkflowController.listWorkflows](routes.md#r191) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/PublishedWorkflows.tsx) · [用例](../../apps/web/test/sh-roles.spec.mts) · [旧表 1060 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1061)
 
@@ -1011,7 +1011,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.readPublished`](shared.md#fn794) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows/{workflowId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.getWorkflow](routes.md#r192) · 仅模板匹配 · 仅静态
+[WorkflowController.getWorkflow](routes.md#r192) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/PublishedWorkflows.tsx) · [用例](../../apps/web/test/sh-roles.spec.mts) · [旧表 1061 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1062)
 
@@ -1021,7 +1021,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.publishDefinition`](shared.md#fn793) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.createWorkflow](routes.md#r569) · 仅模板匹配 · 仅静态
+[WorkflowController.createWorkflow](routes.md#r569) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/PublishedWorkflows.tsx) · [用例](../../apps/web/test/sh-roles.spec.mts) · [旧表 1062 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1063)
 
@@ -1031,7 +1031,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.workflow.publishDefinition`](shared.md#fn793) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/workflows/{workflowId}/versions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[WorkflowController.updateWorkflow](routes.md#r571) · 仅模板匹配 · 仅静态
+[WorkflowController.updateWorkflow](routes.md#r571) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/PublishedWorkflows.tsx) · [用例](../../apps/web/test/sh-roles.spec.mts) · [旧表 1063 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1064)
 
@@ -1041,7 +1041,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.preview.fetchPreviewAssets`](shared.md#fn742) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/preview/use-preview-assets.ts) · [用例](../../apps/web/test/sh-002-preview-browser.test.mts) · [旧表 1064 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1065)
 
@@ -1051,7 +1051,7 @@ coverPath 构造交付路径，requestCover 接收 URL 和取消信号，返回�
 
 [`shared.preview.ensurePreviewProxy`](shared.md#fn741) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/{assetId}/versions/{versionId}/preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.ensurePreviewProxy](routes.md#r365) · 仅模板匹配 · 仅静态
+[AssetController.ensurePreviewProxy](routes.md#r365) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/preview/use-preview-lifecycle.ts) · [用例](../../apps/web/test/sh-002-preview-browser.test.mts) · [旧表 1065 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1066)
 
@@ -1075,7 +1075,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.preview.requestEditorAssetReadUrl`](shared.md#fn746) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/preview/OriginalMedia.tsx) · [用例](../../apps/web/test/business-fields-shared-media.spec.mts) · [旧表 1067 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1068) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L176)
 
@@ -1129,7 +1129,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.preview.mapPreviewTime`](shared.md#fn743) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/{assetId}/versions/{versionId}/preview/map` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.mapPreviewTime](routes.md#r368) · 仅模板匹配 · 仅静态
+[AssetController.mapPreviewTime](routes.md#r368) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/preview/use-preview-mapping.ts) · [用例](../../apps/web/test/sh-002-preview-browser.test.mts) · [旧表 1071 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1072)
 
@@ -1139,7 +1139,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.preview.releasePreviewLease`](shared.md#fn745) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/{assetId}/versions/{versionId}/preview/lease/release` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.releasePreviewLease](routes.md#r367) · 仅模板匹配 · 仅静态
+[AssetController.releasePreviewLease](routes.md#r367) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/preview/use-preview-lifecycle.ts) · [用例](../../apps/web/test/sh-002-preview-browser.test.mts) · [旧表 1072 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1073)
 
@@ -1149,7 +1149,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.preview.cleanupPreviewProxy`](shared.md#fn740) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/{assetId}/versions/{versionId}/preview/cleanup` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.cleanupPreviewProxy](routes.md#r366) · 仅模板匹配 · 仅静态
+[AssetController.cleanupPreviewProxy](routes.md#r366) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/preview/use-preview-cleanup.ts) · [用例](../../apps/web/test/sh-002-preview-browser.test.mts) · [旧表 1073 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1074)
 
@@ -1159,7 +1159,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.draft.listDrafts`](shared.md#fn678) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/drafts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DraftController.listDrafts](routes.md#r99) · 仅模板匹配 · 仅静态
+[DraftController.listDrafts](routes.md#r99) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/draft-store.ts) · [用例](../../apps/web/test/drafts.spec.mts) · [旧表 1074 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1075)
 
@@ -1169,7 +1169,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.draft.listDraftAssets`](shared.md#fn677) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/draft-store.ts) · [用例](../../apps/web/test/drafts.spec.mts) · [旧表 1075 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1076)
 
@@ -1179,7 +1179,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.draft.readDraft`](shared.md#fn680) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/drafts/{draftId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DraftController.getDraft](routes.md#r100) · 仅模板匹配 · 仅静态
+[DraftController.getDraft](routes.md#r100) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/draft-store.ts) · [用例](../../apps/web/test/drafts.spec.mts) · [旧表 1076 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1077)
 
@@ -1189,7 +1189,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.draft.createDraft`](shared.md#fn676) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/drafts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DraftController.createDraft](routes.md#r381) · 仅模板匹配 · 仅静态
+[DraftController.createDraft](routes.md#r381) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/draft-actions.ts) · [用例](../../apps/web/test/drafts.spec.mts) · [旧表 1077 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1078)
 
@@ -1199,7 +1199,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.draft.saveDraftVersion`](shared.md#fn685) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/drafts/{draftId}/versions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DraftController.saveVersion](routes.md#r388) · 仅模板匹配 · 仅静态
+[DraftController.saveVersion](routes.md#r388) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/draft-actions.ts) · [用例](../../apps/web/test/drafts.spec.mts) · [旧表 1078 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1079)
 
@@ -1209,7 +1209,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.draft.reconcileDraft`](shared.md#fn682) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/drafts/{draftId}/reconcile` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DraftController.reconcile](routes.md#r386) · 仅模板匹配 · 仅静态
+[DraftController.reconcile](routes.md#r386) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/draft-actions.ts) · [用例](../../apps/web/test/drafts.spec.mts) · [旧表 1079 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1080)
 
@@ -1219,7 +1219,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.draft.reauthorizeDraft`](shared.md#fn681) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/drafts/{draftId}/authorization` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DraftController.reauthorize](routes.md#r382) · 仅模板匹配 · 仅静态
+[DraftController.reauthorize](routes.md#r382) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/draft-actions.ts) · [用例](../../apps/web/test/drafts.spec.mts) · [旧表 1080 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1081)
 
@@ -1229,7 +1229,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.draft.publishDraft`](shared.md#fn679) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/drafts/{draftId}/publish` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DraftController.publish](routes.md#r385) · 仅模板匹配 · 仅静态
+[DraftController.publish](routes.md#r385) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/draft-actions.ts) · [用例](../../apps/web/test/drafts.spec.mts) · [旧表 1081 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1082)
 
@@ -1239,7 +1239,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.draft.requestDraftRender`](shared.md#fn684) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/drafts/{draftId}/render-requests` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DraftController.render](routes.md#r387) · 仅模板匹配 · 仅静态
+[DraftController.render](routes.md#r387) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/draft-actions.ts) · [用例](../../apps/web/test/drafts.spec.mts) · [旧表 1082 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1083)
 
@@ -1249,7 +1249,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.draft.requestDraftGrant`](shared.md#fn683) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/drafts/{draftId}/playback-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DraftController.playbackGrant](routes.md#r384) · 仅模板匹配 · 仅静态
+[DraftController.playbackGrant](routes.md#r384) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/draft-actions.ts) · [用例](../../apps/web/test/drafts.spec.mts) · [旧表 1083 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1084)
 
@@ -1259,7 +1259,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.draft.requestDraftGrant`](shared.md#fn683) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/drafts/{draftId}/download-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DraftController.downloadGrant](routes.md#r383) · 仅模板匹配 · 仅静态
+[DraftController.downloadGrant](routes.md#r383) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/draft-actions.ts) · [用例](../../apps/web/test/drafts.spec.mts) · [旧表 1084 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1085)
 
@@ -1269,7 +1269,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.delivery.listDeliveryArchives`](shared.md#fn671) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.listArchives](routes.md#r92) · 仅模板匹配 · 仅静态
+[DeliveryController.listArchives](routes.md#r92) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/delivery-archives-state.ts) · [用例](../../apps/web/test/delivery.spec.mts) · [旧表 1085 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1086)
 
@@ -1279,7 +1279,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.delivery.getDeliveryArchive`](shared.md#fn669) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/{archiveId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.getArchive](routes.md#r93) · 仅模板匹配 · 仅静态
+[DeliveryController.getArchive](routes.md#r93) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/delivery-archives-state.ts) · [用例](../../apps/web/test/delivery.spec.mts) · [旧表 1086 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1087)
 
@@ -1289,7 +1289,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.delivery.createDeliveryArchive`](shared.md#fn663) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.createArchive](routes.md#r374) · 仅模板匹配 · 仅静态
+[DeliveryController.createArchive](routes.md#r374) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/delivery-upload-state.ts) · [用例](../../apps/web/test/delivery.spec.mts) · [旧表 1087 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1088)
 
@@ -1299,7 +1299,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.delivery.retryDeliveryArchive`](shared.md#fn673) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/{archiveId}/retry` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.retryArchive](routes.md#r377) · 仅模板匹配 · 仅静态
+[DeliveryController.retryArchive](routes.md#r377) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/delivery-archives-state.ts) · [用例](../../apps/web/test/delivery.spec.mts) · [旧表 1088 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1089)
 
@@ -1309,7 +1309,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.delivery.issueDeliveryGrant`](shared.md#fn670) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/{archiveId}/items/{itemId}/download-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.issueDownloadGrant](routes.md#r375) · 仅模板匹配 · 仅静态
+[DeliveryController.issueDownloadGrant](routes.md#r375) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/delivery-client.ts) · [用例](../../apps/web/test/delivery.spec.mts) · [旧表 1089 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1090)
 
@@ -1319,7 +1319,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.delivery.createDeliveryDownloads`](shared.md#fn664) → [`shared.delivery.createDeliveryDownloads.downloadItem`](shared.md#fn666) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/{archiveId}/items/{itemId}/download-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.issueDownloadGrant](routes.md#r375) · 仅模板匹配 · 合成探针 fetch
+[DeliveryController.issueDownloadGrant](routes.md#r375) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/delivery-archives-state.ts) · [用例](../../apps/web/test/business-fields-shared-delivery.spec.mts) · [旧表 1090 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1091) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L177)
 
@@ -1329,7 +1329,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.delivery.createDeliveryDownloads`](shared.md#fn664) → [`shared.delivery.createDeliveryDownloads.downloadItem`](shared.md#fn666) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/{archiveId}/items/{itemId}/download-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.issueDownloadGrant](routes.md#r375) · 仅模板匹配 · 合成探针 fetch
+[DeliveryController.issueDownloadGrant](routes.md#r375) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/delivery-archives-state.ts) · [用例](../../apps/web/test/business-delivery.spec.mts) · [旧表 1091 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1092) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L178)
 
@@ -1339,7 +1339,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.delivery.renewDeliveryGrant`](shared.md#fn672) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/{archiveId}/items/{itemId}/download-grants/{grantId}/renew` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.renewDownloadGrant](routes.md#r376) · 仅模板匹配 · 仅静态
+[DeliveryController.renewDownloadGrant](routes.md#r376) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/delivery-client.ts) · [用例](../../apps/web/test/delivery.spec.mts) · [旧表 1092 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1093)
 
@@ -1349,7 +1349,7 @@ ensurePreviewProxy 同源 POST 到素材版本的 /preview 签发播放租约，
 
 [`shared.delivery.createDeliveryDownloads`](shared.md#fn664) → [`shared.delivery.createDeliveryDownloads.downloadItem`](shared.md#fn666) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/{archiveId}/items/{itemId}/download-grants/{grantId}/renew` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.renewDownloadGrant](routes.md#r376) · 仅模板匹配 · 合成探针 fetch
+[DeliveryController.renewDownloadGrant](routes.md#r376) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/delivery-archives-state.ts) · [用例](../../apps/web/test/business-delivery.spec.mts) · [旧表 1093 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1094) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L179)
 
@@ -1373,7 +1373,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.delivery.fetchDeliveryManifest`](shared.md#fn668) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/{archiveId}/manifest` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.getManifest](routes.md#r94) · 仅模板匹配 · 仅静态
+[DeliveryController.getManifest](routes.md#r94) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/delivery-client.ts) · [用例](../../apps/web/test/delivery.spec.mts) · [旧表 1095 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1096)
 
@@ -1383,7 +1383,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.delivery.createDeliveryDownloads`](shared.md#fn664) → [`shared.delivery.createDeliveryDownloads.downloadManifest`](shared.md#fn667) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/{archiveId}/manifest` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.getManifest](routes.md#r94) · 仅模板匹配 · 合成探针 fetch
+[DeliveryController.getManifest](routes.md#r94) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/delivery-archives-state.ts) · [用例](../../apps/web/test/business-fields-shared-delivery.spec.mts) · [旧表 1096 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1097) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L180)
 
@@ -1393,7 +1393,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.delivery.createDeliveryDownloads`](shared.md#fn664) → [`shared.delivery.createDeliveryDownloads.downloadManifest`](shared.md#fn667) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/deliveries/{archiveId}/manifest` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DeliveryController.getManifest](routes.md#r94) · 仅模板匹配 · 合成探针 fetch
+[DeliveryController.getManifest](routes.md#r94) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/delivery-archives-state.ts) · [用例](../../apps/web/test/delivery.spec.mts) · [旧表 1097 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1098)
 
@@ -1403,7 +1403,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.gallery.listGalleryEntries`](shared.md#fn690) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/entries` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listEntries](routes.md#r53) · 仅模板匹配 · 仅静态
+[GalleryController.listEntries](routes.md#r53) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 1098 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1099)
 
@@ -1413,7 +1413,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.gallery.listGalleryTemplates`](shared.md#fn692) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/templates?includeRetired=true` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listTemplates](routes.md#r59) · 仅模板匹配 · 仅静态
+[GalleryController.listTemplates](routes.md#r59) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 1099 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1100)
 
@@ -1423,7 +1423,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.gallery.createGalleryTemplate`](shared.md#fn689) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/templates` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.createTemplate](routes.md#r319) · 仅模板匹配 · 仅静态
+[GalleryController.createTemplate](routes.md#r319) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 1100 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1101)
 
@@ -1433,7 +1433,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.gallery.updateGalleryTemplate`](shared.md#fn696) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/templates/{templateId}/update` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.updateTemplate](routes.md#r321) · 仅模板匹配 · 仅静态
+[GalleryController.updateTemplate](routes.md#r321) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 1101 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1102)
 
@@ -1443,7 +1443,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.gallery.retireGalleryTemplate`](shared.md#fn695) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/templates/{templateId}/retire` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.retireTemplate](routes.md#r320) · 仅模板匹配 · 仅静态
+[GalleryController.retireTemplate](routes.md#r320) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 1102 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1103)
 
@@ -1453,7 +1453,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.gallery.listHistoryClips`](shared.md#fn693) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/history-clips` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listClips](routes.md#r56) · 仅模板匹配 · 仅静态
+[GalleryController.listClips](routes.md#r56) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 1103 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1104)
 
@@ -1463,7 +1463,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.gallery.changeHistoryClip`](shared.md#fn687) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/history-clips/{clipId}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.deleteClip](routes.md#r316) · 仅模板匹配 · 仅静态
+[GalleryController.deleteClip](routes.md#r316) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery-project.spec.mts) · [旧表 1104 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1105)
 
@@ -1473,7 +1473,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.gallery.changeHistoryClip`](shared.md#fn687) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/history-clips/{clipId}/restore` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.restoreClip](routes.md#r317) · 仅模板匹配 · 仅静态
+[GalleryController.restoreClip](routes.md#r317) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 1105 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1106)
 
@@ -1483,7 +1483,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.gallery.listGalleryTasks`](shared.md#fn691) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.listTasks](routes.md#r57) · 仅模板匹配 · 仅静态
+[GalleryController.listTasks](routes.md#r57) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 1106 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1107)
 
@@ -1493,7 +1493,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.gallery.createGalleryTask`](shared.md#fn688) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.createTask](routes.md#r318) · 仅模板匹配 · 仅静态
+[GalleryController.createTask](routes.md#r318) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 1107 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1108)
 
@@ -1503,7 +1503,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.gallery.readGalleryTask`](shared.md#fn694) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/cy/gallery/projects/{projectId}/tasks/{taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[GalleryController.readTask](routes.md#r58) · 仅模板匹配 · 仅静态
+[GalleryController.readTask](routes.md#r58) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/gallery-state.ts) · [用例](../../apps/web/test/gallery.spec.mts) · [旧表 1108 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1109)
 
@@ -1521,7 +1521,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.library.listLibraryItems`](shared.md#fn713) · `GET /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/items` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.listItems](routes.md#r154) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/useLibraryData.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 1110 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1111)
 
@@ -1531,7 +1531,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.library.compareLibraryFiles`](shared.md#fn710) · `POST /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/selection/compare` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.compareSelection](routes.md#r503) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/local-selection-model.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 1111 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1112)
 
@@ -1541,7 +1541,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.library.uploadLibraryFile`](shared.md#fn716) · `POST /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/items` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.uploadItem](routes.md#r502) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/local-selection-model.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 1112 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1113)
 
@@ -1551,7 +1551,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.library.deleteLibraryItem`](shared.md#fn711) · `DELETE /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/items/{itemId}` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.deleteItem](routes.md#r5) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/useLibraryData.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 1113 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1114)
 
@@ -1561,7 +1561,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.library.prepareLibrarySelection`](shared.md#fn714) · `POST /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/selection/prepare` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.prepareSelection](routes.md#r506) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/selection-model.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 1114 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1115)
 
@@ -1571,7 +1571,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.library.transitionLibraryJob`](shared.md#fn715) · `POST /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/selection/jobs/{jobId}/commit` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.commitJob](routes.md#r505) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/useSelectionController.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 1115 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1116)
 
@@ -1581,7 +1581,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.library.transitionLibraryJob`](shared.md#fn715) · `POST /api/cy/library/{workspaceId}/workbenches/cy/projects/{projectId}/library/selection/jobs/{jobId}/cancel` · [BFF](../../apps/web/app/api/cy/library/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[LibraryController.cancelJob](routes.md#r504) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/library/useSelectionController.ts) · [用例](../../apps/web/test/cy-002-library.spec.mts) · [旧表 1116 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1117)
 
@@ -1591,7 +1591,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.referenceEntry.saveReference`](shared.md#fn782) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[CatalogReferenceController.create](routes.md#r260) · 仅模板匹配 · 仅静态
+[CatalogReferenceController.create](routes.md#r260) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/reference/ReferenceEntry.tsx) · [用例](../../apps/web/test/reference-entry.spec.mts) · [旧表 1117 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1118) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L181)
 
@@ -1601,7 +1601,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.referenceEntry.readReference`](shared.md#fn779) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/reference` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[CatalogReferenceController.read](routes.md#r29) · 仅模板匹配 · 仅静态
+[CatalogReferenceController.read](routes.md#r29) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/reference/ReferenceEntry.tsx) · [用例](../../apps/web/test/reference-entry.spec.mts) · [旧表 1118 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1119) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L182)
 
@@ -1611,7 +1611,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.referenceAnalysis.analyzeReference`](shared.md#fn764) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/analysis` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[CatalogReferenceController.analyze](routes.md#r252) · 仅模板匹配 · 仅静态
+[CatalogReferenceController.analyze](routes.md#r252) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/analyze/ReferenceAnalysis.tsx) · [用例](../../apps/web/test/sh-ref-analyze.spec.mts) · [旧表 1119 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1120) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L183)
 
@@ -1621,7 +1621,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.assetCatalog.list`](shared.md#fn627) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetCatalogController.read](routes.md#r27) · 仅模板匹配 · 仅静态
+[AssetCatalogController.read](routes.md#r27) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Catalog.tsx) · [用例](../../apps/web/test/asset-catalog.spec.mts) · [旧表 1120 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1121) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L184)
 
@@ -1631,7 +1631,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.assetCatalog.detail`](shared.md#fn625) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetCatalogController.read](routes.md#r28) · 仅模板匹配 · 仅静态
+[AssetCatalogController.read](routes.md#r28) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Catalog.tsx) · [用例](../../apps/web/test/asset-catalog.spec.mts) · [旧表 1121 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1122) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L185)
 
@@ -1641,7 +1641,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.assetCatalog.save`](shared.md#fn631) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/entries` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetCatalogController.write](routes.md#r259) · 仅模板匹配 · 仅静态
+[AssetCatalogController.write](routes.md#r259) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Catalog.tsx) · [用例](../../apps/web/test/asset-catalog.spec.mts) · [旧表 1122 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1123) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L186)
 
@@ -1651,7 +1651,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.assetCatalog.remove`](shared.md#fn630) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/remove` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetCatalogController.write](routes.md#r256) · 仅模板匹配 · 仅静态
+[AssetCatalogController.write](routes.md#r256) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Catalog.tsx) · [用例](../../apps/web/test/asset-catalog.spec.mts) · [旧表 1123 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1124) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L187)
 
@@ -1661,7 +1661,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.assetCatalog.select`](shared.md#fn632) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/select` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetCatalogController.write](routes.md#r257) · 仅模板匹配 · 仅静态
+[AssetCatalogController.write](routes.md#r257) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Catalog.tsx) · [用例](../../apps/web/test/asset-catalog.spec.mts) · [旧表 1124 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1125) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L188)
 
@@ -1671,7 +1671,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.fileIntake.mountFileIntake`](shared.md#fn686) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Actions.tsx) · [用例](../../apps/web/test/file-intake.spec.mts) · [旧表 1125 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1126) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L189)
 
@@ -1681,7 +1681,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.fileIntake.mountFileIntake`](shared.md#fn686) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/uploads/{uploadId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.getUpload](routes.md#r91) · 仅模板匹配 · 仅静态
+[AssetController.getUpload](routes.md#r91) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Actions.tsx) · [用例](../../apps/web/test/file-intake.spec.mts) · [旧表 1126 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1127) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L190)
 
@@ -1691,7 +1691,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.fileIntake.mountFileIntake`](shared.md#fn686) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/uploads/{uploadId}/grant` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.renewUploadGrant](routes.md#r373) · 仅模板匹配 · 仅静态
+[AssetController.renewUploadGrant](routes.md#r373) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Actions.tsx) · [用例](../../apps/web/test/file-intake.spec.mts) · [旧表 1127 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1128) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L191)
 
@@ -1701,7 +1701,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.fileIntake.mountFileIntake`](shared.md#fn686) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Actions.tsx) · [用例](../../apps/web/test/file-intake.spec.mts) · [旧表 1128 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1129) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L192)
 
@@ -1711,7 +1711,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.assetCatalog.publish`](shared.md#fn628) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/publish` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetCatalogController.write](routes.md#r254) · 仅模板匹配 · 仅静态
+[AssetCatalogController.write](routes.md#r254) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Catalog.tsx) · [用例](../../apps/web/test/asset-catalog.spec.mts) · [旧表 1129 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1130) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L193)
 
@@ -1721,7 +1721,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.assetCatalog.withdraw`](shared.md#fn634) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/withdraw` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetCatalogController.write](routes.md#r258) · 仅模板匹配 · 仅静态
+[AssetCatalogController.write](routes.md#r258) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Catalog.tsx) · [用例](../../apps/web/test/asset-catalog.spec.mts) · [旧表 1130 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1131) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L194)
 
@@ -1731,7 +1731,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.assetCatalog.collect`](shared.md#fn622) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/collect` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetCatalogController.write](routes.md#r253) · 仅模板匹配 · 仅静态
+[AssetCatalogController.write](routes.md#r253) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Catalog.tsx) · [用例](../../apps/web/test/asset-catalog.spec.mts) · [旧表 1131 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1132) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L195)
 
@@ -1741,7 +1741,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.assetCatalog.read`](shared.md#fn629) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/asset-catalog/{id}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetCatalogController.write](routes.md#r255) · 仅模板匹配 · 仅静态
+[AssetCatalogController.write](routes.md#r255) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/asset-catalog/Catalog.tsx) · [用例](../../apps/web/test/asset-catalog.spec.mts) · [旧表 1132 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1133) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L196)
 
@@ -1765,7 +1765,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalAssets.listPersonalAssets`](shared.md#fn733) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.list](routes.md#r79) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.list](routes.md#r79) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1134 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1135) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L197)
 
@@ -1775,7 +1775,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalAssets.importPersonalAssets`](shared.md#fn732) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/import` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.importPackage](routes.md#r353) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.importPackage](routes.md#r353) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1135 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1136) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L198)
 
@@ -1785,7 +1785,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalAssets.createPersonalText`](shared.md#fn728) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.createEntry](routes.md#r346) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.createEntry](routes.md#r346) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1136 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1137) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L199)
 
@@ -1795,7 +1795,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalAssets.updatePersonalEntry`](shared.md#fn737) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/update` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.updateEntry](routes.md#r351) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.updateEntry](routes.md#r351) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1137 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1138) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L200)
 
@@ -1805,7 +1805,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalAssets.deletePersonalEntry`](shared.md#fn729) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.deleteEntry](routes.md#r347) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.deleteEntry](routes.md#r347) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1138 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1139) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L201)
 
@@ -1815,7 +1815,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalAssets.syncPersonalEntries`](shared.md#fn736) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/sync` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.sync](routes.md#r355) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.sync](routes.md#r355) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1139 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1140) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L202)
 
@@ -1825,7 +1825,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalAssets.reconcilePersonalAssets`](shared.md#fn735) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/reconcile` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.reconcile](routes.md#r354) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.reconcile](routes.md#r354) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1140 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1141)
 
@@ -1835,7 +1835,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalAssets.addPersonalReference`](shared.md#fn727) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.createReference](routes.md#r349) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.createReference](routes.md#r349) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1141 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1142) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L203)
 
@@ -1845,7 +1845,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalAssets.deletePersonalReference`](shared.md#fn730) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/references/{referenceId}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.deleteReference](routes.md#r350) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.deleteReference](routes.md#r350) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1142 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1143) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L204)
 
@@ -1855,7 +1855,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalAssets.readPersonalGrant`](shared.md#fn734) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.readGrant](routes.md#r348) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.readGrant](routes.md#r348) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-previews.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1143 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1144) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L205)
 
@@ -1865,7 +1865,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalAssets.exportPersonalAssets`](shared.md#fn731) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/export` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.exportPackage](routes.md#r352) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.exportPackage](routes.md#r352) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1144 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1145) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L206)
 
@@ -1875,7 +1875,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.personalPreviews.loadEntryPreviews`](shared.md#fn738) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.readGrant](routes.md#r348) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.readGrant](routes.md#r348) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 1145 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1146) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L207)
 
@@ -1927,7 +1927,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.prompts.listPromptCategories`](shared.md#fn757) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/categories` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.listCategories](routes.md#r198) · 仅模板匹配 · 仅静态
+[PromptController.listCategories](routes.md#r198) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-categories.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 1149 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1150) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L208)
 
@@ -1937,7 +1937,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.prompts.createPromptCategory`](shared.md#fn753) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/categories` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.createCategory](routes.md#r579) · 仅模板匹配 · 仅静态
+[PromptController.createCategory](routes.md#r579) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-categories.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 1150 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1151) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L209)
 
@@ -1947,7 +1947,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.prompts.updatePromptCategory`](shared.md#fn761) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/categories/{code}/update` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[PromptController.updateCategoryAlias](routes.md#r581) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-categories.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 1151 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1152) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L210)
 
@@ -1957,7 +1957,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.prompts.listPromptEntries`](shared.md#fn758) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts?page={page}&pageSize={pageSize}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.listPrompts](routes.md#r196) · 仅模板匹配 · 仅静态
+[PromptController.listPrompts](routes.md#r196) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-entries.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 1152 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1153) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L211)
 
@@ -1969,7 +1969,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.prompts.createPromptEntry`](shared.md#fn754) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.createPrompt](routes.md#r575) · 仅模板匹配 · 仅静态
+[PromptController.createPrompt](routes.md#r575) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-entries.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 1153 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1154) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L212)
 
@@ -1979,7 +1979,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.prompts.updatePromptEntry`](shared.md#fn762) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/{promptId}/update` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.updatePromptAlias](routes.md#r578) · 仅模板匹配 · 仅静态
+[PromptController.updatePromptAlias](routes.md#r578) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-entries.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 1154 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1155) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L213)
 
@@ -1989,7 +1989,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.prompts.deletePromptEntry`](shared.md#fn756) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/{promptId}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.deletePromptAlias](routes.md#r576) · 仅模板匹配 · 仅静态
+[PromptController.deletePromptAlias](routes.md#r576) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-entries.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 1155 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1156) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L214)
 
@@ -1999,7 +1999,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.prompts.createPromptReference`](shared.md#fn755) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/{promptId}/references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.createReference](routes.md#r577) · 仅模板匹配 · 仅静态
+[PromptController.createReference](routes.md#r577) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-references.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 1156 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1157) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L215)
 
@@ -2009,7 +2009,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.prompts.listPromptReferences`](shared.md#fn759) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.listReferences](routes.md#r199) · 仅模板匹配 · 仅静态
+[PromptController.listReferences](routes.md#r199) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-references.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 1157 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1158) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L216)
 
@@ -2019,7 +2019,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.prompts.readPromptReference`](shared.md#fn760) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/references/{referenceId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.readReference](routes.md#r200) · 仅模板匹配 · 仅静态
+[PromptController.readReference](routes.md#r200) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-references.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 1158 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1159) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L217)
 
@@ -2029,7 +2029,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.list`](shared.md#fn660) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/bundles` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.list](routes.md#r38) · 仅模板匹配 · 合成探针 fetch
+[BundleController.list](routes.md#r38) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/bundles/use-resources.ts) · [用例](../../apps/web/test/bundle-publish.spec.mts) · [旧表 1159 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1160)
 
@@ -2039,7 +2039,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.detail`](shared.md#fn659) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/bundles/{id}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.item](routes.md#r39) · 仅模板匹配 · 合成探针 fetch
+[BundleController.item](routes.md#r39) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/bundles/use-resources.ts) · [用例](../../apps/web/test/bundle-publish.spec.mts) · [旧表 1160 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1161)
 
@@ -2049,7 +2049,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.copy`](shared.md#fn658) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/bundles/{id}/copy` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.copy](routes.md#r282) · 仅模板匹配 · 合成探针 fetch
+[BundleController.copy](routes.md#r282) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/bundles/use-resources.ts) · [用例](../../apps/web/test/bundle-publish.spec.mts) · [旧表 1161 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1162)
 
@@ -2059,7 +2059,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.copy`](shared.md#fn658) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/bundles/{id}/copy` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.copy](routes.md#r282) · 仅模板匹配 · 合成探针 fetch
+[BundleController.copy](routes.md#r282) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/bundles/use-resources.ts) · [用例](../../apps/web/test/business-fields-shared-bundles.spec.mts) · [旧表 1162 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1163) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L218)
 
@@ -2069,7 +2069,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.save`](shared.md#fn662) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/bundles/{id}/save` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.save](routes.md#r283) · 仅模板匹配 · 合成探针 fetch
+[BundleController.save](routes.md#r283) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/bundles/use-resources.ts) · [用例](../../apps/web/test/bundle-publish.spec.mts) · [旧表 1163 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1164)
 
@@ -2079,7 +2079,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.save`](shared.md#fn662) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/bundles/{id}/save` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.save](routes.md#r283) · 仅模板匹配 · 合成探针 fetch
+[BundleController.save](routes.md#r283) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/bundles/use-resources.ts) · [用例](../../apps/web/test/business-fields-shared-bundles.spec.mts) · [旧表 1164 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1165) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L219)
 
@@ -2089,7 +2089,7 @@ delivery-client.ts 核对条目和版本后将授权地址交给浏览器链接�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.mediaURL`](shared.md#fn661) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/bundles/{id}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 url
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 合成探针 url
 
 [入口](../../apps/web/app/workbench/bundles/BundleShelf.tsx) · [用例](../../apps/web/test/bundle-publish.spec.mts) · [旧表 1165 · url](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1166)
 
@@ -2117,7 +2117,7 @@ shared.bundles.bundleClient.mediaURL 构造同源 GET /api/workbench/workspaces/
 
 [`shared.bundleAdmin.listBatches`](shared.md#fn652) · `GET /admin/bundles/api` · [BFF](../../apps/web/app/admin/bundles/api/[[...path]]/route.ts)
 
-无直连匹配 · 仅静态
+[BundleController.history](routes.md#r11) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/admin/bundles/use-bundles.ts) · [用例](../../apps/web/test/bundle-admin.spec.mts) · [旧表 1168 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1169)
 
@@ -2127,7 +2127,7 @@ shared.bundles.bundleClient.mediaURL 构造同源 GET /api/workbench/workspaces/
 
 [`shared.bundleAdmin.detail`](shared.md#fn651) · `GET /admin/bundles/api/{release}` · [BFF](../../apps/web/app/admin/bundles/api/[[...path]]/route.ts)
 
-无直连匹配 · 仅静态
+[BundleController.report](routes.md#r12) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/admin/bundles/use-bundles.ts) · [用例](../../apps/web/test/bundle-admin.spec.mts) · [旧表 1169 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1170)
 
@@ -2137,7 +2137,7 @@ shared.bundles.bundleClient.mediaURL 构造同源 GET /api/workbench/workspaces/
 
 [`shared.bundleAdmin.preview`](shared.md#fn653) · `POST /admin/bundles/api/preflight` · [BFF](../../apps/web/app/admin/bundles/api/[[...path]]/route.ts)
 
-无直连匹配 · 仅静态
+[BundleController.preflight](routes.md#r233) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/admin/bundles/use-bundles.ts) · [用例](../../apps/web/test/bundle-admin.spec.mts) · [旧表 1170 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1171)
 
@@ -2147,7 +2147,7 @@ shared.bundles.bundleClient.mediaURL 构造同源 GET /api/workbench/workspaces/
 
 [`shared.bundleAdmin.publish`](shared.md#fn654) · `POST /admin/bundles/api/publish` · [BFF](../../apps/web/app/admin/bundles/api/[[...path]]/route.ts)
 
-无直连匹配 · 仅静态
+[BundleController.publish](routes.md#r234) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/admin/bundles/use-bundles.ts) · [用例](../../apps/web/test/bundle-admin.spec.mts) · [旧表 1171 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1172)
 
@@ -2157,7 +2157,7 @@ shared.bundles.bundleClient.mediaURL 构造同源 GET /api/workbench/workspaces/
 
 [`shared.bundleAdmin.withdraw`](shared.md#fn655) · `POST /admin/bundles/api/{release}/withdraw` · [BFF](../../apps/web/app/admin/bundles/api/[[...path]]/route.ts)
 
-无直连匹配 · 仅静态
+[BundleController.withdraw](routes.md#r232) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/admin/bundles/use-bundles.ts) · [用例](../../apps/web/test/bundle-admin.spec.mts) · [旧表 1172 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1173)
 
@@ -2215,7 +2215,7 @@ shared.bundles.bundleClient.mediaURL 构造同源 GET /api/workbench/workspaces/
 
 [`shared.integration.loadAssetPanel`](shared.md#fn705) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/integration/useIntegrationAssets.ts) · [用例](../../apps/web/test/ui-integration-foundation.spec.mts) · [旧表 1177 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1178)
 
@@ -2225,7 +2225,7 @@ shared.bundles.bundleClient.mediaURL 构造同源 GET /api/workbench/workspaces/
 
 [`shared.integration.loadAssetPanel`](shared.md#fn705) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/assets/{assetId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.getAsset](routes.md#r90) · 仅模板匹配 · 仅静态
+[AssetController.getAsset](routes.md#r90) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/integration/useIntegrationAssets.ts) · [用例](../../apps/web/test/ui-integration-foundation.spec.mts) · [旧表 1178 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1179)
 
@@ -2235,7 +2235,7 @@ shared.bundles.bundleClient.mediaURL 构造同源 GET /api/workbench/workspaces/
 
 [`shared.integration.createTask`](shared.md#fn704) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/tasks` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[TaskController.createTask](routes.md#r564) · 仅模板匹配 · 仅静态
+[TaskController.createTask](routes.md#r564) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/integration/useIntegrationTaskFlow.ts) · [用例](../../apps/web/test/ui-integration-foundation-flow.spec.mts) · [旧表 1179 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1180)
 
@@ -2255,7 +2255,7 @@ shared.integration.newTaskCreateIntent。生成本地意图，创建与对账的
 
 [`shared.integration.reconcileTask`](shared.md#fn708) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/projects/{projectId}/tasks/{taskId}/reconcile` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[TaskController.reconcileTask](routes.md#r568) · 仅模板匹配 · 仅静态
+[TaskController.reconcileTask](routes.md#r568) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/integration/useIntegrationTaskFlow.ts) · [用例](../../apps/web/test/ui-integration-foundation-flow.spec.mts) · [旧表 1181 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1182)
 
@@ -2267,7 +2267,7 @@ shared.integration.newTaskCreateIntent。生成本地意图，创建与对账的
 
 [`shared.integration.loadUsageSummary`](shared.md#fn706) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/summary?taskId={taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.summary](routes.md#r208) · 仅模板匹配 · 仅静态
+[UsageController.summary](routes.md#r208) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/integration/useIntegrationTaskFlow.ts) · [用例](../../apps/web/test/ui-integration-foundation-flow.spec.mts) · [旧表 1182 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1183)
 
@@ -2277,7 +2277,7 @@ shared.integration.newTaskCreateIntent。生成本地意图，创建与对账的
 
 [`shared.integration.loadUsageSummary`](shared.md#fn706) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/summary?taskId={taskId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.summary](routes.md#r208) · 仅模板匹配 · 仅静态
+[UsageController.summary](routes.md#r208) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/integration/SettlementCheck.tsx) · [用例](../../apps/web/test/base-008-integration-settlement.spec.mts) · [旧表 1183 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1184)
 
@@ -2287,7 +2287,7 @@ shared.integration.newTaskCreateIntent。生成本地意图，创建与对账的
 
 [`shared.budgetReview.submitReview`](shared.md#fn648) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/reviews/{reviewId}/actions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.applyReviewAction](routes.md#r592) · 仅模板匹配 · 仅静态
+[UsageController.applyReviewAction](routes.md#r592) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 1184 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1185)
 
@@ -2297,7 +2297,7 @@ shared.integration.newTaskCreateIntent。生成本地意图，创建与对账的
 
 [`shared.budgetReview.submitReview`](shared.md#fn648) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/reviews/{reviewId}/actions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.applyReviewAction](routes.md#r592) · 仅模板匹配 · 仅静态
+[UsageController.applyReviewAction](routes.md#r592) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 1185 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1186)
 
@@ -2307,7 +2307,7 @@ shared.integration.newTaskCreateIntent。生成本地意图，创建与对账的
 
 [`shared.budgetReview.submitReview`](shared.md#fn648) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/reviews/{reviewId}/actions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.applyReviewAction](routes.md#r592) · 仅模板匹配 · 仅静态
+[UsageController.applyReviewAction](routes.md#r592) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-live.spec.mts) · [旧表 1186 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1187)
 
@@ -2317,7 +2317,7 @@ shared.integration.newTaskCreateIntent。生成本地意图，创建与对账的
 
 [`shared.admin.fetchAdminUsageSummary`](shared.md#fn619) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/usage/summary?pageSize=20&cursor={cursor}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.summary](routes.md#r208) · 仅模板匹配 · 仅静态
+[UsageController.summary](routes.md#r208) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminUsageSection.tsx) · [用例](../../apps/web/test/qa-budget-review-summary.spec.mts) · [旧表 1187 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1188)
 
@@ -2699,7 +2699,7 @@ managesBudget 通过 GET /v1/workbench/workbenches 核验管理角色并绑定�
 
 [`shared.historyImport.preflight`](shared.md#fn700) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/imports/preflight` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImportsController.preflight](routes.md#r323) · 仅模板匹配 · 仅静态
+[ImportsController.preflight](routes.md#r323) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/history-import/HistoryImport.tsx) · [用例](../../apps/web/test/history-import.spec.mts) · [旧表 1233 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1234) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L220)
 
@@ -2709,7 +2709,7 @@ managesBudget 通过 GET /v1/workbench/workbenches 核验管理角色并绑定�
 
 [`shared.historyImport.confirm`](shared.md#fn697) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/imports/confirm` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImportsController.confirm](routes.md#r322) · 仅模板匹配 · 仅静态
+[ImportsController.confirm](routes.md#r322) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/history-import/HistoryImport.tsx) · [用例](../../apps/web/test/history-import.spec.mts) · [旧表 1234 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1235) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L221)
 
@@ -2719,7 +2719,7 @@ managesBudget 通过 GET /v1/workbench/workbenches 核验管理角色并绑定�
 
 [`shared.historyImport.getImport`](shared.md#fn698) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/{workbench}/imports/{importId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImportsController.getImport](routes.md#r61) · 仅模板匹配 · 仅静态
+[ImportsController.getImport](routes.md#r61) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/history-import/HistoryImport.tsx) · [用例](../../apps/web/test/history-import.spec.mts) · [旧表 1235 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L1236) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L222)
 

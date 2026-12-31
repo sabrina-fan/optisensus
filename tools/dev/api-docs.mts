@@ -280,6 +280,8 @@ for (const domain of domains) {
 }
 let backend = heading('挂载路由反查')
 for (const r of routes.values()) {
+  assert(r.handler, r.route)
+  assert(r.file, r.route)
   backend +=
     '### ' +
     r.id +

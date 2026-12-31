@@ -127,20 +127,20 @@ test('共享客户端删掉已消费的回执字段时编译拒绝', () => {
 
 test('扩展覆盖报告追溯每条后端路由和登记，区分实测绑定及替代校验', () => {
   const report = generate().report as Report
-  assert.equal(report.routes.length, 609)
-  assert.equal(report.operations.length, 1236)
-  assert.equal(report.summary.mounted, 609)
-  assert.equal(report.summary.registered, 1236)
-  assert.equal(report.summary.browserRoutes, 467)
-  assert.equal(report.summary.apiEntries, 1079)
+  assert.equal(report.routes.length, 610)
+  assert.equal(report.operations.length, 1237)
+  assert.equal(report.summary.mounted, 610)
+  assert.equal(report.summary.registered, 1237)
+  assert.equal(report.summary.browserRoutes, 468)
+  assert.equal(report.summary.apiEntries, 1080)
   assert.equal(report.summary.pairedEntries, 212)
-  assert.equal(report.summary.typedRoutes, 465)
-  assert.equal(report.summary.typedClients, 583)
+  assert.equal(report.summary.typedRoutes, 466)
+  assert.equal(report.summary.typedClients, 584)
   assert.equal(
     Object.values(report.summary.checks).reduce((total, count) => total + count, 0),
-    1236,
+    1237,
   )
-  assert.equal(new Set(report.operations.map((row) => row.source)).size, 1236)
+  assert.equal(new Set(report.operations.map((row) => row.source)).size, 1237)
   for (const row of [...report.routes, ...report.operations]) {
     assert('classification' in row && row.classification)
     assert('source' in row && row.source)

@@ -624,7 +624,7 @@ Popost 视频创作
 
 [`ic.nodeWorkflow.listNodeWorkflows`](ic.md#fn366) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose=media.generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/NodeWorkflow.tsx) · [用例](../../apps/web/test/ic-node-workflow.spec.mts) · [旧表 1 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L2) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L2)
 
@@ -634,7 +634,7 @@ Popost 视频创作
 
 [`ic.nodeWorkflow.saveNodeWorkflow`](ic.md#fn368) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.openCanvas](routes.md#r42) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/NodeWorkflow.tsx) · [用例](../../apps/web/test/ic-node-workflow.spec.mts) · [旧表 2 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L3) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L3)
 
@@ -644,7 +644,7 @@ Popost 视频创作
 
 [`ic.nodeWorkflow.saveNodeWorkflow`](ic.md#fn368) · `PUT /api/ic/canvas/{workspaceId}/canvases/{canvasId}/document` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.saveCanvasDocument](routes.md#r601) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/NodeWorkflow.tsx) · [用例](../../apps/web/test/ic-node-workflow.spec.mts) · [旧表 3 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L4) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L4)
 
@@ -654,7 +654,7 @@ Popost 视频创作
 
 [`ic.nodeWorkflow.runNodeWorkflow`](ic.md#fn367) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/preflight` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.preflightProjectGeneration](routes.md#r512) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.preflightProjectGeneration](routes.md#r512) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/NodeWorkflow.tsx) · [用例](../../apps/web/test/ic-node-workflow.spec.mts) · [旧表 4 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L5) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L5)
 
@@ -664,7 +664,7 @@ Popost 视频创作
 
 [`ic.nodeWorkflow.runNodeWorkflow`](ic.md#fn367) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/NodeWorkflow.tsx) · [用例](../../apps/web/test/ic-node-workflow.spec.mts) · [旧表 5 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L6) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L6)
 
@@ -674,7 +674,7 @@ Popost 视频创作
 
 [`ic.nodeWorkflow.runNodeWorkflow`](ic.md#fn367) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/{invocationId}?kind=workflow&count=1` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/NodeWorkflow.tsx) · [用例](../../apps/web/test/ic-node-workflow.spec.mts) · [旧表 6 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L7) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L7)
 
@@ -684,7 +684,7 @@ Popost 视频创作
 
 [`ic.canvas.listCanvases`](ic.md#fn241) · `GET /api/ic/canvas/{workspaceId}/canvases` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.listCanvases](routes.md#r41) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-collection.ts) · [用例](../../apps/web/test/ic-001b-canvas-archive.spec.mts) · [旧表 7 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L8)
 
@@ -694,7 +694,7 @@ Popost 视频创作
 
 [`ic.canvas.openCanvas`](ic.md#fn243) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.openCanvas](routes.md#r42) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-selection.ts) · [用例](../../apps/web/test/ic-001b-canvas-archive.spec.mts) · [旧表 8 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L9)
 
@@ -704,7 +704,7 @@ Popost 视频创作
 
 [`ic.canvas.manageCanvas`](ic.md#fn242) · `POST /api/ic/canvas/{workspaceId}/canvases` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.createCanvas](routes.md#r284) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-workspace.ts) · [用例](../../apps/web/test/ui-004-canvas-browser.test.mts) · [旧表 9 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L10)
 
@@ -714,7 +714,7 @@ Popost 视频创作
 
 [`ic.canvas.manageCanvas`](ic.md#fn242) · `POST /api/ic/canvas/{workspaceId}/canvases` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.createCanvas](routes.md#r284) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/ic-start/prompt-start.ts) · [用例](../../apps/web/test/ic-prompt-start.spec.mts) · [旧表 10 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L11) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L8)
 
@@ -724,7 +724,7 @@ Popost 视频创作
 
 [`ic.canvas.manageCanvas`](ic.md#fn242) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/copy` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.copyCanvas](routes.md#r297) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-workspace.ts) · [用例](../../apps/web/test/ui-004-canvas-browser.test.mts) · [旧表 11 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L12)
 
@@ -734,7 +734,7 @@ Popost 视频创作
 
 [`ic.canvas.manageCanvas`](ic.md#fn242) · `DELETE /api/ic/canvas/{workspaceId}/canvases/{canvasId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.deleteCanvas](routes.md#r2) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-workspace.ts) · [用例](../../apps/web/test/ui-004-canvas-browser.test.mts) · [旧表 12 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L13)
 
@@ -744,7 +744,7 @@ Popost 视频创作
 
 [`ic.canvas.renameCanvas`](ic.md#fn244) · `PATCH /api/ic/canvas/{workspaceId}/canvases/{canvasId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.renameCanvas](routes.md#r213) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-editor.ts) · [用例](../../apps/web/test/ui-004-canvas-browser.test.mts) · [旧表 13 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L14)
 
@@ -754,7 +754,7 @@ Popost 视频创作
 
 [`ic.canvasPackage.exportCanvasPackage`](ic.md#fn268) · `POST /api/ic/canvas/{workspaceId}/canvases/export` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.exportCanvasPackage](routes.md#r306) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/CanvasBatch.tsx) · [用例](../../apps/web/test/ic-archive-multi.spec.mts) · [旧表 14 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L15)
 
@@ -764,7 +764,7 @@ Popost 视频创作
 
 [`ic.canvasPackage.importCanvasPackage`](ic.md#fn270) · `POST /api/ic/canvas/{workspaceId}/canvases/import` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.importCanvasPackage](routes.md#r307) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/CanvasManifest.tsx) · [用例](../../apps/web/test/ic-manifest-import.spec.mts) · [旧表 15 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L16) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L9)
 
@@ -774,7 +774,7 @@ Popost 视频创作
 
 [`ic.canvasPackage.exportCanvasSelectionArchive`](ic.md#fn269) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 仅静态
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/CanvasBatch.tsx) · [用例](../../apps/web/test/ic-archive-multi.spec.mts) · [旧表 16 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L17)
 
@@ -784,7 +784,7 @@ Popost 视频创作
 
 [`ic.canvasPackage.exportCanvasSelectionArchive`](ic.md#fn269) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/CanvasBatch.tsx) · [用例](../../apps/web/test/ic-archive-multi.spec.mts) · [旧表 17 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L18)
 
@@ -794,7 +794,7 @@ Popost 视频创作
 
 [`ic.canvasPackage.exportCanvasSelectionArchive`](ic.md#fn269) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/archive` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.exportCanvasArchive](routes.md#r43) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/CanvasBatch.tsx) · [用例](../../apps/web/test/ic-archive-multi.spec.mts) · [旧表 18 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L19)
 
@@ -804,7 +804,7 @@ Popost 视频创作
 
 [`ic.canvasPackage.exportCanvasSelectionArchive`](ic.md#fn269) · `GET /api/ic/canvas/{workspaceId}/canvases` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.listCanvases](routes.md#r41) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/CanvasBatch.tsx) · [用例](../../apps/web/test/ic-archive-multi.spec.mts) · [旧表 19 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L20)
 
@@ -814,7 +814,7 @@ Popost 视频创作
 
 [`ic.canvas.importCanvasArchive`](ic.md#fn239) · `POST /api/ic/canvas/{workspaceId}/canvases/archive/import` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.importCanvasArchive](routes.md#r303) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-import.ts) · [用例](../../apps/web/test/ic-001b-canvas-archive.spec.mts) · [旧表 20 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L21)
 
@@ -824,7 +824,7 @@ Popost 视频创作
 
 [`ic.canvas.exportCanvasArchive`](ic.md#fn238) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/archive` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.exportCanvasArchive](routes.md#r43) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-export.ts) · [用例](../../apps/web/test/ic-001b-canvas-archive.spec.mts) · [旧表 21 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L22)
 
@@ -834,7 +834,7 @@ Popost 视频创作
 
 [`ic.canvas.saveCanvasDocument`](ic.md#fn245) · `PUT /api/ic/canvas/{workspaceId}/canvases/{canvasId}/document` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.saveCanvasDocument](routes.md#r601) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-editor.ts) · [用例](../../apps/web/test/ic-001b-canvas-archive.spec.mts) · [旧表 22 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L23)
 
@@ -844,7 +844,7 @@ Popost 视频创作
 
 [`ic.canvasAccess.checkCanvas`](ic.md#fn247) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 仅静态
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/CanvasArchiveWorkbench.tsx) · [用例](../../apps/web/test/ic-late-authority.spec.mts) · [旧表 23 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L24)
 
@@ -854,7 +854,7 @@ Popost 视频创作
 
 [`ic.canvasAccess.sourceActor`](ic.md#fn248) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 仅静态
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BoardTools.tsx) · [用例](../../apps/web/test/ui-ux-canvas-sources.spec.mts) · [旧表 24 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L25)
 
@@ -864,7 +864,7 @@ Popost 视频创作
 
 [`ic.canvasAccess.sourceActor`](ic.md#fn248) · `GET /api/workbench/workbenches` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listWorkbenches](routes.md#r24) · 仅模板匹配 · 仅静态
+[AccessController.listWorkbenches](routes.md#r24) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BoardTools.tsx) · [用例](../../apps/web/test/ui-ux-canvas-sources.spec.mts) · [旧表 25 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L26)
 
@@ -874,7 +874,7 @@ Popost 视频创作
 
 [`ic.canvasAccess.sourceActor`](ic.md#fn248) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BoardTools.tsx) · [用例](../../apps/web/test/ui-ux-canvas-sources.spec.mts) · [旧表 26 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L27)
 
@@ -884,7 +884,7 @@ Popost 视频创作
 
 [`ic.canvasBundle.boardFile`](ic.md#fn249) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles/{bundleId}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BundleShelf.tsx) · [用例](../../apps/web/test/business-fields-ic-archive.spec.mts) · [旧表 27 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L28) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L10)
 
@@ -904,7 +904,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.list`](shared.md#fn660) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.list](routes.md#r38) · 仅模板匹配 · 合成探针 fetch
+[BundleController.list](routes.md#r38) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-001/canvas/BundleShelf.tsx) · [用例](../../apps/web/test/ic-data.spec.mts) · [旧表 29 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L30)
 
@@ -914,7 +914,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.detail`](shared.md#fn659) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles/{bundleId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[BundleController.item](routes.md#r39) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-001/canvas/BundleShelf.tsx) · [用例](../../apps/web/test/ic-data.spec.mts) · [旧表 30 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L31)
 
@@ -924,7 +924,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.mediaURL`](shared.md#fn661) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles/{bundleId}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 url
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 合成探针 url
 
 [入口](../../apps/web/lib/ic/canvas/bundle-archive.ts) · [用例](../../apps/web/test/ic-data.spec.mts) · [旧表 31 · url](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L32)
 
@@ -984,7 +984,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`ic.canvasClipboard.copySelection`](ic.md#fn250) · `POST /api/ic/canvas/{workspaceId}/canvases/clipboard/copy` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[CanvasController.copyCanvasClipboard](routes.md#r304) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-001/canvas/board-clipboard.ts) · [用例](../../apps/web/test/business-ic-clipboard.spec.mts) · [旧表 38 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L39) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L11)
 
@@ -998,7 +998,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`ic.canvasClipboard.pasteSelection`](ic.md#fn251) · `POST /api/ic/canvas/{workspaceId}/canvases/clipboard/paste` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[CanvasController.pasteCanvasClipboard](routes.md#r305) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-001/canvas/board-clipboard.ts) · [用例](../../apps/web/test/business-ic-clipboard.spec.mts) · [旧表 39 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L40) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L12)
 
@@ -1018,7 +1018,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`ic.canvas.captureCanvasFrame`](ic.md#fn236) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/frame` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.captureCanvasFrame](routes.md#r299) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-frame.ts) · [用例](../../apps/web/test/ic-003-canvas-frame-browser.test.mts) · [旧表 41 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L42)
 
@@ -1028,7 +1028,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`ic.canvas.deriveCanvasMedia`](ic.md#fn237) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/derive` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.deriveCanvasMedia](routes.md#r298) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-derive.ts) · [用例](../../apps/web/test/ic-003-derive.spec.mts) · [旧表 42 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L43)
 
@@ -1038,7 +1038,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`ic.canvas.deriveCanvasMedia`](ic.md#fn237) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/derive` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.deriveCanvasMedia](routes.md#r298) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-canvas-derive.ts) · [用例](../../apps/web/test/ic-003-derive.spec.mts) · [旧表 43 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L44)
 
@@ -1048,7 +1048,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`ic.canvasMedia.readPeaks`](ic.md#fn257) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/preview?version={version}&nodeId={nodeId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.previewMedia](routes.md#r48) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/media-range-preview.ts) · [用例](../../apps/web/test/business-ic-canvas-audio.spec.mts) · [旧表 44 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L45) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L13)
 
@@ -1058,7 +1058,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`ic.canvasMedia.archivedImage`](ic.md#fn253) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/preview?version={version}&nodeId={nodeId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.previewMedia](routes.md#r48) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-panorama-pixels.ts) · [用例](../../apps/web/test/business-ic-canvas-panorama.spec.mts) · [旧表 45 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L46) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L14)
 
@@ -1070,7 +1070,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`ic.canvasMedia.localPreview`](ic.md#fn255) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/preview?version={version}&nodeId={nodeId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.previewMedia](routes.md#r48) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/media-range-preview.ts) · [用例](../../apps/web/test/ic-001-preview-stale.spec.mts) · [旧表 46 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L47)
 
@@ -1080,7 +1080,7 @@ boardFile 校验媒体后调用 board-zip.ts 生成 projects.json 和文件目�
 
 [`ic.canvasMedia.previewBase`](ic.md#fn256) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/preview?version={version}&nodeId={nodeId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 合成探针 url
+[CanvasController.previewMedia](routes.md#r48) · 成功 DTO 已绑定 · 合成探针 url
 
 [入口](../../apps/web/app/ic-001/canvas/BoardArchiveMedia.tsx) · [用例](../../apps/web/test/ic-001-preview-stale.spec.mts) · [旧表 47 · url](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L48)
 
@@ -1100,7 +1100,7 @@ asset(node) 只解析 metadata.assetReference 的素材和版本编号。未绑�
 
 [`ic.canvasPng.appendPng`](ic.md#fn271) · `PUT /api/ic/canvas/{workspaceId}/canvases/{canvasId}/document` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.saveCanvasDocument](routes.md#r601) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BoardPng.tsx) · [用例](../../apps/web/test/business-ic-png-html.spec.mts) · [旧表 49 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L50)
 
@@ -1112,7 +1112,7 @@ appendPng(input, pieces, saved) 在 board.dirty 时以原 expectedVersion 保存
 
 [`ic.canvasPng.appendPng`](ic.md#fn271) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/png?expectedVersion={expectedVersion}&sourceNodeId={sourceNodeId}&nodeId={nodeId}&x={x}&y={y}&sha256={sha256}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.savePng](routes.md#r300) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BoardPng.tsx) · [用例](../../apps/web/test/business-ic-png.spec.mts) · [旧表 50 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L51) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L15)
 
@@ -1126,7 +1126,7 @@ image/png 原始字节，坐标保留至多六位小数，摘要取上传内容�
 
 [`ic.canvasPng.appendPng`](ic.md#fn271) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/png?expectedVersion={expectedVersion}&sourceNodeId={sourceNodeId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.savePng](routes.md#r300) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BoardPng.tsx) · [用例](../../apps/web/test/ic-003-png-join.spec.mts) · [旧表 51 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L52)
 
@@ -1138,7 +1138,7 @@ application/zip 中 manifest.json 的 items 记录节点、坐标及 SHA-256，�
 
 [`ic.canvasPng.appendPng`](ic.md#fn271) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.openCanvas](routes.md#r42) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BoardPng.tsx) · [用例](../../apps/web/test/ic-003-png-join.spec.mts) · [旧表 52 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L53)
 
@@ -1150,7 +1150,7 @@ application/zip 中 manifest.json 的 items 记录节点、坐标及 SHA-256，�
 
 [`ic.canvasPng.verifyOriginal`](ic.md#fn274) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/preview?version={version}&nodeId={nodeId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[CanvasController.previewMedia](routes.md#r48) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-001/canvas/BoardPng.tsx) · [用例](../../apps/web/test/business-ic-png.spec.mts) · [旧表 53 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L54) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L16)
 
@@ -1164,7 +1164,7 @@ verifyOriginal(canvas, node, src, signal) 核对已保存节点的存储键和�
 
 [`ic.canvasPng.grant`](ic.md#fn273) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}/references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.attachReference](routes.md#r362) · 仅模板匹配 · 仅静态
+[AssetController.attachReference](routes.md#r362) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BoardPng.tsx) · [用例](../../apps/web/test/ic-003-png-join.spec.mts) · [旧表 54 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L55)
 
@@ -1176,7 +1176,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.nodeProfiles`](ic.md#fn259) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose={purpose}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-node-prompt.ts) · [用例](../../apps/web/test/qa-icwire-nodes.test.mts) · [旧表 55 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L56)
 
@@ -1186,7 +1186,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasLibrary.saveNode`](ic.md#fn252) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/canvas-library/{canvasId}/nodes/{nodeId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasLibraryController.save](routes.md#r593) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BoardLibrary.tsx) · [用例](../../apps/web/test/ic-lib-node.spec.mts) · [旧表 56 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L57)
 
@@ -1196,7 +1196,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.nodeWriteback.nodeOrder`](ic.md#fn369) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/node-orders` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.nodeOrders](routes.md#r302) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/ic-node-writeback.spec.mts) · [旧表 57 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L58) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L17)
 
@@ -1206,7 +1206,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.nodeMediaEdit.replaceNodeMedia`](ic.md#fn362) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/node-media` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.editNodeMedia](routes.md#r301) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/NodeMediaReplace.tsx) · [用例](../../apps/web/test/ic-node-media-edit.spec.mts) · [旧表 58 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L59) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L18)
 
@@ -1216,7 +1216,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNode`](ic.md#fn263) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/invocations` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.submitInvocation](routes.md#r342) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.submitInvocation](routes.md#r342) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/ic-003-generation.test.mts) · [旧表 59 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L60)
 
@@ -1226,7 +1226,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNode`](ic.md#fn263) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/invocations/{invocationId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.getInvocation](routes.md#r71) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.getInvocation](routes.md#r71) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/ic-003-generation.test.mts) · [旧表 60 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L61)
 
@@ -1236,7 +1236,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNode`](ic.md#fn263) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/speech/syntheses` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[SpeechGatewayController.submitSynthesis](routes.md#r584) · 仅模板匹配 · 仅静态
+[SpeechGatewayController.submitSynthesis](routes.md#r584) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/business-fields-ic-node.spec.mts) · [旧表 61 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L62) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L19)
 
@@ -1248,7 +1248,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNode`](ic.md#fn263) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/speech/syntheses/{synthesisId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[SpeechGatewayController.getSynthesis](routes.md#r202) · 仅模板匹配 · 仅静态
+[SpeechGatewayController.getSynthesis](routes.md#r202) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/business-fields-ic-node.spec.mts) · [旧表 62 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L63) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L20)
 
@@ -1260,7 +1260,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNode`](ic.md#fn263) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/preflight` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.preflightProjectGeneration](routes.md#r512) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.preflightProjectGeneration](routes.md#r512) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/ic-003-generation.test.mts) · [旧表 63 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L64)
 
@@ -1270,7 +1270,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNode`](ic.md#fn263) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/qa-icwire-nodes.test.mts) · [旧表 64 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L65)
 
@@ -1280,7 +1280,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNode`](ic.md#fn263) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/{invocationId}?kind=image&count={count}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/qa-icwire-nodes.test.mts) · [旧表 65 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L66)
 
@@ -1290,7 +1290,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.promotionRequest`](ic.md#fn262) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/collect` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.collect](routes.md#r515) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.collect](routes.md#r515) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-video-draft.tsx) · [用例](../../apps/web/test/ic-video-draft.spec.mts) · [旧表 66 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L67)
 
@@ -1300,7 +1300,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.promotionRequest`](ic.md#fn262) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/{invocationId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-video-draft.tsx) · [用例](../../apps/web/test/ic-video-draft.spec.mts) · [旧表 67 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L68)
 
@@ -1310,7 +1310,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.promoteDraft`](ic.md#fn261) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/recover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.recover](routes.md#r517) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.recover](routes.md#r517) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-video-draft.tsx) · [用例](../../apps/web/test/ic-video-draft.spec.mts) · [旧表 68 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L69)
 
@@ -1320,7 +1320,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.promoteDraft`](ic.md#fn261) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/quote` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.quote](routes.md#r516) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.quote](routes.md#r516) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-video-draft.tsx) · [用例](../../apps/web/test/ic-video-draft.spec.mts) · [旧表 69 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L70)
 
@@ -1330,7 +1330,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.promoteDraft`](ic.md#fn261) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/preflight` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.preflightProjectGeneration](routes.md#r512) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.preflightProjectGeneration](routes.md#r512) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-video-draft.tsx) · [用例](../../apps/web/test/ic-video-draft.spec.mts) · [旧表 70 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L71)
 
@@ -1340,7 +1340,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.promoteDraft`](ic.md#fn261) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-video-draft.tsx) · [用例](../../apps/web/test/ic-video-draft.spec.mts) · [旧表 71 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L72)
 
@@ -1350,7 +1350,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.saveVideoField`](ic.md#fn266) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?generation=video` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-video-shots.tsx) · [用例](../../apps/web/test/ic-video-shots.spec.mts) · [旧表 72 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L73)
 
@@ -1360,7 +1360,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.saveVideoField`](ic.md#fn266) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-video-shots.tsx) · [用例](../../apps/web/test/ic-video-elements.spec.mts) · [旧表 73 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L74)
 
@@ -1370,7 +1370,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.saveVideoField`](ic.md#fn266) · `PUT /api/ic/canvas/{workspaceId}/canvases/{canvasId}/document` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.saveCanvasDocument](routes.md#r601) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-video-shots.tsx) · [用例](../../apps/web/test/ic-video-shots.spec.mts) · [旧表 74 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L75)
 
@@ -1380,7 +1380,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNodes`](ic.md#fn264) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/qa-icwire-nodes.test.mts) · [旧表 75 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L76)
 
@@ -1390,7 +1390,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.saveNodeText`](ic.md#fn265) · `PUT /api/ic/canvas/{workspaceId}/canvases/{canvasId}/document` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.saveCanvasDocument](routes.md#r601) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/business-fields-ic-entry.spec.mts) · [旧表 76 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L77) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L21)
 
@@ -1400,7 +1400,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNode`](ic.md#fn263) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/vision` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.visionProjectSample](routes.md#r519) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.visionProjectSample](routes.md#r519) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/business-ic-canvas-vision.spec.mts) · [旧表 77 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L78) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L22)
 
@@ -1412,7 +1412,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNode`](ic.md#fn263) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/vision/recover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.recoverVision](routes.md#r520) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.recoverVision](routes.md#r520) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/canvas/canvas-node-client.ts) · [用例](../../apps/web/test/business-fields-ic-entry.spec.mts) · [旧表 78 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L79) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L23)
 
@@ -1424,7 +1424,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.lookupImagePart`](ic.md#fn327) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/recover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.recoverImage](routes.md#r513) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.recoverImage](routes.md#r513) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/canvas/canvas-node-client.ts) · [用例](../../apps/web/test/business-fields-ic-node.spec.mts) · [旧表 79 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L80) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L24)
 
@@ -1434,7 +1434,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageProfiles.fetchImageCapabilities`](ic.md#fn337) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose=media.generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/CanvasMaskPanel.tsx) · [用例](../../apps/web/test/business-ic-canvas-vision.spec.mts) · [旧表 80 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L81) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L25)
 
@@ -1444,7 +1444,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.confirmVideoGeneration`](ic.md#fn444) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/quote` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.quote](routes.md#r516) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.quote](routes.md#r516) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/canvas/canvas-node-video.ts) · [用例](../../apps/web/test/ic-003-generation.test.mts) · [旧表 81 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L82)
 
@@ -1454,7 +1454,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationPrompt.readGenerationPrompt`](ic.md#fn295) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/system-prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.readSystemPrompts](routes.md#r73) · 仅模板匹配 · 仅静态
+[ModelSelectionController.readSystemPrompts](routes.md#r73) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/use-ic-generation-prompt.ts) · [用例](../../apps/web/test/qa71-ic-system-prompts.spec.mts) · [旧表 82 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L83)
 
@@ -1466,7 +1466,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationPrompt.verifyGenerationPrompt`](ic.md#fn296) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/system-prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.readSystemPrompts](routes.md#r73) · 仅模板匹配 · 仅静态
+[ModelSelectionController.readSystemPrompts](routes.md#r73) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/use-ic-generation-prompt.ts) · [用例](../../apps/web/test/qa71-ic-system-prompts.spec.mts) · [旧表 83 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L84)
 
@@ -1478,7 +1478,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.savedSystem`](ic.md#fn267) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/use-node-prompt.ts) · [用例](../../apps/web/test/business-ic-canvas-vision.spec.mts) · [旧表 84 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L85) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L26)
 
@@ -1488,7 +1488,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNode`](ic.md#fn263) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.openCanvas](routes.md#r42) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/ic-003-generation.test.mts) · [旧表 85 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L86)
 
@@ -1498,7 +1498,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasNodes.runNode`](ic.md#fn263) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-node-generation.tsx) · [用例](../../apps/web/test/business-ic-canvas-vision.spec.mts) · [旧表 86 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L87) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L27)
 
@@ -1510,7 +1510,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.fetchVideoCreationModels`](ic.md#fn446) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?generation=video` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/ic/canvas/canvas-node-client.ts) · [用例](../../apps/web/test/ic-008-generation.test.mts) · [旧表 87 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L88)
 
@@ -1520,7 +1520,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.submitVideoGeneration`](ic.md#fn451) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/canvas/canvas-node-video.ts) · [用例](../../apps/web/test/ic-003-generation.test.mts) · [旧表 88 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L89)
 
@@ -1530,7 +1530,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.recoverVideoGeneration`](ic.md#fn450) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/recover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.recover](routes.md#r517) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.recover](routes.md#r517) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/canvas/canvas-node-video.ts) · [用例](../../apps/web/test/ic-003-parity-browser.test.mts) · [旧表 89 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L90)
 
@@ -1540,7 +1540,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.collectVideoGeneration`](ic.md#fn443) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/collect` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.collect](routes.md#r515) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.collect](routes.md#r515) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/canvas/canvas-node-video.ts) · [用例](../../apps/web/test/business-ic-canvas-generation.spec.mts) · [旧表 90 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L91) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L28)
 
@@ -1550,7 +1550,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.submitImageGeneration`](ic.md#fn329) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-mask-task.ts) · [用例](../../apps/web/test/business-ic-canvas-generation.spec.mts) · [旧表 91 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L92) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L29)
 
@@ -1560,7 +1560,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.collectImageGeneration`](ic.md#fn324) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/{invocationId}?kind=image&count={count}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-mask-task.ts) · [用例](../../apps/web/test/business-ic-canvas-generation.spec.mts) · [旧表 92 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L93) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L30)
 
@@ -1570,7 +1570,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvas.saveCanvasDocument`](ic.md#fn245) · `PUT /api/ic/canvas/{workspaceId}/canvases/{canvasId}/document` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.saveCanvasDocument](routes.md#r601) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/canvas-mask-task.ts) · [用例](../../apps/web/test/business-ic-canvas-generation.spec.mts) · [旧表 93 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L94) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L31)
 
@@ -1580,7 +1580,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvas.saveCanvasDocument`](ic.md#fn245) · `PUT /api/ic/canvas/{workspaceId}/canvases/{canvasId}/document` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.saveCanvasDocument](routes.md#r601) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/NodePromptField.tsx) · [用例](../../apps/web/test/ic-003-config-prompt.spec.mts) · [旧表 94 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L95) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L32)
 
@@ -1600,7 +1600,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvasMedia.downloadEntry`](ic.md#fn254) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/preview?version={version}&nodeId={nodeId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[CanvasController.previewMedia](routes.md#r48) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-001/canvas/board-download.ts) · [用例](../../apps/web/test/business-ic-group.spec.mts) · [旧表 96 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L97)
 
@@ -1654,7 +1654,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.loadChoices`](ic.md#fn463) · `GET /api/workbench` · [BFF](../../apps/web/app/api/workbench/route.ts)
 
-[IdentityController.workbench](routes.md#r20) · 仅模板匹配 · 仅静态
+[IdentityController.workbench](routes.md#r20) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceClonePanel.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 102 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L103) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L33)
 
@@ -1668,7 +1668,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.loadChoices`](ic.md#fn463) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 仅静态
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceClonePanel.tsx) · [用例](../../apps/web/test/ic-003-voice-clone.spec.mts) · [旧表 103 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L104)
 
@@ -1680,7 +1680,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.loadChoices`](ic.md#fn463) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceClonePanel.tsx) · [用例](../../apps/web/test/ic-003-voice-clone.spec.mts) · [旧表 104 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L105)
 
@@ -1692,7 +1692,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.loadChoices`](ic.md#fn463) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.getAsset](routes.md#r90) · 仅模板匹配 · 仅静态
+[AssetController.getAsset](routes.md#r90) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceClonePanel.tsx) · [用例](../../apps/web/test/ic-003-voice-clone.spec.mts) · [旧表 105 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L106)
 
@@ -1704,7 +1704,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.loadChoices`](ic.md#fn463) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceClonePanel.tsx) · [用例](../../apps/web/test/ic-003-voice-clone.spec.mts) · [旧表 106 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L107)
 
@@ -1716,7 +1716,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.voiceRequest`](ic.md#fn466) · `GET /api/workbench` · [BFF](../../apps/web/app/api/workbench/route.ts)
 
-[IdentityController.workbench](routes.md#r20) · 仅模板匹配 · 仅静态
+[IdentityController.workbench](routes.md#r20) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneActions.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 107 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L108) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L34)
 
@@ -1730,7 +1730,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.voiceRequest`](ic.md#fn466) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 仅静态
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneActions.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 108 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L109) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L35)
 
@@ -1744,7 +1744,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.voiceRequest`](ic.md#fn466) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneActions.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 109 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L110) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L36)
 
@@ -1758,7 +1758,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.voiceRequest`](ic.md#fn466) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.getAsset](routes.md#r90) · 仅模板匹配 · 仅静态
+[AssetController.getAsset](routes.md#r90) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneActions.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 110 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L111) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L37)
 
@@ -1772,7 +1772,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.voiceRequest`](ic.md#fn466) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneActions.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 111 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L112) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L38)
 
@@ -1786,7 +1786,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.synthesisRequest`](ic.md#fn465) · `GET /api/workbench` · [BFF](../../apps/web/app/api/workbench/route.ts)
 
-[IdentityController.workbench](routes.md#r20) · 仅模板匹配 · 仅静态
+[IdentityController.workbench](routes.md#r20) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneSpeech.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 112 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L113) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L39)
 
@@ -1800,7 +1800,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.synthesisRequest`](ic.md#fn465) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 仅静态
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneSpeech.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 113 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L114) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L40)
 
@@ -1814,7 +1814,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.synthesisRequest`](ic.md#fn465) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneSpeech.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 114 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L115) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L41)
 
@@ -1828,7 +1828,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.synthesisRequest`](ic.md#fn465) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.getAsset](routes.md#r90) · 仅模板匹配 · 仅静态
+[AssetController.getAsset](routes.md#r90) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneSpeech.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 115 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L116) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L42)
 
@@ -1842,7 +1842,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.synthesisRequest`](ic.md#fn465) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneSpeech.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 116 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L117) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L43)
 
@@ -1856,7 +1856,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.voiceRequest`](ic.md#fn466) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/speech/voice-clones/lookup` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[SpeechGatewayController.voiceClone](routes.md#r596) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneActions.tsx) · [用例](../../apps/web/test/ic-003-voice-clone.spec.mts) · [旧表 117 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L118)
 
@@ -1868,7 +1868,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.voiceRequest`](ic.md#fn466) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/speech/voice-clones/create` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[SpeechGatewayController.voiceClone](routes.md#r596) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneActions.tsx) · [用例](../../apps/web/test/ic-003-voice-clone.spec.mts) · [旧表 118 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L119)
 
@@ -1880,7 +1880,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.voiceRequest`](ic.md#fn466) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/speech/voice-clones/refresh` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[SpeechGatewayController.voiceClone](routes.md#r596) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneActions.tsx) · [用例](../../apps/web/test/ic-003-voice-clone.spec.mts) · [旧表 119 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L120)
 
@@ -1892,7 +1892,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.synthesisRequest`](ic.md#fn465) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/speech/voice-clones/synthesize` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[SpeechGatewayController.voiceClone](routes.md#r596) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneSpeech.tsx) · [用例](../../apps/web/test/ic-003-voice-clone.spec.mts) · [旧表 120 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L121)
 
@@ -1904,7 +1904,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.synthesisRequest`](ic.md#fn465) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/speech/voice-clones/recover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[SpeechGatewayController.voiceClone](routes.md#r596) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneSpeech.tsx) · [用例](../../apps/web/test/ic-003-voice-clone.spec.mts) · [旧表 121 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L122)
 
@@ -1916,7 +1916,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.voiceClone.previewAudio`](ic.md#fn464) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/speech/voice-clones/preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[SpeechGatewayController.voiceClone](routes.md#r596) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/VoiceCloneSpeech.tsx) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 122 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L123) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L44)
 
@@ -1964,7 +1964,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.director.directorUser`](ic.md#fn284) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/director-save.ts) · [用例](../../apps/web/test/ic-005-canvas-browser.test.mts) · [旧表 127 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L128)
 
@@ -1974,7 +1974,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.director.directorUser`](ic.md#fn284) · `GET /api/workbench/workbenches` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listWorkbenches](routes.md#r24) · 仅模板匹配 · 仅静态
+[AccessController.listWorkbenches](routes.md#r24) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/director-save.ts) · [用例](../../apps/web/test/business-ic-canvas-access.spec.mts) · [旧表 128 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L129) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L45)
 
@@ -1986,7 +1986,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.director.checkWriter`](ic.md#fn283) · `GET /api/workbench/workbenches` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listWorkbenches](routes.md#r24) · 仅模板匹配 · 仅静态
+[AccessController.listWorkbenches](routes.md#r24) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/director-save.ts) · [用例](../../apps/web/test/ic-005-canvas-browser.test.mts) · [旧表 129 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L130)
 
@@ -2006,7 +2006,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.directorModels.saveModelBundle`](ic.md#fn289) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.createEntry](routes.md#r346) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.createEntry](routes.md#r346) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/library-model.ts) · [用例](../../apps/web/test/business-ic-canvas-models.spec.mts) · [旧表 131 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L132) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L46)
 
@@ -2018,7 +2018,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.directorModels.readModel`](ic.md#fn288) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/model` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.model](routes.md#r80) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.model](routes.md#r80) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/ModelLibrary.tsx) · [用例](../../apps/web/test/business-ic-canvas-models.spec.mts) · [旧表 132 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L133) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L47)
 
@@ -2028,7 +2028,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.directorModels.loadProjectModel`](ic.md#fn287) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/preview?version={version}&nodeId={nodeId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.previewMedia](routes.md#r48) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/use-asset-runtime.ts) · [用例](../../apps/web/test/business-ic-canvas-models.spec.mts) · [旧表 133 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L134) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L48)
 
@@ -2038,7 +2038,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.panorama.panoramaBytes`](ic.md#fn372) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/preview?version={version}&nodeId={nodeId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.previewMedia](routes.md#r48) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/use-project-actions.ts) · [用例](../../apps/web/test/ic-005-panorama.test.mts) · [旧表 134 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L135)
 
@@ -2048,7 +2048,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.panorama.loadPanoramaPixels`](ic.md#fn371) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/media/preview?version={version}&nodeId={nodeId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.previewMedia](routes.md#r48) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/staged-shots.ts) · [用例](../../apps/web/test/ic-005-panorama.test.mts) · [旧表 135 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L136)
 
@@ -2058,7 +2058,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvas.openCanvas`](ic.md#fn243) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.openCanvas](routes.md#r42) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/director-save.ts) · [用例](../../apps/web/test/ic-005-canvas-browser.test.mts) · [旧表 136 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L137)
 
@@ -2068,7 +2068,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.canvas.saveCanvasDocument`](ic.md#fn245) · `PUT /api/ic/canvas/{workspaceId}/canvases/{canvasId}/document` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.saveCanvasDocument](routes.md#r601) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/director-save.ts) · [用例](../../apps/web/test/ic-005-canvas-browser.test.mts) · [旧表 137 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L138)
 
@@ -2078,7 +2078,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.listPersonalAssets`](shared.md#fn733) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.list](routes.md#r79) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.list](routes.md#r79) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/ModelLibrary.tsx) · [用例](../../apps/web/test/business-ic-canvas-models.spec.mts) · [旧表 138 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L139) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L49)
 
@@ -2092,7 +2092,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.updatePersonalEntry`](shared.md#fn737) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/update` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.updateEntry](routes.md#r351) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.updateEntry](routes.md#r351) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/ModelLibrary.tsx) · [用例](../../apps/web/test/business-ic-canvas-models.spec.mts) · [旧表 139 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L140) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L50)
 
@@ -2102,7 +2102,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.deletePersonalEntry`](shared.md#fn729) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.deleteEntry](routes.md#r347) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.deleteEntry](routes.md#r347) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-005/director-lab/ModelLibrary.tsx) · [用例](../../apps/web/test/business-ic-canvas-models.spec.mts) · [旧表 140 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L141) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L51)
 
@@ -2112,7 +2112,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.list`](shared.md#fn660) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.list](routes.md#r38) · 仅模板匹配 · 合成探针 fetch
+[BundleController.list](routes.md#r38) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-005/director-lab/ModelLibrary.tsx) · [用例](../../apps/web/test/ic-glb-director.spec.mts) · [旧表 141 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L142)
 
@@ -2122,7 +2122,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.detail`](shared.md#fn659) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles/{bundleId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[BundleController.item](routes.md#r39) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-005/director-lab/ModelLibrary.tsx) · [用例](../../apps/web/test/ic-glb-director.spec.mts) · [旧表 142 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L143)
 
@@ -2132,7 +2132,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.mediaURL`](shared.md#fn661) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles/{bundleId}/media/model` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 url
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 合成探针 url
 
 [入口](../../apps/web/app/ic-005/director-lab/ModelLibrary.tsx) · [用例](../../apps/web/test/business-ic-canvas-access.spec.mts) · [旧表 143 · url](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L144)
 
@@ -2160,7 +2160,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.fetchWorkflowTemplates`](ic.md#fn350) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/templates?kind=workflow` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[TemplateController.listTemplates](routes.md#r204) · 仅模板匹配 · 仅静态
+[TemplateController.listTemplates](routes.md#r204) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/image-workflow-state.ts) · [用例](../../apps/web/test/ic-006-image-workflows.spec.mts) · [旧表 146 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L147)
 
@@ -2170,7 +2170,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.fetchTemplateVersion`](ic.md#fn348) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/templates/{templateId}?kind=workflow&version={version}&purpose=historical` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[TemplateController.readTemplate](routes.md#r205) · 仅模板匹配 · 仅静态
+[TemplateController.readTemplate](routes.md#r205) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/image-workflow-state.ts) · [用例](../../apps/web/test/ic-006-image-workflows.spec.mts) · [旧表 147 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L148)
 
@@ -2180,7 +2180,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.fetchWorkflowCanvases`](ic.md#fn349) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/canvases` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[CanvasController.listCanvases](routes.md#r41) · 仅模板匹配 · 仅静态
+[CanvasController.listCanvases](routes.md#r41) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/image-workflow-state.ts) · [用例](../../apps/web/test/ic-006-image-workflows.spec.mts) · [旧表 148 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L149)
 
@@ -2190,7 +2190,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.openWorkflowCanvas`](ic.md#fn352) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/canvases/{canvasId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[CanvasController.openCanvas](routes.md#r42) · 仅模板匹配 · 仅静态
+[CanvasController.openCanvas](routes.md#r42) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/image-workflow-state.ts) · [用例](../../apps/web/test/ic-006-image-workflows.spec.mts) · [旧表 149 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L150)
 
@@ -2200,7 +2200,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.fetchImageWorkflowBindings`](ic.md#fn346) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/bindings` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.listBindings](routes.md#r131) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.listBindings](routes.md#r131) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/image-workflow-state.ts) · [用例](../../apps/web/test/ic-006-image-workflows.spec.mts) · [旧表 150 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L151)
 
@@ -2210,7 +2210,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.createImageWorkflowBinding`](ic.md#fn344) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/bindings` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.bindConfigNode](routes.md#r440) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.bindConfigNode](routes.md#r440) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/image-workflow-state.ts) · [用例](../../apps/web/test/ic-006-image-workflows.spec.mts) · [旧表 151 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L152)
 
@@ -2220,7 +2220,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.fetchImageWorkflowRuns`](ic.md#fn347) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/runs` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.listRuns](routes.md#r132) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.listRuns](routes.md#r132) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/image-workflow-state.ts) · [用例](../../apps/web/test/ic-006-image-workflows.spec.mts) · [旧表 152 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L153)
 
@@ -2230,7 +2230,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.createImageWorkflowRun`](ic.md#fn345) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/runs` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.createRun](routes.md#r442) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.createRun](routes.md#r442) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/image-workflows/workflow-batch.ts) · [用例](../../apps/web/test/ic-006-parity.spec.mts) · [旧表 153 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L154)
 
@@ -2240,7 +2240,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.previewImageWorkflowRun`](ic.md#fn354) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/runs/preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.previewRun](routes.md#r447) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.previewRun](routes.md#r447) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/image-workflows/workflow-batch.ts) · [用例](../../apps/web/test/ic-006-parity.spec.mts) · [旧表 154 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L155)
 
@@ -2250,7 +2250,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.refreshImageWorkflowRun`](ic.md#fn356) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/runs/{runId}/refresh` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.refreshRun](routes.md#r446) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.refreshRun](routes.md#r446) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/image-workflow-state.ts) · [用例](../../apps/web/test/ic-006-image-workflows.spec.mts) · [旧表 155 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L156)
 
@@ -2260,7 +2260,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.checkImageWorkflowItem`](ic.md#fn343) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/runs/{runId}/items/{itemId}/check` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.checkItem](routes.md#r444) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.checkItem](routes.md#r444) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/image-workflow-state.ts) · [用例](../../apps/web/test/ic-006-image-workflows.spec.mts) · [旧表 156 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L157)
 
@@ -2270,7 +2270,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.cancelImageWorkflowItem`](ic.md#fn342) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/runs/{runId}/items/{itemId}/cancel` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.cancelItem](routes.md#r443) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.cancelItem](routes.md#r443) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/image-workflow-state.ts) · [用例](../../apps/web/test/ic-006-image-workflows.spec.mts) · [旧表 157 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L158)
 
@@ -2280,7 +2280,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.retryImageWorkflowItem`](ic.md#fn358) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/runs/{runId}/items/{itemId}/retry` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.retryItem](routes.md#r445) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.retryItem](routes.md#r445) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/image-workflow-state.ts) · [用例](../../apps/web/test/business-ic-media-workflow.spec.mts) · [旧表 158 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L159) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L52)
 
@@ -2292,7 +2292,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.requestDesign`](ic.md#fn357) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/drafts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.draft](routes.md#r441) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.draft](routes.md#r441) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/Planning.tsx) · [用例](../../apps/web/test/ic-006-parity.spec.mts) · [旧表 159 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L160)
 
@@ -2302,7 +2302,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.planSeries`](ic.md#fn353) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/drafts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.draft](routes.md#r441) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.draft](routes.md#r441) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/Planning.tsx) · [用例](../../apps/web/test/ic-006-parity.spec.mts) · [旧表 160 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L161)
 
@@ -2312,7 +2312,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.saveDesign`](ic.md#fn359) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/templates` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[TemplateController.createTemplate](routes.md#r587) · 仅模板匹配 · 仅静态
+[TemplateController.createTemplate](routes.md#r587) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/Planning.tsx) · [用例](../../apps/web/test/ic-006-parity.spec.mts) · [旧表 161 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L162)
 
@@ -2322,7 +2322,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageWorkflow.projectImages`](ic.md#fn355) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/DesignRequest.tsx) · [用例](../../apps/web/test/business-ic-media-workflow.spec.mts) · [旧表 162 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L163) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L53)
 
@@ -2334,7 +2334,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.workflowBatch.preview`](ic.md#fn467) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/runs/preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.previewRun](routes.md#r447) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.previewRun](routes.md#r447) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/workflow-preview.ts) · [用例](../../apps/web/test/ic-006-parity.spec.mts) · [旧表 163 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L164)
 
@@ -2344,7 +2344,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.workflowBatch.sendBatch`](ic.md#fn468) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/image-workflows/runs` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ImageWorkflowController.createRun](routes.md#r442) · 仅模板匹配 · 仅静态
+[ImageWorkflowController.createRun](routes.md#r442) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/image-workflows/use-run-submission.ts) · [用例](../../apps/web/test/ic-006-parity.spec.mts) · [旧表 164 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L165)
 
@@ -2362,7 +2362,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.fetchImageProjects`](ic.md#fn326) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 示例读回通过 · 合成探针 fetch
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 示例读回通过 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-007/image/use-image-project-selection.ts) · [用例](../../apps/web/test/ic-007-image.spec.mts) · [旧表 166 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L167)
 
@@ -2372,7 +2372,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.fetchImageAssets`](ic.md#fn325) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 合成探针 fetch
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-007/image/use-image-project-resources.ts) · [用例](../../apps/web/test/ic-007-image.spec.mts) · [旧表 167 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L168)
 
@@ -2382,7 +2382,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.submitImageGeneration`](ic.md#fn329) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-007/image/use-image-generation-actions.ts) · [用例](../../apps/web/test/ic-007-image.spec.mts) · [旧表 168 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L169)
 
@@ -2392,7 +2392,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.collectImageGeneration`](ic.md#fn324) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/{invocationId}?kind=image&count={count}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-007/image/use-image-generation-actions.ts) · [用例](../../apps/web/test/ic-007-image.spec.mts) · [旧表 169 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L170)
 
@@ -2402,7 +2402,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.lookupImageTask`](ic.md#fn328) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/recover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.recoverImage](routes.md#r513) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.recoverImage](routes.md#r513) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-007/image/use-image-generation-actions.ts) · [用例](../../apps/web/test/business-ic-media-split.spec.mts) · [旧表 170 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L171) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L54)
 
@@ -2416,7 +2416,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageProfiles.fetchImageCreationProfiles`](ic.md#fn338) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose=media.generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-007/image/use-image-project-resources.ts) · [用例](../../apps/web/test/ic-007-image.spec.mts) · [旧表 171 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L172)
 
@@ -2428,7 +2428,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageEdit.readEditImage`](ic.md#fn334) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/image-creation-mask.tsx) · [用例](../../apps/web/test/business-ic-media-edit.spec.mts) · [旧表 172 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L173) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L55)
 
@@ -2452,7 +2452,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageEdit.prepareImageEdit`](ic.md#fn333) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose=media.generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-007/image/use-image-generation-actions.ts) · [用例](../../apps/web/test/business-ic-media-edit.spec.mts) · [旧表 174 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L175) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L56)
 
@@ -2464,7 +2464,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageEdit.verifyEditRetry`](ic.md#fn335) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose=media.generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-007/image/use-image-generation-actions.ts) · [用例](../../apps/web/test/business-ic-media-edit.spec.mts) · [旧表 175 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L176) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L57)
 
@@ -2476,7 +2476,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageUpload.currentActor`](ic.md#fn339) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-007/image/use-image-reference-actions.ts) · [用例](../../apps/web/test/ic-007-image.spec.mts) · [旧表 176 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L177)
 
@@ -2486,7 +2486,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageUpload.uploadImageReference`](ic.md#fn340) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-007/image/use-image-reference-actions.ts) · [用例](../../apps/web/test/ic-007-image.spec.mts) · [旧表 177 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L178)
 
@@ -2496,7 +2496,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageUpload.uploadImageReference`](ic.md#fn340) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/uploads/{uploadId}/grant` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.renewUploadGrant](routes.md#r373) · 仅模板匹配 · 仅静态
+[AssetController.renewUploadGrant](routes.md#r373) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-007/image/use-image-reference-actions.ts) · [用例](../../apps/web/test/business-ic-media-upload.spec.mts) · [旧表 178 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L179) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L58)
 
@@ -2506,7 +2506,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageUpload.uploadImageReference`](ic.md#fn340) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-007/image/use-image-reference-actions.ts) · [用例](../../apps/web/test/ic-007-image.spec.mts) · [旧表 179 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L180)
 
@@ -2564,7 +2564,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.fetchImageProjects`](ic.md#fn326) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 示例读回通过 · 合成探针 fetch
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 示例读回通过 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-007/image/image-split.ts) · [用例](../../apps/web/test/business-ic-media-split.spec.mts) · [旧表 184 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L185) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L59)
 
@@ -2576,7 +2576,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.fetchImageAssets`](ic.md#fn325) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 合成探针 fetch
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-007/image/image-split.ts) · [用例](../../apps/web/test/business-ic-media-split.spec.mts) · [旧表 185 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L186) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L60)
 
@@ -2588,7 +2588,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.fetchImageProjects`](ic.md#fn326) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 示例读回通过 · 合成探针 fetch
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 示例读回通过 · 合成探针 fetch
 
 [入口](../../apps/web/lib/image-creation-edit.ts) · [用例](../../apps/web/test/business-ic-media-edit.spec.mts) · [旧表 186 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L187) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L61)
 
@@ -2598,7 +2598,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.image.fetchImageAssets`](ic.md#fn325) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 合成探针 fetch
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/image-creation-edit.ts) · [用例](../../apps/web/test/business-ic-media-edit.spec.mts) · [旧表 187 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L188) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L62)
 
@@ -2608,7 +2608,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.imageUpload.uploadImageReference`](ic.md#fn340) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/image-creation-edit.ts) · [用例](../../apps/web/test/business-ic-media-upload.spec.mts) · [旧表 188 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L189) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L63)
 
@@ -2626,7 +2626,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.fetchVideoCreationModels`](ic.md#fn446) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?generation=video` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-catalog.ts) · [用例](../../apps/web/test/ic-008-generation.test.mts) · [旧表 190 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L191)
 
@@ -2636,7 +2636,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.fetchVideoAssets`](ic.md#fn445) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-catalog.ts) · [用例](../../apps/web/test/ic-008-video.spec.mts) · [旧表 191 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L192)
 
@@ -2646,7 +2646,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.preflightVideoGeneration`](ic.md#fn449) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/preflight` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.preflightProjectGeneration](routes.md#r512) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.preflightProjectGeneration](routes.md#r512) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-submit.ts) · [用例](../../apps/web/test/ic-008-video.spec.mts) · [旧表 192 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L193)
 
@@ -2656,7 +2656,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.submitVideoGeneration`](ic.md#fn451) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-submit.ts) · [用例](../../apps/web/test/ic-008-video.spec.mts) · [旧表 193 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L194)
 
@@ -2666,7 +2666,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.recoverVideoGeneration`](ic.md#fn450) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/recover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.recover](routes.md#r517) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.recover](routes.md#r517) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-recovery.ts) · [用例](../../apps/web/test/ic-008-video.spec.mts) · [旧表 194 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L195)
 
@@ -2676,7 +2676,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.collectVideoGeneration`](ic.md#fn443) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/collect` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.collect](routes.md#r515) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.collect](routes.md#r515) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-collect.ts) · [用例](../../apps/web/test/ic-008-video.spec.mts) · [旧表 195 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L196)
 
@@ -2686,7 +2686,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.collectVideoGeneration`](ic.md#fn443) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/cancel` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.cancel](routes.md#r514) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.cancel](routes.md#r514) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/VideoOrderHistory.tsx) · [用例](../../apps/web/test/business-ic-media-video.spec.mts) · [旧表 196 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L197) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L64)
 
@@ -2698,7 +2698,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.collectVideoGeneration`](ic.md#fn443) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/{invocationId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.collectGeneratedArtifacts](routes.md#r157) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-collect.ts) · [用例](../../apps/web/test/business-ic-media-video.spec.mts) · [旧表 197 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L198) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L65)
 
@@ -2708,7 +2708,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.videoHistory`](ic.md#fn454) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/orders` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.ordersOf](routes.md#r158) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.ordersOf](routes.md#r158) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/VideoOrderHistory.tsx) · [用例](../../apps/web/test/ui-ux-video-structure-1229.spec.mts) · [旧表 198 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L199)
 
@@ -2720,7 +2720,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.fetchVideoReadGrant`](ic.md#fn448) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-results.ts) · [用例](../../apps/web/test/ic-008-video.spec.mts) · [旧表 199 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L200)
 
@@ -2746,7 +2746,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.fetchVideoReadGrant`](ic.md#fn448) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-results.ts) · [用例](../../apps/web/test/ic-008-video.spec.mts) · [旧表 201 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L202)
 
@@ -2758,7 +2758,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.videoAccess.checkVideoProject`](ic.md#fn456) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 仅静态
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/VideoProjectAccess.tsx) · [用例](../../apps/web/test/ic-008-video-login-history.spec.mts) · [旧表 202 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L203)
 
@@ -2768,7 +2768,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.videoRequests.quoteAndConfirmVideo`](ic.md#fn460) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/quote` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.quote](routes.md#r516) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.quote](routes.md#r516) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-submit.ts) · [用例](../../apps/web/test/ic-008-video.spec.mts) · [旧表 203 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L204)
 
@@ -2790,7 +2790,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.collectVideoGeneration`](ic.md#fn443) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/collect` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.collect](routes.md#r515) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.collect](routes.md#r515) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/VideoOrderHistory.tsx) · [用例](../../apps/web/test/business-ic-media-video.spec.mts) · [旧表 205 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L206) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L66)
 
@@ -2802,7 +2802,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.recoverVideoGeneration`](ic.md#fn450) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/recover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.recover](routes.md#r517) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.recover](routes.md#r517) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/VideoOrderHistory.tsx) · [用例](../../apps/web/test/business-ic-media-video.spec.mts) · [旧表 206 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L207) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L67)
 
@@ -2814,7 +2814,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.preflightVideoGeneration`](ic.md#fn449) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/preflight` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.preflightProjectGeneration](routes.md#r512) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.preflightProjectGeneration](routes.md#r512) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-recovery.ts) · [用例](../../apps/web/test/ic-008-video.spec.mts) · [旧表 207 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L208)
 
@@ -2824,7 +2824,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.submitVideoGeneration`](ic.md#fn451) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-recovery.ts) · [用例](../../apps/web/test/ic-008-video.spec.mts) · [旧表 208 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L209)
 
@@ -2834,7 +2834,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.videoRequests.quoteAndConfirmVideo`](ic.md#fn460) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/quote` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.quote](routes.md#r516) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.quote](routes.md#r516) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/use-video-recovery.ts) · [用例](../../apps/web/test/ic-008-video.spec.mts) · [旧表 209 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L210)
 
@@ -2852,7 +2852,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.loadHistory`](ic.md#fn293) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/generation-history?kind=image&view={view}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[GenerationHistoryController.list](routes.md#r209) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-007/image/use-image-creation-workspace.ts) · [用例](../../apps/web/test/ic-generation-history.spec.mts) · [旧表 211 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L212)
 
@@ -2864,7 +2864,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.loadHistory`](ic.md#fn293) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/generation-history?kind=video&view={view}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[GenerationHistoryController.list](routes.md#r209) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/video/VideoWorkspace.tsx) · [用例](../../apps/web/test/ic-generation-history.spec.mts) · [旧表 212 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L213)
 
@@ -2876,7 +2876,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.loadHistory`](ic.md#fn293) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/generation-history?kind={kind}&view={view}&cursor={cursor}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[GenerationHistoryController.list](routes.md#r209) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/use-generation-history.ts) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 213 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L214) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L68)
 
@@ -2890,7 +2890,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.loadHistory`](ic.md#fn293) · `GET /api/workbench` · [BFF](../../apps/web/app/api/workbench/route.ts)
 
-[IdentityController.workbench](routes.md#r20) · 仅模板匹配 · 仅静态
+[IdentityController.workbench](routes.md#r20) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/use-generation-history.ts) · [用例](../../apps/web/test/ic-generation-history.spec.mts) · [旧表 214 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L215)
 
@@ -2902,7 +2902,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.loadHistory`](ic.md#fn293) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/generation-history/visibility` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[GenerationHistoryController.visibility](routes.md#r595) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/use-generation-history.ts) · [用例](../../apps/web/test/ic-generation-history.spec.mts) · [旧表 215 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L216)
 
@@ -2914,7 +2914,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.changeHistory`](ic.md#fn291) · `GET /api/workbench` · [BFF](../../apps/web/app/api/workbench/route.ts)
 
-[IdentityController.workbench](routes.md#r20) · 仅模板匹配 · 仅静态
+[IdentityController.workbench](routes.md#r20) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/use-generation-history.ts) · [用例](../../apps/web/test/ic-generation-history.spec.mts) · [旧表 216 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L217)
 
@@ -2926,7 +2926,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.changeHistory`](ic.md#fn291) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/generation-history` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[GenerationHistoryController.change](routes.md#r594) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/use-generation-history.ts) · [用例](../../apps/web/test/ic-generation-history.spec.mts) · [旧表 217 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L218)
 
@@ -2938,7 +2938,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.changeHistory`](ic.md#fn291) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/generation-history` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[GenerationHistoryController.change](routes.md#r594) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/use-generation-history.ts) · [用例](../../apps/web/test/ic-generation-history.spec.mts) · [旧表 218 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L219)
 
@@ -2950,7 +2950,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.changeHistory`](ic.md#fn291) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/generation-history` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[GenerationHistoryController.change](routes.md#r594) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/use-generation-history.ts) · [用例](../../apps/web/test/ic-generation-history.spec.mts) · [旧表 219 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L220)
 
@@ -2962,7 +2962,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.changeHistory`](ic.md#fn291) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/generation-history` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[GenerationHistoryController.change](routes.md#r594) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/use-generation-history.ts) · [用例](../../apps/web/test/ic-generation-history.spec.mts) · [旧表 220 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L221)
 
@@ -2974,7 +2974,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.downloadHistory`](ic.md#fn292) · `GET /api/workbench` · [BFF](../../apps/web/app/api/workbench/route.ts)
 
-[IdentityController.workbench](routes.md#r20) · 仅模板匹配 · 合成探针 fetch
+[IdentityController.workbench](routes.md#r20) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/use-generation-history.ts) · [用例](../../apps/web/test/ic-generation-history.spec.mts) · [旧表 221 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L222)
 
@@ -2986,7 +2986,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.downloadHistory`](ic.md#fn292) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/generation-history/visibility` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[GenerationHistoryController.visibility](routes.md#r595) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/use-generation-history.ts) · [用例](../../apps/web/test/ic-generation-history.spec.mts) · [旧表 222 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L223)
 
@@ -2998,7 +2998,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.generationHistory.downloadHistory`](ic.md#fn292) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 合成探针 fetch
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/use-generation-history.ts) · [用例](../../apps/web/test/business-ic-history-voice.spec.mts) · [旧表 223 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L224) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L69)
 
@@ -3026,7 +3026,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.listPromptCategories`](ic.md#fn394) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/categories` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.listCategories](routes.md#r198) · 仅模板匹配 · 仅静态
+[PromptController.listCategories](routes.md#r198) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-categories.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 225 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L226) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L70)
 
@@ -3036,7 +3036,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.createPromptCategory`](ic.md#fn390) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/categories` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.createCategory](routes.md#r579) · 仅模板匹配 · 仅静态
+[PromptController.createCategory](routes.md#r579) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-categories.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 226 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L227) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L71)
 
@@ -3046,7 +3046,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.updatePromptCategory`](ic.md#fn398) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/categories/{code}/update` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[PromptController.updateCategoryAlias](routes.md#r581) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-categories.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 227 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L228) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L72)
 
@@ -3056,7 +3056,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.listPromptEntries`](ic.md#fn395) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts?page={page}&pageSize={pageSize}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.listPrompts](routes.md#r196) · 仅模板匹配 · 仅静态
+[PromptController.listPrompts](routes.md#r196) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-entries.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 228 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L229) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L73)
 
@@ -3068,7 +3068,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.createPromptEntry`](ic.md#fn391) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.createPrompt](routes.md#r575) · 仅模板匹配 · 仅静态
+[PromptController.createPrompt](routes.md#r575) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-entries.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 229 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L230) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L74)
 
@@ -3078,7 +3078,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.updatePromptEntry`](ic.md#fn399) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/{promptId}/update` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.updatePromptAlias](routes.md#r578) · 仅模板匹配 · 仅静态
+[PromptController.updatePromptAlias](routes.md#r578) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-entries.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 230 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L231) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L75)
 
@@ -3098,7 +3098,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.createPromptReference`](ic.md#fn392) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/{promptId}/references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.createReference](routes.md#r577) · 仅模板匹配 · 仅静态
+[PromptController.createReference](routes.md#r577) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-references.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 232 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L233) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L77)
 
@@ -3108,7 +3108,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.listPromptReferences`](ic.md#fn396) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.listReferences](routes.md#r199) · 仅模板匹配 · 仅静态
+[PromptController.listReferences](routes.md#r199) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-references.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 233 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L234) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L78)
 
@@ -3118,7 +3118,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.readPromptReference`](ic.md#fn397) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/references/{referenceId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.readReference](routes.md#r200) · 仅模板匹配 · 仅静态
+[PromptController.readReference](routes.md#r200) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/use-prompt-references.ts) · [用例](../../apps/web/test/ic-009-prompts.spec.mts) · [旧表 234 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L235) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L79)
 
@@ -3128,7 +3128,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.listPromptEntries`](ic.md#fn395) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts?page={page}&pageSize=5` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.listPrompts](routes.md#r196) · 仅模板匹配 · 仅静态
+[PromptController.listPrompts](routes.md#r196) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/PromptPicker.tsx) · [用例](../../apps/web/test/ic-009-canvas-picks.test.mts) · [旧表 235 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L236)
 
@@ -3140,7 +3140,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.createPersonalText`](shared.md#fn728) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.createEntry](routes.md#r346) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.createEntry](routes.md#r346) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/prompts/PersonalPromptCopy.tsx) · [用例](../../apps/web/test/ic-009-prompt-use.spec.mts) · [旧表 236 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L237)
 
@@ -3158,7 +3158,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.loadCanvasList`](ic.md#fn228) · `GET /api/ic/canvas/{workspaceId}/canvases` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.listCanvases](routes.md#r41) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-assistant-lab.ts) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 238 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L239)
 
@@ -3168,7 +3168,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.loadCanvas`](ic.md#fn227) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.openCanvas](routes.md#r42) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-assistant-lab.ts) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 239 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L240)
 
@@ -3178,7 +3178,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.createCanvas`](ic.md#fn220) · `POST /api/ic/canvas/{workspaceId}/canvases` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.createCanvas](routes.md#r284) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-assistant-lab.ts) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 240 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L241)
 
@@ -3188,7 +3188,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.loadTextCapabilities`](ic.md#fn229) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose=text.generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-run-panel.ts) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 241 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L242)
 
@@ -3198,7 +3198,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.listGrants`](ic.md#fn226) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/grants` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.listGrants](routes.md#r47) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-grant-panel.ts) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 242 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L243)
 
@@ -3208,7 +3208,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.createGrant`](ic.md#fn221) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/grants` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.createGrant](routes.md#r288) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-grant-panel.ts) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 243 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L244)
 
@@ -3218,7 +3218,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.revokeGrant`](ic.md#fn233) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/grants/{grantId}/revoke` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.revokeGrant](routes.md#r289) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-grant-panel.ts) · [用例](../../apps/web/test/ic-010-board-mcp.spec.mts) · [旧表 244 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L245)
 
@@ -3228,7 +3228,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.runAssistant`](ic.md#fn234) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/run` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.run](routes.md#r296) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-run-panel.ts) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 245 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L246)
 
@@ -3238,7 +3238,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.runAssistant`](ic.md#fn234) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/run` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.run](routes.md#r296) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-media-chat.ts) · [用例](../../apps/web/test/ic-hypit-media.spec.mts) · [旧表 246 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L247)
 
@@ -3248,7 +3248,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.listChanges`](ic.md#fn225) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/changes` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.listChanges](routes.md#r45) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-change-panel.ts) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 247 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L248)
 
@@ -3258,7 +3258,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.getChange`](ic.md#fn223) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/changes/{changeId}` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.getChange](routes.md#r46) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-change-panel.ts) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 248 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L249)
 
@@ -3268,7 +3268,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.confirmChange`](ic.md#fn219) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/changes/{changeId}/confirm` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.confirmChange](routes.md#r285) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-change-panel.ts) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 249 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L250)
 
@@ -3278,7 +3278,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.rejectChange`](ic.md#fn232) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/changes/{changeId}/reject` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.rejectChange](routes.md#r286) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-change-panel.ts) · [用例](../../apps/web/test/ic-010-parity.spec.mts) · [旧表 250 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L251)
 
@@ -3288,7 +3288,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.undoChange`](ic.md#fn235) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/changes/{changeId}/undo` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.undoChange](routes.md#r287) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-change-panel.ts) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 251 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L252)
 
@@ -3298,7 +3298,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.listAudit`](ic.md#fn224) · `GET /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/audit` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.listAudit](routes.md#r44) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/AuditPanel.tsx) · [用例](../../apps/web/test/ic-010-assistant.spec.mts) · [旧表 252 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L253)
 
@@ -3308,7 +3308,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.readDialog`](ic.md#fn231) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/history` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.history](routes.md#r290) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-dialog.ts) · [用例](../../apps/web/test/ic-010-parity.spec.mts) · [旧表 253 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L254)
 
@@ -3318,7 +3318,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.generationProfiles`](ic.md#fn222) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose={purpose}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/generation-choices.ts) · [用例](../../apps/web/test/ic-010-video-analysis.spec.mts) · [旧表 254 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L255)
 
@@ -3328,7 +3328,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.mediaCommand`](ic.md#fn230) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/media/history` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.historyMedia](routes.md#r293) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-media-chat.ts) · [用例](../../apps/web/test/ic-hypit-media.spec.mts) · [旧表 255 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L256)
 
@@ -3338,7 +3338,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.mediaCommand`](ic.md#fn230) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/media/confirm` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.confirmMedia](routes.md#r291) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-media-chat.ts) · [用例](../../apps/web/test/ic-010-image-count.spec.mts) · [旧表 256 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L257)
 
@@ -3348,7 +3348,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.assistant.mediaCommand`](ic.md#fn230) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/media/reject` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.rejectMedia](routes.md#r294) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-media-chat.ts) · [用例](../../apps/web/test/ic-hypit-media.spec.mts) · [旧表 257 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L258)
 
@@ -3358,7 +3358,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypitBuild.prepare`](ic.md#fn314) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/hypit/builds/prepare` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[HypitRunsController.prepare](routes.md#r437) · 仅模板匹配 · 仅静态
+[HypitRunsController.prepare](routes.md#r437) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-hypit-run.ts) · [用例](../../apps/web/test/ic-010-hypit-lifecycle.spec.mts) · [旧表 258 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L259)
 
@@ -3368,7 +3368,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypitBuild.recent`](ic.md#fn315) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/hypit/builds?canvasId={canvasId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[HypitRunsController.list](routes.md#r129) · 仅模板匹配 · 仅静态
+[HypitRunsController.list](routes.md#r129) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-hypit-run.ts) · [用例](../../apps/web/test/ic-hypit-build.spec.mts) · [旧表 259 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L260)
 
@@ -3378,7 +3378,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypitBuild.refresh`](ic.md#fn316) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/hypit/builds/{draftId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[HypitRunsController.get](routes.md#r130) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-hypit-run.ts) · [用例](../../apps/web/test/ic-hypit-build.spec.mts) · [旧表 260 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L261)
 
@@ -3388,7 +3388,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypitBuild.submit`](ic.md#fn317) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/hypit/builds` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[HypitRunsController.submit](routes.md#r434) · 仅模板匹配 · 仅静态
+[HypitRunsController.submit](routes.md#r434) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-hypit-run.ts) · [用例](../../apps/web/test/ic-hypit-build.spec.mts) · [旧表 261 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L262)
 
@@ -3398,7 +3398,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypitBuild.cancel`](ic.md#fn311) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/hypit/builds/{draftId}/cancel` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[HypitRunsController.cancel](routes.md#r435) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-hypit-run.ts) · [用例](../../apps/web/test/business-ic-studio-jobs.spec.mts) · [旧表 262 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L263) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L80)
 
@@ -3408,7 +3408,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypitTransfer.transfer`](ic.md#fn323) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/hypit/builds/{draftId}/transfer` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[HypitRunsController.transfer](routes.md#r436) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/use-hypit-run.ts) · [用例](../../apps/web/test/ic-hypit-download.spec.mts) · [旧表 263 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L264)
 
@@ -3428,7 +3428,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypitFile.loadFile`](ic.md#fn318) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/media/result` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.resultMedia](routes.md#r295) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/HypitResult.tsx) · [用例](../../apps/web/test/ic-hypit-media.spec.mts) · [旧表 265 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L266)
 
@@ -3438,7 +3438,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypitFile.loadFile`](ic.md#fn318) · `POST /api/ic/canvas/{workspaceId}/canvases/{canvasId}/assistant/media/file` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasAssistantController.fileMedia](routes.md#r292) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/HypitResult.tsx) · [用例](../../apps/web/test/ic-hypit-media.spec.mts) · [旧表 266 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L267)
 
@@ -3448,7 +3448,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.models.fetchSkillOptions`](shared.md#fn721) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/system-prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.readSystemPrompts](routes.md#r73) · 仅模板匹配 · 仅静态
+[ModelSelectionController.readSystemPrompts](routes.md#r73) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/SystemSkillField.tsx) · [用例](../../apps/web/test/ic-010-system-refs.spec.mts) · [旧表 267 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L268)
 
@@ -3458,7 +3458,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.models.fetchModelCapabilities`](shared.md#fn718) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose={purpose}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-010/assistant-lab/MediaChoices.tsx) · [用例](../../apps/web/test/ic-010-video-analysis.spec.mts) · [旧表 268 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L269)
 
@@ -3468,7 +3468,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.remake.listRemakeProjects`](ic.md#fn404) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 仅静态
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-010/assistant-lab/MediaChoices.tsx) · [用例](../../apps/web/test/ic-010-video-analysis.spec.mts) · [旧表 269 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L270)
 
@@ -3486,7 +3486,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.listPersonalAssets`](shared.md#fn733) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.list](routes.md#r79) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.list](routes.md#r79) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 271 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L272) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L81)
 
@@ -3496,7 +3496,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.createPersonalText`](shared.md#fn728) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.createEntry](routes.md#r346) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.createEntry](routes.md#r346) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 272 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L273) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L82)
 
@@ -3506,7 +3506,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.updatePersonalEntry`](shared.md#fn737) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/update` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.updateEntry](routes.md#r351) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.updateEntry](routes.md#r351) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 273 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L274) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L83)
 
@@ -3516,7 +3516,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.deletePersonalEntry`](shared.md#fn729) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.deleteEntry](routes.md#r347) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.deleteEntry](routes.md#r347) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 274 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L275) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L84)
 
@@ -3526,7 +3526,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.syncPersonalEntries`](shared.md#fn736) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/sync` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.sync](routes.md#r355) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.sync](routes.md#r355) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 275 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L276) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L85)
 
@@ -3536,7 +3536,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.reconcilePersonalAssets`](shared.md#fn735) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/reconcile` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.reconcile](routes.md#r354) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.reconcile](routes.md#r354) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 276 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L277)
 
@@ -3546,7 +3546,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.addPersonalReference`](shared.md#fn727) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.createReference](routes.md#r349) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.createReference](routes.md#r349) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 277 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L278) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L86)
 
@@ -3556,7 +3556,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.deletePersonalReference`](shared.md#fn730) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/references/{referenceId}/delete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.deleteReference](routes.md#r350) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.deleteReference](routes.md#r350) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 278 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L279) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L87)
 
@@ -3566,7 +3566,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.importPersonalAssets`](shared.md#fn732) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/import` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.importPackage](routes.md#r353) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.importPackage](routes.md#r353) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 279 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L280) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L88)
 
@@ -3576,7 +3576,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.exportPersonalAssets`](shared.md#fn731) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/export` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.exportPackage](routes.md#r352) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.exportPackage](routes.md#r352) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 280 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L281) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L89)
 
@@ -3586,7 +3586,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalAssets.readPersonalGrant`](shared.md#fn734) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.readGrant](routes.md#r348) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.readGrant](routes.md#r348) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-previews.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 281 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L282) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L90)
 
@@ -3596,7 +3596,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.personalPreviews.loadEntryPreviews`](shared.md#fn738) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.readGrant](routes.md#r348) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.readGrant](routes.md#r348) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/personal-assets-state.ts) · [用例](../../apps/web/test/personal-assets.spec.mts) · [旧表 282 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L283) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L91)
 
@@ -3606,7 +3606,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.copy`](shared.md#fn658) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles/{bundleId}/copy` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[BundleController.copy](routes.md#r282) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-015/remake/ui-ux-remake-import-state.ts) · [用例](../../apps/web/test/ui-ux-remake-import.spec.mts) · [旧表 283 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L284)
 
@@ -3616,7 +3616,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.save`](shared.md#fn662) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles/{bundleId}/save` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[BundleController.save](routes.md#r283) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-015/remake/ui-ux-remake-import-state.ts) · [用例](../../apps/web/test/ui-ux-remake-import.spec.mts) · [旧表 284 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L285)
 
@@ -3642,7 +3642,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.auth.signIn`](shared.md#fn638) · `POST /api/auth/sign-in/email` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[IdentityController.signIn](routes.md#r227) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/login/LoginForm.tsx) · [用例](../../apps/web/test/ic-012-admin.spec.mts) · [旧表 287 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L288)
 
@@ -3652,7 +3652,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.auth.signOut`](shared.md#fn639) · `POST /api/auth/sign-out` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[IdentityController.signOut](routes.md#r228) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/WorkbenchShell.tsx) · [用例](../../apps/web/test/business-ic-studio-access.spec.mts) · [旧表 288 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L289) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L92)
 
@@ -3662,7 +3662,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.admin.fetchAdminUsers`](shared.md#fn620) · `GET /api/workbench/workspaces/{workspaceId}/admin/users` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AdminConsoleController.listUsers](routes.md#r26) · 仅模板匹配 · 仅静态
+[AdminConsoleController.listUsers](routes.md#r26) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminUsersSection.tsx) · [用例](../../apps/web/test/ic-012-admin.spec.mts) · [旧表 289 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L290)
 
@@ -3692,7 +3692,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.admin.fetchAdminExtensions`](shared.md#fn616) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/extensions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ExtensionsController.discover](routes.md#r51) · 仅模板匹配 · 仅静态
+[ExtensionsController.discover](routes.md#r51) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminSkillsSection.tsx) · [用例](../../apps/web/test/ic-012-admin.spec.mts) · [旧表 292 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L293)
 
@@ -3702,7 +3702,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.admin.fetchAdminLogs`](shared.md#fn617) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/observability/records?limit={limit}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ObservabilityController.listRecords](routes.md#r77) · 仅模板匹配 · 仅静态
+[ObservabilityController.listRecords](routes.md#r77) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminLogsSection.tsx) · [用例](../../apps/web/test/ic-012-admin.spec.mts) · [旧表 293 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L294)
 
@@ -3712,7 +3712,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.admin.fetchAdminUsageSummary`](shared.md#fn619) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/usage/summary` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.summary](routes.md#r208) · 仅模板匹配 · 仅静态
+[UsageController.summary](routes.md#r208) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminUsageSection.tsx) · [用例](../../apps/web/test/ic-012-admin.spec.mts) · [旧表 294 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L295)
 
@@ -3722,7 +3722,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.admin.fetchAdminUsageSummary`](shared.md#fn619) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/usage/summary?pageSize=20&cursor={cursor}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.summary](routes.md#r208) · 仅模板匹配 · 仅静态
+[UsageController.summary](routes.md#r208) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminUsageSection.tsx) · [用例](../../apps/web/test/qa-budget-review-summary.spec.mts) · [旧表 295 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L296)
 
@@ -3732,7 +3732,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.models.fetchModelCapabilities`](shared.md#fn718) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/settings/models/model-settings-data.ts) · [用例](../../apps/web/test/ic-012-admin.spec.mts) · [旧表 296 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L297)
 
@@ -3742,7 +3742,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.models.fetchModelSelections`](shared.md#fn720) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/selections` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.listSelections](routes.md#r72) · 仅模板匹配 · 仅静态
+[ModelSelectionController.listSelections](routes.md#r72) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/model-settings-data.ts) · [用例](../../apps/web/test/business-ic-studio-access.spec.mts) · [旧表 297 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L298) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L93)
 
@@ -3754,7 +3754,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.models.saveModelSelection`](shared.md#fn725) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/selections/{purpose}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.upsertSelection](routes.md#r603) · 仅模板匹配 · 仅静态
+[ModelSelectionController.upsertSelection](routes.md#r603) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/ModelSelectionPanel.tsx) · [用例](../../apps/web/test/business-ic-studio-access.spec.mts) · [旧表 298 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L299) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L94)
 
@@ -3766,7 +3766,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.models.resetModelSelection`](shared.md#fn723) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/selections/{purpose}/reset` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.resetSelection](routes.md#r345) · 仅模板匹配 · 仅静态
+[ModelSelectionController.resetSelection](routes.md#r345) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/ModelSelectionPanel.tsx) · [用例](../../apps/web/test/business-ic-studio-access.spec.mts) · [旧表 299 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L300) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L95)
 
@@ -3778,7 +3778,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.models.fetchIcSystemPrompts`](shared.md#fn717) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/system-prompts?editSkills=1` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.readSystemPrompts](routes.md#r73) · 仅模板匹配 · 仅静态
+[ModelSelectionController.readSystemPrompts](routes.md#r73) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/IcSystemPromptsPanel.tsx) · [用例](../../apps/web/test/qa71-ic-system-prompts.spec.mts) · [旧表 300 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L301)
 
@@ -3788,7 +3788,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.models.saveIcSystemPrompts`](shared.md#fn724) · `PUT /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/system-prompts` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ModelSelectionController.saveSystemPrompts](routes.md#r604) · 仅模板匹配 · 仅静态
+[ModelSelectionController.saveSystemPrompts](routes.md#r604) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/settings/models/IcSystemPromptsPanel.tsx) · [用例](../../apps/web/test/qa71-ic-system-prompts.spec.mts) · [旧表 301 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L302)
 
@@ -3798,7 +3798,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.budgetReview.manager`](shared.md#fn646) · `GET /api/workbench/workbenches` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listWorkbenches](routes.md#r24) · 仅模板匹配 · 仅静态
+[AccessController.listWorkbenches](routes.md#r24) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminUsageSection.tsx) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 302 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L303)
 
@@ -3808,7 +3808,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.budgetReview.listReviews`](shared.md#fn645) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/usage/reviews` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.listReviews](routes.md#r206) · 仅模板匹配 · 仅静态
+[UsageController.listReviews](routes.md#r206) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-pagination.spec.mts) · [旧表 303 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L304)
 
@@ -3820,7 +3820,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.budgetReview.getReview`](shared.md#fn640) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/usage/reviews/{reviewId}?projectId={projectId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.getReview](routes.md#r207) · 仅模板匹配 · 仅静态
+[UsageController.getReview](routes.md#r207) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 304 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L305)
 
@@ -3830,7 +3830,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`shared.budgetReview.submitReview`](shared.md#fn648) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/usage/reviews/{reviewId}/actions` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[UsageController.applyReviewAction](routes.md#r592) · 仅模板匹配 · 仅静态
+[UsageController.applyReviewAction](routes.md#r592) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/BudgetReviewPanel.tsx) · [用例](../../apps/web/test/qa-budget-review-panel.spec.mts) · [旧表 305 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L306)
 
@@ -3840,7 +3840,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.listPromptCategories`](ic.md#fn394) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts/categories` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.listCategories](routes.md#r198) · 仅模板匹配 · 仅静态
+[PromptController.listCategories](routes.md#r198) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminSkillsSection.tsx) · [用例](../../apps/web/test/ic-012-admin.spec.mts) · [旧表 306 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L307)
 
@@ -3850,7 +3850,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.promptLibrary.listPromptEntries`](ic.md#fn395) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/prompts?page=1&pageSize=50` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PromptController.listPrompts](routes.md#r196) · 仅模板匹配 · 仅静态
+[PromptController.listPrompts](routes.md#r196) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/admin/AdminSkillsSection.tsx) · [用例](../../apps/web/test/ic-012-admin.spec.mts) · [旧表 307 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L308)
 
@@ -3860,7 +3860,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypit.catalog`](ic.md#fn297) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-draft.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 308 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L309)
 
@@ -3870,7 +3870,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypit.catalog`](ic.md#fn297) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose=text.generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-draft.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 309 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L310)
 
@@ -3880,7 +3880,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypit.catalog`](ic.md#fn297) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose=speech.transcribe` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-draft.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 310 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L311)
 
@@ -3890,7 +3890,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypit.catalog`](ic.md#fn297) · `GET /api/ic/canvas/{workspaceId}/canvases` · [BFF](../../apps/web/app/api/ic/canvas/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[CanvasController.listCanvases](routes.md#r41) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-draft.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 311 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L312)
 
@@ -3900,7 +3900,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.hypit.catalog`](ic.md#fn297) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.list](routes.md#r79) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.list](routes.md#r79) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-draft.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 312 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L313)
 
@@ -3910,7 +3910,7 @@ grant(workspace, canvas, node, project, signal) 提交 versionId 和 sourceCanva
 
 [`ic.video.fetchVideoModels`](ic.md#fn447) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?generation=video` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/lib/hypit.ts) · [用例](../../apps/web/test/business-fields-ic-entry.spec.mts) · [旧表 313 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L314) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L96)
 
@@ -3922,7 +3922,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.video.submitVideoGeneration`](ic.md#fn451) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.generateProjectArtifacts](routes.md#r511) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-generation.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 314 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L315)
 
@@ -3932,7 +3932,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.video.recoverVideoGeneration`](ic.md#fn450) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/recover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.recover](routes.md#r517) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.recover](routes.md#r517) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-generation.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 315 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L316)
 
@@ -3942,7 +3942,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.video.collectVideoGeneration`](ic.md#fn443) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/collect` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.collect](routes.md#r515) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.collect](routes.md#r515) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-generation.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 316 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L317)
 
@@ -3952,7 +3952,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.video.fetchVideoReadGrant`](ic.md#fn448) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-generation.ts) · [用例](../../apps/web/test/business-fields-ic-entry.spec.mts) · [旧表 317 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L318) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L97)
 
@@ -3978,7 +3978,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.hypitStudio.resolveReplacement`](ic.md#fn321) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/hypit/import` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[HypitController.importVideo](routes.md#r439) · 仅模板匹配 · 仅静态
+[HypitController.importVideo](routes.md#r439) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-source.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 319 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L320)
 
@@ -3988,7 +3988,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.hypitStudio.resolveReplacement`](ic.md#fn321) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/personal-assets/entries/{entryId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PersonalAssetsController.readGrant](routes.md#r348) · 仅模板匹配 · 仅静态
+[PersonalAssetsController.readGrant](routes.md#r348) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-source.ts) · [用例](../../apps/web/test/business-ic-studio-media.spec.mts) · [旧表 320 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L321) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L98)
 
@@ -4012,7 +4012,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.hypitStudio.requestAnalysis`](ic.md#fn320) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/hypit/analyze` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[HypitController.analyze](routes.md#r433) · 仅模板匹配 · 仅静态
+[HypitController.analyze](routes.md#r433) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-analysis.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 322 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L323)
 
@@ -4022,7 +4022,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.hypitStudio.writeCanvas`](ic.md#fn322) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/hypit/canvas` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[HypitController.canvas](routes.md#r438) · 仅模板匹配 · 仅静态
+[HypitController.canvas](routes.md#r438) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-studio.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 323 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L324)
 
@@ -4032,7 +4032,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popostHandoff.authorizeTransfer`](ic.md#fn388) · `GET /api/auth/get-session` · [BFF](../../apps/web/app/api/auth/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[IdentityController.getSession](routes.md#r7) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/use-popost-workspace.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 324 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L325)
 
@@ -4042,7 +4042,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popostHandoff.authorizeTransfer`](ic.md#fn388) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/use-popost-workspace.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 325 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L326)
 
@@ -4052,7 +4052,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popostHandoff.authorizeTransfer`](ic.md#fn388) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/use-popost-workspace.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 326 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L327)
 
@@ -4062,7 +4062,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakeUpload.uploadAssetMedia`](ic.md#fn419) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-actions.ts) · [用例](../../apps/web/test/ic-015-remake.spec.mts) · [旧表 327 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L328)
 
@@ -4072,7 +4072,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakeUpload.uploadAssetMedia`](ic.md#fn419) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-actions.ts) · [用例](../../apps/web/test/ic-015-remake.spec.mts) · [旧表 328 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L329)
 
@@ -4082,7 +4082,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.video.confirmVideoGeneration`](ic.md#fn444) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/models/generate/video/quote` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.quote](routes.md#r516) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.quote](routes.md#r516) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/use-generation.ts) · [用例](../../apps/web/test/ic-013-hypit.spec.mts) · [旧表 329 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L330)
 
@@ -4092,7 +4092,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.video.fetchVideoReadGrant`](ic.md#fn448) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/hypit/HypitPreview.tsx) · [用例](../../apps/web/test/business-fields-ic-entry.spec.mts) · [旧表 330 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L331) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L99)
 
@@ -4118,7 +4118,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakeUpload.uploadAssetMedia`](ic.md#fn419) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/hypit/hypit-client.ts) · [用例](../../apps/web/test/business-ic-studio-media.spec.mts) · [旧表 332 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L333) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L100)
 
@@ -4130,7 +4130,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakeUpload.uploadAssetMedia`](ic.md#fn419) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/hypit/hypit-client.ts) · [用例](../../apps/web/test/business-ic-studio-media.spec.mts) · [旧表 333 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L334) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L101)
 
@@ -4192,7 +4192,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popost.fetchPopostEngines`](ic.md#fn381) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/popost/engines` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PopostController.engines](routes.md#r159) · 仅模板匹配 · 仅静态
+[PopostController.engines](routes.md#r159) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/use-popost-workspace.ts) · [用例](../../apps/web/test/ic-014-popost.spec.mts) · [旧表 340 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L341)
 
@@ -4202,7 +4202,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popost.fetchPopostProjects`](ic.md#fn382) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/popost/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PopostController.listProjects](routes.md#r160) · 仅模板匹配 · 仅静态
+[PopostController.listProjects](routes.md#r160) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/popost-workspace-actions.ts) · [用例](../../apps/web/test/ic-014-popost.spec.mts) · [旧表 341 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L342)
 
@@ -4212,7 +4212,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popost.fetchPopostDetail`](ic.md#fn380) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/popost/projects/{popostId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PopostController.getProject](routes.md#r161) · 仅模板匹配 · 仅静态
+[PopostController.getProject](routes.md#r161) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/popost-workspace-actions.ts) · [用例](../../apps/web/test/ic-014-popost.spec.mts) · [旧表 342 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L343)
 
@@ -4222,7 +4222,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popost.createPopostProject`](ic.md#fn377) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/popost/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PopostController.createProject](routes.md#r521) · 仅模板匹配 · 仅静态
+[PopostController.createProject](routes.md#r521) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/popost-workspace-actions.ts) · [用例](../../apps/web/test/ic-014-popost.spec.mts) · [旧表 343 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L344)
 
@@ -4232,7 +4232,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popost.updatePopostProject`](ic.md#fn386) · `PATCH /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/popost/projects/{popostId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PopostController.updateProject](routes.md#r216) · 仅模板匹配 · 仅静态
+[PopostController.updateProject](routes.md#r216) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/popost-workspace-actions.ts) · [用例](../../apps/web/test/ic-014-popost.spec.mts) · [旧表 344 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L345)
 
@@ -4242,7 +4242,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popost.createPopostRender`](ic.md#fn378) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/popost/projects/{popostId}/previews` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PopostController.createPreview](routes.md#r522) · 仅模板匹配 · 仅静态
+[PopostController.createPreview](routes.md#r522) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/popost-workspace-actions.ts) · [用例](../../apps/web/test/ic-014-popost.spec.mts) · [旧表 345 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L346)
 
@@ -4252,7 +4252,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popost.createPopostRender`](ic.md#fn378) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/popost/projects/{popostId}/renders` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PopostController.createRender](routes.md#r523) · 仅模板匹配 · 仅静态
+[PopostController.createRender](routes.md#r523) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/popost-workspace-actions.ts) · [用例](../../apps/web/test/ic-014-popost.spec.mts) · [旧表 346 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L347)
 
@@ -4262,7 +4262,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popost.retryPopostRender`](ic.md#fn385) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/popost/projects/{popostId}/renders/{renderId}/retry` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PopostController.retryRender](routes.md#r525) · 仅模板匹配 · 仅静态
+[PopostController.retryRender](routes.md#r525) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/popost-workspace-actions.ts) · [用例](../../apps/web/test/business-ic-studio-jobs.spec.mts) · [旧表 347 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L348) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L102)
 
@@ -4272,7 +4272,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popost.createPopostDownloadGrant`](ic.md#fn376) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/popost/projects/{popostId}/renders/{renderId}/download-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PopostController.downloadGrant](routes.md#r524) · 仅模板匹配 · 仅静态
+[PopostController.downloadGrant](routes.md#r524) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/popost-workspace-actions.ts) · [用例](../../apps/web/test/ic-014-popost.spec.mts) · [旧表 348 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L349)
 
@@ -4292,7 +4292,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.video.fetchVideoAssets`](ic.md#fn445) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/SceneAssets.tsx) · [用例](../../apps/web/test/ic-014-popost.spec.mts) · [旧表 350 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L351)
 
@@ -4302,7 +4302,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.list`](shared.md#fn660) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.list](routes.md#r38) · 仅模板匹配 · 合成探针 fetch
+[BundleController.list](routes.md#r38) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/ImportProject.tsx) · [用例](../../apps/web/test/ui-ux-popost-import.spec.mts) · [旧表 351 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L352)
 
@@ -4312,7 +4312,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.detail`](shared.md#fn659) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles/{bundleId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[BundleController.item](routes.md#r39) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/ImportProject.tsx) · [用例](../../apps/web/test/ui-ux-popost-import.spec.mts) · [旧表 352 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L353)
 
@@ -4322,7 +4322,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.mediaURL`](shared.md#fn661) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles/{bundleId}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 url
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 合成探针 url
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/popost/ImportProject.tsx) · [用例](../../apps/web/test/ui-ux-popost-import.spec.mts) · [旧表 353 · url](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L354)
 
@@ -4332,7 +4332,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.popost.createPopostProject`](ic.md#fn377) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/popost/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[PopostController.createProject](routes.md#r521) · 仅模板匹配 · 仅静态
+[PopostController.createProject](routes.md#r521) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BundleDraft.tsx) · [用例](../../apps/web/test/ic-data.spec.mts) · [旧表 354 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L355)
 
@@ -4342,7 +4342,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`shared.models.fetchModelCapabilities`](shared.md#fn718) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose={purpose}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 合成探针 fetch
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-015/remake/DubFields.tsx) · [用例](../../apps/web/test/ic-014-popost.spec.mts) · [旧表 355 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L356)
 
@@ -4352,7 +4352,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakeUpload.uploadAssetMedia`](ic.md#fn419) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/uploads` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.createUpload](routes.md#r371) · 仅模板匹配 · 仅静态
+[AssetController.createUpload](routes.md#r371) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/DubFields.tsx) · [用例](../../apps/web/test/business-ic-studio-media.spec.mts) · [旧表 356 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L357) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L103)
 
@@ -4364,7 +4364,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakeUpload.uploadAssetMedia`](ic.md#fn419) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/uploads/{uploadId}/complete` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.completeUpload](routes.md#r372) · 仅模板匹配 · 仅静态
+[AssetController.completeUpload](routes.md#r372) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/DubFields.tsx) · [用例](../../apps/web/test/business-ic-studio-media.spec.mts) · [旧表 357 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L358) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L104)
 
@@ -4398,7 +4398,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remake.listRemakeProjects`](ic.md#fn404) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AccessController.listProjects](routes.md#r82) · 仅模板匹配 · 仅静态
+[AccessController.listProjects](routes.md#r82) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/use-remake-effects.ts) · [用例](../../apps/web/test/ic-015-remake.spec.mts) · [旧表 360 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L361)
 
@@ -4408,7 +4408,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remake.listReferences`](ic.md#fn403) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakeController.listReferences](routes.md#r174) · 仅模板匹配 · 仅静态
+[RemakeController.listReferences](routes.md#r174) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/use-remake-refresh.ts) · [用例](../../apps/web/test/ic-015-remake.spec.mts) · [旧表 361 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L362)
 
@@ -4418,7 +4418,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remake.importReference`](ic.md#fn401) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakeController.importReference](routes.md#r541) · 仅模板匹配 · 仅静态
+[RemakeController.importReference](routes.md#r541) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/remake-upload.ts) · [用例](../../apps/web/test/ic-015-remake.spec.mts) · [旧表 362 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L363)
 
@@ -4428,7 +4428,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remake.listFrames`](ic.md#fn402) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-references/{referenceId}/frames` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakeController.listFrames](routes.md#r176) · 仅模板匹配 · 仅静态
+[RemakeController.listFrames](routes.md#r176) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/use-remake-refresh.ts) · [用例](../../apps/web/test/ic-015-remake.spec.mts) · [旧表 363 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L364)
 
@@ -4438,7 +4438,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remake.createFrame`](ic.md#fn400) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-references/{referenceId}/frames` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakeController.createFrame](routes.md#r542) · 仅模板匹配 · 仅静态
+[RemakeController.createFrame](routes.md#r542) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/use-remake-frame-actions.ts) · [用例](../../apps/web/test/ic-015-remake.spec.mts) · [旧表 364 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L365)
 
@@ -4448,7 +4448,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remake.reconcileFrame`](ic.md#fn405) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-references/{referenceId}/frames/{frameId}/reconcile` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakeController.reconcileFrame](routes.md#r543) · 仅模板匹配 · 仅静态
+[RemakeController.reconcileFrame](routes.md#r543) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/use-remake-frame-actions.ts) · [用例](../../apps/web/test/business-ic-studio-jobs.spec.mts) · [旧表 365 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L366) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L105)
 
@@ -4458,7 +4458,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakeUpload.uploadReferenceVideo`](ic.md#fn420) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-references` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakeController.importReference](routes.md#r541) · 仅模板匹配 · 仅静态
+[RemakeController.importReference](routes.md#r541) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/use-remake-import-actions.ts) · [用例](../../apps/web/test/ic-015-remake.spec.mts) · [旧表 366 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L367)
 
@@ -4468,7 +4468,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakePlan.listRemakeEngines`](ic.md#fn411) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/engines` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.engines](routes.md#r173) · 仅模板匹配 · 仅静态
+[RemakePlanController.engines](routes.md#r173) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-plan-operations.ts) · [用例](../../apps/web/test/ic-015-b-remake-replica.spec.mts) · [旧表 367 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L368)
 
@@ -4478,7 +4478,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakePlan.listRemakePlans`](ic.md#fn412) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans?referenceId={referenceId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.listPlans](routes.md#r169) · 仅模板匹配 · 仅静态
+[RemakePlanController.listPlans](routes.md#r169) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-plan-operations.ts) · [用例](../../apps/web/test/ic-015-b-remake-replica.spec.mts) · [旧表 368 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L369)
 
@@ -4488,7 +4488,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakePlan.getRemakePlan`](ic.md#fn410) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.getPlan](routes.md#r170) · 仅模板匹配 · 合成探针 fetch
+[RemakePlanController.getPlan](routes.md#r170) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-plan-operations.ts) · [用例](../../apps/web/test/ic-015-b-remake-replica.spec.mts) · [旧表 369 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L370)
 
@@ -4500,7 +4500,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakePlan.getRemakePlan`](ic.md#fn410) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.getPlan](routes.md#r170) · 仅模板匹配 · 合成探针 fetch
+[RemakePlanController.getPlan](routes.md#r170) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-run-operations.ts) · [用例](../../apps/web/test/ic-015-b-remake-replica.spec.mts) · [旧表 370 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L371)
 
@@ -4512,7 +4512,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakePlan.createRemakePlan`](ic.md#fn408) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.createPlan](routes.md#r531) · 仅模板匹配 · 仅静态
+[RemakePlanController.createPlan](routes.md#r531) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-actions.ts) · [用例](../../apps/web/test/ic-015-b-remake-replica.spec.mts) · [旧表 371 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L372)
 
@@ -4522,7 +4522,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakePlan.patchRemakePlan`](ic.md#fn413) · `PATCH /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.updatePlan](routes.md#r218) · 仅模板匹配 · 仅静态
+[RemakePlanController.updatePlan](routes.md#r218) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-actions.ts) · [用例](../../apps/web/test/ic-015-b-remake-replica.spec.mts) · [旧表 372 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L373)
 
@@ -4532,7 +4532,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakePlan.reviewRemakeShot`](ic.md#fn417) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}/shots/{shotIndex}/review` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.reviewShot](routes.md#r540) · 仅模板匹配 · 仅静态
+[RemakePlanController.reviewShot](routes.md#r540) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-actions.ts) · [用例](../../apps/web/test/ic-015-b-remake-replica.spec.mts) · [旧表 373 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L374)
 
@@ -4542,7 +4542,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakePlan.reconcileRemakeAnalysis`](ic.md#fn414) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}/analysis/reconcile` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.reconcileAnalysis](routes.md#r533) · 仅模板匹配 · 仅静态
+[RemakePlanController.reconcileAnalysis](routes.md#r533) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-actions.ts) · [用例](../../apps/web/test/business-ic-studio-jobs.spec.mts) · [旧表 374 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L375) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L106)
 
@@ -4552,7 +4552,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakePlan.cancelRemakeAnalysis`](ic.md#fn406) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}/analysis/cancel` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.cancelAnalysis](routes.md#r532) · 仅模板匹配 · 仅静态
+[RemakePlanController.cancelAnalysis](routes.md#r532) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-actions.ts) · [用例](../../apps/web/test/business-ic-studio-jobs.spec.mts) · [旧表 375 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L376) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L107)
 
@@ -4562,7 +4562,7 @@ fetchVideoModels 是 fetchVideoCreationModels 的别名。改编页实测请求�
 
 [`ic.remakePlan.runRemakePreviewOrExport`](ic.md#fn418) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}/previews` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.createPreview](routes.md#r536) · 仅模板匹配 · 仅静态
+[RemakePlanController.createPreview](routes.md#r536) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-actions.ts) · [用例](../../apps/web/test/ic-015-b-remake-replica.spec.mts) · [旧表 376 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L377)
 
@@ -4574,7 +4574,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.remakePlan.runRemakePreviewOrExport`](ic.md#fn418) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}/exports` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.createExport](routes.md#r535) · 仅模板匹配 · 仅静态
+[RemakePlanController.createExport](routes.md#r535) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-actions.ts) · [用例](../../apps/web/test/ic-015-b-remake-replica.spec.mts) · [旧表 377 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L378)
 
@@ -4584,7 +4584,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.remakePlan.cancelRemakeRun`](ic.md#fn407) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}/runs/{runId}/cancel` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.cancelRun](routes.md#r537) · 仅模板匹配 · 仅静态
+[RemakePlanController.cancelRun](routes.md#r537) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-actions.ts) · [用例](../../apps/web/test/business-ic-studio-jobs.spec.mts) · [旧表 378 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L379) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L108)
 
@@ -4594,7 +4594,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.remakePlan.recoverRemakeRun`](ic.md#fn415) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}/runs/{runId}/recover` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.recoverRun](routes.md#r539) · 仅模板匹配 · 仅静态
+[RemakePlanController.recoverRun](routes.md#r539) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-actions.ts) · [用例](../../apps/web/test/business-ic-studio-jobs.spec.mts) · [旧表 379 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L380) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L109)
 
@@ -4604,7 +4604,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.remakePlan.requestRemakeGrant`](ic.md#fn416) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/remake-plans/{planId}/runs/{runId}/download-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[RemakePlanController.downloadGrant](routes.md#r538) · 仅模板匹配 · 仅静态
+[RemakePlanController.downloadGrant](routes.md#r538) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-015/remake/remake-replica-run-operations.ts) · [用例](../../apps/web/test/ic-015-grant.spec.mts) · [旧表 380 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L381)
 
@@ -4616,7 +4616,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.list`](shared.md#fn660) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[BundleController.list](routes.md#r38) · 仅模板匹配 · 合成探针 fetch
+[BundleController.list](routes.md#r38) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-015/remake/ui-ux-remake-import-state.ts) · [用例](../../apps/web/test/ui-ux-remake-import.spec.mts) · [旧表 381 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L382)
 
@@ -4626,7 +4626,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.detail`](shared.md#fn659) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles/{bundleId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 fetch
+[BundleController.item](routes.md#r39) · 成功 DTO 已绑定 · 合成探针 fetch
 
 [入口](../../apps/web/app/ic-015/remake/ui-ux-remake-import-state.ts) · [用例](../../apps/web/test/ui-ux-remake-import.spec.mts) · [旧表 382 · synthetic-fetch](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L383)
 
@@ -4636,7 +4636,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`shared.bundles.bundleClient`](shared.md#fn657) → [`shared.bundles.bundleClient.mediaURL`](shared.md#fn661) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/bundles/{bundleId}/media/{key}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-无直连匹配 · 合成探针 url
+[BundleController.media](routes.md#r40) · 成功 DTO 已绑定 · 合成探针 url
 
 [入口](../../apps/web/app/ic-015/remake/ui-ux-remake-import-editor.tsx) · [用例](../../apps/web/test/ui-ux-remake-import.spec.mts) · [旧表 383 · url](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L384)
 
@@ -4680,7 +4680,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.depth.submitDepthJob`](ic.md#fn279) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/depth-jobs` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DepthController.submit](routes.md#r378) · 仅模板匹配 · 仅静态
+[DepthController.submit](routes.md#r378) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/depth/use-depth-jobs.ts) · [用例](../../apps/web/test/ic-016-depth.spec.mts) · [旧表 387 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L388)
 
@@ -4690,7 +4690,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.depth.listDepthJobs`](ic.md#fn277) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/depth-jobs` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DepthController.list](routes.md#r96) · 仅模板匹配 · 仅静态
+[DepthController.list](routes.md#r96) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/depth/use-depth-jobs.ts) · [用例](../../apps/web/test/ic-016-depth.spec.mts) · [旧表 388 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L389)
 
@@ -4700,7 +4700,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.depth.reconcileDepthJob`](ic.md#fn278) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/depth-jobs/{jobId}/reconcile` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DepthController.reconcile](routes.md#r380) · 仅模板匹配 · 仅静态
+[DepthController.reconcile](routes.md#r380) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/depth/use-depth-jobs.ts) · [用例](../../apps/web/test/ic-016-depth.spec.mts) · [旧表 389 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L390)
 
@@ -4710,7 +4710,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.depth.cancelDepthJob`](ic.md#fn275) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/depth-jobs/{jobId}/cancel` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[DepthController.cancel](routes.md#r379) · 仅模板匹配 · 仅静态
+[DepthController.cancel](routes.md#r379) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/depth/use-depth-jobs.ts) · [用例](../../apps/web/test/ic-016-depth.spec.mts) · [旧表 390 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L391)
 
@@ -4720,7 +4720,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.depth.fetchDepthVideo`](ic.md#fn276) · `GET /api/depth-video/{workspaceId}/ic/{projectId}/{jobId}` · [BFF](../../apps/web/app/api/depth-video/[...path]/route.ts)
 
-无直连匹配 · 仅静态
+[DepthController.video](routes.md#r98) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/depth/use-depth-video.ts) · [用例](../../apps/web/test/w7-depth-client-stream.test.mts) · [旧表 391 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L392)
 
@@ -4732,7 +4732,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.depthSource.profiles`](ic.md#fn282) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/models/capabilities?purpose=vision.depth` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ProjectGenerationController.capabilities](routes.md#r70) · 仅模板匹配 · 仅静态
+[ProjectGenerationController.capabilities](routes.md#r70) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/depth/DepthCalibration.tsx) · [用例](../../apps/web/test/depth-calibration.spec.mts) · [旧表 392 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L393)
 
@@ -4742,7 +4742,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.depthSource.currentVersion`](ic.md#fn280) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.listAssets](routes.md#r89) · 仅模板匹配 · 仅静态
+[AssetController.listAssets](routes.md#r89) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/depth/DepthCalibration.tsx) · [用例](../../apps/web/test/depth-calibration.spec.mts) · [旧表 393 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L394)
 
@@ -4752,7 +4752,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.depthSource.loadOriginal`](ic.md#fn281) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}/versions/{versionId}/read-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.issueReadGrant](routes.md#r369) · 仅模板匹配 · 仅静态
+[AssetController.issueReadGrant](routes.md#r369) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/depth/DepthCalibration.tsx) · [用例](../../apps/web/test/depth-calibration.spec.mts) · [旧表 394 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L395)
 
@@ -4772,7 +4772,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`shared.preview.ensurePreviewProxy`](shared.md#fn741) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}/versions/{versionId}/preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.ensurePreviewProxy](routes.md#r365) · 仅模板匹配 · 仅静态
+[AssetController.ensurePreviewProxy](routes.md#r365) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/depth/depth-source.ts) · [用例](../../apps/web/test/depth-calibration.spec.mts) · [旧表 396 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L397)
 
@@ -4782,7 +4782,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`shared.preview.releasePreviewLease`](shared.md#fn745) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/assets/{assetId}/versions/{versionId}/preview/lease/release` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[AssetController.releasePreviewLease](routes.md#r367) · 仅模板匹配 · 仅静态
+[AssetController.releasePreviewLease](routes.md#r367) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/ic/depth/depth-source.ts) · [用例](../../apps/web/test/business-ic-studio-access.spec.mts) · [旧表 397 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L398) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L110)
 
@@ -4800,7 +4800,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.fetchScriptExamples`](ic.md#fn430) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/examples` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.examples](routes.md#r185) · 仅模板匹配 · 仅静态
+[ScriptVideoController.examples](routes.md#r185) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-state-model.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 399 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L400)
 
@@ -4810,7 +4810,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.fetchScriptExample`](ic.md#fn429) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/examples/{exampleId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.example](routes.md#r186) · 仅模板匹配 · 仅静态
+[ScriptVideoController.example](routes.md#r186) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-state-actions.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 400 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L401)
 
@@ -4820,7 +4820,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.previewScript`](ic.md#fn434) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/preview` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.preview](routes.md#r563) · 仅模板匹配 · 仅静态
+[ScriptVideoController.preview](routes.md#r563) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-copy-actions.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 401 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L402)
 
@@ -4830,7 +4830,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.fetchScriptProfiles`](ic.md#fn431) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/model-profiles?purpose={purpose}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.modelProfiles](routes.md#r187) · 仅模板匹配 · 仅静态
+[ScriptVideoController.modelProfiles](routes.md#r187) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-state-model.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 402 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L403)
 
@@ -4842,7 +4842,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.fetchScriptCopies`](ic.md#fn427) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.list](routes.md#r180) · 仅模板匹配 · 仅静态
+[ScriptVideoController.list](routes.md#r180) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-state-model.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 403 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L404)
 
@@ -4852,7 +4852,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.createScriptCopy`](ic.md#fn424) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.create](routes.md#r555) · 仅模板匹配 · 仅静态
+[ScriptVideoController.create](routes.md#r555) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-copy-actions.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 404 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L405)
 
@@ -4862,7 +4862,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.fetchScriptCopy`](ic.md#fn428) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.getCopy](routes.md#r181) · 仅模板匹配 · 仅静态
+[ScriptVideoController.getCopy](routes.md#r181) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-state-model.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 405 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L406)
 
@@ -4872,7 +4872,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.updateScriptCopy`](ic.md#fn441) · `PATCH /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.update](routes.md#r219) · 仅模板匹配 · 仅静态
+[ScriptVideoController.update](routes.md#r219) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-copy-actions.ts) · [用例](../../apps/web/test/business-ic-studio-video.spec.mts) · [旧表 406 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L407) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L111)
 
@@ -4886,7 +4886,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.stopScriptTasks`](ic.md#fn440) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}/tasks/stop` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.stopTasks](routes.md#r562) · 仅模板匹配 · 仅静态
+[ScriptVideoController.stopTasks](routes.md#r562) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/StopStoryboard.tsx) · [用例](../../apps/web/test/qa-icsv-stop.spec.mts) · [旧表 407 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L408)
 
@@ -4896,7 +4896,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.confirmScriptVideo`](ic.md#fn422) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}/tasks/retry` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.retryTasks](routes.md#r561) · 仅模板匹配 · 仅静态
+[ScriptVideoController.retryTasks](routes.md#r561) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-copy-actions.ts) · [用例](../../apps/web/test/business-ic-studio-video.spec.mts) · [旧表 408 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L409) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L112)
 
@@ -4908,7 +4908,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.fetchScriptProfiles`](ic.md#fn431) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/model-profiles?purpose={purpose}` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.modelProfiles](routes.md#r187) · 仅模板匹配 · 仅静态
+[ScriptVideoController.modelProfiles](routes.md#r187) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/lib/script-video-client.ts) · [用例](../../apps/web/test/business-ic-studio-video.spec.mts) · [旧表 409 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L410) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L113)
 
@@ -4922,7 +4922,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.confirmScriptVideo`](ic.md#fn422) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}/tasks/retry` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.retryTasks](routes.md#r561) · 仅模板匹配 · 仅静态
+[ScriptVideoController.retryTasks](routes.md#r561) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-copy-actions.ts) · [用例](../../apps/web/test/business-ic-studio-video.spec.mts) · [旧表 410 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L411) · [旧用例请求](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/requests-observed.tsv#L114)
 
@@ -4934,7 +4934,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.retryScriptTasks`](ic.md#fn437) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}/tasks/retry` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.retryTasks](routes.md#r561) · 仅模板匹配 · 仅静态
+[ScriptVideoController.retryTasks](routes.md#r561) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-copy-actions.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 411 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L412)
 
@@ -4944,7 +4944,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.fetchScriptRenders`](ic.md#fn432) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}/renders` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.listRenders](routes.md#r182) · 仅模板匹配 · 仅静态
+[ScriptVideoController.listRenders](routes.md#r182) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-render-actions.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 412 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L413)
 
@@ -4954,7 +4954,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.createScriptRender`](ic.md#fn425) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}/renders` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.createRender](routes.md#r556) · 仅模板匹配 · 仅静态
+[ScriptVideoController.createRender](routes.md#r556) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-render-actions.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 413 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L414)
 
@@ -4964,7 +4964,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.retryScriptRender`](ic.md#fn436) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}/renders/{renderId}/retry` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.retryRender](routes.md#r560) · 仅模板匹配 · 仅静态
+[ScriptVideoController.retryRender](routes.md#r560) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-render-actions.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 414 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L415)
 
@@ -4976,7 +4976,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.createScriptArchive`](ic.md#fn423) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}/renders/{renderId}/archive` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.createArchive](routes.md#r557) · 仅模板匹配 · 仅静态
+[ScriptVideoController.createArchive](routes.md#r557) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-render-actions.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 415 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L416)
 
@@ -4986,7 +4986,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.fetchScriptArchive`](ic.md#fn426) · `GET /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}/renders/{renderId}/archive` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.getArchive](routes.md#r184) · 仅模板匹配 · 仅静态
+[ScriptVideoController.getArchive](routes.md#r184) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-state-model.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 416 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L417)
 
@@ -4996,7 +4996,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.retryScriptArchive`](ic.md#fn435) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}/renders/{renderId}/archive/retry` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.retryArchive](routes.md#r559) · 仅模板匹配 · 仅静态
+[ScriptVideoController.retryArchive](routes.md#r559) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-render-actions.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 417 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L418)
 
@@ -5006,7 +5006,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.grantScriptDownload`](ic.md#fn433) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos/{copyId}/renders/{renderId}/archive/download-grants` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.downloadGrant](routes.md#r558) · 仅模板匹配 · 仅静态
+[ScriptVideoController.downloadGrant](routes.md#r558) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/workbench/[workbench]/projects/[projectId]/script-video/use-script-video-render-actions.ts) · [用例](../../apps/web/test/ic-017-script-video.spec.mts) · [旧表 418 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L419)
 
@@ -5016,7 +5016,7 @@ POST 成功可返回 run.playback，页面随即按方案 GET 详情，以刷新
 
 [`ic.scriptVideo.createScriptCopy`](ic.md#fn424) · `POST /api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/script-videos` · [BFF](../../apps/web/app/api/workbench/[...path]/route.ts)
 
-[ScriptVideoController.create](routes.md#r555) · 仅模板匹配 · 仅静态
+[ScriptVideoController.create](routes.md#r555) · 成功 DTO 已绑定 · 仅静态
 
 [入口](../../apps/web/app/ic-001/canvas/BundleDraft.tsx) · [用例](../../apps/web/test/ic-data.spec.mts) · [旧表 419 · static](../../.scratch/delivery/evidence/ENG-API-INTEGRATION/matrix.tsv#L420)
 
