@@ -13,7 +13,7 @@ type LoadResult =
   | { kind: 'unavailable'; message: string }
 
 function parseUser(user: JsonRecord | undefined): WorkbenchData['user'] | undefined {
-  if (typeof user?.id !== 'string') return undefined
+  if (typeof user?.id !== 'string' || !user.id.trim()) return undefined
   if (typeof user.name !== 'string' || typeof user.email !== 'string') return undefined
   return { id: user.id, name: user.name, email: user.email, platformAdmin: user.role === 'platform_admin' }
 }

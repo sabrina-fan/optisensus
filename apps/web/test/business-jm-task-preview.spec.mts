@@ -12,28 +12,33 @@ import {
   trackStudioTraffic,
 } from './business-fields-jm-player.mts'
 
+async function replaceSource(s: Awaited<ReturnType<typeof startPlayerServices>>) {
+  const { tourLibrary, personTask } = await prepareStudioFilm(s, wavBytes(330, 2))
+  const root = '/v1/workbench/workspaces/' + s.workspaceId + '/workbenches/jm'
+  const person = '/jm/tasks/' + personTask + '/media/person/read-grants'
+  const post = (path: string, body: object) =>
+    permissionApiRequest(s.apiBase, root + path, { method: 'POST', cookie: s.ownerCookie, body })
+  const initial = await post('/projects/' + s.projectId + person, { purpose: 'preview' })
+  expect(initial.status).toBe(200)
+  const voice = person.replace('/person/', '/voice/')
+  const firstVoice = await post('/projects/' + s.projectId + voice, { purpose: 'preview' })
+  expect(firstVoice.status).toBe(200)
+  const removed = await post('/jm/library/' + tourLibrary + '/delete', { confirmed: true })
+  expect(removed.status).toBe(200)
+  const replacement = await createLibrary(s.apiBase, s.ownerCookie, s.workspaceId, {
+    name: '分镜人物',
+    validUntil: null,
+    tourPortrait: singlePortrait(),
+    voiceWav: wavBytes(440, 4),
+  })
+  expect(replacement).not.toBe(tourLibrary)
+  return { personTask, person, voice, initial, firstVoice }
+}
+
 test('JM-002 删除素材库并新建同名库后，旧任务只预览自己的副本，撤权不回退', async ({ page }, info) => {
   const s = await startPlayerServices(info, 'jmsnapshot', true)
   try {
-    const { tourLibrary, personTask } = await prepareStudioFilm(s, wavBytes(330, 2))
-    const root = '/v1/workbench/workspaces/' + s.workspaceId + '/workbenches/jm'
-    const person = '/jm/tasks/' + personTask + '/media/person/read-grants'
-    const post = (path: string, body: object) =>
-      permissionApiRequest(s.apiBase, root + path, { method: 'POST', cookie: s.ownerCookie, body })
-    const initial = await post('/projects/' + s.projectId + person, { purpose: 'preview' })
-    expect(initial.status).toBe(200)
-    const voice = person.replace('/person/', '/voice/')
-    const firstVoice = await post('/projects/' + s.projectId + voice, { purpose: 'preview' })
-    expect(firstVoice.status).toBe(200)
-    const removed = await post('/jm/library/' + tourLibrary + '/delete', { confirmed: true })
-    expect(removed.status).toBe(200)
-    const replacement = await createLibrary(s.apiBase, s.ownerCookie, s.workspaceId, {
-      name: '分镜人物',
-      validUntil: null,
-      tourPortrait: singlePortrait(),
-      voiceWav: wavBytes(440, 4),
-    })
-    expect(replacement).not.toBe(tourLibrary)
+    const { personTask, person, voice, initial, firstVoice } = await replaceSource(s)
     const blocked = await openPlayerPage(page, s, true)
     const { writes, reads } = trackStudioTraffic(page)
     const video = page.getByRole('region', { name: '分镜预览' }).locator('video')
