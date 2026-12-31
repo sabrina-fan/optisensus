@@ -9,7 +9,7 @@ import { assertFilmProbe, filmDecodeArgs, filmEncodeArgs } from './book-studio-f
 import { BookError } from './books/errors.js'
 import { PALETTES, type StudioCaption, type StudioPalette, type StudioScene } from './books/studio.js'
 import { openSandboxPage, type SandboxChromium } from './render/chromium.js'
-import { RenderError, isRenderError } from './render/errors.js'
+import { isRenderError } from './render/errors.js'
 import { resolveTools } from './render/engine-support.js'
 import {
   renderFreeSandbox,
@@ -99,21 +99,8 @@ function renderFailure(error: unknown): never {
     if (error.code === 'RENDER_DEPENDENCY_MISSING') {
       throw new BookError('BOOK_RENDER_FAILED', '渲染依赖缺失，请检查本机渲染工具。')
     }
-    throw new BookError('BOOK_RENDER_FAILED', '成片渲染失败，请稍后重试。')
-  }
-  if (error instanceof RenderError) {
-    throw new BookError('BOOK_RENDER_FAILED', '成片渲染失败，请稍后重试。')
   }
   throw new BookError('BOOK_RENDER_FAILED', '成片渲染失败，请稍后重试。')
-}
-
-function sandboxEnv(scratch: SandboxScratch): NodeJS.ProcessEnv {
-  return buildSandboxEnv({
-    tmpDir: scratch.tmpDir,
-    homeDir: scratch.homeDir,
-    configDir: scratch.configDir,
-    cacheDir: scratch.cacheDir,
-  })
 }
 
 function audioExtension(contentType: string): string {
@@ -166,7 +153,7 @@ async function captureFilmFrames(
     scratch,
     deadline,
     job,
-    env: sandboxEnv(scratch),
+    env: buildSandboxEnv(scratch),
     framesDir: scratch.framesDir,
   })
   checkBlocked(chromium)
@@ -264,7 +251,7 @@ export class BookStudioRenderer {
           'scale=' + width + ':-2',
           out,
         ],
-        env: sandboxEnv(scratch),
+        env: buildSandboxEnv(scratch),
         timeoutMs: 60000,
         label: '参考画面缩放',
         missingCode: 'RENDER_DEPENDENCY_MISSING',
@@ -284,7 +271,7 @@ export class BookStudioRenderer {
     try {
       scratch = await createSandboxScratch()
       const job = createSandboxJob(scratch)
-      const env = sandboxEnv(scratch)
+      const env = buildSandboxEnv(scratch)
       const tools = resolveTools(undefined)
       const audioPath = join(scratch.inputDir, 'audio.bin')
       await writeFile(audioPath, bytes)
@@ -321,7 +308,7 @@ export class BookStudioRenderer {
     try {
       scratch = await createSandboxScratch()
       const job = createSandboxJob(scratch)
-      const env = sandboxEnv(scratch)
+      const env = buildSandboxEnv(scratch)
       const tools = resolveTools(undefined)
       const deadline = Date.now() + PREVIEW_TIMEOUT_MS
       chromium = await job.launchChromium({
@@ -377,7 +364,7 @@ export class BookStudioRenderer {
     try {
       scratch = await createSandboxScratch()
       const job = createSandboxJob(scratch)
-      const env = sandboxEnv(scratch)
+      const env = buildSandboxEnv(scratch)
       const tools = resolveTools(undefined)
       const deadline = Date.now() + FILM_TIMEOUT_MS
       chromium = await job.launchChromium({

@@ -111,6 +111,11 @@ export async function reconcileAwaiting(
   return findBatchOrThrow(base, batch.id)
 }
 
+function existingExport(loaded: LoadedStudio, item: BatchItemRecord) {
+  const draft = loaded.state.drafts.find((entry) => entry.id === item.draftId)
+  return draft?.exports.find((entry) => entry.creation?.runId === item.runId)
+}
+
 async function recoveredItem(
   base: BatchRunBase,
   item: BatchItemRecord,
@@ -132,8 +137,7 @@ async function recoveredItem(
     return true
   }
   const loaded = await base.runtime.loaded(base.store, base.scope, base.bookId)
-  const draft = loaded.state.drafts.find((entry) => entry.id === item.draftId)
-  const product = draft?.exports.find((entry) => entry.creation?.runId === item.runId)
+  const product = existingExport(loaded, item)
   if (product?.creation) {
     await completeRun(base, run, product.id)
     await finishItem(base, item, batch, loaded, {

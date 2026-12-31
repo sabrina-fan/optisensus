@@ -77,6 +77,18 @@ async function stopModel(request: GatewayTextRequest, id: string) {
   })
   checkCreation()
 }
+
+async function nextInvocation(request: GatewayTextRequest, id: string, deadline: number, wait: boolean) {
+  if (wait && !creationSignal()?.aborted) await delay(100)
+  if (creationSignal()?.aborted) await stopModel(request, id)
+  try {
+    return await queryInvocation(request, id, deadline)
+  } catch (error) {
+    if (creationSignal()?.aborted) await stopModel(request, id)
+    throw error
+  }
+}
+
 async function waitGatewayInvocation(
   request: GatewayTextRequest,
   id: string,
@@ -85,14 +97,7 @@ async function waitGatewayInvocation(
   const deadline = Date.now() + 60_000
   let invocation = submitted
   while (!invocation || invocation.status === 'pending' || invocation.status === 'running') {
-    if (invocation && !creationSignal()?.aborted) await delay(100)
-    if (creationSignal()?.aborted) await stopModel(request, id)
-    try {
-      invocation = await queryInvocation(request, id, deadline)
-    } catch (error) {
-      if (creationSignal()?.aborted) await stopModel(request, id)
-      throw error
-    }
+    invocation = await nextInvocation(request, id, deadline, Boolean(invocation))
   }
   rememberModelReceipt({ invocationId: id, status: invocation.status, usage: invocation.usage })
   checkCreation()

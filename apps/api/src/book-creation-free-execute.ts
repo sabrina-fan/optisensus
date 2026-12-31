@@ -366,14 +366,6 @@ async function renderFreeArtifact(
   }
 }
 
-async function renderAndFinalizeFree(
-  input: FreeRenderContext,
-  prepared: FreePrepared,
-): Promise<ConfirmedCreation> {
-  const { rendered, film } = await renderFreeArtifact(input, prepared)
-  return finalizeFreeRender({ ...input, film }, prepared, rendered)
-}
-
 export async function confirmFreeCreation(
   ctx: CreationContext,
   run: CreationRunRecord,
@@ -408,17 +400,16 @@ async function executeFree(ctx: CreationContext, run: CreationRunRecord) {
     confirmedByUserId: ctx.scope.userId,
   }
   const brief = typeof run.plan.brief === 'string' ? run.plan.brief : ''
-  return renderAndFinalizeFree(
-    {
-      ctx,
-      run: { ...run, confirmation },
-      output: fragment.output,
-      film: fragment.film,
-      confirmation,
-      invocationId: fragment.invocationId,
-      usage: fragment.usage,
-      brief,
-    },
-    prepared,
-  )
+  const input: FreeRenderContext = {
+    ctx,
+    run: { ...run, confirmation },
+    output: fragment.output,
+    film: fragment.film,
+    confirmation,
+    invocationId: fragment.invocationId,
+    usage: fragment.usage,
+    brief,
+  }
+  const { rendered, film } = await renderFreeArtifact(input, prepared)
+  return finalizeFreeRender({ ...input, film }, prepared, rendered)
 }

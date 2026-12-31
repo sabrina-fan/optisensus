@@ -78,22 +78,31 @@ export async function lockCore({
   return saved
 }
 
-export async function lockDraftOperation(
-  runtime: BookStudioRuntime,
-  route: BookStudioRoute,
-  bookId: string,
-  draftId: string,
-  body: unknown,
-): Promise<AccessResult> {
-  return runtime.withScope(route, 'book_studio_lock', true, async (scope) => {
-    runtime.requireBookId(bookId)
-    runtime.input(parseStudioEmptyBody(body))
-    const store = await runtime.database.store()
-    const loaded = await runtime.loaded(store, scope, bookId)
-    const saved = await lockCore({ runtime, store, scope, loaded, draftId, mode: 'guided' })
-    return runtime.respond(scope, saved)
-  })
+function draftOperation(
+  action: string,
+  execute: (input: Omit<LockCoreInput, 'mode'>) => Promise<LoadedStudio>,
+) {
+  return async function (
+    runtime: BookStudioRuntime,
+    route: BookStudioRoute,
+    bookId: string,
+    draftId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return runtime.withScope(route, action, true, async (scope) => {
+      runtime.requireBookId(bookId)
+      runtime.input(parseStudioEmptyBody(body))
+      const store = await runtime.database.store()
+      const loaded = await runtime.loaded(store, scope, bookId)
+      const saved = await execute({ runtime, store, scope, loaded, draftId })
+      return runtime.respond(scope, saved)
+    })
+  }
 }
+
+export const lockDraftOperation = draftOperation('book_studio_lock', (input) =>
+  lockCore({ ...input, mode: 'guided' }),
+)
 
 export type LayoutsCoreInput = {
   draftId: string
@@ -179,22 +188,10 @@ export async function layoutsCore(
   return saved
 }
 
-export async function generateLayoutsOperation(
-  runtime: BookStudioRuntime,
-  route: BookStudioRoute,
-  bookId: string,
-  draftId: string,
-  body: unknown,
-): Promise<AccessResult> {
-  return runtime.withScope(route, 'book_studio_layouts', true, async (scope) => {
-    runtime.requireBookId(bookId)
-    runtime.input(parseStudioEmptyBody(body))
-    const store = await runtime.database.store()
-    const loaded = await runtime.loaded(store, scope, bookId)
-    const saved = await layoutsCore(runtime, store, scope, loaded, { draftId })
-    return runtime.respond(scope, saved)
-  })
-}
+export const generateLayoutsOperation = draftOperation(
+  'book_studio_layouts',
+  ({ runtime, store, scope, loaded, draftId }) => layoutsCore(runtime, store, scope, loaded, { draftId }),
+)
 
 export async function approveCore(
   runtime: BookStudioRuntime,
@@ -364,22 +361,10 @@ export async function finalizeCore(
   return saved
 }
 
-export async function finalizeDraftOperation(
-  runtime: BookStudioRuntime,
-  route: BookStudioRoute,
-  bookId: string,
-  draftId: string,
-  body: unknown,
-): Promise<AccessResult> {
-  return runtime.withScope(route, 'book_studio_final', true, async (scope) => {
-    runtime.requireBookId(bookId)
-    runtime.input(parseStudioEmptyBody(body))
-    const store = await runtime.database.store()
-    const loaded = await runtime.loaded(store, scope, bookId)
-    const saved = await finalizeCore(runtime, store, scope, loaded, { draftId })
-    return runtime.respond(scope, saved)
-  })
-}
+export const finalizeDraftOperation = draftOperation(
+  'book_studio_final',
+  ({ runtime, store, scope, loaded, draftId }) => finalizeCore(runtime, store, scope, loaded, { draftId }),
+)
 
 export async function oneClickDraftOperation(
   runtime: BookStudioRuntime,

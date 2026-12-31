@@ -67,47 +67,52 @@ function setup() {
       ),
   }
 }
+function simulateModel(ctx: ReturnType<typeof setup>['ctx'], outcome: string) {
+  const gate = deferred()
+  const accepted = deferred()
+  const sends: string[] = []
+  const cancellations: string[] = []
+  const usage = { providerFeeMicros: 1700 }
+  const client = {
+    submitInvocation: async (_: unknown, request: { idempotencyKey: string }) => {
+      sends.push(request.idempotencyKey)
+      accepted.resolve()
+      await gate.promise
+      return { invocation: { invocationId: 'original', status: 'running' } }
+    },
+    cancelInvocation: async (_: unknown, id: string) => {
+      cancellations.push(id)
+      if (outcome === 'unknown') throw new Error('回执中断')
+      return {
+        invocationId: id,
+        status: outcome,
+        usage: outcome === 'succeeded' ? usage : null,
+        output: { text: '迟到的无效内容' },
+      }
+    },
+    getInvocation: async () => {
+      throw new Error('原单查询超时')
+    },
+  } as unknown as Parameters<typeof generateGatewayText>[0]['client']
+  Object.assign(ctx.runtime.platform, {
+    generateFreeText: (_: unknown, input: GatewayTextInput) =>
+      generateGatewayText({
+        client,
+        input,
+        purpose: 'book.free',
+        caller: { ownerNamespace: 'ns', actorId: 'user' },
+        traceId: 'stop',
+        failedMessage: 'failed',
+        timeoutMessage: 'timeout',
+      }),
+  })
+  return { gate, accepted, sends, cancellations, usage }
+}
+
 for (const outcome of ['cancelled', 'succeeded', 'unknown']) {
   test('CY-012 停止已受理模型，原单回执 ' + outcome, { timeout: 5000 }, async () => {
     const { ctx, read, confirm, stop } = setup()
-    const gate = deferred()
-    const accepted = deferred()
-    const sends: string[] = []
-    const cancellations: string[] = []
-    const usage = { providerFeeMicros: 1700 }
-    const client = {
-      submitInvocation: async (_: unknown, request: { idempotencyKey: string }) => {
-        sends.push(request.idempotencyKey)
-        accepted.resolve()
-        await gate.promise
-        return { invocation: { invocationId: 'original', status: 'running' } }
-      },
-      cancelInvocation: async (_: unknown, id: string) => {
-        cancellations.push(id)
-        if (outcome === 'unknown') throw new Error('回执中断')
-        return {
-          invocationId: id,
-          status: outcome,
-          usage: outcome === 'succeeded' ? usage : null,
-          output: { text: '迟到的无效内容' },
-        }
-      },
-      getInvocation: async () => {
-        throw new Error('原单查询超时')
-      },
-    } as unknown as Parameters<typeof generateGatewayText>[0]['client']
-    Object.assign(ctx.runtime.platform, {
-      generateFreeText: (_: unknown, input: GatewayTextInput) =>
-        generateGatewayText({
-          client,
-          input,
-          purpose: 'book.free',
-          caller: { ownerNamespace: 'ns', actorId: 'user' },
-          traceId: 'stop',
-          failedMessage: 'failed',
-          timeoutMessage: 'timeout',
-        }),
-    })
+    const { gate, accepted, sends, cancellations, usage } = simulateModel(ctx, outcome)
     const first = confirm()
     await Promise.race([accepted.promise, first])
     try {
