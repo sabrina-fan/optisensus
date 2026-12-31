@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import type { ApiResponse } from './identity-http-client.mts'
 import {
+  assertRoleForbidden,
+  assertWorkbenchForbidden,
+  projectsPath,
   createActiveAccount,
   createWorkspace,
   grantEntitlement,
@@ -39,12 +42,45 @@ function assign(
   })
 }
 
+type ChangeOrder = 'viewer-first' | 'revoke-first' | 'concurrent'
+
+// 撤权回执中的旧角色标明两次写入的实际顺序，不能用 HTTP 返回先后判断。
+function verifyReceipts(order: ChangeOrder, userId: string, viewer: ApiResponse, revoked: ApiResponse) {
+  assert.equal(revoked.status, 200, revoked.text)
+  const receipt = revoked.body as { before: string; role: string | null; targetUserId: string }
+  assert.equal(receipt.targetUserId, userId)
+  assert.equal(receipt.role, null)
+  if (order === 'viewer-first') assert.equal(receipt.before, 'viewer')
+  if (order === 'revoke-first') assert.equal(receipt.before, 'member')
+  if (receipt.before === 'viewer') {
+    assert.deepEqual([viewer.status, revoked.status], [200, 200])
+    const update = viewer.body as { before: string; role: string; targetUserId: string }
+    assert.equal(update.before, 'member')
+    assert.equal(update.role, 'viewer')
+    assert.equal(update.targetUserId, userId)
+  } else {
+    assert.equal(receipt.before, 'member')
+    assertRoleForbidden(viewer)
+  }
+}
+
+async function raceAssignments(
+  change: (role: 'viewer' | null) => Promise<ApiResponse>,
+  order: ChangeOrder,
+): Promise<[ApiResponse, ApiResponse]> {
+  if (order === 'viewer-first') return [await change('viewer'), await change(null)]
+  if (order === 'revoke-first') {
+    const revoked = await change(null)
+    return [await change('viewer'), revoked]
+  }
+  return Promise.all([change('viewer'), change(null)])
+}
+
 export async function verifyConcurrentMembershipSafety(ctx: PermissionContext): Promise<void> {
   const ownerA = await createActiveAccount(ctx, 'perm-owner-a@example.test', '合成工作台管理员甲')
   const ownerB = await createActiveAccount(ctx, 'perm-owner-b@example.test', '合成并发成员乙')
   const workspaceId = await createWorkspace(ctx, '并发事务空间', ownerA.email)
   await grantEntitlement(ctx, ownerA.cookie, workspaceId, 'ic')
-  await inviteMember(ctx, ownerA.cookie, workspaceId, ownerB.email, 'member')
   const initial = await roleState(ctx, ownerA.cookie, workspaceId)
   const opening = initial.workbenches.find((entry) => entry.workbench === 'ic')
   assert.ok(opening)
@@ -55,21 +91,19 @@ export async function verifyConcurrentMembershipSafety(ctx: PermissionContext): 
     role,
   })
 
-  const results = await Promise.all([
-    assign(ctx, ownerA.cookie, target(ownerB.userId, 'viewer')),
-    assign(ctx, ownerA.cookie, target(ownerB.userId, null)),
-  ])
-  assert.deepEqual(
-    results.map((response) => response.status),
-    [200, 200],
-  )
-  const after = await roleState(ctx, ownerA.cookie, workspaceId)
-  const targetMembers = after.workbenches
-    .flatMap((entry) => entry.members)
-    .filter((member) => member.userId === ownerB.userId)
-  assert.ok(targetMembers.length <= 1)
-  for (const entry of after.workbenches) {
-    assert.equal(new Set(entry.members.map((member) => member.userId)).size, entry.members.length)
+  const change = (role: 'viewer' | null) => assign(ctx, ownerA.cookie, target(ownerB.userId, role))
+  for (const order of ['viewer-first', 'revoke-first', 'concurrent'] as const) {
+    await inviteMember(ctx, ownerA.cookie, workspaceId, ownerB.email, 'member')
+    const [viewer, revoked] = await raceAssignments(change, order)
+    verifyReceipts(order, ownerB.userId, viewer, revoked)
+    const after = await roleState(ctx, ownerA.cookie, workspaceId)
+    for (const entry of after.workbenches) {
+      assert.equal(new Set(entry.members.map((member) => member.userId)).size, entry.members.length)
+      assert.ok(!entry.members.some((member) => member.userId === ownerB.userId))
+    }
+    assertWorkbenchForbidden(
+      await ctx.client.request(projectsPath(workspaceId, 'ic'), { cookie: ownerB.cookie }),
+    )
   }
 
   const selfDemote = await Promise.all([

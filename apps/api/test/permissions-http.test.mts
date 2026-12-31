@@ -149,6 +149,6 @@ test('PL-001 邀请已分配身份，变更角色与开通范围后刷新生效�
   await verifyLifecycleAuditAndRedaction(ctx, data)
 })
 
-test('并发降级所有者与接受同一邀请不会产生零所有者、重复成员或 500', async () => {
+test('工作台管理员并发调整只读与撤权，撤权后不得恢复成员或自降权限', async () => {
   await verifyConcurrentMembershipSafety(permissionContext())
 })
