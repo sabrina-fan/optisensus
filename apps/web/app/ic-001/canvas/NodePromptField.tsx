@@ -19,7 +19,7 @@ type Props = {
   changeDraft: (text: string) => void
   saving: boolean
   setSaving: (saving: boolean) => void
-  onSaved: () => void | Promise<void>
+  onSaved: (writtenVersion?: number) => void | Promise<void>
 }
 
 function withDraft(canvas: CanvasProject, node: CanvasNode, draft: string) {
@@ -58,7 +58,7 @@ function usePromptSave(props: Props) {
         )
         return
       }
-      await onSaved()
+      await onSaved(saved.value.id === canvas.id ? saved.value.version : undefined)
     } finally {
       setSaving(false)
     }

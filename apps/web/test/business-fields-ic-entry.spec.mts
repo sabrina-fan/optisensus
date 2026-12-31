@@ -41,6 +41,7 @@ test('IC-003 配置节点仅旧稿回退，明确清空后刷新不会恢复旧�
   await page.locator('#node-draft').fill('')
   await page.getByRole('button', { name: '保存节点提示词' }).click()
   await expect(page.getByRole('button', { name: '保存节点提示词' })).toBeDisabled()
+  await expect(page.getByLabel('生成节点')).toHaveValue('target')
   await page.reload()
   await select()
   await expect(page.locator('#node-draft')).toHaveValue('')
@@ -60,6 +61,49 @@ test('IC-003 配置节点仅旧稿回退，明确清空后刷新不会恢复旧�
   ])
 })
 
+test('IC-003 保存时主动切走，迟到回执不抢回原节点，撤权不重复写入', async ({ page }) => {
+  const other = { ...config, id: 'other', title: '另一个节点' }
+  const state: ConfigBoardState = {
+    current: { ...project, document: { ...project.document, nodes: [config, other] } },
+    writes: [],
+  }
+  await mountConfigBoard(page, site, state)
+  const selected = page.getByLabel('生成节点')
+  const draft = page.locator('#node-draft')
+  const save = page.getByRole('button', { name: '保存节点提示词' })
+  let release!: () => void
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const requests: unknown[] = []
+  await page.route('**/document', async (route) => {
+    const request = route.request()
+    requests.push(request.postDataJSON())
+    if (requests.length === 1) {
+      await blocked
+      return route.fallback()
+    }
+    return route.fulfill({ status: 403, json: { code: 'ACCESS_DENIED', message: '已撤权' } })
+  })
+  await selected.selectOption('target')
+  await draft.fill('第一份')
+  await Promise.all([page.waitForRequest('**/document'), save.click()])
+  await selected.selectOption('other')
+  const received = page.waitForResponse((response) => response.url().endsWith('/document'))
+  release()
+  await received
+  await expect(selected).toHaveValue('other')
+  await expect(draft).toHaveValue('旧稿 @[node:pic]')
+  await draft.fill('第二份')
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText('已撤权')
+  await expect(draft).toHaveValue('第二份')
+  expect(requests).toHaveLength(2)
+  expect(state.writes).toHaveLength(1)
+  expect(state.current.version).toBe(4)
+  expect(state.current.document.nodes[1]?.metadata).toEqual(other.metadata)
+})
+
 async function editAndGenerateVision(page: import('@playwright/test').Page) {
   const select = () => page.getByLabel('生成节点').selectOption('target')
   await select()
@@ -69,6 +113,7 @@ async function editAndGenerateVision(page: import('@playwright/test').Page) {
   await field.fill(edited)
   await page.getByRole('button', { name: '保存节点提示词' }).click()
   await expect(page.getByRole('button', { name: '保存节点提示词' })).toBeDisabled()
+  await expect(page.getByLabel('生成节点')).toHaveValue('target')
   await page.reload()
   await select()
   await expect(field).toHaveValue(edited)

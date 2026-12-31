@@ -146,6 +146,12 @@ export async function mountEntryPage(
     const target = new URL(route.request().url())
     if (target.origin !== site.origin) return route.abort()
     if (target.pathname === url) return route.fulfill({ contentType: 'text/html', body: site.html })
+    if (url === '/board' && target.pathname === archive + '/node-orders') {
+      const request = route.request()
+      expect(request.method()).toBe('POST')
+      expect(request.postDataJSON()).toEqual({ action: 'resume' })
+      return route.fulfill({ json: { status: 'ok', results: [], errors: [] } })
+    }
     return handle(route, target.pathname + target.search)
   })
   await page.goto(site.origin + url)
