@@ -1,5 +1,11 @@
 import type * as Reference from './book-studio-reference-types.ts'
 import { BookStudioApiError, bookPath, jsonInit, requestObject } from './book-studio-client-request.ts'
+import {
+  checkedSettings,
+  settingsBody,
+  type StudioBookSchedule,
+  type StudioBookSettings,
+} from './book-studio-settings.ts'
 import type { JsonRecord } from './identity-client.ts'
 
 type StudioPalette = {
@@ -154,7 +160,11 @@ type StudioBookPage = {
   height: number
 }
 
-export type StudioBookDetail = {
+export type { StudioBookSettings } from './book-studio-settings.ts'
+
+export type StudioBookDetail = StudioBookSchedule & {
+  dailyAnchor?: string
+  timezone?: string
   references?: Reference.StudioReference[]
   id: string
   title: string
@@ -172,7 +182,7 @@ export type StudioBookDetail = {
   coverPage?: number
 }
 
-export type StudioBookSummary = {
+export type StudioBookSummary = StudioBookSchedule & {
   id: string
   title: string
   author: string
@@ -260,6 +270,17 @@ async function mutateBook(
 ): Promise<StudioBookDetail> {
   const payload = await requestObject(bookPath(base, bookId, suffix), init, fallback)
   return parseDetail(payload, '图书工作室响应无效')
+}
+
+export async function configureStudioBook(
+  base: string,
+  book: Pick<StudioBookDetail, 'id' | 'version'>,
+  changes: StudioBookSettings,
+): Promise<StudioBookDetail> {
+  const { id, version } = book
+  const body = settingsBody(base, { id, version }, changes)
+  const result = await mutateBook(base, id, '', jsonInit('PATCH', body), '保存图书设置失败')
+  return checkedSettings(id, body, result)
 }
 
 export const registerStudioReference = (base: string, bookId: string, body: Reference.StudioReferenceInput) =>
