@@ -170,7 +170,7 @@ test('四域清单与实际浏览器分包、页面和测试一致', () => {
   )
 }, 60000)
 
-test('每个功能编号都有唯一的 API 清单，待定功能不生成接口', () => {
+test('每个功能编号都有唯一的 API 清单，已移除的入口不再登记', () => {
   const ids = Array.from(
     source('docs/Optisensus.md').matchAll(/^\| ((?:IC|JM|CY|SH|PL)-\d+) \|/gmu),
     (match) => match[1] ?? '',
@@ -178,7 +178,7 @@ test('每个功能编号都有唯一的 API 清单，待定功能不生成接口
   const actual = domains.flatMap((domain) => {
     const inventory = readInventory(domain)
     for (const [id, names] of Object.entries(inventory)) {
-      if (/^CY-0(?:1[789]|20)$/u.test(id)) expect(names).toEqual([])
+      expect(['CY-017', 'CY-018', 'CY-019', 'CY-020']).not.toContain(id)
       expect(new Set(names).size, id).toBe(names.length)
     }
     return Object.keys(inventory)

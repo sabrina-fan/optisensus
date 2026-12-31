@@ -28,15 +28,13 @@ const suites: Suites = readSuites()
 const classification = { kind: 'added' as const, behavior: '合成对照', basis: '测试契约' }
 const sample = { ...classification, name: 'control', input: [1, 2], expected: { value: [1, 2] } }
 
-test('功能、后端能力和待定范围单独核算', () => {
-  assert.equal(tasks.filter((t) => !t.backend).length, 66)
+test('功能与后端能力单独核算，已移除的 CY 占位入口不能登记样例', () => {
+  assert.equal(tasks.filter((t) => !t.backend).length, 62)
   assert.equal(tasks.filter((t) => t.backend).length, 12)
-  assert.deepEqual(
-    tasks.filter((t) => t.pending).map((t) => t.id),
-    ['CY-017', 'CY-018', 'CY-019', 'CY-020'],
-  )
+  assert.equal(tasks.filter((t) => t.pending).length, 0)
   validate(tasks, suites)
-  for (const id of ['CY-017', 'IC-999']) {
+  for (const id of ['CY-017', 'CY-018', 'CY-019', 'CY-020', 'IC-999']) {
+    assert(!tasks.some((task) => task.id === id))
     assert.throws(() => validate(tasks, { ...suites, [id]: [sample] }), /未知或待定/)
   }
   assert.throws(() => validate(tasks, { ...suites, 'IC-006': [] }), /空样例/)
@@ -102,11 +100,7 @@ test('模拟适配器接收输入，未接入、运行异常和对照失败均�
   )
   const ok = check()
   assert.equal(ok.state, 'matched')
-  const pending = checkTask(
-    tasks.find((t) => t.pending)!,
-    [],
-    join(output, 'missing'),
-  )
+  const pending = checkTask({ ...task, id: 'CY-999', pending: true }, [], join(output, 'missing'))
   gate([ok, pending], task.id)
   assert.throws(() => gate([ok, pending]), /未通过/)
   assert.throws(() => gate([ok], 'no-id'), /未找到/)

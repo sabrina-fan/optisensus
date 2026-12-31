@@ -35,21 +35,26 @@ test.concurrent('预演不启动检查，未知参数和未登记编号明确失
     status: 'planned',
     selection: ['JM-005'],
   })
-  expect(plan(['workspace', 'CY', '--dry-run']).selection).toHaveLength(20)
+  expect(plan(['workspace', 'CY', '--dry-run']).selection).toHaveLength(16)
+  for (const id of ['CY-017', 'CY-018', 'CY-019', 'CY-020']) {
+    expect(() => plan(['feature', id, '--dry-run'])).toThrow(/未登记/)
+  }
   expect(plan(['contract', '--verbose']).name).toBe('contract')
   expect(() => plan(['feature', 'CY-999', '--dry-run'])).toThrow(/未登记/)
   expect((await cli('quick', '--unknown')).exit).toBe(2)
   expect(help.commands.full).toBeTruthy()
 })
 test.concurrent('覆盖清单包含全部编号与对照入口，严格区分原版和新版', async () => {
-  const report = await cli('coverage')
-  expect(report.features).toHaveLength(78)
-  expect(report.features.find((f: { id: string }) => f.id === 'JM-005')).toMatchObject({
-    samples: expect.any(Number),
-    adapter: 'tools/migration/targets/JM-005.mts',
-    source: expect.stringContaining('balanced_segments'),
-  })
-  expect(report.features.filter((f: { pending: boolean }) => f.pending)).toHaveLength(4)
+  const report: unknown = await cli('coverage')
+  if (!report || typeof report !== 'object' || !('features' in report) || !Array.isArray(report.features))
+    throw new Error('覆盖报告缺少功能清单')
+  const features: unknown[] = report.features
+  expect(features).toHaveLength(74)
+  for (const feature of features) expect(feature).toMatchObject({ pending: false })
+  const jm = features.find((f) => f && typeof f === 'object' && 'id' in f && f.id === 'JM-005')
+  expect(jm).toHaveProperty('adapter', 'tools/migration/targets/JM-005.mts')
+  expect(jm).toHaveProperty('samples', 6)
+  expect(jm).toHaveProperty('source', expect.stringContaining('balanced_segments'))
   expect((await cli('replay', '../../package.json')).exit).toBe(2)
 })
 

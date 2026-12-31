@@ -13,7 +13,7 @@ pnpm migration:verify
 |---|---|
 | `pnpm migration:plan [编号]` | 核对设计、待办、CSV、快照和导入边界。输出全部任务与静态依赖图，指定编号时另打印单项的验收条件、样例和引用位置。不会运行原版或新版。 |
 | `pnpm migration:verify` | 生成计划，运行类型检查、合成夹具自测、已接入的新版对照和离线 Chromium 测试。不回放原版。退出 0 仅表示普通检查通过，允许缺少样例、新版或回放授权，遇到差异或执行错误就失败。 |
-| `pnpm migration:gate [编号]` | 先执行完整 verify，再要求指定项的所有样例与新版输出一致。省略编号时检查全部 78 项。未授权回放、未接入、待补样例和待定均返回非零退出码。 |
+| `pnpm migration:gate [编号]` | 先执行完整 verify，再要求指定项的所有样例与新版输出一致。省略编号时检查全部 74 项。未授权回放、未接入、待补样例和待定均返回非零退出码。 |
 | `pnpm migration:preview 旧模块 新模块 文件...` | 仅在临时副本中用 Codemod 批量改写指定 TS 文件的静态导入和再导出。标准输出为经过 `git apply --check` 验证的补丁，原文件不变。 |
 
 例子只演示补丁预览，替换后的路径为示例值。补丁能应用只说明文本上下文匹配，仍需验证目标模块与类型。
@@ -32,7 +32,7 @@ pnpm --silent migration:preview ./contracts.mts ./example.mts tools/migration/pr
 
 核对锁定的 TS 7 版本及 7 个时间点的 PNG 画面。输出位于 `.cache/migration/`。
 
-- `plan.json` 含 66 项功能和 12 项后端能力。`dependencies.json` 列自有 JS/TS 导入。`references.json` 列无限画布公开版 `web/src`、CY·Studio 和即梦 `app` 内的 JS/TS 引用及 Python 同目录静态导入。动态路径、其他语言、构建产物和系统依赖另查。
+- `plan.json` 含 62 项功能和 12 项后端能力。`dependencies.json` 列自有 JS/TS 导入。`references.json` 列无限画布公开版 `web/src`、CY·Studio 和即梦 `app` 内的 JS/TS 引用及 Python 同目录静态导入。动态路径、其他语言、构建产物和系统依赖另查。
 
 - `verify` 和 `gate` 刷新可按编号和状态筛选的 `index.html` 及差异记录 `results.json`。浏览器测试生成报告和播放器截图 `report.png`、`player.png`。以退出码判定本轮成败，`plan` 不刷新验收结果。
 
@@ -44,7 +44,7 @@ pnpm --silent migration:preview ./contracts.mts ./example.mts tools/migration/pr
 
 三项共登记 16 条原版回放。IC-006 和 CY-011 的旧格式与旧来源只作历史留档。新版分别验证图片模型参数和批量执行、图书配音与字幕等当前行为。JM-005 的 6 条保留样例同时参加回放与新版对照，两列数量不能相加为独立样例数。
 
-`CY-017` 至 `CY-020` 按当前设计保留待定，范围变动时同步修改 `catalog` 和对应测试。样例通过只覆盖表中的局部行为。完整交付仍按[第 13 章](../../docs/Optisensus.html#s13)核验，工具不自动勾选待办、提交或发布。
+样例通过只覆盖表中的局部行为。完整交付仍按[第 13 章](../../docs/Optisensus.html#s13)核验，工具不自动勾选待办、提交或发布。
 
 ## 黄金样本与交付判断
 

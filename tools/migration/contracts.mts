@@ -113,14 +113,14 @@ export function catalog() {
       id,
       name: name.replace(/^【.+?】/, ''),
       backend,
-      pending: /^CY-0(1[789]|20)$/.test(id),
+      pending: details[0] === '待确认',
       details,
       acceptance: todo.split(pattern).at(-1),
       line: index + 1,
     }
   })
-  assert.equal(new Set(tasks.map((t) => t.id)).size, 78)
-  assert.equal(tasks.length, 78)
+  assert.equal(new Set(tasks.map((t) => t.id)).size, tasks.length)
+  assert.equal(tasks.length, 74)
   return tasks
 }
 
