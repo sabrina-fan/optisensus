@@ -88,8 +88,18 @@ async function reopen(page: Page, yaw: string) {
 }
 test('IC-001/002/004 登录首页新建、编辑全景与相机、保存重开并核对下载', async ({ page }) => {
   const writes: string[] = []
+  const recoveries: Promise<{ path: string; body: string | null; status: number; result: string }>[] = []
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname
+    if (path.endsWith('/node-orders') && request.method() === 'POST') {
+      recoveries.push(
+        request.response().then(async (response) => {
+          if (!response) throw Error('原单查询没有回执')
+          return { path, body: request.postData(), status: response.status(), result: await response.text() }
+        }),
+      )
+      return
+    }
     if (path.startsWith('/api/ic/canvas/') && request.method() !== 'GET')
       writes.push(request.method() + ' ' + path.split('/').at(-1))
   })
@@ -106,6 +116,7 @@ test('IC-001/002/004 登录首页新建、编辑全景与相机、保存重开�
   await button(page, '适应').click()
   await page.getByTestId('board').press('Control+s')
   await expect(page.getByTestId('canvas-version')).toHaveText('v2')
+  await Promise.all(recoveries)
   await reopen(page, yaw)
   await button(page, '画布库').click()
   const download = page.waitForEvent('download')
@@ -119,6 +130,19 @@ test('IC-001/002/004 登录首页新建、编辑全景与相机、保存重开�
   expect(snapshot).toContain('"focalLength":65')
   expect(snapshot).toContain('"aperture":5.6')
   expect(writes).toEqual(['POST canvases', 'PUT document'])
+  const records = await Promise.all(recoveries)
+  const { searchParams } = new URL(page.url())
+  const workspaceId = searchParams.get('workspaceId')
+  const canvasId = searchParams.get('canvasId')
+  const path = `/api/ic/canvas/${workspaceId}/canvases/${canvasId}/node-orders`
+  expect(records.length).toBeGreaterThan(0)
+  for (const record of records) {
+    expect(record.path).toBe(path)
+    expect(JSON.parse(record.body ?? 'null')).toEqual({ action: 'resume' })
+    expect(record.status).toBe(200)
+    expect(JSON.parse(record.result)).toEqual({ status: 'ok', results: [], errors: [] })
+  }
+  await writeFile(output('node-orders.json'), JSON.stringify(records, null, 2))
   await writeFile(output('canvas.zip'), bytes)
 })
 test('IC 首页建项目，窄屏从项目更多创作和工作台链接打开正式工具', async ({ page }) => {
@@ -139,6 +163,7 @@ test('IC 首页建项目，窄屏从项目更多创作和工作台链接打开�
     ['Popost 场景', 'popost-workspace'],
     ['脚本视频', 'script-video-workspace'],
   ] as const) {
+    await expect(button(page, '开始创作')).toBeVisible()
     const link = page.getByRole('link', { name, exact: true })
     if (!(await link.isVisible())) await project.locator('summary').press('Enter')
     await link.scrollIntoViewIfNeeded()

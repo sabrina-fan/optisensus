@@ -1,5 +1,6 @@
 'use client'
 
+import { PromptStart } from './PromptStart.tsx'
 import { CanvasBatch } from '../../ic-001/canvas/CanvasBatch.tsx'
 import { ArchiveImportPanel } from '../../ic-001/canvas/CanvasArchiveSidebar.tsx'
 import { useCanvasImport } from '../../ic-001/canvas/use-canvas-import.ts'
@@ -64,6 +65,7 @@ export function IcStart({ detail }: { detail: WorkbenchDetail }) {
         )}
         {detail.canWrite && Array.isArray(catalog.recent) && <NewCanvas workspaceId={workspaceId} />}
       </nav>
+      {detail.canWrite && Array.isArray(catalog.recent) && <PromptStart workspaceId={workspaceId} />}
       <section aria-label="最近画布">
         <h2>我的画布</h2>
         <CanvasList key={workspaceId} {...catalog} detail={detail} />

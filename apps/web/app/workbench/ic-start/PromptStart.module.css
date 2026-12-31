@@ -1,0 +1,32 @@
+.prompt {
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  background: var(--os-color-surface);
+  border: 1px solid var(--os-color-border);
+  border-radius: 16px;
+}
+.prompt:focus-within {
+  border-color: var(--os-color-accent);
+}
+.prompt textarea {
+  display: block;
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 60px;
+  border: none;
+  padding: 0;
+}
+.prompt div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--os-color-text-muted);
+}

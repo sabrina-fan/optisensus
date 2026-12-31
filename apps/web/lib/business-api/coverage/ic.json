@@ -91,6 +91,16 @@
   },
   {
     "features": ["IC-001"],
+    "operation": "首页提交需求并创建助手画布",
+    "entry": "apps/web/app/workbench/ic-start/prompt-start.ts",
+    "client": "ic.canvas.manageCanvas",
+    "method": "POST",
+    "path": "/api/ic/canvas/{workspaceId}/canvases",
+    "test": "apps/web/test/ic-prompt-start.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-001"],
     "operation": "按版本复制画布",
     "entry": "apps/web/app/ic-001/canvas/use-canvas-workspace.ts",
     "client": "ic.canvas.manageCanvas",
