@@ -85,7 +85,7 @@ function databaseFixture() {
       },
     }),
     jmLibrary: fixture<Tx['jmLibrary']>({
-      findUnique: async () => ({ ...context.scope, id: 'pair', status: 'active' }),
+      findUnique: async () => ({ ...context.scope, id: 'pair', status: 'active', assetRevision: 2 }),
     }),
     jmTaskMedia: fixture<Tx['jmTaskMedia']>({
       findMany: async () => [...copies],

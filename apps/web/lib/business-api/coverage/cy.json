@@ -3291,6 +3291,17 @@
   },
   {
     "features": ["CY-015"],
+    "operation": "停止已开工的图书出片并保留素材",
+    "entry": "",
+    "client": "cy.bookBatch.stopStudioCreationRun",
+    "method": "POST",
+    "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/runs/{runId}/stop",
+    "test": "apps/web/test/cy-book-stop-client.test.mts",
+    "kind": "api",
+    "reason": "共享客户端和后端已接入。正式页面由前端负责人接入，不计作页面通过。"
+  },
+  {
+    "features": ["CY-015"],
     "operation": "查询逐条结果和工程交接",
     "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/books/useStudioCreationBatchState.ts",
     "client": "cy.bookBatch.getStudioCreationBatch",

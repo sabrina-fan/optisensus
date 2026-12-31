@@ -76,6 +76,7 @@ function libraryRecord(overrides: Partial<JmLibraryRecord> = {}): JmLibraryRecor
       externalTransmission: true,
       validUntil: future,
     },
+    paceProfile: null,
     assetRevision: 2,
     status: 'active',
     createdByUserId: 'user-1',

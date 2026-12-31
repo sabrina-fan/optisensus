@@ -7,7 +7,13 @@ import type { JmTaskRecord } from './types.js'
 type Timing = Pick<JmTaskRecord, 'durationSource' | 'expectedSeconds' | 'script'>
 export type PlanningTask = JmTaskRecord & { benchmarkSeconds?: number }
 
-async function durationOf(bytes: AsyncIterable<Uint8Array>): Promise<number> {
+export async function probeBenchmarkDuration(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  versionId: string,
+  expected: { byteSize: number; sha256: string },
+): Promise<number | null> {
+  const bytes = downloadVersionStream(deps.platform, callerOf(context), versionId, expected)
   try {
     return await withSandbox(bytes, '.mp4', async (sandbox) => {
       const probe = await probeOrFail(sandbox.inputPath, sandbox, '对标视频')
@@ -15,7 +21,7 @@ async function durationOf(bytes: AsyncIterable<Uint8Array>): Promise<number> {
     })
   } catch (error) {
     if (!(error instanceof JmError) || error.code !== 'JM_REFERENCE_INVALID') throw error
-    throw new JmError('JM_PLAN_FAILED', '无法读取对标视频时长，请重新上传视频或选择按文案语速估算')
+    return null
   }
 }
 
@@ -24,6 +30,17 @@ function benchmarkSource(task: Timing, change: Partial<Timing>) {
   const seconds = change.expectedSeconds === undefined ? task.expectedSeconds : change.expectedSeconds
   if (source === 'text' || seconds || !(change.script ?? task.script).trim()) return null
   return source
+}
+
+async function assertCurrentBenchmark(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  versionId: string,
+) {
+  const latest = await deps.store.latestBenchmark(taskId, context.scope)
+  if (latest?.platformVersionId !== versionId)
+    throw new JmError('JM_TASK_CONFLICT', '对标视频已变化，请刷新后重试')
 }
 
 // 对标时长只参与本次规划，不能写成手填秒数，否则换片后仍沿用旧值。
@@ -40,13 +57,15 @@ export async function forPlanning(
     if (source === 'benchmark') throw new JmError('JM_PLAN_FAILED', '请先上传对标视频，或选择按文案语速估算')
     return task
   }
-  const bytes = downloadVersionStream(deps.platform, callerOf(context), file.platformVersionId, {
-    sha256: file.sha256,
-    byteSize: file.byteSize,
-  })
-  const benchmarkSeconds = await durationOf(bytes)
-  const latest = await deps.store.latestBenchmark(task.id, context.scope)
-  if (latest?.platformVersionId !== file.platformVersionId)
-    throw new JmError('JM_TASK_CONFLICT', '对标视频已变化，请刷新后重试')
+  const benchmarkSeconds =
+    file.durationSeconds ??
+    (await probeBenchmarkDuration(deps, context, file.platformVersionId, {
+      sha256: file.sha256,
+      byteSize: file.byteSize,
+    }))
+  if (benchmarkSeconds === null) {
+    throw new JmError('JM_PLAN_FAILED', '无法读取对标视频时长，请重新上传视频或选择按文案语速估算')
+  }
+  await assertCurrentBenchmark(deps, context, task.id, file.platformVersionId)
   return { ...task, benchmarkSeconds }
 }

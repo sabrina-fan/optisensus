@@ -15,6 +15,8 @@
     "test:python": "uv run --locked pytest -q",
     "test:python:parallel": "uv run --locked pytest -q -n 2",
     "api:guard": "node tools/dev/api-guard.mts",
+    "api:docs": "node tools/dev/api-docs.mts --check",
+    "api:docs:write": "node tools/dev/api-docs.mts --write",
     "api:types": "node tools/dev/api-types.mts --check",
     "api:report": "node tools/dev/business-api.mts && node tools/dev/business-api-report.mts",
     "architecture": "node tools/dev/architecture.mts",

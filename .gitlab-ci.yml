@@ -11,6 +11,8 @@ verify:
       when: never
     - if: '$CI_COMMIT_BRANCH'
   variables:
+    # api:guard 从锁定提交重建基线，浅克隆无法取得历史对象。
+    GIT_DEPTH: '0'
     TURBO_TELEMETRY_DISABLED: '1'
     # 常规解析模式避免在小型 Linux Runner 上预分配 6 GiB 缓冲区。
     KNIP_DISABLE_RAW_TRANSFER: '1'
@@ -37,6 +39,7 @@ verify:
       - .cache/business-api/coverage.html
       - .cache/business-api/coverage.json
       - .cache/business-api/evidence.json
+      - .cache/api-guard.json
       - .cache/architecture/index.html
       - .cache/architecture/report.json
       - .cache/migration/index.html

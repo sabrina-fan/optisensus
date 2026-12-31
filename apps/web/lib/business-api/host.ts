@@ -101,6 +101,8 @@ function createHostRun(options: RunOptions): HostRun {
 
     async function execute() {
       if (!canContinue(await checkActor(actor, signal))) return
+      // 取帧等专用代理不经过工作台写入守卫，调用前也要核对项目权限。
+      if (!canContinue(await checkScope(detail, signal))) return
       const value = await read(signal)
       if (!current) return
       if (!canContinue(await checkScope(detail, signal))) return

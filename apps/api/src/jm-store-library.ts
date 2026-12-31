@@ -62,7 +62,7 @@ function sameScope(row: Row, scope: JmScope): boolean {
   )
 }
 
-async function requiredScopedLibrary(
+export async function requiredScopedLibrary(
   client: Pick<ConnectedBusinessClient, 'jmLibrary'>,
   id: string,
   scope: JmScope,
@@ -215,6 +215,7 @@ async function upsertCompletedAsset(
 }
 
 async function completeLibraryAssetTransaction(
+  dbNull: object,
   transaction: BusinessModels,
   input: JmCompleteLibraryAssetInput,
 ): Promise<{
@@ -245,7 +246,11 @@ async function completeLibraryAssetTransaction(
   const { asset, oldVersionId } = await upsertCompletedAsset({ transaction, input, existing })
   const revised = await transaction.jmLibrary.updateMany({
     where: { id: input.libraryId, ...scopeFields(input.scope), status: 'active' },
-    data: { assetRevision: { increment: 1 }, updatedAt: input.now },
+    data: {
+      assetRevision: { increment: 1 },
+      ...(input.role === 'voice' ? { paceProfile: dbNull } : {}),
+      updatedAt: input.now,
+    },
   })
   if (revised.count !== 1) throw new JmStoreConflictError('library_not_active')
   if (oldVersionId !== null && oldVersionId !== input.platformVersionId) {
@@ -269,6 +274,7 @@ async function completeLibraryAssetTransaction(
 }
 
 async function completeLibraryAsset(
+  dbNull: object,
   client: ConnectedBusinessClient,
   input: JmCompleteLibraryAssetInput,
 ): Promise<{
@@ -277,7 +283,9 @@ async function completeLibraryAsset(
   upload: JmLibraryUploadRecord
 }> {
   try {
-    return await client.$transaction((transaction) => completeLibraryAssetTransaction(transaction, input))
+    return await client.$transaction((transaction) =>
+      completeLibraryAssetTransaction(dbNull, transaction, input),
+    )
   } catch (error) {
     if (isUniqueViolation(error)) throw new JmStoreConflictError('state_conflict')
     throw error
@@ -357,7 +365,7 @@ async function createUploadOp(
   return toJmLibraryUploadRecord(created)
 }
 
-export function libraryStoreOperations(client: ConnectedBusinessClient) {
+export function libraryStoreOperations(client: ConnectedBusinessClient, dbNull: object) {
   return {
     createLibrary: (input: JmCreateLibraryStoreInput) => createLibraryOp(client, input),
     async libraryById(id: string, scope: JmScope): Promise<JmLibraryRecord | null> {
@@ -398,6 +406,6 @@ export function libraryStoreOperations(client: ConnectedBusinessClient) {
       })
       return row ? toJmLibraryUploadRecord(row) : null
     },
-    completeLibraryAsset: (input: JmCompleteLibraryAssetInput) => completeLibraryAsset(client, input),
+    completeLibraryAsset: (input: JmCompleteLibraryAssetInput) => completeLibraryAsset(dbNull, client, input),
   }
 }

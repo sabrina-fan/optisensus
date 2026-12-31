@@ -13,7 +13,7 @@ import {
   parseOptionalVersion,
 } from './narration-parse-primitives.ts'
 import { parseTaskSummary } from './narration-summary-parse.ts'
-import { parseTaskTiming } from './narration-timing-parse.ts'
+import { parsePaceProfile, parseTaskTiming } from './narration-timing-parse.ts'
 import { parseShootingMode, parseTailFrameView } from './narration-prompt-parse.ts'
 import { parseTourSettings, parseTourTaskSummary } from './narration-tour-types.ts'
 import type {
@@ -122,8 +122,9 @@ function parseLibrary(value: unknown): JmLibrary | undefined {
   const authorization = parseAuthorization(record.authorization)
   const media = parseMediaPair(record.media)
   const header = parseLibraryHeader(record)
-  if (!authorization || !media || !header) return undefined
-  return { ...header, authorization, media }
+  const profile = parsePaceProfile(record.pace_profile ?? null)
+  if (!authorization || !media || !header || profile === undefined) return undefined
+  return { ...header, authorization, media, pace_profile: profile }
 }
 
 export function parseLibrariesEnvelope(payload: unknown): JmLibraries | undefined {

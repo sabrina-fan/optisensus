@@ -81,14 +81,6 @@ async function requireTemplateTaskRow(
   return taskRow as Row
 }
 
-async function createTemplateLibrary(
-  transaction: BusinessModels,
-  input: JmSaveTaskAsTemplateStoreInput,
-): Promise<Row> {
-  const row = await transaction.jmLibrary.create({ data: libraryCreateData(input) })
-  return row as Row
-}
-
 async function createTemplateAssets(
   transaction: BusinessModels,
   input: JmSaveTaskAsTemplateStoreInput,
@@ -126,8 +118,10 @@ async function updateTaskTemplateRefs(
 }
 
 async function saveTemplateTransaction(transaction: BusinessModels, input: JmSaveTaskAsTemplateStoreInput) {
-  await requireTemplateTaskRow(transaction, input)
-  const libraryRow = await createTemplateLibrary(transaction, input)
+  const task = await requireTemplateTaskRow(transaction, input)
+  const libraryRow = await transaction.jmLibrary.create({
+    data: { ...libraryCreateData(input), ...(task.paceProfile ? { paceProfile: task.paceProfile } : {}) },
+  })
   const assetRows = await createTemplateAssets(transaction, input)
   await updateTaskTemplateRefs(transaction, input)
   const [latestTask, latestMedia] = await Promise.all([

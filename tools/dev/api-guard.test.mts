@@ -26,6 +26,22 @@ test('React 与独立页面可复用共享层，注释、文案和数据块不�
   )
 })
 
+test('仅声明接口类型的生成契约不按可执行业务地址误报，同名手写文件和相邻文件仍检查', () => {
+  const generated = 'apps/web/lib/business-api/generated/contracts.ts'
+  const source =
+    '// 由 node tools/dev/api-types.mts --write 生成。\ndeclare namespace Contracts {\n' +
+    'type Route = "/v1/workbench/workspaces/:workspaceId"\n}'
+  assert.deepEqual(inspectSource(generated, source, []), [])
+  assert.ok(inspectSource(generated, source.split('\n').slice(1).join('\n'), []).length)
+  assert.ok(
+    inspectSource(
+      generated.replace('contracts.ts', 'other.ts'),
+      'const route = "/v1/workbench/workspaces/:workspaceId"',
+      [],
+    ).length,
+  )
+})
+
 test('从实际调用定位绕行，包括别名、事件流和独立脚本', () => {
   for (const [file, source] of [
     [page, "const run = globalThis['fetch']; run(path)"],
@@ -188,4 +204,61 @@ test('只接受已登记服务端目的地迁移到单一 BFF 转发，拒绝重
   for (const change of [now + now, now.replace('baseUrl', 'other'), now.replace(', init)', ', options)')])
     assert.ok(inspectSource(file, change, [], old).length)
   assert.ok(inspectSource(page, now, [], old).length)
+})
+
+const stop = {
+  ...row,
+  features: ['CY-015'],
+  operation: '停止图书创作',
+  entry: '',
+  client: 'cy.bookBatch.stopStudioCreationRun',
+  method: 'POST',
+  path: '/api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/runs/{runId}/stop',
+  test: 'apps/web/test/cy-015-stop.test.mts',
+  clientAssertionLines: [15],
+  observations: [{ index: 0, via: 'fetch' }],
+}
+const stopReview = stop.client + ' 路径由调用方提供 api,workbench,workspaces,workbenches,books'
+const observedStop = {
+  client: stop.client,
+  method: stop.method,
+  path: '/api/workbench/workspaces/w/workbenches/cy/books/b/creation/runs/r/stop',
+}
+const sdk = { ...report, trace: [observedStop], rows: [row, stop], review: [...report.review, stopReview] }
+
+test('CY-015 新 SDK 有定向结果断言和真实导出请求观察，单独保留页面缺证', () => {
+  assert.deepEqual(regressions(report, sdk), [])
+  for (const trace of [
+    [],
+    [{ ...observedStop, method: 'GET' }],
+    [{ ...observedStop, path: '/api/workbench' }],
+    [{ ...observedStop, client: 'cy.bookBatch.other' }],
+  ])
+    assert.ok(regressions(report, { ...sdk, trace }).some((error) => error.includes('新增缺口')))
+  for (const change of [
+    { test: '' },
+    { verification: 'static' },
+    { testLink: 'unverified' },
+    { clientAssertionLines: [] },
+    { observations: [] },
+    { observations: [{ index: 0, via: 'url' }] },
+    { method: 'GET' },
+    { path: '/api/workbench' },
+    { features: ['CY-012'] },
+    { client: 'cy.bookBatch.other' },
+    { kind: 'gap' },
+  ]) {
+    assert.ok(
+      regressions(report, { ...report, trace: [observedStop], rows: [row, { ...stop, ...change }] }).length,
+      JSON.stringify(change),
+    )
+  }
+  assert.ok(regressions(report, { ...sdk, review: [stop.client + ' 委托发送'] }).length)
+  assert.ok(regressions(report, { ...sdk, rows: [row, stop, { ...stop, operation: '另一操作' }] }).length)
+  assert.ok(
+    regressions({ ...sdk, rows: [row, { ...stop, entry: page }] }, sdk).some((e) => e.includes('覆盖倒退')),
+  )
+  assert.ok(
+    regressions(report, { ...sdk, rows: [{ ...row, entry: '' }, stop] }).some((e) => e.includes('覆盖倒退')),
+  )
 })

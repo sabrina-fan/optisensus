@@ -2,7 +2,7 @@ import { filePaceScenario, fileRecoveryScenario } from './support/jm-005-pace-as
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { syntheticClip } from './support/jm-014-composition-media.mts'
-import { uploadBenchmark } from './support/jm-004-http-support.mts'
+import { readBenchmark, readTranscription, uploadBenchmark } from './support/jm-004-http-support.mts'
 import {
   applyReadyLibrary,
   calibrateOf,
@@ -16,7 +16,20 @@ import {
   getTaskOf,
 } from './support/jm-005-http-flow.mts'
 import { createReadyLibrary } from './support/jm-http-fixtures.mts'
-import { applyLibrary, taskOf, assertJmError } from './support/jm-http-flow.mts'
+import {
+  applyLibrary,
+  taskOf,
+  assertJmError,
+  getLibrary,
+  libraryOf,
+  listLibraries,
+  listOf,
+  jmSend,
+  jmTaskPath,
+  uploadMedia,
+  voiceBytes,
+  personBytes,
+} from './support/jm-http-flow.mts'
 
 import { createApiClient } from './support/identity-http-client.mts'
 import { adminToken, identityConfig, privatePem, sessionSecret } from './support/identity-http-fixtures.mts'
@@ -113,15 +126,7 @@ test('校速按语音分析档案的标量语言字段提交中文提示', async
   await paceLanguageScenario(await baseOf('pace-language'))
 })
 
-test('已上传对标视频按实际时长分段，换片重规划，损坏不覆稿且不发校速单', async (t) => {
-  const local = await startApiHttpTestEnvironment({
-    batch: 'jm',
-    label: '对标时长',
-    models: true,
-    partSizeBytes: 1048576,
-  })
-  t.after(() => local.stop())
-  const base = await segmentationBase(createTestFlowContext(local), local.modelsSimulator!, 'duration')
+async function benchmarkDraft(base: NarrationBase) {
   const script = '甲乙丙丁戊己庚辛壬癸。'.repeat(5)
   const draft = taskOf(await createSegTask(base, legacyLongBody({ script, speed: 5 })), 201)
   const upload = (bytes: Buffer) => uploadBenchmark(base.ctx, base.group, base.project.id, draft.id, bytes)
@@ -137,17 +142,35 @@ test('已上传对标视频按实际时长分段，换片重规划，损坏不�
       expectedVersion,
       expected_seconds,
     })
-  await upload(clip(11))
+  return { draft, upload, clip, save }
+}
+
+test('已上传对标视频按实际时长分段，换片重规划，损坏不覆稿且不发校速单', async (t) => {
+  const local = await startApiHttpTestEnvironment({
+    batch: 'jm',
+    label: '对标时长',
+    models: true,
+    partSizeBytes: 1048576,
+  })
+  t.after(() => local.stop())
+  const base = await segmentationBase(createTestFlowContext(local), local.modelsSimulator!, 'duration')
+  const { draft, upload, clip, save } = await benchmarkDraft(base)
+  const initial = await upload(clip(11))
+  assert.equal(initial.durationSeconds, 11)
+  assert.deepEqual(await readBenchmark(base.ctx, base.group, base.project.id, draft.id), initial)
+  const state = await readTranscription(base.ctx, base.group, base.project.id, draft.id)
+  assert.equal(state.transcription, null)
+  assert.deepEqual(state.benchmark, initial)
   const auto = taskOf(await save('auto', draft.version), 200)
   assert.equal(auto.timing?.total_seconds, 11)
   const planned = taskOf(await save('benchmark', auto.version), 200)
   assert.equal(planned.timing?.total_seconds, 11)
   assert.match(planned.timing!.source, /按对标视频时长/u)
   assert.equal(planned.expected_seconds, null)
-  await upload(clip(10))
+  assert.equal((await upload(clip(10))).durationSeconds, 10)
   const again = taskOf(await planTask(base, draft.id, { expectedVersion: planned.version }), 200)
   assert.equal(again.timing?.total_seconds, 10)
-  await upload(Buffer.from('invalid synthetic mp4'))
+  assert.equal((await upload(Buffer.from('invalid synthetic mp4'))).durationSeconds, null)
   assertJmError(
     await planTask(base, draft.id, { expectedVersion: again.version }),
     base.group,
@@ -218,3 +241,74 @@ for (const kind of ['narration', 'tour'] as const) {
     })
   }
 }
+
+async function saveAndReuseMeasuredTemplate(base: NarrationBase) {
+  const { ctx, group, project, simulator } = base
+  const source = taskOf(await createSegTask(base, legacyLongBody()), 201)
+  const voiced = await applyReadyLibrary(base, source.id, 81)
+  const measured = calibrateOf(await calibrateTask(base, source.id, { expectedVersion: voiced.version }))
+  const profile = measured.pace_profile
+  assert.equal(profile.speed, 4.55)
+  const before = simulator.requests.length
+  const path = `${jmTaskPath(group, project.id)}/${source.id}/save-as-template`
+  const library = libraryOf(await jmSend(ctx, group, 'POST', path, { name: '实测音色模板' }))
+  assert.deepEqual(library.pace_profile, profile)
+  const read = async () => libraryOf(await getLibrary(ctx, group, library.id))
+  assert.deepEqual((await read()).pace_profile, profile)
+  const listed = listOf(await listLibraries(ctx, group)).libraries.find((item) => item.id === library.id)
+  assert.deepEqual(listed?.pace_profile, profile)
+  const existing = taskOf(await createSegTask(base, legacyLongBody()), 201)
+  const reuse = async (libraryId: string) =>
+    taskOf(await applyLibrary(ctx, group, project.id, existing.id, { libraryId }), 200)
+  assert.ok(voiced.libraryId)
+  assert.equal((await reuse(voiced.libraryId)).pace_profile, null)
+  assert.deepEqual((await reuse(library.id)).pace_profile, profile)
+  return { before, library, profile, read }
+}
+
+test('实测语速随模板保存和复用，不覆盖目标参数，换音色才清除', async () => {
+  const base = await baseOf('library-pace')
+  const { ctx, group, project, simulator } = base
+  const { before, library, profile, read } = await saveAndReuseMeasuredTemplate(base)
+  const target = taskOf(
+    await createSegTask(
+      base,
+      legacyLongBody({
+        speed: 4.2,
+        budget: 123,
+        script: '保留目标文案。',
+        segments: [{ text: '保留目标文案。', duration: 8 }],
+      }),
+    ),
+    201,
+  )
+  const apply = async () =>
+    taskOf(await applyLibrary(ctx, group, project.id, target.id, { libraryId: library.id }), 200)
+  const applied = await apply()
+  assert.deepEqual(applied.pace_profile, profile)
+  assert.equal(applied.pace_analysis, null)
+  assert.equal(applied.speed, 4.2)
+  assert.equal(applied.budget, 123)
+  assert.equal(applied.script, target.script)
+  assert.deepEqual(applied.segments, target.segments)
+  await uploadMedia(ctx, group, library.id, {
+    role: 'person',
+    fileName: '新人物.mp4',
+    contentType: 'video/mp4',
+    bytes: personBytes(82),
+  })
+  assert.deepEqual((await read()).pace_profile, profile)
+  await uploadMedia(ctx, group, library.id, {
+    role: 'voice',
+    fileName: '新音色.mp3',
+    contentType: 'audio/mpeg',
+    bytes: voiceBytes(83),
+  })
+  assert.equal((await read()).pace_profile, null)
+  assert.deepEqual(taskOf(await getTaskOf(base, target.id), 200).pace_profile, profile)
+  assert.equal((await apply()).pace_profile, null)
+  assert.deepEqual(
+    simulator.requests.slice(before).filter((item) => item.method === 'POST'),
+    [],
+  )
+})

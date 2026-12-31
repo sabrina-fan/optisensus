@@ -1,3 +1,4 @@
+import { creationTimeout } from './book-creation-control.js'
 import { modelMeterOnly } from './budget-policy.js'
 import { METER_RULE } from './model-meter-account.js'
 import { createHash } from 'node:crypto'
@@ -116,7 +117,7 @@ async function putUpload(url: string, bytes: Buffer, contentType: string): Promi
       headers: { 'Content-Type': contentType },
       body: new Uint8Array(bytes),
       redirect: 'error',
-      signal: AbortSignal.timeout(60_000),
+      signal: creationTimeout(60_000),
     })
   } catch {
     platformFailure()
@@ -132,7 +133,7 @@ async function fetchTransfer(url: string, maxBytes: number): Promise<Buffer> {
       method: 'GET',
       redirect: 'error',
       cache: 'no-store',
-      signal: AbortSignal.timeout(60_000),
+      signal: creationTimeout(60_000),
     })
   } catch {
     platformFailure()

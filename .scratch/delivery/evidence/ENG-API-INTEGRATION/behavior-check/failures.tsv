@@ -1,0 +1,50 @@
+原记录	原用例	首因或现象	补验记录
+frames@10	404 与超时按有限退避保留待核对，不因超时另发新单，权威 204 后同键补交	退避时间断言，见 timing.tsv，accepted 与 awaiting_verification 不同	保留未过，未按建库故障重试
+frames@42	执行查询 404/503 有限退避后保留待核对，恢复后同步且不重复提交	退避时间断言，见 timing.tsv，accepted 与 awaiting_verification 不同	保留未过，未按建库故障重试
+high@64	404 与超时按有限退避保留待核对，不因超时另发新单，权威 204 后同键补交	退避时间断言，见 timing.tsv，accepted 与 awaiting_verification 不同	保留未过，未按建库故障重试
+scopes@557	CY-016 自动剪辑交接、失败项单独重试、MP4/SRT/ZIP 下载、解包核对、改稿重载再导出与重复交接复用	Compose 地址池耗尽，建库前中断	retry@4
+scopes@577	CY-016 图书草稿交接、图书元数据保留、打开修改重载再导出与重复交接复用	Compose 地址池耗尽，建库前中断	retry@10
+scopes@597	CY-016 缺素材明确提示且不破坏原任务、历史导出与修订	Compose 地址池耗尽，建库前中断	retry@16
+scopes@617	CY-016 权限隔离、viewer 只读、请求篡改、未初始化导出与导出项错误	Compose 地址池耗尽，建库前中断	retry@22
+scopes@637	CY-016 导出规格保留时间线、音轨与字幕，重试和请求重放隔离修订	Compose 地址池耗尽，建库前中断	retry@28
+scopes@657	CY-016 导出规格横片等比居中、方形画面与无声源补轨	Compose 地址池耗尽，建库前中断	retry@34
+scopes@677	CY-LAYER-REPLACE 下载三层同帧成片和工程包，单层还原后重新导出	Compose 地址池耗尽，建库前中断	retry@40
+scopes@697	CY-001 初版与替换首秒修订、原音轨与旧版保留、重叠与过期修订拒绝	Compose 地址池耗尽，建库前中断	retry@46
+scopes@718	CY-LAYER-REPLACE 公开入口返回受控图层目录并接受三层同帧替换	Compose 地址池耗尽，建库前中断	retry@52
+scopes@739	IC-007/008 已授权项目列出生成历史，个人隐藏与项目回收独立	Compose 地址池耗尽，建库前中断	retry@137
+scopes@761	MP-005 按用途查询能力显示版本、授权和参数，响应剥离密钥与额外字段	Compose 地址池耗尽，建库前中断	retry@161
+scopes@782	MP-005 能力按用途过滤，追踪号超长或缺失时按契约规范化	Compose 地址池耗尽，建库前中断	retry@167
+scopes@802	apps/api/test/models-http.test.mts	models-http after 钩子环境未创建，close 失败	retry 21–22 与清理正常
+scopes@822	MP-005-C 跨命名空间复用共享目录，但调用记录、取消与幂等键严格隔离且共享限流生效	Compose 地址池耗尽，建库前中断	retry@173
+scopes@843	MP-005-C 工作台模型选择按空间与工作台隔离，校验业务参数与角色边界	Compose 地址池耗尽，建库前中断	retry@179
+scopes@864	MP-005-C 模拟器拒绝业务身份伪造 model.admin 及错配 X-Catalog-Client-Id，日志无凭据泄露	Compose 地址池耗尽，建库前中断	retry@185
+scopes@885	SH-004 工作台按已授权档案保存 max_tokens，拒绝非法值且不覆盖原选择	Compose 地址池耗尽，建库前中断	retry@191
+scopes@906	SH-004 max_tokens 必须由所选可用档案显式声明为整数并符合该档案上下界	Compose 地址池耗尽，建库前中断	retry@197
+scopes@927	四类身份仅见已开通工作台与所属项目，直达未授权、伪造项目与篡改身份被拒	Compose 地址池耗尽，建库前中断	retry@203
+scopes@947	PL-001 邀请已分配身份，变更角色与开通范围后刷新生效，撤权立即停止访问与签发	Compose 地址池耗尽，建库前中断	retry@209
+scopes@967	工作台管理员并发调整只读与撤权，撤权后不得恢复成员或自降权限	Compose 地址池耗尽，建库前中断	retry@215
+scopes@987	4K 低清代理、变帧率映射、缺帧提示、缓存复用与正式导出隔离	Compose 地址池耗尽，建库前中断	retry@221
+scopes@1008	变帧率映射命中源时基，缺帧区间返回显式提示且越界拒绝	Compose 地址池耗尽，建库前中断	retry@227
+scopes@1029	旋转视频按展示方向生成代理，末帧未确认保留警告	Compose 地址池耗尽，建库前中断	retry@233
+scopes@1050	同项目不同用户缓存隔离，清理只释放代理持有且不触碰原件	Compose 地址池耗尽，建库前中断	retry@239
+scopes@1071	正式导出只读取原版本，代理版本不能作为业务版本导出	Compose 地址池耗尽，建库前中断	retry@245
+scopes@1092	挂起执行恢复与丢回执查单，不重复转码	Compose 地址池耗尽，建库前中断	retry@251
+scopes@1113	fault 注入：丢回执查单恢复，查单未知时下次重提同键而不重复执行	Compose 地址池耗尽，建库前中断	retry@257
+scopes@1134	fault 注入：持有失败与写入完成失败可安全重试，清理释放失败保留索引	Compose 地址池耗尽，建库前中断	retry@263
+scopes@1155	转码失败返回 502 并切换新幂等键，无效探测与拒绝输出显式报错	Compose 地址池耗尽，建库前中断	retry@269
+scopes@1176	IC-003 节点实际 HTTP 丢回执同键查询，项目授权、写回和单次结算	Compose 地址池耗尽，建库前中断	retry@275
+scopes@1199	无参考片展示三套排版并可生成、编辑和启用排版提案	Compose 地址池耗尽，建库前中断	retry@281
+scopes@1219	有效区间提取四张关键帧并记录精确时间、来源和播放授权	Compose 地址池耗尽，建库前中断	retry@287
+scopes@1239	无效区间不探测取图也不生成分析或改变当前来源	Compose 地址池耗尽，建库前中断	retry@293
+scopes@1259	CY-LAYOUT-FRAME 模板指定帧按请求重放，修改保留历史并拒绝非法帧	Compose 地址池耗尽，建库前中断	retry@299
+writes@250	源上传就绪：分段续传、真实探测定位、旋转与失败原因	Compose 地址池耗尽，建库前中断	retry@58
+writes@271	精确取帧：41.66 与 41.67ms 分别取帧 0/1，验图登记、COS 上传、结算与源视频 Range	Compose 地址池耗尽，建库前中断	retry@64
+writes@292	预览链接：Range、过期刷新不重执行、撤销与历史重新鉴权隔离	Compose 地址池耗尽，建库前中断	retry@70
+writes@313	上传续签与重开：同对象续传、重复完成只登记一次	Compose 地址池耗尽，建库前中断	retry@76
+writes@334	验图与执行异常：拒绝不登记、不发布、不结算并释放预算	Compose 地址池耗尽，建库前中断	retry@82
+writes@355	引用未确认与缺失对象时不生成取帧单，也不预留额度	Compose 地址池耗尽，建库前中断	retry@88
+writes@376	平台写授权输出：writeId 完成登记，错摘要不登记不结算	Compose 地址池耗尽，建库前中断	retry@94
+writes@403	IC-013 助手只检查，受控构建另行确认且默认未许可不得开工	Compose 地址池耗尽，建库前中断	retry@143
+writes@425	IC-HYPIT-DOWNLOAD 重开后仅向原账号重签同版，撤权不再签发	Compose 地址池耗尽，建库前中断	retry@149
+isolated@4	404 与超时按有限退避保留待核对，不因超时另发新单，权威 204 后同键补交	退避时间断言，见 timing.tsv，accepted 与 awaiting_verification 不同	保留未过，未按建库故障重试
+isolated@36	执行查询 404/503 有限退避后保留待核对，恢复后同步且不重复提交	退避时间断言，见 timing.tsv，accepted 与 awaiting_verification 不同	保留未过，未按建库故障重试

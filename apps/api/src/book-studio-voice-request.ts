@@ -1,3 +1,4 @@
+import { checkCreation } from './book-creation-control.js'
 import { setTimeout as delay } from 'node:timers/promises'
 import { BookError } from './books/errors.js'
 import type { SpeechSubmitInput } from './mp-006-contract.js'
@@ -20,6 +21,7 @@ export async function transcribeBookAudio(
   grant: { url: string; expiresAt: string },
   trace: string,
 ): Promise<SpeechTranscriptionView> {
+  checkCreation()
   const submitted = await speech.submitTranscription(
     caller,
     {
@@ -82,6 +84,8 @@ async function waitTranscription(
       throw new BookError('BOOK_SPEECH_FAILED', '配音对齐超时，请稍后重试。')
     }
     await delay(100)
+    // 同稿同版本的转写按素材复用，只退出本次等待。
+    checkCreation()
     current = await speech.getTranscription(caller, submitted.transcriptionId, trace)
     checkSpeechReceipt(input, current, submitted.transcriptionId)
   }

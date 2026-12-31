@@ -4,15 +4,15 @@ import { ensureDir, IntegrationError, redactSecrets, type JsonRecord } from './s
 import { simulateSyntheticProvider } from './provider.mts'
 import type { RuntimeManifest } from './runtime-files.mts'
 import { nestedRecord, fieldOf } from './browser-record.mts'
-import { assertReservedUsage, assertSettledUsage, assertUsageScope, safeUsageOf } from './browser-usage.mts'
 import {
-  RESULT_SELECTOR,
-  attrOf,
-  optionalText,
-  readResult,
-  readSnapshot,
-  verifySnapshot,
-} from './browser-dom.mts'
+  assertReservedUsage,
+  assertSettlementOrder,
+  assertSettlementResult,
+  type SettlementOrder,
+  assertUsageScope,
+  safeUsageOf,
+} from './browser-usage.mts'
+import { optionalText, readResult, readSnapshot, verifySnapshot } from './browser-dom.mts'
 
 const INITIAL_SCREENSHOT = 'base-008-integration-initial.png'
 const SUCCEEDED_SCREENSHOT = 'base-008-integration-succeeded.png'
@@ -61,31 +61,30 @@ async function handleRoute(route: Route, webOrigin: string, blocked: Set<string>
   await route.abort('blockedbyclient')
 }
 
-async function waitForResult(
-  page: Page,
-  expected: { status: string | null; ledger: string | null; requireExecution: boolean },
-): Promise<void> {
-  await page.waitForFunction(
-    (want: { status: string | null; ledger: string | null; requireExecution: boolean }) => {
-      const element = document.querySelector('[data-testid="integration-result"]')
-      if (!element) return false
-      if (element.getAttribute('data-busy') !== 'false') return false
-      if (element.getAttribute('data-status') === 'failed') return want.status === null
-      if (want.status !== null && element.getAttribute('data-status') !== want.status) return false
-      if (want.ledger !== null && element.getAttribute('data-ledger-count') !== want.ledger) return false
-      if (want.requireExecution && !element.getAttribute('data-execution-id')) return false
-      return true
-    },
-    expected,
-    { timeout: 30_000 },
-  )
+type ResultStage = 'dispatch' | 'settlement'
+
+// Playwright 将此函数单独发送至浏览器，不能捕获外层变量。
+function resultReady(stage: ResultStage): boolean {
+  const element = document.querySelector('[data-testid="integration-result"]')
+  if (!element || element.getAttribute('data-busy') !== 'false') return false
+  if (element.querySelector('[data-testid="integration-error"]')) return true
+  const status = element.getAttribute('data-status')
+  if (status === 'failed') return true
+  if (!element.getAttribute('data-execution-id')) return false
+  if (stage === 'dispatch') return true
+  return status === 'succeeded' && element.getAttribute('data-ledger-count') === '4'
+}
+
+async function waitForResult(page: Page, stage: ResultStage): Promise<void> {
+  await page.waitForFunction(resultReady, stage, { timeout: 30_000 })
 }
 
 async function resultFailure(page: Page, label: string, cause: unknown): Promise<IntegrationError> {
   const attrs = await readResult(page)
   const causeText = cause instanceof Error ? cause.message : ''
   const detail = attrs.error || causeText || '等待超时'
-  return new IntegrationError('BROWSER_RESULT_FAILED', `${label}：${detail.slice(0, 300)}`)
+  const state = `busy=${attrs.busy}, status=${attrs.status}, ledger=${attrs.ledgerCount}`
+  return new IntegrationError('BROWSER_RESULT_FAILED', `${label}（${state}）：${detail.slice(0, 300)}`)
 }
 
 async function pageJson(page: Page, path: string): Promise<{ status: number; payload: unknown }> {
@@ -148,7 +147,7 @@ function extractHandoff(payload: unknown): TaskHandoff {
 async function createAndDispatch(page: Page, input: BrowserFlowInput) {
   await page.click('[data-testid="integration-create-task"]')
   try {
-    await waitForResult(page, { status: null, ledger: null, requireExecution: true })
+    await waitForResult(page, 'dispatch')
   } catch (error) {
     throw await resultFailure(page, '创建联调任务未完成', error)
   }
@@ -179,7 +178,7 @@ async function createAndDispatch(page: Page, input: BrowserFlowInput) {
 }
 
 async function fetchSafeUsage(page: Page, input: BrowserFlowInput, taskId: string): Promise<JsonRecord> {
-  const usagePath = `/api/workbench/workspaces/${encodeURIComponent(input.workspaceId)}/workbenches/${encodeURIComponent(input.workbench)}/usage/summary?taskId=${encodeURIComponent(taskId)}`
+  const usagePath = usagePathOf(input, taskId)
   const result = await pageJson(page, usagePath)
   if (result.status !== 200) {
     throw new IntegrationError('BROWSER_USAGE_FAILED', `读取用量汇总失败（${result.status}）`)
@@ -192,15 +191,36 @@ async function fetchSafeUsage(page: Page, input: BrowserFlowInput, taskId: strin
   return usage
 }
 
-async function waitReconcileResponse(page: Page): Promise<number> {
-  const responsePromise = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/reconcile'),
-    { timeout: 30_000 },
+function usagePathOf(input: BrowserFlowInput, taskId: string) {
+  return `/api/workbench/workspaces/${encodeURIComponent(input.workspaceId)}/workbenches/${encodeURIComponent(input.workbench)}/usage/summary?taskId=${encodeURIComponent(taskId)}`
+}
+
+// 重复对账前页面已是成功态，先等本次 POST 及随后的同单账本读取。
+async function reconcileAndRefresh(page: Page, input: BrowserFlowInput, taskId: string, repeated: boolean) {
+  const usage = new URL(usagePathOf(input, taskId), input.webUrl)
+  const task = new URL(
+    `../projects/${encodeURIComponent(input.projectId)}/tasks/${encodeURIComponent(taskId)}/reconcile`,
+    usage,
   )
-  await page.click('[data-testid="integration-reconcile"]')
-  const response = await responsePromise
-  return response.status()
+  let posted = false
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (res) => {
+        if (res.request().method() === 'POST' && res.url() === task.href) {
+          posted = true
+          return res.status() !== 200
+        }
+        return posted && res.request().method() === 'GET' && res.url() === usage.href
+      },
+      { timeout: 30_000 },
+    ),
+    page.click('[data-testid="integration-reconcile"]'),
+  ])
+  if (response.status() !== 200)
+    throw new IntegrationError(
+      repeated ? 'BROWSER_RECONCILE_REPEAT_FAILED' : 'BROWSER_RECONCILE_FAILED',
+      `对账刷新 ${response.request().method()} 返回 ${response.status()}`,
+    )
 }
 
 async function assertUnitTotals(page: Page) {
@@ -225,40 +245,22 @@ async function assertUnitTotals(page: Page) {
 async function settleTask(
   page: Page,
   input: BrowserFlowInput,
-  taskId: string,
-): Promise<{ status: string; ledgerCount: string; usage: JsonRecord }> {
-  const status = await waitReconcileResponse(page)
-  if (status !== 200) throw new IntegrationError('BROWSER_RECONCILE_FAILED', `对账请求状态 ${status}`)
+  order: SettlementOrder,
+  previous?: JsonRecord,
+) {
   try {
-    await waitForResult(page, { status: 'succeeded', ledger: '4', requireExecution: true })
+    await reconcileAndRefresh(page, input, order.taskId, previous !== undefined)
+    await waitForResult(page, 'settlement')
   } catch (error) {
-    throw await resultFailure(page, '对账或结算未完成', error)
+    if (error instanceof IntegrationError) throw error
+    throw await resultFailure(page, previous ? '重复对账未完成' : '对账或结算未完成', error)
   }
   const attrs = await readResult(page)
-  if (attrs.error.length > 0 || attrs.status !== 'succeeded') {
-    throw new IntegrationError('BROWSER_RECONCILE_FAILED', `对账未成功：${attrs.error || attrs.status}`)
-  }
-  const usage = await fetchSafeUsage(page, input, taskId)
-  assertSettledUsage(usage)
+  assertSettlementResult(attrs, order)
+  const usage = await fetchSafeUsage(page, input, order.taskId)
+  assertSettlementOrder(usage, order, previous)
   await assertUnitTotals(page)
-  return { status: attrs.status, ledgerCount: attrs.ledgerCount, usage }
-}
-
-async function repeatReconcile(page: Page, input: BrowserFlowInput, taskId: string) {
-  const status = await waitReconcileResponse(page)
-  if (status !== 200) {
-    throw new IntegrationError('BROWSER_RECONCILE_REPEAT_FAILED', `重复对账请求状态 ${status}`)
-  }
-  try {
-    await waitForResult(page, { status: 'succeeded', ledger: '4', requireExecution: true })
-  } catch (error) {
-    throw await resultFailure(page, '重复对账未完成', error)
-  }
-  const attrs = await readResult(page)
-  const usage = await fetchSafeUsage(page, input, taskId)
-  assertSettledUsage(usage)
-  await assertUnitTotals(page)
-  return { status: attrs.status, ledgerCount: attrs.ledgerCount, usage }
+  return { status: attrs.status, ledgerCount: attrs.ledgerCount, usageId: attrs.usageId, usageSummary: usage }
 }
 
 async function failureScreenshot(
@@ -305,9 +307,12 @@ async function runFlow(page: Page, context: { blocked: Set<string>; input: Brows
   if (provider.status !== 'succeeded') {
     throw new IntegrationError('BROWSER_PROVIDER_FAILED', '模拟供应商未完成合成执行')
   }
-  const settled = await settleTask(page, input, created.taskId)
+  if (typeof provider.usageId !== 'string' || !provider.usageId)
+    throw new IntegrationError('BROWSER_PROVIDER_FAILED', '模拟供应商未返回用量编号')
+  const order = { taskId: created.taskId, executionId: created.executionId, usageId: provider.usageId }
+  const settled = await settleTask(page, input, order)
   await page.screenshot({ path: resolve(input.evidenceDir, SUCCEEDED_SCREENSHOT), fullPage: true })
-  const repeated = await repeatReconcile(page, input, created.taskId)
+  const repeated = await settleTask(page, input, order, settled.usageSummary)
   return {
     screenshots: { initial: INITIAL_SCREENSHOT, succeeded: SUCCEEDED_SCREENSHOT },
     snapshot,
@@ -320,18 +325,8 @@ async function runFlow(page: Page, context: { blocked: Set<string>; input: Brows
     },
     preProviderUsage,
     provider,
-    settled: {
-      status: settled.status,
-      ledgerCount: settled.ledgerCount,
-      usageId: await attrOf(page, RESULT_SELECTOR, 'data-usage-id'),
-      usageSummary: settled.usage,
-    },
-    repeated: {
-      status: repeated.status,
-      ledgerCount: repeated.ledgerCount,
-      usageId: await attrOf(page, RESULT_SELECTOR, 'data-usage-id'),
-      usageSummary: repeated.usage,
-    },
+    settled,
+    repeated,
     blockedExternalHosts: [...context.blocked].sort(),
   }
 }

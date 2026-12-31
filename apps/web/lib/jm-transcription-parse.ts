@@ -1,4 +1,10 @@
 import { asRecord, type JsonRecord } from './identity-client.ts'
+import {
+  isFiniteNumber,
+  isNonNegativeNumber,
+  isNonNegativeInt,
+  isPositiveInt,
+} from './narration-parse-primitives.ts'
 import type {
   JmBenchmark,
   JmBenchmarkUploadGrant,
@@ -46,22 +52,6 @@ function isNonEmptyText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0
 }
 
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
-function isNonNegativeNumber(value: unknown): value is number {
-  return isFiniteNumber(value) && value >= 0
-}
-
-function isNonNegativeInt(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
-
-function isPositiveInt(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
-}
-
 function isNullableNumber(value: unknown): value is number | null {
   return value === null || isNonNegativeNumber(value)
 }
@@ -98,9 +88,16 @@ function parseTranscribeModel(value: unknown): JmTranscribeModel | undefined {
   return value === 'small' || value === 'medium' ? value : undefined
 }
 
+function parseDurationSeconds(value: unknown): number | null | undefined {
+  if (value === undefined || value === null) return null
+  return isFiniteNumber(value) && value > 0 ? value : undefined
+}
+
 function parseBenchmark(value: unknown): JmBenchmark | undefined {
   const record = asRecord(value)
   if (!record) return undefined
+  const durationSeconds = parseDurationSeconds(record.durationSeconds)
+  if (durationSeconds === undefined) return undefined
   if (
     !isNonEmptyText(record.fileName) ||
     !isNonEmptyText(record.contentType) ||
@@ -112,6 +109,7 @@ function parseBenchmark(value: unknown): JmBenchmark | undefined {
     return undefined
   }
   return {
+    durationSeconds,
     fileName: record.fileName,
     contentType: record.contentType,
     byteSize: record.byteSize,

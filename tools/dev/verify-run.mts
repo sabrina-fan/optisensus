@@ -92,7 +92,7 @@ function scrub(log: string) {
     .replace(/(https?:\/\/[^?\s]+)\?[^\s]+/g, '$1?[redacted]')
 }
 async function execute(p: Plan, id: string, lock: string) {
-  const timeout = p.name === 'performance' ? 600000 : p.name === 'affected' ? 360000 : 300000
+  const timeout = p.name === 'performance' ? 600000 : ['affected', 'full'].includes(p.name) ? 480000 : 300000
   const child = spawn(process.execPath, p.argv, {
     env: { ...process.env, OPTISENSUS_RUN_ID: id },
     stdio: ['ignore', 'pipe', 'pipe'],

@@ -1,0 +1,12 @@
+批次	结束	测试	通过	失败	跳过	取消	命令
+lookup	exit 1	1	0	1	0	0	node --test --test-name-pattern=^404 与超时 test/frame-jobs-recovery-http.test.mts（首败：客户端耗时越过 100ms 查单窗口）
+execution	exit 0	1	1	0	0	0	node --test --test-name-pattern=^执行查询 404 test/frame-jobs-recovery-http.test.mts（本轮首轮通过；上轮首败保留在 behavior-check/timing.tsv）
+stops	exit 0	4	4	0	0	0	node --test test/qa-icsv-stop.test.mts test/cy-batch-queue.test.mts test/depth-http-failures.test.mts
+restore	exit 0	22	22	0	0	0	node --test test/edit-approval-pause-http.test.mts test/project-history-http-access.test.mts test/project-history-http-references.test.mts
+draft-recycle	exit 0	18	18	0	0	0	node --test test/jm-015-draft-round-http.test.mts test/jm-016-recycle-http.test.mts
+depth-http	exit 0	7	7	0	0	0	node --test test/depth-http.test.mts
+new-usage	exit 0	1	1	0	0	0	node --test test/eng-api-usage-query-http.test.mts
+new-model	exit 0	1	1	0	0	0	node --test test/eng-api-model-query-http.test.mts（首败修正夹具后复验，扩展 72/171）
+lookup3	exit 0	1	1	0	0	0	node --test --test-name-pattern=^404 与超时 test/frame-jobs-recovery-http.test.mts（同原断言复验）
+execution3	exit 0	1	1	0	0	0	node --test --test-name-pattern=^执行查询 404 test/frame-jobs-recovery-http.test.mts（同原断言复验）
+frame	exit 0	1	1	0	0	0	node --test test/eng-api-frame-retry-http.test.mts（拆分后 1/1）

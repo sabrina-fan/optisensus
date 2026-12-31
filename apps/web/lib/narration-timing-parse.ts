@@ -42,7 +42,7 @@ function parseTiming(value: unknown): JmTiming | null | undefined {
   }
 }
 
-function parsePaceProfile(value: unknown): JmPaceProfile | null | undefined {
+export function parsePaceProfile(value: unknown): JmPaceProfile | null | undefined {
   if (value === null) return null
   const record = asRecord(value)
   if (!record) return undefined

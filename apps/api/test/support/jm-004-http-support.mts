@@ -30,6 +30,7 @@ export type JmBenchmarkUploadHttpView = {
 }
 
 export type JmBenchmarkHttpView = {
+  durationSeconds: number | null
   fileName: string
   contentType: string
   byteSize: number

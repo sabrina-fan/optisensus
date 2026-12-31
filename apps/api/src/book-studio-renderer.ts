@@ -1,3 +1,4 @@
+import { creationSignal, checkCreation } from './book-creation-control.js'
 import { captureBookFrames } from './book-studio-footage-render.js'
 import { installPages } from './book-studio-page-render.js'
 import type { StudioPages } from './book-studio-pages.js'
@@ -8,7 +9,7 @@ import { assertFilmProbe, filmDecodeArgs, filmEncodeArgs } from './book-studio-f
 import { BookError } from './books/errors.js'
 import { PALETTES, type StudioCaption, type StudioPalette, type StudioScene } from './books/studio.js'
 import { openSandboxPage, type SandboxChromium } from './render/chromium.js'
-import { RenderError, isRenderError } from './render/errors.js'
+import { isRenderError } from './render/errors.js'
 import { resolveTools } from './render/engine-support.js'
 import {
   renderFreeSandbox,
@@ -98,21 +99,8 @@ function renderFailure(error: unknown): never {
     if (error.code === 'RENDER_DEPENDENCY_MISSING') {
       throw new BookError('BOOK_RENDER_FAILED', '渲染依赖缺失，请检查本机渲染工具。')
     }
-    throw new BookError('BOOK_RENDER_FAILED', '成片渲染失败，请稍后重试。')
-  }
-  if (error instanceof RenderError) {
-    throw new BookError('BOOK_RENDER_FAILED', '成片渲染失败，请稍后重试。')
   }
   throw new BookError('BOOK_RENDER_FAILED', '成片渲染失败，请稍后重试。')
-}
-
-function sandboxEnv(scratch: SandboxScratch): NodeJS.ProcessEnv {
-  return buildSandboxEnv({
-    tmpDir: scratch.tmpDir,
-    homeDir: scratch.homeDir,
-    configDir: scratch.configDir,
-    cacheDir: scratch.cacheDir,
-  })
 }
 
 function audioExtension(contentType: string): string {
@@ -165,7 +153,7 @@ async function captureFilmFrames(
     scratch,
     deadline,
     job,
-    env: sandboxEnv(scratch),
+    env: buildSandboxEnv(scratch),
     framesDir: scratch.framesDir,
   })
   checkBlocked(chromium)
@@ -263,7 +251,7 @@ export class BookStudioRenderer {
           'scale=' + width + ':-2',
           out,
         ],
-        env: sandboxEnv(scratch),
+        env: buildSandboxEnv(scratch),
         timeoutMs: 60000,
         label: '参考画面缩放',
         missingCode: 'RENDER_DEPENDENCY_MISSING',
@@ -283,7 +271,7 @@ export class BookStudioRenderer {
     try {
       scratch = await createSandboxScratch()
       const job = createSandboxJob(scratch)
-      const env = sandboxEnv(scratch)
+      const env = buildSandboxEnv(scratch)
       const tools = resolveTools(undefined)
       const audioPath = join(scratch.inputDir, 'audio.bin')
       await writeFile(audioPath, bytes)
@@ -320,7 +308,7 @@ export class BookStudioRenderer {
     try {
       scratch = await createSandboxScratch()
       const job = createSandboxJob(scratch)
-      const env = sandboxEnv(scratch)
+      const env = buildSandboxEnv(scratch)
       const tools = resolveTools(undefined)
       const deadline = Date.now() + PREVIEW_TIMEOUT_MS
       chromium = await job.launchChromium({
@@ -334,6 +322,7 @@ export class BookStudioRenderer {
       const output: LayoutPreviewOutput[] = []
       const context = { input, chromium, scratch, deadline, job, env }
       for (const entry of PALETTES) {
+        checkCreation()
         if (Date.now() >= deadline) {
           throw new BookError('BOOK_RENDER_FAILED', '排版预览生成超时，请稍后重试。')
         }
@@ -375,7 +364,7 @@ export class BookStudioRenderer {
     try {
       scratch = await createSandboxScratch()
       const job = createSandboxJob(scratch)
-      const env = sandboxEnv(scratch)
+      const env = buildSandboxEnv(scratch)
       const tools = resolveTools(undefined)
       const deadline = Date.now() + FILM_TIMEOUT_MS
       chromium = await job.launchChromium({
@@ -386,10 +375,23 @@ export class BookStudioRenderer {
         height: input.height,
         timeoutMs: Math.min(30_000, Math.max(1_000, deadline - Date.now())),
       })
-      await captureFilmFrames(chromium, input, scratch, deadline, job)
+      checkCreation()
+      const browser = chromium
+      const abort = () => {
+        void browser.close().catch(() => undefined)
+      }
+      const signal = creationSignal()
+      signal?.addEventListener('abort', abort, { once: true })
+      try {
+        await captureFilmFrames(chromium, input, scratch, deadline, job)
+      } finally {
+        signal?.removeEventListener('abort', abort)
+      }
+      checkCreation()
       await chromium.close()
       chromium = undefined
       const encoded = await encodeFilm({ input, scratch, job, env, tools, deadline })
+      checkCreation()
       const verified = await verifyFilm(input, job, tools, env, {
         ...encoded,
         deadline,

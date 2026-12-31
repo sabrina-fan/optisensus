@@ -25,7 +25,7 @@ export async function connectJmStore(jmUrl: string, budgetUrl: string = jmUrl): 
   const budgetClient = await connectGeneratedClient('business', budgetUrl)
   const dbNull = await businessDbNull()
   const operations: JmStore = {
-    ...libraryStoreOperations(jmClient),
+    ...libraryStoreOperations(jmClient, dbNull),
     ...outboxStoreOperations(jmClient),
     ...taskStoreOperations(jmClient, dbNull),
     ...budgetLockOperations(jmClient, budgetClient),

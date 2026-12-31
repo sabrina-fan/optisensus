@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { IntegrationError } from './safety.mts'
 
-export const RESULT_SELECTOR = '[data-testid="integration-result"]'
+const RESULT_SELECTOR = '[data-testid="integration-result"]'
 
 export type ResultAttrs = {
   busy: string
@@ -34,7 +34,7 @@ async function textOf(page: Page, selector: string): Promise<string> {
   return (value ?? '').trim()
 }
 
-export async function attrOf(page: Page, selector: string, name: string): Promise<string> {
+async function attrOf(page: Page, selector: string, name: string): Promise<string> {
   const value = await page.locator(selector).first().getAttribute(name, { timeout: 10_000 })
   return value ?? ''
 }

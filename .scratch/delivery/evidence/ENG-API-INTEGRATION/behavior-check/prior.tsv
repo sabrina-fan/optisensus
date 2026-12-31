@@ -1,0 +1,122 @@
+原批次	原行号	原用例
+http2 1	4	SH-LIB-FOUNDATION 本人跨空间只读历史，切号隔离，不重复上传或持有
+http2 2	10	SH-LIB-PRIVATE 独立另存、搜索、重放、固定版本项目副本与移除
+http2 3	16	SH-LIB-PRIVATE 持有失败无假保存，并发重试只保存一次，拒绝跨账号及用途提升
+http2 4	22	SH-LIB-PRIVATE 允许本人已确认生成结果入库，拒绝待核和同项目他人
+http2 5	28	SH-LIB-PUBLISH 版本声明、公开白名单、下载收藏与本人撤回
+http2 6	35	SH-LIB-PUBLISH 下载单独授权，撤回先于目标绑定时取消选用，旧发布不复活
+http2 7	41	SH-LIB-PUBLISH 对标资料只发布核准摘要，不能取得原件或分析权
+http2 8	47	目标时长均衡分段、显式规划、版本冲突与回读
+http2 9	53	百炼校速只发一次转写，逐词计算且回读复用
+http2 10	59	百炼校速切换档案后旧分析和中断转写仅查原单
+http2 11	65	从音色样本经 MP-006-V 测量语速并应用、记录与回读证据
+http2 12	71	无有效人声明确提示并保留任务，补齐素材后可重试，锁定任务拒绝重规划
+http2 13	77	并发与重试共用同一语速分析幂等键，只落一条成功记录
+http2 14	83	语速分析模型配置变化后不复用旧幂等结果
+http2 15	89	语速分析授权撤销后拒绝且不提交，恢复后重新校验
+http2 16	95	手改单段可回读，重新计算与语速校准保留手改段
+http2 17	101	规划失败保留草稿、同时改稿不一致拒绝、跨项目跨工作台与只读隔离
+http2 18	107	校速按语音分析档案的标量语言字段提交中文提示
+http2 19	113	已上传对标视频按实际时长分段，换片重规划，损坏不覆稿且不发校速单
+http2 20	119	JM-005 narration plan 同段数重切拒绝串词并保留旧稿
+http2 21	125	JM-005 narration pace 同段数重切拒绝串词并保留旧稿
+http2 22	131	JM-005 tour plan 同段数重切拒绝串词并保留旧稿
+http2 23	137	JM-005 tour pace 同段数重切拒绝串词并保留旧稿
+http2 24	143	逐段报价、缺价目暂停、预算零值拒绝、差额阻断与修改时长重报价
+http2 25	149	重复请求幂等不重复占额与并发账户预留隔离
+http2 26	155	取消释放、异常待核对、实际支出结算与冲正对账并与平台账本一致
+http2 27	161	并发结算只结算一次，终态不可覆盖且重复通知幂等
+http2 28	167	预算接口鉴权、跨项目/跨工作台隔离、只读角色与零敏感泄露
+http2 29	173	用户接口拒绝伪造事实、跨成员隔离、进行中不可释放与管理员冲正幂等
+http2 30	179	JM-009 实际回执超出账户上限时整笔结算回滚，保留预留与待核对依据
+http2 31	185	JM-CNY 人民币独立读写，按段占额，超精度不能改旧值
+http2 32	191	JM-009 计量预览区分生成前置、待核与零费用
+http2 33	197	JM-CNY 正式生成绑定报价与实扣，错版及重复回执不多扣
+http2 34	203	MP-CNY 大额汇总保留安全旧值，分开人民币、未知币种与 Token ic
+http2 35	209	MP-CNY 大额汇总保留安全旧值，分开人民币、未知币种与 Token cy
+http2 36	215	MP-CNY 大额汇总保留安全旧值，分开人民币、未知币种与 Token jm
+http2 37	221	JM 视频定价拒绝缺失和跨台开通号，拒绝后首次合法定价仍为首版
+http2 38	227	任务软删除移出活动列表并进入回收站，恢复保留文案/分段/素材版本与历史，冲突与重复操作幂等
+http2 39	233	恢复写入失败保持删除状态、版本和引用一致，可安全重试且不重复记录历史
+http2 40	239	仍被项目或其他任务引用的媒体受 hold 保护，释放后清理临时对象，失败可重试且重复清理幂等
+http2 41	245	并发删除、恢复与清理保持幂等且只产生一次清理和版本递增
+http2 42	251	恢复后旧删除请求不能再删，编辑后重放保留新内容，跨轮请求冲突
+http2 43	257	任务已恢复时并发重试只补一次回收追溯
+http2 44	263	追溯已恢复时并发重试只恢复任务一次
+http2 45	269	素材库命名缺省、重命名校验与授权范围创建校验
+http2 46	275	默认值仅就绪可设，确认删除、回收站倒序与恢复保留资产且不恢复默认
+http2 47	281	上传命名规范化、格式大小拒绝、续签、摘要校验、幂等完成与库内替换释放旧 hold
+http2 48	287	平台完成、持有与释放故障后的隔离补偿与重试
+http2 49	293	套用素材模板不覆盖语速、预算、文案和分段，并拒绝锁定任务
+http2 50	299	用途、到期时间、外发与项目授权范围校验
+http2 51	305	默认素材自动套用，并在不匹配、过期、锁定或授权不含项目时跳过
+http2 52	311	库替换、删除与恢复后已有副本和新增引用分别隔离
+http2 53	317	认证、跨工作台跨项目、只读角色、非即梦工作台与身份字段篡改均被拒绝
+http2 54	323	授权模型与预算查询脱敏、任务草稿编辑重开、生成前检查与拒绝保留草稿
+http2 55	329	历史口播后段仅有提交或费用标记时，手动与默认套用均不得改绑整单素材
+http2 56	335	JM-002 两窗套用以读取版本为准，旧窗、重放及未授权请求不改副本和持有
+http2 57	341	JM-002 同版异库套用，持有中另一窗先提交，迟到请求 409 且仅保留胜方素材
+http2 58	347	漏四字但无长停顿标记漏词，人工确认绑定版本后才放行且无付费重做
+http2 59	353	长静音但台词完整只提示人工复核，1.49/1.50 秒边界与片段换片重置确认
+http2 60	359	OpenCC 繁简统一与先动作后讲话片头豁免静音
+http2 61	365	复核失败、阈值证据不一致与全零音频按未完成提示，可人工确认解除
+http2 62	371	音高相对首段/音色参考仅提示人工试听，替换片段重算并保留历史
+http2 63	377	损坏替换保留旧确认，有效换片只重置该段，版本回读授权与恢复历史完整
+http2 64	383	上传参数、模型权限、跨项目跨工作台、只读成员与生成门禁边界均受控
+http2 65	389	JM-013 换片复核后拒绝缺版本和旧试听版本，只有新版本可写确认
+http2 66	444	JM-013 百炼文件转写与本地复核
+http2 67	450	对标视频上传分片、续签、摘要拒绝、幂等完成、读取授权与替换释放旧 hold
+http2 68	456	10 秒重复口播按阶段转写保留两遍台词、进度、回听时间与仅预览标点
+http2 69	462	人工校订与原文分别保留，重识别前备份旧稿，失败与空结果不覆盖旧稿
+http2 70	468	进行中重复提交与换片被拒，完成后恢复可查重入
+http2 71	474	热词长度与数量边界、模式、模型撤权停用过期与跨项目权限均被校验
+http2 72	480	IC-009 提示词分类、检索、编辑删除与输入校验
+http2 73	486	IC-009 生成时文本快照不受编辑删除影响且重启可读回
+http2 74	492	IC-009 外部提示词源同步与冲突保护
+http2 75	498	IC-009 权限隔离、只读角色与篡改输入拒绝
+http2 76	504	IC-009 移动外部提示词后原分类不能复活副本，同名目标分类能独立同步和翻页
+more:8	8	✓   1 test/business-fields-cy-source-media.spec.mts:135:1 › CY-001 素材缩略图按版本签发，源视频等待并复用代理播放授权 (13.4s)
+more:9	9	✓   2 test/business-fields-cy-source-media.spec.mts:162:1 › CY-001 首秒从图片改为视频，保存后预览读取新素材版本 (13.8s)
+more:10	10	✓   3 test/business-fields-cy-source-media.spec.mts:191:1 › CY-005 监视器读取所选参考片版本，失效授权不可重读 (16.0s)
+more:11	11	✓   4 test/business-fields-ic-archive.spec.mts:8:1 › IC-001 教程复制用新标题，生成的 ZIP 保留提示词与素材摘要，错版拒绝 (29ms)
+more:12	12	✓   5 test/business-fields-ic-archive.spec.mts:43:1 › IC-001 按重开版本复制一次，旧版本冲突后不自动重发 (16ms)
+more:13	13	✓   6 test/business-fields-ic-entry.spec.mts:27:1 › IC-003 配置节点仅旧稿回退，明确清空后刷新不会恢复旧正文 (333ms)
+more:14	14	✓   7 test/business-fields-ic-entry.spec.mts:64:1 › IC-003 保存时主动切走，迟到回执不抢回原节点，撤权不重复写入 (310ms)
+more:15	15	✓   8 test/business-fields-ic-entry.spec.mts:174:1 › IC-003 编辑冲突字段并重开，看图查单和写回固定同一份正文、系统词与素材 (1.0s)
+more:16	16	✓   9 test/business-fields-ic-entry.spec.mts:202:3 › IC-013 拒绝错版预览和过期传输，不取件、不下载 (261ms)
+more:17	17	✓  10 test/business-fields-ic-entry.spec.mts:202:3 › IC-013 重开旧稿恢复成片后分别申请预览和传输授权，浏览器只下载指定版本一次 (319ms)
+more:18	18	✓  11 test/business-fields-ic-entry.spec.mts:245:1 › IC-002 分组 ZIP 按当前画布版本取件，排除组外素材，写权限失效不再导出 (259ms)
+more:19	19	✓  12 test/business-fields-ic-node.spec.mts:26:1 › IC-003 画布第二张原单只查，沿用当前输入、固定模型版本和单张上限 (27ms)
+more:20	20	✓  13 test/business-fields-ic-node.spec.mts:89:3 › IC-003 语音模型专属音色优先，空值使用预设并按原单回查 voice-b (22ms)
+more:21	21	✓  14 test/business-fields-ic-node.spec.mts:89:3 › IC-003 语音模型专属音色优先，空值使用预设并按原单回查 tongtong (14ms)
+more:22	22	✓  15 test/business-fields-jm-editor.spec.mts:35:1 › JM-001/002/015 口播修订只写一次，重开另存模板保留新参数及人物、音色 (38.0s)
+more:23	23	✓  16 test/business-fields-jm-orders.spec.mts:47:1 › JM-009/010/011 旧报价不写入，按本段报价派单，丢回执重开只读原单 (15ms)
+more:24	24	✓  17 test/business-fields-jm-orders.spec.mts:91:1 › JM-014 独立入口按指定成片区分预览与下载授权 (6ms)
+more:25	25	✓  18 test/business-fields-jm-reference.spec.mts:74:3 › JM-008 参考直传并发只确认一次并携带裁切与版本 (9ms)
+more:26	26	✓  19 test/business-fields-jm-reference.spec.mts:74:3 › JM-008 参考直传摘要冲突不绑定 (2ms)
+more:27	27	✓  20 test/business-fields-jm-tour.spec.mts:35:1 › JM-007 带看路线重开保留分段备注，局部优化不重写冻结段 (21.6s)
+more:29	29	✓  21 test/business-fields-jm-tour.spec.mts:79:1 › JM-008/015 带看换装重开后移除副本产品不影响原任务 (36.9s)
+more:30	30	✓  22 test/business-fields-shared-bundles.spec.mts:4:1 › SH-002/006 复制共享预设，重命名保留提示词和参数，刷新后原件独立 (621ms)
+more:31	31	✓  23 test/business-fields-shared-delivery.spec.mts:4:1 › SH-007 清除缓存及更换素材版本后重新签发，实下载文件和清单对应当前版本 (188ms)
+more:33	33	✓  24 test/business-fields-shared-media.spec.mts:11:1 › SH-002 代理待处理时不加载媒体，就绪后浏览器只读取签发的代理 (620ms)
+more:34	34	✓  25 test/business-fields-shared-media.spec.mts:35:1 › SH-002 原件和个人音频分别申请预览授权，错版回执不加载 (360ms)
+more:36	36	✓  26 test/business-fields-shared-media.spec.mts:53:1 › SH-002 个人素材图片、音频和视频按条目签发并原生读取 (313ms)
+more:38	38	✓  27 test/business-fields-shared-media.spec.mts:71:1 › SH-002 资料架按当前条目和媒体键切换同源预览与下载链接 (394ms)
+more:39	39	✓  28 test/business-fields-shared-media.spec.mts:92:1 › SH-006/007 草稿引用切换授权后仅在点击时读取当前链接 (630ms)
+more:41	41	✓  29 test/business-fields-shared-media.spec.mts:118:1 › SH-002 只读原件按工作台、素材和版本签发，撤权重开不复用旧地址 (909ms)
+more:42	42	✓  30 test/business-fields-shared-models.spec.mts:4:1 › SH-004 跨台重开默认模型，保存零值，清除后恢复目录默认值 (810ms)
+more:43	43	✓  31 test/business-fields-shared-models.spec.mts:39:1 › SH-004 普通成员单次参数和提示词只发一次，不修改工作台偏好 (519ms)
+more:44	44	✓  32 test/jm-business-api.spec.mts:19:1 › JM-002、013 取消默认素材和按来源获取预览授权 (11ms)
+more:45	45	✓  33 test/jm-business-api.spec.mts:73:3 › JM-002、013 素材库直传摘要错误时不登记、不回退 (5ms)
+more:46	46	✓  34 test/jm-business-api.spec.mts:123:3 › JM-002、013 素材库旧授权续签返回其他会话时不重传也不登记 (1ms)
+more:47	47	✓  35 test/jm-business-api.spec.mts:73:3 › JM-002、013 换片直传摘要错误时不登记、不回退 (2ms)
+more:48	48	✓  36 test/jm-business-api.spec.mts:123:3 › JM-002、013 换片旧授权续签返回其他会话时不重传也不登记 (1ms)
+more:49	49	✓  37 test/jm-business-api.spec.mts:167:1 › JM-009、010 缺价按分段准入，待对账不派单，丢回执按原键重试 (4ms)
+more:50	50	✓  38 test/jm-business-api.spec.mts:226:1 › JM-013～015 用途、方法或时效不符的授权不得触发媒体下载 (12ms)
+more:51	51	✓  39 test/jm-business-api.spec.mts:269:1 › JM-002、004 从即梦素材库和语音模型入口读取工作空间数据 (3ms)
+more:52	52	✓  40 test/jm-business-api.spec.mts:290:1 › JM-013、014 第二段下载使用下标 1，成片授权被拒后不请求媒体 (2ms)
+play:95	95	✓  1 test/business-fields-jm-player.spec.mts:21:1 › JM-002/013 分镜从人物参考切到当前片段，每次只签发一次并读取对应视频 (21.7s)
+play:97	97	✓  2 test/business-fields-jm-player.spec.mts:79:1 › JM-002 素材库人物视频和音色音频分别预览并读取本次授权地址 (20.7s)
+play:98	98	✓  3 test/business-fields-jm-player.spec.mts:105:1 › JM-010 生成结果成片播放器核验签发版本后读取本次授权视频 (20.2s)
+play:99	99	✓  4 test/business-jm-server-identity.spec.mts:48:1 › JM-003 项目身份失败只呈现安全重试入口，恢复后仅向编辑器传递指纹 (140ms)
+play:100	100	✓  5 test/business-jm-task-preview.spec.mts:38:1 › JM-002 删除素材库并新建同名库后，旧任务只预览自己的副本，撤权不回退 (19.4s)

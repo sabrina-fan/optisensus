@@ -1,3 +1,4 @@
+import { optionalNumber } from './jm-store-records.js'
 import type { JmBeginTranscriptionStoreInput } from './jm-store-types.js'
 import { storedModelParameters } from './jm/task-policy.js'
 import {
@@ -211,6 +212,7 @@ export function toJmTaskBenchmarkRecord(row: Row): JmTaskBenchmarkRecord {
     projectId: text(row, 'projectId'),
     fileName: text(row, 'fileName'),
     contentType: text(row, 'contentType'),
+    durationSeconds: optionalNumber(row, 'durationSeconds'),
     byteSize: numberValue(row, 'byteSize'),
     status,
     platformVersionId: optionalText(row, 'platformVersionId'),

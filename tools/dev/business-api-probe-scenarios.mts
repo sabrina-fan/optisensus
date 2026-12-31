@@ -211,6 +211,7 @@ async function runSoundCatalogProbes(state: ProbeState) {
   const base = state.modules.get('cy')!.bookStudio!.bookStudioBasePath!(state.work)
   await probeEndpoint(state, 'cy.bookCreation.getStudioCreationCatalog', base, 'book-1')
   await probeEndpoint(state, 'cy.bookCreation.refreshStudioSoundCatalog', base, 'book-1')
+  await probeEndpoint(state, 'cy.bookBatch.stopStudioCreationRun', base, 'book-1', 'bcr_1')
 }
 
 async function runProjectHistoryProbes(state: ProbeState) {

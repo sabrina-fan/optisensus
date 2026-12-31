@@ -2,15 +2,46 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import * as ts from 'typescript/unstable/ast'
 import { API } from 'typescript/unstable/sync'
 import { test } from 'vitest'
 import { generate } from './api-types.mts'
 import type { Operation } from './business-api-coverage.mts'
+import type {
+  Backend,
+  Browser,
+  HttpFailure,
+  NormalizedFailure,
+} from '../../apps/web/lib/business-api/generated/contracts.ts'
 
 type Report = {
   domains: string[]
-  routes: { route: string; handler: string; reason?: string }[]
-  operations: (Pick<Operation, 'client' | 'path' | 'reason'> & { handler?: string })[]
+  summary: {
+    mounted: number
+    registered: number
+    browserRoutes: number
+    apiEntries: number
+    pairedEntries: number
+    typedRoutes: number
+    typedClients: number
+    checks: Record<string, number>
+  }
+  routes: {
+    route: string
+    handler: string
+    source: string
+    classification: string
+    typed?: boolean
+    reason?: string
+    verification: string | string[]
+  }[]
+  operations: (Pick<Operation, 'client' | 'path' | 'reason'> & {
+    handler?: string
+    source: string
+    classification: string
+    check?: string
+    verification: string
+  })[]
 }
 test('四域绑定可从挂载路由重建，并逐项列出未绑定边界', () => {
   const report = JSON.parse(
@@ -99,3 +130,65 @@ test('共享客户端删掉已消费的回执字段时编译拒绝', () => {
   )
   assert(diagnostics(changed, file).includes(2344))
 }, 30000)
+
+test('扩展覆盖报告追溯每条后端路由和登记，区分实测绑定及替代校验', () => {
+  const report = generate().report as Report
+  assert.equal(report.routes.length, 610)
+  assert.equal(report.operations.length, 1237)
+  assert.equal(report.summary.mounted, 610)
+  assert.equal(report.summary.registered, 1237)
+  assert.equal(report.summary.browserRoutes, 468)
+  assert.equal(report.summary.apiEntries, 1080)
+  assert.equal(report.summary.pairedEntries, 212)
+  assert.equal(report.summary.typedRoutes, 466)
+  assert.equal(report.summary.typedClients, 584)
+  assert.equal(
+    Object.values(report.summary.checks).reduce((total, count) => total + count, 0),
+    1237,
+  )
+  assert.equal(new Set(report.operations.map((row) => row.source)).size, 1237)
+  for (const row of [...report.routes, ...report.operations]) {
+    assert('classification' in row && row.classification)
+    assert('source' in row && row.source)
+    assert('verification' in row && row.verification)
+  }
+  for (const row of report.routes)
+    if (row.classification === 'closed-success') assert.equal(row.typed, true)
+    else assert(row.reason, row.route)
+  for (const row of report.operations) if (!row.check) assert(row.reason, row.client || row.path)
+}, 60000)
+
+test('生成契约不使用 any/unknown，并保持单文件低于维护行数上限', () => {
+  const source = readFileSync(generated, 'utf8')
+  const api = new API({ fs: { readFile: (file) => (file === generated ? source : undefined) } })
+  try {
+    const config = resolve('tools/dev/api-types.tsconfig.json')
+    const project = api.updateSnapshot({ openProjects: [config] }).getProject(config)
+    assert(project)
+    const file = project.program.getSourceFile(generated)
+    assert(file)
+    const forbidden: string[] = []
+    function visit(node: ts.Node) {
+      if (node.kind === ts.SyntaxKind.AnyKeyword || node.kind === ts.SyntaxKind.UnknownKeyword)
+        forbidden.push(file!.getLineAndCharacterOfPosition(node.getStart()).line + 1 + ': ' + node.getText())
+      node.forEachChild(visit)
+    }
+    visit(file)
+    assert.deepEqual(forbidden, [])
+  } finally {
+    api.close()
+  }
+  const lines = source.split('\n').filter((line) => line.trim() && !line.trim().startsWith('//'))
+  assert(lines.length <= 400, `生成契约 ${lines.length} 行，超过 400 行维护上限`)
+}, 30000)
+
+test('生成契约导出后端路由、浏览器操作和统一失败类型', () => {
+  type PublicTypes = {
+    backend: keyof Backend
+    browser: keyof Browser
+    httpFailure: HttpFailure
+    normalizedFailure: NormalizedFailure
+  }
+  const expose = (types: PublicTypes) => types
+  assert.equal(typeof expose, 'function')
+})

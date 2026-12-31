@@ -1,3 +1,4 @@
+import { activeCreations } from './book-creation-stop.js'
 import { batchOwned } from './book-creation-batch-lease.js'
 import type { AccessResult } from './access-policy.js'
 import type { CreationContext } from './book-creation-planner.js'
@@ -59,7 +60,7 @@ async function batchResponse(
       status: 'ok',
       book,
       creations,
-      batch: batchView({ ...batch, items }, creationScheduler().maxParallel),
+      batch: batchView({ ...batch, items }, creationScheduler().maxParallel, activeCreations(scope, bookId)),
     },
   }
 }
