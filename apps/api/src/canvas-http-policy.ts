@@ -6,7 +6,7 @@ type RecordValue = Record<string, unknown>
 
 export type CanvasParseResult<T> = { ok: true; value: T } | { ok: false; tampered: boolean }
 
-export type CreateCanvasPayload = { name: unknown; document?: unknown }
+export type CreateCanvasPayload = { requestId?: string; name: unknown; document?: unknown }
 export type RenameCanvasPayload = { expectedVersion: unknown; name: unknown }
 type CanvasPersonalImportPayload = {
   nodeId: string
@@ -93,9 +93,20 @@ function optionalFields<T extends RecordValue>(
 }
 
 export function parseCreateCanvasBody(body: unknown): CanvasParseResult<CreateCanvasPayload> {
-  const parsed = allowedRecord(body, ['name', 'document'])
+  const parsed = allowedRecord(body, ['name', 'document', 'requestId'])
   if (!parsed.ok) return parsed
   const value: CreateCanvasPayload = { name: parsed.value.name }
+  const { requestId } = parsed.value
+  if (requestId !== undefined) {
+    if (
+      typeof requestId !== 'string' ||
+      !requestUuid.test(requestId) ||
+      value.name !== '未命名画布' ||
+      Object.hasOwn(parsed.value, 'document')
+    )
+      return { ok: false, tampered: false }
+    value.requestId = requestId
+  }
   if (Object.hasOwn(parsed.value, 'document')) value.document = parsed.value.document
   return { ok: true, value }
 }

@@ -1,0 +1,26 @@
+[
+  {
+    "path": "/api/ic/canvas/ws_9de3b51d-3e9e-4420-aae8-627fb77330d6/canvases/prj_ad6b9898-66d0-45b6-ae48-62dfe3be908e/node-orders",
+    "body": "{\"action\":\"resume\"}",
+    "status": 200,
+    "result": "{\"status\":\"ok\",\"results\":[],\"errors\":[]}"
+  },
+  {
+    "path": "/api/ic/canvas/ws_9de3b51d-3e9e-4420-aae8-627fb77330d6/canvases/prj_ad6b9898-66d0-45b6-ae48-62dfe3be908e/node-orders",
+    "body": "{\"action\":\"resume\"}",
+    "status": 200,
+    "result": "{\"status\":\"ok\",\"results\":[],\"errors\":[]}"
+  },
+  {
+    "path": "/api/ic/canvas/ws_9de3b51d-3e9e-4420-aae8-627fb77330d6/canvases/prj_ad6b9898-66d0-45b6-ae48-62dfe3be908e/node-orders",
+    "body": "{\"action\":\"resume\"}",
+    "status": 200,
+    "result": "{\"status\":\"ok\",\"results\":[],\"errors\":[]}"
+  },
+  {
+    "path": "/api/ic/canvas/ws_9de3b51d-3e9e-4420-aae8-627fb77330d6/canvases/prj_ad6b9898-66d0-45b6-ae48-62dfe3be908e/node-orders",
+    "body": "{\"action\":\"resume\"}",
+    "status": 200,
+    "result": "{\"status\":\"ok\",\"results\":[],\"errors\":[]}"
+  }
+]

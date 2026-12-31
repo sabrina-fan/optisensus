@@ -55,12 +55,12 @@ export class CanvasService {
 
   async createCanvas(route: CanvasRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'create_canvas', true, async (scope) => {
-      const input = this.parse(policy.parseCreateCanvasBody(body), scope, 'create_canvas')
+      const { requestId, ...input } = this.parse(policy.parseCreateCanvasBody(body), scope, 'create_canvas')
       const store = await this.database.store()
       const canvas = await store.create({
         scope: canvasScopeOf(scope),
-        name: input.name,
-        document: input.document,
+        ...input,
+        ...(requestId && { receipt: { requestId, actor: scope.userId } }),
       })
       this.audit(scope, 'create_canvas', canvas.id, canvas.version)
       return { status: 201, body: { status: 'ok', canvas } }

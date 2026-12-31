@@ -8,6 +8,7 @@ import { ConnectionMenu } from './ConnectionMenu.tsx'
 import { BoardHelp, NodeInfo } from './BoardPanels.tsx'
 import { ClearBoard, Background, ImageInfoToggle } from './BoardActions.tsx'
 import { BoardIcon } from './BoardIcon.tsx'
+import { PromptDelivery } from './PromptDelivery.tsx'
 import { BoardAssistant } from './BoardAssistant.tsx'
 import { screenToWorld, zoomViewportAt } from '../../ic-002/canvas-lab/viewport.ts'
 import type { CanvasProject } from '../../../lib/canvas-archive-types.ts'
@@ -223,7 +224,9 @@ function Bar({ b, state, canvas, cyHref }: { b: Board } & Props) {
       {links && (
         <CreativeLinks cyHref={cyHref} state={state} b={b} trigger={tools} close={() => show(false)} />
       )}
-      {assistant && <BoardAssistant state={state} canvas={canvas} dirty={b.dirty} close={dismiss} />}
+      <PromptDelivery state={state} canvas={canvas} dirty={b.dirty} open={open}>
+        {assistant && <BoardAssistant state={state} canvas={canvas} dirty={b.dirty} close={dismiss} />}
+      </PromptDelivery>
     </>
   )
 }

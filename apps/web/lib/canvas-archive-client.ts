@@ -300,14 +300,13 @@ export function triggerBlobDownload(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export type CanvasOperation = { kind: 'create' } | { kind: 'copy' | 'delete'; project: CanvasProject }
-
-export async function manageCanvas(
-  workspaceId: string,
-  action: CanvasOperation,
-): Promise<CanvasResult<CanvasProject | CanvasProjectSummary>> {
+type NewCanvas = { kind: 'create'; requestId?: string }
+export type CanvasOperation = NewCanvas | { kind: 'copy' | 'delete'; project: CanvasProject }
+type Managed = CanvasResult<CanvasProject | CanvasProjectSummary>
+export async function manageCanvas(workspaceId: string, action: CanvasOperation): Promise<Managed> {
   const base = canvasArchiveBase(workspaceId) + '/canvases'
-  if (action.kind === 'create') return createProject(base, { name: '未命名画布' })
+  if (action.kind === 'create')
+    return createProject(base, { name: '未命名画布', requestId: action.requestId })
   const { id, version, name } = action.project
   const path = base + '/' + encodeURIComponent(id)
   if (action.kind === 'copy')
@@ -324,7 +323,8 @@ export async function manageCanvas(
   return { ok: true, value: summary }
 }
 
-async function createProject(path: string, body: { name: string; expectedVersion?: number }) {
+type Creation = { name: string; expectedVersion?: number; requestId?: string | undefined }
+async function createProject(path: string, body: Creation) {
   const result = await requestJson(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

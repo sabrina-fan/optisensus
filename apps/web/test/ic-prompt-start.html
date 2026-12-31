@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>无限画布 · 发起创作</title>
+  <style>
+    body {
+      font: 16px/1.6 system-ui;
+      color: #192438;
+      background: #f3f5f9;
+    }
+    main {
+      margin: 10vh auto;
+      max-width: 640px;
+      padding: 32px;
+      background: white;
+      border-radius: 16px;
+    }
+    textarea,
+    button {
+      font: inherit;
+      padding: 12px;
+      border: 1px solid #b8bfd2;
+      border-radius: 10px;
+    }
+    textarea {
+      box-sizing: border-box;
+      width: 100%;
+    }
+    button {
+      background: #324bc6;
+      color: white;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    article {
+      white-space: pre-wrap;
+    }
+  </style>
+  <main>
+    <h2>无限画布</h2>
+    <form hidden>
+      <label>创作需求<textarea maxlength="4000" rows="4"></textarea></label><button disabled>开始创作</button>
+    </form>
+    <section hidden>
+      <h3>画布助手</h3>
+      <article></article>
+      <button type="button" hidden>重试发送</button>
+    </section>
+    <output></output>
+  </main>
+  <script type="module">
+    import { identity, writable, pending, start, deliver, readDialog } from '/start.js'
+    const $ = (s) => document.querySelector(s)
+    const params = new URLSearchParams(location.search)
+    const workspaceId = params.get('workspaceId')
+    const canvasId = params.get('canvasId')
+    const origin = await identity(workspaceId)
+    const controller = new AbortController()
+    const { signal } = controller
+    addEventListener('pagehide', () => controller.abort())
+    const retry = $('section button'),
+      input = $('textarea'),
+      submit = $('form button')
+    const receipt = JSON.stringify([origin, canvasId])
+    async function send(manual) {
+      retry.hidden = true
+      try {
+        const result = await deliver(origin, canvasId, 1, signal, manual)
+        if (result) sessionStorage.setItem(receipt, JSON.stringify(result))
+        const info = JSON.parse(sessionStorage.getItem(receipt))
+        if (!info) return
+        const response = await readDialog(workspaceId, canvasId, info, signal)
+        if (!response.ok) throw Error(response.error.message)
+        $('article').textContent = response.value.turns
+          .map((row) => row.question + '\n' + row.answer)
+          .join('\n')
+        $('output').textContent = ''
+      } catch (e) {
+        $('output').textContent = e.message
+        retry.hidden = false
+      }
+    }
+    if (await writable(origin, signal)) {
+      if (canvasId) {
+        $('section').hidden = false
+        retry.onclick = () => send(true)
+        await send(false)
+      } else {
+        $('form').hidden = false
+        input.value = pending(origin)?.text ?? ''
+        input.oninput = () => (submit.disabled = !input.value.trim())
+        input.oninput()
+        $('form').onsubmit = async (e) => {
+          e.preventDefault()
+          if (submit.disabled) return
+          submit.disabled = input.disabled = true
+          try {
+            const id = await start(origin, input.value, signal)
+            params.set('canvasId', id)
+            location.assign('?' + params)
+          } catch (err) {
+            $('output').textContent = err.message
+            submit.disabled = input.disabled = false
+          }
+        }
+      }
+    } else $('output').textContent = '无权创建画布'
+  </script>
+</html>
