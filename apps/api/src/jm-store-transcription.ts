@@ -129,6 +129,7 @@ async function completeBenchmarkTransaction(
     where: { id: input.uploadId, taskId: input.taskId, ...scopeFields(input.scope), status: 'pending' },
     data: {
       status: 'registered',
+      durationSeconds: input.durationSeconds,
       platformVersionId: input.platformVersionId,
       sha256: input.sha256,
       updatedAt,

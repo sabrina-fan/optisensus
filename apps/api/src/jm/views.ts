@@ -29,6 +29,7 @@ export type JmLibraryView = {
   name: string
   purpose: JmLibraryRecord['purpose']
   authorization: JmLibraryRecord['authorization']
+  pace_profile: JmLibraryRecord['paceProfile']
   assetRevision: number
   ready: boolean
   media: { person: JmMediaView | null; voice: JmMediaView | null }
@@ -184,6 +185,7 @@ export function libraryView(
     name: library.name,
     purpose: library.purpose,
     authorization: library.authorization,
+    pace_profile: library.paceProfile,
     assetRevision: library.assetRevision,
     ready: pair.person !== null && pair.voice !== null,
     media: {

@@ -27,7 +27,12 @@ beforeEach(async () => {
   store ??= await connectJmStore(env.OPTISENSUS_JM_DATABASE_URL!, env.OPTISENSUS_ASSETS_DATABASE_URL!)
 })
 
-async function prepareUpload(taskId: string, id: string, digest: string) {
+async function prepareUpload(
+  taskId: string,
+  id: string,
+  digest: string,
+  durationSeconds: number | null = null,
+) {
   await store.createBenchmarkUpload({
     taskId,
     scope,
@@ -43,6 +48,7 @@ async function prepareUpload(taskId: string, id: string, digest: string) {
       taskId,
       scope,
       uploadId: id,
+      durationSeconds,
       now: time,
       platformVersionId: 'version_' + digest,
       sha256: digest.repeat(64),
@@ -106,11 +112,14 @@ function begin(taskId: string, uploadId: string) {
 test('JM-004 同毫秒换片按登记顺序选中素材，下一次只释放实际前任', async () => {
   const taskId = 'task_order'
   await createTask(taskId)
-  const registerA = await prepareUpload(taskId, 'upload_a', 'a')
-  const registerZ = await prepareUpload(taskId, 'upload_z', 'b')
+  const registerA = await prepareUpload(taskId, 'upload_a', 'a', 11.125)
+  const registerZ = await prepareUpload(taskId, 'upload_z', 'b', 10.5)
   const first = await registerA()
   const second = await registerZ()
-  assert.equal((await store.latestBenchmark(taskId, scope))?.id, 'upload_z')
+  const latest = await store.latestBenchmark(taskId, scope)
+  assert.equal(latest?.id, 'upload_z')
+  assert.equal(first.durationSeconds, 11.125)
+  assert.equal(latest.durationSeconds, 10.5)
   assert.equal(second.platformVersionId, 'version_b')
   assert.equal(second.sha256, 'b'.repeat(64))
   assert.ok(second.updatedAt > first.updatedAt)

@@ -224,6 +224,7 @@ export function toJmLibraryRecord(row: Row): JmLibraryRecord {
     name: text(row, 'name'),
     purpose,
     authorization: storedAuthorization(row.authorization),
+    paceProfile: storedPaceProfile(row),
     assetRevision: numberValue(row, 'assetRevision'),
     status: status satisfies JmLibraryStatus,
     createdByUserId: text(row, 'createdByUserId'),

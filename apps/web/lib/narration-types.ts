@@ -22,6 +22,7 @@ export type JmMedia = {
 }
 
 export type JmLibrary = {
+  pace_profile?: JmPaceProfile | null
   id: string
   name: string
   purpose: string

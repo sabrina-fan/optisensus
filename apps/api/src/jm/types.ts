@@ -133,6 +133,7 @@ export type JmLibraryRecord = {
   name: string
   purpose: JmPurpose
   authorization: JmAuthorization
+  paceProfile: JmPaceProfile | null
   assetRevision: number
   status: JmLibraryStatus
   createdByUserId: string
@@ -275,6 +276,7 @@ export type JmHoldOutboxRecord = {
 }
 
 export type JmTaskBenchmarkRecord = {
+  durationSeconds: number | null
   id: string
   taskId: string
   workspaceId: string

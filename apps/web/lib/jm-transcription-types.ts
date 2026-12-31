@@ -10,6 +10,7 @@ export type JmTranscriptionStatus =
 export type JmTranscribeModel = 'small' | 'medium'
 
 export type JmBenchmark = {
+  durationSeconds: number | null
   fileName: string
   contentType: string
   byteSize: number

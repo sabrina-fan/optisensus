@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { AccessError, accessFail, isIdentifier } from '../access-policy.ts'
 import type { PlatformUpload, PlatformVersion } from '../platform-assets.client.ts'
+import { probeBenchmarkDuration } from './benchmark-duration.ts'
 import { JmError } from './errors.ts'
 import { drainOutbox } from './outbox.ts'
 import {
@@ -175,7 +176,12 @@ async function persistBenchmark(
   const { versionId, sha256 } = version
   await deps.platform.acquireHold(callerOf(context), versionId, holderId)
   try {
+    const durationSeconds = await probeBenchmarkDuration(deps, context, versionId, {
+      byteSize: upload.byteSize,
+      sha256,
+    })
     const saved = await deps.store.completeBenchmark({
+      durationSeconds,
       uploadId: upload.id,
       taskId,
       scope: context.scope,

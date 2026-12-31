@@ -14,6 +14,7 @@ import type {
 } from './types.ts'
 
 export type JmBenchmarkView = {
+  durationSeconds: number | null
   fileName: string
   contentType: string
   byteSize: number
@@ -66,6 +67,7 @@ export function benchmarkView(record: JmTaskBenchmarkRecord): JmBenchmarkView {
     throw new Error('JM 对标视频尚未完成登记')
   }
   return {
+    durationSeconds: record.durationSeconds,
     fileName: record.fileName,
     contentType: record.contentType,
     byteSize: record.byteSize,

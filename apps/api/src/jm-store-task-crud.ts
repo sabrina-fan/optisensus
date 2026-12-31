@@ -92,10 +92,11 @@ async function applyMediaRows(
 async function requireApplyVersion(tx: BusinessModels, input: JmApplyLibraryTaskInput) {
   const task = await tx.jmTask.findFirst({
     where: { id: input.taskId, ...input.scope, deletedAt: null },
-    select: { version: true },
+    select: { version: true, libraryId: true },
   })
   if (!task) throw new JmStoreConflictError('task_not_found')
   if (Number(task.version) !== input.expectedTaskVersion) throw new JmStoreConflictError('task_conflict')
+  return task.libraryId
 }
 
 // 预留即失败补偿。短事务只决定谁可操作这个版本，发起平台请求前已经提交。
@@ -198,7 +199,7 @@ async function applyLibraryTransaction(
   holds: ApplyHolds,
   dbNull: object,
 ): Promise<{ task: JmTaskRecord; media: JmTaskMediaRecord[] }> {
-  await requireApplyVersion(transaction, input)
+  const previousLibraryId = await requireApplyVersion(transaction, input)
   const libraryRow = await transaction.jmLibrary.findUnique({ where: { id: input.libraryId } })
   if (
     !libraryRow ||
@@ -209,6 +210,7 @@ async function applyLibraryTransaction(
     throw new JmStoreConflictError('library_not_found')
   }
   if (libraryRow.status !== 'active') throw new JmStoreConflictError('library_deleted')
+  if (libraryRow.assetRevision !== input.libraryRevision) throw new JmStoreConflictError('state_conflict')
   const updated = await transaction.jmTask.updateMany({
     where: { id: input.taskId, ...input.scope, deletedAt: null, version: input.expectedTaskVersion },
     data: {
@@ -216,8 +218,8 @@ async function applyLibraryTransaction(
       libraryName: input.libraryName,
       materialRevision: input.materialRevision,
       createDefaultLibraryId: null,
-      ...(holds.changes.some((media) => media.role === 'voice')
-        ? { paceProfile: dbNull, paceAnalysis: dbNull }
+      ...(previousLibraryId !== input.libraryId || holds.changes.some((media) => media.role === 'voice')
+        ? { paceProfile: libraryRow.paceProfile ?? dbNull, paceAnalysis: dbNull }
         : {}),
       version: { increment: 1 },
       updatedAt: input.now,

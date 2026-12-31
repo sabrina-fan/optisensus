@@ -171,6 +171,7 @@ export type JmCreateBenchmarkUploadStoreInput = {
 }
 
 export type JmCompleteBenchmarkStoreInput = {
+  durationSeconds: number | null
   uploadId: string
   taskId: string
   scope: JmProjectScope

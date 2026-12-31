@@ -101,6 +101,8 @@ function parseTranscribeModel(value: unknown): JmTranscribeModel | undefined {
 function parseBenchmark(value: unknown): JmBenchmark | undefined {
   const record = asRecord(value)
   if (!record) return undefined
+  const durationSeconds = record.durationSeconds ?? null
+  if (durationSeconds !== null && (!isFiniteNumber(durationSeconds) || durationSeconds <= 0)) return undefined
   if (
     !isNonEmptyText(record.fileName) ||
     !isNonEmptyText(record.contentType) ||
@@ -112,6 +114,7 @@ function parseBenchmark(value: unknown): JmBenchmark | undefined {
     return undefined
   }
   return {
+    durationSeconds,
     fileName: record.fileName,
     contentType: record.contentType,
     byteSize: record.byteSize,

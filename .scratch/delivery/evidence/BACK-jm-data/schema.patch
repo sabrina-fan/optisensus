@@ -1,0 +1,18 @@
+--- a/infrastructure/database/prisma/business/schema.prisma
++++ b/infrastructure/database/prisma/business/schema.prisma
+@@ -1199,6 +1199,7 @@
+   name             String
+   purpose          String
+   authorization    Json
++  paceProfile      Json?     @map("pace_profile")
+   assetRevision    Int       @default(0) @map("asset_revision")
+   status           String    @default("active")
+   createdByUserId  String    @map("created_by_user_id")
+@@ -1386,6 +1387,7 @@
+   projectId         String   @map("project_id")
+   fileName          String   @map("file_name")
+   contentType       String   @map("content_type")
++  durationSeconds   Float?   @map("duration_seconds")
+   byteSize          BigInt   @map("byte_size")
+   status            String   @default("pending")
+   platformVersionId String?  @map("platform_version_id")

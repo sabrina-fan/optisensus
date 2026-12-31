@@ -17,6 +17,7 @@ type JmMediaView = {
 }
 
 export type JmLibraryView = {
+  pace_profile: JmPaceProfileView | null
   id: string
   name: string
   purpose: string
