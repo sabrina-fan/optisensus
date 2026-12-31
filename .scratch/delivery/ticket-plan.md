@@ -3,13 +3,13 @@
 
 [执行规则与提示词](guide.md) · [唯一归属](ownership.md) · [功能覆盖](coverage.md) · [开发待办](../../docs/to-do-list.md)
 
-196 张执行票，其中开发与准备 173 张、验收 23 张。另有 8 项暂不纳入当前交付。按最早开工批次排列，实际以各票前置及签收条件为准。
+197 张执行票，其中开发与准备 174 张、验收 23 张。另有 8 项暂不纳入当前交付。按最早开工批次排列，实际以各票前置及签收条件为准。
 
 ## 开发顺序
 
 | 批次 | 基础与共用 | 无限画布 | CY·Studio | 即梦 | 验收 |
 |---|---|---|---|---|---|
-| 1 | [BASE-001](issues/BASE-001.md)、[ENG-RIGHTS](issues/ENG-RIGHTS.md) | — | [FRAME-01](issues/FRAME-01.md) | — | [QA-PARITY](issues/QA-PARITY.md)、[QA-UX](issues/QA-UX.md) |
+| 1 | [BASE-001](issues/BASE-001.md)、[ENG-API-INTEGRATION](issues/ENG-API-INTEGRATION.md)、[ENG-RIGHTS](issues/ENG-RIGHTS.md) | — | [FRAME-01](issues/FRAME-01.md) | — | [QA-PARITY](issues/QA-PARITY.md)、[QA-UX](issues/QA-UX.md) |
 | 2 | [BASE-002](issues/BASE-002.md) | — | [FRAME-02](issues/FRAME-02.md) | — | — |
 | 3 | [BASE-003](issues/BASE-003.md) | — | — | — | — |
 | 4 | [BASE-004](issues/BASE-004.md)、[SH-ROLES](issues/SH-ROLES.md) | — | — | — | — |
