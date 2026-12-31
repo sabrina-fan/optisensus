@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><title>我的画布 · 导入清单</title>
+  <style>
+    body {
+      background: #f5f6f6;
+      color: #212827;
+      font: 15px/1.6 system-ui;
+    }
+    main {
+      margin: 10vh auto;
+      width: min(90%, 610px);
+    }
+    section {
+      background: white;
+      border: 1px solid #d8dedc;
+      padding: 26px;
+      border-radius: 14px;
+      margin: 18px 0;
+    }
+    h1 {
+      font-size: 24px;
+      margin: 0;
+    }
+    p,
+    small {
+      color: #53615d;
+    }
+    label,
+    output {
+      display: block;
+      margin: 14px 0;
+    }
+    button {
+      font: inherit;
+      border: 1px solid #bbc7c2;
+      background: white;
+      border-radius: 7px;
+      padding: 7px 14px;
+      cursor: pointer;
+    }
+    #save {
+      background: #135f50;
+      color: white;
+    }
+    button:disabled {
+      opacity: 0.45;
+    }
+    a {
+      color: #135f50;
+    }
+  </style>
+  <main hidden>
+    <small>无限画布　/　我的画布</small>
+    <section>
+      <h1>导入 JSON 清单</h1>
+      <p>选择一张画布新建副本。媒体沿用当前空间的授权版本。</p>
+      <input type="file" aria-label="选择 JSON 清单" accept=".json,application/json" />
+      <div></div>
+      <button id="save" disabled>导入副本</button> <button id="cancel">取消</button>
+      <output role="status"></output><a id="open" hidden>打开副本</a>
+    </section>
+    <a id="history">导入历史工程</a>
+  </main>
+  <script type="module">
+    import { canvasPackage } from '/ic.js'
+    import { readManifest, manifestLabel, manifestIssues, submitManifest } from '/manifest.js'
+    const scope = JSON.parse(decodeURIComponent(location.hash.slice(1)))
+    const ws = scope.workspace.id
+    const $ = (selector) => document.querySelector(selector)
+    const save = $('#save'),
+      cancel = $('#cancel'),
+      picker = $('input'),
+      output = $('output'),
+      open = $('#open'),
+      list = $('div')
+    $('#history').href = '/history-import/index.html?workspaceId=' + encodeURIComponent(ws) + '&workbench=ic'
+    $('main').hidden = !scope.canWrite
+    let manifest, index
+    function reset() {
+      list.inert = false
+      list.replaceChildren()
+      open.hidden = save.disabled = true
+      output.textContent = ''
+      index = -1
+    }
+    cancel.onclick = () => {
+      reset()
+      picker.value = ''
+    }
+    picker.onchange = async () => {
+      reset()
+      picker.disabled = cancel.disabled = true
+      try {
+        manifest = await readManifest(picker.files[0])
+        manifest.projects.forEach((entry, i) => {
+          const radio = document.createElement('input'),
+            label = document.createElement('label')
+          const errors = manifestIssues(entry)
+          radio.type = 'radio'
+          radio.name = 'canvas'
+          radio.disabled = !!errors.length
+          radio.onchange = () => {
+            index = i
+            save.disabled = false
+            output.textContent = ''
+          }
+          label.append(radio, manifestLabel(entry), errors.join('，'))
+          list.append(label)
+        })
+      } catch (e) {
+        output.textContent = e.message
+      } finally {
+        picker.disabled = cancel.disabled = false
+      }
+    }
+    save.onclick = async () => {
+      save.disabled = picker.disabled = cancel.disabled = list.inert = true
+      try {
+        const { copy, href } = await submitManifest(ws, manifest, index, canvasPackage.importCanvasPackage)
+        output.textContent = '已导入 ' + copy.name
+        list.replaceChildren()
+        picker.value = ''
+        open.href = href
+        open.hidden = false
+        index = -1
+      } catch (e) {
+        output.textContent = e.message
+      } finally {
+        picker.disabled = cancel.disabled = false
+        save.disabled = list.inert = index < 0
+      }
+    }
+  </script>
+</html>

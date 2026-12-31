@@ -211,12 +211,8 @@ test('PL-006 三台同源预检、确认和回查导入报告', async ({ page })
       const receipt = await flow(s, 'html')
       const holds = service.assets.holdEvents.length
       const uploads = service.assets.requests.filter((r) => r.pathname === '/v1/storage/uploads').length
-      if (kind === 'ic') {
-        await page.goto(webBase + '/history-import?workbench=ic&workspaceId=' + workspaces.multi)
-      } else {
-        await page.goto(webBase + '/workbench/' + kind + '?workspaceId=' + workspaces.multi)
-        await page.getByRole('link', { name: '导入历史工程', exact: true }).first().click({ timeout: 6000 })
-      }
+      await page.goto(webBase + '/workbench/' + kind + '?workspaceId=' + workspaces.multi)
+      await page.getByRole('link', { name: '导入历史工程', exact: true }).first().click({ timeout: 6000 })
       expect(await flow(s, 'react')).toEqual(receipt)
       expect(service.assets.holdEvents).toHaveLength(holds)
       expect(service.assets.requests.filter((r) => r.pathname === '/v1/storage/uploads')).toHaveLength(

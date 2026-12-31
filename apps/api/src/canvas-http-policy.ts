@@ -32,7 +32,7 @@ export type PasteCanvasClipboardPayload = {
   viewport: { x: number; y: number; k: number; width: number; height: number }
 }
 export type DeleteCanvasPayload = { expectedVersion: unknown }
-export type ImportCanvasPackagePayload = { package: unknown; mediaDigests?: unknown }
+export type ImportCanvasPackagePayload = { package: unknown; mediaDigests?: unknown; requestId?: unknown }
 export type ExportCanvasPackagePayload = { projectIds?: unknown; exportedAt?: unknown }
 export type ImportCanvasArchivePayload = {
   archive: Buffer
@@ -250,11 +250,12 @@ export function parseDeleteCanvasBody(body: unknown): CanvasParseResult<DeleteCa
 export function parseImportCanvasPackageBody(body: unknown): CanvasParseResult<ImportCanvasPackagePayload> {
   const parsed = optionalFields<ImportCanvasPackagePayload>(
     body as RecordValue,
-    ['package', 'mediaDigests'],
+    ['package', 'mediaDigests', 'requestId'],
     ['package'],
   )
   if (!parsed.ok) return parsed
   const value: ImportCanvasPackagePayload = { package: parsed.value.package }
+  if (Object.hasOwn(parsed.value, 'requestId')) value.requestId = parsed.value.requestId
   if (Object.hasOwn(parsed.value, 'mediaDigests')) value.mediaDigests = parsed.value.mediaDigests
   return { ok: true, value }
 }
