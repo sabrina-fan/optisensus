@@ -27,7 +27,18 @@ function quickForm(form: NarrationForm, models: readonly JmVideoModel[]) {
   return { ...form, parameterValues: values }
 }
 
-export async function connect(lifetime: AbortSignal, clear: () => void) {
+function requireWriteAccess(detail: WorkbenchDetail, workspaceId: string, projectId: string) {
+  if (
+    detail.workbench !== 'jm' ||
+    detail.workspace?.id !== workspaceId ||
+    !detail.canWrite ||
+    detail.role === 'viewer' ||
+    !detail.projects.some((item) => item.id === projectId && item.canWrite)
+  )
+    throw new Error('请核对当前账号和口播项目权限')
+}
+
+async function readContext(lifetime: AbortSignal) {
   const response = await fetch('/studio-context', {
     cache: 'no-store',
     redirect: 'error',
@@ -42,21 +53,18 @@ export async function connect(lifetime: AbortSignal, clear: () => void) {
     typeof context.projectId !== 'string' ||
     typeof context.assets !== 'string' ||
     typeof context.actor !== 'string' ||
-    detail?.workbench !== 'jm' ||
-    detail.workspace?.id !== context.workspaceId ||
-    !detail.canWrite ||
-    detail.role === 'viewer' ||
-    !detail.projects.some((item) => item.id === context.projectId && item.canWrite)
+    !detail
   )
     throw new Error('请核对当前账号和口播项目权限')
+  requireWriteAccess(detail, context.workspaceId, context.projectId)
   const { workspaceId, projectId, actor, assets } = context
-  const host = bindBusinessHost({ actor, detail, projectId, clear, onLoss: clear })
-  lifetime.addEventListener('abort', host.release, { once: true })
-  const project = narration.createNarrationApi(workspaceId, projectId)
+  return { workspaceId, projectId, actor, assets, detail }
+}
 
+function pendingDraft(actor: string, workspaceId: string, projectId: string) {
   // 只暂存待核对的新稿表单。创建标识由共享 save 管理，显式另建才重置。
   const pending = 'jm:studio:pending:' + JSON.stringify([actor, workspaceId, projectId])
-  const creation = {
+  return {
     start() {
       try {
         startTaskCreation({ workspaceId, projectId, actor }, 'narration')
@@ -84,6 +92,14 @@ export async function connect(lifetime: AbortSignal, clear: () => void) {
       sessionStorage.removeItem(pending)
     },
   }
+}
+
+export async function connect(lifetime: AbortSignal, clear: () => void) {
+  const { workspaceId, projectId, actor, assets, detail } = await readContext(lifetime)
+  const creation = pendingDraft(actor, workspaceId, projectId)
+  const host = bindBusinessHost({ actor, detail, projectId, clear, onLoss: clear })
+  lifetime.addEventListener('abort', host.release, { once: true })
+  const project = narration.createNarrationApi(workspaceId, projectId)
 
   // 业务错误也要先核验再交给界面。核验失败则由宿主释放项目。
   async function checked<T>(read: () => Promise<T>): Promise<T> {
