@@ -14,6 +14,7 @@
     "test:registry": "node tools/dev/node-test.mts --test-timeout=15000 apps/api/test/api-test-registry.test.mts apps/web/test/web-test-registry.test.mts",
     "test:python": "uv run --locked pytest -q",
     "test:python:parallel": "uv run --locked pytest -q -n 2",
+    "api:report": "node tools/dev/business-api.mts && node tools/dev/business-api-report.mts",
     "architecture": "node tools/dev/architecture.mts",
     "verify": "node tools/dev/verify.mts",
     "e2e": "node --run migration:verify",

@@ -34,6 +34,9 @@ verify:
     when: always
     expire_in: 7 days
     paths:
+      - .cache/business-api/coverage.html
+      - .cache/business-api/coverage.json
+      - .cache/business-api/evidence.json
       - .cache/architecture/index.html
       - .cache/architecture/report.json
       - .cache/migration/index.html

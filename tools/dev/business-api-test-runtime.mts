@@ -160,7 +160,7 @@ test('独立构造实际共享工厂并回放创建、授权、续签、文件�
 }, 50000)
 
 test('四域清单与实际浏览器分包、页面和测试一致', () => {
-  execFileSync(process.execPath, ['tools/dev/business-api.mts'], { timeout: 55000 })
+  execFileSync(process.execPath, ['--run', 'api:report'], { timeout: 55000 })
   const { requests } = JSON.parse(source('.cache/business-api/coverage.json')) as { requests: unknown[] }
   expect(requests).toContainEqual(
     expect.objectContaining({
