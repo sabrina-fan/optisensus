@@ -2711,9 +2711,8 @@
     "client": "ic.hypitTransfer.transfer",
     "method": "POST",
     "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/hypit/builds/{draftId}/transfer",
-    "test": "apps/web/test/ic-hypit-build.spec.mts",
-    "kind": "api",
-    "reason": "当前仅支持回环合成环境。"
+    "test": "apps/web/test/ic-hypit-download.spec.mts",
+    "kind": "api"
   },
   {
     "features": ["IC-010", "IC-013"],
@@ -2722,9 +2721,8 @@
     "client": "ic.hypitTransfer.transfer",
     "method": "GET",
     "path": "{grantUrl}",
-    "test": "apps/web/test/ic-hypit-build.spec.mts",
-    "kind": "api",
-    "reason": "当前仅支持回环合成环境。"
+    "test": "apps/web/test/ic-hypit-download.spec.mts",
+    "kind": "api"
   },
   {
     "features": ["IC-010", "IC-013"],
