@@ -61,25 +61,22 @@ async function handleRoute(route: Route, webOrigin: string, blocked: Set<string>
   await route.abort('blockedbyclient')
 }
 
-async function waitForResult(
-  page: Page,
-  expected: { status: string | null; ledger: string | null; requireExecution: boolean },
-): Promise<void> {
-  await page.waitForFunction(
-    (want: { status: string | null; ledger: string | null; requireExecution: boolean }) => {
-      const element = document.querySelector('[data-testid="integration-result"]')
-      if (!element) return false
-      if (element.getAttribute('data-busy') !== 'false') return false
-      if (element.querySelector('[data-testid="integration-error"]')) return true
-      if (element.getAttribute('data-status') === 'failed') return true
-      if (want.status !== null && element.getAttribute('data-status') !== want.status) return false
-      if (want.ledger !== null && element.getAttribute('data-ledger-count') !== want.ledger) return false
-      if (want.requireExecution && !element.getAttribute('data-execution-id')) return false
-      return true
-    },
-    expected,
-    { timeout: 30_000 },
-  )
+type ResultStage = 'dispatch' | 'settlement'
+
+// Playwright 将此函数单独发送至浏览器，不能捕获外层变量。
+function resultReady(stage: ResultStage): boolean {
+  const element = document.querySelector('[data-testid="integration-result"]')
+  if (!element || element.getAttribute('data-busy') !== 'false') return false
+  if (element.querySelector('[data-testid="integration-error"]')) return true
+  const status = element.getAttribute('data-status')
+  if (status === 'failed') return true
+  if (!element.getAttribute('data-execution-id')) return false
+  if (stage === 'dispatch') return true
+  return status === 'succeeded' && element.getAttribute('data-ledger-count') === '4'
+}
+
+async function waitForResult(page: Page, stage: ResultStage): Promise<void> {
+  await page.waitForFunction(resultReady, stage, { timeout: 30_000 })
 }
 
 async function resultFailure(page: Page, label: string, cause: unknown): Promise<IntegrationError> {
@@ -150,7 +147,7 @@ function extractHandoff(payload: unknown): TaskHandoff {
 async function createAndDispatch(page: Page, input: BrowserFlowInput) {
   await page.click('[data-testid="integration-create-task"]')
   try {
-    await waitForResult(page, { status: null, ledger: null, requireExecution: true })
+    await waitForResult(page, 'dispatch')
   } catch (error) {
     throw await resultFailure(page, '创建联调任务未完成', error)
   }
@@ -253,7 +250,7 @@ async function settleTask(
 ) {
   try {
     await reconcileAndRefresh(page, input, order.taskId, previous !== undefined)
-    await waitForResult(page, { status: 'succeeded', ledger: '4', requireExecution: true })
+    await waitForResult(page, 'settlement')
   } catch (error) {
     if (error instanceof IntegrationError) throw error
     throw await resultFailure(page, previous ? '重复对账未完成' : '对账或结算未完成', error)
