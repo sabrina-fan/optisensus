@@ -116,6 +116,11 @@ export function StudioProjects({ detail, showCreate }: { detail: WorkbenchDetail
         <h2>
           {titles[workbench]} <small data-testid="detail-project-count">{projects.length} 个项目</small>
         </h2>
+        {detail.canWrite && workbench !== 'ic' && (
+          <a href={`/history-import?workspaceId=${encodeURIComponent(workspace.id)}&workbench=${workbench}`}>
+            导入历史工程
+          </a>
+        )}
         {detail.canWrite && showCreate && (
           <NewProject workspaceId={workspace.id} workspaceName={workspace.name} workbench={workbench} />
         )}
