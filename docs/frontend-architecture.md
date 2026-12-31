@@ -4,7 +4,7 @@
 
 **目标**　用户打开页面就能认出正在处理的作品、当前步骤、下一步和操作结果。开发者能调整一处布局而不改计费逻辑，切换设备宽度也能继续编辑同一份稿件。
 
-**依据**　[产品架构](Optisensus.md) · [架构边界 ADR 0001](adr/0001-architecture-checks.md) · [确认稿与原型](prototypes/README.md) · [全站设计范围决定](../.scratch/delivery/ux-scope-decision.md) · [UI-UX-ALL](../.scratch/delivery/issues/UI-UX-ALL.md)
+**依据**　[产品架构](Optisensus.md) · [架构边界 ADR 0001](adr/0001-architecture-checks.md) · [确认稿与原型](prototypes/README.md) · [全站设计范围决定](../.scratch/delivery/ux-scope-decision.md) · [UI-UX-ALL](../.scratch/delivery/issues/UI-UX-ALL.md) · [前端重构实施约束](frontend-rebuild-policy.md)
 
 ## 1. 总体方案
 

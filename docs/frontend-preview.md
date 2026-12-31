@@ -2,7 +2,7 @@
 
 **建议从即梦制作台开始。** 先让设计和开发看到同一个正式页面、同一份长稿、同一个选中段，再决定怎么改。组件预览用来快速调整局部，最终以用户实际进入的完整工作台为准。
 
-本文是 [前端架构与体验整改方案](frontend-architecture.md) 的实施补充。基于业务仓 `0579e497`，适用于 [UI-UX-ALL](../.scratch/delivery/issues/UI-UX-ALL.md)。沿用[已确认的设计范围](../.scratch/delivery/ux-scope-decision.md)和既有工单。以下预览目录、场景入口与 Storybook 接入均为建议，尚未实施。
+本文是 [前端架构与体验整改方案](frontend-architecture.md) 的实施补充，并遵循[前端重构实施约束](frontend-rebuild-policy.md)。基于业务仓 `0579e497`，适用于 [UI-UX-ALL](../.scratch/delivery/issues/UI-UX-ALL.md)。沿用[已确认的设计范围](../.scratch/delivery/ux-scope-decision.md)和既有工单。以下预览目录、场景入口与 Storybook 接入均为建议，尚未实施。
 
 ## 一、先解决设计落差
 
