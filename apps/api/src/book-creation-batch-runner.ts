@@ -119,6 +119,18 @@ async function recoveredItem(
   if (item.runId === null) return false
   const scope = bookScopeOf(base.scope)
   const run = await base.store.findRun(scope, base.bookId, item.runId)
+  if (run?.errorCode === 'BOOK_CREATION_STOPPED') {
+    await mutateBatch(base, batch.id, (items) =>
+      replaceItem(items, item, {
+        status: 'cancelled',
+        stage: 'stopped',
+        errorCode: run.errorCode,
+        errorMessage: '已停止自动出片，原素材已保留。',
+        finishedAt: run.updatedAt.toISOString(),
+      }),
+    )
+    return true
+  }
   const loaded = await base.runtime.loaded(base.store, base.scope, base.bookId)
   const draft = loaded.state.drafts.find((entry) => entry.id === item.draftId)
   const product = draft?.exports.find((entry) => entry.creation?.runId === item.runId)
@@ -228,7 +240,7 @@ async function failItem(
       items,
       { index: item.index, runId, status: 'running' },
       {
-        status: 'failed',
+        status: evidence.errorCode === 'BOOK_CREATION_STOPPED' ? 'cancelled' : 'failed',
         runId,
         errorCode: evidence.errorCode,
         errorMessage: evidence.errorMessage,

@@ -1,3 +1,5 @@
+import { withActiveCreation } from './book-creation-stop.js'
+import { endCreationError, checkCreation } from './book-creation-control.js'
 import { preparedFootage, reserveFootage } from './book-creation-footage.js'
 import { freezeCreationSound } from './book-creation-foley.ts'
 import { sha256Hex } from './book-http-support.js'
@@ -156,6 +158,7 @@ async function produceCreation(
   const index = ctx.runtime.draftIndex(current.state, input.draftId)
   const lockedDraft = current.state.drafts[index]!
   const scenes = creationScenes(lockedDraft, input)
+  checkCreation()
   const reservation = await reserveFootage(ctx, lockedDraft, input.plan, scenes, prepared)
   try {
     progress.stage = 'layouts'
@@ -210,7 +213,8 @@ async function runProduction(
   const progress: ProductionProgress = { stage: 'lock' }
   try {
     return await produceCreation(ctx, input, progress)
-  } catch (error) {
+  } catch (caught) {
+    const error = endCreationError(caught)
     await recordFailure(ctx, {
       runId: input.runId,
       draftId: input.draftId,
@@ -327,13 +331,18 @@ export async function executeNonFreeCreation(
           draftId: ctx.loaded.state.drafts[ctx.runtime.draftIndex(ctx.loaded.state, draftId)]!.id,
         }
   const runId = options.runId ?? `bcr_${randomHexId()}`
-  const executed = await runProduction(ctx, {
-    draftId: planned.draftId,
-    kind,
-    plan: planned.plan,
-    request,
-    runId,
-  })
+  const executed = await withActiveCreation(ctx, planned.draftId, runId, (runtime) =>
+    runProduction(
+      { ...ctx, runtime },
+      {
+        draftId: planned.draftId,
+        kind,
+        plan: planned.plan,
+        request,
+        runId,
+      },
+    ),
+  )
   const index = ctx.runtime.draftIndex(executed.loaded.state, planned.draftId)
   const finalDraft = executed.loaded.state.drafts[index]!
   const run = await createCompletedRun(

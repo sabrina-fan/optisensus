@@ -71,6 +71,7 @@ type CreationBatchEnroll = {
 }
 
 export type CreationBatchItem = {
+  execution?: 'running' | 'stopping' | null
   index: number
   draftId: string
   mode: CreationModeId
@@ -312,4 +313,12 @@ export async function cancelStudioCreationBatchPending(base: string, bookId: str
   )
     throw invalidResponse('取消数量无效')
   return { batch, cancelled }
+}
+
+export async function stopStudioCreationRun(base: string, bookId: string, runId: string) {
+  const path = bookPath(base, bookId, `/creation/runs/${encodeURIComponent(runId)}/stop`)
+  const result = await requestCreation(path, jsonInit('POST', {}), '停止出片失败，请刷新批次查看结果')
+  if (result.runId !== runId || result.stage !== 'stopping' || typeof result.requested !== 'boolean')
+    throw invalidResponse('停止出片响应无效')
+  return { runId, requested: result.requested }
 }

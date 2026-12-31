@@ -101,6 +101,7 @@ export const bookFailureByCode: Readonly<Record<BookErrorCode, { status: number;
     status: 409,
     message: '画面结构与本书已完成作品重复，请重新构思。',
   },
+  BOOK_CREATION_STOPPED: { status: 409, message: '已停止自动出片，原素材已保留。' },
   BOOK_CREATION_STATE_INVALID: { status: 409, message: '创作记录已更新，请刷新后重试。' },
   BOOK_CREATION_BATCH_CONFLICT: {
     status: 409,

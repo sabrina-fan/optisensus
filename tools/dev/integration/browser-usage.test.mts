@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest'
-import { assertReservedUsage, assertSettledUsage } from './browser-usage.mts'
+import {
+  assertReservedUsage,
+  assertSettledUsage,
+  assertSettlementResult,
+  assertSettlementOrder,
+} from './browser-usage.mts'
 
 function usage(settled: boolean) {
   const parts = [
@@ -40,4 +45,51 @@ test('PL-002 预占和结算时即使兼容汇总相同也拒绝各类记录把�
       expect(() => validate(swapped)).toThrow(expect.objectContaining({ code: 'BROWSER_USAGE_INVALID' }))
     }
   }
+})
+
+const order = { taskId: 't1', executionId: 'e1', usageId: 'u1' }
+const displayed = { ...order, status: 'succeeded', ledgerCount: '4', error: '', busy: 'false' }
+
+function settledOrder() {
+  const summary = usage(true)
+  return {
+    ...summary,
+    reservations: summary.reservations.map((row) => ({ ...row, ...order, id: row.unit })),
+    ledgerEntries: summary.ledgerEntries.map((row) => ({
+      ...row,
+      id: row.unit + row.kind,
+      taskId: order.taskId,
+      reservationId: row.unit,
+    })),
+  }
+}
+
+test('BASE-008 重查失败时不能沿用上次成功的四条流水，错单与迟到的旧用量也不能签收', () => {
+  for (const change of [
+    { error: '账本暂不可读' },
+    { taskId: 't2' },
+    { executionId: 'e2' },
+    { usageId: 'u0' },
+  ]) {
+    expect(() => assertSettlementResult({ ...displayed, ...change }, order)).toThrow(
+      expect.objectContaining({ code: 'BROWSER_RECONCILE_FAILED' }),
+    )
+  }
+  assertSettlementResult(displayed, order)
+})
+
+test('BASE-008 重复对账保留原预占和四条流水身份，允许乱序，拒绝等额换单', () => {
+  const first = settledOrder()
+  const next = settledOrder()
+  next.ledgerEntries.reverse()
+  assertSettlementOrder(next, order, first)
+  next.ledgerEntries[0]!.id = 'other'
+  expect(() => assertSettlementOrder(next, order, first)).toThrow(
+    expect.objectContaining({ code: 'BROWSER_USAGE_INVALID' }),
+  )
+  const stale = settledOrder()
+  stale.reservations[0]!.usageId = 'u0'
+  expect(() => assertSettlementOrder(stale, order)).toThrow(
+    expect.objectContaining({ code: 'BROWSER_USAGE_INVALID' }),
+  )
 })

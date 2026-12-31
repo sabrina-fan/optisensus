@@ -186,7 +186,11 @@ export function effectiveConcurrency(summary: BatchSummary, maximum: number) {
   return Math.min(summary.requestedConcurrency ?? maximum, maximum)
 }
 
-export function batchView(batch: CreationBatchRecord, maximum: number): Record<string, unknown> {
+export function batchView(
+  batch: CreationBatchRecord,
+  maximum: number,
+  active: readonly { runId: string; status: string }[] = [],
+): Record<string, unknown> {
   const summary = { ...batch.summary }
   delete summary.lease
   return {
@@ -195,7 +199,11 @@ export function batchView(batch: CreationBatchRecord, maximum: number): Record<s
     status: batch.status,
     enroll: batch.enroll,
     requestDigest: batch.requestDigest,
-    items: batch.items.map((item) => ({ ...item, enroll: item.enroll === null ? null : { ...item.enroll } })),
+    items: batch.items.map((item) => ({
+      ...item,
+      execution: active.find((job) => job.runId === item.runId)?.status ?? null,
+      enroll: item.enroll === null ? null : { ...item.enroll },
+    })),
     summary: {
       ...summary,
       cancelled: summary.cancelled ?? 0,

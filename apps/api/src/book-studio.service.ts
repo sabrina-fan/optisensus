@@ -1,3 +1,4 @@
+import { creationStopOperation } from './book-creation-stop.js'
 import { creationBatchListOperation, creationBatchCancelOperation } from './book-creation-batch-queue.js'
 import { LibraryDatabaseService } from './library-database.service.js'
 import { BundleService } from './bundle.service.js'
@@ -188,6 +189,15 @@ export class BookStudioService {
     body: unknown,
   ): Promise<AccessResult> {
     return creationCreateOperation(this.runtime, route, bookId, draftId, body)
+  }
+
+  async creationStop(
+    route: BookStudioRoute,
+    bookId: string,
+    runId: string,
+    body: unknown,
+  ): Promise<AccessResult> {
+    return creationStopOperation(this.runtime, route, bookId, runId, body)
   }
 
   async creationRemove(

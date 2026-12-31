@@ -149,7 +149,13 @@ export function replaceItem(
   patch: Partial<BatchItemRecord>,
 ): readonly BatchItemRecord[] {
   const current = items.find((item) => item.index === expected.index)
-  if (!current || current.runId !== expected.runId || current.status === 'completed') return items
+  if (
+    !current ||
+    current.runId !== expected.runId ||
+    current.status === 'completed' ||
+    current.status === 'cancelled'
+  )
+    return items
   if (current.status !== expected.status && patch.status !== 'completed') return items
   return items.map((item) => (item === current ? { ...item, ...patch } : item))
 }
@@ -218,7 +224,7 @@ export async function syncConfirmedFreeBatch(input: {
   const batch = await ctx.store.findBatch(bookScopeOf(ctx.scope), ctx.bookId, confirmed.run.batchId)
   if (batch === null) return
   const item = batch.items.find((entry) => entry.runId === confirmed.run.id)
-  if (item === undefined) return
+  if (item === undefined || item.status === 'cancelled') return
   if (item.status === 'completed') return syncReusedEnrollment(base, batch, item, confirmed)
   const exportId = confirmed.run.draftExportId ?? item.exportId
   const enroll = await enrollBatchItem({
@@ -270,7 +276,7 @@ export async function syncFailedFreeBatch(input: {
   }
   await mutateBatch(base, batch.id, (items) =>
     replaceItem(items, item, {
-      status: 'failed',
+      status: latest.errorCode === 'BOOK_CREATION_STOPPED' ? 'cancelled' : 'failed',
       runId: latest.id,
       errorCode: latest.errorCode ?? 'BOOK_CREATION_RENDER_FAILED',
       errorMessage: typeof render?.errorMessage === 'string' ? render.errorMessage : '自由创作执行失败',

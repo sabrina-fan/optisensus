@@ -1,3 +1,4 @@
+import { activeCreations } from './book-creation-stop.js'
 import { creationScheduler } from './book-creation-scheduler.js'
 import type { AccessResult } from './access-policy.js'
 import { mutateBatch, type BatchContext } from './book-creation-batch-sync.js'
@@ -11,6 +12,7 @@ async function visibleBatch(ctx: BatchContext, batch: CreationBatchRecord) {
   return batchView(
     { ...batch, items: batch.items.filter((item) => !item.runId || !removed.has(item.runId)) },
     creationScheduler().maxParallel,
+    activeCreations(ctx.scope, ctx.bookId),
   )
 }
 

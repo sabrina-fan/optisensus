@@ -1,3 +1,4 @@
+import type { ResultAttrs } from './browser-dom.mts'
 import { IntegrationError, isRecord, type JsonRecord } from './safety.mts'
 import { fieldOf, listOf, nestedRecord, numberField } from './browser-record.mts'
 
@@ -33,6 +34,7 @@ function pickReservation(value: unknown): JsonRecord {
     settledAmount: numberField(item, 'settledAmount'),
     reversedAmount: numberField(item, 'reversedAmount'),
     measuredQuantity: fieldOf(item, 'measuredQuantity'),
+    taskId: fieldOf(item, 'taskId'),
     executionId: fieldOf(item, 'executionId'),
     usageId: fieldOf(item, 'usageId'),
   }
@@ -171,6 +173,38 @@ export function assertUsageScope(
       if (item.ownerNamespace !== expected.ownerNamespace || item.userId !== expected.userId) {
         throw new IntegrationError('BROWSER_USAGE_SCOPE_MISMATCH', `用量汇总 ${key} 存在跨身份记录`)
       }
+    }
+  }
+}
+
+export type SettlementOrder = Pick<ResultAttrs, 'taskId' | 'executionId' | 'usageId'>
+
+export function assertSettlementResult(result: ResultAttrs, order: SettlementOrder) {
+  if (result.error || result.busy !== 'false' || result.status !== 'succeeded' || result.ledgerCount !== '4')
+    throw new IntegrationError('BROWSER_RECONCILE_FAILED', '本次对账未取得成功状态和四条流水')
+  if (
+    result.taskId !== order.taskId ||
+    result.executionId !== order.executionId ||
+    result.usageId !== order.usageId
+  )
+    throw new IntegrationError('BROWSER_RECONCILE_FAILED', '网页任务、执行或用量与模拟供应商原单不一致')
+}
+
+export function assertSettlementOrder(usage: JsonRecord, order: SettlementOrder, previous?: JsonRecord) {
+  assertSettledUsage(usage)
+  const reservations = listOf(usage, 'reservations')
+  const ledger = listOf(usage, 'ledgerEntries')
+  for (const row of reservations) {
+    if (!isRecord(row) || typeof row.id !== 'string' || !row.id)
+      throw new IntegrationError('BROWSER_USAGE_INVALID', '缺少预占编号')
+    expectRow(reservations, { ...order, unit: row.unit, id: row.id })
+    for (const kind of ['reserve', 'settle']) {
+      expectRow(ledger, { kind, taskId: order.taskId, unit: row.unit, reservationId: row.id })
+    }
+  }
+  if (previous) {
+    for (const row of listOf(previous, 'ledgerEntries')) {
+      if (isRecord(row)) expectRow(ledger, row)
     }
   }
 }

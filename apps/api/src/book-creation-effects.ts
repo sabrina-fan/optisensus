@@ -1,3 +1,4 @@
+import { checkCreation, current } from './book-creation-control.js'
 import type { BookStudioRuntime } from './book-studio-runtime.js'
 
 // 每次调用前查验执行权。保留原服务实例，不给其他并发请求安装拦截器。
@@ -7,19 +8,26 @@ function overlay<T extends object>(service: T, methods: Partial<T>): T {
 
 export function guardedCreationRuntime(
   runtime: BookStudioRuntime,
-  check: () => Promise<void>,
+  check?: () => Promise<void>,
 ): BookStudioRuntime {
   const { platform, renderer, database } = runtime
   async function effect<T>(operation: () => Promise<T>) {
-    await check()
-    return operation()
+    if (check) await check()
+    checkCreation()
+    const result = await operation()
+    checkCreation()
+    return result
   }
   return overlay(runtime, {
     platform: overlay(platform, {
       transcribe: (...args) => effect(() => platform.transcribe(...args)),
       generateFreeText: (...args) => effect(() => platform.generateFreeText(...args)),
       upload: (...args) => effect(() => platform.upload(...args)),
-      acquireHold: (...args) => effect(() => platform.acquireHold(...args)),
+      acquireHold: (...args) =>
+        effect(async () => {
+          await platform.acquireHold(...args)
+          current.getStore()?.uncommitted.set(args[2], () => platform.releaseHold(...args))
+        }),
     }),
     renderer: overlay(renderer, {
       renderLayoutPreviews: (...args) => effect(() => renderer.renderLayoutPreviews(...args)),
@@ -41,6 +49,12 @@ export function guardedCreationRuntime(
         })
       },
     }),
-    save: (...args) => effect(() => runtime.save(...args)),
+    save: (...args) =>
+      effect(async () => {
+        const saved = await runtime.save(...args)
+        // 已存入稿件的预览仍需持有，只撤回尚未绑定的本次输出。
+        current.getStore()?.uncommitted.clear()
+        return saved
+      }),
   })
 }

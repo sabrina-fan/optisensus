@@ -1,3 +1,4 @@
+import { commitCreation, checkCreation } from './book-creation-control.js'
 import { freeFilmSound } from './book-creation-free-sound.ts'
 import { withFreeClaim, FreeClaimLost } from './book-creation-free-claim.js'
 import { FreeInvocationPending } from './book-studio-gateway-text.js'
@@ -53,6 +54,7 @@ async function recordFreeFailure(
   extra: Record<string, unknown> = {},
 ): Promise<never> {
   if (error instanceof FreeClaimLost) throw error
+  commitCreation()
   const code = error instanceof BookError ? error.code : 'BOOK_CREATION_RENDER_FAILED'
   const now = new Date()
   const stored = recordOf(run.confirmation)
@@ -192,6 +194,7 @@ async function requestArtwork(
     return generated.text
   } catch (error) {
     if (error instanceof FreeInvocationPending) {
+      commitCreation()
       await ctx.store.updateRun(bookScopeOf(ctx.scope), ctx.bookId, run.id, run.version, {
         render: { stage: 'model-pending', invocationId: error.invocationId, attempts, userSha256 },
       })
@@ -245,6 +248,7 @@ async function generateFragment(
   let request = input
   for (;;) {
     const answer = resumed ?? (await requestArtwork(ctx, run, request, attempts))
+    checkCreation()
     resumed = null
     try {
       const output = await preflight(ctx, run, answer, lengths)

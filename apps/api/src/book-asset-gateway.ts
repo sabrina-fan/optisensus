@@ -1,3 +1,4 @@
+import { creationTimeout } from './book-creation-control.js'
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessError, accessFail } from './access-policy.js'
@@ -327,7 +328,7 @@ export class BookAssetGateway {
       response = await fetch(url, {
         method: 'GET',
         redirect: 'error',
-        signal: AbortSignal.timeout(this.timeoutMs()),
+        signal: creationTimeout(this.timeoutMs()),
       })
     } catch {
       return sourceUnavailable()
