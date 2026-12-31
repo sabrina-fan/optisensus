@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  configureStudioBook,
+  type StudioBookSettings,
   listStudioBooks,
   openStudioBook,
   type StudioBookDetail,
@@ -107,12 +109,16 @@ export function useStudioShelf(base: string) {
       }
       try {
         const detail = await openStudioBook(base, bookId)
-        if (intent.isCurrent(token)) applyBook(detail)
+        if (intent.isCurrent(token)) {
+          applyBook(detail)
+          return true
+        }
       } catch (caught) {
         if (intent.isCurrent(token) && !fallback) setError(errorText(caught))
       } finally {
         if (intent.isCurrent(token)) setBusy(null)
       }
+      return false
     },
     [applyBook, base, intent, setBusy, setError, setNotice],
   )
@@ -120,5 +126,8 @@ export function useStudioShelf(base: string) {
     const first = booksRef.current[0]
     if (bookIdRef.current === null && first) await loadBook(first.id, 'book', true)
   }, [booksRef, bookIdRef, loadBook])
-  return { ...state, loadBook, settleShelfSelection }
+  function configure(book: StudioBookDetail, changes: StudioBookSettings) {
+    return configureStudioBook(base, book, changes)
+  }
+  return { ...state, loadBook, settleShelfSelection, configure }
 }

@@ -40,7 +40,11 @@ export async function withStudio(run: (page: Page, services: StudioWebServices) 
   }
 }
 
-export async function openBatchHtml(page: Page, services: StudioWebServices) {
+export async function openBatchHtml(
+  page: Page,
+  services: StudioWebServices,
+  entry: 'cy-batch' | 'cy-book-settings' = 'cy-batch',
+) {
   const scripts = await bundle(['cy', 'host'])
   const session = await page.request.get(services.webBase + '/api/workbench')
   const { user } = (await session.json()) as { user: { id: string } }
@@ -55,12 +59,12 @@ export async function openBatchHtml(page: Page, services: StudioWebServices) {
     draftId: await page.getByTestId('book-studio-draft').getAttribute('data-draft-id'),
   }
   const html = await page.context().newPage()
-  const url = services.webBase + '/cy-batch.html'
-  const source = await readFile(new URL('./cy-batch.html', import.meta.url), 'utf8')
+  const url = services.webBase + '/' + entry + '.html'
+  const source = await readFile(new URL('./' + entry + '.html', import.meta.url), 'utf8')
   await html.route(url, (route) =>
     route.fulfill({
       body: source.replace(
-        '>null</script>',
+        />\s*null\s*<\/script>/u,
         () => '>' + JSON.stringify(context).replaceAll('<', '\\u003c') + '</script>',
       ),
       contentType: 'text/html; charset=utf-8',

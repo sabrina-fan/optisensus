@@ -6,6 +6,7 @@ import { bookStudioBasePath } from '../../../../../../lib/book-studio-client.ts'
 import { StudioCreationPanel } from './StudioCreationPanel.tsx'
 import { StudioDraftPanel } from './StudioDraftPanel.tsx'
 import { StudioIdeasPanel } from './StudioIdeasPanel.tsx'
+import { StudioBookSettings } from './StudioBookSettings.tsx'
 import { StudioOverview } from './StudioOverview.tsx'
 import { StudioBookSwitcher, StudioShelfPanel } from './StudioShelfPanel.tsx'
 import { StudioStatusMessages } from './StudioStatusMessages.tsx'
@@ -27,6 +28,17 @@ function BookShelf({ state, canWrite }: { state: ReturnType<typeof useBookStudio
     <StudioShelfPanel
       books={shelf.books}
       book={shelf.book}
+      settings={
+        shelf.book && (
+          <StudioBookSettings
+            key={shelf.book.id}
+            book={shelf.book}
+            canWrite={canWrite}
+            shelf={shelf}
+            run={state.run}
+          />
+        )
+      }
       loading={shelf.loading}
       busy={shelf.busy}
       canWrite={canWrite}

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>书架 · 图书资料</title>
+  <style>
+    body {
+      margin: 8vh auto;
+      padding: 1rem;
+      max-width: 35rem;
+      color: #372719;
+      background: #f3eadc;
+      font: 16px/1.6 system-ui;
+    }
+    main {
+      background: white;
+      border: 1px solid #deddd6;
+      padding: 2rem;
+      border-radius: 1rem;
+    }
+    h1 {
+      font: 600 1.6rem serif;
+      margin: 0 0 1.3rem;
+    }
+    fieldset {
+      display: grid;
+      gap: 1rem;
+      border: none;
+      padding: 0;
+      min-width: 0;
+    }
+    input,
+    button {
+      border: 1px solid #dfd1bd;
+      border-radius: 0.5rem;
+      font: inherit;
+      padding: 0.45rem 0.8rem;
+    }
+    input:not([type='checkbox']) {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    input {
+      accent-color: #895222;
+    }
+    button {
+      color: #895222;
+      background: white;
+    }
+    button[type='submit'] {
+      background: #895222;
+      color: white;
+    }
+    output {
+      display: block;
+      margin-top: 1rem;
+    }
+  </style>
+  <main>
+    <h1>图书资料</h1>
+    <form>
+      <fieldset disabled>
+        <label>书名<input name="title" required maxlength="180" pattern=".*\S.*" /></label>
+        <label>封面页<input name="coverPage" type="number" required min="1" /></label>
+        <label>关键词（用逗号分隔）<input name="keywords" /></label>
+        <label><input type="checkbox" name="dailyEnabled" /> 每日启用</label>
+        <label>每日时间<input name="dailyTime" type="time" required /></label>
+        <div>
+          <button type="submit">保存设置</button> <button type="button">重新加载</button>
+          <button type="reset">取消</button>
+        </div>
+      </fieldset>
+      <output></output>
+    </form>
+  </main>
+  <script type="application/json" id="context">
+    null
+  </script>
+  <script type="module">
+    import { bookStudio } from './cy.js'
+    import { bindBusinessHost } from './host.js'
+    const node = document.querySelector('#context')
+    const { actor, detail, projectId, base, book } = JSON.parse(node.textContent)
+    node.remove()
+    const main = document.querySelector('main'),
+      form = document.querySelector('form')
+    const host = bindBusinessHost({
+      actor,
+      detail,
+      projectId,
+      clear() {
+        main.replaceChildren()
+      },
+      onLoss() {
+        main.textContent = '访问权限已变更，请重新打开工作台。'
+      },
+    })
+    const fields = form.elements,
+      group = form.querySelector('fieldset'),
+      message = form.querySelector('output')
+    let current
+    function show(value) {
+      current = value
+      fields.coverPage.max = value.pageCount
+      fields.dailyEnabled.defaultChecked = value.dailyEnabled
+      fields.namedItem('title').defaultValue = value.title
+      fields.coverPage.defaultValue = value.coverPage ?? 1
+      fields.keywords.defaultValue = value.keywords.join('，')
+      fields.dailyTime.defaultValue = value.dailyTime ?? '08:00'
+      form.reset()
+    }
+    async function run(read, success) {
+      group.disabled = true
+      message.textContent = ''
+      await host.run(
+        async () => {
+          try {
+            return { value: await read() }
+          } catch (error) {
+            return { error: error.message }
+          }
+        },
+        ({ value, error }) => {
+          if (value) show(value)
+          message.textContent = error || success
+          group.disabled = !detail.canWrite || !current
+        },
+        form,
+      )
+    }
+    function reload() {
+      return run(() => bookStudio.openStudioBook(base, book), '已读取图书资料')
+    }
+    form.querySelector('[type=button]').onclick = reload
+    fields.keywords.oninput = () => {
+      const words = fields.keywords.value.split(/[,，]/u)
+      const invalid = words.length > 8 || words.some((word) => !word.trim() || word.trim().length > 100)
+      fields.keywords.setCustomValidity(invalid ? '请填写 1 至 8 个关键词，每个不超过 100 字' : '')
+    }
+    form.onreset = () => {
+      fields.keywords.setCustomValidity('')
+      message.textContent = ''
+    }
+    form.onsubmit = (event) => {
+      event.preventDefault()
+      if (!detail.canWrite || group.disabled) return
+      const changes = {}
+      for (const input of form.querySelectorAll('input')) {
+        if (input.type === 'checkbox') {
+          if (input.checked !== input.defaultChecked) changes.dailyEnabled = input.checked
+        } else if (input.value !== input.defaultValue) {
+          if (input.name === 'keywords') changes.keywords = input.value.split(/[,，]/u)
+          else changes[input.name] = input.type === 'number' ? input.valueAsNumber : input.value
+        }
+      }
+      if (Object.keys(changes).length)
+        void run(() => bookStudio.configureStudioBook(base, current, changes), '图书设置已保存')
+    }
+    await reload()
+  </script>
+</html>
