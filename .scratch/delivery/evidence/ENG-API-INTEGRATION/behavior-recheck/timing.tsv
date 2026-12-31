@@ -1,0 +1,23 @@
+批次	合成意图	回执状态	尝试数	下次查单UTC	期限相对本次创建ms	下一请求相对期限创建ms	下一请求相对期限收齐ms	下一状态	判定
+behavior-check	backoff-404	awaiting_verification	1	2026-12-31T02:57:09.340Z	267	53	712	accepted	上轮首败：下一请求创建已过期限，服务端按到期规则原单重查
+behavior-check	execution-backoff	awaiting_verification	1	2026-12-31T02:57:16.784Z	374	92	156	accepted	上轮首败：下一请求创建已过期限，服务端按到期规则原单重查
+lookup	backoff-404	dispatching	1	2026-12-31T03:11:54.254Z	181	27	136	awaiting_verification	下一请求创建时已过期限，服务端未重查
+lookup	backoff-404	awaiting_verification	1	2026-12-31T03:11:54.444Z	163	21	424	accepted	下一请求创建时已过期限，按到期规则原单重查
+execution	execution-backoff	awaiting_verification	1	2026-12-31T03:12:06.826Z	190	-77	-58	awaiting_verification	下一请求创建仍在窗口内，服务端未重查
+execution	execution-backoff	awaiting_verification	1	2026-12-31T03:12:06.826Z	77	26	75	awaiting_verification	下一请求创建时已过期限，服务端未重查
+execution	execution-backoff	awaiting_verification	1	2026-12-31T03:12:07.072Z	220	26	56	accepted	下一请求创建时已过期限，按到期规则原单重查
+lookup3	backoff-404	dispatching	1	2026-12-31T03:17:31.648Z	140	27	61	awaiting_verification	下一请求创建时已过期限，服务端未重查
+lookup3	backoff-404	awaiting_verification	1	2026-12-31T03:17:31.795Z	120	-76	-60	awaiting_verification	下一请求创建仍在窗口内，服务端未重查
+lookup3	backoff-404	awaiting_verification	1	2026-12-31T03:17:31.795Z	76	26	48	awaiting_verification	下一请求创建时已过期限，服务端未重查
+lookup3	backoff-404	awaiting_verification	1	2026-12-31T03:17:32.032Z	211	25	54	awaiting_verification	下一请求创建时已过期限，服务端未重查
+lookup3	backoff-404	awaiting_verification	1	2026-12-31T03:17:32.469Z	412	26	58	awaiting_verification	下一请求创建时已过期限，服务端未重查
+lookup3	timeout-503	dispatching	1	2026-12-31T03:17:32.942Z	132	25	52	awaiting_verification	下一请求创建时已过期限，服务端未重查
+lookup3	timeout-503	awaiting_verification	1	2026-12-31T03:17:33.079Z	112	26	90	accepted	下一请求创建时已过期限，按到期规则原单重查
+execution3	execution-backoff	awaiting_verification	1	2026-12-31T03:17:41.729Z	174	-83	-70	awaiting_verification	下一请求创建仍在窗口内，服务端未重查
+execution3	execution-backoff	awaiting_verification	1	2026-12-31T03:17:41.729Z	83	26	53	awaiting_verification	下一请求创建时已过期限，服务端未重查
+execution3	execution-backoff	awaiting_verification	1	2026-12-31T03:17:41.968Z	213	27	61	accepted	下一请求创建时已过期限，按到期规则原单重查
+observation3	observed-backoff	dispatching	1	2026-12-31T03:18:18.325Z	147	27	59	awaiting_verification	下一请求创建时已过期限，服务端未重查
+observation3	observed-backoff	awaiting_verification	1	2026-12-31T03:18:18.467Z	115	-82	-63	awaiting_verification	下一请求创建仍在窗口内，服务端未重查
+observation3	observed-backoff	awaiting_verification	1	2026-12-31T03:18:18.467Z	82				末次回执，无下一请求
+observation3	observed-execution	awaiting_verification	1	2026-12-31T03:18:18.671Z	149	-82	-64	awaiting_verification	下一请求创建仍在窗口内，服务端未重查
+observation3	observed-execution	awaiting_verification	1	2026-12-31T03:18:18.671Z	82				末次回执，无下一请求
