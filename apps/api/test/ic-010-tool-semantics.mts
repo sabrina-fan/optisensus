@@ -28,13 +28,13 @@ async function loadToolMap(): Promise<ToolMap> {
   ])
   const refs = (await import(new URL('../dist/canvas-assistant/system-refs.js', import.meta.url).href)) as {
     referenceTools: (
-      skill: { id: string; files: { path: string }[] },
+      skills: Parameters<typeof import('../src/canvas-assistant/system-refs.ts').referenceTools>[0],
       grant: { allowedTools: string[] },
     ) => ToolDefinition[]
   }
   const definitions = [
     ...refs.referenceTools(
-      { id: 'sample', files: [{ path: 'a.md' }] },
+      [{ id: 'sample', enabled: true, instruction: '参考 a.md', files: [{ path: 'a.md', content: '示例' }] }],
       { allowedTools: ['get_canvas_summary'] },
     ),
     ...catalog.grantedToolDefinitions(toolNames, true),
