@@ -13,25 +13,57 @@ console.log = console.error
 export type Bench = WorkbenchKind
 export const namespaces = { ic: 'ns7', cy: 'ns2', jm: 'ns9' }
 type Row = Record<string, unknown>
+function matches(row: Row, where: Row): boolean {
+  return Object.entries(where).every(([key, value]) => {
+    if (key !== 'OR') return row[key] === value
+    return Array.isArray(value) && value.some((filter: Row) => matches(row, filter))
+  })
+}
+
+function applyChanges(row: Row, data: Row) {
+  for (const [key, value] of Object.entries(data)) {
+    row[key] =
+      typeof value === 'object' && value !== null && 'increment' in value
+        ? Number(row[key]) + Number(value.increment)
+        : value
+  }
+}
+
+type Order = Record<string, 'asc' | 'desc'>
+function compareRows(a: Row, b: Row, orderBy: Order[]) {
+  for (const order of orderBy) {
+    for (const [key, direction] of Object.entries(order)) {
+      const left = a[key]
+      const right = b[key]
+      const x = left instanceof Date ? left.toISOString() : String(left)
+      const y = right instanceof Date ? right.toISOString() : String(right)
+      if (x !== y) return (x < y ? -1 : 1) * (direction === 'asc' ? 1 : -1)
+    }
+  }
+  return 0
+}
+
 export function table(rows: Row[]) {
-  const select = (where: Row) =>
-    rows.filter((row) => Object.entries(where).every(([key, value]) => row[key] === value))
+  const select = (where: Row) => rows.filter((row) => matches(row, where))
   return {
-    findFirst: ({ where }: { where: Row }) => select(where)[0] ?? null,
+    findFirst: ({ where }: { where: Row }) => structuredClone(select(where)[0] ?? null),
+    findMany: ({ where, orderBy = [] }: { where: Row; orderBy?: Order[] }) =>
+      structuredClone(select(where).sort((a, b) => compareRows(a, b, orderBy))),
     create: ({ data }: { data: Row }) => {
-      rows.push(data)
-      return data
+      const row = structuredClone(data)
+      rows.push(row)
+      return structuredClone(row)
+    },
+    update: ({ where, data }: { where: Row; data: Row }) => {
+      const row = select(where)[0]
+      if (!row) throw Object.assign(new Error('未找到更新目标'), { code: 'P2025' })
+      applyChanges(row, data)
+      return structuredClone(row)
     },
     updateMany: ({ where, data }: { where: Row; data: Row }) => {
-      const matches = select(where)
-      for (const row of matches)
-        for (const [key, value] of Object.entries(data)) {
-          row[key] =
-            typeof value === 'object' && value !== null && 'increment' in value
-              ? Number(row[key]) + Number(value.increment)
-              : value
-        }
-      return { count: matches.length }
+      const selected = select(where)
+      for (const row of selected) applyChanges(row, data)
+      return { count: selected.length }
     },
   }
 }

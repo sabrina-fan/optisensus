@@ -16,6 +16,7 @@ import {
   syntheticDatabaseName,
   type FlowContext,
 } from './support/identity-http-fixtures.mts'
+import { registerConcurrentProjectTests } from './support/projects-http-concurrency.mts'
 import { startPlatformStub, type PlatformStub } from './support/identity-platform-stub.mts'
 import {
   assertProjectEchoSafe,
@@ -171,6 +172,8 @@ test('IC、CY、JM 三组独立建项与恢复，普通项目归属各自不透�
   const restoredIc = projectOf(await ctx.client.request(renamedPath, { cookie: ic.account.cookie }))
   assert.deepEqual(restoredIc, renamed)
 })
+
+registerConcurrentProjectTests(projectContext)
 
 async function createSpaceSwitcher(ctx: FlowContext): Promise<{
   account: { cookie: string; userId: string; email: string }

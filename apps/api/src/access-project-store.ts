@@ -1,3 +1,4 @@
+import { batchReads } from './access-read-batch.js'
 import type { ConnectedBusinessClient } from '@optisensus/database'
 import { projectView } from './access-policy.js'
 
@@ -13,27 +14,31 @@ type CreateProjectInput = {
 }
 
 function projectReadOperations(businessClient: ConnectedBusinessClient) {
+  const lists = batchReads(['workspaceId', 'workbench', 'ownerNamespace'], (filters) =>
+    businessClient.project.findMany({
+      where: { OR: filters },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }),
+  )
+  const details = batchReads(['workspaceId', 'workbench', 'ownerNamespace', 'id'], (filters) =>
+    businessClient.project.findMany({ where: { OR: filters } }),
+  )
   return {
     async projectsFor(
       workspaceId: string,
       workbench: string,
       ownerNamespace: string,
     ): Promise<ProjectSummary[]> {
-      const rows = await businessClient.project.findMany({
-        where: { workspaceId, workbench, ownerNamespace },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      })
+      const rows = await lists({ workspaceId, workbench, ownerNamespace })
       return rows.map(projectView)
     },
     async projectFor(
       workspaceId: string,
       workbench: string,
       ownerNamespace: string,
-      projectId: string,
+      id: string,
     ): Promise<ProjectSummary | null> {
-      const row = await businessClient.project.findFirst({
-        where: { id: projectId, workspaceId, workbench, ownerNamespace },
-      })
+      const [row] = await details({ workspaceId, workbench, ownerNamespace, id })
       return row ? projectView(row) : null
     },
     async projectRouteScope(
@@ -73,15 +78,17 @@ function projectWriteOperations(businessClient: ConnectedBusinessClient) {
       projectId: string,
       name: string,
     ): Promise<ProjectSummary | null> {
-      const updated = await businessClient.project.updateMany({
-        where: { id: projectId, workspaceId, workbench, ownerNamespace },
-        data: { name, version: { increment: 1 } },
-      })
-      if (updated.count === 0) return null
-      const row = await businessClient.project.findFirst({
-        where: { id: projectId, workspaceId, workbench, ownerNamespace },
-      })
-      return row ? projectView(row) : null
+      // 同一行的后续改名不能改变本次响应。
+      try {
+        const row = await businessClient.project.update({
+          where: { id: projectId, workspaceId, workbench, ownerNamespace },
+          data: { name, version: { increment: 1 } },
+        })
+        return projectView(row)
+      } catch (error) {
+        if (error instanceof Error && 'code' in error && error.code === 'P2025') return null
+        throw error
+      }
     },
     async deleteProject(
       workspaceId: string,
