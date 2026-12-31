@@ -1,3 +1,4 @@
+import { readSession } from './workspace-client.ts'
 import type { RemakeFailure } from './remake-types.ts'
 import { asRecord, text } from './remake-values.ts'
 
@@ -79,6 +80,15 @@ export async function requestJson(path: string, init: RequestInit = {}): Promise
   if (!response.ok) return { ok: false, error: failureOf(response.status, payload) }
   if (!payload) return invalidResponse(response.status)
   return { ok: true, status: response.status, payload }
+}
+
+export async function readRemakeActor() {
+  const session = await readSession().catch(() => undefined)
+  const payload = session && (await readPayload(session))
+  if (session && !session.ok) failureOf(session.status, payload)
+  const id = session?.ok && payload?.status === 'ok' && asRecord(payload.user)?.id
+  if (typeof id !== 'string' || !id.trim()) throw new Error('无法确认当前账号，请刷新后重试。')
+  return id
 }
 
 export function remakeBase(workspaceId: string, projectId: string): string {

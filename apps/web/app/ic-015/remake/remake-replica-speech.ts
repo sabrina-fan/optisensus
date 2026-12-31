@@ -1,7 +1,6 @@
 import { fetchModelCapabilities, modelSettingsBase } from '../../../lib/model-settings-client.ts'
 import type { ModelCapability } from '../../../lib/model-settings-types.ts'
-import { requestJson } from '../../../lib/remake-http.ts'
-import { asRecord } from '../../../lib/remake-values.ts'
+import { readRemakeActor } from '../../../lib/remake-http.ts'
 import { sha256HexOf } from '../../../lib/upload-stream.ts'
 
 export type SpeechSelection = { actorId: string; profile: ModelCapability }
@@ -32,9 +31,7 @@ function authorized(profile: ModelCapability) {
 
 export async function speechProfiles(workspaceId: string): Promise<SpeechSelection[]> {
   const profiles = await fetchModelCapabilities(modelSettingsBase(workspaceId, 'ic'))
-  const session = await requestJson('/api/workbench', { signal: AbortSignal.timeout(5000) })
-  const actorId = session.ok && asRecord(session.payload.user)?.id
-  if (typeof actorId !== 'string' || !actorId) throw new Error('无法确认当前账号，请刷新后重试。')
+  const actorId = await readRemakeActor()
   const counts = new Map<string, number>()
   for (const p of profiles) counts.set(p.profileKey, (counts.get(p.profileKey) ?? 0) + 1)
   return profiles
