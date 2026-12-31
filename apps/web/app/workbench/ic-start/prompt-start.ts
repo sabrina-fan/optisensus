@@ -159,4 +159,3 @@ export async function deliver(
   sessionStorage.removeItem(slot(origin, canvasId))
   return { ...selection, turnKey: draft.key }
 }
-export { readDialog }

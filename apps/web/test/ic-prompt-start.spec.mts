@@ -9,7 +9,7 @@ import { login } from './support/qa-ica-browser.mts'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { build } from 'vite'
-import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { blockExternal } from './support/identity-web-support.mts'
 import { startAssistantWebServices, type AssistantWebServices } from './support/ic-010-assistant-services.mts'
 import { loginAssistantOwner } from './support/ic-010-assistant-web-flow.mts'
@@ -45,7 +45,7 @@ async function host(page: Page) {
     build: {
       write: false,
       lib: {
-        entry: resolve('app/workbench/ic-start/prompt-start.ts'),
+        entry: fileURLToPath(new URL('./support/ic-prompt-start.ts', import.meta.url)),
         formats: ['es'],
         fileName: () => 'start.js',
       },

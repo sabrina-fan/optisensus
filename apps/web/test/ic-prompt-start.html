@@ -50,15 +50,15 @@
     <output></output>
   </main>
   <script type="module">
-    import { identity, writable, pending, start, deliver, readDialog } from '/start.js'
+    import { openPromptStart, pending, start, deliver, readDialog } from '/start.js'
     const $ = (s) => document.querySelector(s)
     const params = new URLSearchParams(location.search)
     const workspaceId = params.get('workspaceId')
     const canvasId = params.get('canvasId')
-    const origin = await identity(workspaceId)
     const controller = new AbortController()
     const { signal } = controller
     addEventListener('pagehide', () => controller.abort())
+    const origin = await openPromptStart(workspaceId, signal)
     const retry = $('section button'),
       input = $('textarea'),
       submit = $('form button')
@@ -81,7 +81,7 @@
         retry.hidden = false
       }
     }
-    if (await writable(origin, signal)) {
+    if (origin) {
       if (canvasId) {
         $('section').hidden = false
         retry.onclick = () => send(true)
