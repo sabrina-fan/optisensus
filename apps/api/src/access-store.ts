@@ -1,4 +1,5 @@
-import { workspaceView } from './access-records.js'
+import { batchReads } from './access-read-batch.js'
+import { entitlementView, membershipView, workspaceView } from './access-records.js'
 import { icPromptOperations } from './ic-system-prompts.js'
 import {
   connectGeneratedClient,
@@ -134,10 +135,40 @@ function workspaceTransaction(businessClient: BusinessModels): WorkspaceTransact
   }
 }
 
+function scopeReaders(client: ConnectedBusinessClient) {
+  const spaces = batchReads(['id'], (filters) =>
+    client.workspace.findMany({ where: { id: { in: filters.map((f) => f.id) } } }),
+  )
+  const openings = batchReads(['workspaceId', 'workbench'], (filters) =>
+    client.workbenchEntitlement.findMany({ where: { OR: filters } }),
+  )
+  const members = batchReads(['workspaceId', 'userId'], (filters) =>
+    client.membership.findMany({ where: { OR: filters } }),
+  )
+  return {
+    async workspaceById(id: string) {
+      const [row] = await spaces({ id })
+      return row ? workspaceView(row) : null
+    },
+    async entitlementFor(workspaceId: string, workbench: string) {
+      const [row] = await openings({ workspaceId, workbench })
+      return row ? entitlementView(row) : null
+    },
+    async membershipFor(workspaceId: string, userId: string) {
+      const [row] = await members({ workspaceId, userId })
+      return row ? membershipView(row) : null
+    },
+  }
+}
+
 function workspaceOperations(businessClient: ConnectedBusinessClient) {
   return {
     workspacesForUser: (userId: string) => workspacesForUser(businessClient, userId),
     ...workspaceTransaction(businessClient),
+    // 只有事务外的读取可以跨请求合并。事务内继续使用当前事务的客户端。
+    ...scopeReaders(businessClient),
+    entitlementByNamespace: (ownerNamespace: string) =>
+      entitlementByNamespace(businessClient, ownerNamespace),
     runWorkspaceTransaction: async <T>(
       workspaceId: string,
       action: (transactionClient: WorkspaceTransaction) => Promise<T>,
@@ -153,24 +184,6 @@ function workspaceOperations(businessClient: ConnectedBusinessClient) {
           value: await action(workspaceTransaction(transactionClient)),
         }
       }),
-  }
-}
-
-function entitlementOperations(businessClient: ConnectedBusinessClient) {
-  return {
-    entitlementsForWorkspace: (workspaceId: string) => entitlementsForWorkspace(businessClient, workspaceId),
-    entitlementFor: (workspaceId: string, workbench: string) =>
-      entitlementFor(businessClient, workspaceId, workbench),
-    entitlementByNamespace: (ownerNamespace: string) =>
-      entitlementByNamespace(businessClient, ownerNamespace),
-    createEntitlement: (input: {
-      id: string
-      workspaceId: string
-      ownerNamespace: string
-      workbench: PolicyWorkbenchKind
-    }) => createEntitlement(businessClient, input),
-    deleteEntitlement: (workspaceId: string, workbench: string) =>
-      deleteEntitlement(businessClient, workspaceId, workbench),
   }
 }
 
@@ -251,7 +264,6 @@ export async function connectAccessStore(identityUrl: string, projectUrl: string
     async roleSpaces() {
       return (await identityClient.workspace.findMany({ orderBy: { id: 'asc' } })).map(workspaceView)
     },
-    ...entitlementOperations(identityClient),
     ...projectOperations(projectClient),
     ...modelSelectionOperations(identityClient),
     icSystemPrompts: icPromptOperations(identityClient),

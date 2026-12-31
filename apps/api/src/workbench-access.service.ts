@@ -119,11 +119,14 @@ export class WorkbenchAccessService {
     const userId = session.user.id
     const fields = { userId, workspaceId, workbench }
     if (!isWorkbenchKind(workbench)) this.denyWorkbench(action, 'invalid_workbench', fields)
-    const workspace = await store.workspaceById(workspaceId)
+    if (!isIdentifier(workspaceId)) this.denyWorkbench(action, 'workspace_missing', fields)
+    const [workspace, entitlement, raw] = await Promise.all([
+      store.workspaceById(workspaceId),
+      store.entitlementFor(workspaceId, workbench),
+      store.membershipFor(workspaceId, userId),
+    ])
     if (!workspace) this.denyWorkbench(action, 'workspace_missing', fields)
-    const entitlement = await store.entitlementFor(workspaceId, workbench)
     if (!entitlement) this.denyWorkbench(action, 'entitlement_missing', fields)
-    const raw = isIdentifier(workspaceId) ? await store.membershipFor(workspaceId, userId) : null
     const membership = await scopeMember(this.identity, raw, entitlement, {
       action,
       ...fields,
