@@ -6,10 +6,12 @@ type Props = {
   workspaceId: string
   canvas: CanvasProject
   disabled: boolean
+  children: React.ReactNode
   onSaved: () => void | Promise<void>
 }
 
-export function NodeRecovery({ workspaceId, canvas, disabled, onSaved }: Props) {
+export function NodeRecovery({ workspaceId, canvas, disabled, onSaved, children }: Props) {
+  const [ready, setReady] = useState(false)
   const [message, report] = useState('')
   const [attempt, retry] = useState(0)
   const refresh = useRef(onSaved)
@@ -29,20 +31,30 @@ export function NodeRecovery({ workspaceId, canvas, disabled, onSaved }: Props) 
         .map((row) => '任务 ' + row.id + ' · ' + row.status)
       report([...errors, ...pending].join('，'))
     }
-    void resume().catch((e) => {
-      if (active) report(e instanceof Error ? e.message : '原单查询失败')
-    })
+    void resume()
+      .catch((e) => {
+        if (active) report(e instanceof Error ? e.message : '原单查询失败')
+      })
+      .finally(() => {
+        if (active) setReady(true)
+      })
     return () => {
       active = false
     }
   }, [workspaceId, canvas.id, canvas.version, disabled, attempt])
-  if (!message) return null
+  // 首次恢复可能连续写回多张图，先取得当前版，再让用户选择生成节点。
+  if (!ready && !disabled) return <p role="status">正在核对画布原单…</p>
   return (
-    <div role="status">
-      {message}{' '}
-      <button disabled={disabled} onClick={() => retry((n) => n + 1)}>
-        重新查询任务
-      </button>
-    </div>
+    <>
+      {message && (
+        <div role="status">
+          {message}{' '}
+          <button disabled={disabled} onClick={() => retry((n) => n + 1)}>
+            重新查询任务
+          </button>
+        </div>
+      )}
+      {children}
+    </>
   )
 }
