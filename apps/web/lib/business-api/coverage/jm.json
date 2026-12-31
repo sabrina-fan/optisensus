@@ -568,9 +568,9 @@
     "client": "",
     "method": "",
     "path": "",
-    "test": "",
+    "test": "apps/web/test/business-jm-server-identity.spec.mts",
     "kind": "server",
-    "reason": "GET /v1/workbench。服务端持 Cookie 核对账号并传递指纹，未找到直接断言此服务端组件身份失败分支的用例"
+    "reason": "GET /v1/workbench。服务端持 Cookie 核对账号，只传指纹。拒绝、异常和空白编号仅呈现重试入口，浏览器不另发身份请求。"
   },
   {
     "features": ["JM-003", "JM-008", "JM-010"],
