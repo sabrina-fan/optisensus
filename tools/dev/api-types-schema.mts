@@ -3,6 +3,15 @@ import * as ts from 'typescript/unstable/ast'
 import { SymbolFlags, TypeFlags, type Checker, type Type } from 'typescript/unstable/sync'
 import { nodes, declaration, type Route } from './api-types-routes.mts'
 
+const jsonScalarFlags =
+  TypeFlags.String |
+  TypeFlags.Number |
+  TypeFlags.Boolean |
+  TypeFlags.Null |
+  TypeFlags.StringLiteral |
+  TypeFlags.NumberLiteral |
+  TypeFlags.BooleanLiteral
+
 // 只展开可证明的 JSON 结构。循环、索引签名和未知类型都不能降级成 any。
 function schema(checker: Checker, definitions: Map<string, string>) {
   const cache = new Map<number, string>()
@@ -25,17 +34,7 @@ function schema(checker: Checker, definitions: Map<string, string>) {
     return text
   }
   function render(type: Type): string {
-    if (
-      type.flags &
-      (TypeFlags.String |
-        TypeFlags.Number |
-        TypeFlags.Boolean |
-        TypeFlags.Null |
-        TypeFlags.StringLiteral |
-        TypeFlags.NumberLiteral |
-        TypeFlags.BooleanLiteral)
-    )
-      return checker.typeToString(type)
+    if (type.flags & jsonScalarFlags) return checker.typeToString(type)
     if (type.isUnionType()) return type.getTypes().map(print).join(' | ')
     if (type.isTypeReference() && checker.isArrayType(type)) {
       assert(!checker.isTupleType(type))
