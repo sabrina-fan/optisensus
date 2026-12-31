@@ -32,6 +32,17 @@ function benchmarkSource(task: Timing, change: Partial<Timing>) {
   return source
 }
 
+async function assertCurrentBenchmark(
+  deps: JmOperationDeps,
+  context: JmProjectContext,
+  taskId: string,
+  versionId: string,
+) {
+  const latest = await deps.store.latestBenchmark(taskId, context.scope)
+  if (latest?.platformVersionId !== versionId)
+    throw new JmError('JM_TASK_CONFLICT', '对标视频已变化，请刷新后重试')
+}
+
 // 对标时长只参与本次规划，不能写成手填秒数，否则换片后仍沿用旧值。
 export async function forPlanning(
   deps: JmOperationDeps,
@@ -55,8 +66,6 @@ export async function forPlanning(
   if (benchmarkSeconds === null) {
     throw new JmError('JM_PLAN_FAILED', '无法读取对标视频时长，请重新上传视频或选择按文案语速估算')
   }
-  const latest = await deps.store.latestBenchmark(task.id, context.scope)
-  if (latest?.platformVersionId !== file.platformVersionId)
-    throw new JmError('JM_TASK_CONFLICT', '对标视频已变化，请刷新后重试')
+  await assertCurrentBenchmark(deps, context, task.id, file.platformVersionId)
   return { ...task, benchmarkSeconds }
 }

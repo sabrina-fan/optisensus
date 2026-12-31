@@ -62,7 +62,7 @@ function sameScope(row: Row, scope: JmScope): boolean {
   )
 }
 
-async function requiredScopedLibrary(
+export async function requiredScopedLibrary(
   client: Pick<ConnectedBusinessClient, 'jmLibrary'>,
   id: string,
   scope: JmScope,

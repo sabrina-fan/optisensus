@@ -4,7 +4,7 @@ import { keepMediaLease, lateCompensationId, mediaLease, mediaLeaseExpiry } from
 import { JmStoreConflictError } from './jm/errors.js'
 import { toJmPaceMeasurementRecord, toJmTaskMediaRecord, toJmTaskRecord } from './jm-store-records.js'
 import { lockRecycleTask } from './jm-store-recycle-shared.js'
-import { creationDefaultLibrary } from './jm-store-library.js'
+import { creationDefaultLibrary, requiredScopedLibrary } from './jm-store-library.js'
 import { createTaskData, replayTask, toJmCreatedTask } from './jm-store-task-create.js'
 import { createTourInitialRows, createTourUpdateRows } from './jm-store-tour.js'
 import { insertReleaseOutbox, lockTaskMedia } from './jm-store-outbox.js'
@@ -200,15 +200,7 @@ async function applyLibraryTransaction(
   dbNull: object,
 ): Promise<{ task: JmTaskRecord; media: JmTaskMediaRecord[] }> {
   const previousLibraryId = await requireApplyVersion(transaction, input)
-  const libraryRow = await transaction.jmLibrary.findUnique({ where: { id: input.libraryId } })
-  if (
-    !libraryRow ||
-    libraryRow.workspaceId !== input.scope.workspaceId ||
-    libraryRow.ownerNamespace !== input.scope.ownerNamespace ||
-    libraryRow.workbench !== input.scope.workbench
-  ) {
-    throw new JmStoreConflictError('library_not_found')
-  }
+  const libraryRow = await requiredScopedLibrary(transaction, input.libraryId, input.scope)
   if (libraryRow.status !== 'active') throw new JmStoreConflictError('library_deleted')
   if (libraryRow.assetRevision !== input.libraryRevision) throw new JmStoreConflictError('state_conflict')
   const updated = await transaction.jmTask.updateMany({

@@ -159,32 +159,30 @@ export type JmUpdateTaskStoreInput = TaskBudgetFields & {
   now: Date
 }
 
-export type JmCreateBenchmarkUploadStoreInput = {
-  id: string
+type TranscriptionWrite = {
   taskId: string
   scope: JmProjectScope
+  now: Date
+}
+
+export type JmCreateBenchmarkUploadStoreInput = TranscriptionWrite & {
+  id: string
   fileName: string
   contentType: string
   byteSize: number
   createdByUserId: string
-  now: Date
 }
 
-export type JmCompleteBenchmarkStoreInput = {
+export type JmCompleteBenchmarkStoreInput = TranscriptionWrite & {
   durationSeconds: number | null
   uploadId: string
-  taskId: string
-  scope: JmProjectScope
   sha256: string
   platformVersionId: string
   releaseOutboxId: string
-  now: Date
 }
 
-export type JmBeginTranscriptionStoreInput = {
+export type JmBeginTranscriptionStoreInput = TranscriptionWrite & {
   id: string
-  taskId: string
-  scope: JmProjectScope
   profileKey: string
   requestDigest?: string
   profileDigest?: string
@@ -193,13 +191,9 @@ export type JmBeginTranscriptionStoreInput = {
   keywords: string
   progress: JmTranscriptionProgressRecord
   createdByUserId: string
-  now: Date
 }
 
-export type JmUpdateTranscriptionStoreInput = {
-  taskId: string
-  scope: JmProjectScope
-  now: Date
+export type JmUpdateTranscriptionStoreInput = TranscriptionWrite & {
   expectedStatus: JmTranscriptionRecord['status']
   expectedPlatformTranscriptionId: string | null
   expectedUpdatedAt: string
@@ -210,9 +204,7 @@ export type JmUpdateTranscriptionStoreInput = {
   completedAt?: string | null
 }
 
-export type JmCompleteTranscriptionStoreInput = {
-  taskId: string
-  scope: JmProjectScope
+export type JmCompleteTranscriptionStoreInput = TranscriptionWrite & {
   platformTranscriptionId: string
   originalText: string
   rawText: string
@@ -225,7 +217,6 @@ export type JmCompleteTranscriptionStoreInput = {
   note: string
   backupHex: string
   progress: JmTranscriptionProgressRecord
-  now: Date
 }
 
 export type JmCalibrateTaskStoreInput = {

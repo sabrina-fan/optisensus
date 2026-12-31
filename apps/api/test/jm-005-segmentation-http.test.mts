@@ -126,15 +126,7 @@ test('校速按语音分析档案的标量语言字段提交中文提示', async
   await paceLanguageScenario(await baseOf('pace-language'))
 })
 
-test('已上传对标视频按实际时长分段，换片重规划，损坏不覆稿且不发校速单', async (t) => {
-  const local = await startApiHttpTestEnvironment({
-    batch: 'jm',
-    label: '对标时长',
-    models: true,
-    partSizeBytes: 1048576,
-  })
-  t.after(() => local.stop())
-  const base = await segmentationBase(createTestFlowContext(local), local.modelsSimulator!, 'duration')
+async function benchmarkDraft(base: NarrationBase) {
   const script = '甲乙丙丁戊己庚辛壬癸。'.repeat(5)
   const draft = taskOf(await createSegTask(base, legacyLongBody({ script, speed: 5 })), 201)
   const upload = (bytes: Buffer) => uploadBenchmark(base.ctx, base.group, base.project.id, draft.id, bytes)
@@ -150,6 +142,19 @@ test('已上传对标视频按实际时长分段，换片重规划，损坏不�
       expectedVersion,
       expected_seconds,
     })
+  return { draft, upload, clip, save }
+}
+
+test('已上传对标视频按实际时长分段，换片重规划，损坏不覆稿且不发校速单', async (t) => {
+  const local = await startApiHttpTestEnvironment({
+    batch: 'jm',
+    label: '对标时长',
+    models: true,
+    partSizeBytes: 1048576,
+  })
+  t.after(() => local.stop())
+  const base = await segmentationBase(createTestFlowContext(local), local.modelsSimulator!, 'duration')
+  const { draft, upload, clip, save } = await benchmarkDraft(base)
   const initial = await upload(clip(11))
   assert.equal(initial.durationSeconds, 11)
   assert.deepEqual(await readBenchmark(base.ctx, base.group, base.project.id, draft.id), initial)
@@ -237,8 +242,7 @@ for (const kind of ['narration', 'tour'] as const) {
   }
 }
 
-test('实测语速随模板保存和复用，不覆盖目标参数，换音色才清除', async () => {
-  const base = await baseOf('library-pace')
+async function saveAndReuseMeasuredTemplate(base: NarrationBase) {
   const { ctx, group, project, simulator } = base
   const source = taskOf(await createSegTask(base, legacyLongBody()), 201)
   const voiced = await applyReadyLibrary(base, source.id, 81)
@@ -259,6 +263,13 @@ test('实测语速随模板保存和复用，不覆盖目标参数，换音色�
   assert.ok(voiced.libraryId)
   assert.equal((await reuse(voiced.libraryId)).pace_profile, null)
   assert.deepEqual((await reuse(library.id)).pace_profile, profile)
+  return { before, library, profile, read }
+}
+
+test('实测语速随模板保存和复用，不覆盖目标参数，换音色才清除', async () => {
+  const base = await baseOf('library-pace')
+  const { ctx, group, project, simulator } = base
+  const { before, library, profile, read } = await saveAndReuseMeasuredTemplate(base)
   const target = taskOf(
     await createSegTask(
       base,
