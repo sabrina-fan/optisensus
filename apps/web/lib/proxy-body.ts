@@ -2,17 +2,29 @@ export type BoundedRead =
   | { readonly ok: true; readonly bytes: Uint8Array }
   | { readonly ok: false; readonly tooLarge: boolean; readonly unreadable: boolean }
 
+function cancelOnAbort(reader: ReadableStreamDefaultReader<Uint8Array>, signal?: AbortSignal) {
+  const cancel = () => {
+    void reader.cancel().catch(() => undefined)
+  }
+  if (signal?.aborted) cancel()
+  else signal?.addEventListener('abort', cancel, { once: true })
+  return () => signal?.removeEventListener('abort', cancel)
+}
+
 export async function readBoundedStream(
   body: ReadableStream<Uint8Array> | null,
   limit: number,
+  signal?: AbortSignal,
 ): Promise<BoundedRead> {
   if (body === null) return { ok: true, bytes: new Uint8Array() }
   const reader = body.getReader()
+  const detach = cancelOnAbort(reader, signal)
   const chunks: Uint8Array[] = []
   let total = 0
   try {
     for (;;) {
       const { done, value } = await reader.read()
+      if (signal?.aborted) return { ok: false, tooLarge: false, unreadable: true }
       if (done) break
       total += value.byteLength
       if (total > limit) {
@@ -24,6 +36,8 @@ export async function readBoundedStream(
   } catch {
     await reader.cancel().catch(() => undefined)
     return { ok: false, tooLarge: false, unreadable: true }
+  } finally {
+    detach()
   }
   const bytes = new Uint8Array(total)
   let offset = 0
@@ -86,11 +100,13 @@ export async function openBoundedRequestBody(
   const source = request.body
   if (source === null) return { ok: true, body: undefined, streaming: false }
   const reader = source.getReader()
+  const detach = cancelOnAbort(reader, request.signal)
   const chunks: Uint8Array[] = []
   let total = 0
   try {
     while (total < prefixBytes) {
       const { done, value } = await reader.read()
+      if (request.signal.aborted) return { ok: false, tooLarge: false, unreadable: true }
       if (done) {
         const combined = new Uint8Array(total)
         let offset = 0
@@ -114,6 +130,8 @@ export async function openBoundedRequestBody(
   } catch {
     await reader.cancel().catch(() => undefined)
     return { ok: false, tooLarge: false, unreadable: true }
+  } finally {
+    detach()
   }
   const stream = boundedBodyStream(reader, chunks, total, limit, onTooLarge)
   return { ok: true, body: stream, streaming: true }

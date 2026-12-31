@@ -1,13 +1,11 @@
+import { jsonError, SAFE_RESPONSE_HEADERS, guardRequest } from './bff/boundary.ts'
+import { forwardBusiness } from './bff/forward.ts'
+import { bufferedRequest, uploadRequest } from './bff/body.ts'
+export { jsonError, sameOriginRequest } from './bff/boundary.ts'
 import { historyBody, historyTimeout } from './history-import-policy.ts'
 import { requestsModelCny } from './model-money.ts'
 import { resolveBusinessApiBase, SESSION_COOKIE_NAME } from './api-base.ts'
-import {
-  cancelBody,
-  openBoundedRequestBody,
-  readBoundedStream,
-  requestSignalWithTimeout,
-  streamingInit,
-} from './proxy-body.ts'
+import { cancelBody, readBoundedStream } from './proxy-body.ts'
 import { withinResponseLimit, type ResponseLimit } from './narration-response-limit.ts'
 import {
   narrationTaskLimit,
@@ -27,11 +25,8 @@ const NARRATION_CALIBRATION_TIMEOUT_MS = 25_000
 const BOOK_STUDIO_TIMEOUT_MS = 360_000
 const HYPIT_ANALYSIS_TIMEOUT_MS = 360_000
 const HYPIT_MEDIA_TIMEOUT_MS = 120_000
-const STREAM_PREFIX_BYTES = 256 * 1024
 const MAX_USER_AGENT_LENGTH = 512
 const MAX_FILENAME_HEADER_LENGTH = 1024
-const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
-
 function isBookStudioPath(pathname: string): boolean {
   return /\/workbenches\/cy\/books(?:\/|$)/u.test(pathname)
 }
@@ -49,28 +44,6 @@ function isHypitMediaPath(pathname: string, method: string): boolean {
   )
     return true
   return /\/workbenches\/[^/]+\/projects\/[^/]+\/hypit\/(?:import|canvas)$/u.test(pathname)
-}
-
-const SAFE_RESPONSE_HEADERS = {
-  'Referrer-Policy': 'no-referrer',
-  'X-Content-Type-Options': 'nosniff',
-} as const
-
-export function jsonError(
-  status: number,
-  code: string,
-  message: string,
-  headers?: Readonly<Record<string, string>>,
-): Response {
-  return new Response(JSON.stringify({ code, message }), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      ...SAFE_RESPONSE_HEADERS,
-      ...headers,
-    },
-  })
 }
 
 function proxyCode(kind: ProxyKind, suffix: string): string {
@@ -137,57 +110,6 @@ function allowedRequestHeaders(request: Request): Headers {
   const fileName = request.headers.get('x-filename')
   if (fileName && fileName.length <= MAX_FILENAME_HEADER_LENGTH) headers.set('X-Filename', fileName)
   return headers
-}
-
-function configuredWebOrigin(): string | undefined {
-  const raw = process.env.OPTISENSUS_PUBLIC_WEB_URL?.trim()
-  if (!raw) return undefined
-  try {
-    const url = new URL(raw)
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : undefined
-  } catch {
-    return undefined
-  }
-}
-
-function forwardedProtocol(request: Request, fallback: string): string {
-  const raw = request.headers.get('x-forwarded-proto')?.split(',', 1)[0]?.trim().toLowerCase()
-  return raw === 'http' || raw === 'https' ? `${raw}:` : fallback
-}
-
-function originFromHost(protocol: string, host: string | undefined): string | undefined {
-  if (!host || /[\s@/\\?#]/u.test(host)) return undefined
-  try {
-    const candidate = new URL(`${protocol}//${host}`)
-    return candidate.host ? candidate.origin : undefined
-  } catch {
-    return undefined
-  }
-}
-
-function expectedRequestOrigin(request: Request): string | undefined {
-  const configured = configuredWebOrigin()
-  if (configured) return configured
-  const url = new URL(request.url)
-  const protocol = forwardedProtocol(request, url.protocol)
-  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',', 1)[0]?.trim()
-  const host = forwardedHost || request.headers.get('host')?.trim()
-  return host === undefined ? url.origin : originFromHost(protocol, host)
-}
-
-export function sameOriginRequest(request: Request): boolean {
-  const fetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase()
-  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') return false
-  const rawOrigin = request.headers.get('origin')?.trim()
-  if (!rawOrigin) return true
-  let origin: string
-  try {
-    origin = new URL(rawOrigin).origin
-  } catch {
-    return false
-  }
-  const expected = expectedRequestOrigin(request)
-  return expected !== undefined && origin === expected
 }
 
 async function safeUpstreamBody(upstream: Response, limit: ResponseLimit): Promise<string | undefined> {
@@ -261,10 +183,6 @@ async function proxyUpstreamResponse(
   pathname: string,
   method: string,
 ): Promise<Response> {
-  if (upstream.status >= 500) {
-    await cancelBody(upstream)
-    return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
-  }
   const responseLimit = responseBodyLimit(kind, pathname, method, upstream.ok)
   const text = await safeUpstreamBody(upstream, responseLimit)
   if (text === undefined) {
@@ -276,14 +194,6 @@ async function proxyUpstreamResponse(
   })
 }
 
-type BodyResult =
-  | { ok: true; body: ArrayBuffer | ReadableStream<Uint8Array> | undefined; streaming: boolean }
-  | { ok: false; response: Response }
-
-function tooLarge(kind: ProxyKind): Response {
-  return jsonError(413, proxyCode(kind, 'PAYLOAD_TOO_LARGE'), '请求内容过大')
-}
-
 function requestBodyLimit(kind: ProxyKind, bookStudio: boolean, draft: boolean): number {
   const limits = resolveWebUploadLimits()
   if (bookStudio) return limits.bookStudioRequestBytes
@@ -291,59 +201,13 @@ function requestBodyLimit(kind: ProxyKind, bookStudio: boolean, draft: boolean):
   return kind === 'auth' ? limits.authRequestBytes : limits.workbenchRequestBytes
 }
 
-function bodyReadFailure(kind: ProxyKind, tooLargeBody: boolean): Response {
-  return tooLargeBody
-    ? tooLarge(kind)
-    : jsonError(400, proxyCode(kind, 'BODY_UNREADABLE'), '请求内容无法读取')
-}
-
-async function readProxyBody(
-  request: Request,
-  kind: ProxyKind,
-  method: string,
-  pathname: string,
-): Promise<BodyResult> {
-  if (method === 'GET' || method === 'HEAD') return { ok: true, body: undefined, streaming: false }
+async function readProxyBody(request: Request, kind: ProxyKind, method: string, pathname: string) {
+  if (method === 'GET' || method === 'HEAD') return { ok: true as const, body: undefined }
   const book = kind === 'workbench' && isBookStudioPath(pathname)
   const draft = method === 'POST' && kind === 'workbench' && isNarrationDraftPath(pathname)
   const { limit, stream } = historyBody(pathname, method, requestBodyLimit(kind, book, draft), book)
-  if (stream) {
-    const opened = await openBoundedRequestBody(request, limit, STREAM_PREFIX_BYTES, () => undefined)
-    if (!opened.ok) return { ok: false, response: bodyReadFailure(kind, opened.tooLarge) }
-    return { ok: true, body: opened.body, streaming: opened.streaming }
-  }
-  return bufferedBody(request, kind, limit, draft)
-}
-
-async function bufferedBody(
-  request: Request,
-  kind: ProxyKind,
-  limit: number,
-  draft: boolean,
-): Promise<BodyResult> {
-  const result = await readBoundedStream(request.body, limit)
-  if (!result.ok) {
-    const response =
-      draft && result.tooLarge
-        ? jsonError(413, 'JM_DRAFT_TOO_LARGE', '草稿内容过大')
-        : bodyReadFailure(kind, result.tooLarge)
-    return { ok: false, response }
-  }
-  if (result.bytes.byteLength === 0) return { ok: true, body: undefined, streaming: false }
-  const copy = new ArrayBuffer(result.bytes.byteLength)
-  new Uint8Array(copy).set(result.bytes)
-  return { ok: true, body: copy, streaming: false }
-}
-
-type ForwardContext = {
-  kind: ProxyKind
-  baseUrl: string
-  url: URL
-  path: string
-  method: string
-  request: Request
-  body: ArrayBuffer | ReadableStream<Uint8Array> | undefined
-  streaming: boolean
+  const domain = kind === 'auth' ? 'AUTH' : 'WORKBENCH'
+  return stream ? uploadRequest(request, limit, domain) : bufferedRequest(request, limit, domain, draft)
 }
 
 function isPopostRenderRequest(pathname: string, method: string): boolean {
@@ -373,30 +237,6 @@ export function upstreamTimeoutMs(kind: ProxyKind, pathname: string, method = 'G
   return historyTimeout(pathname, method, UPSTREAM_TIMEOUT_MS)
 }
 
-async function forwardToUpstream(context: ForwardContext): Promise<Response | undefined> {
-  try {
-    return await fetch(
-      `${context.baseUrl}${context.path}${context.url.search}`,
-      streamingInit(
-        {
-          method: context.method,
-          headers: allowedRequestHeaders(context.request),
-          ...(context.body === undefined ? {} : { body: context.body }),
-          redirect: 'error',
-          cache: 'no-store',
-          signal: requestSignalWithTimeout(
-            context.request,
-            upstreamTimeoutMs(context.kind, context.url.pathname, context.method),
-          ),
-        },
-        context.streaming,
-      ),
-    )
-  } catch {
-    return undefined
-  }
-}
-
 function methodNotAllowed(kind: ProxyKind, method: string): Response | undefined {
   const allowedMethods = kind === 'auth' ? ['GET', 'POST'] : ['GET', 'POST', 'PUT', 'PATCH']
   if (allowedMethods.includes(method)) return undefined
@@ -410,9 +250,8 @@ export async function proxyToBusinessApi(request: Request, kind: ProxyKind): Pro
   const method = request.method.toUpperCase()
   const rejected = methodNotAllowed(kind, method)
   if (rejected) return rejected
-  if (UNSAFE_METHODS.has(method) && !sameOriginRequest(request)) {
-    return jsonError(403, proxyCode(kind, 'ORIGIN_FORBIDDEN'), '请求来源不受信任')
-  }
+  const blocked = guardRequest(request, kind === 'auth' ? 'AUTH' : 'WORKBENCH')
+  if (blocked) return blocked
   const path = upstreamPath(url.pathname, kind)
   if (!path) return jsonError(400, proxyCode(kind, 'INVALID_PATH'), '请求路径不合法')
   const baseUrl = resolveBusinessApiBase()
@@ -421,18 +260,14 @@ export async function proxyToBusinessApi(request: Request, kind: ProxyKind): Pro
   }
   const bodyResult = await readProxyBody(request, kind, method, url.pathname)
   if (!bodyResult.ok) return bodyResult.response
-  const upstream = await forwardToUpstream({
-    kind,
-    baseUrl,
-    url,
-    path,
-    method,
+  const context = { baseUrl, path, url }
+  return forwardBusiness({
     request,
+    domain: kind === 'auth' ? 'AUTH' : 'WORKBENCH',
+    timeoutMs: upstreamTimeoutMs(kind, url.pathname, method),
+    headers: allowedRequestHeaders(request),
     body: bodyResult.body,
-    streaming: bodyResult.streaming,
+    send: (init) => fetch(`${context.baseUrl}${context.path}${context.url.search}`, init),
+    relay: (upstream) => proxyUpstreamResponse(kind, upstream, url.pathname, method),
   })
-  if (!upstream) {
-    return jsonError(503, proxyCode(kind, 'UPSTREAM_UNAVAILABLE'), '业务服务暂不可用，请稍后重试')
-  }
-  return proxyUpstreamResponse(kind, upstream, url.pathname, method)
 }

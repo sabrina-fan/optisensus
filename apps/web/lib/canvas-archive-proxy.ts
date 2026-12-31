@@ -4,13 +4,10 @@ import { resolveBusinessApiBase } from './api-base.ts'
 import { isCanvasDeriveInput } from './canvas-archive-client.ts'
 import { proxyCanvasPreview } from './canvas-archive-preview.ts'
 import { canvasPngContentType, canvasPngSignature, isCanvasPng } from './canvas-png-proxy.ts'
-import { jsonError, sameOriginRequest } from './identity-proxy.ts'
-import {
-  declaredLengthExceeds,
-  readBoundedResponseText,
-  readBoundedStream,
-  requestSignalWithTimeout,
-} from './proxy-body.ts'
+import { jsonError, guardRequest } from './bff/boundary.ts'
+import { forwardBusiness } from './bff/forward.ts'
+import { bufferedRequest } from './bff/body.ts'
+import { readBoundedResponseText, readBoundedStream } from './proxy-body.ts'
 import { resolveWebUploadLimits } from './upload-limits.ts'
 
 const PREFIX = '/api/ic/canvas'
@@ -29,10 +26,6 @@ const SAFE_RESPONSE_HEADERS = {
 
 function safeCode(suffix: string): string {
   return `CANVAS_ARCHIVE_${suffix}`
-}
-
-function payloadTooLarge(): Response {
-  return jsonError(413, safeCode('PAYLOAD_TOO_LARGE'), '请求内容过大')
 }
 
 function hasUnsafeCharacter(value: string): boolean {
@@ -180,24 +173,6 @@ function timeoutFor(segments: readonly string[]): number {
   return DEFAULT_STANDARD_TIMEOUT_MS
 }
 
-async function readRequestBody(request: Request, limit: number) {
-  if (request.method === 'GET') return
-  if (declaredLengthExceeds(request, limit)) {
-    await request.body?.cancel().catch(() => undefined)
-    return payloadTooLarge()
-  }
-  const unreadable = () => jsonError(400, safeCode('BODY_UNREADABLE'), '请求内容无法读取')
-  try {
-    const result = await readBoundedStream(request.body, limit)
-    if (!result.ok) return result.tooLarge ? payloadTooLarge() : unreadable()
-    const { buffer, byteOffset, byteLength } = result.bytes
-    if (buffer instanceof ArrayBuffer && byteOffset === 0 && buffer.byteLength === byteLength) return buffer
-    return result.bytes.slice().buffer
-  } catch {
-    return unreadable()
-  }
-}
-
 function invalidUpstreamResponse(): Response {
   return jsonError(502, safeCode('UPSTREAM_RESPONSE_INVALID'), '业务响应异常，请稍后重试')
 }
@@ -325,12 +300,8 @@ function guardCanvasRequest(
       }),
     }
   }
-  if (method !== 'GET' && !sameOriginRequest(request)) {
-    return {
-      ok: false,
-      response: jsonError(403, safeCode('ORIGIN_FORBIDDEN'), '请求来源不受信任'),
-    }
-  }
+  const rejected = guardRequest(request, 'CANVAS_ARCHIVE')
+  if (rejected) return { ok: false, response: rejected }
   if (segments === undefined) {
     return {
       ok: false,
@@ -346,41 +317,11 @@ function guardCanvasRequest(
   return { ok: true, segments }
 }
 
-type ForwardInput = {
-  baseUrl: string
-  url: URL
-  request: Request
-  method: string
-  segments: readonly string[]
-  body: ArrayBuffer | undefined
-  headers: Headers
-}
-
-async function forwardCanvasRequest(input: ForwardInput): Promise<Response | undefined> {
-  const init: RequestInit = {
-    method: input.method,
-    headers: input.headers,
-    redirect: 'error',
-    cache: 'no-store',
-    signal: requestSignalWithTimeout(input.request, timeoutFor(input.segments)),
-  }
-  if (input.body !== undefined) init.body = input.body
-  try {
-    return await fetch(`${input.baseUrl}${upstreamPathOf(input.segments)}${input.url.search}`, init)
-  } catch {
-    return undefined
-  }
-}
-
 async function upstreamResponse(
   upstream: Response,
   method: string,
   segments: readonly string[],
 ): Promise<Response> {
-  if (upstream.status >= 500) {
-    await upstream.body?.cancel().catch(() => undefined)
-    return upstreamUnavailable()
-  }
   if (resultPage(segments)) return resultResponse(upstream, segments[5])
   if (isCanvasPng(segments)) return jsonResponse(upstream)
   if (upstream.ok && (isArchiveExport(method, segments) || zipResponse(upstream)))
@@ -402,8 +343,9 @@ async function readCanvasBody(request: Request, url: URL, segments: readonly str
     headers.set('Content-Type', type)
     limit = Math.min(limit, 64 * 1024 * 1024)
   }
-  const body = await readRequestBody(request, limit)
-  if (body instanceof Response) return body
+  const result = await bufferedRequest(request, limit, 'CANVAS_ARCHIVE')
+  if (!result.ok) return result.response
+  const { body } = result
   if (isCanvasPng(segments) && !canvasPngSignature(body, headers.get('content-type'))) return invalidImage()
   if (resultPage(segments) && !validPageRequest(request, body))
     return jsonError(400, 'INVALID_INPUT', '媒体查询参数无效')
@@ -424,16 +366,15 @@ export async function proxyCanvasArchiveToBusinessApi(request: Request): Promise
   }
   const bodyResult = await readCanvasBody(request, url, guard.segments)
   if (bodyResult instanceof Response) return bodyResult
-  const upstream = await forwardCanvasRequest({
-    baseUrl,
-    url,
+  const input = { baseUrl, url, segments: guard.segments }
+  return forwardBusiness({
     request,
-    method,
-    segments: guard.segments,
+    domain: 'CANVAS_ARCHIVE',
+    timeoutMs: timeoutFor(guard.segments),
     ...bodyResult,
+    send: (init) => fetch(`${input.baseUrl}${upstreamPathOf(input.segments)}${input.url.search}`, init),
+    relay: (upstream) => upstreamResponse(upstream, method, guard.segments),
   })
-  if (upstream === undefined) return upstreamUnavailable()
-  return upstreamResponse(upstream, method, guard.segments)
 }
 function resultResponse(upstream: Response, action: string | undefined) {
   return action === 'file' && upstream.ok ? mediaFileResponse(upstream) : jsonResponse(upstream)
