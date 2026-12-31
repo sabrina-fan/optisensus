@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import * as ts from 'typescript/unstable/ast'
-import { SymbolFlags, TypeFlags, type Checker, type Type } from 'typescript/unstable/sync'
+import { ElementFlags, SymbolFlags, TypeFlags, type Checker, type Type } from 'typescript/unstable/sync'
 import { nodes, declaration, type Route } from './api-types-routes.mts'
 
 const jsonScalarFlags =
@@ -13,58 +14,175 @@ const jsonScalarFlags =
   TypeFlags.BooleanLiteral
 
 // 只展开可证明的 JSON 结构。循环、索引签名和未知类型都不能降级成 any。
-function schema(checker: Checker, definitions: Map<string, string>) {
+function alias(type: Type, text: string, definitions: Map<string, string>, portable: boolean) {
+  if (!type.isObjectType() || !text.startsWith('{')) return text
+  const base = type.getAliasSymbol()?.name
+  if (!portable && (!base || !/^[A-Z]\w*$/u.test(base) || type.getAliasTypeArguments().length)) return text
+  const name = portable ? 'Dto_' + createHash('sha256').update(text).digest('hex').slice(0, 16) : base
+  assert(name)
+  assert(!definitions.has(name) || definitions.get(name) === text, 'DTO 重名 ' + name)
+  definitions.set(name, text)
+  return name
+}
+
+function field(checker: Checker, p: import('typescript/unstable/sync').Symbol, print: (t: Type) => string) {
+  const optional = p.flags & SymbolFlags.Optional
+  const decl = p.valueDeclaration?.resolve()
+  const literal =
+    decl && ts.isPropertyAssignment(decl) && ts.isStringLiteral(decl.initializer)
+      ? decl.initializer
+      : undefined
+  const value = literal ? checker.getTypeAtLocation(literal) : checker.getTypeOfSymbol(p)
+  assert(value, p.name)
+  const types =
+    optional && value.isUnionType()
+      ? value.getTypes().filter((t) => !(t.flags & TypeFlags.Undefined))
+      : [value]
+  assert(types.length, p.name)
+  return JSON.stringify(p.name) + (optional ? '?' : '') + ':' + types.map(print).join(' | ')
+}
+
+function tuple(checker: Checker, type: Type, print: (t: Type) => string) {
+  assert(type.isTypeReference())
+  const target = type.getTarget()
+  assert(
+    target.isTupleType() && target.elementFlags.every((f) => f === ElementFlags.Required),
+    '非固定长度元组',
+  )
+  return (
+    (target.readonly ? 'readonly ' : '') + '[' + checker.getTypeArguments(type).map(print).join(',') + ']'
+  )
+}
+
+function record(checker: Checker, type: Type, print: (t: Type) => string) {
+  const props = checker.getPropertiesOfType(type)
+  const indices = checker.getIndexInfosOfType(type)
+  assert(props.length || indices.length, checker.typeToString(type))
+  const rows = props.map((p) => {
+    try {
+      return field(checker, p, print)
+    } catch (e) {
+      if (e instanceof Error) throw new Error(p.name + '.' + e.message)
+      throw e
+    }
+  })
+  for (const index of indices) {
+    const value = index.valueType.flags & TypeFlags.Never ? 'never' : print(index.valueType)
+    rows.push((index.isReadonly ? 'readonly ' : '') + '[key:' + print(index.keyType) + ']:' + value)
+  }
+  return '{' + rows.join(';') + '}'
+}
+
+function portableType(checker: Checker, type: Type, print: (t: Type) => string) {
+  if (type.flags & (TypeFlags.Undefined | TypeFlags.Void)) return checker.typeToString(type)
+  if (checker.isTupleType(type)) return tuple(checker, type, print)
+  const symbol = type.getSymbol()
+  if (symbol && symbol.flags & SymbolFlags.Class) throw new Error('类实例 ' + symbol.name)
+  if (symbol?.name === 'ReadonlyArray' && type.isTypeReference()) {
+    const element = checker.getTypeArguments(type)[0]
+    assert(element)
+    return 'ReadonlyArray<' + print(element) + '>'
+  }
+  return undefined
+}
+
+// 仅当数组元素与字符串索引都确实回指同一联合类型时，保留递归 JSON。
+function recursiveJson(checker: Checker, type: Type, definitions: Map<string, string>) {
+  if (!type.isUnionType()) return undefined
+  const alias = type.getAliasSymbol()?.name
+  if (!alias?.match(/Json(?:Value|Object)?$/u)) return undefined
+  const branches = type.getTypes()
+  if (
+    !branches.some(
+      (t) => t.isTypeReference() && checker.isArrayType(t) && checker.getTypeArguments(t)[0]?.id === type.id,
+    )
+  )
+    return undefined
+  const name =
+    'Dto_' +
+    createHash('sha256')
+      .update(alias + 'Json')
+      .digest('hex')
+      .slice(0, 16)
+  const items = branches.map((t) => recursiveBranch(checker, t, type, name))
+  if (items.some((item): item is undefined => item === undefined)) return undefined
+  const text = items
+    .filter((t): t is string => t !== undefined && !['null', 'boolean', 'number', 'string'].includes(t))
+    .join(' | ')
+  assert(!definitions.has(name) || definitions.get(name) === text, '递归类型同名 ' + name)
+  definitions.set(name, text)
+  return name
+}
+
+function jsonScalar(checker: Checker, item: Type) {
+  if (!(item.flags & jsonScalarFlags)) return undefined
+  const scalar = checker.typeToString(item)
+  return scalar === 'undefined' ? 'never' : scalar
+}
+
+function jsonContainer(checker: Checker, item: Type, root: Type, name: string) {
+  if (
+    item.isTypeReference() &&
+    checker.isArrayType(item) &&
+    checker.getTypeArguments(item)[0]?.id === root.id
+  )
+    return 'Array<' + name + '>'
+  const indexes = checker.getIndexInfosOfType(item)
+  const index = indexes[0]
+  if (
+    indexes.length === 1 &&
+    index &&
+    index.valueType.id === root.id &&
+    !checker.getPropertiesOfType(item).length
+  )
+    return '{[key:' + checker.typeToString(index.keyType) + ']:' + name + '}'
+  return undefined
+}
+
+function recursiveBranch(checker: Checker, item: Type, root: Type, name: string) {
+  return jsonScalar(checker, item) ?? jsonContainer(checker, item, root, name)
+}
+
+export function schema(checker: Checker, definitions: Map<string, string>, portable = false) {
   const cache = new Map<number, string>()
+  const failed = new Map<number, Error>()
   const pending = new Set<number>()
   function print(type: Type | undefined): string {
-    assert(type)
+    assert(type, '缺少类型')
     const cached = cache.get(type.id)
     if (cached) return cached
+    const error = failed.get(type.id)
+    if (error) throw error
     assert(!pending.has(type.id), '循环 DTO')
     pending.add(type.id)
-    let text = render(type)
-    const name = type.isObjectType() ? type.getAliasSymbol()?.name : undefined
-    if (name && /^[A-Z]\w*$/u.test(name) && !type.getAliasTypeArguments().length) {
-      assert(!definitions.has(name) || definitions.get(name) === text, 'DTO 重名 ' + name)
-      definitions.set(name, text)
-      text = name
+    try {
+      const text = alias(type, render(type), definitions, portable)
+      cache.set(type.id, text)
+      return text
+    } catch (cause) {
+      if (cause instanceof Error) failed.set(type.id, cause)
+      throw cause
+    } finally {
+      pending.delete(type.id)
     }
-    pending.delete(type.id)
-    cache.set(type.id, text)
-    return text
   }
   function render(type: Type): string {
     if (type.flags & jsonScalarFlags) return checker.typeToString(type)
-    if (type.isUnionType()) return type.getTypes().map(print).join(' | ')
+    if (type.isUnionType())
+      return (
+        (portable ? recursiveJson(checker, type, definitions) : undefined) ??
+        type.getTypes().map(print).join(' | ')
+      )
+    if (portable) {
+      const special = portableType(checker, type, print)
+      if (special) return special
+    }
     if (type.isTypeReference() && checker.isArrayType(type)) {
       assert(!checker.isTupleType(type))
       return 'Array<' + print(checker.getTypeArguments(type)[0]) + '>'
     }
     assert(type.isObjectType() || type.isIntersectionType(), checker.typeToString(type))
-    const props = checker.getPropertiesOfType(type)
-    assert(props.length && !checker.getIndexInfosOfType(type).length, checker.typeToString(type))
-    return (
-      '{' +
-      props
-        .map((p) => {
-          const optional = p.flags & SymbolFlags.Optional
-          const decl = p.valueDeclaration?.resolve()
-          const literal =
-            decl && ts.isPropertyAssignment(decl) && ts.isStringLiteral(decl.initializer)
-              ? decl.initializer
-              : undefined
-          const value = literal ? checker.getTypeAtLocation(literal) : checker.getTypeOfSymbol(p)
-          assert(value, p.name)
-          const types =
-            optional && value.isUnionType()
-              ? value.getTypes().filter((t) => !(t.flags & TypeFlags.Undefined))
-              : [value]
-          assert(types.length)
-          return JSON.stringify(p.name) + (optional ? '?' : '') + ':' + types.map(print).join(' | ')
-        })
-        .join(';') +
-      '}'
-    )
+    return record(checker, type, print)
   }
   return print
 }
