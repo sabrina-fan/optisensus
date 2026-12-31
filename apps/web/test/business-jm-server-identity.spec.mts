@@ -3,8 +3,16 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
 import { createServer } from 'vite'
 
-test('JM-003 项目身份失败只呈现安全重试入口，恢复后仅向编辑器传递指纹', async ({ page }, info) => {
-  const server = await createServer({
+type WorkspaceModule = {
+  NarrationWorkspace: (props: {
+    projectId: string
+    workspaceId: string
+    canWrite: boolean
+  }) => Promise<ReactElement>
+}
+
+function identityServer() {
+  return createServer({
     configFile: false,
     ssr: { noExternal: ['next'] },
     oxc: { jsx: { runtime: 'automatic' } },
@@ -28,6 +36,17 @@ test('JM-003 项目身份失败只呈现安全重试入口，恢复后仅向编�
       },
     ],
   })
+}
+
+const identity = (id: string) =>
+  Response.json({
+    status: 'ok',
+    user: { id, name: 'test', email: 'mock@example.invalid' },
+    entry: { id: 'home', protected: true },
+  })
+
+test('JM-003 项目身份失败只呈现安全重试入口，恢复后仅向编辑器传递指纹', async ({ page }, info) => {
+  const server = await identityServer()
   const original = globalThis.fetch
   const requests: string[] = []
   let response = () => Response.json({}, { status: 401 })
@@ -45,21 +64,9 @@ test('JM-003 项目身份失败只呈现安全重试入口，恢复后仅向编�
   try {
     const { NarrationWorkspace } = (await server.ssrLoadModule(
       '/app/workbench/[workbench]/projects/[projectId]/narration/NarrationWorkspace.tsx',
-    )) as {
-      NarrationWorkspace: (props: {
-        projectId: string
-        workspaceId: string
-        canWrite: boolean
-      }) => Promise<ReactElement>
-    }
+    )) as WorkspaceModule
     const render = async () =>
       renderToStaticMarkup(await NarrationWorkspace({ projectId: 'p&1', workspaceId: 'w/2', canWrite: true }))
-    const identity = (id: string) =>
-      Response.json({
-        status: 'ok',
-        user: { id, name: 'test', email: 'mock@example.invalid' },
-        entry: { id: 'home', protected: true },
-      })
     for (const reply of [
       response,
       () => Response.json({ code: 'PASSWORD_CHANGE_REQUIRED' }, { status: 403 }),

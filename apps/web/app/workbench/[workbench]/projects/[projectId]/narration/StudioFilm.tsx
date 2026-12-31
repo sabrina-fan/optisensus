@@ -142,12 +142,16 @@ export function SegmentScreen({ workspaceId, projectId, currentTask, review }: S
       taskId={currentTask.id}
       index={slot.index}
       person={slot.person}
-      voice={slot.person ? taskMediaSnapshot(currentTask, 'voice') : undefined}
+      voice={referenceVoice(slot, currentTask)}
       version={version}
       status={version ? 'v' + segment.versionNumber + ' · ' + STATE_LABELS[segment.state] : '本段暂无视频'}
     />
   )
   return createPortal(player, slot.node)
+}
+
+function referenceVoice(slot: Slot, task: JmTask) {
+  return slot.person ? taskMediaSnapshot(task, 'voice') : undefined
 }
 
 type ClipProps = Pick<ScreenProps, 'workspaceId' | 'projectId'> & {
@@ -206,22 +210,10 @@ function Clip(props: ClipProps) {
       success: setAudioUrl,
     })
   }
-  const playing = url || audioUrl
+  const controls = { status, person, voice: props.voice, version, busy, label, open, close, listen }
   return (
     <>
-      <div className={css.controls}>
-        <strong>{status}</strong>
-        {(version || person) && (
-          <button type="button" disabled={busy} onClick={playing ? close : open}>
-            {busy ? '正在申请授权…' : playing ? '关闭预览' : label}
-          </button>
-        )}
-        {props.voice && !playing && (
-          <button type="button" disabled={busy} onClick={listen}>
-            试听音色参考
-          </button>
-        )}
-      </div>
+      <ClipControls {...controls} playing={url || audioUrl} />
       {failed && <span role="alert">无法播放，请核对素材与授权后再试。</span>}
       {audioUrl ? (
         <audio aria-label="任务音色参考" controls src={audioUrl} onError={fail} />
@@ -231,5 +223,43 @@ function Clip(props: ClipProps) {
         !version && <small>可先按时长试读，或在复核片段中上传视频。</small>
       )}
     </>
+  )
+}
+
+type Controls = Pick<ClipProps, 'status' | 'version' | 'person' | 'voice'> & {
+  playing: string
+  label: string
+  busy: boolean
+  open: () => void
+  close: () => void
+  listen: () => void
+}
+
+function ClipControls({
+  status,
+  version,
+  person,
+  voice,
+  busy,
+  playing,
+  label,
+  open,
+  close,
+  listen,
+}: Controls) {
+  return (
+    <div className={css.controls}>
+      <strong>{status}</strong>
+      {(version || person) && (
+        <button type="button" disabled={busy} onClick={playing ? close : open}>
+          {busy ? '正在申请授权…' : playing ? '关闭预览' : label}
+        </button>
+      )}
+      {voice && !playing && (
+        <button type="button" disabled={busy} onClick={listen}>
+          试听音色参考
+        </button>
+      )}
+    </div>
   )
 }

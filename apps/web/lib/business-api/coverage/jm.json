@@ -383,8 +383,8 @@
     "path": "{grantUrl}",
     "test": "apps/web/test/business-fields-jm-player.spec.mts",
     "kind": "api",
-    "mediaLine": 229,
-    "reason": "与签发共用 StudioFilm.tsx:229；人物参考播放器解码时长为 3 秒，切换当前段后清屏"
+    "mediaLine": 221,
+    "reason": "与签发共用 StudioFilm.tsx:221；人物参考播放器解码时长为 3 秒，切换当前段后清屏"
   },
   {
     "features": ["JM-002"],
@@ -395,7 +395,7 @@
     "path": "{grantUrl}",
     "test": "apps/web/test/business-jm-task-preview.spec.mts",
     "kind": "api",
-    "mediaLine": 227,
+    "mediaLine": 219,
     "reason": "任务音色只消费签发的预览地址，原副本 2 秒，同名替换 4 秒，拒绝时无音频"
   },
   {
@@ -2111,7 +2111,7 @@
     "path": "{grantUrl}",
     "test": "apps/web/test/business-fields-jm-player.spec.mts",
     "kind": "api",
-    "mediaLine": 229,
+    "mediaLine": 221,
     "reason": "与片段签发共用同一 video；切换至第二段后只申请一次，播放器采用本次授权地址并解码 4 秒蓝色片段，零派单"
   },
   {

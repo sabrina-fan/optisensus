@@ -240,6 +240,11 @@ function EditorFieldsTail(props: EditorFieldsProps) {
   )
 }
 
+function referencePerson({ canWrite, references, currentTask }: NarrationEditorProps) {
+  if (!canWrite || references.locked) return undefined
+  return taskMediaSnapshot(currentTask, 'person')
+}
+
 function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled: boolean }) {
   const { form, currentTask } = props
   const planned = form.script === currentTask?.script && props.segmentDrafts.length > 0
@@ -260,9 +265,7 @@ function StudioDesk({ props, disabled }: { props: NarrationEditorProps; disabled
         tour={form.kind === 'tour'}
         script={form.script}
         planned={planned}
-        person={
-          props.canWrite && !props.references.locked ? taskMediaSnapshot(currentTask, 'person') : undefined
-        }
+        person={referencePerson(props)}
         scenes={props.tour.detail?.task_id === currentTask?.id ? props.tour.detail?.segments : undefined}
         drafts={props.segmentDrafts}
         disabled={disabled}
