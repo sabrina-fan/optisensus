@@ -7,6 +7,12 @@ import { API } from 'typescript/unstable/sync'
 import { test } from 'vitest'
 import { generate } from './api-types.mts'
 import type { Operation } from './business-api-coverage.mts'
+import type {
+  Backend,
+  Browser,
+  HttpFailure,
+  NormalizedFailure,
+} from '../../apps/web/lib/business-api/generated/contracts.ts'
 
 type Report = {
   domains: string[]
@@ -175,3 +181,14 @@ test('生成契约不使用 any/unknown，并保持单文件低于维护行数�
   const lines = source.split('\n').filter((line) => line.trim() && !line.trim().startsWith('//'))
   assert(lines.length <= 400, `生成契约 ${lines.length} 行，超过 400 行维护上限`)
 }, 30000)
+
+test('生成契约导出后端路由、浏览器操作和统一失败类型', () => {
+  type PublicTypes = {
+    backend: keyof Backend
+    browser: keyof Browser
+    httpFailure: HttpFailure
+    normalizedFailure: NormalizedFailure
+  }
+  const expose = (types: PublicTypes) => types
+  assert.equal(typeof expose, 'function')
+})
