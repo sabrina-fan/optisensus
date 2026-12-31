@@ -172,7 +172,9 @@
 
 .covers button[aria-pressed='true'] {
   border-color: var(--os-color-accent);
-  box-shadow: 0 0 0 2px var(--os-color-surface), 0 0 0 3px var(--os-color-accent);
+  box-shadow:
+    0 0 0 2px var(--os-color-surface),
+    0 0 0 3px var(--os-color-accent);
 }
 
 .covers button:focus-visible {
@@ -383,4 +385,34 @@
   .covers button:hover .binding {
     transform: translateY(-1px);
   }
+}
+
+.settings,
+.actions {
+  grid-column: 1 / -1;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--os-color-text);
+}
+.settings fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: start;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+.settings fieldset > label:last-child {
+  align-self: center;
+}
+.settings input {
+  accent-color: var(--os-color-accent);
+}
+.actions {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  flex-wrap: wrap;
 }
