@@ -1,3 +1,4 @@
+import { importManifest } from './canvas-manifest-import.ts'
 import { saveCanvasPng, type PngUpload } from './canvas-png.ts'
 import { Inject, Injectable } from '@nestjs/common'
 import { AccessError, type AccessResult } from './access-policy.js'
@@ -269,15 +270,14 @@ export class CanvasService {
   async importCanvasPackage(route: CanvasRoute, body: unknown): Promise<AccessResult> {
     return this.withScope(route, 'import_canvas_package', true, async (scope) => {
       const input = this.parse(policy.parseImportCanvasPackageBody(body), scope, 'import_canvas_package')
+      const { workspaceId, workbench, cookieHeader } = route
       const store = await this.database.store()
-      const canvases = await store.importPackage({
-        scope: canvasScopeOf(scope),
-        package: input.package,
-        mediaDigests: input.mediaDigests,
-      })
-      for (const canvas of canvases) {
-        this.audit(scope, 'import_canvas_package', canvas.id, canvas.version)
-      }
+      const assets = () => this.assets.store()
+      const platform = () => this.platform()
+      const reauthorize = () =>
+        this.workbench.authorizeScope(workspaceId, workbench, cookieHeader, 'import_canvas_package', true)
+      const canvases = await importManifest(input, { scope, store, assets, platform, reauthorize })
+      for (const canvas of canvases) this.audit(scope, 'import_canvas_package', canvas.id, canvas.version)
       return { status: 201, body: { status: 'ok', canvases } }
     })
   }

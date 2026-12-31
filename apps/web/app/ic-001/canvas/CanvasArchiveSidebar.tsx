@@ -1,3 +1,4 @@
+import { CanvasManifest, HistoryImportLink } from './CanvasManifest.tsx'
 import { CanvasBatch } from './CanvasBatch.tsx'
 import type { WorkbenchDetail } from '../../../lib/workbench-model.ts'
 import type { ChangeEvent, RefObject } from 'react'
@@ -187,25 +188,28 @@ export function CanvasArchiveSidebar({
   imported: CanvasImport
   onSelect: (canvasId: string) => void | Promise<void>
 }) {
-  function finish(removed: Set<string>) {
-    collection.replaceSummaries((items) => items.filter((item) => !removed.has(item.id)))
-    if (collection.selectedId && removed.has(collection.selectedId)) {
-      collection.resetCanvas()
-      const url = new URL(window.location.href)
-      url.searchParams.delete('canvasId')
-      window.history.replaceState(window.history.state, '', url)
-    }
-    void collection.refresh()
-  }
   return (
     <aside className={styles.sidebar}>
       <CanvasListPanel
-        onFinish={finish}
+        onFinish={(removed) => finishRemoval(collection, removed)}
         detail={detail}
         collection={collection}
         busy={busy}
         onSelect={onSelect}
       />
+      {canWrite && (
+        <div className={styles.panel}>
+          {detail && <HistoryImportLink workspaceId={detail.workspace.id} />}
+          <CanvasManifest
+            key={collection.workspaceId}
+            workspaceId={collection.workspaceId}
+            disabled={busy !== null || collection.listLoading}
+            onImported={(copy) =>
+              collection.replaceSummaries((items) => [copy, ...items.filter((item) => item.id !== copy.id)])
+            }
+          />
+        </div>
+      )}
       <ArchiveImportPanel
         canWrite={canWrite}
         busy={busy}
@@ -217,4 +221,15 @@ export function CanvasArchiveSidebar({
       />
     </aside>
   )
+}
+
+function finishRemoval(collection: CanvasCollection, removed: Set<string>) {
+  collection.replaceSummaries((items) => items.filter((item) => !removed.has(item.id)))
+  if (collection.selectedId && removed.has(collection.selectedId)) {
+    collection.resetCanvas()
+    const url = new URL(window.location.href)
+    url.searchParams.delete('canvasId')
+    window.history.replaceState(window.history.state, '', url)
+  }
+  void collection.refresh()
 }

@@ -1,0 +1,60 @@
+.manifest {
+  font-size: 14px;
+  line-height: 1.5;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-block: 10px;
+}
+.manifest summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.manifest p {
+  margin-block: 10px;
+}
+.manifest fieldset {
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  max-width: 620px;
+}
+.manifest legend {
+  color: var(--os-color-text-muted);
+  font-size: 13px;
+  padding: 0;
+}
+.manifest fieldset label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 5px;
+  cursor: pointer;
+}
+.manifest fieldset label:has(:checked) {
+  background: var(--os-color-accent-soft);
+  border-radius: 6px;
+}
+.manifest input {
+  accent-color: var(--os-color-accent);
+}
+.manifest small {
+  display: block;
+  color: var(--os-color-danger);
+}
+.manifest fieldset div {
+  margin-top: 10px;
+}
+.manifest a {
+  color: var(--os-color-accent);
+  font-weight: 600;
+}
+
+.history {
+  display: inline-block;
+  justify-self: start;
+  font-size: 14px;
+  color: var(--os-color-accent);
+  padding-block: 8px;
+  text-underline-offset: 3px;
+}

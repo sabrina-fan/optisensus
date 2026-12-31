@@ -97,7 +97,7 @@ function sourceOf(item: unknown) {
 
 export function importRequest(input: CanvasPackageImport) {
   try {
-    const { package: manifest, mediaDigests } = input
+    const { package: manifest, mediaDigests, requestId } = input
     if (manifest.app !== 'infinite-canvas' || manifest.version !== 3 || !Array.isArray(manifest.projects))
       return
     const sources = []
@@ -106,7 +106,7 @@ export function importRequest(input: CanvasPackageImport) {
       if (!source) return
       sources.push(source)
     }
-    return { sources, body: JSON.stringify({ package: manifest, mediaDigests }) }
+    return { sources, body: JSON.stringify({ package: manifest, mediaDigests, requestId }) }
   } catch {
     return
   }
