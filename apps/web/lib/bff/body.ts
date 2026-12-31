@@ -46,11 +46,12 @@ export async function bufferedRequest(
   const result = await readBoundedStream(request.body, limit, request.signal)
   if (request.signal.aborted) return { ok: false, response: unavailable(domain, true) }
   if (!result.ok) return failure(domain, result.tooLarge, draft)
-  const { buffer, byteLength } = result.bytes
-  const data =
-    buffer instanceof ArrayBuffer && buffer.byteLength === byteLength ? buffer : result.bytes.slice().buffer
-  return {
-    ok: true,
-    body: byteLength === 0 && domain !== 'CANVAS_ARCHIVE' ? undefined : data,
-  }
+  return { ok: true, body: requestBuffer(result.bytes, domain) }
+}
+
+function requestBuffer(bytes: Uint8Array, domain: BusinessDomain): ArrayBuffer | undefined {
+  const { buffer, byteLength } = bytes
+  if (byteLength === 0 && domain !== 'CANVAS_ARCHIVE') return undefined
+  if (buffer instanceof ArrayBuffer && buffer.byteLength === byteLength) return buffer
+  return bytes.slice().buffer
 }

@@ -19,18 +19,24 @@ const pending = (row: Row) => row.kind === 'gap' || row.kind === 'pending'
 const gap = (row: Row) => pending(row) || !row.entry || !row.test
 const rank = ['unverified', 'client-call-static', 'client-result-static']
 
+function sameEndpoint(old: Row, row: Row) {
+  return (
+    old.kind === row.kind && old.client === row.client && old.method === row.method && old.path === row.path
+  )
+}
+
+function preservesEvidence(old: Row, row: Row) {
+  return (
+    (old.verification === 'static' || row.verification === old.verification) &&
+    rank.indexOf(row.testLink) >= rank.indexOf(old.testLink)
+  )
+}
+
 function preserves(old: Row, row: Row) {
   if (old.operation !== row.operation || (old.entry && old.entry !== row.entry) || (old.test && !row.test))
     return false
   if (pending(old) && !pending(row)) return !gap(row)
-  return (
-    old.kind === row.kind &&
-    old.client === row.client &&
-    old.method === row.method &&
-    old.path === row.path &&
-    (old.verification === 'static' || row.verification === old.verification) &&
-    rank.indexOf(row.testLink) >= rank.indexOf(old.testLink)
-  )
+  return sameEndpoint(old, row) && preservesEvidence(old, row)
 }
 
 function expand(rows: Row[]) {

@@ -39,13 +39,17 @@ export async function readBoundedStream(
   } finally {
     detach()
   }
+  return { ok: true, bytes: combineChunks(chunks, total) }
+}
+
+function combineChunks(chunks: readonly Uint8Array[], total: number) {
   const bytes = new Uint8Array(total)
   let offset = 0
   for (const chunk of chunks) {
     bytes.set(chunk, offset)
     offset += chunk.byteLength
   }
-  return { ok: true, bytes }
+  return bytes
 }
 
 export function declaredLengthExceeds(request: Request, limit: number): boolean {
@@ -108,16 +112,8 @@ export async function openBoundedRequestBody(
       const { done, value } = await reader.read()
       if (request.signal.aborted) return { ok: false, tooLarge: false, unreadable: true }
       if (done) {
-        const combined = new Uint8Array(total)
-        let offset = 0
-        for (const chunk of chunks) {
-          combined.set(chunk, offset)
-          offset += chunk.byteLength
-        }
-        if (total === 0) return { ok: true, body: undefined, streaming: false }
-        const copy = new ArrayBuffer(total)
-        new Uint8Array(copy).set(combined)
-        return { ok: true, body: copy, streaming: false }
+        const body = total === 0 ? undefined : combineChunks(chunks, total).buffer
+        return { ok: true, body, streaming: false }
       }
       total += value.byteLength
       if (total > limit) {

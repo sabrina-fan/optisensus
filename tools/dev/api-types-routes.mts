@@ -40,12 +40,20 @@ function pathOf(checker: Checker, node?: ts.Node): string {
     )
   if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken)
     return pathOf(checker, node.left) + pathOf(checker, node.right)
+  return referencedPath(checker, node)
+}
+
+function referencedPath(checker: Checker, node: ts.Node): string {
   if (ts.isIdentifier(node)) {
     const value = declaration(checker, node)
     if (ts.isVariableDeclaration(value) && value.initializer) return pathOf(checker, value.initializer)
   }
+  if (ts.isCallExpression(node)) return slicedPath(checker, node)
+  throw new Error('无法解析路由 ' + node.getText())
+}
+
+function slicedPath(checker: Checker, node: ts.CallExpression): string {
   if (
-    ts.isCallExpression(node) &&
     ts.isPropertyAccessExpression(node.expression) &&
     node.expression.name.text === 'slice' &&
     node.arguments[0]?.getText() === '0'
@@ -77,13 +85,17 @@ function methods(checker: Checker, controller: ts.ClassDeclaration): ts.MethodDe
 }
 
 export type Route = { route: string; handler: string; node: ts.MethodDeclaration }
-export function mounted(project: Project) {
+function registeredControllers(project: Project) {
   const root = project.program.getSourceFile(resolve('apps/api/src/app.module.ts'))
   assert(root)
   const registration = nodes(root, ts.isPropertyAssignment).filter((p) => p.name.getText() === 'controllers')
   assert(registration.length === 1 && registration[0])
+  return controllers(project.checker, registration[0].initializer)
+}
+
+export function mounted(project: Project) {
   const routes: Route[] = []
-  for (const controller of controllers(project.checker, registration[0].initializer)) {
+  for (const controller of registeredControllers(project)) {
     const prefix = decorators(controller).find((c) => c.expression.getText() === 'Controller')
     assert(prefix, controller.name?.getText())
     for (const node of methods(project.checker, controller)) {

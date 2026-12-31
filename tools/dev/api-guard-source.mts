@@ -41,22 +41,28 @@ function directCall(ref: SgNode) {
     : undefined
 }
 
-function literalRequest(call: SgNode, bindings: Binding[]) {
-  const [url, options] =
-    call
-      .field('arguments')
-      ?.children()
-      .filter((n) => n.isNamed() && n.kind() !== 'comment') ?? []
-  if (url?.kind() !== 'string' || (options && options.kind() !== 'object')) return false
-  const fields = options?.children().filter((n) => n.isNamed() && n.kind() !== 'comment') ?? []
+function operands(node: SgNode | null | undefined) {
+  return node?.children().filter((n) => n.isNamed() && n.kind() !== 'comment') ?? []
+}
+
+function literalMethod(options: SgNode | undefined) {
+  if (!options) return 'GET'
+  if (options.kind() !== 'object') return undefined
+  const fields = operands(options)
   if (fields.some((n) => n.kind() !== 'pair' || n.field('key')?.kind() === 'computed_property_name'))
-    return false
+    return undefined
   const methods = fields.filter((n) => n.field('key')?.text().replace(/['"]/gu, '') === 'method')
+  if (!methods.length) return 'GET'
   const method = methods[0]?.field('value')
-  if (methods.length && (methods.length !== 1 || method?.kind() !== 'string')) return false
-  return bindings.find((row) =>
-    matches(row, { client: row.client, method: method ? value(method) : 'GET', path: value(url) }),
-  )
+  return methods.length === 1 && method?.kind() === 'string' ? value(method) : undefined
+}
+
+function literalRequest(call: SgNode, bindings: Binding[]) {
+  const [url, options] = operands(call.field('arguments'))
+  if (url?.kind() !== 'string') return undefined
+  const method = literalMethod(options)
+  if (method === undefined) return undefined
+  return bindings.find((row) => matches(row, { client: row.client, method, path: value(url) }))
 }
 
 // 路由转发与守卫的例外限定到已有调用。其他页面例外复用双向检查的一次性登记。
@@ -114,41 +120,63 @@ function movedForwarder(call: SgNode, prior: SgNode) {
   })
 }
 
+function consume(previous: string[], key: string) {
+  const index = previous.indexOf(key)
+  if (index < 0) return false
+  previous.splice(index, 1)
+  return true
+}
+
+function bindingsAt(path: string, ref: SgNode, functions: SgNode[], rows: Binding[]) {
+  const fn = owner(ref)
+  if (!fn || functions.find((n) => line(n) === line(fn))?.id() !== fn.id()) return []
+  return rows.filter((row) => row.locations.includes(path + ':' + line(fn)))
+}
+
+function uniqueRequest(ref: SgNode, refs: SgNode[], bound: Binding[]) {
+  const call = directCall(ref)
+  const matched = call && literalRequest(call, bound)
+  if (!matched) return false
+  const fn = owner(ref)
+  return !refs.some((other) => {
+    if (other.id() === ref.id() || owner(other)?.id() !== fn?.id()) return false
+    const next = directCall(other)
+    return next && literalRequest(next, [matched])
+  })
+}
+
+function allowedForwarder(path: string, ref: SgNode, allowed: Set<number>, prior: SgNode) {
+  const call = directCall(ref)
+  return call && allowed.has(line(ref)) && path.endsWith('-proxy.ts') && movedForwarder(call, prior)
+}
+
 function inspectRequests(path: string, root: SgNode, prior: SgNode, rows: Binding[]) {
   const refs = references(root)
   if (!refs.length) return []
   const allowed = exceptions(path, root.text())
   const previous = references(prior).map((ref) => signature(site(ref)))
-  const errors: string[] = []
   const functions = nodes(root, 'function_declaration')
-  for (const ref of refs) {
+  return refs.flatMap((ref) => {
     const call = directCall(ref)
-    const fn = owner(ref)
-    const bound =
-      fn && functions.find((n) => line(n) === line(fn))?.id() === fn.id()
-        ? rows.filter((row) => row.locations.includes(path + ':' + line(fn)))
-        : []
-    const key = signature(site(ref))
-    const index = previous.indexOf(key)
-    if (index >= 0) {
-      previous.splice(index, 1)
-      if (allowed.has(line(ref)) || adapter(path, ref)) continue
-      if (bound.length && (call || ref.parent()?.kind() === 'required_parameter')) continue
+    const bound = bindingsAt(path, ref, functions, rows)
+    if (consume(previous, signature(site(ref)))) {
+      if (allowed.has(line(ref)) || adapter(path, ref)) return []
+      if (bound.length && (call || ref.parent()?.kind() === 'required_parameter')) return []
     }
-    if (call && allowed.has(line(ref)) && path.endsWith('-proxy.ts') && movedForwarder(call, prior)) continue
-    const matched = call && bound.length && literalRequest(call, bound)
-    if (
-      matched &&
-      !refs.some((other) => {
-        if (other.id() === ref.id() || owner(other)?.id() !== fn?.id()) return false
-        const next = directCall(other)
-        return next && literalRequest(next, [matched])
-      })
-    )
-      continue
-    errors.push(path + ':' + line(ref) + ' 未登记请求或绕过共享 API ' + ref.text())
-  }
-  return errors
+    if (allowedForwarder(path, ref, allowed, prior)) return []
+    if (uniqueRequest(ref, refs, bound)) return []
+    return [path + ':' + line(ref) + ' 未登记请求或绕过共享 API ' + ref.text()]
+  })
+}
+
+function jsonBlock(block: SgNode) {
+  const tag = block.children()[0]
+  const type = tag && nodes(tag, 'attribute').find((attr) => attributeName(attr) === 'type')
+  return type && /^application\/(?:ld\+)?json$/iu.test(nodes(type, 'attribute_value')[0]?.text().trim() ?? '')
+}
+
+function attributeName(attr: SgNode) {
+  return attr.children()[0]?.text().toLowerCase() ?? ''
 }
 
 function htmlErrors(path: string, source: string) {
@@ -160,15 +188,11 @@ function htmlErrors(path: string, source: string) {
       errors.push(path + ':' + (line(node) + line(ref) - 1) + ' 独立页面绕过共享 API ' + ref.text())
   }
   for (const block of nodes(root, 'script_element')) {
-    const tag = block.children()[0]
-    const type =
-      tag && nodes(tag, 'attribute').find((attr) => attr.children()[0]?.text().toLowerCase() === 'type')
-    if (type && /^application\/(?:ld\+)?json$/iu.test(nodes(type, 'attribute_value')[0]?.text().trim() ?? ''))
-      continue
+    if (jsonBlock(block)) continue
     for (const body of nodes(block, 'raw_text')) script(body)
   }
   for (const attr of nodes(root, 'attribute')) {
-    const name = attr.children()[0]?.text().toLowerCase() ?? ''
+    const name = attributeName(attr)
     const content = nodes(attr, 'attribute_value')[0]
     if (!content) continue
     if (name.startsWith('on') || /^javascript:/iu.test(content.text())) script(content)
@@ -203,14 +227,15 @@ export function inspectSource(
   const prior = before === source ? root : parse(lang, before).root()
   const errors = inspectRequests(path, root, prior, rows)
   errors.push(...inspectWrappers(path, root, prior, legacy, rows))
-  const previous = paths(prior).map((n) => signature(n.parent()?.parent() ?? n))
-  for (const part of paths(root)) {
-    const key = signature(part.parent()?.parent() ?? part)
-    const index = previous.indexOf(key)
-    if (index >= 0 && !path.startsWith('apps/web/public/')) {
-      previous.splice(index, 1)
-      continue
-    }
+  errors.push(...inspectPaths(path, root, prior, rows))
+  return errors
+}
+
+function inspectPaths(path: string, root: SgNode, prior: SgNode, rows: Binding[]) {
+  const key = (part: SgNode) => signature(part.parent()?.parent() ?? part)
+  const previous = paths(prior).map(key)
+  return paths(root).flatMap((part) => {
+    if (!path.startsWith('apps/web/public/') && consume(previous, key(part))) return []
     const fn = owner(part)
     if (
       fn &&
@@ -218,10 +243,9 @@ export function inspectSource(
         (row) => row.locations.includes(path + ':' + line(fn)) && matches(row, { ...row, path: part.text() }),
       )
     )
-      continue
-    errors.push(path + ':' + line(part) + ' 未登记业务地址 ' + part.text())
-  }
-  return errors
+      return []
+    return [path + ':' + line(part) + ' 未登记业务地址 ' + part.text()]
+  })
 }
 
 // 传输函数允许客户端调用，页面只调用业务方法。别名以实际 import 绑定为准。
@@ -233,17 +257,21 @@ const lowLevel = new Map([
   ['book-studio-client-request', 'requestObject'],
 ])
 
+function importedTransport(statement: SgNode) {
+  const file = statement
+    .field('source')
+    ?.text()
+    .slice(1, -1)
+    .split('/')
+    .at(-1)
+    ?.replace(/\.[jt]s$/u, '')
+  return lowLevel.get(file ?? '')
+}
+
 function wrapperCalls(root: SgNode) {
   const names = new Set<string>()
   for (const statement of nodes(root, 'import_statement')) {
-    const file = statement
-      .field('source')
-      ?.text()
-      .slice(1, -1)
-      .split('/')
-      .at(-1)
-      ?.replace(/\.[jt]s$/u, '')
-    const method = lowLevel.get(file ?? '')
+    const method = importedTransport(statement)
     if (!method) continue
     for (const spec of nodes(statement, 'import_specifier')) {
       if (nodeName(spec) === method) names.add(spec.field('alias')?.text() ?? method)
@@ -255,36 +283,23 @@ function wrapperCalls(root: SgNode) {
   return nodes(root, 'call_expression').filter((call) => names.has(call.field('function')?.text() ?? ''))
 }
 
+function registeredWrapper(path: string, call: SgNode, calls: SgNode[], rows: Binding[]) {
+  const fn = owner(call)
+  if (!fn) return false
+  const bound = rows.filter((row) => row.locations[0] === path + ':' + line(fn))
+  return literalRequest(call, bound) && calls.filter((other) => owner(other)?.id() === fn.id()).length === 1
+}
+
 function inspectWrappers(path: string, root: SgNode, prior: SgNode, legacy: string[], rows: Binding[]) {
-  const errors: string[] = []
   const calls = wrapperCalls(root)
-  if (!calls.length) return errors
+  if (!calls.length) return []
   const previous = wrapperCalls(prior).map(signature)
-  for (const call of calls) {
+  const library = path.startsWith('apps/web/lib/') && !path.endsWith('x')
+  return calls.flatMap((call) => {
+    const existing = consume(previous, signature(call))
+    if (library && (existing || registeredWrapper(path, call, calls, rows))) return []
     const item = path + ':' + line(call) + ' 页面直调底层传输 ' + call.field('function')?.text()
-    const index = previous.indexOf(signature(call))
-    const fn = owner(call)
-    if (path.startsWith('apps/web/lib/') && !path.endsWith('x')) {
-      if (index >= 0) {
-        previous.splice(index, 1)
-        continue
-      }
-      const bound = fn ? rows.filter((row) => row.locations[0] === path + ':' + line(fn)) : []
-      if (
-        literalRequest(call, bound) &&
-        calls.filter((other) => owner(other)?.id() === fn?.id()).length === 1
-      )
-        continue
-    }
-    if (
-      path === 'apps/web/app/ic-015/remake/remake-replica-speech.ts' &&
-      index >= 0 &&
-      owner(call)?.field('name')?.text() === 'speechProfiles' &&
-      call.text() === "requestJson('/api/workbench', { signal: AbortSignal.timeout(5000) })"
-    ) {
-      previous.splice(index, 1)
-      legacy.push(item)
-    } else errors.push(item)
-  }
-  return errors
+    if (existing) legacy.push(item)
+    return [item]
+  })
 }

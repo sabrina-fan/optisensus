@@ -131,9 +131,11 @@ test('共享传输底层的别名、命名空间和已有绕行逐个核对', ()
   const before =
     "import {requestJson} from '../../../lib/remake-http.ts';function speechProfiles(){return requestJson('/api/workbench', { signal: AbortSignal.timeout(5000) })}"
   const legacy: string[] = []
-  assert.deepEqual(inspectSource(file, before, [], before, legacy), [])
+  assert.deepEqual(inspectSource(file, before, [], before, legacy), [
+    file + ':1 页面直调底层传输 requestJson',
+  ])
   assert.equal(legacy.length, 1)
-  assert.ok(inspectSource(file, before + ';requestJson(path)', [], before).length)
+  assert.equal(inspectSource(file, before + ';requestJson(path)', [], before).length, 2)
   for (const code of [
     "import {requestJson as send} from '../../../lib/remake-http.ts';send(path)",
     "import * as http from '../../../lib/image-creation-http.ts';http.requestImageJson(url)",
