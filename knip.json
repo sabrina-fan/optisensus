@@ -6,6 +6,7 @@
       },
       "entry": [
         ".agents/skills/verify-optisensus/scripts/verify-route.mjs",
+        ".scratch/jm-home/{preview.mts,connected.js,studio-api.ts}",
         "devices/media/{preview,preview.test}.mts",
         "tools/migration/{run,preview,imports,contracts.test,isolation.test,layers.test,browser.spec,playwright.config}.?([mc])ts",
         "tools/migration/targets/*.mts",

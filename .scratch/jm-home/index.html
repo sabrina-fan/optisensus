@@ -1,0 +1,1371 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>即梦工作台 · Optisensus</title>
+    <script>
+      ;(function () {
+        try {
+          var t = localStorage.getItem('optisensus-theme')
+          if (t !== 'light' && t !== 'dark') {
+            t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          }
+          document.documentElement.setAttribute('data-theme', t)
+        } catch (e) {
+          /* file:// 存储不可用时使用默认浅色 */
+        }
+      })()
+    </script>
+    <link rel="stylesheet" href="../../docs/prototypes/redesign/styles/tokens.css" />
+    <link rel="stylesheet" href="../../docs/prototypes/redesign/styles/pages.css" />
+    <link rel="stylesheet" href="../../docs/prototypes/redesign/styles/studio.css" />
+  <style>
+      .jm-links {display:grid;gap:2px}
+      .jm-links button{font-size:12px;height:33px}
+      .jm-links [aria-current="page"]{background:var(--os-color-accent-soft);color:var(--os-color-accent-soft-text)}
+      .jm-params{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;border-top:1px solid var(--os-color-border);padding-top:14px}
+      .jm-params label,.jm-params select,.jm-params input{min-width:0;width:100%}
+      .jm-params label:first-child{grid-column:span 2}
+      .jm-cast #openCast,.jm-cues #editLine{margin-left:auto}
+      .jm-run-row small{font-size:12px;color:var(--os-color-text-muted)}
+      .jm-run-row #apiEstimate{margin-left:auto}
+      #batchMeter{accent-color:var(--os-color-accent);width:100%}
+      .jm-stage .portrait{max-height:39dvh}
+      .jm-params label:last-child{grid-column:auto}
+      @media(max-width:1100px){.jm-params label:nth-child(2){grid-column:span 2}}
+      @media(max-width:620px){
+        .jm-main .jm-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+        .jm-main .jm-toolbar span{display:inline}
+        .jm-main .jm-toolbar button{height:38px}
+        .jm-main .jm-toolbar .ico{display:none}
+        .jm-main .jm-mini,.jm-main .jm-split{min-height:38px}
+        .jm-main .jm-stage-col{display:contents}
+        .jm-main .jm-edit-col{display:contents}
+        .jm-script-panel{order:1}
+        .jm-cast{order:2}
+        .jm-stage{order:3}
+        .jm-mode{order:4}
+        .jm-run{order:5}
+        .jm-cues{order:6}
+      }
+      .jm-panel .field>input:invalid{border-color:var(--os-color-danger)}
+      @media(max-width:1100px){
+        .jm-params{grid-template-columns:repeat(2,minmax(0,1fr))}
+      }
+      @media(max-width:860px){
+        .jm-links{grid-template-columns:repeat(5,1fr)}
+        .jm-links .ico{display:none}
+        .jm-links button{font-size:11px;padding:0}
+        .jm-side .jm-tool{height:38px}
+        .jm-side .jm-new{position:absolute;right:12px;top:8px;font-size:12px}
+        .jm-side{position:relative}
+        .jm-brand .overline{display:none}
+        .jm-side-label{display:none}
+        .jm-script-panel #script,.jm-panel .field input,.jm-panel .field select{font-size:16px}
+        .jm-main .jm-toolbar{max-width:100%;flex-wrap:wrap}
+      }
+    </style>
+  </head>
+  <body class="page">
+    <div id="appbar"></div>
+    <main class="page-main" id="view"></main>
+    <script src="../../docs/prototypes/redesign/scripts/art.js"></script>
+    <script src="../../docs/prototypes/redesign/scripts/sprite.js"></script>
+    <script src="../../docs/prototypes/redesign/scripts/shell-controls.js"></script>
+    <script src="../../docs/prototypes/redesign/scripts/shell.js"></script>
+    <script>
+/* UI-002 · jm-core.js · JM-001 离线调整 */
+/* Optisensus · 即梦工作台：口播任务、分镜、报价、复核、合成与模板（离线演示） */
+const jmStudio = (function () {
+  'use strict'
+  const { store, report } = OS
+
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2))
+  const clone = (v) => JSON.parse(JSON.stringify(v))
+  const POS = ['50% 55%', '82% 30%', '18% 72%', '62% 42%']
+  const tempFiles = new Map()
+
+  const PLACES = ['产品工厂', '别墅生活', '豪华游艇', '豪华游船', '海边出行', '城市日常']
+  /* ─────────────── 任务状态 ─────────────── */
+
+  const tasks = store.get('jmTasks', [
+    { name: '沙丘之上', text: '日落前的最后五分钟，风把沙丘一层层推向远方。\n沿着这条金色的山脊，和我一起走进暮色。', tour: false },
+    { name: '黄昏漫游', text: '跟我从营地出发，沿着这条小路走到观景台。\n今天的最后一站，是落日下的沙海。', tour: true },
+  ])
+  let current = Math.min(store.get('jmCurrent', 0), Math.max(0, tasks.length - 1))
+  if (current < 0) current = 0
+  const recycle = store.get('jmRecycle', [])
+  const people = store.get('jmPeople', [{ name: '阿宁 · 温暖叙述' }, { name: '小禾 · 明快自然' }])
+  const state = {
+    current,
+    preferred: store.get('jmPreferred', 0),
+    authorized: true,
+    portraitIdx: 0,
+    portraitRun: false,
+  }
+
+  function markDraft() {
+    store.set('jmTasks', tasks)
+    store.set('jmCurrent', state.current)
+    store.set('jmRecycle', recycle)
+    store.set('jmPeople', people)
+    store.set('jmPreferred', state.preferred)
+  }
+
+  function task() {
+    const t = tasks[state.current] || tasks[0]
+    if (!Array.isArray(t.checks)) t.checks = []
+    return t
+  }
+
+  function parts() {
+    return task().text.split('\n').map((s) => s.trim()).filter(Boolean)
+  }
+
+  function signature() {
+    const t = task()
+    return JSON.stringify([t.text, t.story, t.person, t.voice, t.tour, t.place, t.lens, t.route, t.plan, t.refs, t.refMedia, t.outfit, t.clothing, t.backdrop, t.durations, t.hints, t.tails, t.model, t.ratio, t.rate, t.description])
+  }
+
+  function validParts() {
+    return !task().waiting && task().signature === signature() && parts().length > 0 && task().stage !== '已暂停'
+  }
+
+  function hasClip(i) {
+    const t = task()
+    return t.signature === signature() && !t.waiting && !!(t.clips?.[i] || t.regenerated?.[i] || t.receipt)
+  }
+
+  const amount = (t = task()) => Number(t.spent || 0)
+  const budget = (t = task()) => Number(t.budget || 600)
+
+  function invalidate(t = task()) {
+    if (t.waiting) return
+    delete t.batch
+    t.stage = '草稿'
+    t.signature = ''
+    t.checks = []
+    t.waiting = false
+    t.regenerated = {}
+  }
+
+  function allowed(cost = 0) {
+    if (!state.authorized) {
+      jmStudio.platformLogin()
+      return false
+    }
+    if (cost + amount() > budget()) {
+      jmStudio.budgetPanel()
+      report('余额不足，还差 ' + (cost + amount() - budget()) + ' 积分')
+      return false
+    }
+    return true
+  }
+
+  function localURL(file) {
+    const url = URL.createObjectURL(file)
+    tempFiles.set(url, file)
+    return url
+  }
+
+  function mvDownload(file, name) {
+    OS.download(name, file, file.type)
+  }
+
+  function mediaEvent(el, event) {
+    return new Promise((resolve, reject) => {
+      const stop = new AbortController()
+      const timer = setTimeout(fail, 8000)
+      function finish() {
+        clearTimeout(timer)
+        stop.abort()
+      }
+      function fail() {
+        finish()
+        reject(Error('媒体无法解码或定位，请检查文件'))
+      }
+      el.addEventListener(event, () => { finish(); resolve() }, { signal: stop.signal })
+      el.addEventListener('error', fail, { signal: stop.signal })
+    })
+  }
+
+  async function soundData(src) {
+    const blob = tempFiles.get(src)
+    if (!blob) throw new Error('请选择本地文件')
+    const ctx = new AudioContext()
+    try {
+      return await ctx.decodeAudioData(await blob.arrayBuffer())
+    } finally {
+      void ctx.close()
+    }
+  }
+
+  const clipVersion = (t, i) => t.picked?.[i] || t.versions?.[i] || 1
+
+  return {
+    uid, clone, POS, tempFiles, PLACES, tasks, recycle, people, state, markDraft, task, parts,
+    signature, validParts, hasClip, amount, budget, invalidate, allowed, localURL, mvDownload,
+    mediaEvent, soundData, clipVersion,
+  }
+})()
+
+    </script>
+    <script src="../../docs/prototypes/redesign/scripts/jm-tasks.js"></script>
+    <script src="../../docs/prototypes/redesign/scripts/jm-speech.js"></script>
+    <script src="../../docs/prototypes/redesign/scripts/jm-scenes.js"></script>
+    <script>
+/* UI-002 · jm-generation.js · JM-001 离线调整 */
+;(function () {
+  'use strict'
+  const { $, $$, esc, toast, sheet, closeSheet, report, pick, input, note, artBox } = OS
+  const { uid, clone, tasks, state, markDraft, task, parts, signature, amount, budget, invalidate, allowed } = jmStudio
+
+  /* ─────────────── 预算 / 报价 / 生成 ─────────────── */
+
+  function budgetPanel() {
+    sheet({
+      title: '积分预算',
+      overline: 'Budget',
+      html:
+        input('预算上限', String(task().budget || 600), 'amount', 'number') +
+        `<p class="lead" id="budgetInvalid" hidden style="color:var(--os-color-danger)">请输入正整数</p>` +
+        `<button type="button" class="btn primary" id="saveBudget">保存积分预算</button>`,
+      onOpen(dlg) {
+        $('#saveBudget', dlg).addEventListener('click', () => {
+          const n = Number($('#amount', dlg).value)
+          if (Number.isSafeInteger(n) && n > 0) {
+            task().budget = n
+            markDraft()
+            closeSheet()
+            jmStudio.render()
+          } else $('#budgetInvalid', dlg).hidden = false
+        })
+      },
+    })
+  }
+
+  function estimate(lines = parts()) {
+    return lines.reduce((sum, line) => sum + Math.ceil(Array.from(line).length / (task().rate || 6.3)) * 0.5, 0)
+  }
+  jmStudio.estimate = estimate
+  function quote() {
+    const bad = $('.jm-main input:invalid')
+    if (bad) { closeSheet(); bad.reportValidity(); return }
+    const t = task()
+    const capCny = t.apiCap || 100
+    const costCny = estimate()
+    const over = (t.apiSpent || 0) + costCny > capCny
+    if (task().waiting) return recovery()
+    const price = parts().length * 30
+    const cap = budget()
+    const spent = amount()
+    sheet({
+      title: '检查素材与报价',
+      overline: 'Quote',
+      html:
+        `<p class="lead">${esc(t.model || 'Seedance 2.5')} · ${esc(t.ratio || '9:16')} · ${t.rate || 6.3} 字/秒 · ${parts().length} 段</p>
+        <p>API 预估 ¥${costCny.toFixed(2)} · 已用 ¥${(t.apiSpent || 0).toFixed(2)} / ¥${capCny}</p>
+        <p class="lead">按每秒 ¥0.50 模拟，网页积分单独规划。</p>` +
+        `<p class="serif" style="font-size:30px;margin:6px 0">${price} / ${cap} 积分</p>` +
+        `<p class="lead">已消费 ${spent} · 剩余 ${Math.max(0, cap - spent)} · 差额 ${Math.max(0, price + spent - cap)}<br>每段按 30 积分模拟，不产生真实费用。</p>` +
+        (!state.authorized
+          ? `<button type="button" class="btn primary" id="quoteAuth">模拟登录并授权</button>`
+          : !price
+            ? `<p class="lead">请先输入文案</p>`
+            : over ? '<button class="btn primary" id="apiAdjust">超出 API 预算 · 调整预算</button>'
+            : price + spent > cap
+              ? `<button type="button" class="btn primary" id="quoteBudget">预算不足 · 调整预算</button>`
+              : `<div class="row"><button type="button" class="btn primary" id="runSample">${t.batch?.key === signature() ? '继续模拟生成':'开始模拟生成'}</button><button type="button" class="btn" id="interruptRun">模拟提交中断</button></div>`),
+      onOpen(dlg) {
+        $('#apiAdjust',dlg)?.addEventListener('click',()=>{closeSheet();$('#apiCap').focus()})
+        const qa = $('#quoteAuth', dlg)
+        if (qa) qa.addEventListener('click', jmStudio.platformLogin)
+        const qb = $('#quoteBudget', dlg)
+        if (qb) qb.addEventListener('click', budgetPanel)
+        const rs = $('#runSample', dlg)
+        if (rs) rs.addEventListener('click', runSample)
+        const ir = $('#interruptRun', dlg)
+        if (ir) ir.addEventListener('click', interruptRun)
+      },
+    })
+  }
+
+  function resetClips(t) {
+    Object.assign(t, { versions: {}, variants: {}, voiceReview: {}, picked: {}, checks: [], clips: {}, regenerated: {}, receipt: null })
+  }
+
+  function finishRun(t, id, cost) {
+    resetClips(t)
+    delete t.beforeOrder
+    delete t.batch
+    t.apiSpent = (t.apiSpent || 0) + estimate()
+    t.spent = amount() + cost
+    t.stage = '待复核'
+    t.waiting = false
+    t.signature = signature()
+    t.receipt = id
+    markDraft()
+    closeSheet()
+    jmStudio.render()
+  }
+
+  function runSample() {
+    const t = task()
+    const cost = parts().length * 30
+    if (t.waiting) return recovery()
+    if (!cost || !allowed(cost)) return
+    const key = signature()
+    const total = parts().length
+    const batch = t.batch?.key === key ? t.batch : {key, done:0}
+    t.batch = batch
+    const dlg = sheet({
+      title:'分段生成',overline:'Run',
+      html:'<p class="lead">本地模拟，全部完成后才记录示例用量。</p><progress id="batchMeter"></progress><p id="batchStatus" role="status"></p><button class="btn" id="pauseRun">停止后续生成</button>'
+    })
+    const meter = $('#batchMeter',dlg)
+    meter.max = total
+    let timer
+    function pause() {
+      clearTimeout(timer)
+      if (t.batch !== batch) return
+      markDraft()
+      if (task() === t) jmStudio.render()
+    }
+    dlg.addEventListener('close',pause,{once:true})
+    $('#pauseRun',dlg).onclick = closeSheet
+    function next() {
+      if (!dlg.open || !meter.isConnected || task() !== t || key !== signature()) return
+      meter.value = batch.done
+      $('#batchStatus',dlg).textContent = batch.done + ' / ' + total + ' 段完成'
+      timer = setTimeout(() => {
+        if (!dlg.open || !meter.isConnected || task() !== t || key !== signature()) return
+        batch.done++
+        if (batch.done < total) { markDraft(); next(); return }
+        finishRun(t, uid(), cost)
+        toast('已载入示例片段，不产生费用')
+      }, 950)
+    }
+    next()
+  }
+
+  function interruptRun() {
+    const t = task()
+    if (t.waiting) return recovery()
+    if (!parts().length || !allowed(parts().length * 30)) return
+    t.beforeOrder = { signature: t.signature || '', stage: t.stage || '草稿', checks: [...(t.checks || [])] }
+    t.waiting = uid()
+    t.signature = signature()
+    t.stage = '已暂停'
+    t.checks = []
+    markDraft()
+    closeSheet()
+    jmStudio.render()
+    recovery()
+  }
+
+  function resumeRun(download) {
+    const t = task()
+    if (!allowed()) return
+    if (t.signature !== signature()) return report('文案或参考已变化，请重新核对')
+    if (t.waiting) {
+      const result = $('#matchRun')?.value
+      if (result === '无匹配') {
+        sheet({
+          title: '原单尚未查到',
+          overline: 'Recovery',
+          html:
+            `<p class="lead">查询未命中不能证明未受理。仅在确认未受理后允许重新提交。</p>` +
+            `<div class="row"><button type="button" class="btn" id="keepQuery">继续查单</button><button type="button" class="btn primary" id="releaseOrder">模拟确认未受理</button></div>`,
+          onOpen(dlg) {
+            $('#keepQuery', dlg).addEventListener('click', recovery)
+            $('#releaseOrder', dlg).addEventListener('click', releaseOrder)
+          },
+        })
+        return
+      }
+      if (result !== '唯一匹配') return report('无法唯一匹配完整任务，请核对后重试')
+      const cost = parts().length * 30
+      if (!allowed(cost)) return
+      finishRun(t, t.waiting, cost)
+    } else {
+      t.stage = '待复核'
+      markDraft()
+      jmStudio.render()
+    }
+    if (download) {
+      sheet({
+        title: '已取回片段',
+        overline: 'Recovery',
+        html: `<div class="row"><button type="button" class="btn" id="dlPulled">下载示例视频</button><button type="button" class="btn primary" id="goReview">复核片段</button></div>`,
+        onOpen(dlg) {
+          $('#dlPulled', dlg).addEventListener('click', (ev) => OS.recordDemo(ev.currentTarget))
+          $('#goReview', dlg).addEventListener('click', jmStudio.reviewParts)
+        },
+      })
+    } else jmStudio.reviewParts()
+  }
+
+  function releaseOrder() {
+    const t = task()
+    if (!t.waiting) return
+    Object.assign(t, t.beforeOrder || { stage: '草稿', signature: '', checks: [] })
+    delete t.beforeOrder
+    t.waiting = false
+    markDraft()
+    closeSheet()
+    jmStudio.render()
+    quote()
+  }
+
+  function recovery() {
+    const t = task()
+    const same = t.signature === signature() && parts().length > 0
+    sheet({
+      title: '中断恢复与停止',
+      overline: 'Recovery',
+      html:
+        `<div class="card" style="margin-bottom:10px"><h3>${esc(t.name)}</h3><small style="display:block;color:var(--os-color-text-muted)">${esc(t.stage || '草稿')} · ${same ? (t.checks || []).filter(Boolean).length : 0} / ${parts().length} 段已复核</small>` +
+        (t.waiting ? `<p class="lead" style="margin:8px 0">模拟任务 ${esc(t.waiting.slice(0, 8))}</p>` + pick('模拟查询', ['唯一匹配', '无匹配', '多个匹配', '文件不完整'], 'matchRun') : '') +
+        `</div>` +
+        (same
+          ? `<div class="row" style="margin-bottom:8px"><button type="button" class="btn primary" id="resumeRemain">继续剩余片段</button><button type="button" class="btn" id="resumeDownload">继续等待并下载</button><button type="button" class="btn" id="stopLater">停止后续操作</button></div>`
+          : `<div class="row" style="margin-bottom:8px"><button type="button" class="btn primary" id="recQuote">检查素材与报价</button></div>`) +
+        (!t.waiting && t.savedDraft && !t.receipt && !Object.keys(t.clips || {}).length
+          ? '<button class="btn small" id="restoreDraft">恢复上次保存的草稿</button> ' : '') +
+        (t.waiting ? '' : `<button type="button" class="btn small" id="recRemake">历史与重制</button>`),
+      onOpen(dlg) {
+        $('#restoreDraft',dlg)?.addEventListener('click',()=>{
+          sheet({
+            title:'恢复上次保存的草稿',overline:'Draft',
+            html:'<p class="lead">当前修改会保留为独立副本，已用预算不回退。</p><button id="restoreCopy" class="btn primary">保留副本并恢复</button>',
+            onOpen(box) {
+              $('#restoreCopy',box).onclick=()=>{
+                const copy = clone(t)
+                copy.name += ' · 恢复前'
+                delete copy.savedDraft
+                tasks.push(copy)
+                tasks[state.current] = {...clone(t.savedDraft),savedDraft:t.savedDraft,spent:amount(),apiSpent:t.apiSpent||0}
+                state.portraitIdx=0
+                markDraft()
+                closeSheet()
+                jmStudio.render()
+              }
+            }
+          })
+        })
+        const rr = $('#resumeRemain', dlg)
+        if (rr) rr.addEventListener('click', () => resumeRun(false))
+        const rd = $('#resumeDownload', dlg)
+        if (rd) rd.addEventListener('click', () => resumeRun(true))
+        const sl = $('#stopLater', dlg)
+        if (sl)
+          sl.addEventListener('click', () => {
+            task().stage = '已暂停'
+            markDraft()
+            closeSheet()
+            jmStudio.render()
+            recovery()
+          })
+        const rq = $('#recQuote', dlg)
+        if (rq) rq.addEventListener('click', quote)
+        const rm = $('#recRemake', dlg)
+        if (rm) rm.addEventListener('click', remakeTask)
+      },
+    })
+  }
+
+  /* ─────────────── 历史 / 重制 ─────────────── */
+
+  function forkTask(dress = false) {
+    const origin = task()
+    const t = clone(origin)
+    origin.forkId = t.id = uid()
+    delete t.forkId
+    resetClips(t)
+    t.outputs = []
+    t.waiting = false
+    invalidate(t)
+    t.spent = 0
+    delete t.savedDraft
+    t.apiSpent = 0
+    delete t.batch
+    t.rounds = []
+    t.receipt = null
+    t.clips = {}
+    t.name += dress ? ' · 换装' : ' · 副本'
+    tasks.unshift(t)
+    state.current = 0
+    markDraft()
+    closeSheet()
+    jmStudio.render()
+    if (dress) jmStudio.costumes()
+  }
+
+  function archiveRound() {
+    const t = task()
+    if (t.signature) {
+      t.rounds ??= []
+      t.rounds.push(clone({ name: t.name, text: t.text, versions: t.versions, clips: t.clips, checks: t.checks, spent: amount(), stage: t.stage }))
+    }
+    resetClips(t)
+    invalidate(t)
+    t.clips = {}
+    t.receipt = null
+    t.versions = {}
+    t.picked = {}
+    markDraft()
+    closeSheet()
+    jmStudio.render()
+  }
+
+  function remakeTask() {
+    const t = task()
+    const forked = tasks.findIndex((x) => t.forkId && x.id === t.forkId)
+    sheet({
+      title: '历史与重制',
+      overline: 'Remake',
+      html:
+        artBox(t.name) +
+        `<div class="row" style="margin:10px 0"><button type="button" class="btn small" id="outputHistory">历史成片</button>` +
+        (forked >= 0 ? `<button type="button" class="btn small" id="openFork">打开之前复制的任务</button>` : '') +
+        `<button type="button" class="btn small" id="forkTask">复制任务</button><button type="button" class="btn small" id="forkDress">复制换装</button><button type="button" class="btn small" id="archiveRound">在当前任务重新制作</button></div>` +
+        (t.rounds || [])
+          .map(
+            (r, i) =>
+              `<div class="card" style="margin-bottom:10px"><h3>第 ${i + 1} 轮 · ${esc(r.stage)}</h3>${note(r.text, 'round' + i, '历史草稿')}<div class="row"><button type="button" class="btn small" data-dl-round="${i}">下载历史草稿</button><button type="button" class="btn small" data-stage-round="${i}">恢复到编辑框</button></div></div>`,
+          )
+          .join(''),
+      onOpen(dlg) {
+        $('#outputHistory', dlg).addEventListener('click', jmStudio.outputHistory)
+        const of = $('#openFork', dlg)
+        if (of)
+          of.addEventListener('click', () => {
+            state.current = forked
+            markDraft()
+            closeSheet()
+            jmStudio.render()
+          })
+        $('#forkTask', dlg).addEventListener('click', () => forkTask(false))
+        $('#forkDress', dlg).addEventListener('click', () => forkTask(true))
+        $('#archiveRound', dlg).addEventListener('click', archiveRound)
+        $$('[data-dl-round]', dlg).forEach((b) => b.addEventListener('click', () => OS.download('历史草稿.json', JSON.stringify(task().rounds[Number(b.dataset.dlRound)]))))
+        $$('[data-stage-round]', dlg).forEach((b) => b.addEventListener('click', () => stageRound(Number(b.dataset.stageRound))))
+      },
+    })
+  }
+
+  function stageRound(i) {
+    const owner = task()
+    const base = owner.text
+    const revision = signature()
+    const source = owner.rounds?.[i]
+    if (!source) return report('未找到本轮历史稿')
+    closeSheet()
+    $('#restorePanel')?.remove()
+    const card = $('#script').closest('.card')
+    card.insertAdjacentHTML(
+      'afterbegin',
+      `<div class="card" id="restorePanel" style="margin-bottom:10px"><h3>第 ${i + 1} 轮 · 待确认的草稿</h3>` +
+        `<small style="display:block;color:var(--os-color-text-muted);margin-bottom:6px">下方任务正文仍保留原稿。保存会替换正文并重置片段复核。</small>` +
+        note(source.text, 'roundDraft', '待确认的草稿') +
+        `<div class="row"><button type="button" class="btn small" id="dropRound">放弃恢复</button><button type="button" class="btn small primary" id="keepRound">保存到当前任务</button></div>` +
+        `<small id="roundError" role="alert" class="form-error" hidden></small></div>`,
+    )
+    const panel = $('#restorePanel')
+    $('#dropRound', panel).addEventListener('click', () => panel.remove())
+    $('#keepRound', panel).addEventListener('click', () => {
+      const value = $('#roundDraft', panel).value.trim()
+      const error = $('#roundError', panel)
+      if (task() !== owner || signature() !== revision || owner.text !== base || owner.rounds[i] !== source) {
+        error.hidden = false
+        error.textContent = '任务已经变化，请重新打开历史稿'
+        return
+      }
+      if (!value) {
+        error.hidden = false
+        error.textContent = '请填写草稿'
+        return
+      }
+      panel.remove()
+      if (value !== base) jmStudio.applySegments(value)
+      else {
+        markDraft()
+        const st = $('#jmStatus')
+        if (st) st.textContent = '已保存到当前任务'
+      }
+    })
+    $('#roundDraft', panel).focus()
+  }
+
+  Object.assign(jmStudio, { budgetPanel, quote, resetClips, recovery, forkTask, remakeTask })
+})()
+
+    </script>
+    <script>
+/* UI-002 · jm-review.js · JM-001 离线调整 */
+;(function () {
+  'use strict'
+  const { $, $$, esc, sheet, closeSheet, report, pick, input, note, checkBox, artBox, filePick, waves } = OS
+  const { tempFiles, markDraft, task, parts, signature, validParts, hasClip, amount, allowed, localURL, soundData, clipVersion } = jmStudio
+
+  /* ─────────────── 片段复核 / 合成 / 导出 ─────────────── */
+
+  function addVersion(t, i, media) {
+    t.variants ??= {}
+    t.versions ??= {}
+    t.picked ??= {}
+    t.clips ??= {}
+    t.regenerated ??= {}
+    const history = (t.variants[i] ??= {})
+    const next = (t.versions[i] || Number(hasClip(i))) + 1
+    if (next > 1) history[clipVersion(t, i)] = t.clips[i] || null
+    history[next] = media
+    t.versions[i] = next
+    selectVariant(t, i, next)
+  }
+
+  function selectVariant(t, i, v) {
+    if (t.waiting) return jmStudio.recovery()
+    const history = t.variants?.[i]
+    if (!history || !Object.prototype.hasOwnProperty.call(history, v)) return report('此版本未保存素材，请重新导入')
+    t.picked ??= {}
+    t.picked[i] = v
+    if (history[v]) t.clips[i] = history[v]
+    else delete t.clips[i]
+    t.regenerated ??= {}
+    t.regenerated[i] = !history[v]
+    t.checks[i] = false
+    t.stage = '待复核'
+    markDraft()
+  }
+
+  function chooseVariant(i, v) {
+    const t = task()
+    if (clipVersion(t, i) !== v) selectVariant(t, i, v)
+    if (clipVersion(t, i) === v) reviewParts()
+  }
+
+  function redoPart(i) {
+    const t = task()
+    if (!validParts() || !allowed(30)) return
+    const cost = jmStudio.estimate([parts()[i]])
+    if ((t.apiSpent || 0) + cost > (t.apiCap || 100)) return report('超出 API 预算，请先调整预算')
+    t.apiSpent = (t.apiSpent || 0) + cost
+    t.spent = amount() + 30
+    addVersion(t, i, null)
+    markDraft()
+    jmStudio.render()
+    reviewParts()
+  }
+
+  function voiceActionsHtml(t, i) {
+    const v = clipVersion(t, i)
+    const check = t.voiceReview?.[i + '-' + v]
+    const status = check ? `<small style="color:var(--os-color-text-muted)">${esc([check.ok ? '通过' : '待处理', ...check.flags, check.note].filter(Boolean).join(' · '))}</small>` : ''
+    return (
+      status +
+      `<button type="button" class="btn small" data-voice-check="${i}">音高与台词复核</button>` +
+      `<button type="button" class="btn small" data-voice-ok="${i}">${t.checks[i] ? '已确认' : '确认本段'}</button>`
+    )
+  }
+
+  function reviewEmpty(t) {
+    sheet({
+      title: '复核片段',
+      overline: 'Review',
+      html: `<div class="row"><button type="button" class="btn primary" id="rvQuote">${t.stage === '已暂停' ? '继续剩余片段' : '检查素材与报价'}</button><button type="button" class="btn" id="rvImport">导入已有片段</button></div>`,
+      onOpen(dlg) {
+        $('#rvQuote', dlg).addEventListener('click', () => (t.stage === '已暂停' ? jmStudio.recovery() : jmStudio.quote()))
+        $('#rvImport', dlg).addEventListener('click', () => clipImport())
+      },
+    })
+  }
+
+  function reviewParts() {
+    if (task().waiting) return jmStudio.recovery()
+    const t = task()
+    if (!validParts()) return reviewEmpty(t)
+    sheet({
+      title: '复核片段',
+      overline: 'Review',
+      html:
+        artBox('示例 · 试听复核流程') +
+        parts()
+          .map((part, i) => {
+            const c = t.clips?.[i]
+            const ready = hasClip(i)
+            const details = c
+              ? `<small style="display:block;color:var(--os-color-text-muted)">${esc(c.name)} · ${esc(c.warning)}</small>` +
+                (tempFiles.has(c.url) ? `<video style="width:100%;border-radius:8px" controls src="${esc(c.url)}"></video>` : '<small style="display:block;color:var(--os-color-text-muted)">刷新后请重新关联片段</small>')
+              : ready
+                ? '模拟生成 · 请核对声音和台词'
+                : '缺少片段'
+            return (
+              `<div class="card" style="margin-bottom:10px"><h3>${i + 1}　${esc(part)}</h3><div class="lead">${details}</div>` +
+              `<div class="row" style="margin-top:8px">${ready ? voiceActionsHtml(t, i) : ''}` +
+              `<button type="button" class="btn small" data-redo="${i}">单段重做</button><button type="button" class="btn small" data-clip-review="${i}">台词与版本</button>` +
+              `<button type="button" class="btn small" data-clip-import="${i}">${ready ? '替换片段' : '导入片段'}</button>` +
+              `<small style="color:var(--os-color-text-muted)">版本 ${clipVersion(t, i)}</small></div></div>`
+            )
+          })
+          .join('') +
+        `<div class="row"><button type="button" class="btn" id="rvStop">停止后续操作</button><button type="button" class="btn primary" id="rvJoin">合成已有片段</button></div>`,
+      onOpen(dlg) {
+        $$('[data-redo]', dlg).forEach((b) => b.addEventListener('click', () => redoPart(Number(b.dataset.redo))))
+        $$('[data-clip-review]', dlg).forEach((b) => b.addEventListener('click', () => clipReview(Number(b.dataset.clipReview))))
+        $$('[data-clip-import]', dlg).forEach((b) => b.addEventListener('click', () => clipImport(Number(b.dataset.clipImport))))
+        $$('[data-voice-check]', dlg).forEach((b) => b.addEventListener('click', () => voiceCheck(Number(b.dataset.voiceCheck))))
+        $$('[data-voice-ok]', dlg).forEach((b) =>
+          b.addEventListener('click', () => {
+            const i = Number(b.dataset.voiceOk)
+            const v = clipVersion(t, i)
+            const check = t.voiceReview?.[i + '-' + v]
+            if (check || t.clips?.[i]) return voiceCheck(i)
+            t.checks[i] = true
+            markDraft()
+            reviewParts()
+          }),
+        )
+        $('#rvStop', dlg).addEventListener('click', () => {
+          task().stage = '已暂停'
+          markDraft()
+          closeSheet()
+          jmStudio.render()
+        })
+        $('#rvJoin', dlg).addEventListener('click', jmStudio.joinParts)
+      },
+    })
+  }
+
+  function voicePreview(clip) {
+    if (!clip || !tempFiles.has(clip.url)) return artBox('离线示例')
+    return `<video controls style="width:100%;border-radius:8px" src="${esc(clip.url)}"></video>`
+  }
+
+  function voiceFields(clip, prev) {
+    return (
+      voicePreview(clip) +
+      `<small style="display:block;color:var(--os-color-text-muted);margin:6px 0">${esc(clip?.warning || '模拟复核数据，仅演示提示与人工判断')}</small>` +
+      pick('音高对照', ['与参考音色接近', '偏离参考音色', '偏离首段', '参考不足'], 'pitchFlag', prev.pitch || '参考不足') +
+      checkBox('试听有漏词', 'missingFlag', prev.missing ?? !!clip?.warning.includes('漏词')) +
+      checkBox('存在至少 1.50 秒长静音', 'silenceFlag', prev.silence ?? !!clip?.warning.includes('长静音')) +
+      `<div class="card" id="reviewSummary" role="status" style="margin:10px 0"></div>` +
+      input('人工结论', prev.note || '', 'reviewNote')
+    )
+  }
+
+  function voiceCheck(i) {
+    const t = task()
+    const clip = t.clips?.[i]
+    const v = clipVersion(t, i)
+    const id = i + '-' + v
+    const prev = t.voiceReview?.[id] || {}
+    sheet({
+      title: `声音复核 · 第 ${i + 1} 段 / V${v}`,
+      overline: 'Voice',
+      html:
+        `<div class="card" style="margin-bottom:10px"><h3>原台词</h3><p class="lead" style="margin:0">${esc(parts()[i])}</p></div>` +
+        voiceFields(clip, prev) +
+        `<div class="row" style="margin-top:10px"><button type="button" class="btn" id="vcBack">返回复核</button><button type="button" class="btn" id="vcHold">标记待处理</button><button type="button" class="btn primary" id="vcOk">确认本版</button></div>`,
+      onOpen(dlg) {
+        const read = () => {
+          const pitch = $('#pitchFlag', dlg).value
+          const missing = $('#missingFlag', dlg).checked
+          const silence = $('#silenceFlag', dlg).checked
+          const flags = [pitch.startsWith('偏离') ? '音高异常' : pitch === '参考不足' ? pitch : '', missing ? '疑似漏词' : '', silence ? '长静音' : ''].filter(Boolean)
+          $('#reviewSummary', dlg).textContent = (flags.join(' · ') || '暂无异常') + '　请试听后确认，未自动重做'
+          return { pitch, missing, silence, flags, note: $('#reviewNote', dlg).value.trim() }
+        }
+        for (const el of $$('select,input', dlg)) el.addEventListener('change', read)
+        $('#reviewNote', dlg).addEventListener('input', () => $('#formError', dlg)?.remove())
+        read()
+        const record = (ok) => {
+          const result = read()
+          if (ok && result.flags.length && !result.note) return report('请填写异常复核结论')
+          if (t !== task() || !validParts() || v !== clipVersion(t, i)) return report('片段版本已变化，请重新核对')
+          t.voiceReview ??= {}
+          t.voiceReview[id] = { ...result, ok }
+          t.checks[i] = ok
+          t.stage = '待复核'
+          markDraft()
+          reviewParts()
+        }
+        $('#vcBack', dlg).addEventListener('click', reviewParts)
+        $('#vcHold', dlg).addEventListener('click', () => record(false))
+        $('#vcOk', dlg).addEventListener('click', () => record(true))
+      },
+    })
+  }
+
+  function clipReview(i) {
+    const t = task()
+    sheet({
+      title: '片段复核',
+      overline: 'Clip',
+      html:
+        artBox('片段 ' + (i + 1)) +
+        waves() +
+        note(parts()[i], 'segmentLine', '本段台词') +
+        `<div class="row" style="margin-top:10px"><button type="button" class="btn small" id="crBack">返回复核</button><button type="button" class="btn small" id="crSave">保存并重新检查</button><button type="button" class="btn small" id="crRedo">单段重做</button></div>` +
+        `<div class="row" style="margin-top:8px">${Array.from({ length: t.versions?.[i] || 1 }, (_, v) => `<button type="button" class="btn small" data-variant="${i}:${v + 1}">版本 ${v + 1}</button>`).join('')}</div>`,
+      onOpen(dlg) {
+        $('#crBack', dlg).addEventListener('click', reviewParts)
+        $('#crSave', dlg).addEventListener('click', () => {
+          const list = parts()
+          list[i] = $('#segmentLine', dlg).value
+          jmStudio.applySegments(list.join('\n'), dlg)
+          jmStudio.quote()
+        })
+        $('#crRedo', dlg).addEventListener('click', () => redoPart(i))
+        $$('[data-variant]', dlg).forEach((b) =>
+          b.addEventListener('click', () => {
+            const [ii, vv] = b.dataset.variant.split(':').map(Number)
+            chooseVariant(ii, vv)
+          }),
+        )
+      },
+    })
+  }
+
+  function clipImport(i) {
+    if (!parts().length) return report('请先输入台词')
+    sheet({
+      title: '导入已有片段',
+      overline: 'Import',
+      html:
+        pick('片段', parts().map((v, j) => `${j + 1} · ${v.slice(0, 20)}`), 'clipIndex') +
+        filePick('本地视频', 'video/*') +
+        checkBox('试听发现漏词', 'missWords') +
+        `<button type="button" class="btn primary" id="confirmClip" style="margin-top:10px">确认导入</button>`,
+      onOpen(dlg) {
+        if (i != null) $('#clipIndex', dlg).selectedIndex = i
+        $('#confirmClip', dlg).addEventListener('click', (ev) => putClip(ev.currentTarget, dlg))
+      },
+    })
+  }
+
+  function clipWarning(b, miss) {
+    const a = b.getChannelData(0)
+    let gap = 0
+    let max = 0
+    for (const v of a) {
+      if (Math.abs(v) < 0.003) gap++
+      else gap = 0
+      max = Math.max(max, gap)
+    }
+    if (max >= 1.5 * b.sampleRate) return '长静音 ' + (max / b.sampleRate).toFixed(2) + ' 秒，需复核' + (miss ? ' · 疑似漏词' : '')
+    return miss ? '疑似漏词，需复核' : '请试听'
+  }
+
+  async function putClip(button, dlg) {
+    const t = task()
+    const sig = signature()
+    const i = $('#clipIndex', dlg).selectedIndex
+    const f = $('input[type="file"]', dlg).files[0]
+    const miss = $('#missWords', dlg).checked
+    if (!f || !f.type.startsWith('video/')) return report('请选择本地视频')
+    const url = localURL(f)
+    let warning
+    button.disabled = true
+    try {
+      warning = clipWarning(await soundData(url), miss)
+    } catch {
+      warning = '未解析到音轨，需人工复核'
+    }
+    if (!button.isConnected || !dlg.open || task() !== t || sig !== signature()) return
+    if (t.waiting) return jmStudio.recovery()
+    if (t.signature !== sig) {
+      jmStudio.resetClips(t)
+      t.signature = sig
+    }
+    addVersion(t, i, { url, name: f.name, warning })
+    markDraft()
+    jmStudio.render()
+    reviewParts()
+  }
+
+  Object.assign(jmStudio, { reviewParts })
+})()
+
+    </script>
+    <script src="../../docs/prototypes/redesign/scripts/jm-output.js"></script>
+    <script>
+/* UI-002 · jm.js · JM-001 离线调整 */
+;(function () {
+  'use strict'
+  const { $, $$, esc, ico, toast, sheet, closeSheet, pick, artBox } = OS
+  const { PLACES, tasks, people, state, markDraft, task, parts, signature, hasClip, budget, invalidate } = jmStudio
+  const { personLib, platformLogin, settingsPage, libraryFiles, taskTitle, templates, removeTask, trash } = jmStudio
+  const { transcribe, speedPanel } = jmStudio
+  const { storyboard, routePlan, costumes } = jmStudio
+  const { budgetPanel, quote, recovery, remakeTask } = jmStudio
+  const { reviewParts } = jmStudio
+  const { joinParts, exportTask } = jmStudio
+
+  const view = $('#view')
+
+  /* ─────────────── 主界面 ─────────────── */
+
+  function taskSidebar() {
+    return (
+      `<aside class="jm-side">` +
+      `<div class="jm-brand"><span class="overline">Dream · Studio</span><h3>即梦工作台</h3></div>` +
+      `<nav class="jm-links" aria-label="即梦工作台">
+        <button class="jm-tool" id="homeLink">${ico('layout')}首页</button>
+        <button class="jm-tool" id="narrationLink" ${!task().tour?'aria-current="page"':''}>${ico('mic')}数字人口播</button>
+        <button class="jm-tool" id="tourLink" ${task().tour?'aria-current="page"':''}>${ico('map')}场景带看</button>
+        <button class="jm-tool" id="assetsLink">${ico('users')}素材库</button>
+        <button class="jm-tool" id="worksLink">${ico('folder')}我的作品</button>
+      </nav>` +
+      `<button type="button" class="jm-new"  id="createTask"><span aria-hidden="true">＋</span>新建口播任务</button>` +
+      `<div class="jm-side-label"><span>口播任务</span><span class="jm-count">${tasks.length}</span></div>` +
+      `<div class="jm-tasks" id="taskList">` +
+      tasks
+        .map(
+          (a, i) =>
+            `<button type="button" class="task-item${i === state.current ? ' on' : ''}" data-task="${i}"${i === state.current ? ' aria-current="true"' : ''}>` +
+            `<span class="task-no" aria-hidden="true">0${i + 1}</span>` +
+            `<span class="task-thumb" style="background-position:${i % 2 ? 'right' : 'center'}" aria-hidden="true"></span>` +
+            `<span class="task-copy"><b>${esc(a.name)}</b><small>${a.tour ? '场景带看' : '连续口播'}</small></span></button>`,
+        )
+        .join('') +
+      `</div>` +
+      `<div class="jm-side-tools">` +
+      `<button type="button" class="jm-tool" id="personLibBtn" aria-label="人物与音色">${ico('users')}<span>人物与音色</span></button>` +
+      `<button type="button" class="jm-tool" id="foldTasks" aria-label="全部折叠任务">${ico('layout')}<span>全部折叠</span></button>` +
+      `<button type="button" class="jm-tool" id="trashBtn" aria-label="回收站">${ico('trash')}<span>回收站</span></button>` +
+      `<button type="button" class="jm-tool" id="settingsBtn" aria-label="应用设置">${ico('settings')}<span>应用设置</span></button>` +
+      `<button type="button" class="jm-tool" id="authBtn" aria-label="模型授权">${ico('shield')}<span>模型授权</span></button>` +
+      `</div>` +
+      `<small class="jm-side-note">仅本页演示 · 不调用付费模型</small>` +
+      `</aside>`
+    )
+  }
+
+  function editorPanels(t, pSel) {
+    const vSel = t.voice ?? state.preferred
+    return (
+      `<div class="jm-edit-col">` +
+      `<section class="jm-panel jm-script-panel card"><div class="jm-panel-head"><span class="overline">Script</span><h2>口播文案</h2><small id="charCount">${t.text.length} 字</small></div>` +
+      `<label class="sr-only" for="script">口播文案</label><textarea id="script" placeholder="输入口播文案，每行一个片段…" aria-label="口播文案">${esc(t.text)}</textarea>` +
+      `<div class="jm-script-foot"><small>每行一个片段</small><button type="button" class="jm-split" id="splitBtn">预览分段 →</button></div>` +
+      `<div class="jm-inline-tools"><button type="button" class="jm-mini" id="transcribeBtn">${ico('mic')}从对标视频提取</button><button type="button" class="jm-mini" id="speedBtn">${ico('clock')}语速校准与均衡分段</button></div>` +
+      `</section>` +
+      `<section class="jm-panel jm-cast"><div class="jm-panel-head"><span class="overline">Cast</span><h2>人物与音色</h2><button class="jm-mini" id="openCast">${ico("users")} 素材库</button><button class="jm-mini" id="listen">${ico("mic")} 试听</button></div><div class="pair">` +
+      `<label class="field"><span>人物</span><select id="person">${people.map((p, i) => `<option value="${i}"${p.removed ? ' disabled' : ''}${pSel === i ? ' selected' : ''}>${esc(p.name.split(' · ')[0])}${p.removed ? '（已移除）' : ''}</option>`).join('')}</select></label>` +
+      `<label class="field"><span>音色</span><select id="voice">${people.map((p, i) => `<option value="${i}"${p.removed ? ' disabled' : ''}${vSel === i ? ' selected' : ''}>${esc(p.name.split(' · ')[1] || p.name)}${p.removed ? '（已移除）' : ''}</option>`).join('')}</select></label>` +
+      `</div>` + OS.input('场景描述', t.description || '', 'description') + `</section>` +
+      `<section class="jm-panel jm-mode"><div class="jm-panel-head"><span class="overline">Mode</span><h2>生成方式</h2>` +
+      `<div class="seg" role="radiogroup" aria-label="视频生成方式"><label><input type="radio" name="jmMode" value="0"${!t.tour ? ' checked' : ''}><span>连续口播</span></label><label><input type="radio" name="jmMode" value="1"${t.tour ? ' checked' : ''}><span>场景带看</span></label></div></div>` +
+      `<div class="pair" id="places"${t.tour ? '' : ' hidden'}>` +
+      pick('主要场景', PLACES, 'place', t.place || PLACES[0]) +
+      pick('拍摄方式', ['他人拍摄', '手持自拍'], 'lens', t.lens || '他人拍摄') +
+      `</div>` +
+      `<div class="jm-inline-tools"><button type="button" class="jm-mini" id="costumesBtn">${ico('image')}服装与场景</button><button type="button" class="jm-mini" id="routeBtn">${ico('map')}行程安排</button><button type="button" class="jm-mini" id="storyBtn">${ico('film')}分镜与提示词</button></div>` +
+      `<div class="jm-params">` +
+      pick('视频模型', ['Seedance 2.5', 'Seedance 2.5 (样片模式)'], 'model', t.model || 'Seedance 2.5') +
+      pick('画幅', ['9:16','16:9','1:1'], 'ratio', t.ratio || '9:16') +
+      OS.input('语速（字/秒）', t.rate || 6.3, 'rate', 'number') +
+      OS.input('网页积分上限', budget(), 'credit', 'number') +
+      OS.input('API 预算（元）', t.apiCap || 100, 'apiCap', 'number') +
+      `</div></section>` +
+
+      `</div>`
+    )
+  }
+
+  function portraitPreview(list) {
+    const idx = state.portraitIdx
+    return (
+      `<section class="jm-panel jm-stage"><div class="jm-panel-head"><span class="overline">Preview</span><h2>分镜预览</h2><small>示意画面</small></div>` +
+      `<div class="portrait${state.portraitRun ? ' running' : ''}" id="screen"><div class="scene" style="background-position:${idx % 2 ? 'right' : 'center'};background-size:${idx % 2 ? '135%' : 'cover'}"></div><span class="jm-frame-corners" aria-hidden="true"></span><button type="button" class="play" id="playBtn" aria-label="播放或暂停镜头动效">${ico(state.portraitRun ? 'pause' : 'play')}</button><p id="line" class="jm-line">${esc(list[idx] || '填写文案后预览')}</p></div>` +
+      `</section>`
+    )
+  }
+
+  function stagePanels(t, list, pSel) {
+    return (
+      `<div class="jm-stage-col">` +
+      portraitPreview(list) +
+      `<section class="jm-panel jm-run"><div class="jm-panel-head"><span class="overline">Run</span><h2>生成与复核</h2><span class="tag" id="stageTag">${esc(t.stage || '草稿')}</span></div>` +
+      `<div class="jm-run-row"><button type="button" class="jm-mini" id="budgetBtn">${ico('bolt')}预算 ${budget()} 积分</button><button type="button" class="jm-mini" id="personPick">${esc(people[pSel]?.name || '选择人物与音色')}</button><small id="apiEstimate"></small></div>` +
+      `<button type="button" class="jm-quote" id="quoteBtn">${t.batch?.key === signature() ? '继续生成 · 已完成 ' + t.batch.done + ' / ' + parts().length + ' 段' : '检查素材与报价'}</button>` +
+      `<div class="jm-run-row"><button type="button" class="jm-mini" id="reviewBtn">${ico('list')}复核片段</button><button type="button" class="jm-mini" id="joinBtn">${ico('layers')}合成已有片段</button></div>` +
+      (t.stage === '已暂停' ? `<button type="button" class="jm-export" id="resumeBtn">继续剩余片段</button>` : '') +
+      (t.stage === '已合成' ? `<button type="button" class="jm-quote" id="exportBtn">成片与剪辑草稿</button>` : '') +
+      `</section>` +
+      `<section class="jm-panel jm-cues"><div class="jm-panel-head"><span class="overline">Segments</span><h2>分段台词</h2><button type="button" class="jm-mini" id="editLine">编辑本段</button></div><div id="lines" class="segment-list"></div></section>` +
+      `</div>`
+    )
+  }
+
+  function jmPage(t, list) {
+    const pSel = t.person ?? state.preferred
+    return (
+      `<div class="jm-layout">` +
+      taskSidebar() +
+      `<section class="jm-main">` +
+      `<header class="jm-head"><div class="jm-head-title"><span class="overline">即梦工作台 / 口播任务</span><h1>${esc(t.name)}</h1></div>` +
+      `<div class="jm-head-meta"><small id="jmStatus">已保存到当前标签页</small><button type="button" class="jm-save" id="saveTask">保存全部修改</button></div></header>` +
+      (t.waiting
+        ? `<div class="pending-banner">${ico('clock')}<b>提交待核对</b><span class="grow">原单 ${esc(t.waiting.slice(0, 8))} · 未核对前暂停生成和修改</span><button type="button" class="btn small primary" id="checkOrder">核对原单</button></div>`
+        : '') +
+      `<div class="jm-toolbar" role="toolbar" aria-label="任务操作">` +
+      `<button type="button" class="jm-tool" id="renameBtn" aria-label="任务改名">${ico('pen')}<span>任务改名</span></button>` +
+      `<button type="button" class="jm-tool" id="filesBtn" aria-label="任务文件">${ico('folder')}<span>任务文件</span></button>` +
+      `<button type="button" class="jm-tool" id="templatesBtn" aria-label="使用模板">${ico('book')}<span>使用模板</span></button>` +
+      `<button type="button" class="jm-tool" id="remakeBtn" aria-label="历史与重制">${ico('history')}<span>历史与重制</span></button>` +
+      `<button type="button" class="jm-tool" id="recoveryBtn" aria-label="中断恢复">${ico('refresh-cw')}<span>中断恢复</span></button>` +
+      `<button type="button" class="jm-tool" id="removeBtn" aria-label="移入回收站">${ico('trash')}<span>移入回收站</span></button>` +
+      `</div>` +
+      `<div class="jm-desk">` +
+      editorPanels(t, pSel) +
+      stagePanels(t, list, pSel) +
+      `</div>` +
+      `</section>` +
+      `</div>`
+    )
+  }
+
+  function lines(index = 0) {
+    const t = task()
+    const list = parts()
+    if (index >= list.length) index = 0
+    state.portraitIdx = index
+    $('#apiEstimate').textContent = 'API 预估 ¥' + jmStudio.estimate().toFixed(2)
+    const count = $('#charCount')
+    if (count) count.textContent = t.text.length + ' 字'
+    const host = $('#lines')
+    if (host) {
+      host.innerHTML =
+        list
+          .map(
+            (l, i) =>
+              `<button type="button" class="segment${i === index ? ' active' : ''}" data-line="${i}"><span class="seg-no">${String(i + 1).padStart(2, '0')}</span><span class="seg-text">${esc(l)}</span></button>`,
+          )
+          .join('') || '<p class="lead" style="margin:0">填写文案后生成分段</p>'
+      $$('[data-line]', host).forEach((b) => b.addEventListener('click', () => lines(Number(b.dataset.line))))
+    }
+    previewLine(list, index)
+  }
+
+  function previewLine(list, index) {
+    const line = $('#line')
+    if (line) {
+      line.textContent = list[index] || '填写文案后预览'
+      line.classList.remove('flash')
+      void line.offsetWidth
+      line.classList.add('flash')
+    }
+    const screen = $('#screen .scene')
+    if (screen) {
+      screen.style.backgroundPosition = index % 2 ? 'right' : 'center'
+      screen.style.backgroundSize = index % 2 ? '135%' : 'cover'
+    }
+  }
+
+  function dirty() {
+    const s = $('#jmStatus')
+    if (s) s.textContent = '未保存'
+    if (task().batch?.key !== signature()) $('#quoteBtn').textContent = '检查素材与报价'
+  }
+
+  function setMode(t, v) {
+    if (parts().some((_,i)=>hasClip(i))) {
+      $('input[name="jmMode"][value="'+Number(!!t.tour)+'"]').checked = true
+      return toast('已有片段，复制任务后可更换模式')
+    }
+    t.tour = !!v
+    invalidate(t)
+    $('#stageTag').textContent = '草稿'
+    $('#narrationLink').setAttribute('aria-current', v ? 'false':'page')
+    $('#tourLink').setAttribute('aria-current', v ? 'page':'false')
+    const places = $('#places')
+    if (places) places.hidden = !t.tour
+    $$('input[name="jmMode"]').forEach((r) => (r.checked = Number(r.value) === Number(!!v)))
+    dirty()
+    markDraft()
+  }
+
+  function updatePersonLabel(t) {
+    const pp = $('#personPick')
+    if (pp) pp.textContent = people[t.person ?? state.preferred]?.name || '选择人物与音色'
+  }
+
+  function changeTaskMode(key, oldValue, nextValue) {
+    const t = task()
+    if (t[key] === nextValue) return
+    if (t.signature === signature() && parts().some((_, i) => hasClip(i))) {
+      const el = $('#' + key)
+      if (el) el.value = oldValue == null ? '' : String(oldValue)
+      toast('已有片段，复制任务后可调整人物和场景')
+      return
+    }
+    t[key] = nextValue
+    if (key === 'lens' && t.plan) t.plan[1] = nextValue
+    invalidate(t)
+    dirty()
+    markDraft()
+    if (key === 'person' || key === 'voice') updatePersonLabel(t)
+  }
+
+  function wireTaskList() {
+    $('#createTask').addEventListener('click', createTask)
+    $('#personLibBtn').addEventListener('click', personLib)
+    $('#foldTasks').addEventListener('click', (ev) => {
+      const items = $$('.task-item')
+      const hide = !items[0]?.hidden
+      items.forEach((x) => (x.hidden = hide))
+      ev.currentTarget.textContent = hide ? '全部展开' : '全部折叠'
+    })
+    $('#trashBtn').addEventListener('click', trash)
+    $('#settingsBtn').addEventListener('click', settingsPage)
+    $('#authBtn').addEventListener('click', platformLogin)
+    $$('[data-task]').forEach((b) =>
+      b.addEventListener('click', () => {
+        state.current = Number(b.dataset.task)
+        state.portraitIdx = 0
+        closeSheet()
+        render()
+      }),
+    )
+    $('#saveTask').addEventListener('click', () => {
+      if ($('.jm-main input:invalid')) return $('.jm-main input:invalid').reportValidity()
+      const current = task()
+      const { savedDraft, batch, ...snapshot } = current
+      current.savedDraft = jmStudio.clone(snapshot)
+      markDraft()
+      const s = $('#jmStatus')
+      if (s) s.textContent = '已保存到当前标签页'
+      toast('已保存到当前标签页')
+    })
+    $('#renameBtn').addEventListener('click', taskTitle)
+    $('#filesBtn').addEventListener('click', libraryFiles)
+    $('#templatesBtn').addEventListener('click', templates)
+    $('#remakeBtn').addEventListener('click', remakeTask)
+    $('#recoveryBtn').addEventListener('click', recovery)
+    $('#removeBtn').addEventListener('click', removeTask)
+  }
+
+  function wireJm(t) {
+    wireTaskList()
+    $('#homeLink').onclick = () => location.href = '../../docs/prototypes/redesign/workspace.html#home'
+    if (t.waiting) {
+      for (const id of ['assetsLink','worksLink','tourLink','narrationLink']) $('#'+id).disabled = true
+    }
+    $('#assetsLink').onclick = $('#openCast').onclick = personLib
+    $('#worksLink').onclick = libraryFiles
+    $('#narrationLink').onclick = () => { if (!t.waiting) { $('input[name=jmMode][value="0"]').click(); $('#script').focus() } }
+    $('#tourLink').onclick = () => { if (!t.waiting) { $('input[name=jmMode][value="1"]').click(); $('#place').focus() } }
+    const nav = $('.workbench-nav')
+    if (nav) nav.scrollLeft = nav.scrollWidth
+    $('#description').placeholder = '补充画面、光线和环境'
+    $('#listen').onclick = () => {
+      const synth = window.speechSynthesis
+      const voice = synth?.getVoices().find(v => v.localService && /^zh/i.test(v.lang))
+      if (!voice) return toast('本机未检测到离线中文语音')
+      const sample = new SpeechSynthesisUtterance(t.text.slice(0,48) || '欢迎来到即梦工作台')
+      sample.voice = voice
+      sample.pitch = $('#voice').selectedIndex % 2 ? 1.2 : 1
+      sample.rate = (t.rate || 6.3) / 6.3
+      synth.cancel()
+      synth.speak(sample)
+      toast('使用本地语音模拟试听')
+    }
+    for (const [id,min,step,max] of [['rate',2,0.1,9],['credit',1,1,999999999],['apiCap',0.01,0.01,999999999]]) {
+      Object.assign($('#'+id), {min,step,max,required:true})
+    }
+    for (const id of ['rate','model','ratio','description','credit','apiCap']) {
+      const el = $('#'+id)
+      const cap = id === 'credit' || id === 'apiCap'
+      if (!cap && parts().some((_,i)=>hasClip(i))) el.disabled = true
+      el.oninput = () => {
+        if (!el.validity.valid) return
+        t[id === 'credit' ? 'budget' : id] = el.type === 'number' ? el.valueAsNumber : el.value
+        if (!cap) {
+          invalidate(t)
+          $('#stageTag').textContent = '草稿'
+        }
+        $('#budgetBtn').innerHTML = ico('bolt') + '预算 ' + budget() + ' 积分'
+        $('#apiEstimate').textContent = 'API 预估 ¥' + jmStudio.estimate().toFixed(2)
+        dirty()
+        markDraft()
+      }
+    }
+    $$('input[name="jmMode"]').forEach((r) => r.addEventListener('change', () => setMode(t, Number(r.value))))
+    const place = $('#place')
+    if (place) place.addEventListener('change', (e) => changeTaskMode('place', t.place, e.target.value))
+    const lens = $('#lens')
+    if (lens) lens.addEventListener('change', (e) => changeTaskMode('lens', t.lens, e.target.value))
+    $('#person').addEventListener('change', (e) => changeTaskMode('person', t.person ?? state.preferred, Number(e.target.value)))
+    $('#voice').addEventListener('change', (e) => changeTaskMode('voice', t.voice ?? state.preferred, Number(e.target.value)))
+    $('#costumesBtn').addEventListener('click', costumes)
+    $('#routeBtn').addEventListener('click', routePlan)
+    $('#storyBtn').addEventListener('click', storyboard)
+    const script = $('#script')
+    $('#editLine').onclick = () => {
+      const i = state.portraitIdx
+      const list = parts()
+      if (!list.length) return script.focus()
+      if (hasClip(i)) return reviewParts()
+      sheet({
+        title:'编辑第 ' + (i+1) + ' 段', overline:'Script',
+        html: OS.note(list[i],'lineText','本段台词') +
+          OS.note(t.hints?.[i] || '', 'lineHint', '镜头提示词') +
+          '<button class="btn primary" id="saveLine">保存分段</button>',
+        onOpen(dlg) {
+          $('#saveLine',dlg).onclick = () => {
+            const text = $('#lineText',dlg).value.trim()
+            if (!text || text.includes('\n')) return OS.report('请填写一行台词')
+            list[i] = text
+            t.hints ??= []
+            t.hints[i] = $('#lineHint',dlg).value.trim()
+            script.value = list.join('\n')
+            script.dispatchEvent(new Event('input'))
+            lines(i)
+            closeSheet()
+          }
+        }
+      })
+    }
+    script.addEventListener('input', () => {
+      t.text = script.value
+      invalidate(t)
+      const tag = $('#stageTag')
+      if (tag) tag.textContent = '草稿'
+      dirty()
+      lines()
+      markDraft()
+    })
+    $('#splitBtn').addEventListener('click', () => {
+      lines()
+      const host = $('#lines')
+      host.scrollIntoView({ block: 'nearest' })
+      host.querySelector('button')?.focus()
+    })
+    $('#transcribeBtn').addEventListener('click', () => transcribe())
+    $('#speedBtn').addEventListener('click', speedPanel)
+    $('#budgetBtn').addEventListener('click', budgetPanel)
+    $('#personPick').addEventListener('click', personLib)
+    $('#quoteBtn').addEventListener('click', quote)
+    $('#reviewBtn').addEventListener('click', reviewParts)
+    $('#joinBtn').addEventListener('click', joinParts)
+    const resume = $('#resumeBtn')
+    if (resume) resume.addEventListener('click', recovery)
+    const exp = $('#exportBtn')
+    if (exp) exp.addEventListener('click', () => exportTask())
+    $('#playBtn').addEventListener('click', (ev) => {
+      state.portraitRun = !state.portraitRun
+      const screen = $('#screen')
+      screen.classList.toggle('running', state.portraitRun)
+      ev.currentTarget.innerHTML = ico(state.portraitRun ? 'pause' : 'play')
+    })
+    const check = $('#checkOrder')
+    if (check) check.addEventListener('click', recovery)
+    lines()
+  }
+
+  function lockEditor() {
+    $$('.jm-main input, .jm-main textarea, .jm-main select, .jm-main button').forEach((el) => {
+      if (el.id !== 'checkOrder' && el.id !== 'recoveryBtn') el.disabled = true
+    })
+    const lib = $('#personLibBtn')
+    if (lib) lib.disabled = true
+  }
+
+  function createTask() {
+    tasks.unshift({ name: '新建口播 ' + (tasks.length + 1), text: '', tour: false, person: state.preferred, voice: state.preferred })
+    state.current = 0
+    state.portraitIdx = 0
+    markDraft()
+    render()
+    $('#script')?.focus()
+  }
+
+  /* ─────────────── 功能导航动作 ─────────────── */
+
+  const ACTIONS = {
+    personLib,
+    platformLogin,
+    transcribe: () => transcribe(),
+    speedPanel,
+    storyboard,
+    routePlan,
+    costumes,
+    budgetPanel,
+    quote,
+    recovery,
+    reviewParts,
+    trash,
+    exportTask: () =>
+      sheet({
+        title: '视频合成与保存',
+        overline: 'Export',
+        html: artBox('合成预览') + `<div class="row" style="margin-top:10px"><button type="button" class="btn" id="actJoin">合成已有片段</button><button type="button" class="btn primary" id="actExport">查看示例导出</button></div>`,
+        onOpen(dlg) {
+          $('#actJoin', dlg).addEventListener('click', joinParts)
+          $('#actExport', dlg).addEventListener('click', () => exportTask())
+        },
+      }),
+    templates: () =>
+      sheet({
+        title: '模板复用与剪辑草稿',
+        overline: 'Templates',
+        html: `<div class="row"><button type="button" class="btn" id="actTpl">使用模板</button><button type="button" class="btn" id="actRemake">历史与重制</button><button type="button" class="btn" id="actOutput">成片与剪辑草稿</button></div>`,
+        onOpen(dlg) {
+          $('#actTpl', dlg).addEventListener('click', templates)
+          $('#actRemake', dlg).addEventListener('click', remakeTask)
+          $('#actOutput', dlg).addEventListener('click', () => exportTask())
+        },
+      }),
+  }
+
+  function runAction(a) {
+    if (task().waiting && a !== 'recovery') return recovery()
+    const fn = ACTIONS[a]
+    if (fn) fn()
+  }
+
+  function render() {
+    OS.mountTopbar('jm')
+    for (const a of document.querySelectorAll('#appbar a[href]')) {
+      const target = a.getAttribute('href')
+      a.href = target === 'jm.html' ? 'index.html' : '../../docs/prototypes/redesign/' + target
+    }
+    const t = task()
+    view.innerHTML = jmPage(t, parts())
+    wireJm(t)
+    if (t.waiting) lockEditor()
+  }
+
+  function openRoute() {
+    render()
+    const action = location.hash.slice(1)
+    if (Object.hasOwn(ACTIONS, action)) runAction(action)
+  }
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.feature-item')
+    if (!b) return
+    e.stopImmediatePropagation()
+    b.closest('dialog').close()
+    const [hash, action] = b.dataset.action.split(':')
+    const page = b.dataset.page
+    if (page === 'jm') return runAction(hash)
+    if (action || page === 'canvas') OS.store.set('action', {page, action: action || hash})
+    location.href = '../../docs/prototypes/redesign/' + (page === 'canvas' ? 'index' : page) + '.html#' + hash
+  },true)
+  jmStudio.render = render
+  window.addEventListener('resize', () => {
+    const nav = $('.workbench-nav')
+    if (nav) nav.scrollLeft = nav.scrollWidth
+  })
+  window.addEventListener('hashchange', openRoute)
+  openRoute()
+})()
+
+    </script>
+  </body>
+</html>
