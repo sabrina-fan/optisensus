@@ -159,7 +159,8 @@ async function testRules() {
     throw error
   }
 }
-const pending = Promise.all([
+// 同步重复扫描可能阻塞事件循环至子进程超时，先完整读取诊断输出。
+const [issues, , graph] = await Promise.all([
   diagnostics(),
   verified() ? undefined : execute(bin('lint-imports'), ['--no-cache'], { timeout: 30000 }),
   checkImports(ts, out + '/dependencies.json'),
@@ -186,7 +187,6 @@ const log = run('git', [
   '--',
   ...files,
 ])
-const [issues, , graph] = await pending
 const groups = coupling(ts, graph)
 const changeset = base ? compareBaseline(base, ts, graph) : null
 for (const g of changeset?.directories?.growth ?? [])
