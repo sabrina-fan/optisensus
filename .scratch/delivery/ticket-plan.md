@@ -3,7 +3,7 @@
 
 [执行规则与提示词](guide.md) · [唯一归属](ownership.md) · [功能覆盖](coverage.md) · [开发待办](../../docs/to-do-list.md)
 
-197 张执行票，其中开发与准备 174 张、验收 23 张。另有 8 项暂不纳入当前交付。按最早开工批次排列，实际以各票前置及签收条件为准。
+197 张执行票，其中开发与准备 174 张、验收 23 张。另有 4 项暂不纳入当前交付。按最早开工批次排列，实际以各票前置及签收条件为准。
 
 ## 开发顺序
 
@@ -57,10 +57,6 @@
 
 ## 暂不纳入当前交付
 
-- [CY-017](issues/CY-017.md)　【CY·Studio】自动剪辑独立入口
-- [CY-018](issues/CY-018.md)　【CY·Studio】即梦数字人生成入口
-- [CY-019](issues/CY-019.md)　【CY·Studio】短剧工作室
-- [CY-020](issues/CY-020.md)　【CY·Studio】对标查找独立入口
 - [OPT-SAVE](issues/OPT-SAVE.md)　是否要求自动静默写入指定本机目录？
 - [OPT-SEND](issues/OPT-SEND.md)　是否需要跨工作台传递作品？
 - [OPT-VIEW](issues/OPT-VIEW.md)　是否需要跨工作台汇总视图？

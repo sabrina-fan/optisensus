@@ -1,6 +1,6 @@
 # Optisensus
 
-三个独立 Web 工作台仍在规划，仓库保存设计、任务与参考源码。Optisensus 与 `tc-agent-runtime` 并行开发，中台执行共用操作，专属能力留在业务仓。保留 66 个功能编号和 12 项后端能力，负责人确认候选项，全部确认范围通过后[一次发布](docs/Optisensus.html#s13)。抽帧、隔离和单模板出片仅用于联调。Langfuse 仅评测 Agent，普通日志、监控与用量独立保存。
+三个独立 Web 工作台仍在规划，仓库保存设计、任务与参考源码。Optisensus 与 `tc-agent-runtime` 并行开发，中台执行共用操作，专属能力留在业务仓。保留 62 个功能编号和 12 项后端能力，负责人确认候选项，全部确认范围通过后[一次发布](docs/Optisensus.html#s13)。抽帧、隔离和单模板出片仅用于联调。Langfuse 仅评测 Agent，普通日志、监控与用量独立保存。
 
 业务用 TypeScript。[配置](tsconfig.json)启用 `strict` 及 8 个额外选项。安装后 `pnpm typecheck` 以 TS 7.0.2 增量检查 项目 TS（含 type-tests、devices/media、contracts 和 tools），排除 `references/`，不生成 JS。中台与 SCRM 范围见[第 14 章](docs/Optisensus.html#s14)。
 

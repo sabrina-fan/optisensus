@@ -38,10 +38,6 @@
 | CY-014 | 【CY·Studio】动作音效与配乐 | [CY-014](issues/CY-014.md) | [QA-CY](issues/QA-CY.md) |
 | CY-015 | 【CY·Studio】图书批量出片 | [CY-015](issues/CY-015.md) | [QA-CY](issues/QA-CY.md) |
 | CY-016 | 【CY·Studio】成片、字幕与工程交接 | [CY-016](issues/CY-016.md) | [QA-CY](issues/QA-CY.md) |
-| CY-017 | 【CY·Studio】自动剪辑独立入口 | [CY-017](issues/CY-017.md) | 暂不纳入当前交付 |
-| CY-018 | 【CY·Studio】即梦数字人生成入口 | [CY-018](issues/CY-018.md) | 暂不纳入当前交付 |
-| CY-019 | 【CY·Studio】短剧工作室 | [CY-019](issues/CY-019.md) | 暂不纳入当前交付 |
-| CY-020 | 【CY·Studio】对标查找独立入口 | [CY-020](issues/CY-020.md) | 暂不纳入当前交付 |
 | JM-001 | 【即梦自动生成工作台】口播任务 | [JM-001](issues/JM-001.md) | [QA-JM](issues/QA-JM.md) |
 | JM-002 | 【即梦自动生成工作台】人物与音色素材库 | [JM-002](issues/JM-002.md) | [QA-JM](issues/QA-JM.md) |
 | JM-003 | 【即梦自动生成工作台】平台登录与模型授权 | [JM-001](issues/JM-001.md) | [QA-JM](issues/QA-JM.md) |

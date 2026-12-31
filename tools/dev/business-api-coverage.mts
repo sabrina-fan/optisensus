@@ -185,7 +185,7 @@ function checkPending(row: Operation, id: string, domain: string) {
     )
     return true
   }
-  assert.equal(row.kind === 'pending', /^CY-0(?:1[789]|20)$/u.test(id), id)
+  assert.notEqual(row.kind, 'pending', id)
   return false
 }
 

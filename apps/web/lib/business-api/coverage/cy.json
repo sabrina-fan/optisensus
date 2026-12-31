@@ -3482,49 +3482,5 @@
     "test": "apps/web/test/cy-016-delivery-browser.test.mts",
     "kind": "server",
     "reason": "由工程导出任务生成。"
-  },
-  {
-    "features": ["CY-017"],
-    "operation": "独立自动剪辑",
-    "entry": "",
-    "client": "",
-    "method": "",
-    "path": "",
-    "test": "",
-    "kind": "pending",
-    "reason": "已有工程剪辑和图书出片覆盖部分场景，本期无独立页面、接口或测试。"
-  },
-  {
-    "features": ["CY-018"],
-    "operation": "即梦数字人独立入口",
-    "entry": "",
-    "client": "",
-    "method": "",
-    "path": "",
-    "test": "",
-    "kind": "pending",
-    "reason": "生成由即梦工作台提供，本期无独立页面、接口或测试。"
-  },
-  {
-    "features": ["CY-019"],
-    "operation": "短剧工作室",
-    "entry": "",
-    "client": "",
-    "method": "",
-    "path": "",
-    "test": "",
-    "kind": "pending",
-    "reason": "原版仅有占位，本期无独立页面、接口或测试。"
-  },
-  {
-    "features": ["CY-020"],
-    "operation": "独立对标查找",
-    "entry": "",
-    "client": "",
-    "method": "",
-    "path": "",
-    "test": "",
-    "kind": "pending",
-    "reason": "用户提供参考片由CY-005处理；微信视频号、抖音、腾讯妙思采集暂缓，本期无独立页面、接口或测试。"
   }
 ]

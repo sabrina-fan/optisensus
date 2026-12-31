@@ -62,9 +62,5 @@
     "bookBatch"
   ],
   "CY-015": ["bookBatch", "bookCreation", "bookStudio"],
-  "CY-016": ["editorDelivery", "bookDownload", "editor", "bookStudio"],
-  "CY-017": [],
-  "CY-018": [],
-  "CY-019": [],
-  "CY-020": []
+  "CY-016": ["editorDelivery", "bookDownload", "editor", "bookStudio"]
 }
