@@ -2,7 +2,7 @@
 
 [手册与状态口径](README.md) · [功能地图](map.md) · [服务端](routes.md) · 由 tools/dev/api-docs.mts 生成
 
-62 个功能，118 个命名空间，801 个可调用导出或工厂成员，1236 条登记。待验证 1080，边界 154，实际可用（离线读取） 2。跨功能操作按登记行去重。
+62 个功能，118 个命名空间，802 个可调用导出或工厂成员，1237 条登记。待验证 1081，边界 154，实际可用（离线读取） 2。跨功能操作按登记行去重。
 
 ## [ic](ic.md)
 
@@ -44,7 +44,7 @@
 | [CY-012](cy.md#cy-012) | 图书创作模式 | 12 | `cy.bookCreation`、`cy.bookStudio`、`cy.bookBatch`、`cy.projectHistory` |
 | [CY-013](cy.md#cy-013) | 原稿校对与截图插入 | 9 | `cy.manuscript`、`cy.editor`、`shared.preview` |
 | [CY-014](cy.md#cy-014) | 动作音效与配乐 | 29 | `cy.sound`、`cy.cyAssets`、`shared.bundles`、`shared.upload`、`cy.scriptPairingUpload`、`cy.bookCreation`、`cy.bookBatch` |
-| [CY-015](cy.md#cy-015) | 图书批量出片 | 11 | `cy.bookBatch`、`cy.bookCreation`、`cy.bookStudio` |
+| [CY-015](cy.md#cy-015) | 图书批量出片 | 12 | `cy.bookBatch`、`cy.bookCreation`、`cy.bookStudio` |
 | [CY-016](cy.md#cy-016) | 成片、字幕与工程交接 | 17 | `cy.editorDelivery`、`cy.bookDownload`、`cy.editor`、`cy.bookStudio` |
 
 ## [jm](jm.md)

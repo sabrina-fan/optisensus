@@ -4,8 +4,8 @@ import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { verified } from '../migration/validated.mts'
 
-async function launch(name: string) {
-  const child = spawn(process.execPath, ['--run', name], { stdio: 'inherit', timeout: 120000 })
+async function launch(name: string, timeout = 120000) {
+  const child = spawn(process.execPath, ['--run', name], { stdio: 'inherit', timeout })
   const [status, signal] = await once(child, 'close')
   assert.equal(status, 0, name + ' 失败 ' + String(signal ?? status))
 }
@@ -33,6 +33,9 @@ async function verify() {
     import('../migration/run.mts').then((m) => m.runMigration({ command: 'verify', id: undefined })),
   ])
   assert(verified() && !process.exitCode, '验证未通过')
+  await launch('api:types', 180000)
+  await launch('api:guard', 420000)
+  await launch('api:docs', 300000)
 }
 const command = process.argv[2]
 if (command === 'verify') await verify()
