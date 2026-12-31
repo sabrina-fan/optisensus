@@ -49,7 +49,13 @@ function Progress({ run, state }: { run: Run; state: State }) {
           取消构建
         </button>
       )}
-      {run.output && (
+      {state.downloading && (
+        <button type="button" onClick={state.cancelDownload}>
+          取消下载
+        </button>
+      )}
+      {state.selection?.downloaded && <p role="status">文件校验通过，已请求下载 {run.output?.fileName}</p>}
+      {run.output && !state.downloading && (
         <button
           type="button"
           className={styles.primary}
@@ -101,7 +107,7 @@ function Runs(props: Context) {
           最近构建
         </button>
       </div>
-      {state.busy && <p role="status">正在核对…</p>}
+      {state.busy && <p role="status">{state.downloading ? '正在下载并校验成片…' : '正在核对…'}</p>}
       {state.error && <p role="alert">{state.error}</p>}
       {state.runs?.length === 0 && <p>暂无可访问的构建单。</p>}
       {state.runs?.map((run) => (

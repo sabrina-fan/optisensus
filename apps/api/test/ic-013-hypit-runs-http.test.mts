@@ -1,3 +1,4 @@
+import { syntheticVideo } from './support/jm-008-reference-http-media.mts'
 import { waitFor } from './support/worker-process.mts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -246,3 +247,142 @@ async function cancelDuringRead(
     false,
   )
 }
+
+async function published(h: Harness, sc: Scenario, id: string) {
+  const mod = (await import(
+    new URL('../dist/asset-store-hypit-runs.js', import.meta.url).href
+  )) as typeof import('../src/asset-store-hypit-runs.ts')
+  const assetsUrl = h.space.runtimeEnv.OPTISENSUS_ASSETS_DATABASE_URL!
+  const store = new mod.HypitRunStore({ accessDatabaseUrls: () => ({ assetsUrl }) })
+  const { group, project } = sc
+  const ownerNamespace = group.namespace
+  try {
+    const draft = await store.find(
+      {
+        ownerNamespace,
+        workspaceId: group.workspaceId,
+        workbench: 'ic',
+        userId: group.account.userId,
+        projectId: project.id,
+      },
+      id,
+    )
+    await store.submit(draft, randomUUID())
+    const run = await store.claim()
+    assert.ok(run)
+    assert.equal(run.id, id)
+    const { plan } = draft.snapshot
+    const bytes = syntheticVideo({ width: 320, height: 180, seconds: 0.5, color: 'green', audioHz: 440 })
+    const sha256 = createHash('sha256').update(bytes).digest('hex')
+    const versionId = h.platform.seedUnregisteredVersion({
+      ownerNamespace,
+      bytes,
+      contentType: 'video/mp4',
+      fileName: 'hypit-' + id + '.mp4',
+      retentionClass: 'result',
+    })
+    const built = await store.advance(run, 'built', {
+      proof: {
+        outcome: 'succeeded',
+        outputCount: 1,
+        projectVersion: 1,
+        buildId: 'synthetic',
+        projectSha256: plan.projectSha256,
+        programSha256: plan.programSha256,
+        targets: [plan.target],
+        video: {
+          ...plan,
+          sha256,
+          bytes: bytes.length,
+          hasAudio: true,
+          audioPolicy: 'silent-aac',
+          chineseFonts: ['font'],
+        },
+      },
+    })
+    const writing = await store.advance(built, 'publishing', { writeId: 'synthetic' })
+    await store.complete(writing, versionId)
+    return { bytes, versionId }
+  } finally {
+    await store.onApplicationShutdown()
+  }
+}
+test('IC-HYPIT-DOWNLOAD 重开后仅向原账号重签同版，撤权不再签发', async (t) => {
+  const h = await startRemakePlanHarness()
+  t.after(() => h.close())
+  const sc = await h.scenario('download')
+  const { path, post, input, assistant, grantId } = await checked(h, sc)
+  const prepare = await post(path + '/prepare', input)
+  assert.equal(prepare.status, 200)
+  const { draft } = prepare.body as { draft: Draft }
+  const url = path + '/' + draft.draftId
+  const transfer = url + '/transfer'
+  assert.equal((await post(transfer, {})).status, 409)
+  const { bytes, versionId } = await published(h, sc, draft.draftId)
+  await h.restart()
+  const before = await watch(h, sc, url)
+  const other = await h.scenario('another')
+  assert.equal(
+    (
+      await h
+        .context()
+        .client.request(transfer, { method: 'POST', cookie: other.group.account.cookie, body: {} })
+    ).status,
+    403,
+  )
+  assert.equal((await post(transfer, { versionId: 'other' })).status, 400)
+  const ids = new Set<string>()
+  for (let i = 0; i < 2; i++) {
+    const response = await post(transfer, {})
+    assert.equal(response.status, 200)
+    const { grant, fileName } = response.body as {
+      fileName: string
+      grant: { url: string; grantId: string; purpose: string; versionId: string }
+    }
+    assert.equal(fileName, 'hypit-' + draft.draftId + '.mp4')
+    assert.equal(grant.versionId, versionId)
+    assert.equal(grant.purpose, 'transfer')
+    assert.ok(grant.grantId)
+    ids.add(grant.grantId)
+    assert.ok((await h.fetchGrant(grant.url)).equals(bytes))
+  }
+  assert.equal(ids.size, 2)
+  assert.deepEqual(await watch(h, sc, url), before)
+  assert.equal((await assistant('/grants/' + grantId + '/revoke', {})).status, 200)
+  assert.equal((await post(transfer, {})).status, 403)
+  assert.equal(h.platform.readGrants.filter((r) => r.versionId === versionId).length, 2)
+  assert.equal(h.platform.requests.filter((r) => r.pathname.includes('/write-grants')).length, 0)
+})
+
+test('IC-HYPIT-DOWNLOAD 平台 HTTPS 基址、路径、用途、版本及短时签名须同时匹配', async () => {
+  const { matchesTransferGrant } = (await import(
+    new URL('../dist/hypit-runs/transfer-grant.js', import.meta.url).href
+  )) as typeof import('../src/hypit-runs/transfer-grant.ts')
+  const base = 'https://node.invalid/platform-api'
+  const url = base + '/v1/cos/grants/g1?sig=synthetic'
+  const grant = {
+    url,
+    grantId: 'g1',
+    method: 'GET',
+    versionId: 'v1',
+    purpose: 'transfer',
+    expiresAt: new Date(Date.now() + 55000).toISOString(),
+  }
+  assert.equal(matchesTransferGrant(grant, 'v1', base), true)
+  for (const patch of [
+    { method: 'PUT' },
+    { purpose: 'preview' },
+    { versionId: 'v2' },
+    { grantId: 'g2' },
+    { expiresAt: new Date(0).toISOString() },
+    { expiresAt: new Date(Date.now() + 3600000).toISOString() },
+    { url: url.replace('https:', 'http:') },
+    { url: url.replace('node.invalid', 'other.invalid') },
+    { url: url.replace('/platform-api', '') },
+    { url: url.split('?')[0]! },
+    { url: url + '&sig=duplicate' },
+    { url: url + '#fragment' },
+    { url: url.replace('node.invalid', 'user@node.invalid') },
+  ])
+    assert.equal(matchesTransferGrant({ ...grant, ...patch }, 'v1', base), false)
+})

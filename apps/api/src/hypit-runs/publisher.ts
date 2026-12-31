@@ -9,6 +9,7 @@ import { PlatformAssetsClient, type PlatformVersion } from '../platform-assets.c
 import { resolveApiConfig } from '../platform-readiness.js'
 import { loopbackPlatform } from '../hypit-execution-policy.js'
 import { denied, fail, requireExecution, stale } from './policy.js'
+import { matchesTransferGrant } from './transfer-grant.js'
 import { staged, verifyProof } from './receipt.js'
 import { HypitSources } from './snapshot.js'
 import type { Run } from './types.js'
@@ -127,16 +128,17 @@ export class HypitPublisher {
     verifyVersion(version, output)
     if (version.versionId !== versionId) denied()
     const grant = await platform.issueReadGrant(caller(run), versionId, 'transfer')
-    validGrant(grant)
-    const { method, purpose, url, expiresAt } = grant
-    if (method !== 'GET' || purpose !== 'transfer' || grant.versionId !== versionId) denied()
-    return { fileName, grant: { method, purpose, url, expiresAt, versionId } }
+    await this.sources.authorize(run, false)
+    if (!matchesTransferGrant(grant, versionId, resolveApiConfig(process.env).platform.baseUrl)) denied()
+    const { grantId, method, purpose, url, expiresAt } = grant
+    return { fileName, grant: { grantId, method, purpose, url, expiresAt, versionId } }
   }
 }
 
 function verifiedOutput(run: Run) {
   const { output, proof } = run
   if (run.state !== 'succeeded' || !output) fail('HYPIT_NOT_READY', '成片尚不可下载')
+  if (output.assetId !== run.id || output.fileName !== 'hypit-' + run.id + '.mp4') denied()
   if (!proof || proof.video.sha256 !== output.sha256 || proof.video.bytes !== output.bytes) denied()
   verifyProof(run, proof)
   return output

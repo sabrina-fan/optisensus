@@ -17,9 +17,10 @@ import {
 } from './hypit-build-client.ts'
 export { canStart, type Context } from './hypit-build-client.ts'
 
-type Selection = { draft: Draft; run?: Run }
+type Selection = { draft: Draft; run?: Run; downloaded?: boolean }
 type HypitActivity = 'prepare' | 'recent' | 'refresh' | 'submit' | 'cancel' | 'download'
-type HypitLifecycle = ClientActionController<HypitActivity, string>
+type Failure = { message: string; retryDownload: boolean }
+type HypitLifecycle = ClientActionController<HypitActivity, Failure>
 type HypitRuntime = {
   readonly context: Context
   readonly base: string
@@ -27,6 +28,7 @@ type HypitRuntime = {
   readonly setSelection: Dispatch<SetStateAction<Selection | undefined>>
   readonly setRuns: Dispatch<SetStateAction<Run[] | undefined>>
 }
+const retryDownload = '下载授权或文件校验失败，请再次点击下载以重新申请授权。'
 const fallbackError = '回执缺失或校验失败，请查询最近构建并核对原单。'
 
 function scopeKey(context: Context): string {
@@ -57,8 +59,12 @@ function runHypit<Value>(
     activity,
     execute: work,
     onSuccess: commit,
-    failureOf: hypitFailure,
-    onFailure: () => {
+    failureOf: (error) => {
+      const retry = activity === 'download' && !(error instanceof BuildFailure)
+      return { message: retry ? retryDownload : hypitFailure(error), retryDownload: retry }
+    },
+    onFailure: (failure) => {
+      if (failure.retryDownload) return
       runtime.setSelection(undefined)
       runtime.setRuns(undefined)
     },
@@ -127,12 +133,18 @@ function cancelHypit(runtime: HypitRuntime, run: Run): void {
 }
 
 function downloadHypit(runtime: HypitRuntime, run: Run): void {
-  runHypit(runtime, 'download', (signal) => transfer(hypitPath(runtime.base, run.draftId), run, signal))
+  runtime.setSelection({ draft: run, run })
+  runHypit(
+    runtime,
+    'download',
+    (signal) => transfer(hypitPath(runtime.base, run.draftId), run, signal),
+    () => runtime.setSelection({ draft: run, run, downloaded: true }),
+  )
 }
 
 export function useHypitRun(context: Context) {
   const currentScope = scopeKey(context)
-  const lifecycle = useClientActionLifecycle<string, HypitActivity, string>(currentScope)
+  const lifecycle = useClientActionLifecycle<string, HypitActivity, Failure>(currentScope)
   const [selection, setSelection] = useState<Selection>()
   const [runs, setRuns] = useState<Run[]>()
   const [activeScope, setActiveScope] = useState(currentScope)
@@ -149,8 +161,10 @@ export function useHypitRun(context: Context) {
     setRuns,
   }
   return {
-    error: lifecycle.error ?? '',
+    error: lifecycle.error?.message ?? '',
     busy: lifecycle.busy,
+    downloading: lifecycle.activity === 'download',
+    cancelDownload: lifecycle.cancel,
     selection,
     runs,
     prepare: () => prepareHypit(runtime),
