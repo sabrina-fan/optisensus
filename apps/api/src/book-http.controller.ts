@@ -216,6 +216,18 @@ export class BookController {
     )
   }
 
+  @Post(`${base}/:bookId/creation/runs/:runId/stop`)
+  creationStop(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return executeHttpResult(reply, 'books.request_failed', () =>
+      this.studio.creationStop(
+        routeOf(request),
+        routeParam(request, 'bookId'),
+        routeParam(request, 'runId'),
+        request.body,
+      ),
+    )
+  }
+
   @Post(`${base}/:bookId/creation/runs/:runId/remove`)
   creationRemove(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
     return executeHttpResult(reply, 'books.request_failed', () =>

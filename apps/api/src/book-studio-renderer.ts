@@ -1,3 +1,4 @@
+import { creationSignal, checkCreation } from './book-creation-control.js'
 import { captureBookFrames } from './book-studio-footage-render.js'
 import { installPages } from './book-studio-page-render.js'
 import type { StudioPages } from './book-studio-pages.js'
@@ -334,6 +335,7 @@ export class BookStudioRenderer {
       const output: LayoutPreviewOutput[] = []
       const context = { input, chromium, scratch, deadline, job, env }
       for (const entry of PALETTES) {
+        checkCreation()
         if (Date.now() >= deadline) {
           throw new BookError('BOOK_RENDER_FAILED', '排版预览生成超时，请稍后重试。')
         }
@@ -386,10 +388,23 @@ export class BookStudioRenderer {
         height: input.height,
         timeoutMs: Math.min(30_000, Math.max(1_000, deadline - Date.now())),
       })
-      await captureFilmFrames(chromium, input, scratch, deadline, job)
+      checkCreation()
+      const browser = chromium
+      const abort = () => {
+        void browser.close().catch(() => undefined)
+      }
+      const signal = creationSignal()
+      signal?.addEventListener('abort', abort, { once: true })
+      try {
+        await captureFilmFrames(chromium, input, scratch, deadline, job)
+      } finally {
+        signal?.removeEventListener('abort', abort)
+      }
+      checkCreation()
       await chromium.close()
       chromium = undefined
       const encoded = await encodeFilm({ input, scratch, job, env, tools, deadline })
+      checkCreation()
       const verified = await verifyFilm(input, job, tools, env, {
         ...encoded,
         deadline,

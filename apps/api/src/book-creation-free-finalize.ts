@@ -1,3 +1,4 @@
+import { commitCreation } from './book-creation-control.js'
 import { recheckCreationSound } from './book-creation-foley.ts'
 import { voiceSource } from './book-creation-voice.ts'
 import type { FreeFilm } from './books/free-film.js'
@@ -167,6 +168,7 @@ export async function finalizeFreeRender(
   })
   const updatedDraft: StudioDraft = { ...baseDraft, exports: [...baseDraft.exports, entry] }
   const state = replaceDraftState(prepared.current.state, prepared.index, updatedDraft)
+  commitCreation()
   const saved = await ctx.runtime.save(ctx.store, ctx.scope, prepared.current, state, now)
   const updatedRun = await ctx.store.updateRun(bookScopeOf(ctx.scope), ctx.bookId, run.id, run.version, {
     status: 'completed',

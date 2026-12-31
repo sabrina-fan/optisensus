@@ -1,3 +1,4 @@
+import { creationSignal, checkCreation, rememberModelReceipt } from './book-creation-control.js'
 import type { ModelInvocationInput } from './mp-005-contract.js'
 import { BookError } from './books/errors.js'
 import type { ModelGatewayCaller } from './model-gateway.client.js'
@@ -17,7 +18,8 @@ export type GatewayTextInput = Pick<ModelInvocationInput, 'expectedModel'> & {
 }
 
 type GatewayTextRequest = {
-  client: Pick<ModelGatewayApi, 'submitInvocation' | 'getInvocation'>
+  client: Pick<ModelGatewayApi, 'submitInvocation' | 'getInvocation'> &
+    Partial<Pick<ModelGatewayApi, 'cancelInvocation'>>
   caller: ModelGatewayCaller
   traceId: string
   purpose: 'book.free' | 'book.ideas'
@@ -60,6 +62,21 @@ async function queryInvocation(request: GatewayTextRequest, id: string, deadline
   }
 }
 
+async function stopModel(request: GatewayTextRequest, id: string) {
+  let result: GatewayInvocation | undefined
+  try {
+    const receipt = await request.client.cancelInvocation?.(request.caller, id, request.traceId)
+    if (receipt?.invocationId === id) result = receipt
+  } catch {
+    // 取消回执丢失时保留原单待核，不能假定免费或换单重投。
+  }
+  rememberModelReceipt({
+    invocationId: id,
+    status: result?.status ?? 'unknown',
+    usage: result?.usage ?? null,
+  })
+  checkCreation()
+}
 async function waitGatewayInvocation(
   request: GatewayTextRequest,
   id: string,
@@ -68,9 +85,17 @@ async function waitGatewayInvocation(
   const deadline = Date.now() + 60_000
   let invocation = submitted
   while (!invocation || invocation.status === 'pending' || invocation.status === 'running') {
-    if (invocation) await delay(100)
-    invocation = await queryInvocation(request, id, deadline)
+    if (invocation && !creationSignal()?.aborted) await delay(100)
+    if (creationSignal()?.aborted) await stopModel(request, id)
+    try {
+      invocation = await queryInvocation(request, id, deadline)
+    } catch (error) {
+      if (creationSignal()?.aborted) await stopModel(request, id)
+      throw error
+    }
   }
+  rememberModelReceipt({ invocationId: id, status: invocation.status, usage: invocation.usage })
+  checkCreation()
   if (
     request.purpose === 'book.free' &&
     (invocation.status === 'unknown' || invocation.status === 'interrupted')
@@ -92,6 +117,7 @@ function textOutputOf(invocation: GatewayInvocation, failedMessage: string): str
 }
 
 export async function generateGatewayText(request: GatewayTextRequest): Promise<GatewayTextResult> {
+  checkCreation()
   const resume = request.purpose === 'book.free' ? request.input.resumeInvocationId : undefined
   const submitted = resume
     ? undefined

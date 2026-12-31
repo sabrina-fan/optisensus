@@ -1,3 +1,5 @@
+import { withActiveCreation } from './book-creation-stop.js'
+import { creationSignal, stoppedRender } from './book-creation-control.js'
 import { reserveDesign } from './books/creation-free-reservation.js'
 import { BookError } from './books/errors.js'
 import type { CreationRunRecord } from './books/creation-types.js'
@@ -74,7 +76,25 @@ export async function withFreeClaim<T>(
     },
   })
   try {
-    return await execute({ ...ctx, runtime, store }, run)
+    return await withActiveCreation({ ...ctx, runtime }, run.draftId, run.id, async (guarded) => {
+      try {
+        return await execute({ ...ctx, runtime: guarded, store }, run)
+      } catch (error) {
+        if (creationSignal()?.aborted) {
+          await store.updateRun(scope, ctx.bookId, run.id, run.version, {
+            status: 'failed',
+            errorCode: 'BOOK_CREATION_STOPPED',
+            confirmation: {
+              ...run.confirmation,
+              confirmedByUserId: ctx.scope.userId,
+              confirmedAt: new Date().toISOString(),
+            },
+            render: { ...stoppedRender(), attempts: prior.render?.attempts ?? [] },
+          })
+        }
+        throw error
+      }
+    })
   } catch (error) {
     // 终态或待查已落库时，旧版本无法撤回该结果。
     await ctx.store

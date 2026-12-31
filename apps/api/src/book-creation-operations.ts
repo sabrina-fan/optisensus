@@ -1,3 +1,4 @@
+import { activeCreations } from './book-creation-stop.js'
 import { cc0PreviewEnabled } from './book-creation-cc0.ts'
 import { confirmedVersion } from './cy-task-removal.js'
 import { batchKeyOf, isBatchLocked, batchRunning } from './book-creation-batch-sync.js'
@@ -109,6 +110,7 @@ export async function creationCatalogOperation(
           defaultFreeProfileKey: models.defaultFreeProfileKey,
           ...(models.freeModelsError === undefined ? {} : { freeModelsError: models.freeModelsError }),
           latestBatchId: await store.latestBatchId(bookScopeOf(scope), bookId),
+          activeRuns: activeCreations(scope, bookId),
           runs: runs.map(creationRunView),
         },
       },

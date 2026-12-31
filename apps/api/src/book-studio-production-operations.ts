@@ -1,3 +1,5 @@
+import { withActiveCreation } from './book-creation-stop.js'
+import { commitCreation } from './book-creation-control.js'
 import { studioFootage } from './book-creation-footage.js'
 import { cueUsage } from './books/creation-cues.js'
 import { planBookCues, verifyBookCues } from './book-studio-cues.js'
@@ -350,6 +352,7 @@ export async function finalizeCore(
   const updated = { ...draft, stage: 'done' as const, exports: [...draft.exports, entry] }
   const state = replaceDraftState(loaded.state, index, updated)
   await studioFootage({ runtime, scope, bookId: loaded.detail.book.id }, draft.scenes)
+  commitCreation()
   await input.commitFootage?.()
   const saved = await runtime.save(store, scope, loaded, state, bundle.now)
   runtime.audit(scope, 'book_studio_final', loaded.detail.book.id, {
@@ -389,18 +392,25 @@ export async function oneClickDraftOperation(
     runtime.requireBookId(bookId)
     runtime.input(parseStudioEmptyBody(body))
     const store = await runtime.database.store()
-    let loaded = await runtime.loaded(store, scope, bookId)
-    loaded = await lockCore({ runtime, store, scope, loaded, draftId, mode: 'auto' })
-    loaded = await layoutsCore(runtime, store, scope, loaded, { draftId })
-    const index = runtime.draftIndex(loaded.state, draftId)
-    loaded = await approveCore(runtime, store, scope, loaded, {
+    return withActiveCreation(
+      { runtime, scope, bookId },
       draftId,
-      revision: loaded.state.drafts[index]!.revision,
-      option: 0,
-    })
-    loaded = await finalizeCore(runtime, store, scope, loaded, { draftId })
-    runtime.audit(scope, 'book_studio_one_click', bookId, { draftId })
-    return runtime.respond(scope, loaded)
+      `bcr_${randomHexId()}`,
+      async (runtime) => {
+        let loaded = await runtime.loaded(store, scope, bookId)
+        loaded = await lockCore({ runtime, store, scope, loaded, draftId, mode: 'auto' })
+        loaded = await layoutsCore(runtime, store, scope, loaded, { draftId })
+        const index = runtime.draftIndex(loaded.state, draftId)
+        loaded = await approveCore(runtime, store, scope, loaded, {
+          draftId,
+          revision: loaded.state.drafts[index]!.revision,
+          option: 0,
+        })
+        loaded = await finalizeCore(runtime, store, scope, loaded, { draftId })
+        runtime.audit(scope, 'book_studio_one_click', bookId, { draftId })
+        return runtime.respond(scope, loaded)
+      },
+    )
   })
 }
 function layoutScenes(
