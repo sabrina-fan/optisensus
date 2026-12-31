@@ -27,7 +27,7 @@ const url = (file: string) => pathToFileURL(resolve(file)).href
 test('离线验收报告按编号和待定状态筛选，展示行为样例', async ({ page }) => {
   await page.goto(url(`${output}/index.html`))
   const rows = page.locator('tbody tr:visible')
-  await expect(rows).toHaveCount(78)
+  await expect(rows).toHaveCount(74)
   const { rows: results } = JSON.parse(readFileSync(`${output}/results.json`, 'utf8')) as { rows: Row[] }
   const blocked = results.filter((row) => row.state === 'blocked')
   await page.getByLabel('状态').selectOption('blocked')
@@ -36,8 +36,7 @@ test('离线验收报告按编号和待定状态筛选，展示行为样例', as
     await expect(rows.filter({ hasText: row.id })).toContainText('未回放，待授权')
   }
   await page.getByLabel('状态').selectOption('pending')
-  await expect(rows).toHaveCount(4)
-  await expect(rows.first()).toContainText('CY-017')
+  await expect(rows).toHaveCount(0)
   await page.getByLabel('状态').selectOption('')
   await page.getByLabel('搜索').fill('jm-005')
   await expect(rows).toHaveCount(1)
@@ -46,7 +45,7 @@ test('离线验收报告按编号和待定状态筛选，展示行为样例', as
   await rows.locator('summary').click()
   await page.getByLabel('搜索').clear()
   await page.getByLabel('搜索').blur()
-  await expect(rows).toHaveCount(78)
+  await expect(rows).toHaveCount(74)
   await page.screenshot({ path: `${output}/report.png` })
 })
 

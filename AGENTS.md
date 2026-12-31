@@ -12,7 +12,7 @@ sunwentong MacBook 的 agy（Gemini Helium XHigh，完全访问，禁用 Plan）
 
 ## 开工
 
-- 先看[架构](docs/Optisensus.md)和[待办](docs/to-do-list.md)。功能任务注明 IC/CY/JM/SH/PL/MP 编号、场景与验收结果，工具维护免编号。CY-017～020 待定。UI 任务见[原型与验收](docs/prototypes/README.md)。
+- 先看[架构](docs/Optisensus.md)和[待办](docs/to-do-list.md)。功能任务注明 IC/CY/JM/SH/PL/MP 编号、场景与验收结果，工具维护免编号。CY-017～020 已移出当前范围，原决定见 .scratch/delivery/decisions/。UI 任务见[原型与验收](docs/prototypes/README.md)。
 - `references/` 只读，仅核对需求、交互与回归。洁净室实现，禁止复制、导入快照代码或在其中安装、格式化、构建、运行。
 - 工作台独立，通过约定接口共用能力。`platform/` 不反向导入工作台。两仓只用已核对版本的契约与 SDK，不互引源码。中台新服务与 SCRM 隔离。
 - 自动化仅用测试环境和合成样例。禁用私人素材、生产凭据和付费任务。浏览器测试拦截外联，真实外联或付费另行授权。

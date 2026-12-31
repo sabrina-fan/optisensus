@@ -4,7 +4,11 @@
 
 **Blocked by:** CY-001、CY-006
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
+
+**负责人**　t1fn（原父线程 t1cy），主线程 t192 复验。
+
+**复核交付**　[专项记录、实页证据及待确认差异](../evidence/CY-EDIT-FLOW-AUDIT.md)。只读复核已交，待产品决定。未派发差异实施。
 
 **原任务归属**　CY-EDIT-FLOW-AUDIT
 

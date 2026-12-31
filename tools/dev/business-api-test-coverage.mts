@@ -57,27 +57,28 @@ test.each(
 })
 
 test('每个编号都要有操作，待定和缺口不得冒充接口', () => {
-  const pending = {
+  const gap = {
     ...operation,
-    features: ['CY-017'],
-    kind: 'pending',
+    features: ['CY-015'],
+    kind: 'gap',
     entry: '',
     client: '',
     method: '',
     path: '',
   }
   const features = [
-    { id: 'CY-017', groups: [] },
-    { id: 'CY-018', groups: [] },
+    { id: 'CY-015', groups: [] },
+    { id: 'CY-016', groups: [] },
   ]
   const validate = (row: unknown) => validateCoverage({ cy: [row] }, features, {}, {})
-  expect(() => validate(pending)).toThrow(/CY-018/u)
-  const both = { ...pending, features: ['CY-017', 'CY-018'] }
+  expect(() => validate(gap)).toThrow(/CY-016/u)
+  const both = { ...gap, features: ['CY-015', 'CY-016'] }
   expect(validate(both).gaps).toEqual([both])
+  expect(() => validate({ ...both, kind: 'pending' })).toThrow(Error)
   expect(() => validate({ ...both, method: 'GET', path: '/api/new' })).toThrow(Error)
 })
 
-test('JM 真人验收单独列为待核，不得代替功能操作或伪装 CY 占位', () => {
+test('JM 真人验收单独列为待核，不得代替功能操作', () => {
   const api = { ...operation, features: ['JM-003'], client: 'jm.tasks.load', path: '/api/workbench' }
   const manual = {
     ...api,

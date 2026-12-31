@@ -26,7 +26,7 @@ else:
         if options.get(name) != value:
             errors.append(f"tsconfig.json 与第 14 章的 {name} 不一致")
 ids = [row[0] for row in features]
-scope = {"IC": 17, "CY": 20, "JM": 16, "SH": 7, "PL": 6}
+scope = {"IC": 17, "CY": 16, "JM": 16, "SH": 7, "PL": 6}
 expected = {f"{k}-{i:03}" for k, count in scope.items() for i in range(1, count + 1)}
 if set(ids) != expected:
     errors.append(f"统一交付编号不一致，差异为 {sorted(expected ^ set(ids))}")
