@@ -3482,14 +3482,14 @@
   },
   {
     "features": ["IC-013"],
-    "operation": "非回环环境取回助手构建文件",
+    "operation": "在真实存储环境核对助手构建文件取回",
     "entry": "apps/web/lib/ic/assistant/hypit-transfer.ts",
     "client": "",
     "method": "",
     "path": "",
     "test": "",
     "kind": "gap",
-    "reason": "助手构建只接受 127.0.0.1 回环签名授权，非回环取回仍未开放。改编页的 transfer 链接单独验证。"
+    "reason": "助手构建已支持受信 HTTPS 非回环签名地址。ic-hypit-download.spec.mts 使用合成响应核对授权、撤权、过期、重定向、长度和摘要。实际存储桶及正式站跨域配置未经真实联调。"
   },
   {
     "features": ["IC-013"],

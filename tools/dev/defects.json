@@ -426,5 +426,31 @@
     "anchor": "IC-HYPIT-DOWNLOAD 重开后仅向原账号重签同版，撤权不再签发",
     "red": "重开后取件回执的 grantId 为 undefined",
     "green": "重签同一成片版本，核对平台取件路径与授权编号，撤权后拒绝签发"
+  },
+  {
+    "id": "REG-033",
+    "module": "SH-001",
+    "fix": "ad6c69f77935ada93b83c897497fcf61e52ff1c3",
+    "trigger": "选稿、修订或导演台收到仅含空格的用户编号",
+    "cause": "各域分开读取会话，空白值和跳转处理不一致",
+    "impact": "空白编号被当作当前账号，上传前核验可跟随跳转",
+    "related": "IC 导演台、参考图、画布，CY 选稿、修订和下载，JM 对标上传",
+    "test": "apps/web/test/business-actor.spec.mts",
+    "anchor": "CY 选稿和修订拒绝空白账号，切号后重新读取当前用户",
+    "red": "选稿成功返回两个空格，JM 请求 redirect 为 follow",
+    "green": "拒绝空白账号，重新核对切号，撤权无上传，双端不透传会话"
+  },
+  {
+    "id": "REG-034",
+    "module": "IC-003",
+    "fix": "8fb5598c487bf4f424c69fe0efd10371fcdaf924",
+    "trigger": "选中生成节点并保存正文或清空旧提示词",
+    "cause": "保存成功未传递回执版本，刷新文档后按新版本重新挂载整个面板",
+    "impact": "当前节点被取消选中，无法连续编辑和核对",
+    "related": "同画布相邻版本、主动切走、撤权、原单查回和重开",
+    "test": "apps/web/test/business-fields-ic-entry.spec.mts",
+    "anchor": "IC-003 配置节点仅旧稿回退，明确清空后刷新不会恢复旧正文",
+    "red": "仅为 resume 提供准确空回执后两例仍丢失选中节点",
+    "green": "保存后保留目标，迟到回执不抢回，撤权后不重复写入，重开保持空值"
   }
 ]
