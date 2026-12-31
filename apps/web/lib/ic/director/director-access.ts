@@ -1,11 +1,8 @@
+import { readActor } from '../../workspace-client.ts'
 import { asRecord, requestJson } from '../../canvas-archive-wire.ts'
 
 export async function directorUser() {
-  const response = await fetch('/api/auth/get-session', {
-    cache: 'no-store',
-    credentials: 'same-origin',
-    signal: AbortSignal.timeout(6000),
-  })
+  const response = await readActor()
   if (response.status === 401) return null
   // 无会话时 auth 返回空 JSON，经代理可能是 502。仅接受受保护入口明确的 401。
   if (response.status === 502) {
@@ -16,9 +13,7 @@ export async function directorUser() {
     if (access.status === 401) return null
   }
   if (!response.ok) throw new Error('无法确认当前账号，请联网重试')
-  const session: unknown = await response.json()
-  const id = asRecord(asRecord(session)?.user)?.id
-  return typeof id === 'string' ? id : null
+  return response.id ?? null
 }
 
 export async function checkWriter(workspaceId: string) {

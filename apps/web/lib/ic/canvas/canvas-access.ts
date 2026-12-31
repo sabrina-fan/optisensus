@@ -1,3 +1,4 @@
+import { readActor } from '../../workspace-client.ts'
 import { asRecord, readJsonRecord, type JsonRecord } from '../../identity-client.ts'
 import type { WorkbenchDetail } from '../../workbench-model.ts'
 import type { CanvasWorkspaceOption } from './canvas-archive-model.ts'
@@ -40,8 +41,9 @@ export async function sourceActor(detail: WorkbenchDetail, signal: AbortSignal, 
   if (!matchesAccess(scope, detail)) return null
   // 已访问的面板含本地输入。项目回执可能在撤权后才抵达，重新挂回前核对当前授权和身份。
   if (retained && !(await currentGrant(detail, signal))) return null
-  const user = asRecord((await sourceRead('/api/auth/get-session', signal))?.user)
-  return typeof user?.id === 'string' ? user.id : null
+  const actor = await readActor(signal)
+  if (!actor.ok && ![401, 403, 404].includes(actor.status)) throw new Error('无法核对权限')
+  return actor.id ?? null
 }
 
 async function currentGrant(detail: WorkbenchDetail, signal: AbortSignal) {

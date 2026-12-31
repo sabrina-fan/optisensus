@@ -1,3 +1,4 @@
+import { readActor } from './workspace-client.ts'
 import { sendUploadPart } from './upload-part.ts'
 import { uploadRecovery, verifiedPartNumbers } from './upload-recovery.ts'
 import { directGrant, UploadPartError, type PartGrant } from './upload-grant.ts'
@@ -293,7 +294,8 @@ export async function uploadImageReference(
 }
 
 export async function currentActor() {
-  const session = await requestImageJson('/api/auth/get-session')
-  const id = session.ok && asRecord(session.payload.user)?.id
-  return typeof id === 'string' && id.trim() ? id : undefined
+  return readActor().then(
+    (actor) => actor.id,
+    () => undefined,
+  )
 }

@@ -9,6 +9,7 @@ import { checkDownloads, probeEndpoint } from './business-api-probe-validation.m
 
 async function runWorkspaceProbes(state: ProbeState) {
   await probeEndpoint(state, 'shared.workspace.readSession')
+  await probeEndpoint(state, 'shared.workspace.readActor')
   await probeEndpoint(state, 'shared.workspace.readWorkbenchDetail', state.work, 'cy')
   const intent = state.modules.get('shared')!.projectIntent!.createProjectIntent!() as Record<
     string,

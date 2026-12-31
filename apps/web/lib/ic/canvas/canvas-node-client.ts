@@ -1,3 +1,4 @@
+import { currentActor } from '../../image-creation-upload.ts'
 import { matchesParameters, matchesReferences } from './node-checks.ts'
 import { fetchImageCreationProfiles, type ImageProfile } from '../../image-creation-capabilities.ts'
 import { sha256Hex } from '../../canvas-archive-wire.ts'
@@ -389,8 +390,7 @@ export async function saveNodeText(run: NodeRun, previous: NodeResult[]) {
 
 async function visionActor(run: Pick<NodeRun, 'projectId'>) {
   if (!run.projectId) throw new Error('请选择图片所在的可写项目')
-  const reply = await requestImageJson('/api/auth/get-session')
-  const id = reply.ok && field(asRecord(reply.payload.user)?.id)
+  const id = await currentActor()
   if (!id) throw new Error('请重新登录后核对图片权限')
   return id
 }

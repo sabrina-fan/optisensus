@@ -1,5 +1,15 @@
 [
   {
+    "features": ["SH-001"],
+    "operation": "在选稿、上传与下载前核对当前账号",
+    "entry": "apps/web/lib/cy-attempt.ts",
+    "client": "shared.workspace.readActor",
+    "method": "GET",
+    "path": "/api/auth/get-session",
+    "test": "apps/web/test/business-actor.spec.mts",
+    "kind": "api"
+  },
+  {
     "features": ["PL-001"],
     "operation": "切页回前台复核工作台账号",
     "entry": "apps/web/app/workbench/use-session-revalidation.ts",

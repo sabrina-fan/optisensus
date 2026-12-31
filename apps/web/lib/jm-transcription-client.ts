@@ -1,9 +1,10 @@
+import { readActor } from './workspace-client.ts'
 import { withNarrationAccess } from './narration-access.ts'
 import { uploadJmParts } from './jm-upload-part.ts'
 import { directGrant, invalidGrant, UploadPartError } from './upload-grant.ts'
 import { currentReadGrant } from './jm-read-grant.ts'
 import { uploadRecovery, verifiedPartNumbers } from './upload-recovery.ts'
-import { asRecord, readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
+import { readJsonRecord, safeErrorMessage, type JsonRecord } from './identity-client.ts'
 import { sha256OfBlob, totalPartCount } from './upload-stream.ts'
 import { parseErrorEnvelope } from './model-settings-envelopes.ts'
 import {
@@ -66,6 +67,18 @@ function requestInit(method: string, body?: unknown): RequestInit {
   }
 }
 
+function unavailable(): never {
+  throw new JmTranscriptionClientError('JM_TRANSCRIPTION_UNAVAILABLE', '业务服务暂不可用，请稍后重试', 0)
+}
+
+function requestFailed(status: number, payload: JsonRecord | undefined): never {
+  throw new JmTranscriptionClientError(
+    parseErrorEnvelope(payload)?.code ?? 'JM_TRANSCRIPTION_REQUEST_FAILED',
+    safeErrorMessage(payload, '语音转写请求失败，请稍后重试'),
+    status,
+  )
+}
+
 async function send(
   path: string,
   method: string,
@@ -75,17 +88,10 @@ async function send(
   try {
     response = await fetch(path, requestInit(method, body))
   } catch {
-    throw new JmTranscriptionClientError('JM_TRANSCRIPTION_UNAVAILABLE', '业务服务暂不可用，请稍后重试', 0)
+    unavailable()
   }
   const payload = await readJsonRecord(response)
-  if (!response.ok) {
-    const parsed = parseErrorEnvelope(payload)
-    throw new JmTranscriptionClientError(
-      parsed?.code ?? 'JM_TRANSCRIPTION_REQUEST_FAILED',
-      safeErrorMessage(payload, '语音转写请求失败，请稍后重试'),
-      response.status,
-    )
-  }
+  if (!response.ok) requestFailed(response.status, payload)
   return { status: response.status, payload }
 }
 
@@ -153,17 +159,16 @@ async function renewUpload(
   )
 }
 
-function currentBenchmarkActor(): Promise<string> {
-  return request(
-    '/api/auth/get-session',
-    'GET',
-    undefined,
-    (payload) => {
-      const id = asRecord(asRecord(payload)?.user)?.id
-      return typeof id === 'string' && id.trim() ? id : undefined
-    },
-    '无法确认当前账号，请重新登录',
-  )
+async function currentBenchmarkActor(signal: AbortSignal): Promise<string> {
+  const actor = await readActor(signal).catch(unavailable)
+  if (!actor.ok) requestFailed(actor.status, actor.error)
+  if (!actor.id)
+    throw new JmTranscriptionClientError(
+      'JM_TRANSCRIPTION_RESPONSE_INVALID',
+      '无法确认当前账号，请重新登录',
+      actor.status,
+    )
+  return actor.id
 }
 
 async function benchmarkDigest(file: File) {
@@ -180,7 +185,7 @@ type BenchmarkOptions = { signal: AbortSignal; onProgress: Progress }
 async function uploadContext(options?: Progress | BenchmarkOptions) {
   if (!options || typeof options === 'function') return { userId: '', onProgress: options, signal: undefined }
   options.signal.throwIfAborted()
-  const userId = await currentBenchmarkActor()
+  const userId = await currentBenchmarkActor(options.signal)
   options.signal.throwIfAborted()
   return { ...options, userId }
 }

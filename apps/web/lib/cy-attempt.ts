@@ -1,22 +1,15 @@
 import { sha256HexOf } from './upload-stream.ts'
-import { asRecord, readJsonRecord } from './identity-client.ts'
+import { readActor } from './workspace-client.ts'
 
 export async function studioIdeaActor() {
-  const response = await fetch('/api/auth/get-session', { cache: 'no-store', credentials: 'same-origin' })
-  const id = asRecord((await readJsonRecord(response))?.user)?.id
-  if (!response.ok || typeof id !== 'string' || !id) throw new Error('请重新登录后核对选稿权限。')
+  const { id } = await readActor()
+  if (!id) throw new Error('请重新登录后核对选稿权限。')
   return id
 }
 
 export async function currentCyActor(): Promise<string> {
-  const response = await fetch('/api/auth/get-session', {
-    credentials: 'same-origin',
-    cache: 'no-store',
-    signal: AbortSignal.timeout(5000),
-  })
-  const session = response.ok ? ((await response.json()) as { user?: { id?: unknown } } | null) : null
-  const id = session?.user?.id
-  if (typeof id !== 'string' || !id) throw new Error('无法确认当前账号，请重新登录')
+  const { id } = await readActor()
+  if (!id) throw new Error('无法确认当前账号，请重新登录')
   return id
 }
 

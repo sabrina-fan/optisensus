@@ -1,3 +1,4 @@
+import { asRecord, readJsonRecord } from './identity-client.ts'
 import type { WorkbenchKind } from './workbench-model.ts'
 
 function readSnapshot(url: string, signal?: AbortSignal, read: typeof fetch = fetch) {
@@ -9,6 +10,19 @@ function readSnapshot(url: string, signal?: AbortSignal, read: typeof fetch = fe
     headers: { Accept: 'application/json' },
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
+}
+
+// 每次重新读取，账号切换或撤权后不能复用上一次识别结果。
+export async function readActor(signal?: AbortSignal) {
+  const response = await readSnapshot('/api/auth/get-session', signal)
+  const payload = await readJsonRecord(response)
+  const id = asRecord(payload?.user)?.id
+  return {
+    status: response.status,
+    ok: response.ok,
+    id: response.ok && typeof id === 'string' && id.trim() ? id : undefined,
+    error: response.ok ? undefined : { code: payload?.code, message: payload?.message },
+  }
 }
 
 export function readSession(signal?: AbortSignal, read?: typeof fetch) {

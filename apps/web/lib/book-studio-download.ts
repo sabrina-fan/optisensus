@@ -1,5 +1,6 @@
 import { openStudioBook, type StudioExport } from './book-studio-client.ts'
-import { asRecord, readJsonRecord } from './identity-client.ts'
+import { asRecord } from './identity-client.ts'
+import { readActor } from './workspace-client.ts'
 import { sha256OfBlob } from './upload-stream.ts'
 import { sessionAccountKey } from './workbench-session-identity.ts'
 import { triggerDeliveryDownload } from './editor-delivery-client.ts'
@@ -54,9 +55,8 @@ function verifiedArtifact(entry: StudioExport, current: StudioExport, kind: Down
 }
 
 async function sameAccount(key: string, signal: AbortSignal) {
-  const response = await fetch('/api/auth/get-session', { cache: 'no-store', signal })
-  const id = asRecord((await readJsonRecord(response))?.user)?.id
-  return response.ok && typeof id === 'string' && sessionAccountKey(id) === key
+  const { id } = await readActor(signal)
+  return id !== undefined && sessionAccountKey(id) === key
 }
 
 export async function downloadExport(

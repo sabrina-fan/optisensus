@@ -47,10 +47,19 @@ const created = { status: 'ok', project: { id: 'prj_sample' } }
 const groups = { shared: 'workspace', ic: 'canvas', cy: 'projectHistory', jm: 'recycle' }
 type Scenario = {
   domain: keyof typeof clients
+  actor?: boolean
   reply: { status: number; json: object } | 'timeout'
 }
 
-async function browserClientCall({ domain, timeout }: { domain: keyof typeof clients; timeout: boolean }) {
+async function browserClientCall({
+  domain,
+  timeout,
+  actor,
+}: {
+  domain: keyof typeof clients
+  timeout: boolean
+  actor: boolean
+}) {
   type Call = (...args: unknown[]) => unknown
   const client: unknown = Reflect.get(window, 'client')
   function callable(value: unknown): value is Call {
@@ -63,6 +72,7 @@ async function browserClientCall({ domain, timeout }: { domain: keyof typeof cli
     return method(...args)
   }
   function run() {
+    if (actor) return invoke('readActor')
     if (domain === 'ic') return invoke('renameCanvas', 'w/s', '图 #1', 7, '首页')
     if (domain === 'cy') {
       const base = invoke('projectHistoryBasePath', 'w/s', 'p?1')
@@ -83,7 +93,7 @@ async function browserClientCall({ domain, timeout }: { domain: keyof typeof cli
   }
 }
 
-async function observe(side: 'html' | 'react', { domain, reply }: Scenario) {
+async function observe(side: 'html' | 'react', { domain, reply, actor = false }: Scenario) {
   const context = await browser.newContext({ serviceWorkers: 'block' })
   const requests: unknown[] = []
   const blocked: string[] = []
@@ -131,7 +141,7 @@ async function observe(side: 'html' | 'react', { domain, reply }: Scenario) {
             })
           : undefined
     const [result] = await Promise.all([
-      page.evaluate(browserClientCall, { domain, timeout: reply === 'timeout' }),
+      page.evaluate(browserClientCall, { domain, actor, timeout: reply === 'timeout' }),
       effect,
     ])
     return { requests, result, blocked }
@@ -200,4 +210,29 @@ test('SH-001 shared 会话读取超时后中止且不重发', async () => {
   await compare({ domain: 'shared', reply: 'timeout' }, [['GET', '/api/workbench', null]], {
     thrown: 'TimeoutError',
   })
+})
+
+test('SH-001 双端只返回当前账号，不透传会话，拒绝空白身份和失权回执中的旧账号', async () => {
+  for (const [status, value, id] of [
+    [200, 'actor-a', 'actor-a'],
+    [200, '   ', undefined],
+    [403, 'old-actor', undefined],
+  ] as const) {
+    const json = {
+      user: { id: value },
+      session: { id: 'synthetic-session' },
+      code: 'DENIED',
+      message: '拒绝',
+    }
+    await compare(
+      { domain: 'shared', actor: true, reply: { status, json } },
+      [['GET', '/api/auth/get-session', null]],
+      {
+        status,
+        ok: status === 200,
+        id,
+        error: status === 200 ? undefined : { code: 'DENIED', message: '拒绝' },
+      },
+    )
+  }
 })
