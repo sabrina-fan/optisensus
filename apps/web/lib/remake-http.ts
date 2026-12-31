@@ -82,11 +82,19 @@ export async function requestJson(path: string, init: RequestInit = {}): Promise
   return { ok: true, status: response.status, payload }
 }
 
-export async function readRemakeActor() {
+async function remakeSessionUser() {
   const session = await readSession().catch(() => undefined)
-  const payload = session && (await readPayload(session))
-  if (session && !session.ok) failureOf(session.status, payload)
-  const id = session?.ok && payload?.status === 'ok' && asRecord(payload.user)?.id
+  if (!session) return
+  const payload = await readPayload(session)
+  if (!session.ok) {
+    failureOf(session.status, payload)
+    return
+  }
+  return payload?.status === 'ok' ? asRecord(payload.user) : undefined
+}
+
+export async function readRemakeActor() {
+  const id = (await remakeSessionUser())?.id
   if (typeof id !== 'string' || !id.trim()) throw new Error('无法确认当前账号，请刷新后重试。')
   return id
 }
