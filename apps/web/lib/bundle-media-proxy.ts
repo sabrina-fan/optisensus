@@ -1,6 +1,5 @@
-import { cookies } from 'next/headers.js'
-import { readSessionCookie, resolveBusinessApiBase } from './api-base.ts'
-import { jsonError, sameOriginRequest } from './identity-proxy.ts'
+import { mediaAccess } from './bff/media.ts'
+import { jsonError } from './bff/boundary.ts'
 import { cancelBody, requestSignalWithTimeout } from './proxy-body.ts'
 
 const mediaRoute =
@@ -59,11 +58,9 @@ async function proxyResponse(res: Response) {
 export async function proxyBundleMedia(request: Request) {
   const url = new URL(request.url)
   if (url.search || !isBundleMediaPath(url.pathname)) return unavailable(400)
-  if (!sameOriginRequest(request)) return unavailable(403)
-  const base = resolveBusinessApiBase()
-  const cookie = readSessionCookie(await cookies())
-  if (!cookie) return unavailable(401)
-  if (!base) return unavailable(503)
+  const access = await mediaAccess(request, unavailable)
+  if (access instanceof Response) return access
+  const { base, cookie } = access
   const headers = new Headers({ Cookie: cookie, 'Accept-Encoding': 'identity' })
   const range = request.headers.get('range')
   if (range !== null) {

@@ -1,6 +1,5 @@
-import { cookies } from 'next/headers.js'
-import { readSessionCookie, resolveBusinessApiBase } from './api-base.ts'
-import { jsonError, sameOriginRequest } from './identity-proxy.ts'
+import { mediaAccess } from './bff/media.ts'
+import { jsonError } from './bff/boundary.ts'
 import { cancelBody, readBoundedStream, requestSignalWithTimeout } from './proxy-body.ts'
 
 const pagePath =
@@ -109,11 +108,9 @@ export async function proxyBookPageImage(request: Request) {
   const page = requestedPage(url)
   if (request.method !== 'GET') return unavailable(405)
   if (!page) return unavailable(400)
-  if (!sameOriginRequest(request)) return unavailable(403)
-  const cookie = readSessionCookie(await cookies())
-  if (!cookie || /[;\s]/u.test(cookie)) return unavailable(401)
-  const base = resolveBusinessApiBase()
-  if (!base) return unavailable(503)
+  const access = await mediaAccess(request, unavailable)
+  if (access instanceof Response) return access
+  const { base, cookie } = access
   try {
     const res = await fetch(base + '/v1' + url.pathname.slice('/api'.length), {
       headers: { Cookie: cookie, Accept: 'image/jpeg', 'Accept-Encoding': 'identity' },
