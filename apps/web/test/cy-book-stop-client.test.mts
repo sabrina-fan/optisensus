@@ -21,8 +21,8 @@ test('CY-015 停止单条运行沿用图书请求，校验原单、权限与停�
     return responses.shift()!
   })
   const stop = () => stopStudioCreationRun(base, 'book-1', 'bcr_1')
-  assert.deepEqual(await stop(), { runId: 'bcr_1', requested: true })
-  assert.deepEqual(await stop(), { runId: 'bcr_1', requested: false })
+  assert.deepEqual(await stopStudioCreationRun(base, 'book-1', 'bcr_1'), { runId: 'bcr_1', requested: true })
+  assert.deepEqual(await stopStudioCreationRun(base, 'book-1', 'bcr_1'), { runId: 'bcr_1', requested: false })
   await assert.rejects(stop(), { code: 'BOOK_CREATION_RESPONSE_INVALID' })
   await assert.rejects(stop(), { code: 'BOOK_CREATION_RESPONSE_INVALID' })
   await assert.rejects(stop(), { code: 'ROLE_FORBIDDEN' })

@@ -189,3 +189,60 @@ test('只接受已登记服务端目的地迁移到单一 BFF 转发，拒绝重
     assert.ok(inspectSource(file, change, [], old).length)
   assert.ok(inspectSource(page, now, [], old).length)
 })
+
+const stop = {
+  ...row,
+  features: ['CY-015'],
+  operation: '停止图书创作',
+  entry: '',
+  client: 'cy.bookBatch.stopStudioCreationRun',
+  method: 'POST',
+  path: '/api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}/creation/runs/{runId}/stop',
+  test: 'apps/web/test/cy-015-stop.test.mts',
+  clientAssertionLines: [15],
+  observations: [{ index: 0, via: 'fetch' }],
+}
+const stopReview = stop.client + ' 路径由调用方提供 api,workbench,workspaces,workbenches,books'
+const observedStop = {
+  client: stop.client,
+  method: stop.method,
+  path: '/api/workbench/workspaces/w/workbenches/cy/books/b/creation/runs/r/stop',
+}
+const sdk = { ...report, trace: [observedStop], rows: [row, stop], review: [...report.review, stopReview] }
+
+test('CY-015 新 SDK 有定向结果断言和真实导出请求观察，单独保留页面缺证', () => {
+  assert.deepEqual(regressions(report, sdk), [])
+  for (const trace of [
+    [],
+    [{ ...observedStop, method: 'GET' }],
+    [{ ...observedStop, path: '/api/workbench' }],
+    [{ ...observedStop, client: 'cy.bookBatch.other' }],
+  ])
+    assert.ok(regressions(report, { ...sdk, trace }).some((error) => error.includes('新增缺口')))
+  for (const change of [
+    { test: '' },
+    { verification: 'static' },
+    { testLink: 'unverified' },
+    { clientAssertionLines: [] },
+    { observations: [] },
+    { observations: [{ index: 0, via: 'url' }] },
+    { method: 'GET' },
+    { path: '/api/workbench' },
+    { features: ['CY-012'] },
+    { client: 'cy.bookBatch.other' },
+    { kind: 'gap' },
+  ]) {
+    assert.ok(
+      regressions(report, { ...report, trace: [observedStop], rows: [row, { ...stop, ...change }] }).length,
+      JSON.stringify(change),
+    )
+  }
+  assert.ok(regressions(report, { ...sdk, review: [stop.client + ' 委托发送'] }).length)
+  assert.ok(regressions(report, { ...sdk, rows: [row, stop, { ...stop, operation: '另一操作' }] }).length)
+  assert.ok(
+    regressions({ ...sdk, rows: [row, { ...stop, entry: page }] }, sdk).some((e) => e.includes('覆盖倒退')),
+  )
+  assert.ok(
+    regressions(report, { ...sdk, rows: [{ ...row, entry: '' }, stop] }).some((e) => e.includes('覆盖倒退')),
+  )
+})
