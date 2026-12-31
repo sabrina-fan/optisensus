@@ -29,7 +29,7 @@ type Props = {
   canvas: CanvasProject
   projects: readonly CanvasProjectOption[]
   disabled: boolean
-  onSaved: (writtenVersion?: number) => void | Promise<void>
+  onSaved: (writtenVersion?: number | readonly number[]) => void | Promise<void>
 }
 
 function preview(
@@ -294,13 +294,21 @@ function SingleActions({ state }: { state: FormState }) {
 export function CanvasNodeGeneration(props: Props) {
   const { version } = props.canvas
   const [write, setWrite] = useState<{ key: number; from: number; to: number }>()
-  // 只在本次任务写回的相邻版本保留当前表单。其他版本仍从文档重新读取。
+  // 仅在本次任务逐笔连续写回时保留表单。其他版本仍从文档重新读取。
   const key = write && (version === write.from || version === write.to) ? write.key : version
-  function onSaved(writtenVersion?: number) {
-    if (writtenVersion === version + 1) setWrite({ key, from: version, to: writtenVersion })
+  function onSaved(writtenVersion?: number | readonly number[]) {
+    const versions = typeof writtenVersion === 'number' ? [writtenVersion] : writtenVersion
+    const last = versions?.at(-1)
+    if (last && versions?.every((value, index) => value === version + index + 1))
+      setWrite({ key, from: version, to: last })
     return props.onSaved()
   }
-  return <GenerationPanel key={key} {...props} onSaved={onSaved} />
+  // 自动恢复覆盖整张画布，独立于当前所选节点的分张回执。
+  return (
+    <NodeRecovery {...props}>
+      <GenerationPanel key={key} {...props} onSaved={onSaved} />
+    </NodeRecovery>
+  )
 }
 function GenerationPanel(props: Props) {
   const [id, select] = useState('')
@@ -310,11 +318,10 @@ function GenerationPanel(props: Props) {
   )
   const selected = nodes.find((n) => n.id === id)
   const edit = selected && editFor(selected)
-  if (!nodes.length) return <NodeRecovery {...props} />
+  if (!nodes.length) return null
   return (
     <section className={styles.subPanel} data-testid="canvas-node-generation">
       <h3>连线生成</h3>
-      <NodeRecovery {...props} />
       <label>
         生成节点{' '}
         <select className={styles.select} value={id} onChange={(e) => select(e.target.value)}>

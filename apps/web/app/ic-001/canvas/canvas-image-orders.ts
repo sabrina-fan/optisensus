@@ -19,9 +19,9 @@ async function executeOrders(
   recover: boolean,
   active: () => boolean,
   show: (index: number, result: ImageOrder) => void,
+  end: number,
 ) {
   const { run, source, actor } = batch
-  const end = checkedCount(batch, recover)
   const ids = new Set<string>()
   for (let index = 0; index < end; index++) {
     if (!active()) return
@@ -54,23 +54,47 @@ function checkedCount({ run, source }: Batch, recover: boolean) {
   return recover ? sent : plan.total
 }
 
-export async function runImageOrders(...args: Parameters<typeof executeOrders>) {
-  const [{ run }, , active] = args
+async function refreshOrders({ run, source }: Batch, active: () => boolean, rows: ImageOrder[]) {
+  if (!run.writeback || !active() || !rows.length || !attempted(source)) return []
+  const response = await nodeOrder(run.workspaceId, run.canvas.id, { action: 'resume' })
+  if (!active()) return []
+  const changes = response.results.filter((row) => row.version !== null && row.version > run.canvas.version)
+  if (changes.length) {
+    const own = changes.every((row) => rows.some((item) => item.id === row.id && item.output === row.output))
+    await run.onWritten?.(own ? changes.map((row) => row.version!) : undefined)
+  }
+  return response.errors
+}
+
+export async function runImageOrders(
+  batch: Batch,
+  recover: boolean,
+  active: () => boolean,
+  show: (index: number, result: ImageOrder) => void,
+) {
+  const checkedTotal = checkedCount(batch, recover)
+  const rows: ImageOrder[] = []
   let failure: unknown
   try {
-    await executeOrders(...args)
+    await executeOrders(
+      batch,
+      recover,
+      active,
+      (index, result) => {
+        rows[index] = result
+        if (index + 1 < checkedTotal) show(index, result)
+      },
+      checkedTotal,
+    )
   } catch (e) {
     failure = e
   }
-  {
-    if (run.writeback && active() && attempted(args[0].source) > 0) {
-      const response = await nodeOrder(run.workspaceId, run.canvas.id, { action: 'resume' })
-      if (response.results.some((row) => row.version !== null && row.version > run.canvas.version))
-        await run.onWritten?.()
-      if (!failure && response.errors.length) throw Error(response.errors.join('，'))
-    }
-  }
+  // 最后一张在写回完成后才展示，刷新时不会读到部分写回的中间版本。
+  const errors = await refreshOrders(batch, active, rows)
+  if (!active()) return
+  if (rows.length === checkedTotal) show(checkedTotal - 1, rows[checkedTotal - 1]!)
   if (failure) throw failure
+  if (errors.length) throw Error(errors.join('，'))
 }
 
 export async function retryImage({ run, actor }: Batch, failed: ImageOrder) {
