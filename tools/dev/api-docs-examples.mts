@@ -109,6 +109,24 @@ async function observe(dir: string) {
   }
 }
 
+function chunkModules(item: { type: string; moduleIds?: readonly string[] }) {
+  return item.type === 'chunk' && item.moduleIds ? item.moduleIds : []
+}
+
+function addModuleSource(files: Map<string, string>, id: string) {
+  const path = relative('.', id)
+  if (/^apps\/web\/.+\.[cm]?[jt]s$/u.test(path)) files.set(path, readFileSync(path, 'utf8'))
+}
+
+function bundleSources(built: Awaited<ReturnType<typeof build>>) {
+  const files = new Map<string, string>()
+  for (const bundle of Array.isArray(built) ? built : [built]) {
+    assert('output' in bundle)
+    for (const item of bundle.output) for (const id of chunkModules(item)) addModuleSource(files, id)
+  }
+  return files
+}
+
 export async function examples() {
   const cache = '.cache/back-apidocs'
   mkdirSync(cache, { recursive: true })
@@ -131,18 +149,7 @@ export async function examples() {
       },
     })
     writeFileSync(dir + '/read.mjs', snippet)
-    const files = new Map<string, string>()
-    for (const bundle of Array.isArray(built) ? built : [built]) {
-      assert('output' in bundle)
-      for (const item of bundle.output) {
-        if (item.type !== 'chunk') continue
-        for (const id of item.moduleIds) {
-          const path = relative('.', id)
-          if (/^apps\/web\/.+\.[cm]?[jt]s$/u.test(path)) files.set(path, readFileSync(path, 'utf8'))
-        }
-      }
-    }
-    return { ...(await observe(dir)), files }
+    return { ...(await observe(dir)), files: bundleSources(built) }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

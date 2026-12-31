@@ -157,70 +157,114 @@ function status(r: Operation) {
   if (exampleHit(r) && reads.get(r.client) === r.operation) return '实际可用（离线读取）'
   return '待验证'
 }
+
+type MappedRoute = ReturnType<typeof generate>['report']['routes'][number] & { id: string }
+type ProjectedOperation = ReturnType<typeof generate>['report']['operations'][number]
+
+function evidenceText(r: Operation, hit: typeof trace) {
+  const transport = [...new Set(hit.map((t) => t.via ?? 'fetch'))].join('、')
+  const parts: string[] = []
+  if (exampleHit(r)) parts.push('示例读回通过')
+  if (transport) parts.push('合成探针 ' + transport)
+  return parts.join(' · ') || '仅静态'
+}
+
+function historicalOrigin(old: string[] | undefined, oldLine: number | undefined) {
+  const origin = old
+    ? link('旧表 ' + old[0] + ' · ' + old[10], historyFile + '#L' + (Number(old[0]) + 1))
+    : '无精确旧行'
+  if (!oldLine) return origin
+  return (
+    origin +
+    ' · ' +
+    link('旧用例请求', historyFile.replace('matrix.tsv', 'requests-observed.tsv') + '#L' + oldLine)
+  )
+}
+
+function rowTargets(r: Operation, old: string[] | undefined) {
+  const oldLine = observed.get(key([old?.[0] ?? '', r.operation, r.method, r.path]))
+  const projection = projected.get(key([r.client, r.method, r.path]))
+  const route = projection?.route ? routes.get(projection.route) : undefined
+  return { oldLine, projection, route }
+}
+
+function gapLines(r: Operation) {
+  if (!gaps.includes(r)) return []
+  const scope = gapScope(r)
+  return scope
+    ? [src('历史分类 · ' + scope, '.scratch/delivery/evidence/ENG-API-INTEGRATION/gaps.tsv'), '']
+    : []
+}
+
+function clientLine(r: Operation) {
+  const members = r.client.split('.')
+  const factory = members.length === 4 ? signature(members.slice(0, 3).join('.')) + ' → ' : ''
+  return factory + signature(r.client) + ' · ' + code(r.method + ' ' + r.path) + ' · ' + proxy(r)
+}
+
+function routeLines(
+  r: Operation,
+  route: MappedRoute,
+  projection: ProjectedOperation | undefined,
+  evidence: string,
+) {
+  const refs = byRoute.get(route.route) ?? []
+  const id = ids.get(r)
+  refs.push(link(String(id), domainOf(r) + '.md#' + id))
+  byRoute.set(route.route, refs)
+  assert(route.handler, route.route)
+  assert(route.file, route.route)
+  return [
+    link(route.handler, 'routes.md#' + route.id) +
+      ' · ' +
+      (projection && 'handler' in projection ? '成功 DTO 已绑定' : '仅模板匹配') +
+      ' · ' +
+      evidence,
+    '',
+  ]
+}
+
+function sourceLines(r: Operation, old: string[] | undefined, oldLine: number | undefined) {
+  const mediaLine = r.mediaLine ? ' L' + r.mediaLine : ''
+  return [
+    src('入口', r.entry) + mediaLine + ' · ' + src('用例', r.test) + ' · ' + historicalOrigin(old, oldLine),
+    '',
+  ]
+}
+
+function detailLines(r: Operation) {
+  const lines: string[] = []
+  const media = native.get(r)
+  if (media) lines.push(src('原生消费 · 静态 L' + media.line, media.path + '#L' + media.line), '')
+  const line = linked.get(r)?.clientAssertionLines[0]
+  if (line) lines.push(src('关联断言 · 静态 L' + line, r.test + '#L' + line), '')
+  if (r.reason) lines.push(r.reason, '')
+  return lines
+}
+
 function describeRow(r: Operation) {
   const state = status(r)
   counts.set(state, (counts.get(state) ?? 0) + 1)
   const old = historical(r)
-  const hit = trace.filter((t) => matches(r, t))
-  const transport = [...new Set(hit.map((t) => t.via ?? 'fetch'))].join('、')
-  const evidence =
-    [exampleHit(r) ? '示例读回通过' : '', transport ? '合成探针 ' + transport : '']
-      .filter(Boolean)
-      .join(' · ') || '仅静态'
-  const origin = old
-    ? link('旧表 ' + old[0] + ' · ' + old[10], historyFile + '#L' + (Number(old[0]) + 1))
-    : '无精确旧行'
-  const oldLine = observed.get(key([old?.[0] ?? '', r.operation, r.method, r.path]))
-  const projection = projected.get(key([r.client, r.method, r.path]))
-  const route = projection?.route ? routes.get(projection.route) : undefined
+  const evidence = evidenceText(
+    r,
+    trace.filter((t) => matches(r, t)),
+  )
+  const { oldLine, projection, route } = rowTargets(r, old)
   const id = ids.get(r)
   const lines = [
     '### ' + id,
     '',
     '**' + r.operation + '** · ' + r.features.join(' / ') + ' · ' + state + ' · ' + r.kind,
     '',
+    ...gapLines(r),
   ]
-  if (gaps.includes(r) && gapScope(r))
-    lines.push(
-      src('历史分类 · ' + gapScope(r), '.scratch/delivery/evidence/ENG-API-INTEGRATION/gaps.tsv'),
-      '',
-    )
   if (r.client) {
-    const members = r.client.split('.')
-    const factory = members.length === 4 ? signature(members.slice(0, 3).join('.')) + ' → ' : ''
-    lines.push(factory + signature(r.client) + ' · ' + code(r.method + ' ' + r.path) + ' · ' + proxy(r), '')
-    if (route) {
-      const refs = byRoute.get(route.route) ?? []
-      refs.push(link(String(id), domainOf(r) + '.md#' + id))
-      byRoute.set(route.route, refs)
-      lines.push(
-        link(route.handler, 'routes.md#' + route.id) +
-          ' · ' +
-          (projection && 'handler' in projection ? '成功 DTO 已绑定' : '仅模板匹配') +
-          ' · ' +
-          evidence,
-        '',
-      )
-    } else lines.push('无直连匹配 · ' + evidence, '')
+    lines.push(clientLine(r), '')
+    if (route) lines.push(...routeLines(r, route, projection, evidence))
+    else lines.push('无直连匹配 · ' + evidence, '')
   }
-  lines.push(
-    src('入口', r.entry) +
-      (r.mediaLine ? ' L' + r.mediaLine : '') +
-      ' · ' +
-      src('用例', r.test) +
-      ' · ' +
-      origin +
-      (oldLine
-        ? ' · ' +
-          link('旧用例请求', historyFile.replace('matrix.tsv', 'requests-observed.tsv') + '#L' + oldLine)
-        : ''),
-    '',
-  )
-  const media = native.get(r)
-  if (media) lines.push(src('原生消费 · 静态 L' + media.line, media.path + '#L' + media.line), '')
-  const line = linked.get(r)?.clientAssertionLines[0]
-  if (line) lines.push(src('关联断言 · 静态 L' + line, r.test + '#L' + line), '')
-  if (r.reason) lines.push(r.reason, '')
+  lines.push(...sourceLines(r, old, oldLine), ...detailLines(r))
   return lines.join('\n') + '\n'
 }
 
