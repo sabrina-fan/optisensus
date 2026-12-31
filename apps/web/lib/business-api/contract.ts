@@ -20,7 +20,7 @@ export type BusinessArgs<F extends Operation> = Parameters<F>
 export type BusinessReturn<F extends Operation> = ReturnType<F>
 export type BusinessResult<F extends Operation> = Awaited<BusinessReturn<F>>
 
-const failureKinds = ['error', 'cancelled', 'uncertain', 'rejected'] as const
+const failureKinds = ['error', 'cancelled', 'uncertain', 'rejected', 'redirect'] as const
 type FailureResult = { ok: false } | { kind: (typeof failureKinds)[number] }
 type WithoutStandalone<T, F> = T extends F ? (keyof T extends keyof F ? never : T) : T
 type SuccessResult<T> = WithoutStandalone<
@@ -47,6 +47,7 @@ export type BusinessOutcome<T> =
 
 const provisionalStatuses: ReadonlySet<unknown> = new Set(['uncertain', 'unknown', 'recovering'])
 const originalCheckCodes: ReadonlySet<unknown> = new Set([
+  'JM_GENERATION_CONFLICT',
   'PROJECT_CREATE_CONFLICT',
   'PROJECT_CREATE_DELETED',
 ])
@@ -226,12 +227,21 @@ function isFailureShape(result: Record<string, unknown>) {
   return result.ok === false || result.uncertain === true || failureKinds.some((kind) => kind === result.kind)
 }
 
+// Shared 对账与 CY 取帧分别包装单个任务。列表、用量和素材数据保持原样。
+function wrappedTask(result: Record<string, unknown>) {
+  const data = asRecord(result.data)
+  if (!data) return undefined
+  if (result.kind === 'data' && typeof data.sourceObjectVersion === 'string') return data
+  const job = asRecord(data.job)
+  return result.ok === true && typeof job?.jobId === 'string' ? job : undefined
+}
+
 function receiptOf(result: Record<string, unknown>) {
   for (const key of ['attempt', 'task', 'invocation'] as const) {
     const receipt = asRecord(result[key])
     if (receipt) return receipt
   }
-  return result
+  return wrappedTask(result) ?? result
 }
 
 function failedResult(value: unknown) {
@@ -241,6 +251,9 @@ function failedResult(value: unknown) {
   // IC 图片、JM 生成和视频调用可能在 HTTP 成功时返回未确认回执。
   const receipt = receiptOf(result)
   if (unconfirmed(receipt.status)) return receipt
+  // 图片客户端将仍可查单的 unknown 调用显示为 pending，宿主仍须核对原单。
+  const invocation = asRecord(receipt.invocation)
+  if (receipt.status === 'pending' && invocation?.status === 'unknown') return invocation
   if (receipt !== result && (receipt.status === 'failed' || receipt.status === 'cancelled')) return receipt
   return undefined
 }

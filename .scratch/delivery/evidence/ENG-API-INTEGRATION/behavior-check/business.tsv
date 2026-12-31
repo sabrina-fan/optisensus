@@ -1,0 +1,249 @@
+编号	文件	通过用例	原始实跑日志
+B1	business-actor.spec.mts	CY 选稿和修订拒绝空白账号，切号后重新读取当前用户	combined/observed.log:7
+B2	business-actor.spec.mts	IC 导演台与参考图拒绝空白账号，网关异常仅在工作台明确拒绝时判为未登录	combined/observed.log:8
+B3	business-actor.spec.mts	JM 对标上传核对账号时禁止跳转，撤权保留业务错误且不创建上传	combined/observed.log:9
+B4	business-contract.spec.mts	JM 套用素材库区分任务版本冲突、素材已删除与本地版本校验	combined/observed.log:10
+B5	business-contract.spec.mts	建项键冲突或原项目已删除须核对原请求，保留响应	combined/observed.log:11
+B6	business-contract.spec.mts	建项意图保留错误和忙碌回执，并发时只提交一次	combined/observed.log:12
+B7	business-contract.spec.mts	建项意图折叠非法成功后保留提示，不推断状态或重发	combined/observed.log:13
+B8	business-contract.spec.mts	JM 素材库超时、断网及非法成功都需核对原请求	combined/observed.log:14
+B9	business-contract.spec.mts	shared 客户端判定成功正文非法时须核对	combined/observed.log:15
+B10	business-contract.spec.mts	CY 剪辑保留版本冲突与原始异常	combined/observed.log:16
+B11	business-contract.spec.mts	shared 会话响应失败时读取副本，成功时透明返回	combined/observed.log:17
+B12	business-contract.spec.mts	取消与非 Error 异常保留原对象	combined/observed.log:18
+B13	business-contract.spec.mts	JM 提交价格变化保留私有错误类型和单号，不重试	combined/observed.log:19
+B14	business-contract.spec.mts	IC 断网区分 ok:false 与任务回执，保留原单供核对	combined/observed.log:20
+B15	business-contract.spec.mts	JM 无法确认提交或回执未知时核对原单	combined/observed.log:21
+B16	business-contract.spec.mts	成功结果不解包，模型未知回执不作为成功	combined/observed.log:22
+B17	business-contract.spec.mts	返回的失败和同步抛出保留嵌套错误及不可读响应	combined/observed.log:23
+B18	business-cy-book-settings.spec.mts	CY-010 从读到的书籍版本一次更新五项设置，保留关闭值和原书快照	combined/observed.log:24
+B19	business-cy-book-settings.spec.mts	CY-010 只改封面时不回写其余值，版本过期、撤权和断回执都不重发	combined/observed.log:25
+B20	business-cy-book-settings.spec.mts	CY-010 空修改、越权字段、非正安全版本和无效书籍地址不引发写入	combined/observed.log:26
+B21	business-cy-book-settings.spec.mts	CY-010 旧版本、越版、错书、错值及异常设置回执不能当成功	combined/observed.log:27
+B22	business-delivery.spec.mts	SH-007 清单摘要匹配才按归档日期下载，失权取消在途下载	combined/observed.log:28
+B23	business-delivery.spec.mts	SH-007 连点只下载一次，后续复用授权，到期续签并保留原文件名	combined/observed.log:29
+B24	business-delivery.spec.mts	SH-007 失权阻断迟到的授权和缓存下载，新会话独立签发	combined/observed.log:30
+B25	business-delivery.spec.mts	SH-007 拒绝错档、已过期的授权，续签失败不回退到旧链接	combined/observed.log:31
+B26	business-fields-cy-book-media.spec.mts	CY-011 排版缩略图、稿件预览与大图共用所选授权，打开成片复用播放器授权	combined/biz.log:32
+B27	business-fields-cy-gallery.spec.mts	CY-011 同稿从历史片换成任务行，重开保留自有视频，清空后不回填旧关联	combined/biz.log:34
+B28	business-fields-cy-history.spec.mts	CY-008 同一版本预览复用授权，新窗口可播放，独立下载与成片逐字节摘要一致	combined/biz.log:35
+B29	business-fields-cy-media.spec.mts	CY-005/006 同一关键帧在分析和审批分别授权，撤销旧链接不影响新授权	cy-media.log:4
+B30	business-fields-cy-media.spec.mts	CY-003/006 排版原图、审批样片和成片、动画预览和正式片逐项验内容与撤权	cy-media.log:5
+B31	business-fields-cy-sound.spec.mts	CY-014 同一工程改音效和首镜开关，重开只导出新修订一次	cy-sound.log:4
+B32	business-fields-cy-sound.spec.mts	CY-012/014/015 同稿入队保留各自动作音效，切回默认后批量只提交一次	cy-sound.log:5
+B33	business-fields-cy-source-media.spec.mts	CY-001 素材缩略图按版本签发，源视频等待并复用代理播放授权	combined/more.log:8
+B34	business-fields-cy-source-media.spec.mts	CY-001 首秒从图片改为视频，保存后预览读取新素材版本	combined/more.log:9
+B35	business-fields-cy-source-media.spec.mts	CY-005 监视器读取所选参考片版本，失效授权不可重读	combined/more.log:10
+B36	business-fields-ic-archive.spec.mts	IC-001 教程复制用新标题，生成的 ZIP 保留提示词与素材摘要，错版拒绝	combined/more.log:11
+B37	business-fields-ic-archive.spec.mts	IC-001 按重开版本复制一次，旧版本冲突后不自动重发	combined/more.log:12
+B38	business-fields-ic-entry.spec.mts	IC-003 配置节点仅旧稿回退，明确清空后刷新不会恢复旧正文	combined/more.log:13
+B39	business-fields-ic-entry.spec.mts	IC-003 保存时主动切走，迟到回执不抢回原节点，撤权不重复写入	combined/more.log:14
+B40	business-fields-ic-entry.spec.mts	IC-003 编辑冲突字段并重开，看图查单和写回固定同一份正文、系统词与素材	combined/more.log:15
+B41	business-fields-ic-entry.spec.mts	IC-013 拒绝错版预览和过期传输，不取件、不下载	combined/more.log:16
+B42	business-fields-ic-entry.spec.mts	IC-013 重开旧稿恢复成片后分别申请预览和传输授权，浏览器只下载指定版本一次	combined/more.log:17
+B43	business-fields-ic-entry.spec.mts	IC-002 分组 ZIP 按当前画布版本取件，排除组外素材，写权限失效不再导出	combined/more.log:18
+B44	business-fields-ic-node.spec.mts	IC-003 画布第二张原单只查，沿用当前输入、固定模型版本和单张上限	combined/more.log:19
+B45	business-fields-ic-node.spec.mts	IC-003 语音模型专属音色优先，空值使用预设并按原单回查 voice-b	combined/more.log:20
+B46	business-fields-ic-node.spec.mts	IC-003 语音模型专属音色优先，空值使用预设并按原单回查 tongtong	combined/more.log:21
+B47	business-fields-shared-bundles.spec.mts	SH-002/006 复制共享预设，重命名保留提示词和参数，刷新后原件独立	combined/more.log:30
+B48	business-fields-shared-delivery.spec.mts	SH-007 清除缓存及更换素材版本后重新签发，实下载文件和清单对应当前版本	combined/more.log:31
+B49	business-fields-shared-media.spec.mts	SH-002 代理待处理时不加载媒体，就绪后浏览器只读取签发的代理	combined/more.log:33
+B50	business-fields-shared-media.spec.mts	SH-002 原件和个人音频分别申请预览授权，错版回执不加载	combined/more.log:34
+B51	business-fields-shared-media.spec.mts	SH-002 个人素材图片、音频和视频按条目签发并原生读取	combined/more.log:36
+B52	business-fields-shared-media.spec.mts	SH-002 资料架按当前条目和媒体键切换同源预览与下载链接	combined/more.log:38
+B53	business-fields-shared-media.spec.mts	SH-006/007 草稿引用切换授权后仅在点击时读取当前链接	combined/more.log:39
+B54	business-fields-shared-media.spec.mts	SH-002 只读原件按工作台、素材和版本签发，撤权重开不复用旧地址	combined/more.log:41
+B55	business-fields-shared-models.spec.mts	SH-004 跨台重开默认模型，保存零值，清除后恢复目录默认值	combined/more.log:42
+B56	business-fields-shared-models.spec.mts	SH-004 普通成员单次参数和提示词只发一次，不修改工作台偏好	combined/more.log:43
+B57	business-guard.spec.mts	SH-001 同账号唤醒后并发写共用新核验，过期拒绝不能清除新核验	combined/observed.log:32
+B58	business-guard.spec.mts	SH-001 无写入也主动复核，当前失权只通知一次并拦截后续请求	combined/observed.log:33
+B59	business-guard.spec.mts	SH-001 卸载取消待写和排队的唤醒，迟到的会话成功不再拉权限	combined/observed.log:34
+B60	business-guard.spec.mts	SH-001 focus 切换账号后旧页不能用未完成的权限核验写入	combined/observed.log:35
+B61	business-guard.spec.mts	SH-001 pageshow 切换账号后旧页不能用未完成的权限核验写入	combined/observed.log:36
+B62	business-guard.spec.mts	SH-001 visibilitychange 切换账号后旧页不能用未完成的权限核验写入	combined/observed.log:37
+B63	business-host.spec.mts	SH-001 正式守卫在重新聚焦时识别换号并阻止旧页面写入	combined/observed.log:38
+B64	business-host.spec.mts	SH-001 重绑时丢弃旧回执，卸载后恢复原 fetch	combined/observed.log:39
+B65	business-host.spec.mts	SH-001 独立示范只读当前账号和项目，换号清空 ic	combined/observed.log:40
+B66	business-host.spec.mts	SH-001 独立示范只读当前账号和项目，换号清空 cy	combined/observed.log:41
+B67	business-host.spec.mts	SH-001 独立示范只读当前账号和项目，换号清空 jm	combined/observed.log:42
+B68	business-host.spec.mts	SH-001 读取或渲染异常后清除项目并允许重新绑定	combined/observed.log:43
+B69	business-host.spec.mts	SH-001 读取期间项目权限变化时不展示回执	combined/observed.log:44
+B70	business-host.spec.mts	SH-001 即梦项目单独被拒时释放口播绑定	combined/observed.log:45
+B71	business-host.spec.mts	SH-001 同一渲染目标后发先至时只展示最新结果，旧失败不清空页面	combined/observed.log:46
+B72	business-host.spec.mts	SH-001 独立回调并发读取与写入，各收到自己的回执，版本冲突不重发	combined/observed.log:47
+B73	business-host.spec.mts	SH-001 旧调用及时结束，迟到的正式失权响应仍清空新内容	combined/observed.log:48
+B74	business-host.spec.mts	SH-001 显式目标只采用最新读取并结束旧等待	combined/observed.log:49
+B75	business-host.spec.mts	SH-001 不同显式目标继续并行	combined/observed.log:50
+B76	business-ic-canvas-access.spec.mts	IC-005 会话网关 502 仅在工作台明确返回 401 时视作退出	combined/observed.log:51
+B77	business-ic-canvas-access.spec.mts	IC-005 人偶链接限定工作空间和模型文件，拒绝越界路径且不发起下载	combined/observed.log:52
+B78	business-ic-canvas-audio.spec.mts	IC-003 解码归档音频波形按版本和节点读取，拒绝不解码	combined/observed.log:53
+B79	business-ic-canvas-generation.spec.mts	IC-003 画布蒙版编辑提交固定模型和标记图，原单取回只读归档，拒绝串单	combined/observed.log:54
+B80	business-ic-canvas-generation.spec.mts	IC-003 回查视频节点结果只取原单，拒绝或单号不符不重新生成	combined/observed.log:55
+B81	business-ic-canvas-generation.spec.mts	IC-003 持久化蒙版编辑子节点 带原版本写入，冲突不重试覆盖	combined/observed.log:56
+B82	business-ic-canvas-generation.spec.mts	IC-003 保存节点提示词 带原版本写入，冲突不重试覆盖	combined/observed.log:57
+B83	business-ic-canvas-models.spec.mts	IC-005 一次保存模型包、清单和缩略图，拒绝不重发，超限不上传	combined/observed.log:58
+B84	business-ic-canvas-models.spec.mts	IC-005 个人列表保留模型与文本的类型和文件信息，读取模型核对条目与摘要	combined/observed.log:59
+B85	business-ic-canvas-models.spec.mts	IC-005 按画布版本加载项目模型副本，截断和内容被替换均拒绝	combined/observed.log:60
+B86	business-ic-canvas-models.spec.mts	IC-005 编辑模型条目只提交指定条目，拒绝不重试	combined/observed.log:61
+B87	business-ic-canvas-models.spec.mts	IC-005 移除个人模型只提交指定条目，拒绝不重试	combined/observed.log:62
+B88	business-ic-canvas-package-zip.spec.mts	IC-001 多选 ZIP 按选择顺序保留同名不同媒体，导出后可读取每个成员	combined/observed.log:63
+B89	business-ic-canvas-package-zip.spec.mts	IC-001 ZIP 遇到媒体缺失、损坏、错摘要或错画布即拒绝整包	combined/observed.log:64
+B90	business-ic-canvas-package-zip.spec.mts	IC-001 ZIP 读到变更版本、已删除或二次核对时版本被改，丢弃已有成果	combined/observed.log:65
+B91	business-ic-canvas-package-zip.spec.mts	IC-001 ZIP 中途被撤权或切号不返回部分包，不降级为清单	combined/observed.log:66
+B92	business-ic-canvas-package-zip.spec.mts	IC-001 ZIP 空选、重复、非正版本或非法 ID 不读原件	combined/observed.log:67
+B93	business-ic-canvas-package.spec.mts	IC-001 选择画布时原序导出 v3 清单，指定导出时间与媒体摘要保持不变	combined/observed.log:68
+B94	business-ic-canvas-package.spec.mts	IC-001 选中画布、导出时间、清单版本或媒体记录错配时整包拒绝	combined/observed.log:69
+B95	business-ic-canvas-package.spec.mts	IC-001 旧稿导入只传清单和备用摘要，整批回读新 ID，丢回执不重发	combined/observed.log:70
+B96	business-ic-canvas-package.spec.mts	IC-001 已写入但回执少项、重复或复用旧 ID 时先核对，不能当作新稿成功	combined/observed.log:71
+B97	business-ic-canvas-package.spec.mts	IC-001 独立页传入旧稿空条目或不可序列化的文档时拒绝写入，不报回执未知	combined/observed.log:72
+B98	business-ic-canvas-package.spec.mts	IC-001 导出忽略调用方交互对象，按请求时的选中顺序验收回执	combined/observed.log:73
+B99	business-ic-canvas-package.spec.mts	IC-001 导出和写入回执状态错配，不能把受理当成成功	combined/observed.log:74
+B100	business-ic-canvas-package.spec.mts	IC-001 相同清单在途只发一次，不复用其他请求的结果，拒绝后新提交重新鉴权	combined/observed.log:75
+B101	business-ic-canvas-panorama.spec.mts	IC-003 归档全景只读取当前同源原件并核对字节摘要	combined/observed.log:76
+B102	business-ic-canvas-panorama.spec.mts	IC-003 归档全景撤权、来源或状态变化时拒绝并取消响应体	combined/observed.log:77
+B103	business-ic-canvas-panorama.spec.mts	IC-003 归档全景长度、摘要或断流不符时不返回内容	combined/observed.log:78
+B104	business-ic-canvas-panorama.spec.mts	IC-003 归档全景透传中止信号并保留取消原因	combined/observed.log:79
+B105	business-ic-canvas-vision.spec.mts	IC-003 图片能力按工作空间和生成用途查询，拒绝不返回可用模型	combined/observed.log:80
+B106	business-ic-canvas-vision.spec.mts	IC-003 理解连接图片并按看图账号读取固定系统词，切换账号不能复用	combined/observed.log:81
+B107	business-ic-canvas-vision.spec.mts	IC-003 视觉调用前复核账号，身份变化不派单、不保存提示词或单号	combined/observed.log:82
+B108	business-ic-clipboard.spec.mts	IC-002 跨画布仅上传原选区标识和保存版本，粘贴按目标版本返回新节点和待处理状态	combined/observed.log:83
+B109	business-ic-clipboard.spec.mts	IC-002 令牌、目标、版本或节点回执异常均拒绝，不重发粘贴	combined/observed.log:84
+B110	business-ic-clipboard.spec.mts	IC-002 撤权、冲突和回执丢失不会触发自动补交	combined/observed.log:85
+B111	business-ic-group.spec.mts	IC-002 分组下载保留每份素材的字节和扩展名，剩余额度可恰好用完	combined/observed.log:86
+B112	business-ic-group.spec.mts	IC-002 非素材或无权读取时不消费响应体，空素材也不能入包	combined/observed.log:87
+B113	business-ic-group.spec.mts	IC-002 分块读取超过分组剩余额度时取消流，不重试	combined/observed.log:88
+B114	business-ic-history-voice.spec.mts	IC 共享历史 image 按游标和行版本写入，取件类型或长度错误不落盘	combined/observed.log:89
+B115	business-ic-history-voice.spec.mts	IC 共享历史 video 按游标和行版本写入，取件类型或长度错误不落盘	combined/observed.log:90
+B116	business-ic-history-voice.spec.mts	IC 共享历史下载拒绝错版、过期与不安全授权，取回后失效不落盘	combined/observed.log:91
+B117	business-ic-history-voice.spec.mts	IC-003 共享试听绑定复刻原单，拒绝错版过期且不重复合成	combined/observed.log:92
+B118	business-ic-history-voice.spec.mts	IC-003 共享音色仅使用获准版本，拒绝旧修订和错单，撤权后不记单不提交	combined/observed.log:93
+B119	business-ic-history-voice.spec.mts	IC 静态页面按版本下载历史产物，音色只查状态不发创建	combined/observed.log:94
+B120	business-ic-media-edit.spec.mts	IC-007 按原图版本申请授权，无凭据下载并交给蒙版解码	combined/observed.log:95
+B121	business-ic-media-edit.spec.mts	IC-007 拒绝其他版本的授权，不下载	combined/observed.log:96
+B122	business-ic-media-edit.spec.mts	IC-007 下载授权失效不重复下载	combined/observed.log:97
+B123	business-ic-media-edit.spec.mts	IC-007 项目只读时终止编辑	combined/observed.log:98
+B124	business-ic-media-edit.spec.mts	IC-007 原图已换版时不申请旧版本授权	combined/observed.log:99
+B125	business-ic-media-edit.spec.mts	IC-007 编辑锁定原图和档案版本，重试前复核成功	combined/observed.log:100
+B126	business-ic-media-edit.spec.mts	IC-007 档案已更新时禁止编辑上传	combined/observed.log:101
+B127	business-ic-media-edit.spec.mts	IC-007 新版本阻止重新派发，原键恢复仍可核验旧快照	combined/observed.log:102
+B128	business-ic-media-split.spec.mts	IC-007 拆单复核项目可写状态 true	combined/observed.log:103
+B129	business-ic-media-split.spec.mts	IC-007 拆单复核项目可写状态 false	combined/observed.log:104
+B130	business-ic-media-split.spec.mts	IC-007 拆单复核只返回当前有效参考版本，排除已删除素材	combined/observed.log:105
+B131	business-ic-media-split.spec.mts	IC-007 拆单项目与参考列表拒绝授权时无写入	combined/observed.log:106
+B132	business-ic-media-split.spec.mts	IC-007 原键找回未知分张回执，保留快照并继续待查	combined/observed.log:107
+B133	business-ic-media-split.spec.mts	IC-007 非重放回执不能冒充原单	combined/observed.log:108
+B134	business-ic-media-split.spec.mts	IC-007 拒绝模型版本不同的分张回执，不重发	combined/observed.log:109
+B135	business-ic-media-split.spec.mts	IC-007 刷新后保留新草稿，按旧单原键和素材版本只查一次 split	combined/observed.log:110
+B136	business-ic-media-split.spec.mts	IC-007 刷新后保留新草稿，按旧单原键和素材版本只查一次 lookupOnly	combined/observed.log:111
+B137	business-ic-media-upload.spec.mts	IC-007 标注图登记成功后以新资产版本替换原图引用	combined/observed.log:112
+B138	business-ic-media-upload.spec.mts	IC-007 上传期间原图换版，阻止继续生成且不重复登记	combined/observed.log:113
+B139	business-ic-media-upload.spec.mts	IC-007 续签原会话并核对已写入分片，只完成登记	combined/observed.log:114
+B140	business-ic-media-upload.spec.mts	IC-007 续签拒绝时不另开上传，分片摘要不符时不登记	combined/observed.log:115
+B141	business-ic-media-video.spec.mts	IC-008 取消原调用，只返回已取消状态且无归档	combined/observed.log:116
+B142	business-ic-media-video.spec.mts	IC-008 取消找不到订单时不回退历史也不重提	combined/observed.log:117
+B143	business-ic-media-video.spec.mts	IC-008 账单回查已受理调用仍在运行，不重复提交	combined/observed.log:118
+B144	business-ic-media-video.spec.mts	IC-008 查无订单按调用编号读取历史，保留未知状态	combined/observed.log:119
+B145	business-ic-media-video.spec.mts	IC-008 拒绝串单的历史回执	combined/observed.log:120
+B146	business-ic-media-video.spec.mts	IC-008 无权限查单不读取历史	combined/observed.log:121
+B147	business-ic-media-video.spec.mts	IC-008 账单缺少调用编号，用原操作和原键找回受理回执	combined/observed.log:122
+B148	business-ic-media-video.spec.mts	IC-008 原键未查到不新建订单	combined/observed.log:123
+B149	business-ic-media-workflow.spec.mts	IC-006 只重试指定失败项，保留已成功项和画布版本	combined/observed.log:124
+B150	business-ic-media-workflow.spec.mts	IC-006 重试冲突不再次派发	combined/observed.log:125
+B151	business-ic-media-workflow.spec.mts	IC-006 设计参考图仅返回可用图片的当前版本	combined/observed.log:126
+B152	business-ic-png-html.spec.mts	IC-003 HTML 非法原件地址和授权目标在取件或写入前拒绝	combined/observed.log:127
+B153	business-ic-png-html.spec.mts	IC-003 HTML 原件追加一次并按新版画布核验授权	combined/observed.log:128
+B154	business-ic-png-html.spec.mts	IC-003 HTML 脏稿先保存，ZIP 追加丢回执只回读一次再授权	combined/observed.log:129
+B155	business-ic-png.spec.mts	IC-003 即使原件响应有效也不能读取其他画布或旧版	combined/observed.log:130
+B156	business-ic-png.spec.mts	IC-003 原件路径、工作空间及查询必须唯一匹配，合法编码与参数顺序均可读	combined/observed.log:131
+B157	business-ic-png.spec.mts	IC-003 不能凭同名节点为未保存或换版的原件授权	combined/observed.log:132
+B158	business-ic-png.spec.mts	IC-003 原件同版才读取前 12 字节，异源或版本不同不发请求	combined/observed.log:133
+B159	business-ic-png.spec.mts	IC-003 授权携带来源，403 不降级，旧版回执不能确认成功	combined/observed.log:134
+B160	business-ic-png.spec.mts	IC-003 追加超限不写，版本冲突不追写也不回读	combined/observed.log:135
+B161	business-ic-png.spec.mts	IC-003 追加回执丢失只回读一次，摘要不符不认领其他写入	combined/observed.log:136
+B162	business-ic-studio-access.spec.mts	退出工作台只发送一次同源退出请求 200	combined/observed.log:137
+B163	business-ic-studio-access.spec.mts	退出工作台只发送一次同源退出请求 403	combined/observed.log:138
+B164	business-ic-studio-access.spec.mts	读取模型选择、按用途保存默认模型、恢复默认模型后回读为空	combined/observed.log:139
+B165	business-ic-studio-access.spec.mts	模型选择拒绝读取、保存或恢复时返回拒绝码且不重试	combined/observed.log:140
+B166	business-ic-studio-access.spec.mts	释放深度校准预览租约保留服务端释放结果 true	combined/observed.log:141
+B167	business-ic-studio-access.spec.mts	释放深度校准预览租约保留服务端释放结果 false	combined/observed.log:142
+B168	business-ic-studio-jobs.spec.mts	按修订号取消构建，接收待取消回执，旧修订冲突不自动重发	combined/observed.log:143
+B169	business-ic-studio-jobs.spec.mts	重试渲染沿用原渲染号并返回新的尝试次数，拒绝后不追加任务	combined/observed.log:144
+B170	business-ic-studio-jobs.spec.mts	核对未决取帧保留任务与请求键，冲突后不重新取帧	combined/observed.log:145
+B171	business-ic-studio-jobs.spec.mts	查询未决分析 返回原计划版本与分析状态，冲突不重发	combined/observed.log:146
+B172	business-ic-studio-jobs.spec.mts	取消分析 返回原计划版本与分析状态，冲突不重发	combined/observed.log:147
+B173	business-ic-studio-jobs.spec.mts	取消复刻任务 返回原任务状态，冲突不创建新任务	combined/observed.log:148
+B174	business-ic-studio-jobs.spec.mts	恢复未决复刻任务 返回原任务状态，冲突不创建新任务	combined/observed.log:149
+B175	business-ic-studio-media.spec.mts	上传配音参考音视频并登记配音参考版本 audio	combined/observed.log:150
+B176	business-ic-studio-media.spec.mts	上传配音参考音视频并登记配音参考版本 video	combined/observed.log:151
+B177	business-ic-studio-media.spec.mts	配音参考申请被拒时停止，不重传或重复登记	combined/observed.log:152
+B178	business-ic-studio-media.spec.mts	配音参考分片被拒时停止，不重传或重复登记	combined/observed.log:153
+B179	business-ic-studio-media.spec.mts	配音参考登记被拒时停止，不重传或重复登记	combined/observed.log:154
+B180	business-ic-studio-media.spec.mts	申请复制个人视频，下载授权个人原片并校验大小，登记项目版本后刷新	combined/observed.log:155
+B181	business-ic-studio-media.spec.mts	个人视频授权被拒后不上传	combined/observed.log:156
+B182	business-ic-studio-media.spec.mts	个人视频下载被拒后不上传	combined/observed.log:157
+B183	business-ic-studio-media.spec.mts	个人视频声明超限时不申请授权，实际下载超限时不写项目	combined/observed.log:158
+B184	business-ic-studio-video.spec.mts	IC-017 新目录优先，只有缺少 generation 的旧档案可按显式能力回退	combined/observed.log:159
+B185	business-ic-studio-video.spec.mts	IC-017 旧任务按原用途回查，原单已恢复不重新核价确认	combined/observed.log:160
+B186	business-ic-studio-video.spec.mts	视频任务核价令牌无效时不提交	combined/observed.log:161
+B187	business-ic-studio-video.spec.mts	IC-017 同名模型换版或拒绝核价均不确认	combined/observed.log:162
+B188	business-ic-studio-video.spec.mts	IC-017 修改副本后刷新，保留空要求、画质和关闭音频，只写一个版本	combined/observed.log:163
+B189	business-ic-studio-video.spec.mts	确认视频核价并提交 · 取消	combined/observed.log:164
+B190	business-ic-studio-video.spec.mts	确认视频核价并提交 · 确认	combined/observed.log:165
+B191	business-ic-studio-video.spec.mts	确认视频核价并提交 · 提交被拒	combined/observed.log:166
+B192	business-ic-video-grant.spec.mts	视频授权只接受本次版本用途、有效期限和可安全读取的地址	combined/observed.log:167
+B193	business-ic-video-grant.spec.mts	IC-008 按任务版本分别播放和下载原片，确认实际取件与文件字节	combined/observed.log:168
+B194	business-jm-server-identity.spec.mts	JM-003 项目身份失败只呈现安全重试入口，恢复后仅向编辑器传递指纹	combined/play.log:99
+B195	business-material.spec.mts	JM-002 两个页面套用素材，旧页面提示刷新且不覆盖先提交的选择	combined/observed.log:169
+B196	business-material.spec.mts	JM-002 编辑器套用并测量遇到冲突，保留原任务和未保存选择，停止测量	combined/observed.log:170
+B197	business-material.spec.mts	JM-002 展示版本缺失或非法时禁止发请求	combined/observed.log:171
+B198	business-material.spec.mts	JM-002 服务端拒绝版本参数时不降级重试	combined/observed.log:172
+B199	business-narration-create.spec.mts	响应中项目不符时不接收，核对仍用原键	combined/observed.log:173
+B200	business-narration-create.spec.mts	JM-001 HTML 断回执、损坏回执后重开，编辑器同键取回最新任务，回读与更新不重复新建	combined/observed.log:174
+B201	business-narration-create.spec.mts	同一创建意图跨空间和项目隔离，释放后不交付在途回执也不自动重发	combined/observed.log:175
+B202	business-narration-create.spec.mts	JM-007 同稿并发只创建一次，带看设置、着装、另建和同名异稿各自独立	combined/observed.log:176
+B203	business-narration-create.spec.mts	撤权和切号阻断旧稿，原账号重开同键冲突后不换单	combined/observed.log:177
+B204	business-narration-create.spec.mts	旧创建无键，PUT 即使收到透传键也必须剥离	combined/observed.log:178
+B205	business-narration-create.spec.mts	编辑器明确另建同稿才更换意图，换号的旧编辑器不能提交	combined/observed.log:179
+B206	business-narration-guard.spec.mts	非法授权用途不能升级为下载	combined/observed.log:180
+B207	business-narration-guard.spec.mts	真实剪辑稿导出前后核验账号 before	combined/observed.log:181
+B208	business-narration-guard.spec.mts	真实剪辑稿导出前后核验账号 during	combined/observed.log:182
+B209	business-narration-guard.spec.mts	真实剪辑稿导出前后核验账号 never	combined/observed.log:183
+B210	business-narration-guard.spec.mts	浏览器解绑后新工厂不能降级为无会话写入	combined/observed.log:184
+B211	business-narration-guard.spec.mts	JM-007 同标签刷新不重发，用户重试时沿用原键，读取最新可见版	combined/observed.log:185
+B212	business-project.spec.mts	SH-001 表单手动重试复用键，取消后同名新建换键	combined/observed.log:186
+B213	business-project.spec.mts	SH-001 无框架入口排他提交，断网和损坏的成功响应只允许原账号手动重试	combined/observed.log:187
+B214	business-project.spec.mts	SH-001 换空间、工作台、名称或收到明确拒绝后换键，旧调用仍只发送名称	combined/observed.log:188
+B215	business-reference-upload.spec.mts	JM-008 同一次操作并发执行仅上传一次，确认即绑定，保留裁切、版本和进度	combined/observed.log:189
+B216	business-reference-upload.spec.mts	JM-008 分片失败不绑定，显式重试只补失败分片，成功后不重复写入	combined/observed.log:190
+B217	business-reference-upload.spec.mts	JM-008 错误角色、大小、分片数或凭证在传输前拒绝	combined/observed.log:191
+B218	business-reference-upload.spec.mts	JM-008 分片间取消阻止后续传输和绑定	combined/observed.log:192
+B219	business-reference-upload.spec.mts	JM-008 摘要计算期间切换任务，旧操作不确认	combined/observed.log:193
+B220	business-reference-upload.spec.mts	JM-008 项目会话结束后旧操作不能借用新授权	combined/observed.log:194
+B221	business-reference-upload.spec.mts	JM-008 确认被拒保留原错误，重复执行不再写入或另行绑定	combined/observed.log:195
+B222	business-retry.spec.mts	JM-010/012 同价冲突后版本 3 先核对原单，不把不同摘要当成功或再次占额	combined/observed.log:196
+B223	business-retry.spec.mts	JM-010/012 同价冲突后版本 4 先核对原单，不把不同摘要当成功或再次占额	combined/observed.log:197
+B224	business-retry.spec.mts	JM-012 明确核价拒绝后释放旧键，重新确认使用当前人民币报价	combined/observed.log:198
+B225	business-retry.spec.mts	JM-011 替换冲突查单中断后只查不发，确认无单后可明确新建	combined/observed.log:199
+B226	business-retry.spec.mts	JM-011 重做冲突查到进行中的原单，取消后新预览允许新建	combined/observed.log:200
+B227	business-retry.spec.mts	JM-010/012 HTTP 502 回执异常后同单只受理一次	combined/observed.log:201
+B228	business-retry.spec.mts	JM-010/012 HTTP 503 回执异常后同单只受理一次	combined/observed.log:202
+B229	business-retry.spec.mts	JM-010/012 HTTP 200 回执异常后同单只受理一次	combined/observed.log:203
+B230	business-retry.spec.mts	JM-010 受理断线后刷新版本，核对原单且不重复占额	combined/observed.log:204
+B231	business-retry.spec.mts	JM-012 账号切换和核价不会串单，原账号可恢复	combined/observed.log:205
+B232	business-retry.spec.mts	JM-011 预览签名隔离，取消后重新确认使用新键	combined/observed.log:206
+B233	business-retry.spec.mts	JM-010 旧版未绑定账号的键只用于查单，不能代替新确认	combined/observed.log:207
+B234	business-retry.spec.mts	JM-010 账号已切换时不发起付费请求	combined/observed.log:208
+B235	business-retry.spec.mts	JM-010/011 替换断线隔离工作空间、项目、任务、轮次、段号和生成模式	combined/observed.log:209
+B236	business-session.spec.mts	JM-001 释放后旧 API 不再发送读写请求	combined/observed.log:210
+B237	business-session.spec.mts	JM-001 同路径重绑后旧 API 不再发送读写请求	combined/observed.log:211
+B238	business-session.spec.mts	JM-001 切换项目后旧 API 不再发送读写请求	combined/observed.log:212
+B239	business-session.spec.mts	JM-001 切换账号后旧 API 不再发送读写请求	combined/observed.log:213
+B240	business-session.spec.mts	JM-001 重绑后迟到的列表不能返回给调用方，核验中的写入不能发出	combined/observed.log:214
+B241	business-session.spec.mts	JM-001 并发新建只提交一次，结束后可以再次新建	combined/observed.log:215
+B242	business-session.spec.mts	JM-001 同段报价并发提交只发一次，失败后不自动重试	combined/observed.log:216
+B243	business-workspace.spec.mts	SH-007 封面路径逐段转义，拒绝访问时不显示预览	combined/observed.log:217
+B244	business-workspace.spec.mts	SH-001 详情使用注入的读取函数并传递取消	combined/observed.log:218
+B245	business-workspace.spec.mts	SH-001 PROJECT_CREATE_CONFLICT 提示核对，只有明确另建才换键	combined/observed.log:219
+B246	business-workspace.spec.mts	SH-001 PROJECT_CREATE_DELETED 提示核对，只有明确另建才换键	combined/observed.log:220
+B247	business-workspace.spec.mts	SH-001 回执丢失后同键重放 201 打开原项目	combined/observed.log:221
+B248	business-workspace.spec.mts	SH-001 创建保留旧请求体，非法幂等键不发请求	combined/observed.log:222
