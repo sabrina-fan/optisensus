@@ -87,6 +87,7 @@ export type CanvasPackageSelection = {
 type ExportedProject = CanvasExportPackage['projects'][number]['project']
 
 export type CanvasPackageImport = {
+  requestId?: string
   package: Omit<CanvasExportPackage, 'projects'> & {
     projects: readonly {
       project: Pick<ExportedProject, 'id' | 'title' | 'createdAt' | 'updatedAt' | 'nodes' | 'connections'> &

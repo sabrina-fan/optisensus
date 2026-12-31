@@ -91,6 +91,16 @@
   },
   {
     "features": ["IC-001"],
+    "operation": "首页提交需求并创建助手画布",
+    "entry": "apps/web/app/workbench/ic-start/prompt-start.ts",
+    "client": "ic.canvas.manageCanvas",
+    "method": "POST",
+    "path": "/api/ic/canvas/{workspaceId}/canvases",
+    "test": "apps/web/test/ic-prompt-start.spec.mts",
+    "kind": "api"
+  },
+  {
+    "features": ["IC-001"],
     "operation": "按版本复制画布",
     "entry": "apps/web/app/ic-001/canvas/use-canvas-workspace.ts",
     "client": "ic.canvas.manageCanvas",
@@ -132,13 +142,12 @@
   {
     "features": ["IC-001"],
     "operation": "回导选中的 v3 画布清单与媒体摘要",
-    "entry": "",
+    "entry": "apps/web/app/ic-001/canvas/CanvasManifest.tsx",
     "client": "ic.canvasPackage.importCanvasPackage",
     "method": "POST",
     "path": "/api/ic/canvas/{workspaceId}/canvases/import",
-    "test": "apps/web/test/business-ic-canvas-package.spec.mts",
-    "kind": "api",
-    "reason": "独立 HTML 已联验按摘要重建新画布，正式页尚无清单回导入口。该接口不上传媒体本体，结果不明时应先核对列表。"
+    "test": "apps/web/test/ic-manifest-import.spec.mts",
+    "kind": "api"
   },
   {
     "features": ["IC-001"],
@@ -2711,9 +2720,8 @@
     "client": "ic.hypitTransfer.transfer",
     "method": "POST",
     "path": "/api/workbench/workspaces/{workspaceId}/workbenches/ic/projects/{projectId}/hypit/builds/{draftId}/transfer",
-    "test": "apps/web/test/ic-hypit-build.spec.mts",
-    "kind": "api",
-    "reason": "当前仅支持回环合成环境。"
+    "test": "apps/web/test/ic-hypit-download.spec.mts",
+    "kind": "api"
   },
   {
     "features": ["IC-010", "IC-013"],
@@ -2722,9 +2730,8 @@
     "client": "ic.hypitTransfer.transfer",
     "method": "GET",
     "path": "{grantUrl}",
-    "test": "apps/web/test/ic-hypit-build.spec.mts",
-    "kind": "api",
-    "reason": "当前仅支持回环合成环境。"
+    "test": "apps/web/test/ic-hypit-download.spec.mts",
+    "kind": "api"
   },
   {
     "features": ["IC-010", "IC-013"],

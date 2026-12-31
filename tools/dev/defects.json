@@ -400,5 +400,31 @@
     "anchor": "旧版三项控制均在报价与发单前拒绝，启用新版后服务不认识路径也不回退",
     "red": "跨版本检查报 60 项错误，旧路径收到高级报价",
     "green": "原契约字节一致，默认旧版，显式新版路径与声明绑定，错版拒绝且无降级重试"
+  },
+  {
+    "id": "REG-031",
+    "module": "PL-006",
+    "fix": "e1dd59e66987697b8d83683ee3825730569618fe",
+    "trigger": "在工作台预检包含媒体的历史工程 ZIP",
+    "cause": "历史工程的 Base64 请求沿用普通 JSON 限额和超时",
+    "impact": "符合导入大小限制的归档到达预检前就被代理拒绝",
+    "related": "IC、CY、JM 的预检和确认，普通项目请求限额",
+    "test": "apps/web/test/history-import.spec.mts",
+    "anchor": "PL-006 历史归档专用限额与独立页面",
+    "red": "约 1.2 MB 的合成请求返回 413 WORKBENCH_PAYLOAD_TOO_LARGE",
+    "green": "相同请求预检返回 201，相邻项目接口仍返回 413"
+  },
+  {
+    "id": "REG-032",
+    "module": "IC-013 / SH-007",
+    "fix": "a170bc066ad6437900f3043ec72c577fdfa7a8c4",
+    "trigger": "重开成功构建的助手成片并重新申请下载",
+    "cause": "取件回执省略 grantId，浏览器无法按授权编号核对签名路径",
+    "impact": "正式网页无法核验并保存授权成片",
+    "related": "取件授权的版本、用途、有效期、撤权与重取",
+    "test": "apps/api/test/ic-013-hypit-runs-http.test.mts",
+    "anchor": "IC-HYPIT-DOWNLOAD 重开后仅向原账号重签同版，撤权不再签发",
+    "red": "重开后取件回执的 grantId 为 undefined",
+    "green": "重签同一成片版本，核对平台取件路径与授权编号，撤权后拒绝签发"
   }
 ]

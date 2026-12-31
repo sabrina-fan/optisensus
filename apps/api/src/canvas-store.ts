@@ -1,6 +1,6 @@
 import { canvasNodeOrders } from './canvas-node-orders.ts'
 import { layoutSummaries } from './canvas-store-layout.js'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { connectGeneratedClient, type ConnectedBusinessClient } from '@optisensus/database'
 import { canvasClipboardStoreOperations } from './canvas-clipboard-store.ts'
 import {
@@ -43,6 +43,7 @@ import {
 } from './canvas-store-transactions.js'
 
 type CanvasCreateInput = {
+  receipt?: { requestId: string; actor: string }
   scope: CanvasScope
   name: unknown
   document?: unknown
@@ -109,6 +110,29 @@ async function createCanvas(
   const name = parseProjectName(input.name)
   const document =
     input.document === undefined ? createEmptyCanvasDocument() : parseCanvasDocument(input.document)
+  if (input.receipt) {
+    const key = JSON.stringify([
+      scope.ownerNamespace,
+      scope.workspaceId,
+      scope.workbench,
+      input.receipt.actor,
+      input.receipt.requestId,
+    ])
+    const id = 'prj_' + createHash('sha256').update(key).digest('hex').slice(0, 32)
+    const prior = await canvasClient.canvasProject.findFirst({ where: { id, ...scopeWhere(scope) } })
+    if (!prior) {
+      try {
+        return projectView(
+          await canvasClient.canvasProject.create({
+            data: createRowData(scope, id, name, document, new Date()),
+          }),
+        )
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error && error.code === 'P2002')) throw error
+      }
+    }
+    return projectView(await activeRow(canvasClient, scope, id))
+  }
   const row = await canvasClient.canvasProject.create({
     data: createRowData(scope, `prj_${randomUUID()}`, name, document, new Date()),
   })

@@ -1,3 +1,4 @@
+import { historyBody, historyTimeout } from './history-import-policy.ts'
 import { requestsModelCny } from './model-money.ts'
 import { resolveBusinessApiBase, SESSION_COOKIE_NAME } from './api-base.ts'
 import {
@@ -303,10 +304,10 @@ async function readProxyBody(
   pathname: string,
 ): Promise<BodyResult> {
   if (method === 'GET' || method === 'HEAD') return { ok: true, body: undefined, streaming: false }
-  const bookStudio = kind === 'workbench' && isBookStudioPath(pathname)
+  const book = kind === 'workbench' && isBookStudioPath(pathname)
   const draft = method === 'POST' && kind === 'workbench' && isNarrationDraftPath(pathname)
-  const limit = requestBodyLimit(kind, bookStudio, draft)
-  if (bookStudio) {
+  const { limit, stream } = historyBody(pathname, method, requestBodyLimit(kind, book, draft), book)
+  if (stream) {
     const opened = await openBoundedRequestBody(request, limit, STREAM_PREFIX_BYTES, () => undefined)
     if (!opened.ok) return { ok: false, response: bodyReadFailure(kind, opened.tooLarge) }
     return { ok: true, body: opened.body, streaming: opened.streaming }
@@ -369,7 +370,7 @@ export function upstreamTimeoutMs(kind: ProxyKind, pathname: string, method = 'G
   if (isBookStudioPath(pathname)) return BOOK_STUDIO_TIMEOUT_MS
   if (isHypitAnalysisPath(pathname)) return HYPIT_ANALYSIS_TIMEOUT_MS
   if (isHypitMediaPath(pathname, method)) return HYPIT_MEDIA_TIMEOUT_MS
-  return UPSTREAM_TIMEOUT_MS
+  return historyTimeout(pathname, method, UPSTREAM_TIMEOUT_MS)
 }
 
 async function forwardToUpstream(context: ForwardContext): Promise<Response | undefined> {

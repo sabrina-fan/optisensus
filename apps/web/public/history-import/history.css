@@ -1,0 +1,105 @@
+body:has(.history-import) {
+  margin: 0;
+  background: #f8f6f0;
+}
+.history-import {
+  max-width: 780px;
+  margin: clamp(20px, 5vw, 68px) auto;
+  padding: 0 20px 32px;
+  color: #322e26;
+  font:
+    16px/1.6 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.history-import header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.history-import h1 {
+  margin: 20px 0 12px;
+  font-size: 30px;
+  letter-spacing: -0.03em;
+}
+.history-import :is(article:not(:empty), fieldset) {
+  min-inline-size: 0;
+  margin: 14px 0;
+  padding: 18px 22px;
+  border-radius: 16px;
+  border: 1px solid #dcd5c8;
+  background: #fffdf9;
+}
+.history-import legend,
+.history-import h2,
+.history-import h3 {
+  font-weight: 650;
+  font-size: 18px;
+  margin: 0;
+}
+.history-import p {
+  margin: 6px 0 12px;
+  color: #62594e;
+}
+.history-import [role='status'] {
+  color: #315954;
+  font-weight: 600;
+}
+.history-import :is(a, summary) {
+  color: #384998;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.history-import :is(input, button) {
+  max-width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 8px 13px;
+  border: 1px solid #c9bfae;
+  border-radius: 9px;
+  background: white;
+  color: inherit;
+  margin: 4px 9px 4px 0;
+}
+.history-import input[type='file'] {
+  width: 100%;
+  background: #f8f6f1;
+  border-style: dashed;
+  padding: 15px;
+}
+.history-import button {
+  cursor: pointer;
+}
+.history-import button:enabled:hover {
+  border-color: #404ba0;
+}
+.history-import fieldset button:last-child {
+  background: #414e9c;
+  color: white;
+  border-color: transparent;
+}
+.history-import :disabled:not(fieldset) {
+  opacity: 0.55;
+  cursor: default;
+}
+.history-import article section {
+  padding-block: 10px;
+  border-bottom: 1px solid #e0daca;
+}
+.history-import article a {
+  margin-right: 16px;
+}
+.history-import details {
+  margin: 10px 0;
+}
+.history-import ul {
+  padding-left: 22px;
+  font-size: 14px;
+}
+.history-import ul:empty {
+  display: none;
+}
+.history-import code {
+  font-size: 13px;
+}

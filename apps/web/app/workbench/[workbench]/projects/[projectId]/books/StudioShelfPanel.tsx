@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import type { StudioBookDetail, StudioBookSummary } from '../../../../../../lib/book-studio-client.ts'
 import { shelfCards } from './book-studio-format.ts'
 import shelf from './shelf.module.css'
@@ -115,9 +116,11 @@ function BookDetail({
   busy,
   canWrite,
   onSelectBook,
+  settings,
   onUploadPdf,
 }: Pick<ShelfControls, 'books' | 'busy' | 'canWrite' | 'onSelectBook' | 'onUploadPdf'> & {
   book: StudioBookDetail
+  settings: ReactNode
 }) {
   return (
     <details
@@ -133,6 +136,7 @@ function BookDetail({
           <BookCovers books={books} bookId={book.id} busy={busy} onSelectBook={onSelectBook} />
           <ImportPdf busy={busy} canWrite={canWrite} onUploadPdf={onUploadPdf} />
         </div>
+        {settings}
         <div className={shelf.metadata}>
           <h3 data-testid="book-studio-book-title">{book.title}</h3>
           <p className={shelf.facts}>
@@ -167,9 +171,11 @@ export function StudioShelfPanel({
   busy,
   canWrite,
   onSelectBook,
+  settings,
   onUploadPdf,
 }: {
   books: StudioBookSummary[]
+  settings: ReactNode
   book: StudioBookDetail | null
   loading: boolean
   busy: string | null
@@ -190,6 +196,7 @@ export function StudioShelfPanel({
       {book ? (
         <BookDetail
           book={book}
+          settings={settings}
           books={cards}
           busy={busy}
           canWrite={canWrite}

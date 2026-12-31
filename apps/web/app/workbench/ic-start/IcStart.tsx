@@ -1,5 +1,7 @@
 'use client'
 
+import { PromptStart } from './PromptStart.tsx'
+import { CanvasManifest, HistoryImportLink } from '../../ic-001/canvas/CanvasManifest.tsx'
 import { CanvasBatch } from '../../ic-001/canvas/CanvasBatch.tsx'
 import { ArchiveImportPanel } from '../../ic-001/canvas/CanvasArchiveSidebar.tsx'
 import { useCanvasImport } from '../../ic-001/canvas/use-canvas-import.ts'
@@ -64,6 +66,7 @@ export function IcStart({ detail }: { detail: WorkbenchDetail }) {
         )}
         {detail.canWrite && Array.isArray(catalog.recent) && <NewCanvas workspaceId={workspaceId} />}
       </nav>
+      {detail.canWrite && Array.isArray(catalog.recent) && <PromptStart workspaceId={workspaceId} />}
       <section aria-label="最近画布">
         <h2>我的画布</h2>
         <CanvasList key={workspaceId} {...catalog} detail={detail} />
@@ -88,7 +91,17 @@ function CanvasList({
     onListed: () => {},
     setActionState: () => {},
   })
-  if (recent === 'loading') return <p role="status">正在读取画布…</p>
+  const disabled = busy !== null || recent === 'loading'
+  const manifest = detail.canWrite && (
+    <CanvasManifest workspaceId={workspaceId} disabled={disabled} onImported={reload} />
+  )
+  if (recent === 'loading')
+    return (
+      <>
+        {manifest}
+        <p role="status">正在读取画布…</p>
+      </>
+    )
   if (recent === 'denied') return <p role="status">无权查看画布</p>
   if (recent === 'error')
     return (
@@ -102,20 +115,10 @@ function CanvasList({
 
   return (
     <>
-      {detail.canWrite && (
-        <details>
-          <summary>导入 ZIP 归档</summary>
-          <ArchiveImportPanel
-            canWrite
-            busy={busy}
-            {...imported}
-            onFileChange={imported.handleFileChange}
-            onImport={imported.handleImport}
-          />
-        </details>
-      )}
+      {manifest}
+      {detail.canWrite && <ArchiveActions workspaceId={workspaceId} busy={busy} imported={imported} />}
       {!recent.length && <p>暂无画布</p>}
-      <CanvasBatch onFinish={reload} detail={detail} canvases={recent} disabled={busy !== null}>
+      <CanvasBatch onFinish={reload} detail={detail} canvases={recent} disabled={disabled}>
         {(canvas) => (
           <a href={'/ic-001/canvas?' + new URLSearchParams({ workspaceId, canvasId: canvas.id })}>
             <CanvasLayoutPreview canvas={canvas} />
@@ -128,6 +131,32 @@ function CanvasList({
           </a>
         )}
       </CanvasBatch>
+    </>
+  )
+}
+
+function ArchiveActions({
+  workspaceId,
+  busy,
+  imported,
+}: {
+  workspaceId: string
+  busy: BusyState
+  imported: ReturnType<typeof useCanvasImport>
+}) {
+  return (
+    <>
+      <HistoryImportLink workspaceId={workspaceId} />
+      <details>
+        <summary>导入 ZIP 归档</summary>
+        <ArchiveImportPanel
+          canWrite
+          busy={busy}
+          {...imported}
+          onFileChange={imported.handleFileChange}
+          onImport={imported.handleImport}
+        />
+      </details>
     </>
   )
 }

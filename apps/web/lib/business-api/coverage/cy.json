@@ -2441,13 +2441,12 @@
   {
     "features": ["CY-010"],
     "operation": "按版本更新书名、封面、关键词和每日设置",
-    "entry": "",
+    "entry": "apps/web/app/workbench/[workbench]/projects/[projectId]/books/useBookStudioShelf.ts",
     "client": "cy.bookStudio.configureStudioBook",
     "method": "PATCH",
     "path": "/api/workbench/workspaces/{workspaceId}/workbenches/cy/books/{bookId}",
-    "test": "apps/web/test/business-cy-book-settings-http.spec.mts",
-    "kind": "api",
-    "reason": "独立浏览器入口调用设置接口，正式书架可导入并回读书名，尚无设置编辑入口。"
+    "test": "apps/web/test/cy-book-settings.test.mts",
+    "kind": "api"
   },
   {
     "features": ["CY-010"],

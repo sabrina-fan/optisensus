@@ -25,5 +25,5 @@
   "PL-003": [],
   "PL-004": ["admin"],
   "PL-005": ["admin", "diagnostics"],
-  "PL-006": []
+  "PL-006": ["historyImport"]
 }

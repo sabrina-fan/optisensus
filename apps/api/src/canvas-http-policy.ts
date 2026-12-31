@@ -6,7 +6,7 @@ type RecordValue = Record<string, unknown>
 
 export type CanvasParseResult<T> = { ok: true; value: T } | { ok: false; tampered: boolean }
 
-export type CreateCanvasPayload = { name: unknown; document?: unknown }
+export type CreateCanvasPayload = { requestId?: string; name: unknown; document?: unknown }
 export type RenameCanvasPayload = { expectedVersion: unknown; name: unknown }
 type CanvasPersonalImportPayload = {
   nodeId: string
@@ -32,7 +32,7 @@ export type PasteCanvasClipboardPayload = {
   viewport: { x: number; y: number; k: number; width: number; height: number }
 }
 export type DeleteCanvasPayload = { expectedVersion: unknown }
-export type ImportCanvasPackagePayload = { package: unknown; mediaDigests?: unknown }
+export type ImportCanvasPackagePayload = { package: unknown; mediaDigests?: unknown; requestId?: unknown }
 export type ExportCanvasPackagePayload = { projectIds?: unknown; exportedAt?: unknown }
 export type ImportCanvasArchivePayload = {
   archive: Buffer
@@ -93,9 +93,20 @@ function optionalFields<T extends RecordValue>(
 }
 
 export function parseCreateCanvasBody(body: unknown): CanvasParseResult<CreateCanvasPayload> {
-  const parsed = allowedRecord(body, ['name', 'document'])
+  const parsed = allowedRecord(body, ['name', 'document', 'requestId'])
   if (!parsed.ok) return parsed
   const value: CreateCanvasPayload = { name: parsed.value.name }
+  const { requestId } = parsed.value
+  if (requestId !== undefined) {
+    if (
+      typeof requestId !== 'string' ||
+      !requestUuid.test(requestId) ||
+      value.name !== '未命名画布' ||
+      Object.hasOwn(parsed.value, 'document')
+    )
+      return { ok: false, tampered: false }
+    value.requestId = requestId
+  }
   if (Object.hasOwn(parsed.value, 'document')) value.document = parsed.value.document
   return { ok: true, value }
 }
@@ -239,11 +250,12 @@ export function parseDeleteCanvasBody(body: unknown): CanvasParseResult<DeleteCa
 export function parseImportCanvasPackageBody(body: unknown): CanvasParseResult<ImportCanvasPackagePayload> {
   const parsed = optionalFields<ImportCanvasPackagePayload>(
     body as RecordValue,
-    ['package', 'mediaDigests'],
+    ['package', 'mediaDigests', 'requestId'],
     ['package'],
   )
   if (!parsed.ok) return parsed
   const value: ImportCanvasPackagePayload = { package: parsed.value.package }
+  if (Object.hasOwn(parsed.value, 'requestId')) value.requestId = parsed.value.requestId
   if (Object.hasOwn(parsed.value, 'mediaDigests')) value.mediaDigests = parsed.value.mediaDigests
   return { ok: true, value }
 }

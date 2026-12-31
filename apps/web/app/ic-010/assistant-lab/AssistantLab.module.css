@@ -605,6 +605,8 @@
   color: var(--os-color-text-muted);
 }
 .embeddedPanel .chatQuestion {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 14px;
   font-weight: 500;
