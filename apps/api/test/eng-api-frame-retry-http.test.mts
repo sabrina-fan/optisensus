@@ -11,7 +11,7 @@ import {
   reconcileFrameJob,
 } from './support/frame-jobs-http.mts'
 import { createApiClient } from './support/identity-http-client.mts'
-import { startTaskHarness, type TaskHarness } from './support/tasks-http-harness.mts'
+import { startTaskHarness, type TaskHarness, type TaskScenario } from './support/tasks-http-harness.mts'
 import { usageClient } from './support/usage-http-harness.mts'
 
 let h: TaskHarness
@@ -23,6 +23,33 @@ before(async () => {
 after(async () => {
   await h?.close()
 })
+
+async function verifyCancellation(sc: TaskScenario, id: string) {
+  const client = createApiClient(h.base)
+  const cookie = sc.group.account.cookie
+  const path = frameJobPath(sc)
+  const usage = usageClient(h)
+  const summary = () => usage.summary(sc, `?taskId=${id}`)
+  const reserved = await summary()
+  assert.deepEqual(
+    reserved.ledgerEntries.map((entry) => entry.reservedDelta).sort((a, b) => a - b),
+    [300, 1000],
+  )
+  const cancel = () => client.request(`${path}/${id}/cancel`, { method: 'POST', cookie })
+  assert.equal(jobOf(await cancel(), 200).status, 'cancelled')
+  const released = await summary()
+  assert.deepEqual(released.ledgerEntries.map((entry) => entry.kind).sort(), [
+    'release',
+    'release',
+    'reserve',
+    'reserve',
+  ])
+  assert.equal(released.totals.reservedAmount, 0)
+  assert.equal(released.totals.settledAmount, 0)
+  assert.equal(jobOf(await cancel(), 200).status, 'cancelled')
+  assert.equal(jobOf(await reconcileFrameJob(h, sc, id), 200).status, 'cancelled')
+  assert.deepEqual((await summary()).ledgerEntries, released.ledgerEntries)
+}
 
 test('CY-007 失败后手动重试丢回执只占一份，取消未派发的新单后原单和两笔释放可追溯', async () => {
   const sc = await h.scenario('cy')
@@ -58,26 +85,7 @@ test('CY-007 失败后手动重试丢回执只占一份，取消未派发的新�
   assert.equal(replay.replayed, true)
   assert.equal(replay.job.jobId, id)
   assert.equal(replay.job.source.versionId, original.source.versionId)
-  const summary = () => usage.summary(sc, `?taskId=${id}`)
-  const reserved = await summary()
-  assert.deepEqual(
-    reserved.ledgerEntries.map((entry) => entry.reservedDelta).sort((a, b) => a - b),
-    [300, 1000],
-  )
-  const cancel = () => client.request(`${path}/${id}/cancel`, { method: 'POST', cookie })
-  assert.equal(jobOf(await cancel(), 200).status, 'cancelled')
-  const released = await summary()
-  assert.deepEqual(released.ledgerEntries.map((entry) => entry.kind).sort(), [
-    'release',
-    'release',
-    'reserve',
-    'reserve',
-  ])
-  assert.equal(released.totals.reservedAmount, 0)
-  assert.equal(released.totals.settledAmount, 0)
-  assert.equal(jobOf(await cancel(), 200).status, 'cancelled')
-  assert.equal(jobOf(await reconcileFrameJob(h, sc, id), 200).status, 'cancelled')
-  assert.deepEqual((await summary()).ledgerEntries, released.ledgerEntries)
+  await verifyCancellation(sc, id)
   assert.equal(jobOf(await getFrameJob(h, sc, original.jobId), 200).status, 'failed')
   const events = await frameEvents(h, sc, original.jobId)
   assert.deepEqual(
