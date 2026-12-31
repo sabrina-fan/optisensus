@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { canvasFixtureDocument } from '../../api/test/support/canvas-http-fixture.mts'
 import { loginBrowserAccount } from './support/permissions-web-browser.mts'
 import { blockExternal } from './support/identity-web-support.mts'
@@ -111,6 +111,55 @@ test('从我的画布直接新建，只写一次并打开新作', async ({ page 
   expect(posts).toHaveLength(1)
 })
 
+async function readonlyTasks(page: Page) {
+  const editor = ['script', 'save', 'generate'].map((name) => page.getByTestId('narration-task-' + name))
+  const link = page.getByTestId('jm-start-project')
+  const id = await page.getByRole('combobox', { name: '当前项目' }).inputValue()
+  const href = '/workbench/jm/projects/' + id + '/narration?workspaceId=' + space
+  await expect(link).toHaveAttribute('href', href)
+  await expect(link).toContainText('只读查看')
+  await expect(page.getByRole('heading', { name: '项目里还没有任务' })).toBeVisible()
+  await expect(page.getByTestId('narration-task-item')).toHaveCount(0)
+  await expect(page.getByTestId('narration-readonly-note')).toBeVisible()
+  await expect(page.getByTestId('narration-task-new')).toBeDisabled()
+  await expect(page.getByRole('button', { name: '管理人物与音色' })).toBeDisabled()
+  for (const field of editor) await expect(field).toHaveCount(0)
+  await page.screenshot({ path: '../../.cache/prompt/jm-empty.png' })
+  const script = '海面晨雾渐散，灯塔亮起。'
+  const name = '晨雾播报'
+  const path = '/v1/workbench/workspaces/' + space + '/workbenches/jm/projects/' + id + '/jm/tasks'
+  const stored = await permissionApiRequest(services.apiBase, path, {
+    method: 'POST',
+    cookie: owner.cookie,
+    body: {
+      kind: 'narration',
+      name,
+      script,
+      speed: 6.3,
+      budget_cny: { currency: 'CNY', amount: '0.005000' },
+    },
+  })
+  expect(stored.status, stored.text).toBe(201)
+  const taskId = (stored.body.task as { id: string }).id
+  await link.click()
+  await expect(page).toHaveURL(services.webBase + href)
+  await expect(page.getByRole('heading', { name: '选择任务查看作品' })).toBeVisible()
+  for (const field of editor) await expect(field).toHaveCount(0)
+  const item = page.getByTestId('narration-task-item').filter({ hasText: name })
+  await expect(item).toHaveAttribute('data-task-id', taskId)
+  const read = page.waitForResponse(
+    (r) => r.request().method() === 'GET' && r.url().endsWith('/jm/tasks/' + taskId),
+  )
+  await item.click()
+  expect((await read).status()).toBe(200)
+  await expect(page.getByTestId('narration-task-name')).toHaveValue(name)
+  await expect(page.getByTestId('narration-task-script')).toHaveValue(script)
+  for (const field of editor) await expect(field).toBeDisabled()
+  await expect(page.getByTestId('narration-task-new')).toBeDisabled()
+  await expect(page.getByRole('button', { name: '管理人物与音色' })).toBeDisabled()
+  await page.screenshot({ path: '../../.cache/prompt/jm-selected.png' })
+}
+
 test('只读成员可以选择作品，不能创建画布或项目', async ({ page }) => {
   const api = services.apiBase
   const viewer = await createSessionAccount(api, 'visitor@example.test', '只读成员')
@@ -120,17 +169,19 @@ test('只读成员可以选择作品，不能创建画布或项目', async ({ pa
     await inviteMember(api, owner.cookie, space, viewer.email, 'viewer'),
   )
   await loginBrowserAccount(page, services.webBase, viewer.email)
+  const writes: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && request.url().includes('/api/workbench/'))
+      writes.push(request.method() + ' ' + request.url())
+  })
   for (const bench of ['ic', 'cy', 'jm']) {
     await page.goto(detail(bench))
     await expect(page.getByTestId('detail-permission')).toHaveText('只读')
     await expect(page.getByRole('button', { name: /新建画布|新建项目|新建图片工作流/ })).toHaveCount(0)
     if (bench === 'ic') await expect(page.getByRole('link', { name: /潮间带/ })).toBeVisible()
-    if (bench === 'jm') {
-      for (const action of ['script', 'new', 'save', 'generate'])
-        await expect(page.getByTestId('narration-task-' + action)).toBeDisabled()
-      await expect(page.getByRole('button', { name: '管理人物与音色' })).toBeDisabled()
-    }
+    if (bench === 'jm') await readonlyTasks(page)
   }
+  expect(writes).toEqual([])
 })
 
 test('超过三张画布也可直接打开旧作，作品列表不加载逐份工程', async ({ page }) => {
